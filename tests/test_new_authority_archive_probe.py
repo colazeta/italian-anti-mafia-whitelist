@@ -757,3 +757,62 @@ def test_novara_current_pair_is_separate_and_source_only(monkeypatch):
     assert not report["official_edition_date_approved"]
     assert not report["public_release_eligible"]
     assert report["postgresql_writes"] == report["public_promotions"] == 0
+
+
+def test_sparse_shape_review_separate_from_strict_acceptance():
+    import re
+    from zipfile import ZipFile
+    book = Workbook()
+    ws = book.active
+    ws.title = "PRIVATE DATA"
+    ws.append(["denominazione", "codice fiscale", "sede legale"])
+    ws.append(["PRIVATE BUSINESS", "12345678901", "PRIVATE ADDRESS"])
+    book.create_sheet("PRIVATE EMPTY")
+    original = BytesIO()
+    book.save(original)
+    book.close()
+    out = BytesIO()
+    with ZipFile(BytesIO(original.getvalue())) as source, ZipFile(out, "w") as target:
+        for item in source.infolist():
+            payload = source.read(item.filename)
+            if item.filename == "xl/worksheets/sheet1.xml":
+                payload, n = re.subn(rb'<dimension ref="[^"]+"\s*/>', b'<dimension ref="A1:AMJ2"/>', payload)
+                assert n == 1
+            target.writestr(item, payload)
+    raw = out.getvalue()
+    digest = sha256(raw).hexdigest()
+
+    class Store:
+        def read_digest_verified(self, _):
+            return raw
+
+    result = audit(Store(), {"novara": (
+        ("listed", digest, len(raw)), ("applicant", digest, len(raw)),
+    )})
+    assert result["source_bytes_verified"] == 2
+    assert result["originals_verified"] == 0
+    assert not result["public_release_eligible"]
+    for entry in result["results"]:
+        assert entry["review_code"] == "declared_dimensions_out_of_bounds"
+        assert "physical_workbook_structure" not in entry
+        diagnostic = entry["redacted_sparse_shape_review"]
+        assert diagnostic["diagnostic_only"] and not diagnostic["record_census"]
+        assert not diagnostic["public_release_eligible"]
+        assert diagnostic["worksheets"][0]["physical_rows"] == 2
+        assert diagnostic["worksheets"][1]["empty_encoded_part"]
+    for value in ("PRIVATE DATA", "PRIVATE EMPTY", "PRIVATE BUSINESS", "12345678901", "PRIVATE ADDRESS"):
+        assert value not in json.dumps(result)
+
+
+def test_sparse_shape_review_rejects_actual_out_of_bounds_even_when_format_only():
+    import pytest
+    from openpyxl.styles import Font
+    book = Workbook()
+    ws = book.active
+    ws.append(["name", "identifier"])
+    ws.cell(row=1, column=121).font = Font(bold=True)
+    output = BytesIO()
+    book.save(output)
+    book.close()
+    with pytest.raises(ValueError, match="Sparse review coordinates exceed safe bounds"):
+        workbook_structure(output.getvalue(), _review_sparse=True)
