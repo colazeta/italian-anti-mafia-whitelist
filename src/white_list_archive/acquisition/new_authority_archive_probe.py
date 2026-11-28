@@ -160,7 +160,7 @@ def cached_shape(value):
     return cell_shape(value)
 
 
-def workbook_structure(raw: bytes) -> dict:
+def workbook_structure(raw: bytes, *, _review_sparse: bool = False) -> dict:
     """Bound all *actual* worksheet rows/cells even if XLSX dimension tags are absent.
 
     A missing or misleading declared dimension is a review flag, not licence
@@ -169,6 +169,8 @@ def workbook_structure(raw: bytes) -> dict:
     """
     if not isinstance(raw, bytes) or not raw.startswith(b"PK") or len(raw) > MAX_BYTES:
         raise ValueError("Not a bounded original XLSX")
+    # This alternative is a shape-only diagnostic, not the strict acceptance path.
+    geometry = _sparse_review_geometry(raw) if _review_sparse else None
     workbook = load_workbook(BytesIO(raw), read_only=True, data_only=False)
     cached_workbook = None
     try:
@@ -179,11 +181,23 @@ def workbook_structure(raw: bytes) -> dict:
             raise ValueError("Formula/cache worksheet geometry mismatch")
         if not 1 <= len(workbook.worksheets) <= MAX_SHEETS:
             raise ValueError("Unexpected number of XLSX worksheets")
+        if geometry is not None:
+            paths = [getattr(ws, '_worksheet_path', None) for ws in workbook.worksheets]
+            cached_paths = [getattr(ws, '_worksheet_path', None) for ws in cached_workbook.worksheets]
+            if len(set(paths)) != len(paths) or set(paths) != set(geometry) or paths != cached_paths:
+                raise ValueError('Sparse review worksheet mapping mismatch')
         sheets = []
         total_cells = 0
         for index, (ws, cached_ws) in enumerate(
                 zip(workbook.worksheets, cached_workbook.worksheets), 1):
             declared_rows, declared_cols = ws.max_row, ws.max_column
+            if geometry is not None:
+                part = geometry[ws._worksheet_path]
+                # Ignore dimension hints only for this separate diagnostic, after
+                # bounding every encoded coordinate and total rectangular extent.
+                ws.reset_dimensions()
+                cached_ws.reset_dimensions()
+                declared_rows = declared_cols = None
             if ((declared_rows is not None and
                  (not isinstance(declared_rows, int) or declared_rows < 0 or declared_rows > MAX_ROWS))
                     or (declared_cols is not None and
@@ -343,7 +357,16 @@ def workbook_structure(raw: bytes) -> dict:
                     formula_cache_counts["formula_cells"]):
                 raise ValueError("Formula/cache worksheet geometry mismatch")
             if not observed_rows or not observed_columns:
+                if (geometry is not None and observed_rows == 0 and observed_columns == 0
+                        and part['encoded_row_elements'] == part['encoded_cell_elements'] == 0):
+                    sheets.append({'sheet_index': index, 'visibility': ws.sheet_state,
+                                   'physical_rows': 0, 'physical_columns': 0,
+                                   'row_shapes': {}, 'empty_encoded_part': True})
+                    continue
                 raise ValueError("Empty physical worksheet")
+            if geometry is not None and (observed_rows != part['greatest_encoded_row'] or
+                                         observed_columns != part['greatest_encoded_column']):
+                raise ValueError('Sparse review physical extent mismatch')
             if declared_rows is not None and observed_rows != declared_rows:
                 raise ValueError("Declared worksheet row count mismatch")
             if declared_cols is not None and observed_columns > declared_cols:
@@ -377,8 +400,13 @@ def workbook_structure(raw: bytes) -> dict:
             })
         if not any(s["row_shapes"].get("multi_cell", 0) for s in sheets):
             raise ValueError("No multi-cell rows for source census")
-        return {"worksheets": sheets, "sheet_count": len(sheets),
-                "physically_scanned_cells": total_cells}
+        result = {"worksheets": sheets, "sheet_count": len(sheets),
+                  "physically_scanned_cells": total_cells}
+        if geometry is not None:
+            result.update(diagnostic_only=True, record_census=False,
+                          source_edition_approved=False, privacy_approved=False,
+                          public_release_eligible=False)
+        return result
     finally:
         workbook.close()
         if cached_workbook is not None:
@@ -553,6 +581,28 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
             "xml_parts": parts}
 
 
+def _sparse_review_geometry(raw: bytes) -> dict:
+    """Prove bounded actual coordinates before the alternative shape-only scan."""
+    report = workbook_coordinate_diagnostic(raw)
+    with ZipFile(BytesIO(raw)) as archive:
+        names = [i.filename for i in archive.infolist()
+                 if re.fullmatch(r"xl/worksheets/sheet[0-9]+\.xml", i.filename)]
+    parts = report["xml_parts"]
+    if len(names) != len(parts) or len(set(names)) != len(names):
+        raise ValueError("Sparse review worksheet mapping mismatch")
+    total_extent = 0
+    for part in parts:
+        if any(part[k] for k in ("cells_without_coordinates", "rows_without_coordinates",
+                                 "out_of_policy_explicit_row_elements",
+                                 "out_of_policy_cell_elements", "unlocated_cell_with_payload_marker")):
+            raise ValueError("Sparse review coordinates exceed safe bounds")
+        total_extent += part["greatest_encoded_row"] * part["greatest_encoded_column"]
+        if (part["greatest_encoded_row"] > MAX_ROWS or
+                part["greatest_encoded_column"] > MAX_COLUMNS or total_extent > MAX_CELLS):
+            raise ValueError("Sparse review coordinates exceed safe bounds")
+    return dict(zip(names, parts))
+
+
 # Whitelist error text from this module only; never output library exception
 # strings, potentially containing source cells or archive coordinates.
 SAFE_STRUCTURE_ERROR_CODES = {
@@ -571,6 +621,9 @@ SAFE_STRUCTURE_ERROR_CODES = {
     "Worksheet XML exceeds diagnostic limits": "diagnostic_xml_bounds_exceeded",
     "Invalid worksheet coordinate metadata": "invalid_coordinate_metadata",
     "Prohibited worksheet XML doctype": "prohibited_xml_doctype",
+    "Sparse review worksheet mapping mismatch": "sparse_review_mapping_mismatch",
+    "Sparse review coordinates exceed safe bounds": "sparse_review_bounds_exceeded",
+    "Sparse review physical extent mismatch": "sparse_review_extent_mismatch",
 }
 
 
@@ -601,6 +654,12 @@ def audit(store: EvidenceStore, pins: dict = PINS) -> dict:
                     try:
                         entry["redacted_coordinate_diagnostic"] = (
                             workbook_coordinate_diagnostic(raw))
+                        try:
+                            entry["redacted_sparse_shape_review"] = workbook_structure(
+                                raw, _review_sparse=True)
+                        except Exception as sparse_exc:
+                            entry["sparse_review_code"] = SAFE_STRUCTURE_ERROR_CODES.get(
+                                str(sparse_exc), "unclassified_sparse_review_failure")
                     except Exception as diagnostic_exc:
                         entry["coordinate_diagnostic_code"] = SAFE_STRUCTURE_ERROR_CODES.get(
                             str(diagnostic_exc), "unclassified_diagnostic_failure")
