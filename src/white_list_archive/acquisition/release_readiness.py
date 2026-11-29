@@ -252,6 +252,69 @@ def _contains_cf_shape(value):
     return False
 
 
+# Fixed public-contract field families. Compare values only inside the protected
+# worker; output counts of groups, not values, keys, paths, or individual hashes.
+_BIELLA_FIELD_FAMILIES = {
+    "identity": frozenset({"name", "identifier_field_raw", "identifiers"}),
+    "address": frozenset({"registered_office", "secondary_office"}),
+    "activities": frozenset({"requested_activities", "requested_activities_raw"}),
+    "status_dates": frozenset({"source_status", "outcome_raw", "application_date",
+        "application_dates", "observed_listing_date", "decision_date",
+        "registration_date", "observed_expiry_date", "primary_date", "primary_date_label"}),
+    "source_text": frozenset({"source_fields"}),
+}
+_BIELLA_FIELD_COUNTERS = frozenset(
+    f"shared_keys_changed_field_family_{family}"
+    for family in (*_BIELLA_FIELD_FAMILIES, "other")
+) | {"shared_keys_changed_only_cross_field_association"}
+
+
+def _biella_field_family_delta(old, new, ignored):
+    """Marginal whole-family comparisons, not record linkage or privacy clearance.
+
+    Shared textual-key multiplicity changes also affect family multisets. Keep
+    their separate count in the enclosing delta. Correlated changes with equal
+    marginals remain visible through the cross-family association counter.
+    """
+    def grouped(rows):
+        result = {}
+        for row in rows:
+            key = (row["name"], row["identifier_field_raw"])
+            values = {k: v for k, v in row.items() if k not in ignored}
+            if "source_fields" in values:
+                values["source_fields"] = {
+                    k: v for k, v in values["source_fields"].items()
+                    if k not in {"physical_locator", "physical_locators"}}
+            result.setdefault(key, []).append(values)
+        return result
+
+    def encoded(value):
+        return json.dumps(value, sort_keys=True, ensure_ascii=False)
+
+    known = frozenset().union(*_BIELLA_FIELD_FAMILIES.values())
+    def family_values(rows, family):
+        return Counter(encoded({
+            k: v for k, v in row.items()
+            if (k not in known if family == "other" else k in _BIELLA_FIELD_FAMILIES[family])
+        }) for row in rows)
+
+    a, b = grouped(old), grouped(new)
+    counts = dict.fromkeys(_BIELLA_FIELD_COUNTERS, 0)
+    for key in a.keys() & b.keys():
+        if Counter(map(encoded, a[key])) == Counter(map(encoded, b[key])):
+            continue
+        # A pure multiplicity difference is visible in every family. Do not
+        # interpret that as a distinct changed value in each field.
+        changed = False
+        for family in (*_BIELLA_FIELD_FAMILIES, "other"):
+            if family_values(a[key], family) != family_values(b[key], family):
+                counts[f"shared_keys_changed_field_family_{family}"] += 1
+                changed = True
+        if not changed:
+            counts["shared_keys_changed_only_cross_field_association"] += 1
+    return counts
+
+
 def biella_observation_delta(old, new):
     """Compare exact documentary text keys and multisets; never resolve entities."""
     ignored = {"record_locator", "source_row_ordinal", "reference_date", "capture_sha256"}
@@ -327,6 +390,7 @@ def biella_observation_delta(old, new):
         "new_unmatched_cf_placement_occurrences": sum((bp - ap).values()),
         "old_unmatched_observations": unmatched(a, b), "new_unmatched_observations": unmatched(b, a),
     }
+    result.update(_biella_field_family_delta(old, new, ignored))
     for label, rows in (("old", old), ("new", new)):
         identifier_fields = {"identifier_field_raw", "identifiers"}
         result[label + "_identifier_shape_rows"] = sum(
@@ -523,7 +587,8 @@ def public_summary(report):
             if isinstance(delta, dict) and delta.get("status") in {
                     "outside_frozen_pair", "comparison_requires_review", "documentary_comparison_ready"}:
                 projected["biella_documentary_delta"] = {"status": delta["status"], **{
-                    k: v for k, v in delta.items() if k in _BIELLA_DELTA_COUNTERS and type(v) is int and v >= 0}}
+                    k: v for k, v in delta.items() if k in (_BIELLA_DELTA_COUNTERS | _BIELLA_FIELD_COUNTERS)
+                    and type(v) is int and v >= 0}}
             safe["sources"].append(projected)
         result["results"].append(safe)
     frozen = report.get("frozen_biella_replay")
