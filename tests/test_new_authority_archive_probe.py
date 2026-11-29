@@ -816,3 +816,75 @@ def test_sparse_shape_review_rejects_actual_out_of_bounds_even_when_format_only(
     book.close()
     with pytest.raises(ValueError, match="Sparse review coordinates exceed safe bounds"):
         workbook_structure(output.getvalue(), _review_sparse=True)
+
+
+def test_forli_line_profile_reconciles_physical_lines_and_redacts_values():
+    from white_list_archive.acquisition.new_authority_archive_probe import forli_pdf_line_profile
+
+    class Page:
+        width, height = 595, 842
+
+        def extract_text(self, **_):
+            return ("12345678901 SYNTHETIC PRIVATE NAME\n"
+                    "1234567890 SYNTHETIC OTHER NAME\n"
+                    "PRIVATE ADDRESS Provv. n. 1 del 01/01/2020 Scadenza 01/01/2021\n"
+                    "Sezioni: I II III\n"
+                    "AVVIO ISTRUTTORIA\n"
+                    "IN AGGIORNAMENTO\n"
+                    "lunedì 23 novembre 2026 Pagina 1 di 1\n")
+
+    result = forli_pdf_line_profile([Page()])
+    counts = result["physical_counts"]
+    assert counts["nonblank_lines"] == 7
+    assert counts["eleven_digit_start_shape_lines"] == 1
+    assert counts["ten_digit_start_shape_lines"] == 1
+    assert counts["provvedimento_shape_lines"] == 1
+    assert counts["section_shape_lines"] == 1
+    assert counts["other_nonblank_lines"] == 2
+    assert counts["footer_page_number_match"] == 1
+    assert counts["pages_without_single_footer"] == 0
+    assert counts["renewal_marker_lines"] == counts["applicant_marker_lines"] == 1
+    assert result["footer_date_clues"] == {"2026-11-23": 1}
+    assert not result["logical_record_census_approved"]
+    assert not result["official_edition_date_approved"]
+    encoded = json.dumps(result)
+    for value in ("12345678901", "1234567890", "PRIVATE NAME", "PRIVATE ADDRESS", "01/01/2020"):
+        assert value not in encoded
+
+
+def test_forli_exact_byte_probe_rejects_mismatch_and_never_approves():
+    from white_list_archive.acquisition.new_authority_archive_probe import audit_forli_current
+    raw = b"%PDF-synthetic"
+    digest = sha256(raw).hexdigest()
+
+    class Store:
+        def read_digest_verified(self, _):
+            return raw
+
+    def scan(_):
+        return {"logical_record_census_approved": False}
+
+    result = audit_forli_current(Store(), pin=(digest, len(raw)), scanner=scan)
+    assert result["originals_sha_verified"] == result["physical_profiles_completed"] == 1
+    assert not result["population_complete"]
+    assert not result["privacy_approved"]
+    assert not result["public_release_eligible"]
+    assert result["postgresql_writes"] == result["public_promotions"] == 0
+    mismatch = audit_forli_current(Store(), pin=(digest, len(raw) + 1), scanner=scan)
+    assert mismatch["originals_sha_verified"] == mismatch["physical_profiles_completed"] == 0
+
+
+def test_forli_footer_mismatch_is_reported_not_promoted():
+    from white_list_archive.acquisition.new_authority_archive_probe import forli_pdf_line_profile
+
+    class Page:
+        width, height = 595, 842
+
+        def extract_text(self, **_):
+            return "lunedì 31 novembre 2026 Pagina 2 di 3"
+
+    result = forli_pdf_line_profile([Page()])
+    assert result["physical_counts"]["footer_page_number_mismatch"] == 1
+    assert result["physical_counts"]["invalid_footer_date_clues"] == 1
+    assert result["footer_date_clues"] == {}
+    assert not result["official_edition_date_approved"]

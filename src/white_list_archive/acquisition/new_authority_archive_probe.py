@@ -869,6 +869,103 @@ def audit_current_novara_workbooks(store):
             "public_promotions": 0}
 
 
+# Exact combined-register discovery input, not an approved source binding.
+FORLI_CURRENT_PIN = ("d103a497fd5b824d50ce266982dd64e9a735a782388f8c2e07a327d2d7198886", 485823)
+_FORLI_MONTHS = {name: i for i, name in enumerate(
+    "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split(), 1)}
+_FORLI_FOOTER = re.compile(
+    r"^(?:luned[iì]|marted[iì]|mercoled[iì]|gioved[iì]|venerd[iì]|sabato|domenica)\s+"
+    r"(\d{1,2})\s+([a-z]+)\s+(20\d{2})\s+pagina\s+(\d+)\s+di\s+(\d+)$", re.I)
+
+
+def forli_pdf_line_profile(pages):
+    """Bounded physical text-line census, not the September parser or a record census."""
+    counts, dates = Counter(), Counter()
+    page_count = len(pages)
+    if not 0 < page_count <= 250:
+        raise ValueError("PDF page bounds")
+    for number, page in enumerate(pages, 1):
+        if not (0 < page.width <= 5000 and 0 < page.height <= 5000):
+            raise ValueError("PDF page bounds")
+        counts["pages"] += 1
+        body = page.extract_text(layout=True, x_tolerance=1, y_tolerance=3) or ""
+        if len(body) > 250000:
+            raise ValueError("PDF text bounds")
+        footer_count = 0
+        for raw_line in body.splitlines():
+            line = raw_line.strip()
+            if not line:
+                continue
+            counts["nonblank_lines"] += 1
+            if counts["nonblank_lines"] > 50000:
+                raise ValueError("PDF line bounds")
+            match = _FORLI_FOOTER.fullmatch(line)
+            if match:
+                counts["footer_shape_lines"] += 1
+                footer_count += 1
+                day, month, year, printed_page, printed_total = match.groups()
+                if int(printed_page) == number and int(printed_total) == page_count:
+                    counts["footer_page_number_match"] += 1
+                else:
+                    counts["footer_page_number_mismatch"] += 1
+                try:
+                    dates[date(int(year), _FORLI_MONTHS[month.lower()], int(day)).isoformat()] += 1
+                except (ValueError, KeyError):
+                    counts["invalid_footer_date_clues"] += 1
+            elif re.match(r"^\d{11}\s+\S", line):
+                counts["eleven_digit_start_shape_lines"] += 1
+            elif re.match(r"^\d{10}\s+\S", line):
+                counts["ten_digit_start_shape_lines"] += 1
+            elif "Provv." in line and "Scadenza" in line:
+                counts["provvedimento_shape_lines"] += 1
+            elif re.match(r"^Sezioni?\.?:", line, re.I):
+                counts["section_shape_lines"] += 1
+            else:
+                counts["other_nonblank_lines"] += 1
+            # Status markers may overlap physical categories: not status counts per record.
+            counts["renewal_marker_lines"] += bool(re.search(r"\bIN\s+AGGIORNAMENTO\b", line, re.I))
+            counts["applicant_marker_lines"] += bool(re.search(r"\bAVVIO\s+ISTRUTTORIA\b", line, re.I))
+        counts["pages_without_single_footer"] += footer_count != 1
+    buckets = ("footer_shape_lines", "eleven_digit_start_shape_lines",
+               "ten_digit_start_shape_lines", "provvedimento_shape_lines",
+               "section_shape_lines", "other_nonblank_lines")
+    if not counts["nonblank_lines"] or sum(counts[k] for k in buckets) != counts["nonblank_lines"]:
+        raise ValueError("Unreconciled physical line census")
+    return {"physical_counts": dict(counts), "footer_date_clues": dict(dates),
+            "logical_record_census_approved": False, "official_edition_date_approved": False}
+
+
+def _forli_pdf_profile(raw):
+    if not isinstance(raw, bytes) or not raw.startswith(b"%PDF-") or len(raw) > 2000000:
+        raise ValueError("Invalid bounded PDF")
+    with pdfplumber.open(BytesIO(raw)) as pdf:
+        return forli_pdf_line_profile(pdf.pages)
+
+
+def audit_forli_current(store, *, pin=FORLI_CURRENT_PIN, scanner=_forli_pdf_profile):
+    """One exact archived original; both logical populations remain unapproved."""
+    digest, size = pin
+    entry = {"original_sha256": digest, "expected_bytes": size, "source_bytes_verified": False}
+    try:
+        raw = store.read_digest_verified(digest)
+        if len(raw) != size or sha256(raw).hexdigest() != digest:
+            raise ValueError("Original identity mismatch")
+        entry["source_bytes_verified"] = True
+        entry["physical_pdf_line_profile"] = scanner(raw)
+    except Exception as exc:
+        entry["error_type"] = type(exc).__name__
+        entry["review_code"] = "source_only_review_incomplete"
+    return {"scope": "forli_cesena_current_combined_source_only",
+            "robot_revision": "44ccc0dd504c65a449bca3a3b7168b870e6a4b23",
+            "review_only": True, "originals_expected": 1,
+            "originals_sha_verified": int(entry["source_bytes_verified"]),
+            "physical_profiles_completed": int("physical_pdf_line_profile" in entry),
+            "population_complete": False, "source_edition_approved": False,
+            "official_edition_date_approved": False, "privacy_approved": False,
+            "public_release_eligible": False, "postgresql_writes": 0,
+            "public_promotions": 0, "results": [entry]}
+
+
 def main() -> int:
     config = StoreConfig.from_env()
     store = EvidenceStore(client_for(config), config)
@@ -882,11 +979,14 @@ def main() -> int:
     print(json.dumps(brescia, sort_keys=True))
     novara_current = audit_current_novara_workbooks(store)
     print(json.dumps(novara_current, sort_keys=True))
+    forli_current = audit_forli_current(store)
+    print(json.dumps(forli_current, sort_keys=True))
     return int(result["originals_verified"] != result["originals_expected"] or
                pdf_result["physical_profiles_completed"] != pdf_result["originals_expected"] or
                nuoro["physical_profiles_completed"] != nuoro["originals_expected"] or
                brescia["originals_verified"] != brescia["originals_expected"] or
-               novara_current["originals_verified"] != novara_current["originals_expected"])
+               novara_current["originals_verified"] != novara_current["originals_expected"] or
+               forli_current["physical_profiles_completed"] != forli_current["originals_expected"])
 
 
 if __name__ == "__main__":
