@@ -225,6 +225,7 @@ _BIELLA_DELTA_SHAS = frozenset({
     "3291b2d7614d961ec2c9ed16fb211ce11132f9ec09659b20c7f85508d802413e",
     "a16b3558ea56d4770efaea46973036a4da1fa8dbc53f33a664aec07c8a46e379",
 })
+_BIELLA_REPLAY_SHA = "60fa8903200505d0621f17685fb9520ed129cdf71cdd8bb582e132743fad23ca"
 _BIELLA_DELTA_DATE = "2026-11-25"
 _BIELLA_DELTA_BYTES = 204481
 _BIELLA_DELTA_COUNTERS = frozenset({
@@ -436,6 +437,32 @@ def triage(jobs, inspect):
             "results": results, "publications": 0, "approvals": 0}
 
 
+def frozen_biella_jobs(state, source_config):
+    """Read-only replay of one reviewed candidate against the exact old baseline.
+
+    Use the existing exact-hash selector, then restore the actual approved config
+    before verification/interpretation. The temporary selection pin is not an
+    approval, and neither the normal latest jobs nor source config are mutated.
+    """
+    from white_list_archive.publishing import biella_review
+    from copy import deepcopy
+    configs = [c for c in source_config["sources"] if c["authority_key"] == "biella"]
+    if (len(configs) != 2 or
+            {c.get("source_key") for c in configs} != {"biella-listed", "biella-applicants"} or
+            Counter(c.get("population_scope") for c in configs) != {"listed": 1, "applicant": 1} or
+            any(c.get("sha256") != biella_review.SOURCE_SHA256 or
+                c.get("reference_date") != biella_review.REFERENCE_DATE or
+                c.get("resources") is not None for c in configs)):
+        return []
+    by_key = {c["source_key"]: c for c in configs}
+    pinned = {"sources": [{**c, "sha256": _BIELLA_REPLAY_SHA} for c in configs]}
+    jobs, _ = transform.select_reviewed_jobs(state, pinned, approved_only=True)
+    if (len(jobs) != 2 or
+            any(j["captures"]["primary"]["state"]["byte_size"] != _BIELLA_DELTA_BYTES for j in jobs)):
+        return []
+    return [{**j, "config": deepcopy(by_key[j["source_key"]])} for j in jobs]
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", type=Path, required=True)
@@ -445,11 +472,18 @@ def main(argv=None):
         from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
         config = StoreConfig.from_env()
         store = EvidenceStore(client_for(config), config)
-        jobs, _ = transform.select_reviewed_jobs(
-            json.loads(args.state.read_text()), json.loads(args.source_config.read_text()),
-            include_unchanged=True,
-        )
+        state = json.loads(args.state.read_text())
+        source_config = json.loads(args.source_config.read_text())
+        jobs, _ = transform.select_reviewed_jobs(state, source_config, include_unchanged=True)
         report = triage(jobs, lambda job: inspect_job(job, store))
+        frozen = frozen_biella_jobs(state, source_config)
+        if frozen:
+            latest = [j for j in jobs if j["config"]["authority_key"] == "biella"]
+            # Do not repeat the same exact capture when the normal lane selected it.
+            if ({(j["source_key"], j["captures"]["primary"]["state"]["capture_id"]) for j in frozen}
+                    != {(j["source_key"], j["captures"]["primary"]["state"]["capture_id"]) for j in latest}):
+                report["frozen_biella_replay"] = triage(
+                    frozen, lambda job: inspect_job(job, store))["results"][0]
         transform.persist_operational_report(store, report)
     except Exception:
         print(json.dumps({"readiness_operational_status": "failed", "publications": 0, "approvals": 0}))
@@ -492,6 +526,10 @@ def public_summary(report):
                     k: v for k, v in delta.items() if k in _BIELLA_DELTA_COUNTERS and type(v) is int and v >= 0}}
             safe["sources"].append(projected)
         result["results"].append(safe)
+    frozen = report.get("frozen_biella_replay")
+    if isinstance(frozen, dict) and frozen.get("authority_key") == "biella":
+        result["frozen_biella_replay"] = public_summary({
+            "kind": report["kind"], "results": [frozen]})["results"][0]
     return result
 
 

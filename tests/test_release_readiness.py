@@ -358,3 +358,46 @@ def test_biella_cf_delta_detects_equal_shape_counts_but_changed_values_and_place
     assert delta["new_unmatched_cf_placement_occurrences"] == 1
     assert all(token not in json.dumps(safe) for token in (first, second, "SYNTHETIC", "raw_token"))
     assert safe["approvals"] == safe["publications"] == 0
+
+
+def test_frozen_biella_replays_exact_pair_not_latest_or_approval():
+    from copy import deepcopy
+    from test_auto_transform import _scalar, _history, H2
+    from white_list_archive.publishing import biella_review
+
+    state, config = _scalar()
+    template = config["sources"][0]
+    config["sources"] = []
+    state["robots"] = {"biella": {"population_mapping_reviewed": True, "resources": {}}}
+    for population, key in (("listed", "biella-listed"), ("applicant", "biella-applicants")):
+        source = {**deepcopy(template), "source_key": key, "authority_key": "biella",
+                  "population_scope": population, "resource_url": "https://official.example/" + population,
+                  "sha256": biella_review.SOURCE_SHA256, "reference_date": biella_review.REFERENCE_DATE}
+        source.pop("resources", None)
+        config["sources"].append(source)
+        frozen = _history(key, readiness._BIELLA_REPLAY_SHA, "frozen-" + population,
+                          "2026-11-26T12:00:00Z")
+        frozen["byte_size"] = readiness._BIELLA_DELTA_BYTES
+        latest = _history(key, H2, "latest-" + population, "2026-11-28T12:00:00Z")
+        state["robots"]["biella"]["resources"][source["resource_url"]] = {"capture_history": [frozen, latest]}
+    original = deepcopy(config)
+    jobs = readiness.frozen_biella_jobs(state, config)
+    assert len(jobs) == 2
+    assert {j["captures"]["primary"]["state"]["sha256"] for j in jobs} == {readiness._BIELLA_REPLAY_SHA}
+    assert all(j["config"]["sha256"] == biella_review.SOURCE_SHA256 for j in jobs)
+    assert all(readiness.transform._parse_config(j)["reference_date"] == "" for j in jobs)
+    assert config == original
+    latest, _ = readiness.transform.select_reviewed_jobs(state, config, include_unchanged=True)
+    assert {j["captures"]["primary"]["state"]["sha256"] for j in latest} == {H2}
+    safe = readiness.public_summary({"kind": "archived-release-readiness", "results": [],
+        "frozen_biella_replay": {"authority_key": "biella", "status": "review_metadata_ready",
+            "sources": [{"source_key": "biella-listed", "private_value": "DO NOT EMIT",
+                         "publication_approved": False}]}})
+    assert "DO NOT EMIT" not in json.dumps(safe)
+    assert safe["approvals"] == safe["publications"] == 0
+    assert safe["frozen_biella_replay"]["sources"][0]["publication_approved"] is False
+    config["sources"][0]["reference_date"] = "2026-11-25"
+    assert readiness.frozen_biella_jobs(state, config) == []
+    config = original
+    state["robots"]["biella"]["resources"]["https://official.example/applicant"]["capture_history"].pop(0)
+    assert readiness.frozen_biella_jobs(state, config) == []

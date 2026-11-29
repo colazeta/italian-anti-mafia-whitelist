@@ -47,3 +47,20 @@ individual digests or paths. Equal counts or equal token multisets cannot
 prove privacy clearance, identity, administrative events or the acceptability
 of other personal data. This is a bounded review aid, not an automated
 approval rule. Production acceptance remains necessary.
+
+
+## 29 November: exact archived replay, independent of latest capture
+
+Run 46200794735/job 141152351389 again verified a distinct latest candidate
+(7f8c30497d29d6c4c6b3aacd1077ba1065f044c5f61015b1a20e679cab1074fb),
+with the bounded comparison outside the frozen pair. Robot-state
+fc1de2663233ae3f6e119768fa1454c4ce43aa6b retains the first independently
+reviewed 25 November candidate (60fa8903…d23ca) for both logical populations,
+each 204481 bytes. The proposed separate replay uses only that exact SHA and
+the unchanged 12 November baseline. It uses the existing immutable catalogue
+and source-byte checks, strict source parser/census, explicit update date and
+old-edition qualification; normal latest readiness is preserved. Missing
+populations, size mismatch or changed baseline cannot select the replay.
+Separate redacted aggregate results are not an approval, privacy clearance,
+or replacement for the current-publication intent. No new workflow,
+permissions, storage location or publisher. Production proof pending.
