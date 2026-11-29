@@ -401,3 +401,29 @@ def test_frozen_biella_replays_exact_pair_not_latest_or_approval():
     config = original
     state["robots"]["biella"]["resources"]["https://official.example/applicant"]["capture_history"].pop(0)
     assert readiness.frozen_biella_jobs(state, config) == []
+
+
+def test_biella_field_family_delta_distinguishes_marginals_and_association():
+    common = {"name": "SYNTHETIC", "identifier_field_raw": "", "source_status": "listed"}
+    a = {**common, "registered_office": "PRIVATE A", "requested_activities": ["X"]}
+    b = {**common, "registered_office": "PRIVATE B", "requested_activities": ["Y"]}
+    changed = {**a, "registered_office": "PRIVATE C"}
+    delta = readiness.biella_observation_delta([a], [changed])
+    assert delta["shared_keys_changed_field_family_address"] == 1
+    assert delta["shared_keys_changed_field_family_identity"] == 0
+    assert delta["shared_keys_changed_field_family_source_text"] == 0
+    swapped = [{**a, "requested_activities": ["Y"]}, {**b, "requested_activities": ["X"]}]
+    delta = readiness.biella_observation_delta([a, b], swapped)
+    assert delta["shared_keys_changed_substantive_values"] == 1
+    assert delta["shared_keys_changed_field_family_address"] == 0
+    assert delta["shared_keys_changed_field_family_activities"] == 0
+    assert delta["shared_keys_changed_only_cross_field_association"] == 1
+    safe = readiness.public_summary({"kind": "archived-release-readiness", "results": [
+        {"authority_key": "biella", "status": "review_metadata_ready", "sources": [
+            {"source_key": "biella-listed", "biella_documentary_delta": {
+                "status": "documentary_comparison_ready", **delta,
+                "shared_keys_changed_field_family_PRIVATE": 1}}]}]})
+    assert "PRIVATE" not in json.dumps(safe)
+    assert safe["results"][0]["sources"][0]["biella_documentary_delta"][
+        "shared_keys_changed_only_cross_field_association"] == 1
+    assert safe["approvals"] == safe["publications"] == 0

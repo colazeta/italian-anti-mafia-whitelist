@@ -64,3 +64,29 @@ populations, size mismatch or changed baseline cannot select the replay.
 Separate redacted aggregate results are not an approval, privacy clearance,
 or replacement for the current-publication intent. No new workflow,
 permissions, storage location or publisher. Production proof pending.
+
+
+## 29 November — protected frozen replay accepted as a review aid
+
+Run 46229031916, job 141240494895, verified the original and immutable
+capture provenance of both logical populations of the frozen 25 November
+HTML (204481 bytes, SHA-256
+`60fa8903200505d0621f17685fb9520ed129cdf71cdd8bb582e132743fad23ca`).
+Listed: 240 physical sector rows, 133 observations, 110 listed and 23
+renewal/update. Applicant: 111 physical rows and observations, 91 listed,
+16 pending and 4 renewal/update. Both complete semantic and public
+digests were obtained. Zero new-only textual keys and zero unmatched
+CF-shaped values or placements; the comparison is not privacy approval.
+Three listed groups and one applicant group have substantive differences;
+one listed group changes multiplicity and two change status.
+
+The next bounded review distinguishes changed identity, address, activity,
+status/date, source-text and remaining-field families, using complete
+per-group multisets. Counts may overlap and multiplicity changes alone
+can affect every family; cross-family associations with unchanged marginal
+multisets are explicitly counted. This is a diagnostic of the same
+frozen replay, not a new parser, automatic approval, or proof that a
+potentially identifying value is appropriate to publish. Only fixed
+aggregate counters leave the protected worker. Source fields, legal
+meaning, privacy and the finite publication intent remain separately
+reviewable. No public config, permissions or workflow changes.
