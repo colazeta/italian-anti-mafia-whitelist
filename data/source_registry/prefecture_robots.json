@@ -1596,7 +1596,8 @@
       "name": "Livorno",
       "region": "Toscana",
       "landing_pages": [
-        "https://prefettura.interno.gov.it/it/prefetture/livorno/white-list-0"
+        "https://prefettura.interno.gov.it/it/prefetture/livorno/white-list-0",
+        "https://prefettura.interno.gov.it/it/prefetture/livorno/white-list-elenco-imprese-iscritte"
       ],
       "allowed_hosts": [
         "prefettura.interno.gov.it"
@@ -2098,7 +2099,8 @@
       "name": "Pavia",
       "region": "Lombardia",
       "landing_pages": [
-        "https://prefettura.interno.gov.it/it/prefetture/pavia/evidenza/white-list"
+        "https://prefettura.interno.gov.it/it/prefetture/pavia/evidenza/white-list",
+        "https://prefettura.interno.gov.it/it/prefetture/pavia/white-list-elenco-imprese-iscritte"
       ],
       "allowed_hosts": [
         "prefettura.interno.gov.it"
@@ -2554,7 +2556,11 @@
       "name": "Reggio Emilia",
       "region": "Emilia-Romagna",
       "landing_pages": [
-        "https://prefettura.interno.gov.it/it/prefetture/reggio-emilia/evidenza/white-list"
+        "https://prefettura.interno.gov.it/it/prefetture/reggio-emilia/evidenza/white-list",
+        "https://prefettura.interno.gov.it/it/prefetture/reggio-emilia/white-list-elenco-imprese-iscritte",
+        "https://prefettura.interno.gov.it/it/prefetture/reggio-emilia/white-list-elenco-imprese-iscritte-ricostruzione-post-sisma-2012-0",
+        "https://prefettura.interno.gov.it/it/prefetture/reggio-emilia/white-list-elenco-imprese-richiedenti",
+        "https://prefettura.interno.gov.it/it/prefetture/reggio-emilia/white-list-elenco-imprese-richiedenti-ricostruzione-emilia"
       ],
       "allowed_hosts": [
         "prefettura.interno.gov.it"
@@ -2976,6 +2982,7 @@
       "name": "Trieste",
       "region": "Friuli-Venezia Giulia",
       "landing_pages": [
+        "https://prefettura.interno.gov.it/it/prefetture/trieste/elenco-imprese-richiedenti-iscrizione-white-list-29-dl-240614-n",
         "https://prefettura.interno.gov.it/it/prefetture/trieste/evidenza/white-list"
       ],
       "allowed_hosts": [
@@ -3044,7 +3051,9 @@
       "name": "Venezia",
       "region": "Veneto",
       "landing_pages": [
-        "https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list"
+        "https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list",
+        "https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-imprese-iscritte",
+        "https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-richiedenti"
       ],
       "allowed_hosts": [
         "prefettura.interno.gov.it"
