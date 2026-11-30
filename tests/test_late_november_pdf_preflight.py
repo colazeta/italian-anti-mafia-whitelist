@@ -1,0 +1,109 @@
+"""Bounded candidate readback and privacy regression; no real source rows."""
+from hashlib import sha256
+import json
+from pathlib import Path
+
+import pytest
+
+from white_list_archive.acquisition import late_november_pdf_preflight as qa
+
+
+class FakePage:
+    width = 600
+    height = 800
+
+    def __init__(self, rows, text=""):
+        self.rows = rows
+        self.text = text
+
+    def crop(self, _rect):
+        return self
+
+    def extract_text(self):
+        return self.text
+
+    def find_tables(self):
+        return [self]
+
+    def extract(self):
+        return self.rows
+
+    def close(self):
+        pass
+
+
+def test_seven_cell_shapes_never_stitch_or_emit_values():
+    private = "PRIVATE PERSON"
+    rows = [
+        ["Ragione Sociale", "Sede", "", "Codice Fiscale", "Data", "Data", ""],
+        [private, "", "", "RSSMRA85M01H501Z", "", "", ""],
+        ["", "", "", "", "continuation", "", ""],
+        [""] * 7,
+    ]
+    report = qa.profile_pages([FakePage(rows, "Elenco imprese iscritte aggiornato al 26/11/2026")],
+                              "perugia", "listed")
+    assert report["counts"]["physical_rows"] == 4
+    assert report["counts"]["labelled_candidate_date_clue_pages"] == 1
+    assert report["positional_clues_not_logical_rows"]["seven_cell_exact_header"] == 1
+    assert report["positional_clues_not_logical_rows"]["nonheader_blank_first_cell"] == 1
+    assert report["logical_record_census_approved"] is False
+    assert report["official_edition_date_approved"] is False
+    assert private not in json.dumps(report)
+    assert "RSSMRA85M01H501Z" not in json.dumps(report)
+    assert "continuation" not in json.dumps(report)
+
+
+def test_date_without_label_and_number_only_remain_clues():
+    report = qa.profile_pages([FakePage([["1", ""], ["2", "PRIVATE"]], "24/11/2026")],
+                              "reggio-calabria", "listed")
+    assert report["counts"]["candidate_date_margin_clue_pages"] == 1
+    assert report["counts"]["labelled_candidate_date_clue_pages"] == 0
+    assert report["positional_clues_not_logical_rows"]["numeric_only_rows"] == 1
+    assert report["positional_clues_not_logical_rows"]["numeric_with_other_cells_rows"] == 1
+    assert "PRIVATE" not in json.dumps(report)
+
+
+def test_finite_pairs_and_mismatch_never_approve(monkeypatch):
+    objects = {}
+    pins = {}
+    for authority in qa.PINS:
+        pair = []
+        for population in ("listed", "applicant"):
+            raw = (authority + population).encode()
+            digest = sha256(raw).hexdigest()
+            objects[digest] = raw
+            pair.append((population, digest, len(raw)))
+        pins[authority] = tuple(pair)
+    monkeypatch.setattr(qa, "PINS", pins)
+    corrupt = pins["perugia"][0][1]
+    class Store:
+        def read_digest_verified(self, digest):
+            return b"WRONG" if digest == corrupt else objects[digest]
+    report = qa.audit(Store(), scanner=lambda *_: {"logical_record_census_approved": False})
+    assert report["originals_expected"] == 6
+    assert report["originals_sha_verified"] == report["physical_profiles_completed"] == 5
+    assert report["privacy_approved"] is report["public_release_eligible"] is False
+    assert report["postgresql_writes"] == report["public_promotions"] == 0
+    assert "WRONG" not in json.dumps(report)
+
+
+def test_source_exceptions_redacted_and_bounds(monkeypatch):
+    class Store:
+        def read_digest_verified(self, _):
+            raise RuntimeError("PRIVATE SOURCE VALUE")
+    report = qa.audit(Store())
+    assert report["originals_sha_verified"] == 0
+    assert "PRIVATE SOURCE VALUE" not in json.dumps(report)
+    with pytest.raises(ValueError):
+        qa.scan_pdf(b"not PDF", "perugia", "listed")
+    with pytest.raises(ValueError):
+        qa.profile_pages([FakePage([])], "perugia", "listed")
+
+
+def test_existing_worker_only():
+    workflow = (Path(__file__).resolve().parents[1] /
+                ".github/workflows/transform-reviewed-captures.yml").read_text()
+    block = workflow.split("- name: Audit finite late-November Perugia Reggio Savona PDFs (source only)", 1)[1].split("- name:", 1)[0]
+    assert "matrix.shard == 2 && !cancelled()" in block
+    assert "continue-on-error: true" in block
+    assert "python -m white_list_archive.acquisition.late_november_pdf_preflight" in block

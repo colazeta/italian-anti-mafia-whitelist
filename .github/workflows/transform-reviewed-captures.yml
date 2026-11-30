@@ -24,6 +24,7 @@ on:
       - 'src/white_list_archive/acquisition/catania_november20_tail_review.py'
       - 'src/white_list_archive/acquisition/reggio_archive_census.py'
       - 'src/white_list_archive/acquisition/new_authority_archive_probe.py'
+      - 'src/white_list_archive/acquisition/late_november_pdf_preflight.py'
       - 'src/white_list_archive/acquisition/verona_archive_preflight.py'
       - 'src/white_list_archive/acquisition/la_spezia_archive_preflight.py'
       - 'src/white_list_archive/acquisition/lecce_archive_preflight.py'
@@ -138,6 +139,11 @@ jobs:
             sleep $((attempt * 3))
           done
           python -m pip install -e '.[publication,storage,database]' pytest
+      # Finite archive-only QA, independent of failed database stages.
+      - name: Audit finite late-November Perugia Reggio Savona PDFs (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.late_november_pdf_preflight
       - name: Recover and replay reviewed archive manifests
         id: archive_replay
         if: matrix.shard == 1
