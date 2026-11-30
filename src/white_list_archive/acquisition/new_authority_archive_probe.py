@@ -878,9 +878,54 @@ _FORLI_FOOTER = re.compile(
     r"(\d{1,2})\s+([a-z]+)\s+(20\d{2})\s+pagina\s+(\d+)\s+di\s+(\d+)$", re.I)
 
 
+def _forli_numeric_block_profile(lines):
+    """Count numeric-start blocks and anchor ambiguity without extracting records."""
+    counts = Counter()
+    block = None
+
+    def finish():
+        if block is None:
+            return
+        counts["numeric_start_blocks"] += 1
+        if block["provvedimento"] == block["section"] == 1:
+            counts["blocks_single_anchor_pair"] += 1
+        else:
+            counts["blocks_missing_or_multiple_anchors"] += 1
+        for kind in ("provvedimento", "section"):
+            counts[f"assigned_{kind}_lines"] += block[kind]
+            counts[f"blocks_without_{kind}"] += block[kind] == 0
+            counts[f"blocks_multiple_{kind}"] += block[kind] > 1
+        counts["blocks_multiple_status_markers"] += block["status"] > 1
+
+    for raw_line in lines:
+        line = raw_line.strip()
+        if not line or _FORLI_FOOTER.fullmatch(line):
+            continue
+        if re.match(r"^\d{10,11}\s+\S", line):
+            finish()
+            block = Counter()
+            continue
+        kind = ("provvedimento" if "Provv." in line and "Scadenza" in line else
+                "section" if re.match(r"^Sezioni?\.?:", line, re.I) else None)
+        if block is None:
+            counts["nonblank_before_first_numeric_start"] += 1
+            if kind:
+                counts[f"unassigned_{kind}_lines"] += 1
+        else:
+            if kind:
+                block[kind] += 1
+            block["status"] += len(re.findall(r"\b(?:IN\s+AGGIORNAMENTO|AVVIO\s+ISTRUTTORIA)\b", line, re.I))
+    finish()
+    counts["pages_with_unbalanced_anchors"] += bool(
+        counts["unassigned_provvedimento_lines"] or counts["unassigned_section_lines"] or
+        counts["blocks_missing_or_multiple_anchors"])
+    return counts
+
+
 def forli_pdf_line_profile(pages):
     """Bounded physical text-line census, not the September parser or a record census."""
     counts, dates = Counter(), Counter()
+    block_counts = Counter()
     page_count = len(pages)
     if not 0 < page_count <= 250:
         raise ValueError("PDF page bounds")
@@ -892,6 +937,7 @@ def forli_pdf_line_profile(pages):
         if len(body) > 250000:
             raise ValueError("PDF text bounds")
         footer_count = 0
+        block_counts.update(_forli_numeric_block_profile(body.splitlines()))
         for raw_line in body.splitlines():
             line = raw_line.strip()
             if not line:
@@ -931,7 +977,18 @@ def forli_pdf_line_profile(pages):
                "section_shape_lines", "other_nonblank_lines")
     if not counts["nonblank_lines"] or sum(counts[k] for k in buckets) != counts["nonblank_lines"]:
         raise ValueError("Unreconciled physical line census")
+    if (block_counts["numeric_start_blocks"] !=
+            counts["eleven_digit_start_shape_lines"] + counts["ten_digit_start_shape_lines"] or
+            block_counts["numeric_start_blocks"] !=
+            block_counts["blocks_single_anchor_pair"] + block_counts["blocks_missing_or_multiple_anchors"]):
+        raise ValueError("Unreconciled numeric block diagnostic")
+    for kind in ("provvedimento", "section"):
+        if (block_counts[f"assigned_{kind}_lines"] + block_counts[f"unassigned_{kind}_lines"] !=
+                counts[f"{kind}_shape_lines"]):
+            raise ValueError("Unreconciled anchor diagnostic")
     return {"physical_counts": dict(counts), "footer_date_clues": dict(dates),
+            "numeric_block_diagnostic": {"diagnostic_only": True,
+                                         "counts": dict(block_counts)},
             "logical_record_census_approved": False, "official_edition_date_approved": False}
 
 
