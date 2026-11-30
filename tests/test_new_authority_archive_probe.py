@@ -888,3 +888,41 @@ def test_forli_footer_mismatch_is_reported_not_promoted():
     assert result["physical_counts"]["invalid_footer_date_clues"] == 1
     assert result["footer_date_clues"] == {}
     assert not result["official_edition_date_approved"]
+
+
+def test_forli_numeric_blocks_detect_missing_starts_and_ambiguous_anchors():
+    from white_list_archive.acquisition.new_authority_archive_probe import forli_pdf_line_profile
+
+    class Page:
+        width, height = 595, 842
+
+        def extract_text(self, **_):
+            return ("PRIVATE UNATTRIBUTED Provv. n. 1 del 01/01/2020 Scadenza 01/01/2021\n"
+                    "Sezioni: I\n"
+                    "12345678901 PRIVATE START IN AGGIORNAMENTO\n"
+                    "PRIVATE ADDRESS Provv. n. 2 del 01/01/2020 Scadenza 01/01/2021\n"
+                    "Sezioni: I\n"
+                    "PRIVATE NONNUMERIC START\n"
+                    "PRIVATE ADDRESS Provv. n. 3 del 01/01/2020 Scadenza 01/01/2021\n"
+                    "Sezioni: I\n"
+                    "AVVIO ISTRUTTORIA\n"
+                    "1234567890 PRIVATE OTHER\n"
+                    "PRIVATE ADDRESS Provv. n. 4 del 01/01/2020 Scadenza 01/01/2021\n"
+                    "Sezioni: I\n"
+                    "lunedì 23 novembre 2026 Pagina 1 di 1\n")
+
+    result = forli_pdf_line_profile([Page()])
+    profile = result["numeric_block_diagnostic"]
+    counts = profile["counts"]
+    assert profile["diagnostic_only"]
+    assert counts["numeric_start_blocks"] == 2
+    assert counts["blocks_single_anchor_pair"] == 1
+    assert counts["blocks_missing_or_multiple_anchors"] == 1
+    assert counts["blocks_multiple_provvedimento"] == counts["blocks_multiple_section"] == 1
+    assert counts["unassigned_provvedimento_lines"] == counts["unassigned_section_lines"] == 1
+    assert counts["assigned_provvedimento_lines"] == counts["assigned_section_lines"] == 3
+    assert counts["blocks_multiple_status_markers"] == 1
+    assert counts["pages_with_unbalanced_anchors"] == 1
+    assert not result["logical_record_census_approved"]
+    assert "PRIVATE" not in json.dumps(result)
+    assert "12345678901" not in json.dumps(result)
