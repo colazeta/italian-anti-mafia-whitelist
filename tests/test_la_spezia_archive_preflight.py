@@ -233,3 +233,65 @@ def test_aligned_cell_delta_refuses_different_shapes_and_distinguishes_header_ma
     assert result["changed_header_tag_rows"] == 1
     assert result["changed_cell_rows"] == 0
     assert "12345678901" not in json.dumps(result)
+
+
+def _listed_header():
+    return ("<tr><td>Ragione Sociale</td><td>Sede Legale</td><td>Partita Iva</td>"
+            "<td>Data iscrizione</td><td>Data scadenza iscrizione</td><td>Note</td></tr>")
+
+
+def test_current_review_plain_section_label_exact_header_and_unmapped_residual():
+    data = ("<tr><td>PRIVATE NAME</td><td>PRIVATE ADDRESS</td><td>12345678901</td>"
+            "<td>01/11/2026</td><td>31/02/2027</td><td>in aggiornamento</td></tr>")
+    raw = ("<html><p><span>Sezione 1</span> - attività</p><table>" + _listed_header() +
+           data + "</table><table>" + data + "</table></html>").encode()
+    report = qa.review_source_content(raw, "listed")
+    assert report["tables"][0]["single_section_label_candidate"] == 1
+    assert report["tables"][0]["exact_first_row_header"] is True
+    assert report["tables"][1]["single_section_label_candidate"] is None
+    assert report["counts"]["data_shaped_rows_under_exact_header"] == 1
+    assert report["counts"]["unresolved_physical_rows"] == 1
+    assert report["counts"]["expiry_date_review_required"] == 1
+    assert report["counts"]["note_exact_in_aggiornamento"] == 1
+    assert report["sector_mapping_approved"] is report["privacy_approved"] is False
+    assert "PRIVATE" not in json.dumps(report)
+    assert "12345678901" not in json.dumps(report)
+    assert "31/02/2027" not in json.dumps(report)
+
+
+def test_current_review_ambiguous_sections_and_nonexact_headers_fail_closed():
+    raw = ("<html><p>Sezione 1</p><p>Sezione 2</p><table>" + _listed_header() +
+           "<tr><td>PRIVATE</td><td>a</td><td>b</td><td>c</td><td>d</td><td>e</td></tr>"
+           "</table><p>Sezione 3</p><table>" + _listed_header().replace("Note", "Other") +
+           "</table></html>").encode()
+    report = qa.review_source_content(raw, "listed")
+    assert report["tables"][0]["explicit_section_codes"] == [1, 2]
+    assert report["tables"][0]["single_section_label_candidate"] is None
+    assert report["tables"][1]["exact_first_row_header"] is False
+    assert report["counts"]["unresolved_physical_rows"] == 2
+    assert report["counts"].get("data_shaped_rows_under_exact_header", 0) == 0
+
+
+def test_current_applicant_review_never_assigns_outcome_or_exposes_cf():
+    header = "<tr>" + "".join("<td>" + v + "</td>" for v in qa._HEADER_CONTRACTS["applicant"]) + "</tr>"
+    raw = ("<html><table>" + header + "<tr><td>PRIVATE</td><td>address</td><td></td>"
+           "<td>12345678901</td><td>Sez. 1</td><td>01/11/2026</td>"
+           "<td>RSSMRA85M01H501Z</td></tr></table></html>").encode()
+    report = qa.review_source_content(raw, "applicant")
+    assert report["counts"]["outcome_nonblank_review_required"] == 1
+    assert report["counts"]["cf_shape_outside_identifier_rows"] == 1
+    assert report["status_approved"] is False
+    assert "RSSMRA85M01H501Z" not in json.dumps(report)
+
+
+def test_current_content_audit_refuses_unmatched_original_and_redacts_exception():
+    pins = (("listed", "a" * 64, 10), ("applicant", "b" * 64, 10))
+    class Store:
+        def read_digest_verified(self, digest):
+            if digest.startswith("a"):
+                return b"mismatch"
+            raise RuntimeError("PRIVATE PROVIDER DETAIL")
+    result = qa.audit_current_content(Store(), pins=pins)
+    assert result["originals_sha_verified"] == result["content_reviews_completed"] == 0
+    assert result["public_release_eligible"] is False
+    assert "PRIVATE" not in json.dumps(result)
