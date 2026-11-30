@@ -903,7 +903,7 @@ def _forli_numeric_block_profile(lines):
             continue
         if re.match(r"^\d{10,11}\s+\S", line):
             finish()
-            block = Counter()
+            block = Counter(status=len(re.findall(r"\b(?:IN\s+AGGIORNAMENTO|AVVIO\s+ISTRUTTORIA)\b", line, re.I)))
             continue
         kind = ("provvedimento" if "Provv." in line and "Scadenza" in line else
                 "section" if re.match(r"^Sezioni?\.?:", line, re.I) else None)
