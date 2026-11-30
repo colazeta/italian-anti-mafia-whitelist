@@ -1,0 +1,7 @@
+# Late-November candidate PDF readback — 30 November 2026
+
+Exact finite pins are taken from robot-state@44ccc0dd504c65a449bca3a3b7168b870e6a4b23, with archive and resource SHA equal and byte lengths matched to the capture metadata. See ledger #225 comments 7269209610, 7272258058 and 7276115566. Perugia official attachment titles indicate 26 November; Reggio 24 November is a filename clue; Savona dates are unknown. All are hypotheses until exact protected original QA. Earlier variants and all selected sources remain immutable.
+
+The existing protected transformer shard 2 performs a bounded source-only check on all six exact PDFs, independent of the database. It recomputes SHA and size, partitions every physical table row, records finite header/margin and identifier-shape counts and detects layout changes. Perugia's previous exact 5 November parser pins and continuation profile remain untouched: seven-cell counts are not logical rows. Reggio's 16 November census and public digests cannot be reused for 24 November. Savona's candidate population names do not prove source completeness. No raw fields or locators are emitted. All date, logical census, privacy, binding and release approval flags remain false.
+
+Next: read actual protected aggregate receipt; if successful reconcile content, all continuations/statuses/dates and privacy independently before finite intent. No change to source manifest, selector, public contract, publisher, database, permissions or schedule. This PR is not evidence that any source has yet been read back.
