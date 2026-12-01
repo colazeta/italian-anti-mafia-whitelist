@@ -507,6 +507,50 @@ def _calendar_shape(value):
     return "calendar_value"
 
 
+
+def _residual_table_review(parser, summaries, population):
+    """Compare unresolved table rows to attributable rows, without assigning scope.
+
+    Exact tuples are document rows, not entity keys. Even exact overlap does
+    not establish that an unlabelled table is redundant or can be discarded.
+    """
+    accepted = []
+    residual = []
+    for summary in summaries:
+        ordinal = summary["table_ordinal"]
+        rows = [cells for table, _, cells in parser.physical_rows if table == ordinal]
+        header = summary["exact_first_row_header"]
+        attributable = header and (population != "listed" or
+                                   summary["single_section_label_candidate"] is not None)
+        for index, cells in enumerate(rows):
+            if (index == 0 and header) or not any(cells):
+                continue
+            if (attributable and len(cells) == len(_HEADER_CONTRACTS[population]) and
+                    cells[0] and tuple(_header_normalise(c) for c in cells) != _HEADER_CONTRACTS[population]):
+                accepted.append(cells)
+            else:
+                residual.append(cells)
+    known = set(accepted)
+    widths = Counter(str(len(c)) for c in residual)
+    counts = Counter()
+    id_index = 2 if population == "listed" else 3
+    date_index = 3 if population == "listed" else 5
+    for cells in residual:
+        counts["exact_tuple_overlap_with_attributed_rows"] += cells in known
+        counts["no_exact_tuple_overlap"] += cells not in known
+        if len(cells) == len(_HEADER_CONTRACTS[population]):
+            counts["expected_width_rows"] += 1
+            counts["expected_width_name_present"] += bool(cells[0])
+            counts["expected_width_identifier_shape"] += bool(
+                re.fullmatch(r"\d{11}", cells[id_index]) or _CF_SHAPE.search(cells[id_index]))
+            counts["expected_width_calendar_date"] += _calendar_shape(cells[date_index]) == "calendar_value"
+    return {"attributed_physical_rows": len(accepted),
+            "distinct_exact_attributed_tuples_not_entities": len(known),
+            "unresolved_nonblank_rows": len(residual), "unresolved_widths": dict(widths),
+            "unresolved_shape_counts": dict(counts), "residual_scope_approved": False,
+            "deduplication_approved": False}
+
+
 def review_source_content(raw, population):
     """Finite content gates on exact headers and explicit labels, not a parser.
 
@@ -574,6 +618,7 @@ def review_source_content(raw, population):
     if sum(t["physical_rows"] for t in summaries) != profile["physical_table_rows"]:
         raise ValueError("Content review totals disagree")
     return {"physical_rows": profile["physical_table_rows"], "tables": summaries,
+            "residual_table_review": _residual_table_review(parser, summaries, population),
             "trailing_section_label_count": len(parser.pending_codes),
             "counts": dict(total), "logical_record_census_approved": False,
             "sector_mapping_approved": False, "status_approved": False,
