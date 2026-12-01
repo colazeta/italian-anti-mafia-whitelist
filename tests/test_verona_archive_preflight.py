@@ -169,3 +169,27 @@ def test_pdf_total_aggregates_shape_clues_but_never_approves(monkeypatch):
     assert result["identifier_syntax_only_not_validated"] is True
     assert result["logical_record_census"] is False
     assert result["official_document_date_authenticated"] is False
+
+
+def test_new_verona_pair_is_separate_and_date_cue_not_transferred():
+    assert {p[1] for p in qa.PINS}.isdisjoint({p[1] for p in qa.NOV27_PINS})
+    page = FakePage("Elenco imprese iscritte 27 novembre 2026",
+                    "Prefettura di Verona\nElenco imprese iscritte 27 novembre 2026", [])
+    assert not qa.page_profile(page, "listed")["filename_date_in_title_line_cue"]
+    assert qa.page_profile(page, "listed", filename_date_pattern=qa._DATE_27)["filename_date_in_title_line_cue"]
+
+
+def test_new_verona_exact_pair_has_distinct_receipt():
+    originals = (b"%PDF-1.4\nLISTED", b"%PDF-1.4\nAPPLICANT")
+    pins = tuple((population, sha256(data).hexdigest(), len(data))
+                 for (population, _, _), data in zip(qa.NOV27_PINS, originals))
+    class Store:
+        def read_digest_verified(self, digest):
+            return originals[0] if digest == pins[0][1] else originals[1]
+    result = qa.audit_pair(Store(), pins=pins, scanner=lambda *_: {},
+                           scope="verona_2026_11_27_filename_pair_source_only",
+                           robot_revision=qa.NOV27_REVISION)
+    assert result["originals_sha_verified"] == result["physical_profiles_completed"] == 2
+    assert result["scope"] == "verona_2026_11_27_filename_pair_source_only"
+    assert result["robot_revision"] == qa.NOV27_REVISION
+    assert not result["source_edition_approved"] and not result["public_release_eligible"]

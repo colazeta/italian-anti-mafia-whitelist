@@ -191,3 +191,40 @@ def test_alessandria_residual_census_does_not_assign_or_discard_rows():
     assert report["residual_positions"] == {"table_leading": 1, "within_table": 2}
     assert "PRIVATE" not in json.dumps(report)
     assert "12345678901" not in json.dumps(report)
+
+
+def test_alessandria_residual_continuity_separates_header_and_other_evidence():
+    title = ("White List aggiornata al 28 ottobre 2026", "", "")
+    new_title = ("White List aggiornata al 30 novembre 2026", "", "")
+    header = ("Intestazione amministrativa", "", "")
+    prior_other = ("PRIVATE PRIOR RECORD", "", "")
+    unknown = ("PRIVATE CURRENT RECORD", "", "")
+    result = qa._alessandria_residual_continuity(
+        [header, new_title, prior_other, unknown,
+         ("White List diversa aggiornata al 30 novembre 2026", "", "")],
+        [header, prior_other], [header, title])
+    assert result == {"exact_reviewed_header_tuple": 1,
+                      "reviewed_title_template_date_only_change": 1,
+                      "exact_prior_other_residual_tuple": 1, "not_matched": 2}
+    assert "PRIVATE" not in json.dumps(result)
+
+
+def test_alessandria_private_collectors_not_emitted():
+    rows = [["PRIVATE HEADER", "", "", "", "", "", ""],
+            ["Ragione Sociale", "", "", "Codice Fiscale", "", "", ""],
+            ["PRIVATE RESIDUAL", "", "", "", "", "", ""]]
+    residuals, prefix = [], []
+    report = qa.alessandria_physical_profile(
+        [FakePage(rows)], "listed", private_residuals=residuals, private_prefix=prefix)
+    assert len(prefix) == 3 and len(residuals) == 2
+    assert "PRIVATE" not in json.dumps(report)
+
+
+def test_alessandria_continuity_failure_redacts_and_never_approves():
+    class Store:
+        def read_digest_verified(self, _):
+            raise RuntimeError("PRIVATE SOURCE VALUE")
+    result = qa.audit_alessandria_residual_continuity(Store())
+    assert result["originals_verified"] == result["comparisons_completed"] == 0
+    assert result["source_edition_approved"] is result["privacy_approved"] is False
+    assert "PRIVATE" not in json.dumps(result)
