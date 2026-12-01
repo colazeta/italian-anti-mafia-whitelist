@@ -295,3 +295,19 @@ def test_current_content_audit_refuses_unmatched_original_and_redacts_exception(
     assert result["originals_sha_verified"] == result["content_reviews_completed"] == 0
     assert result["public_release_eligible"] is False
     assert "PRIVATE" not in json.dumps(result)
+
+
+def test_residual_table_overlap_is_not_deduplication_or_scope_approval():
+    first = ("<tr><td>PRIVATE NAME</td><td>PRIVATE ADDRESS</td><td>12345678901</td>"
+             "<td>01/11/2026</td><td>01/11/2027</td><td></td></tr>")
+    other = first.replace("PRIVATE NAME", "PRIVATE OTHER")
+    raw = ("<html><p>Sezione 1</p><table>" + _listed_header() + first +
+           "</table><table>" + first + other + "</table></html>").encode()
+    report = qa.review_source_content(raw, "listed")["residual_table_review"]
+    assert report["attributed_physical_rows"] == 1
+    assert report["unresolved_nonblank_rows"] == 2
+    assert report["unresolved_shape_counts"]["exact_tuple_overlap_with_attributed_rows"] == 1
+    assert report["unresolved_shape_counts"]["no_exact_tuple_overlap"] == 1
+    assert report["unresolved_shape_counts"]["expected_width_calendar_date"] == 2
+    assert not report["residual_scope_approved"] and not report["deduplication_approved"]
+    assert "PRIVATE" not in json.dumps(report) and "12345678901" not in json.dumps(report)

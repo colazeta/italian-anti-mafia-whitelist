@@ -107,3 +107,36 @@ def test_existing_worker_only():
     assert "matrix.shard == 2 && !cancelled()" in block
     assert "continue-on-error: true" in block
     assert "python -m white_list_archive.acquisition.late_november_pdf_preflight" in block
+
+
+def test_alessandria_current_independent_census_and_redaction():
+    rows = [["PRIVATE BUSINESS", "", "", "12345678901", "30/11/2026", "30/11/2027", ""],
+            ["SEZIONE 1", "", "", "", "", "", ""]]
+    result = qa.alessandria_physical_profile(
+        [FakePage(rows, "White List 30 novembre 2026")], "listed")
+    assert result["counts"]["physical_rows"] == 2
+    assert result["counts"]["identity_bearing_rows"] == 1
+    assert result["counts"]["labelled_header_date_clue_pages"] == 1
+    assert len(result["all_physical_rows_sha256"]) == 64
+    assert "PRIVATE BUSINESS" not in json.dumps(result)
+    assert "12345678901" not in json.dumps(result)
+
+
+def test_alessandria_exact_pair_review_never_approves_and_isolates_bad_input():
+    originals = {p: ("%PDF-" + p).encode() for p in ("listed", "applicant")}
+    pins = tuple((p, sha256(raw).hexdigest(), len(raw)) for p, raw in originals.items())
+    blobs = {sha256(raw).hexdigest(): raw for raw in originals.values()}
+    class Store:
+        def read_digest_verified(self, digest):
+            return blobs[digest]
+    result = qa.audit_alessandria_current(
+        Store(), pins=pins, scanner=lambda *_: {"candidate_contract_passed": True})
+    assert result["originals_sha_verified"] == result["candidate_contracts_passed"] == 2
+    assert not result["source_edition_approved"] and not result["privacy_approved"]
+    assert not result["public_release_eligible"]
+    bad = (pins[0], (pins[1][0], pins[1][1], pins[1][2] + 1))
+    result = qa.audit_alessandria_current(
+        Store(), pins=bad, scanner=lambda *_: {"candidate_contract_passed": True})
+    assert result["originals_sha_verified"] == result["candidate_contracts_passed"] == 1
+    with pytest.raises(ValueError):
+        qa.audit_alessandria_current(Store(), pins=pins[:1])

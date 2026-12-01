@@ -161,10 +161,171 @@ def audit(store, *, scanner=scan_pdf):
             "public_promotions": 0, "results": results}
 
 
+
+# Separate frozen current-delta pair; previous six inputs/receipts are unchanged.
+ALESSANDRIA_REVISION = "0cb71f05ec1dacc83441fcc0a680980f2c29751a"
+ALESSANDRIA_PINS = (
+    ("listed", "99267e31da086c128faacd681d60491668f6dfb23dc1888a5d83ce01a804380d", 1322794),
+    ("applicant", "8fe9a58c82e54b4ea9dc1ede9740f3bae4736d247dbee8629eee295c583f193b", 159812),
+)
+_ALESSANDRIA_DATE = re.compile(r"\b30\s+novembre\s+2026\b|(?<!\d)30[./-]11[./-]2026(?!\d)", re.I)
+
+
+def alessandria_physical_profile(pages, population):
+    """Independent full-row digest and denominator, matching October's census basis."""
+    from white_list_archive.parsers.multi_prefecture_tables import _clean
+    if population not in _POPULATION:
+        raise ValueError("Unrecognised population")
+    width, index = (7, 3) if population == "listed" else (6, 2)
+    counts, widths, digest = Counter(), Counter(), sha256()
+    for pno, page in enumerate(pages, 1):
+        counts["pages"] += 1
+        if pno > MAX_PAGES or not (0 < page.width <= 5000 and 0 < page.height <= 5000):
+            raise ValueError("PDF page bounds")
+        header = page.crop((0, 0, page.width, page.height * .25)).extract_text() or ""
+        if len(header) > MAX_TEXT:
+            raise ValueError("PDF header bounds")
+        counts["header_date_clue_pages"] += bool(_ALESSANDRIA_DATE.search(header))
+        counts["labelled_header_date_clue_pages"] += any(
+            _ALESSANDRIA_DATE.search(line) and
+            (_LABEL.search(line) or re.search(r"\bwhite\s*list\b", line, re.I))
+            for line in header.splitlines())
+        tables = page.find_tables()
+        counts["pages_not_one_table"] += len(tables) != 1
+        for tno, table in enumerate(tables, 1):
+            for rno, raw in enumerate(table.extract() or [], 1):
+                cells = [_clean(v) for v in raw]
+                counts["physical_rows"] += 1
+                counts["physical_cells"] += len(cells)
+                if counts["physical_rows"] > MAX_ROWS or counts["physical_cells"] > MAX_CELLS:
+                    raise ValueError("PDF census bounds")
+                widths[str(len(cells))] += 1
+                digest.update(json.dumps([pno, tno, rno, cells], ensure_ascii=False,
+                                         separators=(",", ":")).encode())
+                if len(cells) != width:
+                    counts["unexpected_width_rows"] += 1
+                if (len(cells) > index and cells[0] and
+                        len(re.sub(r"[^A-Za-z0-9]", "", cells[index])) >= 8 and
+                        re.search(r"\d", cells[index])):
+                    counts["identity_bearing_rows"] += 1
+        page.close()
+    if not counts["physical_rows"]:
+        raise ValueError("Empty physical census")
+    return {"counts": dict(counts), "widths": dict(widths),
+            "all_physical_rows_sha256": digest.hexdigest()}
+
+
+def _alessandria_candidate_config(population, digest):
+    label = "listed" if population == "listed" else "applicants"
+    filename = ("white-list" if population == "listed" else
+                "elenco-imprese-richiedenti-iscrizione-in-white-list")
+    return dict(source_key="alessandria-" + label, authority_key="alessandria",
+                authority_name="Prefettura di Alessandria", register_key="alessandria-ordinary",
+                register_name="White List ordinaria", population_scope=population,
+                reference_date="2026-11-30", sha256=digest,
+                source_page_url="https://prefettura.interno.gov.it/it/prefetture/alessandria/evidenza/white-list",
+                resource_url="https://prefettura.interno.gov.it/sites/default/files/14/2026-11/" +
+                             filename + "-30-novembre-2026.pdf")
+
+
+def alessandria_candidate_review(raw, population, digest):
+    """Run the existing conflict-preserving family on exact candidate bytes only.
+
+    The reference date is a hypothesis used for candidate locators. A digest
+    under that hypothesis is not an approved intent or a privacy determination.
+    """
+    from datetime import date
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from white_list_archive.parsers import multi_prefecture_tables as family
+    from white_list_archive.publishing.public_contract import public_record
+    from white_list_archive.publishing.publication_handoff import records_digest
+
+    if (population not in _POPULATION or not isinstance(raw, bytes) or
+            not raw.startswith(b"%PDF-") or len(raw) > MAX_BYTES or sha256(raw).hexdigest() != digest):
+        raise ValueError("Invalid exact bounded PDF")
+    with pdfplumber.open(BytesIO(raw)) as pdf:
+        physical = alessandria_physical_profile(pdf.pages, population)
+    result = {"physical_profile": physical, "family_extraction_completed": False,
+              "candidate_contract_passed": False, "reference_date_hypothesis": "2026-11-30",
+              "candidate_digest_is_not_intent": True}
+    try:
+        with TemporaryDirectory(prefix="alessandria-current-private-") as directory:
+            path = Path(directory) / "original.pdf"
+            path.write_bytes(raw)
+            cfg = _alessandria_candidate_config(population, digest)
+            parser = family.parse_alessandria_listed if population == "listed" else family.parse_alessandria_applicants
+            batch = parser(path, cfg)
+        d = batch.diagnostics
+        result["family_extraction_completed"] = True
+        result["candidate_counts"] = {
+            k: d[k] for k in ("date_rows", "sector_rows", "public_records", "dropped_date_rows",
+                              "date_conflict_identity_groups", "reconciled_malformed_date_rows",
+                              "identifier_coverage", "raw_identifier_only") if k in d
+        }
+        result["candidate_status_counts"] = dict(Counter(r["source_status"] for r in batch.records))
+        result["independent_identity_minus_parser_date_rows"] = (
+            physical["counts"].get("identity_bearing_rows", 0) - d["date_rows"])
+        result["candidate_blank_names"] = sum(not r["name"] for r in batch.records)
+        invalid_calendar = 0
+        for row in batch.records:
+            fields = ("observed_listing_date", "observed_expiry_date") if population == "listed" else ("application_date",)
+            for field in fields:
+                try:
+                    date.fromisoformat(row[field])
+                except (ValueError, TypeError):
+                    invalid_calendar += 1
+        result["candidate_invalid_calendar_fields"] = invalid_calendar
+        if len(batch.records) != d["public_records"] or not batch.records:
+            raise ValueError("Empty or unreconciled candidate records")
+        records = [public_record(row) for row in batch.records]
+        result["candidate_contract_passed"] = True
+        result["candidate_records_sha256"] = records_digest(records)
+        result["source_census_matches_without_drops"] = (
+            physical["counts"].get("identity_bearing_rows", 0) == d["date_rows"]
+            and d["dropped_date_rows"] == 0
+            and not physical["counts"].get("unexpected_width_rows", 0)
+            and not physical["counts"].get("pages_not_one_table", 0)
+            and not invalid_calendar and not result["candidate_blank_names"])
+    except Exception as exc:
+        # Never emit exception messages or partially extracted individual values.
+        result["family_review_error_type"] = type(exc).__name__
+    return result
+
+
+def audit_alessandria_current(store, *, pins=ALESSANDRIA_PINS, scanner=alessandria_candidate_review):
+    if len(pins) != 2 or {p[0] for p in pins} != set(_POPULATION):
+        raise ValueError("Both exact population originals required")
+    results = []
+    for population, digest, size in pins:
+        entry = {"population": population, "original_sha256": digest, "expected_bytes": size,
+                 "source_bytes_verified": False}
+        try:
+            raw = store.read_digest_verified(digest)
+            if len(raw) != size or sha256(raw).hexdigest() != digest:
+                raise ValueError("Original identity mismatch")
+            entry["source_bytes_verified"] = True
+            entry["candidate_review"] = scanner(raw, population, digest)
+        except Exception as exc:
+            entry["error_type"] = type(exc).__name__
+        results.append(entry)
+    return {"scope": "alessandria_30_november_candidate_family_review",
+            "robot_revision": ALESSANDRIA_REVISION, "review_only": True, "originals_expected": 2,
+            "originals_sha_verified": sum(x["source_bytes_verified"] for x in results),
+            "candidate_contracts_passed": sum(x.get("candidate_review", {}).get("candidate_contract_passed", False)
+                                              for x in results),
+            "source_edition_approved": False, "official_edition_date_approved": False,
+            "privacy_approved": False, "public_release_eligible": False,
+            "postgresql_writes": 0, "public_promotions": 0, "results": results}
+
+
 def main():
     try:
         cfg = StoreConfig.from_env()
-        report = audit(EvidenceStore(client_for(cfg), cfg))
+        store = EvidenceStore(client_for(cfg), cfg)
+        report = audit(store)
+        current = audit_alessandria_current(store)
+        print(json.dumps(current, sort_keys=True))
     except Exception:
         report = {"scope": "late_november_three_finite_pdf_pairs_source_only",
                   "review_only": True, "originals_expected": 6,
