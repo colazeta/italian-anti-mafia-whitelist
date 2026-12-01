@@ -140,3 +140,19 @@ def test_alessandria_exact_pair_review_never_approves_and_isolates_bad_input():
     assert result["originals_sha_verified"] == result["candidate_contracts_passed"] == 1
     with pytest.raises(ValueError):
         qa.audit_alessandria_current(Store(), pins=pins[:1])
+
+
+def test_alessandria_unresolved_nonidentity_rows_are_not_silently_removed():
+    rows = [
+        ["PRIVATE ENTITY", "", "", "", "30/11/2026", "30/11/2027", ""],
+        [""] * 7,
+        ["Ragione Sociale", "", "", "Codice Fiscale", "", "", ""],
+        ["SEZIONE 1", "", "", "", "", "", ""],
+    ]
+    report = qa.alessandria_physical_profile([FakePage(rows)], "listed")
+    counts = report["counts"]
+    assert counts["physical_rows"] == 4
+    assert counts["unresolved_nonidentity_rows"] == 1
+    assert counts["identity_bearing_rows"] == 0
+    assert counts["blank_rows"] == counts["column_heading_shape_rows"] == counts["section_heading_shape_rows"] == 1
+    assert "PRIVATE ENTITY" not in json.dumps(report)

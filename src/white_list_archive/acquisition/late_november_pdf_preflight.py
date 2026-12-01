@@ -204,13 +204,31 @@ def alessandria_physical_profile(pages, population):
                                          separators=(",", ":")).encode())
                 if len(cells) != width:
                     counts["unexpected_width_rows"] += 1
-                if (len(cells) > index and cells[0] and
+                if not any(cells):
+                    counts["blank_rows"] += 1
+                elif (len(cells) > index and cells[0] and
                         len(re.sub(r"[^A-Za-z0-9]", "", cells[index])) >= 8 and
                         re.search(r"\d", cells[index])):
                     counts["identity_bearing_rows"] += 1
+                else:
+                    # No inference that a non-identity-bearing row is a heading.
+                    # Structural cues are separate; all other rows remain unresolved.
+                    if (cells and cells[0].upper().startswith("SEZIONE")
+                            and not any(cells[1:])):
+                        counts["section_heading_shape_rows"] += 1
+                    elif any(re.search(r"\b(?:ragione sociale|codice fiscale|partita iva)\b", cell, re.I)
+                             for cell in cells):
+                        counts["column_heading_shape_rows"] += 1
+                    elif any(_ALESSANDRIA_DATE.search(cell) and re.search(r"\bwhite\s*list\b", cell, re.I)
+                             for cell in cells):
+                        counts["dated_title_shape_rows"] += 1
+                    else:
+                        counts["unresolved_nonidentity_rows"] += 1
         page.close()
-    if not counts["physical_rows"]:
-        raise ValueError("Empty physical census")
+    buckets = ("blank_rows", "identity_bearing_rows", "section_heading_shape_rows",
+               "column_heading_shape_rows", "dated_title_shape_rows", "unresolved_nonidentity_rows")
+    if not counts["physical_rows"] or sum(counts[k] for k in buckets) != counts["physical_rows"]:
+        raise ValueError("Unreconciled physical census")
     return {"counts": dict(counts), "widths": dict(widths),
             "all_physical_rows_sha256": digest.hexdigest()}
 
@@ -281,12 +299,14 @@ def alessandria_candidate_review(raw, population, digest):
         records = [public_record(row) for row in batch.records]
         result["candidate_contract_passed"] = True
         result["candidate_records_sha256"] = records_digest(records)
-        result["source_census_matches_without_drops"] = (
+        result["identity_date_denominator_agrees_without_detected_drops"] = (
             physical["counts"].get("identity_bearing_rows", 0) == d["date_rows"]
             and d["dropped_date_rows"] == 0
             and not physical["counts"].get("unexpected_width_rows", 0)
             and not physical["counts"].get("pages_not_one_table", 0)
             and not invalid_calendar and not result["candidate_blank_names"])
+        result["unresolved_nonidentity_rows"] = physical["counts"].get("unresolved_nonidentity_rows", 0)
+        result["logical_record_census_approved"] = False
     except Exception as exc:
         # Never emit exception messages or partially extracted individual values.
         result["family_review_error_type"] = type(exc).__name__
@@ -323,9 +343,6 @@ def main():
     try:
         cfg = StoreConfig.from_env()
         store = EvidenceStore(client_for(cfg), cfg)
-        report = audit(store)
-        current = audit_alessandria_current(store)
-        print(json.dumps(current, sort_keys=True))
     except Exception:
         report = {"scope": "late_november_three_finite_pdf_pairs_source_only",
                   "review_only": True, "originals_expected": 6,
@@ -334,8 +351,26 @@ def main():
                   "source_edition_approved": False, "privacy_approved": False,
                   "public_release_eligible": False, "postgresql_writes": 0,
                   "public_promotions": 0}
-    print(json.dumps(report, sort_keys=True))
-    return int(report["physical_profiles_completed"] != report["originals_expected"])
+        print(json.dumps(report, sort_keys=True))
+        return 1
+    # Keep the existing six-source receipt and the current-delta outcome
+    # independent; a failure in one lane cannot suppress the other's attempt.
+    old_ok = current_ok = False
+    try:
+        report = audit(store)
+        print(json.dumps(report, sort_keys=True))
+        old_ok = report["physical_profiles_completed"] == report["originals_expected"]
+    except Exception as exc:
+        print(json.dumps({"scope": "late_november_three_finite_pdf_pairs_source_only",
+                          "review_only": True, "error_type": type(exc).__name__}))
+    try:
+        current = audit_alessandria_current(store)
+        print(json.dumps(current, sort_keys=True))
+        current_ok = current["candidate_contracts_passed"] == current["originals_expected"]
+    except Exception as exc:
+        print(json.dumps({"scope": "alessandria_30_november_candidate_family_review",
+                          "review_only": True, "error_type": type(exc).__name__}))
+    return int(not (old_ok and current_ok))
 
 
 if __name__ == "__main__":
