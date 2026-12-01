@@ -171,6 +171,58 @@ ALESSANDRIA_PINS = (
 _ALESSANDRIA_DATE = re.compile(r"\b30\s+novembre\s+2026\b|(?<!\d)30[./-]11[./-]2026(?!\d)", re.I)
 
 
+def _alessandria_date_pair_review(rows):
+    """Check each incomplete date's surviving component against the sole donor.
+
+    Exact source identity/outcome groups only; no row repair or donor selection.
+    This is an independent guard on the existing family's incomplete-date rule.
+    """
+    from white_list_archive.parsers.multi_prefecture_tables import _alessandria_source_date
+    groups = {}
+    for cells in rows:
+        if len(cells) != 7 or not cells[0] or not cells[3]:
+            raise ValueError("Invalid date-pair review row shape")
+        pair = tuple(_alessandria_source_date(cells[i]) for i in (4, 5))
+        groups.setdefault((cells[0], cells[3], cells[6]), []).append(pair)
+    counts = Counter({"incomplete_rows": 0, "compatible_unique_donor_rows": 0,
+                      "contradictory_unique_donor_rows": 0, "no_unique_donor_rows": 0,
+                      "conflicting_complete_pair_groups": 0})
+    for pairs in groups.values():
+        complete = {p for p in pairs if all(p)}
+        counts["conflicting_complete_pair_groups"] += len(complete) > 1
+        for pair in pairs:
+            if all(pair):
+                continue
+            counts["incomplete_rows"] += 1
+            if len(complete) != 1 or not any(pair):
+                counts["no_unique_donor_rows"] += 1
+                continue
+            donor = next(iter(complete))
+            compatible = all(not v or v == expected for v, expected in zip(pair, donor))
+            counts["compatible_unique_donor_rows" if compatible else
+                   "contradictory_unique_donor_rows"] += 1
+    return dict(counts)
+
+
+def _alessandria_residual_shape(cells, population):
+    """Disjoint field-presence evidence, not a row disposition or a parser."""
+    expected, identifier = (7, 3) if population == "listed" else (6, 2)
+    if len(cells) != expected:
+        return "unexpected_width"
+    date_indices = (4, 5) if population == "listed" else (4,)
+    if any(re.search(r"(?<!\d)(?:19|20)\d{2}(?!\d)", cells[i]) for i in date_indices):
+        return "date_field_year_present"
+    if cells[identifier]:
+        return "identifier_field_present_without_date_year"
+    if cells[0]:
+        return "first_field_present_without_identifier_or_date_year"
+    if any(cells[i] for i in date_indices):
+        return "date_field_text_without_year"
+    if cells[-1]:
+        return "outcome_field_present_without_identity_or_date"
+    return "other_nonidentity_fields_only"
+
+
 def alessandria_physical_profile(pages, population):
     """Independent full-row digest and denominator, matching October's census basis."""
     from white_list_archive.parsers.multi_prefecture_tables import _clean
@@ -178,6 +230,8 @@ def alessandria_physical_profile(pages, population):
         raise ValueError("Unrecognised population")
     width, index = (7, 3) if population == "listed" else (6, 2)
     counts, widths, digest = Counter(), Counter(), sha256()
+    residual_shapes, residual_positions, identity_rows = Counter(), Counter(), []
+    current_section = False
     for pno, page in enumerate(pages, 1):
         counts["pages"] += 1
         if pno > MAX_PAGES or not (0 < page.width <= 5000 and 0 < page.height <= 5000):
@@ -210,12 +264,16 @@ def alessandria_physical_profile(pages, population):
                         len(re.sub(r"[^A-Za-z0-9]", "", cells[index])) >= 8 and
                         re.search(r"\d", cells[index])):
                     counts["identity_bearing_rows"] += 1
+                    if population == "listed" and len(cells) == width:
+                        identity_rows.append(cells)
+                        counts["identity_rows_without_preceding_section"] += not current_section
                 else:
                     # No inference that a non-identity-bearing row is a heading.
                     # Structural cues are separate; all other rows remain unresolved.
                     if (cells and cells[0].upper().startswith("SEZIONE")
                             and not any(cells[1:])):
                         counts["section_heading_shape_rows"] += 1
+                        current_section = True
                     elif any(re.search(r"\b(?:ragione sociale|codice fiscale|partita iva)\b", cell, re.I)
                              for cell in cells):
                         counts["column_heading_shape_rows"] += 1
@@ -224,6 +282,8 @@ def alessandria_physical_profile(pages, population):
                         counts["dated_title_shape_rows"] += 1
                     else:
                         counts["unresolved_nonidentity_rows"] += 1
+                        residual_shapes[_alessandria_residual_shape(cells, population)] += 1
+                        residual_positions["table_leading" if rno == 1 else "within_table"] += 1
         page.close()
     buckets = ("blank_rows", "identity_bearing_rows", "section_heading_shape_rows",
                "column_heading_shape_rows", "dated_title_shape_rows", "unresolved_nonidentity_rows")
@@ -231,8 +291,14 @@ def alessandria_physical_profile(pages, population):
         raise ValueError("Unreconciled physical census")
     for key in buckets:
         counts.setdefault(key, 0)
+    if sum(residual_shapes.values()) != counts["unresolved_nonidentity_rows"]:
+        raise ValueError("Unreconciled residual-shape census")
     return {"counts": dict(counts), "widths": dict(widths),
-            "all_physical_rows_sha256": digest.hexdigest()}
+            "all_physical_rows_sha256": digest.hexdigest(),
+            "residual_shapes_not_dispositions": dict(residual_shapes),
+            "residual_positions": dict(residual_positions),
+            "incomplete_date_pair_review": (_alessandria_date_pair_review(identity_rows)
+                                            if population == "listed" else None)}
 
 
 def _alessandria_candidate_config(population, digest):
