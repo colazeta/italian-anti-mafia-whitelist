@@ -193,3 +193,48 @@ def test_new_verona_exact_pair_has_distinct_receipt():
     assert result["scope"] == "verona_2026_11_27_filename_pair_source_only"
     assert result["robot_revision"] == qa.NOV27_REVISION
     assert not result["source_edition_approved"] and not result["public_release_eligible"]
+
+
+def test_store_unavailable_emits_two_complete_redacted_receipts(monkeypatch, capsys):
+    def unavailable():
+        raise RuntimeError("PRIVATE PROVIDER DETAIL")
+    monkeypatch.setattr(qa.StoreConfig, "from_env", unavailable)
+    assert qa.main() == 0
+    lines = capsys.readouterr().out
+    assert "PRIVATE" not in lines and "NameError" not in lines
+    reports = [json.loads(line) for line in lines.splitlines()]
+    assert len(reports) == 2
+    for report, pins, revision in zip(
+            reports, (qa.PINS, qa.NOV27_PINS), (qa.ROBOT_REVISION, qa.NOV27_REVISION)):
+        assert report["robot_revision"] == revision
+        assert report["originals_expected"] == 2
+        assert report["originals_sha_verified"] == report["physical_profiles_completed"] == 0
+        assert report["review_code"] == "protected_source_read_unavailable"
+        assert not report["official_edition_date_approved"]
+        assert not report["source_edition_approved"] and not report["privacy_approved"]
+        assert not report["public_release_eligible"]
+        assert report["postgresql_writes"] == report["public_promotions"] == 0
+        assert [(x["population"], x["original_sha256"], x["expected_bytes"])
+                for x in report["results"]] == list(pins)
+
+
+def test_pair_failure_does_not_stop_independent_newer_pair(monkeypatch, capsys):
+    monkeypatch.setattr(qa.StoreConfig, "from_env", lambda: object())
+    monkeypatch.setattr(qa, "client_for", lambda _: object())
+    monkeypatch.setattr(qa, "EvidenceStore", lambda *_: object())
+    calls = []
+    def audit(store, *, pins, scanner, scope, robot_revision):
+        calls.append(pins)
+        if pins == qa.PINS:
+            raise RuntimeError("PRIVATE PROVIDER DETAIL")
+        return {"scope": scope, "robot_revision": robot_revision, "review_only": True}
+    monkeypatch.setattr(qa, "audit_pair", audit)
+    assert qa.main() == 0
+    lines = capsys.readouterr().out
+    assert "PRIVATE" not in lines
+    old, new = map(json.loads, lines.splitlines())
+    assert calls == [qa.PINS, qa.NOV27_PINS]
+    assert old["originals_expected"] == 2
+    assert old["review_code"] == "source_only_review_failed"
+    assert not old["public_release_eligible"]
+    assert new["robot_revision"] == qa.NOV27_REVISION
