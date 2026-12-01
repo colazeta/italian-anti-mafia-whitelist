@@ -229,6 +229,8 @@ def alessandria_physical_profile(pages, population):
                "column_heading_shape_rows", "dated_title_shape_rows", "unresolved_nonidentity_rows")
     if not counts["physical_rows"] or sum(counts[k] for k in buckets) != counts["physical_rows"]:
         raise ValueError("Unreconciled physical census")
+    for key in buckets:
+        counts.setdefault(key, 0)
     return {"counts": dict(counts), "widths": dict(widths),
             "all_physical_rows_sha256": digest.hexdigest()}
 
