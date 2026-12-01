@@ -407,12 +407,213 @@ def compare_archived_versions(store, *, previous=PINS, current=LATEST_PINS):
     }
 
 
+
+# Exact 30 November captures. Do not repin the earlier reproducibility probes.
+CONTENT_REVIEW_REVISION = "0cb71f05ec1dacc83441fcc0a680980f2c29751a"
+CONTENT_REVIEW_PINS = (
+    ("listed", "557890a4a973a217a1c8510d62bdc27b47e111f4a0d8418da77f6a96082364f1", 147333),
+    ("applicant", "566cb94d3ec097e45023602030c659c8a466e94735d6ded9cc3c264bfa8ea8e9", 83837),
+)
+_BLOCK_TAGS = frozenset(("p", "div", "h1", "h2", "h3", "h4", "h5", "h6",
+                        "li", "br", "section", "article", "hr"))
+_IGNORED_TEXT = frozenset(("script", "style", "noscript"))
+_SECTION_START = re.compile(
+    r"^sezione\s*(?:n\.?\s*)?(10|[1-9]|VIII|VII|III|IX|VI|IV|II|X|V|I)(?=\b|[.):])",
+    re.I,
+)
+_SECTION_NUMBERS = {str(i): i for i in range(1, 11)}
+_SECTION_NUMBERS.update({s: i for i, s in enumerate(
+    ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"), 1)})
+_HEADER_CONTRACTS = {
+    "listed": ("ragione sociale", "sede legale", "partita iva",
+               "data iscrizione", "data scadenza iscrizione", "note"),
+    "applicant": ("ragione sociale", "sede legale",
+                  "sede secondaria con rappresentanza stabile in italia",
+                  "codice fiscale / partita iva", "attività per cui è richiesta iscrizione",
+                  "data presentazione istanza", "esito"),
+}
+_CF_SHAPE = re.compile(r"(?<![A-Z0-9])[A-Z]{6}\d{2}[A-Z]\d{2}[A-Z]\d{3}[A-Z](?![A-Z0-9])", re.I)
+
+
+def _header_normalise(value):
+    # Narrow spelling/spacing normalisation; no fuzzy header matching.
+    return " ".join(value.casefold().replace("i.v.a.", "iva").split())
+
+
+class _ContentReview(_TableIdentity):
+    """Recognise explicit standalone section labels, including plain paragraphs.
+
+    A table without a uniquely attributable label remains unresolved. The
+    original structural census is unchanged and no content is emitted.
+    """
+
+    def __init__(self, population):
+        super().__init__(population)
+        self.block_parts = []
+        self.pending_codes = []
+        self.table_codes = []
+        self.ignored = []
+
+    def _flush_block(self):
+        value = " ".join(" ".join(self.block_parts).split())
+        self.block_parts = []
+        match = _SECTION_START.match(value)
+        if match:
+            # Do not silently use the first label in a mixed section block.
+            if _SECTION_CUE.search(value[match.end():]):
+                self.pending_codes.append(None)
+            else:
+                self.pending_codes.append(_SECTION_NUMBERS[match.group(1).upper()])
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _IGNORED_TEXT:
+            self.ignored.append(tag)
+        if not self.ignored and not self.table_depth:
+            if tag == "table":
+                self._flush_block()
+                self.table_codes.append(tuple(self.pending_codes))
+                self.pending_codes = []
+            elif tag in _BLOCK_TAGS:
+                self._flush_block()
+        super().handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        if not self.ignored and not self.table_depth and tag in _BLOCK_TAGS:
+            self._flush_block()
+        super().handle_endtag(tag)
+        if self.ignored and tag == self.ignored[-1]:
+            self.ignored.pop()
+
+    def handle_data(self, data):
+        if not self.table_depth and not self.ignored:
+            self.block_parts.append(data)
+            if sum(map(len, self.block_parts)) > MAX_CELL_CHARS:
+                raise ValueError("Oversized outside-table review block")
+        super().handle_data(data)
+
+
+def _calendar_shape(value):
+    from datetime import date
+    if not value:
+        return "blank"
+    match = re.fullmatch(r"(\d{1,2})/(\d{1,2})/(\d{4})", value)
+    if not match:
+        return "review_required"
+    day, month, year = map(int, match.groups())
+    try:
+        date(year, month, day)
+    except ValueError:
+        return "review_required"
+    return "calendar_value"
+
+
+def review_source_content(raw, population):
+    """Finite content gates on exact headers and explicit labels, not a parser.
+
+    No grouping, row-level output, date authentication, status approval or
+    public projection. Unknown and headerless material stays in the census.
+    """
+    if not isinstance(raw, bytes) or not 0 < len(raw) <= MAX_HTML_BYTES:
+        raise ValueError("HTML input exceeds bounded source review")
+    if not raw.lstrip().lower().startswith((b"<!doctype html", b"<html")):
+        raise ValueError("Archived original does not begin as HTML")
+    parser = _ContentReview(population)
+    parser.feed(raw.decode("utf-8", errors="strict"))
+    parser.close()
+    parser._flush_block()
+    profile = parser.summary()
+    if len(parser.table_codes) != profile["html_tables"] or not profile["physical_table_rows"]:
+        raise ValueError("Unreconciled content review table census")
+    summaries = []
+    total = Counter()
+    for ordinal, codes in enumerate(parser.table_codes, 1):
+        rows = [cells for table, _, cells in parser.physical_rows if table == ordinal]
+        header = bool(rows and tuple(_header_normalise(c) for c in rows[0]) ==
+                      _HEADER_CONTRACTS[population])
+        section = codes[0] if population == "listed" and len(codes) == 1 else None
+        counts = Counter()
+        for index, cells in enumerate(rows):
+            if index == 0 and header:
+                counts["exact_header_rows"] += 1
+            elif not any(cells):
+                counts["blank_rows"] += 1
+            elif not header or (population == "listed" and section is None) or (
+                    len(cells) != len(_HEADER_CONTRACTS[population]) or not cells[0] or
+                    tuple(_header_normalise(c) for c in cells) == _HEADER_CONTRACTS[population]):
+                counts["unresolved_physical_rows"] += 1
+            else:
+                counts["data_shaped_rows_under_exact_header"] += 1
+                id_index = 2 if population == "listed" else 3
+                identifier = cells[id_index]
+                counts["identifier_blank" if not identifier else
+                       "identifier_eleven_digit_shape" if re.fullmatch(r"\d{11}", identifier) else
+                       "identifier_cf_shape" if _CF_SHAPE.fullmatch(identifier) else
+                       "identifier_other_shape"] += 1
+                counts["cf_shape_outside_identifier_rows"] += any(
+                    _CF_SHAPE.search(cell) for i, cell in enumerate(cells) if i != id_index)
+                if population == "listed":
+                    counts["listing_date_" + _calendar_shape(cells[3])] += 1
+                    counts["expiry_date_" + _calendar_shape(cells[4])] += 1
+                    note = cells[5].casefold()
+                    counts["note_blank" if not note else
+                           "note_exact_in_aggiornamento" if note == "in aggiornamento" else
+                           "note_other_review_required"] += 1
+                else:
+                    counts["application_date_" + _calendar_shape(cells[5])] += 1
+                    counts["activity_present" if cells[4] else "activity_blank"] += 1
+                    counts["outcome_blank" if not cells[6] else "outcome_nonblank_review_required"] += 1
+        buckets = ("exact_header_rows", "blank_rows", "unresolved_physical_rows",
+                   "data_shaped_rows_under_exact_header")
+        if sum(counts[k] for k in buckets) != len(rows):
+            raise ValueError("Unreconciled content review rows")
+        total.update(counts)
+        summaries.append({"table_ordinal": ordinal, "explicit_section_codes": list(codes),
+                          "single_section_label_candidate": section,
+                          "exact_first_row_header": header, "physical_rows": len(rows),
+                          "counts": dict(counts)})
+    if sum(t["physical_rows"] for t in summaries) != profile["physical_table_rows"]:
+        raise ValueError("Content review totals disagree")
+    return {"physical_rows": profile["physical_table_rows"], "tables": summaries,
+            "trailing_section_label_count": len(parser.pending_codes),
+            "counts": dict(total), "logical_record_census_approved": False,
+            "sector_mapping_approved": False, "status_approved": False,
+            "edition_date_approved": False, "privacy_approved": False}
+
+
+def audit_current_content(store, *, pins=CONTENT_REVIEW_PINS):
+    if len(pins) != 2 or {p[0] for p in pins} != {"listed", "applicant"}:
+        raise ValueError("Both exact content-review originals required")
+    results = []
+    for population, digest, size in pins:
+        item = {"population": population, "original_sha256": digest,
+                "expected_bytes": size, "source_bytes_verified": False}
+        try:
+            raw = store.read_digest_verified(digest)
+            if len(raw) != size or sha256(raw).hexdigest() != digest:
+                raise ValueError("Original size or digest mismatch")
+            item["source_bytes_verified"] = True
+            item["content_review"] = review_source_content(raw, population)
+        except Exception as exc:
+            item["review_code"] = "content_review_incomplete"
+            item["error_type"] = type(exc).__name__
+        results.append(item)
+    return {"scope": "la_spezia_2026_11_30_finite_content_review",
+            "robot_revision": CONTENT_REVIEW_REVISION, "review_only": True,
+            "originals_expected": 2,
+            "originals_sha_verified": sum(x["source_bytes_verified"] for x in results),
+            "content_reviews_completed": sum("content_review" in x for x in results),
+            "source_edition_approved": False, "privacy_approved": False,
+            "public_release_eligible": False, "postgresql_writes": 0,
+            "public_promotions": 0, "results": results}
+
+
 def main() -> int:
     try:
         cfg = StoreConfig.from_env()
         store = EvidenceStore(client_for(cfg), cfg)
         result = audit_pair(store)
         result["version_comparison"] = compare_archived_versions(store)
+        result["current_content_review"] = audit_current_content(store)
     except Exception:
         result = {
             "scope": "la_spezia_official_html_pair_source_only",
