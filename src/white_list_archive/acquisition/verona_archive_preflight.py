@@ -23,12 +23,18 @@ PINS = (
     ("applicant", "1124adc25205aaafa0e8e69c0ca536b136667b201064c8fc9f15fb388c7c260e", 167332),
 )
 ROBOT_REVISION = "7ec6f97"
+NOV27_PINS = (
+    ("listed", "0c2a597825c15ecd3e5cfe711bc9414ae9be511721680b1ee7ed537e00638be6", 1052047),
+    ("applicant", "267001344513f602bec6d5b36cbff8aeed3cb4851f3dc55c28514fa7e6b64c06", 325364),
+)
+NOV27_REVISION = "0cb71f05ec1dacc83441fcc0a680980f2c29751a"
 MAX_PDF_BYTES = 2_000_000
 MAX_PAGES = 250
 MAX_TEXT_PER_PAGE = 250_000
 MAX_TABLE_ROWS_PER_PAGE = 20_000
 MAX_TABLE_CELLS_PER_PAGE = 200_000
 _DATE = re.compile(r"(?<!\d)(?:19\s*[/.-]\s*11\s*[/.-]\s*2026|19\s+novembre\s+2026)(?!\d)", re.I)
+_DATE_27 = re.compile(r"(?<!\d)(?:27\s*[/.-]\s*11\s*[/.-]\s*2026|27\s+novembre\s+2026)(?!\d)", re.I)
 _TITLE = {
     "listed": re.compile(r"\b(?:elenco|white\s*list)\b.{0,120}\b(?:iscritte|iscritti)\b", re.I),
     "applicant": re.compile(r"\b(?:elenco|white\s*list)\b.{0,120}\b(?:richiedenti|richieste|istanze)\b", re.I),
@@ -69,7 +75,7 @@ def row_shape_clues(row) -> dict[str, bool]:
     }
 
 
-def page_profile(page, population: str) -> dict:
+def page_profile(page, population: str, *, filename_date_pattern=_DATE) -> dict:
     """Only bounded page-level structure and aggregate source-layout clues."""
     if population not in _TITLE:
         raise ValueError("Unknown population")
@@ -84,7 +90,7 @@ def page_profile(page, population: str) -> dict:
         raise ValueError("PDF header exceeds bounded review")
     title_lines = [line for line in header.splitlines() if _TITLE[population].search(line)]
     # A same-line 19 November clue is not automatically an official edition date.
-    title_date_cue = any(_DATE.search(line) for line in title_lines)
+    title_date_cue = any(filename_date_pattern.search(line) for line in title_lines)
     table_rows = 0
     table_cells = 0
     table_widths = Counter()
@@ -113,11 +119,11 @@ def page_profile(page, population: str) -> dict:
             r"\bprefettura\s+(?:di\s+)?verona\b", header, re.I)),
         "population_title_header_cue": bool(title_lines),
         "filename_date_in_title_line_cue": bool(title_date_cue),
-        "filename_date_anywhere_in_page_text_cue": bool(_DATE.search(content)),
+        "filename_date_anywhere_in_page_text_cue": bool(filename_date_pattern.search(content)),
     }
 
 
-def census_pdf(raw: bytes, population: str) -> dict:
+def census_pdf(raw: bytes, population: str, *, filename_date_pattern=_DATE) -> dict:
     if not isinstance(raw, bytes) or not raw.startswith(b"%PDF-") or len(raw) > MAX_PDF_BYTES:
         raise ValueError("Original is not a bounded PDF")
     pages = []
@@ -125,7 +131,7 @@ def census_pdf(raw: bytes, population: str) -> dict:
         if not 1 <= len(pdf.pages) <= MAX_PAGES:
             raise ValueError("Unexpected PDF page count")
         for page in pdf.pages:
-            pages.append(page_profile(page, population))
+            pages.append(page_profile(page, population, filename_date_pattern=filename_date_pattern))
             page.close()
     totals = Counter()
     widths = Counter()
@@ -149,7 +155,8 @@ def census_pdf(raw: bytes, population: str) -> dict:
             "official_document_date_authenticated": False}
 
 
-def audit_pair(store: EvidenceStore, *, pins=PINS, scanner=census_pdf) -> dict:
+def audit_pair(store: EvidenceStore, *, pins=PINS, scanner=census_pdf,
+               scope="verona_2026_11_19_filename_pair_source_only", robot_revision=ROBOT_REVISION) -> dict:
     if len(pins) != 2 or {x[0] for x in pins} != {"listed", "applicant"}:
         raise ValueError("Full listed/applicant original pair required")
     results = []
@@ -170,8 +177,8 @@ def audit_pair(store: EvidenceStore, *, pins=PINS, scanner=census_pdf) -> dict:
             item["error_type"] = type(exc).__name__
         results.append(item)
     return {
-        "scope": "verona_2026_11_19_filename_pair_source_only",
-        "robot_revision": ROBOT_REVISION, "review_only": True,
+        "scope": scope,
+        "robot_revision": robot_revision, "review_only": True,
         "originals_expected": 2,
         "originals_sha_verified": sum(x["source_bytes_verified"] for x in results),
         "physical_profiles_completed": sum("physical_pdf_profile" in x for x in results),
@@ -184,22 +191,52 @@ def audit_pair(store: EvidenceStore, *, pins=PINS, scanner=census_pdf) -> dict:
     }
 
 
+def _unavailable_pair(scope, revision, pins, *, review_code):
+    """Complete, redacted denominator even when the protected store is unavailable."""
+    return {
+        "scope": scope, "robot_revision": revision, "review_only": True,
+        "originals_expected": len(pins),
+        "originals_sha_verified": 0, "physical_profiles_completed": 0,
+        "official_edition_date_approved": False,
+        "source_edition_approved": False,
+        "parser_or_logical_record_count_approved": False,
+        "privacy_approved": False, "public_release_eligible": False,
+        "postgresql_writes": 0, "public_promotions": 0,
+        "review_code": review_code,
+        "results": [
+            {"population": population, "original_sha256": digest,
+             "expected_bytes": size, "source_bytes_verified": False,
+             "review_code": review_code}
+            for population, digest, size in pins
+        ],
+    }
+
+
 def main() -> int:
+    pairs = (
+        ("verona_2026_11_19_filename_pair_source_only", ROBOT_REVISION, PINS, _DATE),
+        ("verona_2026_11_27_filename_pair_source_only", NOV27_REVISION, NOV27_PINS, _DATE_27),
+    )
     try:
         config = StoreConfig.from_env()
-        report = audit_pair(EvidenceStore(client_for(config), config))
+        store = EvidenceStore(client_for(config), config)
     except Exception:
-        report = {
-            "scope": "verona_2026_11_19_filename_pair_source_only",
-            "review_only": True, "originals_expected": 2,
-            "originals_sha_verified": 0, "physical_profiles_completed": 0,
-            "official_edition_date_approved": False,
-            "source_edition_approved": False, "privacy_approved": False,
-            "public_release_eligible": False,
-            "postgresql_writes": 0, "public_promotions": 0,
-            "review_code": "protected_source_read_unavailable",
-        }
-    print(json.dumps(report, sort_keys=True))
+        for scope, revision, pins, _ in pairs:
+            print(json.dumps(_unavailable_pair(
+                scope, revision, pins, review_code="protected_source_read_unavailable"),
+                sort_keys=True))
+        return 0
+    for scope, revision, pins, pattern in pairs:
+        try:
+            report = audit_pair(
+                store, pins=pins,
+                scanner=lambda raw, population: census_pdf(
+                    raw, population, filename_date_pattern=pattern),
+                scope=scope, robot_revision=revision)
+        except Exception:
+            report = _unavailable_pair(
+                scope, revision, pins, review_code="source_only_review_failed")
+        print(json.dumps(report, sort_keys=True))
     return 0  # Source-only errors remain explicit within the receipt, never approvals.
 
 

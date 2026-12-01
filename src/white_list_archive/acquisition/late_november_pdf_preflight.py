@@ -223,7 +223,7 @@ def _alessandria_residual_shape(cells, population):
     return "other_nonidentity_fields_only"
 
 
-def alessandria_physical_profile(pages, population):
+def alessandria_physical_profile(pages, population, *, private_residuals=None, private_prefix=None):
     """Independent full-row digest and denominator, matching October's census basis."""
     from white_list_archive.parsers.multi_prefecture_tables import _clean
     if population not in _POPULATION:
@@ -249,6 +249,10 @@ def alessandria_physical_profile(pages, population):
         for tno, table in enumerate(tables, 1):
             for rno, raw in enumerate(table.extract() or [], 1):
                 cells = [_clean(v) for v in raw]
+                if private_prefix is not None and (pno, tno) == (1, 1):
+                    # Only the exact previously reviewed pre-company header envelope.
+                    if rno <= (10 if population == "listed" else 2):
+                        private_prefix.append(tuple(cells))
                 counts["physical_rows"] += 1
                 counts["physical_cells"] += len(cells)
                 if counts["physical_rows"] > MAX_ROWS or counts["physical_cells"] > MAX_CELLS:
@@ -284,6 +288,8 @@ def alessandria_physical_profile(pages, population):
                         counts["unresolved_nonidentity_rows"] += 1
                         residual_shapes[_alessandria_residual_shape(cells, population)] += 1
                         residual_positions["table_leading" if rno == 1 else "within_table"] += 1
+                        if private_residuals is not None:
+                            private_residuals.append(tuple(cells))
         page.close()
     buckets = ("blank_rows", "identity_bearing_rows", "section_heading_shape_rows",
                "column_heading_shape_rows", "dated_title_shape_rows", "unresolved_nonidentity_rows")
@@ -407,6 +413,106 @@ def audit_alessandria_current(store, *, pins=ALESSANDRIA_PINS, scanner=alessandr
             "postgresql_writes": 0, "public_promotions": 0, "results": results}
 
 
+
+_OCTOBER_DATE = re.compile(r"\b28\s+ottobre\s+2026\b|(?<!\d)28[./-]10[./-]2026(?!\d)", re.I)
+
+
+def _alessandria_title_template(cells, pattern):
+    """Compare only an explicit White List/edition-labelled title date."""
+    joined = " ".join(cells)
+    if not re.search(r"\bwhite\s*list\b", joined, re.I) or not any(pattern.search(v) for v in cells):
+        return None
+    if sum(len(pattern.findall(v)) for v in cells) != 1:
+        return None
+    return tuple(pattern.sub("<edition-date>", v) for v in cells)
+
+
+def _alessandria_residual_continuity(current_rows, prior_residuals, reviewed_prefix):
+    """Disjoint exact tuple evidence, never automatic header exclusion.
+
+    Only the pinned October pre-company prefix is previously reviewed as a
+    header envelope. Other October residual matches remain separate clues.
+    No source values, individual locations or per-row hashes are returned.
+    """
+    prefix = set(reviewed_prefix)
+    other = set(prior_residuals) - prefix
+    templates = {_alessandria_title_template(row, _OCTOBER_DATE) for row in prefix}
+    templates.discard(None)
+    counts = Counter({"exact_reviewed_header_tuple": 0,
+                      "reviewed_title_template_date_only_change": 0,
+                      "exact_prior_other_residual_tuple": 0,
+                      "not_matched": 0})
+    for row in current_rows:
+        if row in prefix:
+            counts["exact_reviewed_header_tuple"] += 1
+        elif _alessandria_title_template(row, _ALESSANDRIA_DATE) in templates:
+            counts["reviewed_title_template_date_only_change"] += 1
+        elif row in other:
+            counts["exact_prior_other_residual_tuple"] += 1
+        else:
+            counts["not_matched"] += 1
+    return dict(counts)
+
+
+def audit_alessandria_residual_continuity(store):
+    """Verify both frozen October and November originals before comparison."""
+    from white_list_archive.parsers.alessandria_october import PROFILES
+
+    # Independently recorded current physical digests, protected #46631989640.
+    current_profiles = {
+        "listed": (768, 731, "e66b4e2e515f66ada3d1fbd619c71aecd5f19b1735225064a93d663367616384"),
+        "applicant": (66, 64, "05f91ccc3147546038d34a9d1377d6a37f95eb99139c96b702877905270824f1"),
+    }
+    results = []
+    for population, digest, size in ALESSANDRIA_PINS:
+        old = PROFILES["listed" if population == "listed" else "applicants"]
+        item = {"population": population, "current_sha256": digest,
+                "prior_sha256": old["sha256"], "originals_verified": 0,
+                "physical_profiles_verified": 0, "dispositions_approved": False}
+        try:
+            current_rows, prior_rows, prefix = [], [], []
+            inputs = ((old["sha256"], old["bytes"], prior_rows, prefix,
+                       (old["physical_rows"], old["source_rows"], old["row_digest"])),
+                      (digest, size, current_rows, None, current_profiles[population]))
+            for expected_sha, expected_size, residuals, header, expected_profile in inputs:
+                raw = store.read_digest_verified(expected_sha)
+                if (not isinstance(raw, bytes) or len(raw) != expected_size or
+                        len(raw) > MAX_BYTES or not raw.startswith(b"%PDF-") or
+                        sha256(raw).hexdigest() != expected_sha):
+                    raise ValueError("Original identity mismatch")
+                item["originals_verified"] += 1
+                with pdfplumber.open(BytesIO(raw)) as pdf:
+                    prof = alessandria_physical_profile(
+                        pdf.pages, population, private_residuals=residuals, private_prefix=header)
+                counts = prof["counts"]
+                if ((counts["physical_rows"], counts["identity_bearing_rows"],
+                     prof["all_physical_rows_sha256"]) != expected_profile or
+                        len(residuals) != counts["unresolved_nonidentity_rows"] or
+                        counts.get("unexpected_width_rows", 0) or
+                        counts.get("pages_not_one_table", 0)):
+                    raise ValueError("Exact reviewed physical profile drift")
+                item["physical_profiles_verified"] += 1
+            if (len(prefix) != (10 if population == "listed" else 2) or
+                    not any(re.search(r"\b(?:ragione sociale|codice fiscale|partita iva)\b", v, re.I)
+                            for v in prefix[-1])):
+                raise ValueError("Previously reviewed pre-company header boundary drift")
+            item["current_residual_rows"] = len(current_rows)
+            item["comparison"] = _alessandria_residual_continuity(current_rows, prior_rows, prefix)
+            if sum(item["comparison"].values()) != len(current_rows):
+                raise ValueError("Residual comparison denominator drift")
+        except Exception as exc:
+            item["error_type"] = type(exc).__name__
+        results.append(item)
+    return {"scope": "alessandria_exact_october_november_residual_continuity",
+            "review_only": True, "originals_expected": 4,
+            "originals_verified": sum(x["originals_verified"] for x in results),
+            "physical_profiles_verified": sum(x["physical_profiles_verified"] for x in results),
+            "comparisons_completed": sum("comparison" in x and "error_type" not in x for x in results),
+            "source_edition_approved": False, "privacy_approved": False,
+            "public_release_eligible": False, "postgresql_writes": 0,
+            "public_promotions": 0, "results": results}
+
+
 def main():
     try:
         cfg = StoreConfig.from_env()
@@ -438,7 +544,15 @@ def main():
     except Exception as exc:
         print(json.dumps({"scope": "alessandria_30_november_candidate_family_review",
                           "review_only": True, "error_type": type(exc).__name__}))
-    return int(not (old_ok and current_ok))
+    continuity_ok = False
+    try:
+        continuity = audit_alessandria_residual_continuity(store)
+        print(json.dumps(continuity, sort_keys=True))
+        continuity_ok = continuity["comparisons_completed"] == 2
+    except Exception as exc:
+        print(json.dumps({"scope": "alessandria_exact_october_november_residual_continuity",
+                          "review_only": True, "error_type": type(exc).__name__}))
+    return int(not (old_ok and current_ok and continuity_ok))
 
 
 if __name__ == "__main__":
