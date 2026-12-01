@@ -156,3 +156,38 @@ def test_alessandria_unresolved_nonidentity_rows_are_not_silently_removed():
     assert counts["identity_bearing_rows"] == 0
     assert counts["blank_rows"] == counts["column_heading_shape_rows"] == counts["section_heading_shape_rows"] == 1
     assert "PRIVATE ENTITY" not in json.dumps(report)
+
+
+def test_alessandria_incomplete_date_donor_must_preserve_known_component():
+    def row(listing, expiry):
+        return ["PRIVATE BUSINESS", "", "", "12345678901", listing, expiry, ""]
+    report = qa._alessandria_date_pair_review([
+        row("01/11/2026", "01/11/2027"),
+        row("01/11/2026", "invalid"),
+        row("02/11/2026", "invalid"),
+        row("invalid", "invalid"),
+    ])
+    assert report["incomplete_rows"] == 3
+    assert report["compatible_unique_donor_rows"] == 1
+    assert report["contradictory_unique_donor_rows"] == 1
+    assert report["no_unique_donor_rows"] == 1
+    assert "PRIVATE" not in json.dumps(report)
+    assert "12345678901" not in json.dumps(report)
+
+
+def test_alessandria_residual_census_does_not_assign_or_discard_rows():
+    rows = [
+        ["PRIVATE ENTITY", "", "", "", "30/11/2026", "", ""],
+        ["", "", "", "12345678901", "", "", ""],
+        ["", "PRIVATE CONTINUATION", "", "", "", "", ""],
+    ]
+    report = qa.alessandria_physical_profile([FakePage(rows)], "listed")
+    assert report["counts"]["unresolved_nonidentity_rows"] == 3
+    assert report["residual_shapes_not_dispositions"] == {
+        "date_field_year_present": 1,
+        "identifier_field_present_without_date_year": 1,
+        "other_nonidentity_fields_only": 1,
+    }
+    assert report["residual_positions"] == {"table_leading": 1, "within_table": 2}
+    assert "PRIVATE" not in json.dumps(report)
+    assert "12345678901" not in json.dumps(report)
