@@ -191,38 +191,52 @@ def audit_pair(store: EvidenceStore, *, pins=PINS, scanner=census_pdf,
     }
 
 
+def _unavailable_pair(scope, revision, pins, *, review_code):
+    """Complete, redacted denominator even when the protected store is unavailable."""
+    return {
+        "scope": scope, "robot_revision": revision, "review_only": True,
+        "originals_expected": len(pins),
+        "originals_sha_verified": 0, "physical_profiles_completed": 0,
+        "official_edition_date_approved": False,
+        "source_edition_approved": False,
+        "parser_or_logical_record_count_approved": False,
+        "privacy_approved": False, "public_release_eligible": False,
+        "postgresql_writes": 0, "public_promotions": 0,
+        "review_code": review_code,
+        "results": [
+            {"population": population, "original_sha256": digest,
+             "expected_bytes": size, "source_bytes_verified": False,
+             "review_code": review_code}
+            for population, digest, size in pins
+        ],
+    }
+
+
 def main() -> int:
+    pairs = (
+        ("verona_2026_11_19_filename_pair_source_only", ROBOT_REVISION, PINS, _DATE),
+        ("verona_2026_11_27_filename_pair_source_only", NOV27_REVISION, NOV27_PINS, _DATE_27),
+    )
     try:
         config = StoreConfig.from_env()
         store = EvidenceStore(client_for(config), config)
-        report = audit_pair(store)
     except Exception:
-        report = {
-            "scope": "verona_2026_11_19_filename_pair_source_only",
-            "review_only": True, "originals_expected": 2,
-            "originals_sha_verified": 0, "physical_profiles_completed": 0,
-            "official_edition_date_approved": False,
-            "source_edition_approved": False, "privacy_approved": False,
-            "public_release_eligible": False,
-            "postgresql_writes": 0, "public_promotions": 0,
-            "review_code": "protected_source_read_unavailable",
-        }
-    print(json.dumps(report, sort_keys=True))
-    # Keep the older frozen receipt distinct. No older count or date is transferred.
-    try:
-        latest = audit_pair(
-            store, pins=NOV27_PINS,
-            scanner=lambda raw, population: census_pdf(
-                raw, population, filename_date_pattern=_DATE_27),
-            scope="verona_2026_11_27_filename_pair_source_only",
-            robot_revision=NOV27_REVISION)
-    except Exception as exc:
-        latest = {"scope": "verona_2026_11_27_filename_pair_source_only",
-                  "review_only": True, "error_type": type(exc).__name__,
-                  "source_edition_approved": False, "privacy_approved": False,
-                  "public_release_eligible": False, "postgresql_writes": 0,
-                  "public_promotions": 0}
-    print(json.dumps(latest, sort_keys=True))
+        for scope, revision, pins, _ in pairs:
+            print(json.dumps(_unavailable_pair(
+                scope, revision, pins, review_code="protected_source_read_unavailable"),
+                sort_keys=True))
+        return 0
+    for scope, revision, pins, pattern in pairs:
+        try:
+            report = audit_pair(
+                store, pins=pins,
+                scanner=lambda raw, population: census_pdf(
+                    raw, population, filename_date_pattern=pattern),
+                scope=scope, robot_revision=revision)
+        except Exception:
+            report = _unavailable_pair(
+                scope, revision, pins, review_code="source_only_review_failed")
+        print(json.dumps(report, sort_keys=True))
     return 0  # Source-only errors remain explicit within the receipt, never approvals.
 
 
