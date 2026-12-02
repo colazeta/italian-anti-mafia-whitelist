@@ -74,3 +74,38 @@ logical census, and does not relax the strict/sparse limits. All original
 pins, prior approvals, source configuration, selected release and publisher
 remain unchanged. Synthetic regression cases cover both lanes; the
 existing protected runner must verify these findings on the actual bytes.
+
+
+## 3 December — source-bound Brescia residual fingerprints and independent Rovigo lane
+
+The exact #388 protected receipt partitions the December Brescia listed residuals
+into 93 family-shift-shaped and eight other rows, and three applicant residuals.
+Freeze ordered aggregate fingerprints of the complete residual population and
+the family-shift subset, binding the diagnostic to the original SHA, population,
+physical order, classification and normalized source values. Suppress singleton
+hashes and never emit individual values/locators. These are diagnostic fingerprints
+for subsequent independent disposition, not the September parser's approved
+exception fingerprints, permission to repair names or approval of the new source.
+
+Rovigo offers a separate legacy DOC lane. The [official page](https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list)
+explicitly lists enrolled and applicant attachments. The search-index copy is
+not proof of the latest original. Robot-state e3f44ac9646a97cabf78b62cf60492e4e7bca3f2
+(blob f7f1cce5ad74f51d8653d3392920180b3037dac5) identifies two archived
+candidates with matching current/archive hashes, observed HTTP modification
+30 November (not edition dates):
+
+| Population hypothesis | SHA-256 | Bytes |
+| --- | --- | ---: |
+| listed | d7aceb212d54ce17511d1a50a81233688e9b834a9107f7047c29366212d71acf | 486400 |
+| applicant | 30dd29db04f8a80530682fb29ff767e07c709e8723b8fdd8f9c935a3101d0387 | 109056 |
+
+The existing protected worker independently reads both exact originals and uses
+its already-installed antiword converter with a time-limited ephemeral input,
+then bounded DocBook physical table/entry census and finite heading/role clues.
+No raw text, XML, individual locators or converter output is logged; DTD/entity
+declarations are rejected except the stripped standard antiword declaration.
+An individual failure cannot stop the other population. This is format triage,
+not an independent logical record census, date attribution, source binding,
+privacy approval or expansion intent. The previous Vicenza strict geometry
+gate remains in place. No workflow, permissions, source manifest, selector or
+publisher change. Tests and protected production receipts are required.
