@@ -1144,6 +1144,7 @@ def test_merge_geometry_review_is_bounded_and_never_approves():
 
 
 def test_rovigo_docbook_profile_is_physical_and_redacted():
+    import pytest
     from white_list_archive.acquisition.new_authority_archive_probe import rovigo_docbook_profile
     xml = b"""<?xml version="1.0"?>
     <!DOCTYPE book PUBLIC "-//OASIS//DTD DocBook XML V4.1.2//EN" "http://www.oasis-open.org/docbook/xml/4.1.2/docbookx.dtd">
