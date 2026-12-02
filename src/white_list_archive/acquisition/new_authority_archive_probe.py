@@ -480,6 +480,7 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
                         "cells_outside_row": 0,
                         "cell_row_coordinate_conflicts": 0}
             feature_counts = Counter()
+            merge_ranges = []
             # Finite feature names only; XML attributes/values and unknown tag
             # names are never emitted. Presence requires a separate review.
             noncell_features = {"mergeCell", "drawing", "legacyDrawing",
@@ -504,6 +505,21 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
                 tag = name.rsplit("}", 1)[-1]
                 if tag in noncell_features:
                     feature_counts[tag] += 1
+                if tag == "mergeCell":
+                    # Retain geometry only in memory; no range is emitted.
+                    reference = attributes.get("ref", "")
+                    try:
+                        endpoints = reference.split(":")
+                        if len(reference) > 30 or len(endpoints) != 2:
+                            raise ValueError("Invalid merge range")
+                        first, last = map(_coordinate_numbers, endpoints)
+                        if first[0] > last[0] or first[1] > last[1]:
+                            raise ValueError("Invalid merge range")
+                        merge_ranges.append((first, last))
+                    except ValueError:
+                        merge_ranges.append(None)
+                    if len(merge_ranges) > MAX_COORDINATE_ROW_ELEMENTS:
+                        raise ValueError("Worksheet XML exceeds diagnostic limits")
                 if tag == "dimension":
                     reference = attributes.get("ref", "")
                     if len(reference) > 30:
@@ -628,8 +644,24 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
                     counters["explicit_tail_rows_without_cells"] !=
                     counters["out_of_policy_explicit_row_elements"]):
                 raise ValueError("Invalid worksheet coordinate metadata")
+            merge_review = Counter()
+            for bounds in merge_ranges:
+                if bounds is None:
+                    merge_review["malformed"] += 1
+                    continue
+                _, last = bounds
+                if last[0] > MAX_ROWS or last[1] > MAX_COLUMNS:
+                    merge_review["outside_policy"] += 1
+                elif (last[0] > counters["greatest_payload_marker_row"] or
+                      last[1] > counters["greatest_payload_marker_column"]):
+                    merge_review["within_policy_beyond_payload_extent"] += 1
+                else:
+                    merge_review["within_payload_extent"] += 1
+            if sum(merge_review.values()) != feature_counts["mergeCell"]:
+                raise ValueError("Invalid worksheet coordinate metadata")
             parts.append({"xml_part_index": len(parts) + 1, **counters,
-                          "noncell_feature_clues": dict(feature_counts)})
+                          "noncell_feature_clues": dict(feature_counts),
+                          "merge_range_review": dict(merge_review)})
     return {"diagnostic_only": True, "record_census": False,
             "source_edition_approved": False, "privacy_approved": False,
             "xml_parts": parts}
@@ -690,6 +722,8 @@ def brescia_family_content_review(raw: bytes, population: str) -> dict:
     """
     from white_list_archive.parsers.brescia_openxml import (
         _EXPECTED_SECTIONS, _EXPECTED_LISTED_SHEETS, _EXPECTED_APPLICANT_SHEETS,
+        _listed_company_signal, _strict_identifiers, _source_date,
+        _STANDARD_UPDATE, _REVIEWED_NEUTRAL_UPDATE,
     )
 
     if population not in {"listed", "applicant"}:
@@ -719,6 +753,7 @@ def brescia_family_content_review(raw: bytes, population: str) -> dict:
         section_re = re.compile(r"sezione\s*(i{1,3}|iv|v|vi{0,3}|ix|x)", re.I)
         sections, headers, activity_matches = Counter(), Counter(), Counter()
         partition, candidate_by_section, fields = Counter(), Counter(), Counter()
+        residuals, semantic_clues = Counter(), Counter()
         section = None
         columns = {}
         activity_seen = False
@@ -792,19 +827,62 @@ def brescia_family_content_review(raw: bytes, population: str) -> dict:
                     partition["exact_activity_heading"] += 1
                 else:
                     partition["unbound_nonempty"] += 1
+                    residuals["unbound:company_signal" if _listed_company_signal(values)
+                              else "unbound:no_company_signal"] += 1
                 continue
             present = {role: bool(values[i]) if i < len(values) else False
                        for role, i in columns.items()}
             for role, value in present.items():
                 fields[role + (":present" if value else ":blank")] += 1
+            # Field-level review is source-only. The previous edition's
+            # approved exceptions and status assignments do not transfer.
+            def role_value(role):
+                index = columns[role]
+                return row[index] if index < len(row) else None
+
+            raw_identifier = values[columns["identifier"]] if present["identifier"] else ""
+            identifiers = _strict_identifiers(raw_identifier)
+            semantic_clues["identifier:" + ("blank" if not raw_identifier else
+                            "raw_only" if not identifiers else
+                            "single_exact_token" if len(identifiers) == 1 else
+                            "multiple_exact_tokens")] += 1
+            date_roles = ("listing_date", "expiry_date") if population == "listed" else ("application_date",)
+            for role in date_roles:
+                if not present[role]:
+                    semantic_clues[role + ":blank"] += 1
+                    continue
+                try:
+                    _source_date(role_value(role), reviewed_malformed=frozenset(), allow_blank=False)
+                    semantic_clues[role + ":calendar_valid"] += 1
+                except (RuntimeError, ValueError, TypeError):
+                    semantic_clues[role + ":requires_review"] += 1
+            if population == "listed":
+                update = values[columns["update"]] if present["update"] else ""
+                semantic_clues["update:" + ("blank" if not update else
+                                "reviewed_family_phrase" if update.casefold() == _STANDARD_UPDATE.casefold() else
+                                "reviewed_family_neutral_marker" if update == _REVIEWED_NEUTRAL_UPDATE else
+                                "unrecognised")] += 1
             if not present["name"]:
                 partition["anchored_missing_name"] += 1
                 fields["missing_name:first_column_present"] += int(bool(values[0]))
+                if population == "listed" and not _listed_company_signal(values):
+                    residuals["missing_name:no_company_signal"] += 1
+                elif (population == "listed" and columns["name"] == 2 and
+                      bool(values[0]) and (len(values) < 2 or not values[1]) and
+                      present["identifier"] and present["listing_date"] and
+                      present["expiry_date"]):
+                    residuals["missing_name:family_shift_shape"] += 1
+                else:
+                    residuals["missing_name:other_requires_review"] += 1
             elif not present["identifier"] or (
                     population == "listed" and not (
                         present["listing_date"] and present["expiry_date"])) or (
                     population == "applicant" and not present["activity"]):
                 partition["anchored_incomplete_fields"] += 1
+                required = (("identifier", "listing_date", "expiry_date") if population == "listed"
+                            else ("identifier", "activity"))
+                residuals["incomplete:" + "+".join(role for role in required
+                                                    if not present[role])] += 1
             else:
                 partition["anchored_complete_field_presence"] += 1
                 candidate_by_section[section if population == "listed" else "applicant"] += 1
@@ -812,8 +890,13 @@ def brescia_family_content_review(raw: bytes, population: str) -> dict:
                 physical_cols != part["greatest_encoded_column"] or
                 sum(partition.values()) != physical_rows):
             raise ValueError("Sparse review physical extent mismatch")
+        if sum(residuals.values()) != sum(partition[k] for k in (
+                "anchored_missing_name", "anchored_incomplete_fields", "unbound_nonempty")):
+            raise ValueError("Sparse review physical extent mismatch")
         result.update(
             physical_rows=physical_rows, physical_columns=physical_cols,
+            residual_layout_clues_not_dispositions=dict(residuals),
+            anchored_semantic_clues_not_approval=dict(semantic_clues),
             row_partition=dict(partition), section_marker_counts=dict(sections),
             exact_activity_heading_counts=dict(activity_matches),
             unique_family_header_counts=dict(headers),
