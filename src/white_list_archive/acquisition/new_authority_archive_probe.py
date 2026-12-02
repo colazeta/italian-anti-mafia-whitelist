@@ -471,7 +471,25 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
                         "out_of_policy_formula_cell_elements": 0,
                         "unlocated_cell_with_payload_marker": 0,
                         "greatest_payload_marker_row": 0,
-                        "greatest_payload_marker_column": 0}
+                        "greatest_payload_marker_column": 0,
+                        "encoded_cells_with_payload_marker": 0,
+                        "encoded_cells_without_payload_marker": 0,
+                        "explicit_tail_rows_without_cells": 0,
+                        "explicit_tail_rows_with_cells": 0,
+                        "explicit_tail_rows_with_unrecognised_attributes": 0,
+                        "cells_outside_row": 0,
+                        "cell_row_coordinate_conflicts": 0}
+            feature_counts = Counter()
+            # Finite feature names only; XML attributes/values and unknown tag
+            # names are never emitted. Presence requires a separate review.
+            noncell_features = {"mergeCell", "drawing", "legacyDrawing",
+                                "legacyDrawingHF", "hyperlink", "tablePart",
+                                "oleObject", "control", "extLst",
+                                "dataValidation", "conditionalFormatting"}
+            row_format_attributes = {"r", "s", "customFormat", "ht", "customHeight",
+                                     "hidden", "outlineLevel", "collapsed", "thickTop",
+                                     "thickBot", "spans", "ph"}
+            current_row = None
             parser = expat.ParserCreate(namespace_separator="}")
             # Presence of an XLSX value/formula/inline-string XML element is
             # only a *potential* data marker, not an interpreted cell value.
@@ -482,8 +500,10 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
                 raise ValueError("Prohibited worksheet XML doctype")
 
             def start_element(name, attributes):
-                nonlocal current_cell
+                nonlocal current_cell, current_row
                 tag = name.rsplit("}", 1)[-1]
+                if tag in noncell_features:
+                    feature_counts[tag] += 1
                 if tag == "dimension":
                     reference = attributes.get("ref", "")
                     if len(reference) > 30:
@@ -493,6 +513,11 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
                     counters["declared_rows"] = declared_row
                     counters["declared_columns"] = declared_column
                 elif tag == "row":
+                    if current_row is not None:
+                        raise ValueError("Invalid worksheet coordinate metadata")
+                    current_row = {"row": None, "cells": 0,
+                                   "unrecognised_attributes": bool(
+                                       set(attributes) - row_format_attributes)}
                     counters["encoded_row_elements"] += 1
                     if counters["encoded_row_elements"] > MAX_COORDINATE_ROW_ELEMENTS:
                         raise ValueError("Worksheet XML exceeds diagnostic limits")
@@ -503,6 +528,7 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
                         if not re.fullmatch(r"[1-9][0-9]{0,6}", explicit_row):
                             raise ValueError("Invalid worksheet coordinate metadata")
                         row_number = int(explicit_row)
+                        current_row["row"] = row_number
                         if row_number > 1048576:
                             raise ValueError("Invalid worksheet coordinate metadata")
                         counters["greatest_encoded_row"] = max(
@@ -522,10 +548,17 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
                     else:
                         row, column = _coordinate_numbers(reference)
                         coordinates = (row, column)
+                        if (current_row is not None and current_row["row"] is not None
+                                and current_row["row"] != row):
+                            counters["cell_row_coordinate_conflicts"] += 1
                         counters["greatest_encoded_row"] = max(
                             counters["greatest_encoded_row"], row)
                         counters["greatest_encoded_column"] = max(
                             counters["greatest_encoded_column"], column)
+                    if current_row is None:
+                        counters["cells_outside_row"] += 1
+                    else:
+                        current_row["cells"] += 1
                     current_cell = {"coordinates": coordinates,
                                     "potential_payload_marker": False,
                                     "formula_marker": False}
@@ -536,13 +569,26 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
                         current_cell["formula_marker"] = True
 
             def end_element(name):
-                nonlocal current_cell
-                if name.rsplit("}", 1)[-1] != "c":
+                nonlocal current_cell, current_row
+                tag = name.rsplit("}", 1)[-1]
+                if tag == "row":
+                    if current_row is None or current_cell is not None:
+                        raise ValueError("Invalid worksheet coordinate metadata")
+                    if current_row["row"] is not None and current_row["row"] > MAX_ROWS:
+                        counters["explicit_tail_rows_with_cells" if current_row["cells"]
+                                 else "explicit_tail_rows_without_cells"] += 1
+                        counters["explicit_tail_rows_with_unrecognised_attributes"] += int(
+                            current_row["unrecognised_attributes"])
+                    current_row = None
+                    return
+                if tag != "c":
                     return
                 if current_cell is None:
                     raise ValueError("Invalid worksheet coordinate metadata")
                 coordinates = current_cell["coordinates"]
                 marked = current_cell["potential_payload_marker"]
+                counters["encoded_cells_with_payload_marker" if marked
+                         else "encoded_cells_without_payload_marker"] += 1
                 if coordinates is None:
                     if marked:
                         counters["unlocated_cell_with_payload_marker"] += 1
@@ -575,7 +621,15 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
                         raise ValueError("Worksheet XML exceeds diagnostic limits")
                     parser.Parse(chunk, False)
                 parser.Parse(b"", True)
-            parts.append({"xml_part_index": len(parts) + 1, **counters})
+            if (counters["encoded_cells_with_payload_marker"] +
+                    counters["encoded_cells_without_payload_marker"] !=
+                    counters["encoded_cell_elements"] or
+                    counters["explicit_tail_rows_with_cells"] +
+                    counters["explicit_tail_rows_without_cells"] !=
+                    counters["out_of_policy_explicit_row_elements"]):
+                raise ValueError("Invalid worksheet coordinate metadata")
+            parts.append({"xml_part_index": len(parts) + 1, **counters,
+                          "noncell_feature_clues": dict(feature_counts)})
     return {"diagnostic_only": True, "record_census": False,
             "source_edition_approved": False, "privacy_approved": False,
             "xml_parts": parts}
@@ -627,6 +681,150 @@ SAFE_STRUCTURE_ERROR_CODES = {
 }
 
 
+def brescia_family_content_review(raw: bytes, population: str) -> dict:
+    """Independent finite row-role census for the current rejected Brescia pair.
+
+    Compare the already-reviewed family layout, without running its frozen
+    September parser or transferring its old counts, dates or row exceptions.
+    A census clue never approves a record, a date, an identity or privacy.
+    """
+    from white_list_archive.parsers.brescia_openxml import (
+        _EXPECTED_SECTIONS, _EXPECTED_LISTED_SHEETS, _EXPECTED_APPLICANT_SHEETS,
+    )
+
+    if population not in {"listed", "applicant"}:
+        raise ValueError("Unknown population")
+    geometry = _sparse_review_geometry(raw)
+    book = load_workbook(BytesIO(raw), read_only=True, data_only=False)
+    try:
+        paths = [getattr(ws, "_worksheet_path", None) for ws in book.worksheets]
+        if len(set(paths)) != len(paths) or set(paths) != set(geometry):
+            raise ValueError("Sparse review worksheet mapping mismatch")
+        expected = (_EXPECTED_LISTED_SHEETS if population == "listed"
+                    else _EXPECTED_APPLICANT_SHEETS)
+        result = {
+            "diagnostic_only": True, "record_census_approved": False,
+            "official_edition_date_approved": False, "privacy_approved": False,
+            "public_release_eligible": False,
+            "sheet_order_matches_reviewed_family": book.sheetnames == expected,
+            "zero_row_cell_auxiliary_parts": sum(
+                geometry[p]["encoded_row_elements"] ==
+                geometry[p]["encoded_cell_elements"] == 0 for p in paths[1:]),
+        }
+        if not result["sheet_order_matches_reviewed_family"]:
+            return result
+        ws = book.worksheets[0]
+        part = geometry[paths[0]]
+        ws.reset_dimensions()
+        section_re = re.compile(r"sezione\s*(i{1,3}|iv|v|vi{0,3}|ix|x)", re.I)
+        sections, headers, activity_matches = Counter(), Counter(), Counter()
+        partition, candidate_by_section, fields = Counter(), Counter(), Counter()
+        section = None
+        columns = {}
+        activity_seen = False
+        physical_rows, physical_cols, scanned_cells = 0, 0, 0
+        for row in ws.iter_rows(values_only=True):
+            physical_rows += 1
+            physical_cols = max(physical_cols, len(row))
+            scanned_cells += len(row)
+            if (physical_rows > MAX_ROWS or physical_cols > MAX_COLUMNS or
+                    scanned_cells > MAX_CELLS):
+                raise ValueError("Observed worksheet dimensions exceed safe limits")
+            values = ["" if v is None else " ".join(str(v).split()) for v in row]
+            folded = [v.casefold() for v in values]
+            if not any(values):
+                partition["empty"] += 1
+                continue
+            if any(cell_shape(v) == "formula" for v in row):
+                partition["formula_row_requires_review"] += 1
+                # A formula in a possible heading cannot establish an anchor.
+                columns = {}
+                continue
+            markers = [m.group(1).upper() for v in values
+                       if (m := section_re.fullmatch(v))]
+            if population == "listed" and markers:
+                columns = {}
+                activity_seen = False
+                if len(markers) == 1 and markers[0] in _EXPECTED_SECTIONS:
+                    section = markers[0]
+                    sections[section] += 1
+                    partition["section_marker"] += 1
+                else:
+                    section = None
+                    partition["ambiguous_section_marker"] += 1
+                continue
+            if any("ragione sociale" in v for v in folded):
+                predicates = {
+                    "name": lambda v: "ragione sociale" in v,
+                    "office": lambda v: "sede legale" in v or (
+                        population == "applicant" and v == "sede"),
+                    "identifier": lambda v: "codice fiscale" in v or "partita iva" in v,
+                }
+                if population == "listed":
+                    predicates.update({
+                        "listing_date": lambda v: "data iscrizione" in v or "data di iscrizione" in v,
+                        "expiry_date": lambda v: "data scadenza" in v or "data di scadenza" in v,
+                        "update": lambda v: "aggiornamento" in v,
+                    })
+                else:
+                    predicates.update({
+                        "activity": lambda v: "attivit" in v or "settore" in v,
+                        "application_date": lambda v: "data" in v and any(
+                            t in v for t in ("istanza", "presentazione", "richiesta")),
+                    })
+                hits = {k: [i for i, v in enumerate(folded) if pred(v)]
+                        for k, pred in predicates.items()}
+                columns = {}
+                if (all(len(v) == 1 for v in hits.values()) and
+                        len({v[0] for v in hits.values()}) == len(hits) and
+                        (population == "applicant" or (section and activity_seen))):
+                    columns = {k: v[0] for k, v in hits.items()}
+                    headers[section if population == "listed" else "applicant"] += 1
+                    partition["unambiguous_family_header"] += 1
+                else:
+                    partition["header_requires_review"] += 1
+                continue
+            if not columns:
+                if (population == "listed" and section and
+                        _EXPECTED_SECTIONS[section].casefold() in folded):
+                    activity_seen = True
+                    activity_matches[section] += 1
+                    partition["exact_activity_heading"] += 1
+                else:
+                    partition["unbound_nonempty"] += 1
+                continue
+            present = {role: bool(values[i]) if i < len(values) else False
+                       for role, i in columns.items()}
+            for role, value in present.items():
+                fields[role + (":present" if value else ":blank")] += 1
+            if not present["name"]:
+                partition["anchored_missing_name"] += 1
+                fields["missing_name:first_column_present"] += int(bool(values[0]))
+            elif not present["identifier"] or (
+                    population == "listed" and not (
+                        present["listing_date"] and present["expiry_date"])) or (
+                    population == "applicant" and not present["activity"]):
+                partition["anchored_incomplete_fields"] += 1
+            else:
+                partition["anchored_complete_field_presence"] += 1
+                candidate_by_section[section if population == "listed" else "applicant"] += 1
+        if (physical_rows != part["greatest_encoded_row"] or
+                physical_cols != part["greatest_encoded_column"] or
+                sum(partition.values()) != physical_rows):
+            raise ValueError("Sparse review physical extent mismatch")
+        result.update(
+            physical_rows=physical_rows, physical_columns=physical_cols,
+            row_partition=dict(partition), section_marker_counts=dict(sections),
+            exact_activity_heading_counts=dict(activity_matches),
+            unique_family_header_counts=dict(headers),
+            anchored_complete_field_presence_by_scope=dict(candidate_by_section),
+            anchored_field_presence=dict(fields),
+        )
+        return result
+    finally:
+        book.close()
+
+
 def audit(store: EvidenceStore, pins: dict = PINS) -> dict:
     results = []
     for authority, pair in pins.items():
@@ -657,6 +855,17 @@ def audit(store: EvidenceStore, pins: dict = PINS) -> dict:
                         try:
                             entry["redacted_sparse_shape_review"] = workbook_structure(
                                 raw, _review_sparse=True)
+                            # Do not transfer a prior edition's census. This
+                            # follow-up is restricted to the exact December pair.
+                            if (authority == "brescia" and
+                                    (population, digest, expected_bytes) in
+                                    DECEMBER_WORKBOOK_PINS["brescia"]):
+                                try:
+                                    entry["redacted_brescia_family_content_review"] = (
+                                        brescia_family_content_review(raw, population))
+                                except Exception as family_exc:
+                                    entry["brescia_family_review_code"] = SAFE_STRUCTURE_ERROR_CODES.get(
+                                        str(family_exc), "unclassified_family_review_failure")
                         except Exception as sparse_exc:
                             entry["sparse_review_code"] = SAFE_STRUCTURE_ERROR_CODES.get(
                                 str(sparse_exc), "unclassified_sparse_review_failure")

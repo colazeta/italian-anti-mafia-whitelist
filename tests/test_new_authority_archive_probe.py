@@ -966,3 +966,115 @@ def test_december_candidates_pin_both_pairs_and_preserve_unresolved_nuoro(monkey
         previous = qa.BRESCIA_CURRENT_PINS[authority] if authority == "brescia" else qa.PINS[authority]
         assert {p[1] for p in pair}.isdisjoint({p[1] for p in previous})
     assert qa.DECEMBER_NUORO_PIN[1] != qa.NUORO_LISTED_PIN[1]
+
+
+def test_coordinate_review_partitions_tail_rows_without_approving_them():
+    from zipfile import ZipFile
+    from white_list_archive.acquisition.new_authority_archive_probe import (
+        workbook_coordinate_diagnostic,
+    )
+    # One empty format-only tail row and a separate tail row with a cell.
+    # An unrecognised attribute and a non-cell feature must stay review clues.
+    xml = (
+        b'<worksheet><dimension ref="A1:B1048576"/><sheetData>'
+        b'<row r="1"><c r="A1"><v>PRIVATE</v></c><c r="B1" s="1"/></row>'
+        b'<row r="1048575" ht="15" customHeight="1"/>'
+        b'<row r="1048576" unknown="PRIVATE-ATTRIBUTE">'
+        b'<c r="A1048576"><f>PRIVATE-FORMULA</f><v>PRIVATE-CACHE</v></c>'
+        b'</row></sheetData><hyperlinks><hyperlink ref="A1" location="PRIVATE-LINK"/>'
+        b'</hyperlinks></worksheet>'
+    )
+    out = BytesIO()
+    with ZipFile(BytesIO(sample_workbook())) as source, ZipFile(out, "w") as target:
+        for info in source.infolist():
+            target.writestr(info, xml if info.filename == "xl/worksheets/sheet1.xml"
+                            else source.read(info.filename))
+    report = workbook_coordinate_diagnostic(out.getvalue())
+    part = report["xml_parts"][0]
+    assert part["encoded_cells_with_payload_marker"] == 2
+    assert part["encoded_cells_without_payload_marker"] == 1
+    assert part["explicit_tail_rows_without_cells"] == 1
+    assert part["explicit_tail_rows_with_cells"] == 1
+    assert part["explicit_tail_rows_with_unrecognised_attributes"] == 1
+    assert part["out_of_policy_cell_with_payload_marker"] == 1
+    assert part["out_of_policy_formula_cell_elements"] == 1
+    assert part["noncell_feature_clues"] == {"hyperlink": 1}
+    assert part["cell_row_coordinate_conflicts"] == part["cells_outside_row"] == 0
+    assert not report["record_census"] and not report["source_edition_approved"]
+    assert "PRIVATE" not in json.dumps(report)
+
+
+def test_brescia_family_content_review_reconciles_distinct_row_roles():
+    from white_list_archive.acquisition.new_authority_archive_probe import (
+        brescia_family_content_review,
+    )
+    from white_list_archive.parsers.brescia_openxml import _EXPECTED_SECTIONS
+    book = Workbook()
+    ws = book.active
+    ws.title = "Foglio1"
+    book.create_sheet("Foglio3")
+    book.create_sheet("Foglio2")
+    ws.append(["PRIVATE TITLE"])
+    ws.append(["Sezione I"])
+    ws.append([_EXPECTED_SECTIONS["I"]])
+    ws.append(["Ragione sociale", "Sede legale", "Codice fiscale",
+               "Data iscrizione", "Data scadenza", "Aggiornamento"])
+    ws.append(["PRIVATE BUSINESS", "PRIVATE ADDRESS", "12345678901",
+               date(2026, 11, 1), date(2027, 11, 1), ""])
+    ws.append(["PRIVATE BUSINESS 2", "PRIVATE ADDRESS", None,
+               date(2026, 11, 1), date(2027, 11, 1), ""])
+    ws.append([None, "PRIVATE ADDRESS", "09876543210"])
+    ws.append(["Sezione II"])
+    ws.append([_EXPECTED_SECTIONS["II"]])
+    # Two name labels create an ambiguous header; no inherited column binding.
+    ws.append(["Ragione sociale", "Ragione sociale", "Sede legale", "Codice fiscale",
+               "Data iscrizione", "Data scadenza", "Aggiornamento"])
+    ws.append(["PRIVATE UNBOUND", "12345678901"])
+    out = BytesIO()
+    book.save(out)
+    book.close()
+    report = brescia_family_content_review(out.getvalue(), "listed")
+    assert report["sheet_order_matches_reviewed_family"]
+    assert report["zero_row_cell_auxiliary_parts"] == 2
+    assert report["section_marker_counts"] == {"I": 1, "II": 1}
+    assert report["exact_activity_heading_counts"] == {"I": 1, "II": 1}
+    assert report["unique_family_header_counts"] == {"I": 1}
+    assert report["anchored_complete_field_presence_by_scope"] == {"I": 1}
+    assert report["row_partition"]["anchored_incomplete_fields"] == 1
+    assert report["row_partition"]["anchored_missing_name"] == 1
+    assert report["row_partition"]["header_requires_review"] == 1
+    assert report["row_partition"]["unbound_nonempty"] == 2
+    assert sum(report["row_partition"].values()) == report["physical_rows"] == 11
+    assert not report["record_census_approved"] and not report["public_release_eligible"]
+    assert not report["official_edition_date_approved"] and not report["privacy_approved"]
+    for token in ("PRIVATE", "12345678901", "09876543210", "Foglio1"):
+        assert token not in json.dumps(report)
+
+
+def test_brescia_applicant_missing_date_is_counted_without_invention():
+    from white_list_archive.acquisition.new_authority_archive_probe import (
+        brescia_family_content_review,
+    )
+    book = Workbook()
+    ws = book.active
+    ws.title = "Foglio1"
+    book.create_sheet("Foglio2")
+    book.create_sheet("Foglio3")
+    ws.append(["Ragione sociale", "Sede", "Partita IVA", "Attività",
+               "Data presentazione istanza"])
+    ws.append(["PRIVATE BUSINESS", "PRIVATE ADDRESS", "12345678901", "PRIVATE ACTIVITY", None])
+    ws.append(["PRIVATE BUSINESS", "PRIVATE ADDRESS", "12345678901", None, None])
+    out = BytesIO()
+    book.save(out)
+    book.close()
+    report = brescia_family_content_review(out.getvalue(), "applicant")
+    assert report["unique_family_header_counts"] == {"applicant": 1}
+    assert report["anchored_complete_field_presence_by_scope"] == {"applicant": 1}
+    assert report["anchored_field_presence"]["application_date:blank"] == 2
+    assert report["row_partition"]["anchored_incomplete_fields"] == 1
+    assert not report["official_edition_date_approved"]
+    assert "PRIVATE" not in json.dumps(report)
+    # The same bytes must not be reinterpreted as the other population.
+    wrong_population = brescia_family_content_review(out.getvalue(), "listed")
+    assert not wrong_population["sheet_order_matches_reviewed_family"]
+    assert "row_partition" not in wrong_population
