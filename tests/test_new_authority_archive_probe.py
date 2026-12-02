@@ -1095,6 +1095,7 @@ def test_brescia_residual_layout_and_field_clues_do_not_promote_or_disclose():
     ws.append(["PRIVATE NAME", None, None, "PRIVATE ADDRESS", "01234567890",
                date(2026, 11, 1), date(2027, 11, 1), "PRIVATE STATUS"])
     ws.append(["PRIVATE NOTE"])
+    ws.append(["01234567890"])
     ws.append(["PRIVATE NAME", "PRIVATE SECOND", None, None, "01234567890",
                date(2026, 11, 1), date(2027, 11, 1)])
     ws.append([None, None, "PRIVATE NAME", None, None, "31/02/2026",
@@ -1105,7 +1106,7 @@ def test_brescia_residual_layout_and_field_clues_do_not_promote_or_disclose():
     report = brescia_family_content_review(out.getvalue(), "listed")
     assert report["residual_layout_clues_not_dispositions"] == {
         "missing_name:family_shift_shape": 1, "missing_name:no_company_signal": 1,
-        "missing_name:other_requires_review": 1, "incomplete:identifier": 1}
+        "missing_name:other_requires_review": 2, "incomplete:identifier": 1}
     counts = report["anchored_semantic_clues_not_approval"]
     assert counts["identifier:single_exact_token"] == 2
     assert counts["listing_date:requires_review"] == 1
