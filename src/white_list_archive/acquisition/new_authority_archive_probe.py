@@ -12,6 +12,11 @@ from hashlib import sha256
 from io import BytesIO
 import json
 import re
+import shutil
+import subprocess
+from pathlib import Path
+from tempfile import TemporaryDirectory, TemporaryFile
+import xml.etree.ElementTree as ET
 from xml.parsers import expat
 from zipfile import ZipFile
 
@@ -754,6 +759,7 @@ def brescia_family_content_review(raw: bytes, population: str) -> dict:
         sections, headers, activity_matches = Counter(), Counter(), Counter()
         partition, candidate_by_section, fields = Counter(), Counter(), Counter()
         residuals, semantic_clues = Counter(), Counter()
+        residual_signatures, name_shift_signatures = [], []
         section = None
         columns = {}
         activity_seen = False
@@ -767,6 +773,16 @@ def brescia_family_content_review(raw: bytes, population: str) -> dict:
                 raise ValueError("Observed worksheet dimensions exceed safe limits")
             values = ["" if v is None else " ".join(str(v).split()) for v in row]
             folded = [v.casefold() for v in values]
+
+            def remember_residual(kind):
+                residuals[kind] += 1
+                # Ordered aggregate only; never return a row, its locator or a
+                # per-row hash. Keep the candidate's actual values in memory.
+                signature = [physical_rows, section, kind, values]
+                residual_signatures.append(signature)
+                if kind == "missing_name:family_shift_shape":
+                    name_shift_signatures.append(signature)
+
             if not any(values):
                 partition["empty"] += 1
                 continue
@@ -827,8 +843,8 @@ def brescia_family_content_review(raw: bytes, population: str) -> dict:
                     partition["exact_activity_heading"] += 1
                 else:
                     partition["unbound_nonempty"] += 1
-                    residuals["unbound:company_signal" if _listed_company_signal(values)
-                              else "unbound:no_company_signal"] += 1
+                    remember_residual("unbound:company_signal" if _listed_company_signal(values)
+                                      else "unbound:no_company_signal")
                 continue
             present = {role: bool(values[i]) if i < len(values) else False
                        for role, i in columns.items()}
@@ -866,14 +882,14 @@ def brescia_family_content_review(raw: bytes, population: str) -> dict:
                 partition["anchored_missing_name"] += 1
                 fields["missing_name:first_column_present"] += int(bool(values[0]))
                 if population == "listed" and not _listed_company_signal(values):
-                    residuals["missing_name:no_company_signal"] += 1
+                    remember_residual("missing_name:no_company_signal")
                 elif (population == "listed" and columns["name"] == 2 and
                       bool(values[0]) and (len(values) < 2 or not values[1]) and
                       present["identifier"] and present["listing_date"] and
                       present["expiry_date"]):
-                    residuals["missing_name:family_shift_shape"] += 1
+                    remember_residual("missing_name:family_shift_shape")
                 else:
-                    residuals["missing_name:other_requires_review"] += 1
+                    remember_residual("missing_name:other_requires_review")
             elif not present["identifier"] or (
                     population == "listed" and not (
                         present["listing_date"] and present["expiry_date"])) or (
@@ -881,8 +897,8 @@ def brescia_family_content_review(raw: bytes, population: str) -> dict:
                 partition["anchored_incomplete_fields"] += 1
                 required = (("identifier", "listing_date", "expiry_date") if population == "listed"
                             else ("identifier", "activity"))
-                residuals["incomplete:" + "+".join(role for role in required
-                                                    if not present[role])] += 1
+                remember_residual("incomplete:" + "+".join(role for role in required
+                                                           if not present[role]))
             else:
                 partition["anchored_complete_field_presence"] += 1
                 candidate_by_section[section if population == "listed" else "applicant"] += 1
@@ -893,8 +909,25 @@ def brescia_family_content_review(raw: bytes, population: str) -> dict:
         if sum(residuals.values()) != sum(partition[k] for k in (
                 "anchored_missing_name", "anchored_incomplete_fields", "unbound_nonempty")):
             raise ValueError("Sparse review physical extent mismatch")
+        if len(residual_signatures) != sum(residuals.values()):
+            raise ValueError("Sparse review physical extent mismatch")
+        if len(name_shift_signatures) != residuals["missing_name:family_shift_shape"]:
+            raise ValueError("Sparse review physical extent mismatch")
+        # These are new diagnostic fingerprints, not the September parser's
+        # reviewed exception signatures or a basis for automatic approval.
+        # Suppress single-row hashes, and bind the digest to the source bytes.
+        def aggregate_signature(rows, kind):
+            if len(rows) < 2:
+                return None
+            payload = ["brescia-residual-review-v1", sha256(raw).hexdigest(),
+                       population, kind, rows]
+            return sha256(json.dumps(payload, ensure_ascii=False,
+                                     separators=(",", ":")).encode("utf-8")).hexdigest()
+
         result.update(
             physical_rows=physical_rows, physical_columns=physical_cols,
+            ordered_residual_review_sha256=aggregate_signature(residual_signatures, "all"),
+            ordered_family_shift_review_sha256=aggregate_signature(name_shift_signatures, "shift"),
             residual_layout_clues_not_dispositions=dict(residuals),
             anchored_semantic_clues_not_approval=dict(semantic_clues),
             row_partition=dict(partition), section_marker_counts=dict(sections),
@@ -1351,12 +1384,153 @@ def audit_december_candidates(store):
     return reports
 
 
+# Exact discovery candidates, not an edition or population approval. Both
+# current and archived digests match robot-state e3f44ac...; the HTTP times
+# are technical observations, not the official list's reference date.
+ROVIGO_DOC_PINS = (
+    ("listed", "d7aceb212d54ce17511d1a50a81233688e9b834a9107f7047c29366212d71acf", 486400),
+    ("applicant", "30dd29db04f8a80530682fb29ff767e07c709e8723b8fdd8f9c935a3101d0387", 109056),
+)
+MAX_DOCBOOK_BYTES = 8_000_000
+
+
+def rovigo_docbook_profile(docbook: bytes, population: str) -> dict:
+    """Bounded, redacted table census of antiword's intermediate representation."""
+    if population not in _PDF_POPULATION_CUES:
+        raise ValueError("Unknown population")
+    if not isinstance(docbook, bytes) or not 0 < len(docbook) <= MAX_DOCBOOK_BYTES:
+        raise ValueError("DocBook size bounds")
+    # Strip only antiword's ordinary DocBook external declaration; never
+    # resolve DTDs or permit internal subsets or entity declarations.
+    xml = re.sub(
+        rb'<!DOCTYPE book PUBLIC\s+"-//OASIS//DTD DocBook XML V4\.1\.2//EN"\s+"http://www\.oasis-open\.org/docbook/xml/4\.1\.2/docbookx\.dtd"\s*>',
+        b"", docbook, count=1,
+    )
+    if re.search(rb"<!\s*(?:DOCTYPE|ENTITY)\b", xml, re.I):
+        raise ValueError("Prohibited DocBook declaration")
+    root = ET.fromstring(xml)
+
+    def tag(element):
+        return element.tag.rsplit("}", 1)[-1]
+
+    counts, widths, roles = Counter(), Counter(), Counter()
+    # Read pre-table labels only, not row text as possible edition evidence.
+    heading = []
+    for element in root.iter():
+        if tag(element) in {"table", "informaltable"}:
+            break
+        if tag(element) in {"title", "para"}:
+            value = " ".join(" ".join(element.itertext()).split())
+            heading.append(value)
+            if sum(map(len, heading)) > 250000:
+                raise ValueError("DocBook heading bounds")
+    heading = " ".join(heading)
+    date_clues = set()
+    for match in _PDF_EDITION_CUE.finditer(heading):
+        try:
+            day, month, year = map(int, re.split(r"[/.-]", match.group(1)))
+            date_clues.add(date(year, month, day).isoformat())
+        except ValueError:
+            counts["invalid_labelled_date_clues"] += 1
+
+    for element in root.iter():
+        kind = tag(element)
+        if kind in {"table", "informaltable"}:
+            counts["table_elements"] += 1
+        if kind != "row":
+            continue
+        row = [" ".join(" ".join(cell.itertext()).split())
+               for cell in element if tag(cell) == "entry"]
+        counts["physical_rows"] += 1
+        counts["physical_cells"] += len(row)
+        if (counts["physical_rows"] > 20000 or counts["physical_cells"] > 200000
+                or len(row) > MAX_COLUMNS):
+            raise ValueError("DocBook census bounds")
+        widths[str(len(row))] += 1
+        nonempty = sum(bool(value) for value in row)
+        if not row:
+            counts["rows_without_entries"] += 1
+        elif not nonempty:
+            counts["blank_rows"] += 1
+        elif header_row_role(row):
+            counts["recognised_header_rows"] += 1
+            roles.update(header_clues(row))
+        elif nonempty == 1:
+            counts["single_cell_rows"] += 1
+        else:
+            counts["multicell_rows"] += 1
+    buckets = ("rows_without_entries", "blank_rows", "recognised_header_rows",
+               "single_cell_rows", "multicell_rows")
+    if (not counts["table_elements"] or not counts["physical_rows"]
+            or sum(counts[k] for k in buckets) != counts["physical_rows"]):
+        raise ValueError("Unreconciled DocBook census")
+    return {"physical_counts": dict(counts), "entry_widths": dict(widths),
+            "header_role_clues": dict(roles),
+            "authority_heading_cue": bool(re.search(r"\bprefettura\s+(?:di\s+)?rovigo\b", heading, re.I)),
+            "population_heading_cue": bool(_PDF_POPULATION_CUES[population].search(heading)),
+            "labelled_heading_date_clues": sorted(date_clues),
+            "logical_record_census_approved": False,
+            "official_edition_date_approved": False, "privacy_approved": False}
+
+
+def _rovigo_doc_profile(raw: bytes, population: str) -> dict:
+    if (not isinstance(raw, bytes) or not raw.startswith(bytes.fromhex("d0cf11e0a1b11ae1"))
+            or len(raw) > MAX_BYTES):
+        raise ValueError("Invalid bounded legacy DOC")
+    executable = shutil.which("antiword")
+    if executable is None:
+        raise RuntimeError("antiword unavailable")
+    # The existing protected environment already installs antiword. The
+    # exact original is temporary and no stdout/stderr is emitted to logs.
+    with TemporaryDirectory() as directory, TemporaryFile() as output:
+        path = Path(directory) / "source.doc"
+        path.write_bytes(raw)
+        completed = subprocess.run([executable, "-x", "db", str(path)],
+                                   stdout=output, stderr=subprocess.DEVNULL,
+                                   timeout=30, check=False)
+        if completed.returncode or not 0 < output.tell() <= MAX_DOCBOOK_BYTES:
+            raise ValueError("Legacy DOC conversion incomplete")
+        output.seek(0)
+        return rovigo_docbook_profile(output.read(MAX_DOCBOOK_BYTES + 1), population)
+
+
+def audit_rovigo_docs(store, *, pins=ROVIGO_DOC_PINS, scanner=_rovigo_doc_profile):
+    """Two independent exact readbacks; never treat a DOC census as approval."""
+    if len(pins) != 2 or {p[0] for p in pins} != {"listed", "applicant"}:
+        raise ValueError("Exact pair required")
+    results = []
+    for population, digest, size in pins:
+        entry = {"population": population, "original_sha256": digest,
+                 "expected_bytes": size, "source_bytes_verified": False}
+        try:
+            raw = store.read_digest_verified(digest)
+            if len(raw) != size or sha256(raw).hexdigest() != digest:
+                raise ValueError("Original identity mismatch")
+            entry["source_bytes_verified"] = True
+            entry["physical_docbook_profile"] = scanner(raw, population)
+        except Exception as exc:
+            entry["error_type"] = type(exc).__name__
+            entry["review_code"] = "source_only_review_incomplete"
+        results.append(entry)
+    return {"scope": "rovigo_november_30_capture_source_only",
+            "robot_revision": DECEMBER_ROBOT_REVISION,
+            "review_only": True, "originals_expected": 2,
+            "originals_sha_verified": sum(x["source_bytes_verified"] for x in results),
+            "physical_profiles_completed": sum("physical_docbook_profile" in x for x in results),
+            "population_complete": False, "source_edition_approved": False,
+            "official_edition_date_approved": False, "privacy_approved": False,
+            "public_release_eligible": False, "postgresql_writes": 0,
+            "public_promotions": 0, "results": results}
+
+
 def main() -> int:
     config = StoreConfig.from_env()
     store = EvidenceStore(client_for(config), config)
     december = audit_december_candidates(store)
     for report in december:
         print(json.dumps(report, sort_keys=True))
+    rovigo = audit_rovigo_docs(store)
+    print(json.dumps(rovigo, sort_keys=True))
     result = audit(store)
     print(json.dumps(result, sort_keys=True))
     pdf_result = audit_novara_pdfs(store)
@@ -1373,6 +1547,7 @@ def main() -> int:
         report.get("originals_verified", report.get("physical_profiles_completed", 0))
         != report["originals_expected"] for report in december)
     return int(december_incomplete or
+               rovigo["physical_profiles_completed"] != rovigo["originals_expected"] or
                result["originals_verified"] != result["originals_expected"] or
                pdf_result["physical_profiles_completed"] != pdf_result["originals_expected"] or
                nuoro["physical_profiles_completed"] != nuoro["originals_expected"] or

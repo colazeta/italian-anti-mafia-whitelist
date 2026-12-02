@@ -1141,3 +1141,83 @@ def test_merge_geometry_review_is_bounded_and_never_approves():
     assert not report["record_census"] and not report["source_edition_approved"]
     assert "PRIVATE" not in json.dumps(report)
     assert "A1:A1048576" not in json.dumps(report)
+
+
+def test_rovigo_docbook_profile_is_physical_and_redacted():
+    from white_list_archive.acquisition.new_authority_archive_probe import rovigo_docbook_profile
+    xml = b"""<?xml version="1.0"?>
+    <!DOCTYPE book PUBLIC "-//OASIS//DTD DocBook XML V4.1.2//EN" "http://www.oasis-open.org/docbook/xml/4.1.2/docbookx.dtd">
+    <book><title>Prefettura di Rovigo - Imprese iscritte aggiornato al 30/11/2026</title>
+    <informaltable><tgroup cols="2"><tbody>
+    <row><entry>Ragione sociale</entry><entry>Codice fiscale</entry></row>
+    <row><entry>PRIVATE NAME</entry><entry>PRIVATE ID</entry></row>
+    <row><entry/><entry/></row>
+    <row><entry>PRIVATE NOTE</entry><entry/></row>
+    </tbody></tgroup></informaltable></book>"""
+    report = rovigo_docbook_profile(xml, "listed")
+    assert report["physical_counts"]["physical_rows"] == 4
+    assert report["physical_counts"]["physical_cells"] == 8
+    assert report["physical_counts"]["multicell_rows"] + report["physical_counts"].get("recognised_header_rows", 0) == 2
+    assert report["authority_heading_cue"] and report["population_heading_cue"]
+    assert report["labelled_heading_date_clues"] == ["2026-11-30"]
+    assert not report["official_edition_date_approved"] and not report["privacy_approved"]
+    assert "PRIVATE" not in json.dumps(report)
+    with pytest.raises(ValueError, match="Prohibited"):
+        rovigo_docbook_profile(b'<!DOCTYPE book [<!ENTITY x "PRIVATE">]><book/>', "listed")
+
+
+def test_rovigo_pair_keeps_other_population_when_one_readback_fails():
+    from hashlib import sha256
+    from white_list_archive.acquisition.new_authority_archive_probe import audit_rovigo_docs
+    first, second = b"first", b"second"
+    pins = (("listed", sha256(first).hexdigest(), len(first)),
+            ("applicant", sha256(second).hexdigest(), len(second)))
+
+    class Store:
+        def read_digest_verified(self, digest):
+            if digest == pins[0][1]:
+                return b"wrong bytes"
+            return second
+
+    report = audit_rovigo_docs(Store(), pins=pins,
+                              scanner=lambda raw, population: {"physical_rows": 1})
+    assert report["originals_sha_verified"] == report["physical_profiles_completed"] == 1
+    assert report["results"][0]["review_code"] == "source_only_review_incomplete"
+    assert report["results"][1]["source_bytes_verified"]
+    assert not report["population_complete"] and not report["public_release_eligible"]
+
+
+def test_brescia_residual_fingerprint_is_ordered_aggregate_and_suppresses_singletons():
+    from white_list_archive.acquisition.new_authority_archive_probe import brescia_family_content_review
+    from white_list_archive.parsers.brescia_openxml import _EXPECTED_SECTIONS
+
+    def make(names):
+        book = Workbook()
+        ws = book.active
+        ws.title = "Foglio1"
+        book.create_sheet("Foglio3")
+        book.create_sheet("Foglio2")
+        ws.append(["Sezione I"])
+        ws.append([_EXPECTED_SECTIONS["I"]])
+        ws.append([None, None, "Ragione sociale", "Sede legale", "Codice fiscale",
+                   "Data iscrizione", "Data scadenza", "Aggiornamento"])
+        for name in names:
+            ws.append([name, None, None, "PRIVATE ADDRESS", "01234567890",
+                       date(2026, 11, 1), date(2027, 11, 1)])
+        output = BytesIO()
+        book.save(output)
+        book.close()
+        return output.getvalue()
+
+    original = make(["PRIVATE A", "PRIVATE B"])
+    first = brescia_family_content_review(original, "listed")
+    assert first == brescia_family_content_review(original, "listed")
+    assert len(first["ordered_family_shift_review_sha256"]) == 64
+    assert len(first["ordered_residual_review_sha256"]) == 64
+    reversed_report = brescia_family_content_review(make(["PRIVATE B", "PRIVATE A"]), "listed")
+    assert reversed_report["ordered_family_shift_review_sha256"] != first["ordered_family_shift_review_sha256"]
+    assert not first["record_census_approved"] and not first["privacy_approved"]
+    assert "PRIVATE" not in json.dumps(first) and "01234567890" not in json.dumps(first)
+    single = brescia_family_content_review(make(["PRIVATE A"]), "listed")
+    assert single["ordered_family_shift_review_sha256"] is None
+    assert single["ordered_residual_review_sha256"] is None
