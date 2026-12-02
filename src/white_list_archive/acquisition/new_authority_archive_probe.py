@@ -1023,9 +1023,48 @@ def audit_forli_current(store, *, pin=FORLI_CURRENT_PIN, scanner=_forli_pdf_prof
             "public_promotions": 0, "results": [entry]}
 
 
+
+# Frozen discovery inputs from robot-state e3f44ac9646a97cabf78b62cf60492e4e7bca3f2.
+# Do not transfer a prior workbook's geometry, schema or date approval.
+DECEMBER_ROBOT_REVISION = "e3f44ac9646a97cabf78b62cf60492e4e7bca3f2"
+DECEMBER_WORKBOOK_PINS = {
+    "brescia": (
+        ("listed", "d68034d2ab2f689d44463a7ad48b14741d1db9bac55239bdc8f8e81eed0b41b9", 296743),
+        ("applicant", "4657a7d722ac08b3ab101bb4edeb254c388e43480aaa8aba47d2ea30255ea7ad", 110141),
+    ),
+    "vicenza": (
+        ("listed", "7e0df9b9e2cd0292d0337e7751baf1ea000ba18e17d0eaec5687abb187144467", 68165),
+        ("applicant", "18ec6ea3ec8461c5516c8ac7cab8bf0bea16c56356ba4cdc58ca4df37f0b9eff", 10823),
+    ),
+}
+DECEMBER_NUORO_PIN = ("listed", "eaf9eb34aaa39808a6632f8ae70544e4154a51898b11ff8c3bdb5c80a705c3a8", 319534)
+
+
+def audit_december_candidates(store):
+    """Separate exact readbacks; strict geometry and both-population gates remain."""
+    reports = []
+    for authority, pair in DECEMBER_WORKBOOK_PINS.items():
+        report = audit(store, {authority: pair})
+        reports.append({
+            **report, "scope": authority + "_december_01_capture_source_only",
+            "robot_revision": DECEMBER_ROBOT_REVISION,
+            "official_edition_date_approved": False,
+            "postgresql_writes": 0, "public_promotions": 0,
+        })
+    nuoro = audit_nuoro_listed(store, pin=DECEMBER_NUORO_PIN)
+    reports.append({
+        **nuoro, "scope": "nuoro_december_01_listed_source_only",
+        "robot_revision": DECEMBER_ROBOT_REVISION,
+    })
+    return reports
+
+
 def main() -> int:
     config = StoreConfig.from_env()
     store = EvidenceStore(client_for(config), config)
+    december = audit_december_candidates(store)
+    for report in december:
+        print(json.dumps(report, sort_keys=True))
     result = audit(store)
     print(json.dumps(result, sort_keys=True))
     pdf_result = audit_novara_pdfs(store)
@@ -1038,7 +1077,11 @@ def main() -> int:
     print(json.dumps(novara_current, sort_keys=True))
     forli_current = audit_forli_current(store)
     print(json.dumps(forli_current, sort_keys=True))
-    return int(result["originals_verified"] != result["originals_expected"] or
+    december_incomplete = any(
+        report.get("originals_verified", report.get("physical_profiles_completed", 0))
+        != report["originals_expected"] for report in december)
+    return int(december_incomplete or
+               result["originals_verified"] != result["originals_expected"] or
                pdf_result["physical_profiles_completed"] != pdf_result["originals_expected"] or
                nuoro["physical_profiles_completed"] != nuoro["originals_expected"] or
                brescia["originals_verified"] != brescia["originals_expected"] or
