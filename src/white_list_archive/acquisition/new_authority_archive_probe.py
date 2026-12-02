@@ -868,7 +868,7 @@ def brescia_family_content_review(raw: bytes, population: str) -> dict:
                 if population == "listed" and not _listed_company_signal(values):
                     residuals["missing_name:no_company_signal"] += 1
                 elif (population == "listed" and columns["name"] == 2 and
-                      bool(values[0]) and not values[1] and
+                      bool(values[0]) and (len(values) < 2 or not values[1]) and
                       present["identifier"] and present["listing_date"] and
                       present["expiry_date"]):
                     residuals["missing_name:family_shift_shape"] += 1
