@@ -1078,3 +1078,65 @@ def test_brescia_applicant_missing_date_is_counted_without_invention():
     wrong_population = brescia_family_content_review(out.getvalue(), "listed")
     assert not wrong_population["sheet_order_matches_reviewed_family"]
     assert "row_partition" not in wrong_population
+
+
+def test_brescia_residual_layout_and_field_clues_do_not_promote_or_disclose():
+    from white_list_archive.acquisition.new_authority_archive_probe import brescia_family_content_review
+    from white_list_archive.parsers.brescia_openxml import _EXPECTED_SECTIONS
+    book = Workbook()
+    ws = book.active
+    ws.title = "Foglio1"
+    book.create_sheet("Foglio3")
+    book.create_sheet("Foglio2")
+    ws.append(["Sezione I"])
+    ws.append([_EXPECTED_SECTIONS["I"]])
+    ws.append([None, None, "Ragione sociale", "Sede legale", "Codice fiscale",
+               "Data iscrizione", "Data scadenza", "Aggiornamento"])
+    ws.append(["PRIVATE NAME", None, None, "PRIVATE ADDRESS", "01234567890",
+               date(2026, 11, 1), date(2027, 11, 1), "PRIVATE STATUS"])
+    ws.append(["PRIVATE NOTE"])
+    ws.append(["PRIVATE NAME", "PRIVATE SECOND", None, None, "01234567890",
+               date(2026, 11, 1), date(2027, 11, 1)])
+    ws.append([None, None, "PRIVATE NAME", None, None, "31/02/2026",
+               date(2027, 11, 1)])
+    out = BytesIO()
+    book.save(out)
+    book.close()
+    report = brescia_family_content_review(out.getvalue(), "listed")
+    assert report["residual_layout_clues_not_dispositions"] == {
+        "missing_name:family_shift_shape": 1, "missing_name:no_company_signal": 1,
+        "missing_name:other_requires_review": 1, "incomplete:identifier": 1}
+    counts = report["anchored_semantic_clues_not_approval"]
+    assert counts["identifier:single_exact_token"] == 2
+    assert counts["listing_date:requires_review"] == 1
+    assert counts["update:unrecognised"] == 1
+    assert not report["privacy_approved"] and not report["record_census_approved"]
+    for token in ("PRIVATE", "01234567890", "31/02/2026"):
+        assert token not in json.dumps(report)
+
+
+def test_merge_geometry_review_is_bounded_and_never_approves():
+    from zipfile import ZipFile
+    from white_list_archive.acquisition.new_authority_archive_probe import workbook_coordinate_diagnostic
+    xml = (
+        b'<worksheet><dimension ref="A1:B1048576"/><sheetData>'
+        b'<row r="1"><c r="A1"><v>PRIVATE</v></c><c r="B1"><v>PRIVATE</v></c></row>'
+        b'<row r="1048576" ht="15"/></sheetData><mergeCells>'
+        b'<mergeCell ref="A1:B1"/><mergeCell ref="A2:B2"/>'
+        b'<mergeCell ref="A1:A1048576"/><mergeCell ref="PRIVATE"/>'
+        b'</mergeCells></worksheet>'
+    )
+    out = BytesIO()
+    with ZipFile(BytesIO(sample_workbook())) as source, ZipFile(out, "w") as target:
+        for info in source.infolist():
+            target.writestr(info, xml if info.filename == "xl/worksheets/sheet1.xml"
+                            else source.read(info.filename))
+    report = workbook_coordinate_diagnostic(out.getvalue())
+    part = report["xml_parts"][0]
+    assert part["merge_range_review"] == {
+        "within_payload_extent": 1, "within_policy_beyond_payload_extent": 1,
+        "outside_policy": 1, "malformed": 1}
+    assert part["explicit_tail_rows_without_cells"] == 1
+    assert not report["record_census"] and not report["source_edition_approved"]
+    assert "PRIVATE" not in json.dumps(report)
+    assert "A1:A1048576" not in json.dumps(report)

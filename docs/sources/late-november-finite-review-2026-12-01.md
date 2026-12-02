@@ -49,3 +49,28 @@ Protected run [46789922623 / 143149526644](https://github.com/colazeta/italian-a
 Continue with two separate diagnostics inside the same read-only worker. For the exact December Brescia pair only, after the bounded sparse shape scan succeeds, compare worksheet order and empty auxiliary parts to the existing September family. Independently partition every physical row using explicit statutory section/activity headings, unique field-role anchors, field presence and unresolved rows; never carry the previous edition's counts or exception fingerprints forward. The applicant date can be missing and remains missing. Do not equate complete field presence with logical record completeness or approved status. Separately extend the existing bounded XML scan with exact counts of payload-marker cells, empty/nonempty explicit tail-row tags, unrecognised tail-row attributes, coordinate inconsistencies and finite non-cell feature clues. This is diagnostic only: a marker-free cell or a zero-row sheet does not prove absence of all semantic content elsewhere in the package. Any sparse tail proposal for Vicenza still needs independent structural proof, role mapping and original/date/privacy review; the strict and sparse acceptance limits are unchanged.
 
 No approved parser, source binding, date, public intent, selector, workflow or storage permissions change. Synthetic tests exercise ambiguous header rejection, full row partition, missing date, population separation, tail with/without cell, formula and non-cell feature markers, and redaction. Protected production evidence remains required before these clues can be used in a finite source review.
+
+
+## 2 December — finite residual and noncell-range review after #387
+
+Protected #46835321863/job 143302303102: Brescia listed 95 missing-name,
+2 incomplete, 4 unbound; applicant 3 unbound. Review the exact December
+SHA-pinned pair using the existing family shape and explicit labelled roles.
+Partition all residuals into mutually exclusive structural clues, including
+the known column-A/name-column-C shift shape, distinguishing non-company
+signals from the other unresolved cases. Count raw-only/exact-token
+identifier shapes, valid/blank/unreviewed date values and known/unknown
+update phrases across anchored rows. No repaired names, dates, status
+assignments, per-row values or approval are emitted. These counts do not
+authorise excluding noise, inheriting September exceptions or identifying
+companies.
+
+Vicenza applicant has one empty explicit tail row and a merge clue.
+Count all merge ranges in the bounded XML diagnostic by malformed,
+out-of-policy, within policy beyond potential payload extent, or within
+potential payload extent. Coordinates and XML values remain private.
+This is not proof of merge semantics, absence of hidden content, or a
+logical census, and does not relax the strict/sparse limits. All original
+pins, prior approvals, source configuration, selected release and publisher
+remain unchanged. Synthetic regression cases cover both lanes; the
+existing protected runner must verify these findings on the actual bytes.
