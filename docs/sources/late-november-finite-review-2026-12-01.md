@@ -25,3 +25,18 @@ The bounded follow-up re-reads both approved October and both exact November R2 
 ## Independent expansion lane — Verona 27 November filename pair
 
 Robot-state 0cb71f05ec1dacc83441fcc0a680980f2c29751a records equal current/archived SHA and sizes for listed 0c2a597825c15ecd3e5cfe711bc9414ae9be511721680b1ee7ed537e00638be6 (1,052,047 bytes; iscritte-27-11-2026.pdf) and applicant 267001344513f602bec6d5b36cbff8aeed3cb4851f3dc55c28514fa7e6b64c06 (325,364 bytes; richiedenti-27-11-2026.xls_.pdf). HTTP modification 30 November is technical, not an edition date. The indexed official pages currently corroborate the two population pages but show older October attachments and are not evidence of this exact pair's date. The existing Verona bounded scanner now reads the newer exact originals separately, with the correct 27 November filename-date pattern; the prior 19 November evidence is unchanged. No new writer, workflow, parser approval, binding, publication intent or selector. Exact-head tests and protected runtime acceptance still required.
+
+
+## 2 December — fresh exact discovery inputs, independent expansion and currency lanes
+
+Robot-state `e3f44ac9646a97cabf78b62cf60492e4e7bca3f2`, full state blob `f7f1cce5ad74f51d8653d3392920180b3037dac5`, run [46763336888](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/46763336888), records matching current/archived SHA and byte-size metadata for five new inputs. They require their own protected byte readback; metadata equality is not readback.
+
+| Authority | Population hypothesis | SHA-256 | Bytes |
+| --- | --- | --- | ---: |
+| Brescia | listed | d68034d2ab2f689d44463a7ad48b14741d1db9bac55239bdc8f8e81eed0b41b9 | 296743 |
+| Brescia | applicant | 4657a7d722ac08b3ab101bb4edeb254c388e43480aaa8aba47d2ea30255ea7ad | 110141 |
+| Vicenza | listed | 7e0df9b9e2cd0292d0337e7751baf1ea000ba18e17d0eaec5687abb187144467 | 68165 |
+| Vicenza | applicant | 18ec6ea3ec8461c5516c8ac7cab8bf0bea16c56356ba4cdc58ca4df37f0b9eff | 10823 |
+| Nuoro | listed | eaf9eb34aaa39808a6632f8ae70544e4154a51898b11ff8c3bdb5c80a705c3a8 | 319534 |
+
+Brescia's filenames indicate 1 December, with potential 82 days of freshness improvement for each population from the selected 10 September baseline. Vicenza's HTTP modification timestamps of 30 November do not authenticate a document edition. Nuoro's listed filename indicates 1 December; applicant remains unresolved. The existing worker now evaluates the three independent scopes first, using the existing strict workbook audit and bounded sparse-shape alternative (diagnostic only), and the existing PDF profile. Prior exact pins remain untouched. Failure of an individual original/geometry check remains explicit and cannot qualify another source; the aggregate exit status preserves failures. No new crawler, writer, workflow, parser approval, source binding, intent or selector. Exact-head tests and protected production receipts remain necessary before any further review. No date, logical record census or privacy approval is transferred from earlier documents.

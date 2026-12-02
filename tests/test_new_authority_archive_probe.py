@@ -926,3 +926,43 @@ def test_forli_numeric_blocks_detect_missing_starts_and_ambiguous_anchors():
     assert not result["logical_record_census_approved"]
     assert "PRIVATE" not in json.dumps(result)
     assert "12345678901" not in json.dumps(result)
+
+
+def test_december_candidates_pin_both_pairs_and_preserve_unresolved_nuoro(monkeypatch):
+    from white_list_archive.acquisition import new_authority_archive_probe as qa
+    calls = []
+
+    def fake_audit(store, pins):
+        calls.append(pins)
+        # A geometry rejection in the first pair must not prevent the second.
+        return {"originals_expected": 2, "originals_verified": 0 if "brescia" in pins else 2,
+                "source_edition_approved": False, "public_release_eligible": False}
+
+    def fake_nuoro(store, *, pin):
+        calls.append(pin)
+        return {"originals_expected": 1, "physical_profiles_completed": 1,
+                "applicant_population": "UNRESOLVED_REQUIRES_REVIEW",
+                "population_complete": False, "source_edition_approved": False,
+                "official_edition_date_approved": False,
+                "public_release_eligible": False, "postgresql_writes": 0, "public_promotions": 0}
+
+    monkeypatch.setattr(qa, "audit", fake_audit)
+    monkeypatch.setattr(qa, "audit_nuoro_listed", fake_nuoro)
+    reports = qa.audit_december_candidates(object())
+    assert calls == [{"brescia": qa.DECEMBER_WORKBOOK_PINS["brescia"]},
+                     {"vicenza": qa.DECEMBER_WORKBOOK_PINS["vicenza"]},
+                     qa.DECEMBER_NUORO_PIN]
+    assert len(reports) == 3
+    assert reports[0]["originals_verified"] == 0
+    assert reports[1]["originals_verified"] == 2
+    assert reports[2]["applicant_population"] == "UNRESOLVED_REQUIRES_REVIEW"
+    for report in reports:
+        assert report["robot_revision"] == qa.DECEMBER_ROBOT_REVISION
+        assert not report["official_edition_date_approved"]
+        assert not report["public_release_eligible"]
+        assert report["postgresql_writes"] == report["public_promotions"] == 0
+    for authority, pair in qa.DECEMBER_WORKBOOK_PINS.items():
+        assert {p[0] for p in pair} == {"listed", "applicant"}
+        previous = qa.BRESCIA_CURRENT_PINS[authority] if authority == "brescia" else qa.PINS[authority]
+        assert {p[1] for p in pair}.isdisjoint({p[1] for p in previous})
+    assert qa.DECEMBER_NUORO_PIN[1] != qa.NUORO_LISTED_PIN[1]
