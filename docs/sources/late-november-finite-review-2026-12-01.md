@@ -185,3 +185,28 @@ page's last-modified date, a filename or capture timestamp as edition evidence.
 The output contains aggregate flags and original digests only; missing or
 conflicting evidence is retained. A linked pair is not an approved edition or
 public intent. No additional workflow, permission, writer or publication.
+
+
+## 3 December — finite source-only projection of reconciled December families
+
+The exact #392 protected run 47096507479, job 144218932791, linked all
+four archived institutional landing pages to the eight pinned attachments.
+Catanzaro alone has an explicit matching update-date label on each exact
+anchor (1 December 2026); the Reggio and Perugia anchors did not attest the
+candidate date, and Rieti did not attest the population label or date.
+This is attachment evidence, not administrative edition approval.
+
+For the already independently reconciled Reggio and Catanzaro December
+PDF families, freeze the four exact original SHA and whole-physical-profile
+digests from the protected receipt before projecting any rows. Use the
+existing public contract only as a shape validation of an in-memory private
+candidate. Reggio has no proposed reference date; Catanzaro uses its
+explicit attachment date as a proposal only. The new review emits the
+whole candidate projection digest, candidate status counts, aggregate date
+exception forms, outcome cues and identifier shape counts. Catanzaro
+groups preserve the predecessor's source grouping and raw note variants;
+ambiguous notes remain other_or_unknown. Prior date-exception forms do not
+approve current values. No individual row, new source binding, official
+edition approval, public intent, PostgreSQL write or promotion is produced.
+A physical/profile mismatch or projection failure cannot make a release
+eligible. No change to existing approved parsers, selector or publisher.
