@@ -1222,3 +1222,65 @@ def test_brescia_residual_fingerprint_is_ordered_aggregate_and_suppresses_single
     single = brescia_family_content_review(make(["PRIVATE A"]), "listed")
     assert single["ordered_family_shift_review_sha256"] is None
     assert single["ordered_residual_review_sha256"] is None
+
+
+def test_dec03_candidates_are_separate_exact_readbacks_not_approvals():
+    from white_list_archive.acquisition.new_authority_archive_probe import (
+        DEC03_PDF_PINS, DEC03_RIETI_PINS, DEC03_ROBOT_REVISION,
+        audit_dec03_candidates,
+    )
+    old_pins = PINS["rieti"]
+    assert old_pins != DEC03_RIETI_PINS
+    assert {key for key in DEC03_PDF_PINS} == {"reggio-calabria", "catanzaro"}
+    assert all(len(pair) == 2 and {p[0] for p in pair} == {"listed", "applicant"}
+               for pair in DEC03_PDF_PINS.values())
+    book = sample_workbook()
+    blobs = {sha256(book).hexdigest(): book}
+    calls = []
+    pins = {}
+    for authority in DEC03_PDF_PINS:
+        pair = []
+        for population in ("listed", "applicant"):
+            raw = (authority + population).encode()
+            digest = sha256(raw).hexdigest()
+            blobs[digest] = raw
+            pair.append((population, digest, len(raw)))
+        pins[authority] = tuple(pair)
+    # Exact SHA failure for one Reggio population cannot stop the independent
+    # applicant, Catanzaro pair or Rieti workbook census.
+    blobs[pins["reggio-calabria"][0][1]] = b"wrong bytes"
+
+    class Store:
+        def read_digest_verified(self, digest):
+            return blobs[digest]
+
+    def scanner(raw, population, *, authority):
+        calls.append((authority, population))
+        return {"physical_count": 1, "logical_record_census_approved": False}
+
+    workbook_pins = tuple((population, sha256(book).hexdigest(), len(book))
+                          for population in ("listed", "applicant"))
+    reports = audit_dec03_candidates(
+        Store(), pdf_pins=pins, rieti_pins=workbook_pins, scanner=scanner,
+    )
+    assert [r["scope"] for r in reports] == [
+        "reggio-calabria_december_03_capture_source_only",
+        "catanzaro_december_03_capture_source_only",
+        "rieti_december_03_capture_source_only",
+    ]
+    assert reports[0]["originals_sha_verified"] == 1
+    assert reports[1]["physical_profiles_completed"] == 2
+    assert reports[2]["originals_verified"] == 2
+    assert calls == [("reggio calabria", "applicant"),
+                     ("catanzaro", "listed"), ("catanzaro", "applicant")]
+    for report in reports:
+        assert report["robot_revision"] == DEC03_ROBOT_REVISION
+        assert report["review_only"]
+        assert not report["source_edition_approved"]
+        assert not report["official_edition_date_approved"]
+        assert not report["privacy_approved"]
+        assert not report["public_release_eligible"]
+        assert not report["population_complete"]
+        assert report["postgresql_writes"] == report["public_promotions"] == 0
+    assert "PRIVATE NAME" not in json.dumps(reports)
+    assert "wrong bytes" not in json.dumps(reports)
