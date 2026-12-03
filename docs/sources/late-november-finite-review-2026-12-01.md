@@ -219,3 +219,19 @@ merge. Add exactly those three paths to the existing main-only filter;
 keep the same worker, concurrency group, schedule, permissions, environment
 and automatic robot completion event. A regression checks the finite
 paths and serial lock. No manual duplicate dispatch is required.
+
+
+## 3 December — observation-level exception and privacy review cues
+
+The #393/#394 protected receipt reconciled the exact four provisional
+whole-record digests; this follow-up counts structured identifier coverage,
+compound tokens and unresolved raw identifiers separately from raw shape
+buckets. It counts unresolved outcome cues and date exceptions at grouped
+observation denominators, distinct from physical sector rows. A conservative
+lexical scan counts potential fiscal-code, eleven-digit and email patterns
+in named source text fields (including grouped office/note variants).
+These are non-exclusive review signals, not individual disclosure, identity
+resolution, legal status or privacy clearance; absence of a cue does not
+prove a field is publishable. The exact existing pins and worker are reused.
+No projection values, parser binding, candidate digest calculation, approval,
+selector or release are changed. The previous approved parser remains intact.

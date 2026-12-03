@@ -186,6 +186,78 @@ def _project_rows(cfg, rows):
     return records, review, outcome_review
 
 
+
+# Conservative lexical review cues, not identity or personal-data determinations.
+# Treat even a matching corporate identifier as a source token only.
+_CF_CUE = re.compile(r"(?<![A-Z0-9])[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z](?![A-Z0-9])", re.I)
+_EMAIL_CUE = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
+_DIGITS11_CUE = re.compile(r"(?<!\d)\d{11}(?!\d)")
+
+
+def _review_record_fields(records):
+    """Count review signals at observation denominator; emit no source values.
+
+    A zero signal count is not clearance. Separate identifiers from free text
+    and avoid conflating token coverage, source identity and privacy.
+    """
+    identifiers, outcomes, dates, text_cues = Counter(), Counter(), Counter(), Counter()
+    for record in records:
+        raw = record["identifier_field_raw"]
+        tokens = record["identifiers"]
+        identifiers["records"] += 1
+        identifiers["raw_present" if raw.strip().strip("*").strip() else "raw_blank"] += 1
+        identifiers["structured_token_present" if tokens else "structured_token_absent"] += 1
+        if raw.strip().strip("*").strip() and not tokens:
+            identifiers["raw_present_without_structured_token"] += 1
+        if len(tokens) > 1:
+            identifiers["multiple_structured_tokens"] += 1
+        if any(len(token) == 16 for token in tokens):
+            identifiers["sixteen_character_token_requires_privacy_review"] += 1
+        if any(len(token) == 11 for token in tokens):
+            identifiers["eleven_digit_token"] += 1
+
+        fields = record["source_fields"]
+        notes = fields.get("notes", []) or ([record["outcome_raw"]] if record["outcome_raw"] else [])
+        labels = {unknown_outcome_review_cue(note) for note in (notes or [""])}
+        if record["source_status"] == "other_or_unknown":
+            outcomes["unresolved_observations"] += 1
+            if len(labels) > 1:
+                outcomes["unresolved_mixed_cues"] += 1
+            for label in labels:
+                outcomes["unresolved_with_" + label] += 1
+        for field, structured, raw_values in (
+            ("listing", "observed_listing_date", fields.get("listing_date_raw_variants", [])),
+            ("expiry", "observed_expiry_date", (fields["expiry_date_raw_variants"] or [""]) if "expiry_date_raw_variants" in fields else []),
+            ("application", "application_date", [fields["application_date_raw"]] if "application_date_raw" in fields else []),
+        ):
+            if not raw_values:
+                continue
+            dates[field + ":observations_with_raw_field"] += 1
+            if not record[structured]:
+                dates[field + (":unparsed_nonblank" if any(v.strip() for v in raw_values)
+                               else ":source_blank")] += 1
+        # Review only fields carrying source text, including grouped variants;
+        # count at most once per field/cue/observation (not occurrence counts).
+        for field, values in (
+            ("name", [record["name"]]),
+            ("office", [record["registered_office"], *fields.get("registered_office_variants", [])]),
+            ("secondary_office", [record["secondary_office"], *fields.get("secondary_office_variants", [])]),
+            ("outcome_or_notes", [record["outcome_raw"], *notes]),
+            ("activities", record["requested_activities"]),
+            ("raw_identifier", [raw]),
+        ):
+            for cue, pattern in (("cf_like", _CF_CUE), ("email_like", _EMAIL_CUE), ("eleven_digit_like", _DIGITS11_CUE)):
+                if any(pattern.search(v) for v in values):
+                    text_cues[field + ":" + cue] += 1
+    return {
+        "structured_identifier_review_counts": dict(identifiers),
+        "unresolved_observation_cue_counts": dict(outcomes),
+        "grouped_date_review_counts": dict(dates),
+        "source_text_lexical_review_cues": dict(text_cues),
+        "lexical_scan_is_privacy_approval": False,
+    }
+
+
 def review_projection(authority, population, original_sha, physical_profile_sha, rows):
     """Only exact frozen candidate identities; no individual values leave this function."""
     pin = REVIEW_PINS.get((authority, population))
@@ -215,6 +287,7 @@ def review_projection(authority, population, original_sha, physical_profile_sha,
         "date_review_counts": dict(date_review),
         "outcome_review_cues": dict(outcome_review),
         "identifier_shape_review": dict(shapes),
+        **_review_record_fields(records),
         "proposed_reference_date": cfg["reference_date"] or None,
         "reference_date_approved": False,
         "parser_binding_approved": False,
