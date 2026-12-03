@@ -210,3 +210,12 @@ approve current values. No individual row, new source binding, official
 edition approval, public intent, PostgreSQL write or promotion is produced.
 A physical/profile mismatch or projection failure cannot make a release
 eligible. No change to existing approved parsers, selector or publisher.
+
+
+The #393 post-merge CI and Pistoia checks passed, but the existing transform
+push filter did not include any of the three separately imported December
+review modules, so the protected acceptance was not triggered by that
+merge. Add exactly those three paths to the existing main-only filter;
+keep the same worker, concurrency group, schedule, permissions, environment
+and automatic robot completion event. A regression checks the finite
+paths and serial lock. No manual duplicate dispatch is required.

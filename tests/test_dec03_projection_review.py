@@ -59,3 +59,15 @@ def test_projection_summary_redacts_source_values(monkeypatch):
     assert not result["public_release_eligible"]
     assert "PRIVATE" not in encoded and "12345678901" not in encoded
     assert len(result["candidate_records_sha256"]) == 64
+
+
+def test_finite_review_module_changes_wake_existing_protected_worker():
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github/workflows/transform-reviewed-captures.yml").read_text()
+    trigger = workflow.split("  push:", 1)[1].split("  schedule:", 1)[0]
+    assert "branches: [main]" in trigger
+    for module in ("dec03_family_census", "dec03_landing_review", "dec03_projection_review"):
+        assert f"      - 'src/white_list_archive/acquisition/{module}.py'" in trigger
+    assert "group: transform-reviewed-captures" in workflow
+    assert "cancel-in-progress: false" in workflow
