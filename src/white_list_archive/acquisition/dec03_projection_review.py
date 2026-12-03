@@ -218,7 +218,7 @@ def _review_record_fields(records):
 
         fields = record["source_fields"]
         notes = fields.get("notes", []) or ([record["outcome_raw"]] if record["outcome_raw"] else [])
-        labels = {unknown_outcome_review_cue(note) for note in notes}
+        labels = {unknown_outcome_review_cue(note) for note in (notes or [""])}
         if record["source_status"] == "other_or_unknown":
             outcomes["unresolved_observations"] += 1
             if len(labels) > 1:
@@ -227,7 +227,7 @@ def _review_record_fields(records):
                 outcomes["unresolved_with_" + label] += 1
         for field, structured, raw_values in (
             ("listing", "observed_listing_date", fields.get("listing_date_raw_variants", [])),
-            ("expiry", "observed_expiry_date", fields.get("expiry_date_raw_variants", [])),
+            ("expiry", "observed_expiry_date", (fields["expiry_date_raw_variants"] or [""]) if "expiry_date_raw_variants" in fields else []),
             ("application", "application_date", [fields["application_date_raw"]] if "application_date_raw" in fields else []),
         ):
             if not raw_values:
