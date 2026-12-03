@@ -164,3 +164,8 @@ individual digest or raw exception. Neither structural reconciliation nor the
 provisional count approves a public parser, edition, privacy or intent. Both
 populations and authorities remain independent. Existing worker, bounds,
 manifest, selector, permissions and publisher are unchanged.
+
+The current all-page denominators are additionally checked against the independent
+#390 receipt (not the provisional candidate result), including empty-table and
+width rejection. A missing predecessor must not suppress the current-byte
+readback. Both source identity attempts are reported independently.

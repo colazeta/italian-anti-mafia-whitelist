@@ -31,6 +31,13 @@ MAX_PAGES = 250
 MAX_ROWS = 20_000
 MAX_CELLS = 200_000
 MAX_CELL_TEXT = 250_000
+# Independently observed all-page physical totals, protected #390 shard 0.
+CURRENT_PHYSICAL_COUNTS = {
+    ("reggio-calabria", "listed"): (72, 556),
+    ("reggio-calabria", "applicant"): (77, 758),
+    ("catanzaro", "listed"): (86, 1682),
+    ("catanzaro", "applicant"): (39, 302),
+}
 
 
 def _header(cells):
@@ -56,7 +63,10 @@ def _bounded_rows(pages):
         tables = page.find_tables()
         if len(tables) != 1:
             raise ValueError("Family table boundary differs")
-        for rno, row in enumerate(tables[0].extract() or [], 1):
+        rows = tables[0].extract() or []
+        if not rows:
+            raise ValueError("Empty table cannot be reconciled")
+        for rno, row in enumerate(rows, 1):
             nr += 1
             nc += len(row)
             if nr > MAX_ROWS or nc > MAX_CELLS:
@@ -122,11 +132,11 @@ def family_census(pages, authority, population, headers, original_sha):
         digest.update(json.dumps([pno, rno, cells], ensure_ascii=False,
                                  separators=(",", ":")).encode())
         digest.update(b"\n")
-        if not any(cells):
-            counts["blank_rows"] += 1
-            continue
         if len(cells) != width:
             counts["unresolved_rows"] += 1
+            continue
+        if not any(cells):
+            counts["blank_rows"] += 1
             continue
         if _header(cells):
             local_anchor = _header_key(cells) in headers
@@ -223,7 +233,8 @@ def _scan(previous, current, authority, population, digest):
         return family_census(pdf.pages, authority, population, headers, digest)
 
 
-def audit(store, current_pins, *, prior_pins=PRIOR_PINS, scanner=_scan):
+def audit(store, current_pins, *, prior_pins=PRIOR_PINS, scanner=_scan,
+          expected_physical=CURRENT_PHYSICAL_COUNTS):
     """Separate exact predecessor/current readbacks for each population."""
     if set(current_pins) != set(prior_pins) or set(current_pins) != set(PRIOR_PINS):
         raise ValueError("Exact authority set required")
@@ -237,14 +248,25 @@ def audit(store, current_pins, *, prior_pins=PRIOR_PINS, scanner=_scan):
             item = {"authority": authority, "population": population,
                     "prior_sha256": old[population][1], "current_sha256": digest,
                     "current_bytes": size, "originals_verified": 0}
-            try:
-                previous = _verified(store, old[population])
-                item["originals_verified"] += 1
-                current = _verified(store, pin)
-                item["originals_verified"] += 1
-                item["family_review"] = scanner(previous, current, authority, population, digest)
-            except Exception as exc:
-                item["error_type"] = type(exc).__name__
+            verified = {}
+            for label, original_pin in (("prior", old[population]), ("current", pin)):
+                try:
+                    verified[label] = _verified(store, original_pin)
+                    item["originals_verified"] += 1
+                except Exception as exc:
+                    item[label + "_error_type"] = type(exc).__name__
+            if len(verified) == 2:
+                try:
+                    review = scanner(verified["prior"], verified["current"], authority, population, digest)
+                    observed = review["counts"]
+                    matches = (observed["pages"], observed["physical_rows"]) == expected_physical[(authority, population)]
+                    review["independent_physical_denominator_matches"] = matches
+                    if not matches:
+                        review["structural_reconciliation_complete"] = False
+                        review["provisional_family_count"] = None
+                    item["family_review"] = review
+                except Exception as exc:
+                    item["error_type"] = type(exc).__name__
             results.append(item)
     return {
         "scope": "dec03_exact_predecessor_family_reconstruction",

@@ -1377,9 +1377,36 @@ def test_dec03_family_audit_isolates_failed_exact_readback():
                 raise RuntimeError("PRIVATE SOURCE VALUE")
             return blobs[digest]
 
-    result = family_audit(Store(), pins, prior_pins=pins,
-                          scanner=lambda *_: {"structural_reconciliation_complete": True})
+    expected = {(a, p): (1, 2) for a in pins for p in ("listed", "applicant")}
+    result = family_audit(Store(), pins, prior_pins=pins, expected_physical=expected,
+                          scanner=lambda *_: {"structural_reconciliation_complete": True,
+                                              "counts": {"pages": 1, "physical_rows": 2}})
     assert result["family_reviews_completed"] == result["structural_reconciliations_completed"] == 3
     assert result["originals_verified"] == 6 and result["originals_expected"] == 8
     assert not result["source_edition_approved"] and not result["public_release_eligible"]
     assert "PRIVATE SOURCE VALUE" not in json.dumps(result)
+
+
+def test_dec03_family_independent_physical_denominator_mismatch_fails_closed():
+    from white_list_archive.acquisition.dec03_family_census import audit as family_audit, CURRENT_PHYSICAL_COUNTS
+    assert CURRENT_PHYSICAL_COUNTS[("catanzaro", "listed")] == (86, 1682)
+    pins = {}
+    blobs = {}
+    for authority in ("reggio-calabria", "catanzaro"):
+        pair = []
+        for population in ("listed", "applicant"):
+            raw = ("%PDF-" + authority + population).encode()
+            digest = sha256(raw).hexdigest()
+            blobs[digest] = raw
+            pair.append((population, digest, len(raw)))
+        pins[authority] = tuple(pair)
+    class Store:
+        def read_digest_verified(self, digest):
+            return blobs[digest]
+    result = family_audit(Store(), pins, prior_pins=pins,
+                          scanner=lambda *_: {"structural_reconciliation_complete": True,
+                                              "provisional_family_count": 1,
+                                              "counts": {"pages": 1, "physical_rows": 2}})
+    assert result["originals_verified"] == 8 and result["family_reviews_completed"] == 4
+    assert result["structural_reconciliations_completed"] == 0
+    assert all(x["family_review"]["provisional_family_count"] is None for x in result["results"])
