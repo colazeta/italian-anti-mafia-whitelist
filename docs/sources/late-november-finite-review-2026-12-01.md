@@ -169,3 +169,19 @@ The current all-page denominators are additionally checked against the independe
 #390 receipt (not the provisional candidate result), including empty-table and
 width rejection. A missing predecessor must not suppress the current-byte
 readback. Both source identity attempts are reported independently.
+
+
+## 3 December — exact archived landing/attachment association
+
+The #391 protected receipt independently reconciled all four current Reggio and
+Catanzaro physical denominators: 554/681 provisional Reggio rows and 636/262
+provisional Catanzaro source groups (1,596 listed sector rows). Date, outcome,
+identifier and privacy gates are still open. To address attribution directly,
+this review uses four independently pinned archived landing HTML originals and
+eight exact candidate attachment originals (Reggio, Rieti, Catanzaro, Perugia).
+It checks SHA/size for each, exact attachment hrefs and human-readable population
+and explicit update-date clues on the matching anchor only. It never uses the
+page's last-modified date, a filename or capture timestamp as edition evidence.
+The output contains aggregate flags and original digests only; missing or
+conflicting evidence is retained. A linked pair is not an approved edition or
+public intent. No additional workflow, permission, writer or publication.

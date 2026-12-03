@@ -1,0 +1,207 @@
+"""Exact archived landing/attachment association, not edition approval.
+
+Only finite aggregate flags leave the protected review. An attachment URL,
+filename, HTTP timestamp or a landing-page date alone is not an edition date.
+"""
+from datetime import date
+from hashlib import sha256
+from html.parser import HTMLParser
+import re
+from urllib.parse import urljoin
+
+HOST = "https://prefettura.interno.gov.it"
+MAX_HTML = 250_000
+MAX_ATTACHMENT = 2_500_000
+MAX_ANCHORS = 10_000
+MAX_LABEL = 2_000
+
+# Exact current robot-state originals, 2026-12-03, blob 2bb6193c586f51d79d18333a7fca4ea2db47f32d.
+# These dates are candidate clues only; None means no known explicit edition date.
+PINS = {
+    "reggio-calabria": (
+        (HOST + "/it/prefetture/reggio-calabria/evidenza/white-list",
+         "6e05ce9be3b175af411653e69e1625411e365b9d0ab271713e0907981c9a9b2e", 133301),
+        (
+            ("listed", HOST + "/sites/default/files/0/2026-12/white-list-foglio-unico-nuove-attivita-02-dic-2026.pdf",
+             "446975a169f90c9d0200be0eaa73965e4d8cec0a4cbef3a40a2f96491c12893b", 283916, "2026-12-02"),
+            ("applicant", HOST + "/sites/default/files/0/2026-12/elenco-richieste-iscrizioni-white-list-foglio-del-02-dic-2026.pdf",
+             "d559adfd3b22549b9f617186f7e8b7330af15ae243c86b31180d969ba7e4374c", 351388, "2026-12-02"),
+        ),
+    ),
+    "catanzaro": (
+        (HOST + "/it/prefetture/catanzaro/provvedimenti-whitelist-elenchi",
+         "8953a57fb0661d0dfe86f7e6cbbd0c082b4377e0cef6c5ec8c8e83b285ddcce7", 85587),
+        (
+            ("listed", HOST + "/sites/default/files/0/2026-12/elencoditteiscritteinwhitelistal01122026.pdf",
+             "3d49fab86c02f2fb1919bdff6face3ba38915e6c63ed931545902616dfdf6a5b", 639327, "2026-12-01"),
+            ("applicant", HOST + "/sites/default/files/0/2026-12/elencoditterichiedentiiscrizioneinwhitelistal01122026.pdf",
+             "9b2dd56852019eeaca5d68365ecb0953b893d909792a871b6a573efbf0c4bd31", 327878, "2026-12-01"),
+        ),
+    ),
+    "rieti": (
+        (HOST + "/it/prefetture/rieti/evidenza/white-list",
+         "688c8ae5f632c350590a7e206dbd67a63c2687824972e99fdb6f9afeebf08833", 118492),
+        (
+            ("listed", HOST + "/sites/default/files/7/2026-12/iscritti-new.xlsx",
+             "ac66f4ef718f630bf4467714845d94c32d4f5bdbb39027b64ac6395ad2553105", 50427, None),
+            ("applicant", HOST + "/sites/default/files/7/2026-12/richiedenti-iscrizione-new.xlsx",
+             "0e1d6ea01ae0e9d2e5daeaac0d74f870675692a46d05ba7c3ea937e4bf125443", 46469, None),
+        ),
+    ),
+    "perugia": (
+        (HOST + "/it/prefetture/perugia/evidenza/white-list",
+         "e4ad6ae267a4714550d5112175d06c90baed9d1a85bd70cdfd2505b2a0d9eefc", 118870),
+        (
+            ("listed", HOST + "/sites/default/files/0/2026-11/elenco-delle-imprese-iscritte-white_list_perugia_2.pdf",
+             "4c0274951f6bc4297fe98180e30e3d801e4a3a2e2e46f31b740984d5059635f2", 2294329, "2026-11-26"),
+            ("applicant", HOST + "/sites/default/files/0/2026-11/elenco-delle-imprese-richiedenti-l-iscrizione_2.pdf",
+             "db4c88c0ed01e440e4493c44e2c2716e1280a1b2241a587bcee6c604fd5a694b", 1910724, "2026-11-26"),
+        ),
+    ),
+}
+
+
+class _Anchors(HTMLParser):
+    def __init__(self, base, targets):
+        super().__init__(convert_charrefs=True)
+        self.base = base
+        self.targets = set(targets)
+        self.labels = {target: [] for target in targets}
+        self.current = None
+        self.parts = []
+        self.length = 0
+        self.count = 0
+        self.hidden = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"script", "style"}:
+            self.hidden += 1
+        if tag != "a" or self.hidden:
+            return
+        if self.current is not None:
+            raise ValueError("Nested target anchor")
+        self.count += 1
+        if self.count > MAX_ANCHORS:
+            raise ValueError("HTML anchor bound")
+        href = dict(attrs).get("href")
+        if href:
+            resolved = urljoin(self.base, href)
+            if resolved in self.targets:
+                self.current = resolved
+                self.parts = []
+                self.length = 0
+
+    def handle_data(self, data):
+        if self.current is not None and not self.hidden:
+            self.length += len(data)
+            if self.length > MAX_LABEL:
+                raise ValueError("HTML label bound")
+            self.parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag in {"script", "style"}:
+            self.hidden = max(0, self.hidden - 1)
+        if tag == "a" and self.current is not None and not self.hidden:
+            self.labels[self.current].append(" ".join(" ".join(self.parts).casefold().split()))
+            self.current = None
+            self.parts = []
+
+
+def _population_label(label):
+    # Filename text alone is never a human-readable date attribution.
+    if re.search(r"\.(?:pdf|xlsx?|docx?)\s*$", label):
+        return None
+    applicant = bool(re.search(r"\brichiedent[ie]\b|\brichieste?\s+(?:di\s+)?iscrizion[ei]\b", label))
+    listed = bool(re.search(r"\biscritt[ei]\b|\belench[io]\s+dei\s+fornitori\b", label))
+    if applicant and listed:
+        return "ambiguous_combined"
+    return "applicant" if applicant else "listed" if listed else None
+
+
+def _date_label(label, expected):
+    if expected is None:
+        return False
+    d = date.fromisoformat(expected)
+    months = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
+              "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre")
+    numeric = rf"(?<!\d)0?{d.day}\s*[/.-]\s*0?{d.month}\s*[/.-]\s*{d.year}(?!\d)"
+    written = rf"(?<!\d)0?{d.day}\s+{months[d.month - 1]}\s+{d.year}(?!\d)"
+    # Require explicit update/edition wording, not a document filename or bare date.
+    return bool(re.search(
+        rf"\b(?:aggiornat[oaie]\s+al|aggiornamento\s*(?:al|del|:)|del|edizione\s*(?:del|:))\s*(?:{numeric}|{written})",
+        label))
+
+
+def review_html(raw, base, attachments):
+    if len(raw) > MAX_HTML:
+        raise ValueError("HTML size bound")
+    p = _Anchors(base, [pin[1] for pin in attachments])
+    p.feed(raw.decode("utf-8", errors="strict"))
+    p.close()
+    if p.current is not None:
+        raise ValueError("Unclosed target anchor")
+    results = []
+    for population, url, digest, size, expected in attachments:
+        labels = p.labels[url]
+        matches = [label for label in labels if _population_label(label) == population]
+        conflicts = sum(_population_label(label) not in {None, population} for label in labels)
+        results.append({
+            "population": population, "attachment_sha256": digest,
+            "attachment_bytes": size, "matched_exact_attachment_anchors": len(labels),
+            "population_label_matches": len(matches), "conflicting_population_labels": conflicts,
+            "explicit_candidate_date_label_matches": sum(_date_label(label, expected) for label in matches),
+            "date_clue_checked": expected is not None,
+        })
+    return results
+
+
+def _read(store, digest, size, limit):
+    if not 0 < size <= limit:
+        raise ValueError("Pinned size outside bound")
+    raw = store.read_digest_verified(digest)
+    if not isinstance(raw, bytes) or len(raw) != size or sha256(raw).hexdigest() != digest:
+        raise ValueError("Pinned original identity mismatch")
+    return raw
+
+
+def audit(store, pins=PINS):
+    results = []
+    for authority, (landing, attachments) in pins.items():
+        url, digest, size = landing
+        item = {"authority": authority, "landing_sha256": digest, "landing_bytes": size,
+                "landing_readback_verified": False}
+        try:
+            raw = _read(store, digest, size, MAX_HTML)
+            item["landing_readback_verified"] = True
+            rows = review_html(raw, url, attachments)
+        except Exception as exc:
+            item["landing_error_type"] = type(exc).__name__
+            rows = [{"population": pin[0], "attachment_sha256": pin[2],
+                     "attachment_bytes": pin[3]} for pin in attachments]
+        for row, (_, _, attachment_sha, attachment_size, _) in zip(rows, attachments, strict=True):
+            try:
+                _read(store, attachment_sha, attachment_size, MAX_ATTACHMENT)
+                row["attachment_readback_verified"] = True
+            except Exception as exc:
+                row["attachment_readback_verified"] = False
+                row["attachment_error_type"] = type(exc).__name__
+        item["results"] = rows
+        item["exact_pair_linked_to_verified_landing"] = (
+            item["landing_readback_verified"] and len(rows) == 2 and
+            {row["population"] for row in rows} == {"listed", "applicant"} and
+            all(row["attachment_readback_verified"] and
+                row.get("matched_exact_attachment_anchors", 0) > 0 and
+                not row.get("conflicting_population_labels", 0) for row in rows)
+        )
+        results.append(item)
+    return {
+        "scope": "dec03_exact_landing_attachment_pair_provenance",
+        "review_only": True, "authorities_reviewed": len(results),
+        "exact_pairs_linked": sum(x["exact_pair_linked_to_verified_landing"] for x in results),
+        "landing_readbacks_verified": sum(x["landing_readback_verified"] for x in results),
+        "attachment_readbacks_verified": sum(row["attachment_readback_verified"]
+                                             for x in results for row in x["results"]),
+        "official_edition_date_approved": False, "source_edition_approved": False,
+        "privacy_approved": False, "public_release_eligible": False,
+        "postgresql_writes": 0, "public_promotions": 0, "results": results,
+    }
