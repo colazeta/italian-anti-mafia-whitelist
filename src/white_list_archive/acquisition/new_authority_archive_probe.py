@@ -1016,7 +1016,7 @@ def novara_pdf_pages(pages, population, *, authority="novara"):
     """Independent physical PDF census; date labels only, never record values."""
     if population not in _PDF_POPULATION_CUES:
         raise ValueError("Unknown population")
-    if authority not in {"novara", "nuoro"}:
+    if authority not in {"novara", "nuoro", "reggio calabria", "catanzaro"}:
         raise ValueError("Unknown reviewed authority")
     counts, widths, shapes, dates = Counter(), Counter(), Counter(), Counter()
     anchor_counts, aligned_shapes, residual_alignment = Counter(), Counter(), Counter()
@@ -1523,11 +1523,61 @@ def audit_rovigo_docs(store, *, pins=ROVIGO_DOC_PINS, scanner=_rovigo_doc_profil
             "public_promotions": 0, "results": results}
 
 
+# New robot-state observations, not approved editions. The older exact pins
+# and their review receipts remain independent and unchanged.
+DEC03_ROBOT_REVISION = "e46bcf647ea5ce660c978b2d64dbc9a5ed8a1680"
+DEC03_PDF_PINS = {
+    "reggio-calabria": (
+        ("listed", "446975a169f90c9d0200be0eaa73965e4d8cec0a4cbef3a40a2f96491c12893b", 283916),
+        ("applicant", "d559adfd3b22549b9f617186f7e8b7330af15ae243c86b31180d969ba7e4374c", 351388),
+    ),
+    "catanzaro": (
+        ("listed", "3d49fab86c02f2fb1919bdff6face3ba38915e6c63ed931545902616dfdf6a5b", 639327),
+        ("applicant", "9b2dd56852019eeaca5d68365ecb0953b893d909792a871b6a573efbf0c4bd31", 327878),
+    ),
+}
+DEC03_RIETI_PINS = (
+    ("listed", "ac66f4ef718f630bf4467714845d94c32d4f5bdbb39027b64ac6395ad2553105", 50427),
+    ("applicant", "0e1d6ea01ae0e9d2e5daeaac0d74f870675692a46d05ba7c3ea937e4bf125443", 46469),
+)
+
+
+def audit_dec03_candidates(store, *, pdf_pins=DEC03_PDF_PINS,
+                           rieti_pins=DEC03_RIETI_PINS, scanner=novara_pdf_profile):
+    """Reuse bounded physical census without transferring edition approvals."""
+    if set(pdf_pins) != {"reggio-calabria", "catanzaro"}:
+        raise ValueError("Exact reviewed authority set required")
+    reports = []
+    for authority, pair in pdf_pins.items():
+        name = authority.replace("-", " ")
+
+        def scan(raw, population):
+            return scanner(raw, population, authority=name)
+
+        result = audit_novara_pdfs(store, pins=pair, scanner=scan)
+        reports.append({
+            **result, "scope": authority + "_december_03_capture_source_only",
+            "robot_revision": DEC03_ROBOT_REVISION, "review_only": True,
+            "population_complete": False, "listed_applicant_semantics_approved": False,
+        })
+    rieti = audit(store, {"rieti": rieti_pins})
+    reports.append({
+        **rieti, "scope": "rieti_december_03_capture_source_only",
+        "robot_revision": DEC03_ROBOT_REVISION,
+        "official_edition_date_approved": False, "population_complete": False,
+        "postgresql_writes": 0, "public_promotions": 0,
+    })
+    return reports
+
+
 def main() -> int:
     config = StoreConfig.from_env()
     store = EvidenceStore(client_for(config), config)
     december = audit_december_candidates(store)
     for report in december:
+        print(json.dumps(report, sort_keys=True))
+    dec03 = audit_dec03_candidates(store)
+    for report in dec03:
         print(json.dumps(report, sort_keys=True))
     rovigo = audit_rovigo_docs(store)
     print(json.dumps(rovigo, sort_keys=True))
@@ -1546,7 +1596,10 @@ def main() -> int:
     december_incomplete = any(
         report.get("originals_verified", report.get("physical_profiles_completed", 0))
         != report["originals_expected"] for report in december)
-    return int(december_incomplete or
+    dec03_incomplete = any(
+        report.get("originals_verified", report.get("physical_profiles_completed", 0))
+        != report["originals_expected"] for report in dec03)
+    return int(december_incomplete or dec03_incomplete or
                rovigo["physical_profiles_completed"] != rovigo["originals_expected"] or
                result["originals_verified"] != result["originals_expected"] or
                pdf_result["physical_profiles_completed"] != pdf_result["originals_expected"] or
