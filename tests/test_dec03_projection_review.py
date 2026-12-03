@@ -71,3 +71,29 @@ def test_finite_review_module_changes_wake_existing_protected_worker():
         assert f"      - 'src/white_list_archive/acquisition/{module}.py'" in trigger
     assert "group: transform-reviewed-captures" in workflow
     assert "cancel-in-progress: false" in workflow
+
+
+def test_grouped_review_cues_are_counts_not_privacy_clearance():
+    from white_list_archive.acquisition.dec03_projection_review import _review_record_fields
+    cfg = _configuration("catanzaro", "listed")
+    rows = [
+        (1, 2, 1, ("SYNTHETIC", "synthetic@example.invalid", "", "*12345678901/ABCDEF12G34H567I", "01/07/205", "", "test note")),
+        (2, 3, 2, ("SYNTHETIC", "synthetic@example.invalid", "", "*12345678901/ABCDEF12G34H567I", "01/07/205", "", "other note")),
+        (3, 2, 1, ("SECOND SYNTHETIC", "", "", "*invalid", "01/12/2026", "", "")),
+    ]
+    records, _, _ = _project_rows(cfg, rows)
+    summary = _review_record_fields(records)
+    counts = summary["structured_identifier_review_counts"]
+    assert counts["records"] == 2
+    assert counts["structured_token_present"] == 1
+    assert counts["raw_present_without_structured_token"] == 1
+    assert counts["multiple_structured_tokens"] == 1
+    assert counts["sixteen_character_token_requires_privacy_review"] == 1
+    assert summary["grouped_date_review_counts"]["listing:unparsed_nonblank"] == 1
+    assert summary["unresolved_observation_cue_counts"]["unresolved_observations"] == 1
+    assert summary["source_text_lexical_review_cues"]["office:email_like"] == 1
+    assert summary["source_text_lexical_review_cues"]["raw_identifier:cf_like"] == 1
+    assert not summary["lexical_scan_is_privacy_approval"]
+    encoded = json.dumps(summary)
+    for value in ("synthetic@example.invalid", "12345678901", "ABCDEF12G34H567I", "test note"):
+        assert value not in encoded
