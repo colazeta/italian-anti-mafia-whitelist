@@ -109,3 +109,37 @@ not an independent logical record census, date attribution, source binding,
 privacy approval or expansion intent. The previous Vicenza strict geometry
 gate remains in place. No workflow, permissions, source manifest, selector or
 publisher change. Tests and protected production receipts are required.
+
+
+## 3 December — current Reggio Calabria, Rieti and Catanzaro exact candidates
+
+Robot-state `e46bcf647ea5ce660c978b2d64dbc9a5ed8a1680` (state.json
+`2bb6193c586f51d79d18333a7fca4ea2db47f32d`), successful robot run
+[47031449781](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/47031449781),
+records six new matching current/archive SHA identities on 3 December.
+The existing protected read-only probe now schedules their finite physical
+census, preserving all preceding pins and thresholds. Reggio's listed role
+is a hypothesis requiring document confirmation; its new pair is distinct
+from the November extraction and cannot inherit those digests or statuses.
+
+| Authority | Population hypothesis | SHA-256 | Bytes |
+| --- | --- | --- | ---: |
+| Reggio Calabria | listed | 446975a169f90c9d0200be0eaa73965e4d8cec0a4cbef3a40a2f96491c12893b | 283916 |
+| Reggio Calabria | applicant | d559adfd3b22549b9f617186f7e8b7330af15ae243c86b31180d969ba7e4374c | 351388 |
+| Rieti | listed | ac66f4ef718f630bf4467714845d94c32d4f5bdbb39027b64ac6395ad2553105 | 50427 |
+| Rieti | applicant | 0e1d6ea01ae0e9d2e5daeaac0d74f870675692a46d05ba7c3ea937e4bf125443 | 46469 |
+| Catanzaro | listed | 3d49fab86c02f2fb1919bdff6face3ba38915e6c63ed931545902616dfdf6a5b | 639327 |
+| Catanzaro | applicant | 9b2dd56852019eeaca5d68365ecb0953b893d909792a871b6a573efbf0c4bd31 | 327878 |
+
+Reggio filenames nominally indicate 2 December and Catanzaro 1 December
+(compact date); Rieti filenames are undated. All six captured reference dates
+are unknown. Catanzaro's existing selected series date is 10 September
+2026, so the nominal 1 December clue represents 82 days per population,
+not a verified improvement. No date is assigned automatically. The generic
+bounded PDF physical census is reused for the two exact authority pairs; Rieti
+uses the existing workbook review without a new parser or schema. One readback
+failure does not prevent other populations or authorities from being reviewed.
+Official edition attribution, logical counts, source binding, status/sector
+review, privacy and approval remain pending. No row content, private URI or
+per-record digest is logged. No new workflow, writer, publication intent,
+permission, scheduler, selector or release.
