@@ -111,6 +111,7 @@ def family_census(pages, authority, population, headers, original_sha):
     counts, sections, fields, ordinals = Counter(), Counter(), Counter(), Counter()
     groups = defaultdict(Counter)
     applicant_keys = Counter()
+    candidate_rows = []
     digest = sha256()
     digest.update(json.dumps([authority, population, original_sha]).encode())
     last_page = None
@@ -163,6 +164,7 @@ def family_census(pages, authority, population, headers, original_sha):
             counts["family_data_rows"] += 1
             fields["identifier:" + source_identifier_shape(cells[4])] += 1
             content_profile(cells, population, fields)
+            candidate_rows.append((pno, rno, section, cells))
         else:
             if not listed and cells == ("", "", "*", "", ""):
                 counts["layout_marker_rows"] += 1
@@ -172,6 +174,7 @@ def family_census(pages, authority, population, headers, original_sha):
                 counts["unresolved_rows"] += 1
                 continue
             counts["family_data_rows"] += 1
+            candidate_rows.append((pno, rno, section, cells))
             fields["strict_identifier_rows" if cz._strict_identifiers(cells[idcol])
                    else "identifier_requires_review_rows"] += 1
             for col, field in ((4, "listing_date"), (5, "expiry_date")) if listed else ((4, "application_date"),):
@@ -205,7 +208,7 @@ def family_census(pages, authority, population, headers, original_sha):
                            and not counts["section_heading_unresolved_pages"]
                            and (not reggio or ordinal_complete))
     provisional_count = (counts["family_data_rows"] if reggio or not listed else len(groups))
-    return {
+    result = {
         "counts": {**dict(counts), "duplicate_source_keys_or_ordinals": duplicates},
         "section_rows_not_entities": dict(sections), "field_review_counts": dict(fields),
         "ordinal_sequence_complete": ordinal_complete,
@@ -215,6 +218,17 @@ def family_census(pages, authority, population, headers, original_sha):
         "logical_record_census_approved": False, "official_edition_date_approved": False,
         "privacy_approved": False, "public_release_eligible": False,
     }
+    if structural_complete and (counts["pages"], counts["physical_rows"]) == CURRENT_PHYSICAL_COUNTS.get((authority, population)):
+        from white_list_archive.acquisition.dec03_projection_review import review_projection
+        try:
+            projection = review_projection(authority, population, original_sha,
+                                           result["whole_physical_profile_sha256"], candidate_rows)
+            if projection is not None:
+                result["candidate_projection_review"] = projection
+        except Exception as exc:
+            # Raw values may occur in parser exceptions: only the type leaves this scope.
+            result["candidate_projection_error_type"] = type(exc).__name__
+    return result
 
 
 def _verified(store, pin):
@@ -264,6 +278,7 @@ def audit(store, current_pins, *, prior_pins=PRIOR_PINS, scanner=_scan,
                     if not matches:
                         review["structural_reconciliation_complete"] = False
                         review["provisional_family_count"] = None
+                        review.pop("candidate_projection_review", None)
                     item["family_review"] = review
                 except Exception as exc:
                     item["error_type"] = type(exc).__name__
