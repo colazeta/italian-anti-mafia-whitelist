@@ -97,3 +97,21 @@ def test_grouped_review_cues_are_counts_not_privacy_clearance():
     encoded = json.dumps(summary)
     for value in ("synthetic@example.invalid", "12345678901", "ABCDEF12G34H567I", "test note"):
         assert value not in encoded
+
+
+def test_reggio_explicit_blank_expiry_and_empty_outcome_are_counted():
+    from white_list_archive.acquisition.dec03_projection_review import _review_record_fields
+    cfg = _configuration("reggio-calabria", "listed")
+    rows = [(1, 2, None, ("1", "SYNTHETIC", "", "", "12345678901",
+                         "01/12/2026", "", "Sezione 1", ""))]
+    records, _, _ = _project_rows(cfg, rows)
+    summary = _review_record_fields(records)
+    assert summary["grouped_date_review_counts"]["expiry:source_blank"] == 1
+    assert summary["grouped_date_review_counts"]["expiry:observations_with_raw_field"] == 1
+    cfg = _configuration("reggio-calabria", "applicant")
+    rows = [(1, 2, None, ("1", "SYNTHETIC", "", "", "12345678901",
+                         "Sezione 1", "", ""))]
+    records, _, _ = _project_rows(cfg, rows)
+    summary = _review_record_fields(records)
+    assert summary["unresolved_observation_cue_counts"]["unresolved_with_empty_outcome_review"] == 1
+    assert summary["grouped_date_review_counts"]["application:source_blank"] == 1
