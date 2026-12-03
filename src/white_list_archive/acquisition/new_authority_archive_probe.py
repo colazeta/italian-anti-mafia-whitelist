@@ -1582,6 +1582,8 @@ def main() -> int:
     from white_list_archive.acquisition.dec03_family_census import audit as audit_family
     family = audit_family(store, DEC03_PDF_PINS)
     print(json.dumps(family, sort_keys=True))
+    from white_list_archive.acquisition.dec03_landing_review import audit as audit_landings
+    print(json.dumps(audit_landings(store), sort_keys=True))
     rovigo = audit_rovigo_docs(store)
     print(json.dumps(rovigo, sort_keys=True))
     result = audit(store)
