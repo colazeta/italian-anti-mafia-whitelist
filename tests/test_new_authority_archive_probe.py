@@ -1284,3 +1284,129 @@ def test_dec03_candidates_are_separate_exact_readbacks_not_approvals():
         assert report["postgresql_writes"] == report["public_promotions"] == 0
     assert "PRIVATE NAME" not in json.dumps(reports)
     assert "wrong bytes" not in json.dumps(reports)
+
+
+
+def test_dec03_family_census_reconstructs_ordinals_without_inheriting_changed_header():
+    from white_list_archive.acquisition.dec03_family_census import family_census, prior_headers
+
+    class Page:
+        width, height = 600, 800
+        def __init__(self, rows): self.rows = rows
+        def find_tables(self): return [self]
+        def extract(self): return self.rows
+        def close(self): pass
+
+    header = ["N.", "Ragione Sociale", "Sede legale", "Sede secondaria",
+              "Codice fiscale", "Data iscrizione", "Scadenza", "Attività", "Esito"]
+    data = ["1", "PRIVATE ENTITY", "PRIVATE OFFICE", "", "01234567890",
+            "01/12/2026", "01/12/2027", "attività", ""]
+    second = ["2", "PRIVATE SECOND", "", "", "RSSMRA85M01H501Z",
+              "01/12/2026", "01/12/2027", "", "istruttoria"]
+    headers = prior_headers([Page([header])], "reggio-calabria", "listed")
+    result = family_census([Page([header, data]), Page([second, ["3"] + [""] * 8])],
+                           "reggio-calabria", "listed", headers, "a" * 64)
+    assert result["provisional_family_count"] == 2
+    assert result["ordinal_sequence_complete"] and result["structural_reconciliation_complete"]
+    assert result["counts"]["number_only_rows"] == 1
+    assert result["counts"]["physical_rows"] == 4
+    assert not result["logical_record_census_approved"] and not result["privacy_approved"]
+    assert "PRIVATE" not in json.dumps(result) and "01234567890" not in json.dumps(result)
+    changed = header[:]
+    changed[2] = "Different field"
+    result = family_census([Page([header, data]), Page([changed, second])],
+                           "reggio-calabria", "listed", headers, "a" * 64)
+    assert result["provisional_family_count"] is None
+    assert result["counts"]["unresolved_rows"] == 2
+    assert not result["structural_reconciliation_complete"]
+    # A missing ordinal cannot be hidden by a physical count.
+    result = family_census([Page([header, data, ["3"] + second[1:]])],
+                           "reggio-calabria", "listed", headers, "a" * 64)
+    assert result["ordinal_sequence_complete"] is False
+    assert result["provisional_family_count"] is None
+
+
+def test_dec03_catanzaro_reconstructs_source_grouping_without_discarding_duplicates():
+    from white_list_archive.acquisition.dec03_family_census import family_census, prior_headers
+
+    class Page:
+        width, height = 600, 800
+        def __init__(self, rows, section):
+            self.rows, self.section = rows, section
+        def find_tables(self): return [self]
+        def extract(self): return self.rows
+        def crop(self, _): return self
+        def extract_text(self): return "Sezione " + self.section
+        def close(self): pass
+
+    header = ["Ragione Sociale", "Sede legale", "Sede secondaria", "Codice fiscale",
+              "Data iscrizione", "Scadenza", "Note"]
+    data = ["PRIVATE ENTITY", "PRIVATE OFFICE", "", "*01234567890",
+            "01/12/2026", "malformed", ""]
+    headers = prior_headers([Page([header], "I")], "catanzaro", "listed")
+    result = family_census([Page([header, data], "I"), Page([header, data], "II")],
+                           "catanzaro", "listed", headers, "b" * 64)
+    assert result["provisional_family_count"] == 1
+    assert result["section_rows_not_entities"] == {"1": 1, "2": 1}
+    assert result["field_review_counts"]["expiry_date:unresolved"] == 2
+    assert not result["logical_record_census_approved"]
+    assert "PRIVATE" not in json.dumps(result) and "01234567890" not in json.dumps(result)
+    duplicate = family_census([Page([header, data, data], "I")],
+                              "catanzaro", "listed", headers, "b" * 64)
+    assert duplicate["counts"]["duplicate_source_keys_or_ordinals"] == 1
+    assert duplicate["provisional_family_count"] is None
+
+
+def test_dec03_family_audit_isolates_failed_exact_readback():
+    from white_list_archive.acquisition.dec03_family_census import audit as family_audit
+
+    pins = {}
+    blobs = {}
+    for authority in ("reggio-calabria", "catanzaro"):
+        pair = []
+        for population in ("listed", "applicant"):
+            raw = ("%PDF-" + authority + population).encode()
+            digest = sha256(raw).hexdigest()
+            blobs[digest] = raw
+            pair.append((population, digest, len(raw)))
+        pins[authority] = tuple(pair)
+
+    class Store:
+        def read_digest_verified(self, digest):
+            if digest == pins["reggio-calabria"][0][1]:
+                raise RuntimeError("PRIVATE SOURCE VALUE")
+            return blobs[digest]
+
+    expected = {(a, p): (1, 2) for a in pins for p in ("listed", "applicant")}
+    result = family_audit(Store(), pins, prior_pins=pins, expected_physical=expected,
+                          scanner=lambda *_: {"structural_reconciliation_complete": True,
+                                              "counts": {"pages": 1, "physical_rows": 2}})
+    assert result["family_reviews_completed"] == result["structural_reconciliations_completed"] == 3
+    assert result["originals_verified"] == 6 and result["originals_expected"] == 8
+    assert not result["source_edition_approved"] and not result["public_release_eligible"]
+    assert "PRIVATE SOURCE VALUE" not in json.dumps(result)
+
+
+def test_dec03_family_independent_physical_denominator_mismatch_fails_closed():
+    from white_list_archive.acquisition.dec03_family_census import audit as family_audit, CURRENT_PHYSICAL_COUNTS
+    assert CURRENT_PHYSICAL_COUNTS[("catanzaro", "listed")] == (86, 1682)
+    pins = {}
+    blobs = {}
+    for authority in ("reggio-calabria", "catanzaro"):
+        pair = []
+        for population in ("listed", "applicant"):
+            raw = ("%PDF-" + authority + population).encode()
+            digest = sha256(raw).hexdigest()
+            blobs[digest] = raw
+            pair.append((population, digest, len(raw)))
+        pins[authority] = tuple(pair)
+    class Store:
+        def read_digest_verified(self, digest):
+            return blobs[digest]
+    result = family_audit(Store(), pins, prior_pins=pins,
+                          scanner=lambda *_: {"structural_reconciliation_complete": True,
+                                              "provisional_family_count": 1,
+                                              "counts": {"pages": 1, "physical_rows": 2}})
+    assert result["originals_verified"] == 8 and result["family_reviews_completed"] == 4
+    assert result["structural_reconciliations_completed"] == 0
+    assert all(x["family_review"]["provisional_family_count"] is None for x in result["results"])
