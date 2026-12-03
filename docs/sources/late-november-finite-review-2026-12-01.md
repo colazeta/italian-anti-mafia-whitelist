@@ -143,3 +143,24 @@ Official edition attribution, logical counts, source binding, status/sector
 review, privacy and approval remain pending. No row content, private URI or
 per-record digest is logged. No new workflow, writer, publication intent,
 permission, scheduler, selector or release.
+
+
+## 3 December — exact predecessor-family reconstruction
+
+The protected #390 receipt verified the six new originals. Reggio's two PDF
+profiles contain 556/758 physical rows, 72/77 pages; Catanzaro's 1,682/302
+physical rows, 86/39 pages. These are not record counts. To move beyond generic
+identifier-shape census, the existing protected review step now independently
+reads the earlier exact Reggio November and approved Catanzaro September
+originals and the four current originals. It compares normalized whole header
+tuples, accounts for every physical row, verifies Reggio's ordinal sequence and
+reconstructs Catanzaro's prior source-observation grouping only under the exact
+matching layout and section evidence. Header changes, missing anchors, gaps,
+duplicate source keys and unclassified physical rows prevent a complete
+provisional count. Date anomalies and identifier/outcome review remain visible;
+no predecessor date or exception approval is transferred. Only aggregate counts
+and a whole physical profile digest are returned, never a source row, locator,
+individual digest or raw exception. Neither structural reconciliation nor the
+provisional count approves a public parser, edition, privacy or intent. Both
+populations and authorities remain independent. Existing worker, bounds,
+manifest, selector, permissions and publisher are unchanged.

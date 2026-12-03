@@ -1579,6 +1579,9 @@ def main() -> int:
     dec03 = audit_dec03_candidates(store)
     for report in dec03:
         print(json.dumps(report, sort_keys=True))
+    from white_list_archive.acquisition.dec03_family_census import audit as audit_family
+    family = audit_family(store, DEC03_PDF_PINS)
+    print(json.dumps(family, sort_keys=True))
     rovigo = audit_rovigo_docs(store)
     print(json.dumps(rovigo, sort_keys=True))
     result = audit(store)
@@ -1600,6 +1603,7 @@ def main() -> int:
         report.get("originals_verified", report.get("physical_profiles_completed", 0))
         != report["originals_expected"] for report in dec03)
     return int(december_incomplete or dec03_incomplete or
+               family["structural_reconciliations_completed"] != 4 or
                rovigo["physical_profiles_completed"] != rovigo["originals_expected"] or
                result["originals_verified"] != result["originals_expected"] or
                pdf_result["physical_profiles_completed"] != pdf_result["originals_expected"] or
