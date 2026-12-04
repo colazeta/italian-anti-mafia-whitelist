@@ -1410,3 +1410,63 @@ def test_dec03_family_independent_physical_denominator_mismatch_fails_closed():
     assert result["originals_verified"] == 8 and result["family_reviews_completed"] == 4
     assert result["structural_reconciliations_completed"] == 0
     assert all(x["family_review"]["provisional_family_count"] is None for x in result["results"])
+
+
+def test_novara_cross_format_exact_pair_multiplicity_and_residual_privacy():
+    from white_list_archive.acquisition.new_authority_archive_probe import _novara_cross_format_summary
+    header = ["Ragione sociale", "Codice fiscale", "Sede legale"]
+    a = ["PRIVATE A", "01234567890", "PRIVATE STREET"]
+    b = ["PRIVATE B", "12345678901", "PRIVATE STREET"]
+    c = ["PRIVATE C", "", "PRIVATE STREET"]
+    result = _novara_cross_format_summary(
+        [[header, a, a, b, c, ["", "", "continuation"]], [a]],
+        [[header, a, ["PRIVATE B", "12345678901", "changed"], ["PRIVATE C", "", "PRIVATE STREET"]]])
+    assert result["matching_name_identifier_pair_occurrences"] == 3
+    assert result["pdf_only_pair_occurrences"] == 1
+    assert result["xlsx_only_pair_occurrences"] == 0
+    assert result["pdf_repeated_pair_occurrences"] == 2
+    assert result["unique_exact_pairs_compared_for_other_fields"] == 2
+    assert result["aligned_other_field_equality_counts"] == {"address:equal": 1, "address:different": 1}
+    assert result["pdf_physical_review"]["unbound_rows"] == 1
+    assert result["pdf_physical_review"]["nameless_rows"] == 1
+    assert result["pdf_physical_review"]["compared_named_rows_without_identifier"] == 1
+    assert not result["comparison_is_logical_census_approval"]
+    assert "PRIVATE" not in json.dumps(result) and "01234567890" not in json.dumps(result)
+
+
+def test_novara_cross_format_does_not_infer_leading_zeroes_or_duplicate_headers():
+    from white_list_archive.acquisition.new_authority_archive_probe import _novara_cross_format_summary
+    h = ["Ragione sociale", "Codice fiscale", "Sede legale"]
+    ambiguous = ["Ragione sociale", "Codice fiscale", "Partita IVA", "Sede legale"]
+    result = _novara_cross_format_summary(
+        [[h, ["A", "01234567890", "X"], ambiguous, ["B", "1", "2", "X"]]],
+        [[h, ["A", 1234567890, "X"], ["=formula", "1", "X"]]])
+    assert result["matching_name_identifier_pair_occurrences"] == 0
+    assert result["pdf_physical_review"]["ambiguous_header_rows"] == 1
+    assert result["pdf_physical_review"]["unbound_rows"] == 1
+    assert result["xlsx_physical_review"]["formula_rows"] == 1
+
+
+def test_novara_cross_format_exact_hash_failure_isolated_without_raw_error():
+    from white_list_archive.acquisition.new_authority_archive_probe import audit_novara_cross_format
+    pdfs, books, data = [], [], {}
+    for population in ("listed", "applicant"):
+        for prefix, pins in (("pdf", pdfs), ("xlsx", books)):
+            raw = (prefix + population).encode()
+            digest = sha256(raw).hexdigest()
+            pins.append((population, digest, len(raw)))
+            data[digest] = raw
+
+    class Store:
+        def read_digest_verified(self, digest):
+            if digest == pdfs[0][1]:
+                raise RuntimeError("PRIVATE SOURCE VALUE")
+            return data[digest]
+
+    result = audit_novara_cross_format(Store(), pdf_pins=pdfs, workbook_pins=books,
+                                      scanner=lambda *_: {"synthetic": True})
+    assert result["originals_verified"] == 2
+    assert result["comparisons_completed"] == 1
+    assert not result["strict_workbook_quarantine_relaxed"]
+    assert not result["public_release_eligible"]
+    assert "PRIVATE" not in json.dumps(result)
