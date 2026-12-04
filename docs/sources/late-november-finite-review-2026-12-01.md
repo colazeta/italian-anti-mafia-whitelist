@@ -281,3 +281,26 @@ and source geometry in the independent lane. It counts date and population wordi
 as clues, separately from approval, does not transfer the older parser or layout
 exceptions, and does not infer a record count from physical rows. No raw fields or
 storage errors are emitted. No new workflow, access, source binding or release.
+
+
+## 4 December — current Vicenza and Cagliari pairs
+
+Separate exact candidate pairs from robot-state
+`45f954a104059e12906f28b78a747597db38d6d3` (state blob
+`57d8080e5114bf65f164def47fa53525a447db55`). Current and archive hashes
+and sizes agree in the discovery metadata. This is not a protected byte
+readback or edition approval. Vicenza's capture date is not its edition
+date. Cagliari's filename and institutional label identify 30 November,
+but exact landing attribution remains a separate review gate.
+
+| Authority / population hypothesis | SHA-256 | Bytes |
+| --- | --- | ---: |
+| Vicenza listed | a1855d994e1ca2928a1cf585f1d3f337d31eb316f5fd2bc60c0cd2ae0195b9bd | 67572 |
+| Vicenza applicant | 772b1093ad414f4e3bab2afca4cd9a8c85deb7279bf937b268ce56d005b07da7 | 10931 |
+| Cagliari listed | 4e4a32c92e1b765748b84e4fdaca82165792e4155b4b466b55d0f6bd63b1e2db | 1515270 |
+| Cagliari applicant | 4459f1c2614ae879f84df62984aba03145fa616f224b215a8787c68d1737debe | 107014 |
+
+Retain the earlier finite pins and diagnostics. Reuse the existing protected
+worker and strict workbook/PDF limits, keeping failures and physical shape
+evidence separate from logical records, identity, status, date and privacy
+approval. No new writer, workflow, parser approval or release input.

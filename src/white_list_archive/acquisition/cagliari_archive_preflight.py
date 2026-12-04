@@ -17,6 +17,12 @@ PINS = (
     ("2026-11-15", "listed", "6fe9d00a1f5be8df941e8658d1b690f48627d3d44a8251e5088cb69e6ed2aed9", 1507208),
     ("2026-11-15", "applicant", "d08bf025064b6dd4d5cdb87ede9c015e2b62aa84ddf99b24d9ee12c19fa79783", 110636),
 )
+# A separate finite current pair, preserving both earlier reviewed inputs.
+CURRENT_ROBOT_REVISION = "45f954a104059e12906f28b78a747597db38d6d3"
+CURRENT_PINS = (
+    ("2026-11-30", "listed", "4e4a32c92e1b765748b84e4fdaca82165792e4155b4b466b55d0f6bd63b1e2db", 1515270),
+    ("2026-11-30", "applicant", "4459f1c2614ae879f84df62984aba03145fa616f224b215a8787c68d1737debe", 107014),
+)
 MAX_BYTES, MAX_PAGES, MAX_ROWS = 5_000_000, 150, 20_000
 SECTION = re.compile(r"sez\.\s*0?(10|[1-9])", re.I)
 
@@ -171,16 +177,32 @@ def audit(store, pins=PINS, scanner=profile_pdf):
             "postgresql_writes": 0, "public_promotions": 0, "results": result}
 
 
+def audit_current(store, scanner=profile_pdf):
+    return {
+        **audit(store, pins=CURRENT_PINS, scanner=scanner),
+        "scope": "cagliari_november_30_archived_pair_source_only",
+        "robot_revision": CURRENT_ROBOT_REVISION,
+    }
+
+
 def main():
     try:
         config = StoreConfig.from_env()
-        report = audit(EvidenceStore(client_for(config), config))
+        store = EvidenceStore(client_for(config), config)
+        report = audit(store)
+        current = audit_current(store)
     except Exception:
         report = {"review_code": "protected_source_read_unavailable",
                   "source_edition_approved": False, "privacy_approved": False,
                   "public_release_eligible": False, "originals_sha_verified": 0}
+        current = {"scope": "cagliari_november_30_archived_pair_source_only",
+                   "review_code": "protected_source_read_unavailable",
+                   "source_edition_approved": False, "privacy_approved": False,
+                   "public_release_eligible": False, "originals_sha_verified": 0}
     print(json.dumps(report, sort_keys=True))
-    return int(report.get("physical_profiles_completed", 0) != len(PINS))
+    print(json.dumps(current, sort_keys=True))
+    return int(report.get("physical_profiles_completed", 0) != len(PINS) or
+               current.get("physical_profiles_completed", 0) != len(CURRENT_PINS))
 
 
 if __name__ == "__main__":

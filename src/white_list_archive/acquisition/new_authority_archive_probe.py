@@ -1365,6 +1365,25 @@ DECEMBER_WORKBOOK_PINS = {
 DECEMBER_NUORO_PIN = ("listed", "eaf9eb34aaa39808a6632f8ae70544e4154a51898b11ff8c3bdb5c80a705c3a8", 319534)
 
 
+# Separate current capture pair: never replace the earlier pinned evidence.
+DEC04_VICENZA_ROBOT_REVISION = "45f954a104059e12906f28b78a747597db38d6d3"
+DEC04_VICENZA_PINS = (
+    ("listed", "a1855d994e1ca2928a1cf585f1d3f337d31eb316f5fd2bc60c0cd2ae0195b9bd", 67572),
+    ("applicant", "772b1093ad414f4e3bab2afca4cd9a8c85deb7279bf937b268ce56d005b07da7", 10931),
+)
+
+
+def audit_current_vicenza(store):
+    """Review exact current workbook bytes, with the original strict limits."""
+    return {
+        **audit(store, {"vicenza": DEC04_VICENZA_PINS}),
+        "scope": "vicenza_december_04_capture_source_only",
+        "robot_revision": DEC04_VICENZA_ROBOT_REVISION,
+        "official_edition_date_approved": False,
+        "postgresql_writes": 0, "public_promotions": 0,
+    }
+
+
 def audit_december_candidates(store):
     """Separate exact readbacks; strict geometry and both-population gates remain."""
     reports = []
@@ -1773,6 +1792,8 @@ def main() -> int:
     print(json.dumps(family, sort_keys=True))
     from white_list_archive.acquisition.dec03_landing_review import audit as audit_landings
     print(json.dumps(audit_landings(store), sort_keys=True))
+    vicenza_current = audit_current_vicenza(store)
+    print(json.dumps(vicenza_current, sort_keys=True))
     rovigo = audit_rovigo_docs(store)
     print(json.dumps(rovigo, sort_keys=True))
     result = audit(store)
@@ -1797,6 +1818,7 @@ def main() -> int:
         != report["originals_expected"] for report in dec03)
     return int(december_incomplete or dec03_incomplete or
                family["structural_reconciliations_completed"] != 4 or
+               vicenza_current["originals_verified"] != vicenza_current["originals_expected"] or
                rovigo["physical_profiles_completed"] != rovigo["originals_expected"] or
                result["originals_verified"] != result["originals_expected"] or
                pdf_result["physical_profiles_completed"] != pdf_result["originals_expected"] or
