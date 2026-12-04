@@ -235,3 +235,25 @@ resolution, legal status or privacy clearance; absence of a cue does not
 prove a field is publishable. The exact existing pins and worker are reused.
 No projection values, parser binding, candidate digest calculation, approval,
 selector or release are changed. The previous approved parser remains intact.
+
+
+## 4 December — Novara cross-format comparison (source review only)
+
+The protected 47218602125 job 144654701233 verified four original byte
+identities; the independent PDF/XLSX counts do not yet establish equivalent
+logical observations (listed 330 versus 329; applicants 243 named in each
+format). Compare only the same four SHA/size pins, using explicit table-local
+or worksheet-local header roles. Count pair multiplicities rather than
+deduplicating entities; compare other aligned fields only where the exact
+name/identifier source-text pair occurs once per format. Whitespace-only
+normalisation is diagnostic, not legal identity, and numeric identifiers are
+not padded. All physical rows partition into named comparison rows or
+explicit residual categories; single-cell, nameless, formula and unbound
+rows are not silently included as observations. All workbook worksheets are
+scanned only after the existing sparse coordinate checks; strict dimension
+quarantine and the separate merges/drawing review remain unchanged.
+Only aggregate counts and original SHA values leave the protected process.
+No row fingerprints, raw values, edition date, privacy approval, new parser
+binding or release eligibility are inferred. This complements rather than
+replaces the full physical census, noncell review and official link/date
+binding. The existing worker and serial lock are reused.
