@@ -1003,6 +1003,14 @@ def audit(store: EvidenceStore, pins: dict = PINS) -> dict:
                         except Exception as sparse_exc:
                             entry["sparse_review_code"] = SAFE_STRUCTURE_ERROR_CODES.get(
                                 str(sparse_exc), "unclassified_sparse_review_failure")
+                            if (authority == "vicenza" and population == "applicant" and
+                                    (population, digest, expected_bytes) == DEC04_VICENZA_PINS[1]):
+                                try:
+                                    entry["redacted_vicenza_bounded_applicant_review"] = (
+                                        _vicenza_current_applicant_readback(raw))
+                                except Exception:
+                                    entry["vicenza_bounded_applicant_review_code"] = (
+                                        "pinned_applicant_geometry_not_reconciled")
                     except Exception as diagnostic_exc:
                         entry["coordinate_diagnostic_code"] = SAFE_STRUCTURE_ERROR_CODES.get(
                             str(diagnostic_exc), "unclassified_diagnostic_failure")
@@ -1389,6 +1397,83 @@ DEC04_VICENZA_PINS = (
     ("listed", "a1855d994e1ca2928a1cf585f1d3f337d31eb316f5fd2bc60c0cd2ae0195b9bd", 67572),
     ("applicant", "772b1093ad414f4e3bab2afca4cd9a8c85deb7279bf937b268ce56d005b07da7", 10931),
 )
+
+
+def _vicenza_current_applicant_readback(raw):
+    """Fixed-original, read-only shape inspection; never a release input."""
+    _, digest, size = DEC04_VICENZA_PINS[1]
+    if len(raw) != size or sha256(raw).hexdigest() != digest:
+        raise ValueError("Original failed exact size or digest check")
+    return _vicenza_applicant_bounded_profile(raw)
+
+
+def _vicenza_applicant_bounded_profile(raw):
+    """Inspect only the proven 88-by-6 rectangle; leave strict geometry rejected."""
+    parts = workbook_coordinate_diagnostic(raw)["xml_parts"]
+    with ZipFile(BytesIO(raw)) as archive:
+        names = [i.filename for i in archive.infolist()
+                 if re.fullmatch(r"xl/worksheets/sheet[0-9]+\.xml", i.filename)]
+        if len(parts) != 2 or len(names) != 2 or len(set(names)) != 2:
+            raise ValueError("Vicenza applicant worksheet mapping incomplete")
+        active = [(name, part) for name, part in zip(names, parts)
+                  if part["encoded_cell_elements"] or part["encoded_row_elements"]]
+        if len(active) != 1:
+            raise ValueError("Vicenza applicant worksheet layout unresolved")
+        sheet_name, part = active[0]
+        other = next(p for p in parts if p is not part)
+        bad = ("cells_without_coordinates", "rows_without_coordinates",
+               "unlocated_cell_with_payload_marker", "cell_row_coordinate_conflicts",
+               "cells_outside_row", "out_of_policy_cell_elements")
+        if (other["noncell_feature_clues"] or any(part[k] for k in bad) or
+                part["out_of_policy_explicit_row_elements"] != 1 or
+                part["explicit_tail_rows_format_only"] != 1 or
+                part["greatest_encoded_row"] != 1048576 or
+                part["declared_rows"] != 1048576 or part["declared_columns"] != 6 or
+                part["greatest_payload_marker_row"] != 88 or
+                part["greatest_encoded_column"] != 6 or
+                set(part["noncell_feature_clues"]) - {"mergeCell"} or
+                set(part["merge_range_review"]) - {"within_payload_extent"}):
+            raise ValueError("Vicenza applicant worksheet layout unresolved")
+        # A second geometry pass checks that *all* in-sheet rows and cell
+        # coordinates are inside the observed rectangle or the one proven
+        # formatting-only tail. The previous bounded pass already checked XML.
+        namespace = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+        sheet = ET.fromstring(archive.read(sheet_name))
+        rows = sheet.findall(f"./{namespace}sheetData/{namespace}row")
+        numbers = [int(row.attrib["r"]) for row in rows]
+        if (len(rows) != part["encoded_row_elements"] or not numbers or
+                numbers[-1] != 1048576 or numbers != sorted(set(numbers)) or
+                any(not 1 <= number <= 88 for number in numbers[:-1])):
+            raise ValueError("Vicenza applicant worksheet layout unresolved")
+        if sum(len(row.findall(f"./{namespace}c")) for row in rows) != part["encoded_cell_elements"]:
+            raise ValueError("Vicenza applicant worksheet layout unresolved")
+
+    book = load_workbook(BytesIO(raw), read_only=True, data_only=False)
+    try:
+        by_path = {getattr(ws, "_worksheet_path", None): ws for ws in book.worksheets}
+        if len(book.worksheets) != 2 or set(by_path) != set(names):
+            raise ValueError("Vicenza applicant worksheet mapping incomplete")
+        sheet = by_path[sheet_name]
+        shapes, headers = Counter(), Counter()
+        for row in sheet.iter_rows(max_row=88, max_col=6, values_only=True):
+            if len(row) != 6:
+                raise ValueError("Vicenza applicant worksheet layout unresolved")
+            n = sum(cell_shape(v) != "blank" for v in row)
+            shapes["empty" if n == 0 else "single_cell" if n == 1 else "multi_cell"] += 1
+            roles = _header_role_columns(row)
+            if len(roles) >= 3:
+                headers["+".join(sorted(roles))] += 1
+        if sum(shapes.values()) != 88 or not shapes["multi_cell"]:
+            raise ValueError("Vicenza applicant worksheet layout unresolved")
+        return {
+            "diagnostic_only": True, "record_census": False, "physical_rows": 88,
+            "columns_examined": 6, "row_shapes": dict(shapes),
+            "header_role_clues_not_bindings": dict(headers),
+            "source_edition_approved": False, "privacy_approved": False,
+            "public_release_eligible": False,
+        }
+    finally:
+        book.close()
 
 
 def audit_current_vicenza(store):

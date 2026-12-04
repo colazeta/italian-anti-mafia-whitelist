@@ -1554,3 +1554,59 @@ def test_explicit_tail_distinguishes_empty_formatting_from_uninterpreted_content
     assert "source attribute" not in json.dumps(report)
     with pytest.raises(ValueError, match="Sparse review coordinates exceed safe bounds"):
         _sparse_review_geometry(out.getvalue())
+
+
+def _vicenza_bounded_sample(tail=b'<row r="1048576" ht="15"/>'):
+    from zipfile import ZipFile
+
+    book = Workbook()
+    sheet = book.active
+    sheet.append(["azienda", "codice", "sede", "data"])
+    sheet.cell(88, 6, "PRIVATE ROW CONTENT")
+    sheet.cell(88, 5, "shape")
+    book.create_sheet()
+    raw = BytesIO()
+    book.save(raw)
+    book.close()
+    out = BytesIO()
+    with ZipFile(raw) as before, ZipFile(out, "w") as after:
+        for name in before.namelist():
+            content = before.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                content = content.replace(b'A1:F88', b'A1:F1048576')
+                content = content.replace(b'</sheetData>', tail + b'</sheetData>')
+            after.writestr(name, content)
+    return out.getvalue()
+
+
+def test_vicenza_bounded_review_only_after_formatting_proof():
+    import pytest
+    from white_list_archive.acquisition.new_authority_archive_probe import (
+        _vicenza_applicant_bounded_profile, _vicenza_current_applicant_readback,
+    )
+
+    raw = _vicenza_bounded_sample()
+    report = _vicenza_applicant_bounded_profile(raw)
+    assert report["physical_rows"] == 88 and report["columns_examined"] == 6
+    assert report["row_shapes"]["multi_cell"] == 2
+    assert "PRIVATE ROW CONTENT" not in repr(report)
+    assert not report["record_census"] and not report["public_release_eligible"]
+    with pytest.raises(ValueError, match="exact size or digest"):
+        _vicenza_current_applicant_readback(raw)
+    with pytest.raises(ValueError, match="Declared worksheet dimensions"):
+        workbook_structure(raw)
+    with pytest.raises(ValueError, match="Sparse review coordinates"):
+        workbook_structure(raw, _review_sparse=True)
+
+
+def test_vicenza_bounded_review_refuses_text_or_rows_after_expected_extent():
+    import pytest
+    from white_list_archive.acquisition.new_authority_archive_probe import (
+        _vicenza_applicant_bounded_profile,
+    )
+
+    for tail in (b'<row r="1048576">notes</row>',
+                 b'<row r="1048576"/><row r="89"/>',
+                 b'<row r="89"/><row r="1048576"/>'):
+        with pytest.raises(ValueError, match="layout unresolved"):
+            _vicenza_applicant_bounded_profile(_vicenza_bounded_sample(tail))
