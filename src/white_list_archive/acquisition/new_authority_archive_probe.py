@@ -480,6 +480,7 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
                         "encoded_cells_with_payload_marker": 0,
                         "encoded_cells_without_payload_marker": 0,
                         "explicit_tail_rows_without_cells": 0,
+                        "explicit_tail_rows_format_only": 0,
                         "explicit_tail_rows_with_cells": 0,
                         "explicit_tail_rows_with_unrecognised_attributes": 0,
                         "cells_outside_row": 0,
@@ -508,6 +509,8 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
             def start_element(name, attributes):
                 nonlocal current_cell, current_row
                 tag = name.rsplit("}", 1)[-1]
+                if current_row is not None and tag != "row":
+                    current_row["has_child_elements"] = True
                 if tag in noncell_features:
                     feature_counts[tag] += 1
                 if tag == "mergeCell":
@@ -537,6 +540,8 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
                     if current_row is not None:
                         raise ValueError("Invalid worksheet coordinate metadata")
                     current_row = {"row": None, "cells": 0,
+                                   "has_child_elements": False,
+                                   "has_nonwhitespace_text": False,
                                    "unrecognised_attributes": bool(
                                        set(attributes) - row_format_attributes)}
                     counters["encoded_row_elements"] += 1
@@ -600,6 +605,13 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
                                  else "explicit_tail_rows_without_cells"] += 1
                         counters["explicit_tail_rows_with_unrecognised_attributes"] += int(
                             current_row["unrecognised_attributes"])
+                        # A cell-free row is not necessarily a formatting
+                        # marker: establish absence of other elements and text.
+                        if (not current_row["cells"] and
+                                not current_row["has_child_elements"] and
+                                not current_row["has_nonwhitespace_text"] and
+                                not current_row["unrecognised_attributes"]):
+                            counters["explicit_tail_rows_format_only"] += 1
                     current_row = None
                     return
                 if tag != "c":
@@ -628,8 +640,14 @@ def workbook_coordinate_diagnostic(raw: bytes) -> dict:
                             counters["out_of_policy_formula_cell_elements"] += 1
                 current_cell = None
 
+            def character_data(data):
+                if (current_row is not None and current_row["row"] is not None and
+                        current_row["row"] > MAX_ROWS and data.strip()):
+                    current_row["has_nonwhitespace_text"] = True
+
             parser.StartElementHandler = start_element
             parser.EndElementHandler = end_element
+            parser.CharacterDataHandler = character_data
             parser.StartDoctypeDeclHandler = prohibit_doctype
             consumed = 0
             with archive.open(item, "r") as stream:
