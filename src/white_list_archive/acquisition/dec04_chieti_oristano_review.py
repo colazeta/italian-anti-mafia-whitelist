@@ -1,0 +1,120 @@
+"""Finite read-only review of exact current Chieti DOCs and Oristano HTML.
+
+No publication, date approval, source writes or new acquisition. All outputs
+are aggregate diagnostics; source values and provider errors stay private.
+"""
+from hashlib import sha256
+import json
+
+from white_list_archive.acquisition.chieti_archive_preflight import MAX_BYTES, profile_doc
+from white_list_archive.acquisition.dec03_landing_review import MAX_HTML, review_html
+from white_list_archive.acquisition.la_spezia_archive_preflight import profile_html
+from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
+
+ROBOT_REVISION = "45f954a104059e12906f28b78a747597db38d6d3"
+ROBOT_STATE_BLOB = "57d8080e5114bf65f164def47fa53525a447db55"
+HOST = "https://prefettura.interno.gov.it"
+CHIETI = (
+    (("listed", HOST + "/sites/default/files/82/2026-12/elenco-iscritti-white-list-2-dicembre-2026.doc",
+      "9f4df28d03bfdde9d2b54fa1c3ef90493d068e3dfc31ca8cc016d8ff8c1027c0", 2616320, "2026-12-02"),
+     (HOST + "/it/prefetture/chieti/white-list-albo-iscritti",
+      "9fb1f5def254225c85c762816b7f6ec1a823f78a748208b80a7da35350765d80", 77334)),
+    (("applicant", HOST + "/sites/default/files/82/2026-11/elenco-richiedenti-iscrizione-in-white-list-30-novembre-2026.doc",
+      "bce6aa2b71df55c5ef86284315cc51ce709cc55cb990895e5e56788e65c81ac7", 532480, "2026-11-30"),
+     (HOST + "/it/prefetture/chieti/elenco-imprese-richiedenti-liscrizione-nelle-white-list",
+      "bf5e8fdd95d9cc7b6d5c6bfc068fececb09c6fc3743d1ab4299eaabcce9cc2b7", 78227)),
+)
+ORISTANO = (
+    ("listed", "d09025993b0a72bcdbc06cdbf46037f7dfe73125b1bb84d8d8a1c1b135713fdb", 77880),
+    ("applicant", "75c858d47b70ac24104dd28bbdc9ab807a045bfdce6a31cabb16aa2aafeddd7b", 78085),
+)
+
+
+def _read(store, digest, size, limit):
+    if not 0 < size <= limit:
+        raise ValueError("Pinned size outside bound")
+    raw = store.read_digest_verified(digest)
+    if not isinstance(raw, bytes) or len(raw) != size or sha256(raw).hexdigest() != digest:
+        raise ValueError("Pinned original identity mismatch")
+    return raw
+
+
+def _receipt(scope, rows):
+    return {"scope": scope, "robot_revision": ROBOT_REVISION, "review_only": True,
+            "originals_expected": 2, "originals_sha_verified": sum(r["source_bytes_verified"] for r in rows),
+            "physical_profiles_completed": sum("physical_profile" in r for r in rows),
+            "official_edition_date_approved": False, "source_edition_approved": False,
+            "privacy_approved": False, "public_release_eligible": False,
+            "postgresql_writes": 0, "public_promotions": 0, "results": rows}
+
+
+def audit_chieti(store, *, pins=CHIETI, scanner=profile_doc):
+    if len(pins) != 2 or {a[0] for a, _ in pins} != {"listed", "applicant"}:
+        raise ValueError("Complete population pair required")
+    rows = []
+    for attachment, landing in pins:
+        pop, _, digest, size, clue = attachment
+        url, page_digest, page_size = landing
+        item = {"population": pop, "original_sha256": digest, "expected_bytes": size,
+                "filename_date_clue": clue, "source_bytes_verified": False,
+                "landing_sha256": page_digest, "landing_readback_verified": False}
+        try:
+            page = _read(store, page_digest, page_size, MAX_HTML)
+            item["landing_readback_verified"] = True
+            item["anchor_review"] = review_html(page, url, (attachment,))[0]
+        except Exception as exc:
+            item["landing_error_type"] = type(exc).__name__
+        # Independently review bytes even when landing/date attribution fails.
+        try:
+            raw = _read(store, digest, size, MAX_BYTES)
+            item["source_bytes_verified"] = True
+            item["physical_profile"] = scanner(raw, pop)
+        except Exception as exc:
+            item["review_code"] = "source_review_incomplete"
+            item["error_type"] = type(exc).__name__
+        rows.append(item)
+    return _receipt("dec04_chieti_current_doc_pair_source_only", rows)
+
+
+def audit_oristano(store, *, pins=ORISTANO):
+    if len(pins) != 2 or {p for p, _, _ in pins} != {"listed", "applicant"}:
+        raise ValueError("Complete population pair required")
+    rows = []
+    for pop, digest, size in pins:
+        item = {"population": pop, "original_sha256": digest, "expected_bytes": size,
+                "source_bytes_verified": False}
+        try:
+            raw = _read(store, digest, size, MAX_HTML)
+            item["source_bytes_verified"] = True
+            item["physical_profile"] = profile_html(raw, pop)
+        except Exception as exc:
+            item["review_code"] = (
+                "no_physical_table_rows_requires_review"
+                if item["source_bytes_verified"] and isinstance(exc, ValueError)
+                and str(exc) == "No physical HTML table rows"
+                else "source_review_incomplete")
+            item["error_type"] = type(exc).__name__
+        rows.append(item)
+    return _receipt("dec04_oristano_official_html_pair_source_only", rows)
+
+
+def main():
+    try:
+        cfg = StoreConfig.from_env()
+        store = EvidenceStore(client_for(cfg), cfg)
+    except Exception:
+        print(json.dumps({"scope": "dec04_chieti_oristano_review", "review_code": "protected_source_read_unavailable",
+                          "source_edition_approved": False, "privacy_approved": False,
+                          "public_release_eligible": False}, sort_keys=True))
+        return 1
+    for audit in (audit_chieti, audit_oristano):
+        try:
+            print(json.dumps(audit(store), sort_keys=True))
+        except Exception as exc:
+            print(json.dumps({"scope": audit.__name__, "review_code": "source_review_incomplete",
+                              "error_type": type(exc).__name__, "public_release_eligible": False}, sort_keys=True))
+    return 0  # Diagnostics, not source or publication acceptance.
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
