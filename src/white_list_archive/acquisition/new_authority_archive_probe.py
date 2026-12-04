@@ -1634,10 +1634,26 @@ def _novara_aligned_review(row_groups):
     return pairs, profiles, counts
 
 
+_NOVARA_DATE_ROLES = {"listing_date", "expiry_date", "application_date"}
+
+
+def _novara_calendar_clue(text):
+    """Recognise only date-only ISO and full-year Italian numeric spelling."""
+    try:
+        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}(?:[ T]00:00:00)?", text):
+            return date.fromisoformat(text[:10])
+        match = re.fullmatch(r"([0-9]{1,2})([./-])([0-9]{1,2})\2([0-9]{4})", text)
+        if match:
+            return date(int(match[4]), int(match[3]), int(match[1]))
+    except ValueError:
+        pass
+    return None
+
+
 def _novara_cross_format_summary(pdf_groups, workbook_groups):
     left, lp, lc = _novara_aligned_review(pdf_groups)
     right, rp, rc = _novara_aligned_review(workbook_groups)
-    field_counts = Counter()
+    field_counts, date_difference_counts = Counter(), Counter()
     unique = set(lp) & set(rp)
     for key in unique:
         for role in sorted(set(lp[key]) | set(rp[key])):
@@ -1646,6 +1662,16 @@ def _novara_cross_format_summary(pdf_groups, workbook_groups):
             outcome = ("role_unavailable" if role not in lp[key] or role not in rp[key]
                        else "equal" if lp[key][role] == rp[key][role] else "different")
             field_counts[role + ":" + outcome] += 1
+            if role in _NOVARA_DATE_ROLES and outcome == "different":
+                left_text, right_text = lp[key][role], rp[key][role]
+                if not left_text or not right_text:
+                    date_outcome = "one_blank"
+                else:
+                    left_date, right_date = map(_novara_calendar_clue, (left_text, right_text))
+                    date_outcome = ("unresolved_calendar" if left_date is None or right_date is None
+                                    else "same_calendar_date" if left_date == right_date
+                                    else "different_calendar_date")
+                date_difference_counts[role + ":" + date_outcome] += 1
     return {
         "pdf_physical_review": dict(lc), "xlsx_physical_review": dict(rc),
         "matching_name_identifier_pair_occurrences": sum((left & right).values()),
@@ -1655,6 +1681,8 @@ def _novara_cross_format_summary(pdf_groups, workbook_groups):
         "xlsx_repeated_pair_occurrences": sum(n for n in right.values() if n > 1),
         "unique_exact_pairs_compared_for_other_fields": len(unique),
         "aligned_other_field_equality_counts": dict(field_counts),
+        # Partition textual differences, never alter/reclassify source fields.
+        "aligned_date_text_difference_counts": dict(date_difference_counts),
         "comparison_is_identity_resolution": False,
         "comparison_is_logical_census_approval": False,
     }
