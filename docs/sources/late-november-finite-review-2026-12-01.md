@@ -257,3 +257,16 @@ No row fingerprints, raw values, edition date, privacy approval, new parser
 binding or release eligibility are inferred. This complements rather than
 replaces the full physical census, noncell review and official link/date
 binding. The existing worker and serial lock are reused.
+
+Run 47269477900 job 144828331470 returned both comparisons after verifying
+all four exact originals, inside an overall failed transform. Of 101 unique
+comparable listed pairs, eight listing-date texts and eight expiry-date texts
+differed; these sets may overlap. The calendar subcounts partition only the
+text mismatches in explicitly aligned date columns. They distinguish one
+blank, unrecognised or non-calendar formats, the same calendar date with
+different spelling, and genuinely different calendar dates. Supported
+formats are date-only ISO (including an equivalent midnight representation)
+and full-year Italian numeric day-month-year with a consistent separator.
+No dates are emitted, repaired or inferred, and identical invalid text does
+not become a valid date. The exact occurrence and raw-text summaries,
+residual rows and all remaining publication gates are unchanged.

@@ -1470,3 +1470,30 @@ def test_novara_cross_format_exact_hash_failure_isolated_without_raw_error():
     assert not result["strict_workbook_quarantine_relaxed"]
     assert not result["public_release_eligible"]
     assert "PRIVATE" not in json.dumps(result)
+
+def test_novara_date_discrepancies_keep_format_calendar_and_unknown_separate():
+    from white_list_archive.acquisition.new_authority_archive_probe import _novara_cross_format_summary
+
+    h = ["Ragione sociale", "Codice fiscale", "Data iscrizione", "Data scadenza"]
+    pdf = [h, ["PRIVATE A", "00000000001", "5/3/2026", "31.1.2027"],
+           ["PRIVATE B", "00000000002", "31/2/2026", "13-04-2026"],
+           ["PRIVATE C", "00000000003", "5/3/26", ""],
+           ["PRIVATE D", "00000000004", "2026-03-05", "4/5/2026"],
+           ["PRIVATE E", "00000000005", "2026-03-05", "4/5/2026"]]
+    workbook = [h, ["PRIVATE A", "00000000001", "2026-03-05 00:00:00", "2027-01-30"],
+                ["PRIVATE B", "00000000002", "2026-02-28", "2026-04-13T00:00:00"],
+                ["PRIVATE C", "00000000003", "2026-03-05", "2027-01-30"],
+                ["PRIVATE D", "00000000004", "2026-03-05", "2026-05-04 12:00:00"],
+                ["PRIVATE E", "00000000005", "2026-03-05", "4/5-2026"]]
+    result = _novara_cross_format_summary([pdf], [workbook])
+    assert result["aligned_other_field_equality_counts"] == {
+        "expiry_date:different": 5, "listing_date:different": 3, "listing_date:equal": 2,
+    }
+    assert result["aligned_date_text_difference_counts"] == {
+        "expiry_date:different_calendar_date": 1, "expiry_date:same_calendar_date": 1,
+        "expiry_date:one_blank": 1, "expiry_date:unresolved_calendar": 2,
+        "listing_date:same_calendar_date": 1, "listing_date:unresolved_calendar": 2,
+    }
+    serialized = json.dumps(result)
+    assert all(value not in serialized for value in ("PRIVATE", "00000000001", "2026-03-05", "31.1.2027"))
+    assert not result["comparison_is_logical_census_approval"]
