@@ -82,3 +82,32 @@ def test_combined_population_label_conflicts_with_separate_pin():
     assert listed["conflicting_population_labels"] == 1
     assert result["exact_pairs_linked"] == 0
     assert not result["public_release_eligible"]
+
+
+def test_population_as_at_date_requires_exact_label_not_bare_al_or_filename():
+    raw = b'<a href="/a.pdf">Elenco ditte iscritte al 02/12/2026</a><a href="/b.pdf">Elenco ditte richiedenti iscrizione al 2 dicembre 2026</a>'
+    rows = review_html(raw, BASE, ATTACHMENTS)
+    assert [row["explicit_candidate_date_label_matches"] for row in rows] == [1, 1]
+    raw = b'<a href="/a.pdf">Iscritte - file caricato al 02/12/2026</a><a href="/b.pdf">richiedenti-iscrizione-al-02-12-2026.pdf</a>'
+    rows = review_html(raw, BASE, ATTACHMENTS)
+    assert [row["explicit_candidate_date_label_matches"] for row in rows] == [0, 0]
+
+
+def test_current_exact_pairs_do_not_replace_prior_pins_or_infer_dates(monkeypatch):
+    from white_list_archive.acquisition import dec03_landing_review as qa
+    assert set(qa.PINS).isdisjoint(qa.CURRENT_PINS)
+    assert set(qa.CURRENT_PINS) == {"cagliari", "vicenza", "rovigo"}
+    assert all({p[0] for p in pair} == {"listed", "applicant"}
+               for _, pair in qa.CURRENT_PINS.values())
+    assert all(p[-1] is None for authority in ("vicenza", "rovigo")
+               for p in qa.CURRENT_PINS[authority][1])
+    class Unavailable:
+        def read_digest_verified(self, key):
+            raise ValueError("PRIVATE")
+    report = qa.audit_current(Unavailable())
+    assert report["scope"] == "dec04_exact_landing_attachment_pair_provenance"
+    assert report["authorities_reviewed"] == 3
+    assert report["exact_pairs_linked"] == report["attachment_readbacks_verified"] == 0
+    assert not report["official_edition_date_approved"] and not report["privacy_approved"]
+    assert report["postgresql_writes"] == report["public_promotions"] == 0
+    assert "PRIVATE" not in json.dumps(report)

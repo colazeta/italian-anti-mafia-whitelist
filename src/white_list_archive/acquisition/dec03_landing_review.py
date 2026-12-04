@@ -61,6 +61,43 @@ PINS = {
 }
 
 
+# Separate current pairs from robot-state 45f954a104059e12906f28b78a747597db38d6d3
+# (state blob 57d8080e5114bf65f164def47fa53525a447db55). No capture-date inference.
+CURRENT_ROBOT_REVISION = "45f954a104059e12906f28b78a747597db38d6d3"
+CURRENT_PINS = {
+    "cagliari": (
+        (HOST + "/it/prefetture/cagliari/evidenza/white-list",
+         "5c0f2ac247f4ad673d16dc3d9084df3316df92de0ec72ecb5d533c4f21a7643b", 116965),
+        (
+            ("listed", HOST + "/sites/default/files/1/2026-12/white-list-elenco-ditte-iscritte-al-30-novembre-2026.pdf",
+             "4e4a32c92e1b765748b84e4fdaca82165792e4155b4b466b55d0f6bd63b1e2db", 1515270, "2026-11-30"),
+            ("applicant", HOST + "/sites/default/files/1/2026-12/white-list-elenco-ditte-richiedenti-iscrizione-al-30-novembre-2026.pdf",
+             "4459f1c2614ae879f84df62984aba03145fa616f224b215a8787c68d1737debe", 107014, "2026-11-30"),
+        ),
+    ),
+    "vicenza": (
+        (HOST + "/it/prefetture/vicenza/evidenza/white-list",
+         "c7430ef74374830c2b89aa42b8959ecebfa1a9feb140fcac9d97308637fa9973", 117347),
+        (
+            ("listed", HOST + "/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte.xlsx",
+             "a1855d994e1ca2928a1cf585f1d3f337d31eb316f5fd2bc60c0cd2ae0195b9bd", 67572, None),
+            ("applicant", HOST + "/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_0.xlsx",
+             "772b1093ad414f4e3bab2afca4cd9a8c85deb7279bf937b268ce56d005b07da7", 10931, None),
+        ),
+    ),
+    "rovigo": (
+        (HOST + "/it/prefetture/rovigo/evidenza/white-list",
+         "8091e2821faca467cab57bf53761bdea3c19f38d44d82288773c1f516eb315c3", 145987),
+        (
+            ("listed", HOST + "/sites/default/files/0/2026-11/elenco-ditte-iscritte-wl_3.doc",
+             "d7aceb212d54ce17511d1a50a81233688e9b834a9107f7047c29366212d71acf", 486400, None),
+            ("applicant", HOST + "/sites/default/files/0/2026-11/elenco-ditte-richiedenti-iscrizione-wl_3.doc",
+             "30dd29db04f8a80530682fb29ff767e07c709e8723b8fdd8f9c935a3101d0387", 109056, None),
+        ),
+    ),
+}
+
+
 class _Anchors(HTMLParser):
     def __init__(self, base, targets):
         super().__init__(convert_charrefs=True)
@@ -128,7 +165,7 @@ def _date_label(label, expected):
     written = rf"(?<!\d)0?{d.day}\s+{months[d.month - 1]}\s+{d.year}(?!\d)"
     # Require explicit update/edition wording, not a document filename or bare date.
     return bool(re.search(
-        rf"\b(?:aggiornat[oaie]\s+al|aggiornamento\s*(?:al|del|:)|del|edizione\s*(?:del|:))\s*(?:{numeric}|{written})",
+        rf"\b(?:aggiornat[oaie]\s+al|aggiornamento\s*(?:al|del|:)|del|edizione\s*(?:del|:)|(?:iscritt[ei]|richiedent[ie](?:\s+iscrizion[ei])?)\s+al)\s*(?:{numeric}|{written})",
         label))
 
 
@@ -205,3 +242,10 @@ def audit(store, pins=PINS):
         "privacy_approved": False, "public_release_eligible": False,
         "postgresql_writes": 0, "public_promotions": 0, "results": results,
     }
+
+
+def audit_current(store):
+    """Read current exact pairs separately from the 3 December evidence."""
+    return {**audit(store, CURRENT_PINS),
+            "scope": "dec04_exact_landing_attachment_pair_provenance",
+            "robot_revision": CURRENT_ROBOT_REVISION}
