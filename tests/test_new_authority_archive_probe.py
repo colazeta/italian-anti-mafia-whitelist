@@ -1520,3 +1520,37 @@ def test_dec04_vicenza_pair_preserves_prior_pins_and_approval_boundary(monkeypat
     assert not report["official_edition_date_approved"]
     assert not report["source_edition_approved"] and not report["privacy_approved"]
     assert report["postgresql_writes"] == report["public_promotions"] == 0
+
+
+def test_explicit_tail_distinguishes_empty_formatting_from_uninterpreted_content():
+    from zipfile import ZipFile
+
+    import pytest
+
+    from white_list_archive.acquisition.new_authority_archive_probe import (
+        _sparse_review_geometry, workbook_coordinate_diagnostic,
+    )
+
+    xml = (
+        b'<worksheet><dimension ref="A1:A1048576"/><sheetData>'
+        b'<row r="1"><c r="A1"><v>1</v></c></row>'
+        b'<row r="50001" ht="15"> \n </row>'
+        b'<row r="50002"><uninterpreted/></row>'
+        b'<row r="50003">source text</row>'
+        b'<row r="50004" other="source attribute"/>'
+        b'<row r="1048576"><c r="A1048576"/></row>'
+        b'</sheetData></worksheet>'
+    )
+    out = BytesIO()
+    with ZipFile(out, "w") as archive:
+        archive.writestr("xl/worksheets/sheet1.xml", xml)
+    report = workbook_coordinate_diagnostic(out.getvalue())
+    part = report["xml_parts"][0]
+    assert part["out_of_policy_explicit_row_elements"] == 5
+    assert part["explicit_tail_rows_without_cells"] == 4
+    assert part["explicit_tail_rows_format_only"] == 1
+    assert report["diagnostic_only"] and not report["source_edition_approved"]
+    assert "source text" not in json.dumps(report)
+    assert "source attribute" not in json.dumps(report)
+    with pytest.raises(ValueError, match="Sparse review coordinates exceed safe bounds"):
+        _sparse_review_geometry(out.getvalue())
