@@ -1792,6 +1792,8 @@ def main() -> int:
     print(json.dumps(family, sort_keys=True))
     from white_list_archive.acquisition.dec03_landing_review import audit as audit_landings
     print(json.dumps(audit_landings(store), sort_keys=True))
+    from white_list_archive.acquisition.dec03_landing_review import audit_current as audit_current_landings
+    print(json.dumps(audit_current_landings(store), sort_keys=True))
     vicenza_current = audit_current_vicenza(store)
     print(json.dumps(vicenza_current, sort_keys=True))
     rovigo = audit_rovigo_docs(store)

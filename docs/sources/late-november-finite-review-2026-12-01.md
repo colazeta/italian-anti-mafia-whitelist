@@ -304,3 +304,31 @@ Retain the earlier finite pins and diagnostics. Reuse the existing protected
 worker and strict workbook/PDF limits, keeping failures and physical shape
 evidence separate from logical records, identity, status, date and privacy
 approval. No new writer, workflow, parser approval or release input.
+
+
+## 4 December — exact current landing binding review
+
+Protected run 47351693076, job 145105635462 verified both current Cagliari PDF
+originals and completed both physical profiles: 25 pages and 1,942 physical
+rows (1,901 listed-shaped, four applicant-shaped, 32 residual, five blank),
+801 conservative shape groups; applicant PDF one page and 46 rows (27
+applicant-shaped, 14 residual, five blank). The listed PDF still has an applicant
+heading clue; do not infer population from layout alone. The September parser
+remains frozen: its page/count checks reject these bytes, and its status mapping
+cannot decide the new unknown note or mixed-shaped rows. The 30 November date
+is a candidate clue until exact archived landing association and source review.
+Potential lag reduction is 85 days for each population, not realised.
+
+The current Vicenza XLSX originals also passed byte readback; strict parsing
+still fails on empty auxiliary sheets (listed), or declared dimensions and sparse
+bounds (applicant). Rovigo's current pair is byte-verified but its one single-cell
+applicant row does not establish a zero population.
+
+Add separate finite archived landing pins for Cagliari, Vicenza and Rovigo from
+robot-state 45f954a104059e12906f28b78a747597db38d6d3; the previous four landing
+pairs remain unchanged. Exact anchor association and byte identity are reviewed
+in the protected existing worker, including explicit population-as-at wording
+(e.g. "iscritte al 30 novembre 2026"), not arbitrary dates, filenames or page
+modification times. For Vicenza and Rovigo the edition-date candidate remains
+unknown. This is a read-only aggregate review, not population, edition, privacy,
+parser or release approval. No private values, new writer or relaxed bounds.
