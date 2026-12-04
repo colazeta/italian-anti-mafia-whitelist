@@ -1570,6 +1570,167 @@ def audit_dec03_candidates(store, *, pdf_pins=DEC03_PDF_PINS,
     return reports
 
 
+
+def _novara_comparison_text(value):
+    # Compare source text conservatively; never invent leading zeroes, strip
+    # punctuation, resolve identities or interpret dates across formats.
+    return "" if value is None else " ".join(str(value).split())
+
+
+def _novara_aligned_review(row_groups):
+    """Private, bounded comparison of explicitly aligned fields, not records.
+
+    A row group is one physical table or worksheet. No header inheritance
+    across groups; duplicate roles remain unbound. Retain all other rows in
+    aggregate residual buckets. The private return must not be logged.
+    """
+    pairs, profiles, counts = Counter(), {}, Counter()
+    cells = 0
+    for rows in row_groups:
+        alignment = {}
+        counts["physical_groups"] += 1
+        for row in rows:
+            counts["physical_rows"] += 1
+            cells += len(row)
+            if counts["physical_rows"] > MAX_ROWS or cells > MAX_CELLS or len(row) > MAX_COLUMNS:
+                raise ValueError("Cross-format physical bounds exceeded")
+            if all(cell_shape(value) == "blank" for value in row):
+                counts["blank_rows"] += 1
+                continue
+            if header_row_role(row):
+                alignment = aligned_header_columns(row)
+                counts["header_rows"] += 1
+                if not {"name", "identifier"} <= alignment.keys():
+                    counts["ambiguous_header_rows"] += 1
+                continue
+            if not {"name", "identifier"} <= alignment.keys() or max(alignment.values()) >= len(row):
+                counts["unbound_rows"] += 1
+                continue
+            if any(cell_shape(value) == "formula" for value in row):
+                counts["formula_rows"] += 1
+                continue
+            profile = {role: _novara_comparison_text(row[col])
+                       for role, col in alignment.items()}
+            if not profile["name"]:
+                counts["nameless_rows"] += 1
+                continue
+            if sum(cell_shape(value) != "blank" for value in row) < 2:
+                counts["single_cell_named_rows"] += 1
+                continue
+            key = (profile["name"], profile["identifier"])
+            counts["compared_named_rows"] += 1
+            counts["compared_named_rows_without_identifier"] += not bool(key[1])
+            pairs[key] += 1
+            # Only unique pairs are compared for field equality; repeated
+            # pairs remain a multiplicity signal, not a joined entity.
+            if pairs[key] == 1:
+                profiles[key] = profile
+            else:
+                profiles.pop(key, None)
+    partition = ("blank_rows", "header_rows", "unbound_rows", "formula_rows",
+                 "nameless_rows", "single_cell_named_rows", "compared_named_rows")
+    if sum(counts[k] for k in partition) != counts["physical_rows"]:
+        raise ValueError("Unreconciled comparison census")
+    return pairs, profiles, counts
+
+
+def _novara_cross_format_summary(pdf_groups, workbook_groups):
+    left, lp, lc = _novara_aligned_review(pdf_groups)
+    right, rp, rc = _novara_aligned_review(workbook_groups)
+    field_counts = Counter()
+    unique = set(lp) & set(rp)
+    for key in unique:
+        for role in sorted(set(lp[key]) | set(rp[key])):
+            if role in {"name", "identifier"}:
+                continue
+            outcome = ("role_unavailable" if role not in lp[key] or role not in rp[key]
+                       else "equal" if lp[key][role] == rp[key][role] else "different")
+            field_counts[role + ":" + outcome] += 1
+    return {
+        "pdf_physical_review": dict(lc), "xlsx_physical_review": dict(rc),
+        "matching_name_identifier_pair_occurrences": sum((left & right).values()),
+        "pdf_only_pair_occurrences": sum((left - right).values()),
+        "xlsx_only_pair_occurrences": sum((right - left).values()),
+        "pdf_repeated_pair_occurrences": sum(n for n in left.values() if n > 1),
+        "xlsx_repeated_pair_occurrences": sum(n for n in right.values() if n > 1),
+        "unique_exact_pairs_compared_for_other_fields": len(unique),
+        "aligned_other_field_equality_counts": dict(field_counts),
+        "comparison_is_identity_resolution": False,
+        "comparison_is_logical_census_approval": False,
+    }
+
+
+def _novara_cross_format_scan(pdf_raw, xlsx_raw):
+    if not pdf_raw.startswith(b"%PDF-") or len(pdf_raw) > 2000000:
+        raise ValueError("Invalid bounded PDF")
+    # Keep the strict workbook quarantine intact. The separate sparse
+    # diagnostic verifies actual coordinates before reading any cells here.
+    geometry = _sparse_review_geometry(xlsx_raw)
+    workbook = load_workbook(BytesIO(xlsx_raw), read_only=True, data_only=False)
+    try:
+        paths = [getattr(ws, "_worksheet_path", None) for ws in workbook.worksheets]
+        if not 1 <= len(paths) <= MAX_SHEETS or len(set(paths)) != len(paths) or set(paths) != set(geometry):
+            raise ValueError("Cross-format worksheet mapping mismatch")
+        with pdfplumber.open(BytesIO(pdf_raw)) as pdf:
+            if not 1 <= len(pdf.pages) <= 250:
+                raise ValueError("PDF page bounds")
+            def pdf_groups():
+                for page in pdf.pages:
+                    if not (0 < page.width <= 5000 and 0 < page.height <= 5000):
+                        raise ValueError("PDF page bounds")
+                    for table in page.find_tables():
+                        yield table.extract()
+            def workbook_groups():
+                for ws in workbook.worksheets:
+                    part = geometry[ws._worksheet_path]
+                    ws.reset_dimensions()
+                    if part["greatest_encoded_row"] and part["greatest_encoded_column"]:
+                        yield ws.iter_rows(min_row=1, min_col=1,
+                                           max_row=part["greatest_encoded_row"],
+                                           max_col=part["greatest_encoded_column"],
+                                           values_only=True)
+                    else:
+                        yield ()
+            return _novara_cross_format_summary(pdf_groups(), workbook_groups())
+    finally:
+        workbook.close()
+
+
+def audit_novara_cross_format(store, *, pdf_pins=NOVARA_PDF_PINS,
+                              workbook_pins=NOVARA_CURRENT_WORKBOOK_PINS["novara"],
+                              scanner=_novara_cross_format_scan):
+    """Compare only the four exact archived alternatives, emit counts only."""
+    if any(len(pins) != 2 or {p[0] for p in pins} != {"listed", "applicant"}
+           for pins in (pdf_pins, workbook_pins)):
+        raise ValueError("Exact paired populations required")
+    results = []
+    for population in ("listed", "applicant"):
+        entry = {"population": population, "verified_originals": 0}
+        try:
+            originals = []
+            for label, pins in (("pdf", pdf_pins), ("xlsx", workbook_pins)):
+                _, digest, size = next(p for p in pins if p[0] == population)
+                entry[label + "_sha256"] = digest
+                raw = store.read_digest_verified(digest)
+                if len(raw) != size or sha256(raw).hexdigest() != digest:
+                    raise ValueError("Original identity mismatch")
+                entry["verified_originals"] += 1
+                originals.append(raw)
+            entry["comparison"] = scanner(*originals)
+        except Exception as exc:
+            entry["error_type"] = type(exc).__name__
+            entry["review_code"] = "cross_format_review_incomplete"
+        results.append(entry)
+    return {"scope": "novara_exact_cross_format_source_only",
+            "results": results, "originals_expected": 4,
+            "originals_verified": sum(e["verified_originals"] for e in results),
+            "comparisons_completed": sum("comparison" in e for e in results),
+            "strict_workbook_quarantine_relaxed": False,
+            "source_edition_approved": False, "privacy_approved": False,
+            "public_release_eligible": False, "postgresql_writes": 0,
+            "public_promotions": 0}
+
+
 def main() -> int:
     config = StoreConfig.from_env()
     store = EvidenceStore(client_for(config), config)
@@ -1596,6 +1757,8 @@ def main() -> int:
     print(json.dumps(brescia, sort_keys=True))
     novara_current = audit_current_novara_workbooks(store)
     print(json.dumps(novara_current, sort_keys=True))
+    novara_comparison = audit_novara_cross_format(store)
+    print(json.dumps(novara_comparison, sort_keys=True))
     forli_current = audit_forli_current(store)
     print(json.dumps(forli_current, sort_keys=True))
     december_incomplete = any(
@@ -1612,6 +1775,7 @@ def main() -> int:
                nuoro["physical_profiles_completed"] != nuoro["originals_expected"] or
                brescia["originals_verified"] != brescia["originals_expected"] or
                novara_current["originals_verified"] != novara_current["originals_expected"] or
+               novara_comparison["comparisons_completed"] != 2 or
                forli_current["physical_profiles_completed"] != forli_current["originals_expected"])
 
 
