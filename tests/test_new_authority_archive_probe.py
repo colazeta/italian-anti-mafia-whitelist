@@ -1497,3 +1497,26 @@ def test_novara_date_discrepancies_keep_format_calendar_and_unknown_separate():
     serialized = json.dumps(result)
     assert all(value not in serialized for value in ("PRIVATE", "00000000001", "2026-03-05", "31.1.2027"))
     assert not result["comparison_is_logical_census_approval"]
+
+
+def test_dec04_vicenza_pair_preserves_prior_pins_and_approval_boundary(monkeypatch):
+    from white_list_archive.acquisition import new_authority_archive_probe as qa
+    assert {p[0] for p in qa.DEC04_VICENZA_PINS} == {"listed", "applicant"}
+    assert {p[1] for p in qa.DEC04_VICENZA_PINS}.isdisjoint(
+        p[1] for p in qa.DECEMBER_WORKBOOK_PINS["vicenza"])
+    calls = []
+
+    def fake_audit(store, pins):
+        calls.append(pins)
+        return {"originals_expected": 2, "originals_verified": 0,
+                "source_edition_approved": False, "privacy_approved": False,
+                "public_release_eligible": False}
+
+    monkeypatch.setattr(qa, "audit", fake_audit)
+    report = qa.audit_current_vicenza(object())
+    assert calls == [{"vicenza": qa.DEC04_VICENZA_PINS}]
+    assert report["robot_revision"] == qa.DEC04_VICENZA_ROBOT_REVISION
+    assert report["originals_verified"] == 0
+    assert not report["official_edition_date_approved"]
+    assert not report["source_edition_approved"] and not report["privacy_approved"]
+    assert report["postgresql_writes"] == report["public_promotions"] == 0

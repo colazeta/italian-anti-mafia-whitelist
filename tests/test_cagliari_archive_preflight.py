@@ -87,3 +87,28 @@ def test_candidate_group_notes_and_cross_population_evidence_are_aggregate():
     assert result["applicant_repeated_ordinal_rows"] == 0
     assert not result["logical_record_census_approved"]
     assert "PRIVATE" not in json.dumps(result)
+
+
+def test_current_pair_is_separate_and_rehashed(monkeypatch):
+    from white_list_archive.acquisition import cagliari_archive_preflight as qa
+    assert len(qa.CURRENT_PINS) == 2
+    assert {p[1] for p in qa.CURRENT_PINS} == {"listed", "applicant"}
+    assert {p[2] for p in qa.CURRENT_PINS}.isdisjoint(p[2] for p in qa.PINS)
+    raw = b"synthetic-current"
+    digest = sha256(raw).hexdigest()
+    monkeypatch.setattr(qa, "CURRENT_PINS", (
+        ("2026-11-30", "listed", digest, len(raw)),
+        ("2026-11-30", "applicant", "0" * 64, len(raw)),
+    ))
+
+    class Store:
+        def read_digest_verified(self, _):
+            return raw
+
+    report = qa.audit_current(Store(), scanner=lambda *_: profile_pages([Page()], "2026-11-30"))
+    assert report["scope"] == "cagliari_november_30_archived_pair_source_only"
+    assert report["originals_sha_verified"] == report["physical_profiles_completed"] == 1
+    assert not report["official_edition_date_approved"]
+    assert not report["source_edition_approved"] and not report["privacy_approved"]
+    assert report["postgresql_writes"] == report["public_promotions"] == 0
+    assert "PRIVATE" not in json.dumps(report)
