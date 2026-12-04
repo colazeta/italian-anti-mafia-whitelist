@@ -270,3 +270,14 @@ and full-year Italian numeric day-month-year with a consistent separator.
 No dates are emitted, repaired or inferred, and identical invalid text does
 not become a valid date. The exact occurrence and raw-text summaries,
 residual rows and all remaining publication gates are unchanged.
+
+## 4 December — Genova current backlog, exact pair
+
+The official Genova page identifies a listed attachment and a separate applicant
+attachment dated 3 December. Robot-state `45f954a104059e12906f28b78a747597db38d6d3`
+recorded matching current/archived SHA and sizes for both candidates; this is not
+a fresh protected byte read. The existing worker now checks only these exact bytes
+and source geometry in the independent lane. It counts date and population wording
+as clues, separately from approval, does not transfer the older parser or layout
+exceptions, and does not infer a record count from physical rows. No raw fields or
+storage errors are emitted. No new workflow, access, source binding or release.

@@ -13,7 +13,7 @@ import re
 
 import pdfplumber
 
-from white_list_archive.acquisition.verona_archive_preflight import row_shape_clues
+from white_list_archive.acquisition.verona_archive_preflight import audit_pair, row_shape_clues
 from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
 
 ROBOT_REVISION = "44ccc0dd504c65a449bca3a3b7168b870e6a4b23"
@@ -31,12 +31,25 @@ PINS = {
         ("applicant", "cf6c63dafa855ae964546c70540aef2f34ab47c3b062eea46e25f379dd0f8709", 29559),
     ),
 }
+# Exact candidates from the independent existing Genova backlog lane.
+# Robot receipt and filename date do not authenticate the document edition.
+GENOVA_REVISION = "45f954a104059e12906f28b78a747597db38d6d3"
+GENOVA_PINS = (
+    ("listed", "f0ec14e666044c35b5edcc6981bac215a0b333d4ee1a1a6e3b85594847a1c64d", 1031388),
+    ("applicant", "08017a8da23704f548fe52e68a9613c77ff69dcf6882a158f9333ece09fc3b11", 341102),
+)
+GENOVA_SCOPE = "genova_2026_12_03_exact_pair_source_only"
 MAX_BYTES = 3_000_000
 MAX_PAGES = 300
 MAX_ROWS = 20_000
 MAX_CELLS = 200_000
 MAX_TEXT = 250_000
 _DATE_CLUES = {
+    "genova": re.compile(
+        r"(?<!\d)0?3\s*[/.-]\s*12\s*[/.-]\s*(?:2026|26)(?!\d)|"
+        r"\b0?3\s+dicembre\s+2026\b",
+        re.I,
+    ),
     "perugia": re.compile(r"(?<!\d)26\s*[/.-]\s*11\s*[/.-]\s*2026(?!\d)|\b26\s+novembre\s+2026\b", re.I),
     "reggio-calabria": re.compile(r"(?<!\d)24\s*[/.-]\s*11\s*[/.-]\s*2026(?!\d)|\b24\s+novembre\s+2026\b", re.I),
 }
@@ -49,7 +62,7 @@ _LABEL = re.compile(r"\b(?:aggiornat[oaie]|aggiornamento|situazione)\s+(?:al|del
 
 def profile_pages(pages, authority, population):
     """Count all physical rows, including unresolved shapes; never stitch rows."""
-    if authority not in PINS or population not in _POPULATION:
+    if (authority not in PINS and authority != "genova") or population not in _POPULATION:
         raise ValueError("Unreviewed candidate scope")
     counts, widths, shapes, positional = Counter(), Counter(), Counter(), Counter()
     date_cue = _DATE_CLUES.get(authority)
@@ -513,6 +526,17 @@ def audit_alessandria_residual_continuity(store):
             "public_promotions": 0, "results": results}
 
 
+def audit_genova(store):
+    """Check only the two exact current originals; never run the old parser."""
+    return audit_pair(
+        store,
+        pins=GENOVA_PINS,
+        scanner=lambda raw, population: scan_pdf(raw, "genova", population),
+        scope=GENOVA_SCOPE,
+        robot_revision=GENOVA_REVISION,
+    )
+
+
 def main():
     try:
         cfg = StoreConfig.from_env()
@@ -552,7 +576,15 @@ def main():
     except Exception as exc:
         print(json.dumps({"scope": "alessandria_exact_october_november_residual_continuity",
                           "review_only": True, "error_type": type(exc).__name__}))
-    return int(not (old_ok and current_ok and continuity_ok))
+    genova_ok = False
+    try:
+        genova = audit_genova(store)
+        print(json.dumps(genova, sort_keys=True))
+        genova_ok = genova["physical_profiles_completed"] == genova["originals_expected"]
+    except Exception as exc:
+        print(json.dumps({"scope": GENOVA_SCOPE, "review_only": True,
+                          "error_type": type(exc).__name__}))
+    return int(not (old_ok and current_ok and continuity_ok and genova_ok))
 
 
 if __name__ == "__main__":
