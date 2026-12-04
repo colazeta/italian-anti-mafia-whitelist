@@ -228,3 +228,47 @@ def test_alessandria_continuity_failure_redacts_and_never_approves():
     assert result["originals_verified"] == result["comparisons_completed"] == 0
     assert result["source_edition_approved"] is result["privacy_approved"] is False
     assert "PRIVATE" not in json.dumps(result)
+
+
+def test_genova_date_clue_does_not_inherit_the_historical_parser():
+    rows = [["PRIVATE COMPANY", "12345678901"]]
+    report = qa.profile_pages(
+        [FakePage(rows, "Prefettura di Genova\nElenco imprese iscritte aggiornato al 03-12-26"),
+         FakePage(rows, "03/12/2026"), FakePage(rows, "Elenco imprese iscritte al 13/12/2026")],
+        "genova", "listed",
+    )
+    counts = report["counts"]
+    assert counts["authority_header_clue_pages"] == 1
+    assert counts["candidate_date_margin_clue_pages"] == 2
+    assert counts["labelled_candidate_date_clue_pages"] == 1
+    assert counts["physical_rows"] == 3
+    assert report["logical_record_census_approved"] is report["official_edition_date_approved"] is False
+    assert "PRIVATE COMPANY" not in json.dumps(report)
+
+
+def test_genova_checks_pinned_pair_bytes_and_redacts_independent_failure(monkeypatch):
+    objects = {population: ("%PDF-" + population).encode() for population in ("listed", "applicant")}
+    pins = tuple((population, sha256(raw).hexdigest(), len(raw)) for population, raw in objects.items())
+    monkeypatch.setattr(qa, "GENOVA_PINS", pins)
+    calls = []
+
+    class Store:
+        def read_digest_verified(self, digest):
+            if digest == pins[0][1]:
+                raise RuntimeError("PRIVATE STORAGE DETAIL")
+            assert digest == pins[1][1]
+            return objects["applicant"]
+
+    def scan(raw, authority, population):
+        calls.append((authority, population))
+        assert raw == objects["applicant"]
+        return {"counts": {"physical_rows": 1}}
+
+    monkeypatch.setattr(qa, "scan_pdf", scan)
+    report = qa.audit_genova(Store())
+    assert calls == [("genova", "applicant")]
+    assert report["originals_expected"] == 2
+    assert report["originals_sha_verified"] == report["physical_profiles_completed"] == 1
+    assert report["privacy_approved"] is report["public_release_eligible"] is False
+    assert report["postgresql_writes"] == report["public_promotions"] == 0
+    assert "PRIVATE STORAGE DETAIL" not in json.dumps(report)
