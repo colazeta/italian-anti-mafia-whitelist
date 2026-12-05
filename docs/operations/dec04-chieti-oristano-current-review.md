@@ -22,3 +22,9 @@ labels and arbitrary links are not emitted. The output is a discovery route
 only, no new network request, host permission, original binding, parser,
 population count or approval. A returned route must be validated and acquired
 by the existing robot and independently checked before use.
+
+## 5 December protected route receipt and bounded acquisition follow-up
+
+Protected [job 145553738610](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/47481628892/job/145553738610) on main `4af610c48c0d928f38e4f0fa8caf2c2a2aec4861` verified both original HTML pins and found exactly one population-labelled ODS route on each. Both were outside the existing document pattern. This patch admits **only those two exact HTTPS URLs** to the existing document discovery/response validation path. It does not admit other ODS routes, change hosts, request budgets, scheduling, approved source mappings or parser contracts. A future different ODS URL requires independent qualification. Both dates in the filenames (24 and 30 November) remain clues, not authenticated edition dates.
+
+Existing robot capture/archive/readback rules apply, including unbound discovery status, unknown reference date and fail-closed HTML response checks. The synthetic tests exercise capture of both routes and rejection of an HTML document response; fixture bytes are not evidence of valid ODS. Actual acquisition, content type/format, full rehash, bounded ZIP/XML workbook review, logical census, edition attribution, status/sector/privacy checks and parser/intent gates remain necessary. No change to public release or SourceSeries approval.

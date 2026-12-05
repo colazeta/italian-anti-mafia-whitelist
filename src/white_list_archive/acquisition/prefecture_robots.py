@@ -25,7 +25,15 @@ from white_list_archive.acquisition.archive_first import archive_payload
 ROOT = Path(__file__).resolve().parents[3]
 CATALOG = Path('data/source_registry/prefecture_robots.json')
 USER_AGENT = 'WhiteListResearchRobot/1.0 (+https://github.com/colazeta/italian-anti-mafia-whitelist)'
-DOCUMENT = re.compile(r'\.(pdf|xlsx?|docx?|csv|zip)(?:$|\?)|/allegato\.aspx?(?:$|\?)', re.I)
+# Finite ODS routes independently observed in the two pinned Oristano pages.
+# Acquisition only: no generic ODS parser, binding or date inference.
+DOCUMENT = re.compile(
+    r'\.(pdf|xlsx?|docx?|csv|zip)(?:$|\?)|/allegato\.aspx?(?:$|\?)'
+    r'|^https://prefettura\.interno\.gov\.it/sites/default/files/69/'
+    r'(?:2026-11/iscritti_white_list_al-24\.11\.2026_0'
+    r'|2026-12/richiedenti_iscrizione_alle_white-list_al-30\.11\.2026)\.ods$',
+    re.I,
+)
 RELEVANT = re.compile(r'white[ _-]*list|elenc|iscritt|richied|istanze|imprese|sezion|aggiornat', re.I)
 EXCLUDE = re.compile(r'modulistica|modello|fac.?simile|informativa|privacy|autocertific|istruzioni', re.I)
 
