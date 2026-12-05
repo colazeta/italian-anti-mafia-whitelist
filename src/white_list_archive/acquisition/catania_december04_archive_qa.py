@@ -8,6 +8,9 @@ No new writer, network acquisition, SourceEdition or public promotion.
 from __future__ import annotations
 
 import json
+from html.parser import HTMLParser
+
+from white_list_archive.acquisition.dec03_landing_review import MAX_HTML, _read, review_html
 
 from white_list_archive.acquisition.catania_november13_archive_qa import (
     _unknown,
@@ -25,6 +28,93 @@ PINS = (
 )
 ROBOT_STATE_REVISION = "f060de76b79d97c80f936dc14d4270c891e162b9"
 SCOPE = "catania_2026_12_04_filename_candidate_source_only"
+
+
+# The official notice explicitly describes the White List as updated on 4
+# December. Verify that statement in the exact archived landing, not its
+# generic page-update metadata or the attachment filename.
+LANDING = (
+    "https://prefettura.interno.gov.it/it/prefetture/catania/comunicazioni/white-list-provinciale",
+    "625e56e49d29d88adb41dbd884f43bec81bc10f9143f0016a9b0024b0eb7b431",
+    86485,
+)
+ATTACHMENTS = tuple(
+    (population,
+     "https://prefettura.interno.gov.it/sites/default/files/18/2026-12/"
+     + filename, digest, size, "2026-12-04")
+    for (_, population, digest), filename, size in zip(
+        PINS,
+        ("white-list-iscritti-aggiornato-4-dicembre-2026.xlsx",
+         "white-list-richiedenti-aggiornato-4-dicembre-2026.xlsx"),
+        (206599, 48407), strict=True,
+    )
+)
+
+
+class _NoticeParagraphs(HTMLParser):
+    """Count only explicit visible paragraph statements; never emit text."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.hidden = 0
+        self.in_paragraph = False
+        self.parts = []
+        self.matches = 0
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"script", "style", "template", "noscript"}:
+            self.hidden += 1
+        if tag == "p" and not self.hidden:
+            self.in_paragraph = True
+            self.parts = []
+
+    def handle_data(self, data):
+        if self.in_paragraph and not self.hidden:
+            self.parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag in {"script", "style", "template", "noscript"}:
+            self.hidden = max(0, self.hidden - 1)
+        if tag == "p" and self.in_paragraph and not self.hidden:
+            statement = " ".join("".join(self.parts).casefold().split()).rstrip(".")
+            self.matches += statement == "white list aggiornata al 4 dicembre 2026"
+            self.parts = []
+            self.in_paragraph = False
+
+
+def audit_notice(store, primary_report, *, landing=LANDING, attachments=ATTACHMENTS):
+    """A date-evidence receipt, never approval or a publication intent."""
+    report = {
+        "landing_readback_verified": False,
+        "explicit_notice_paragraph_matches": 0,
+        "exact_nonconflicting_pair": False,
+        "date_evidence_bound_to_verified_pair": False,
+        "official_edition_date_approved": False,
+    }
+    try:
+        base, digest, size = landing
+        raw = _read(store, digest, size, MAX_HTML)
+        report["landing_readback_verified"] = True
+        parser = _NoticeParagraphs()
+        parser.feed(raw.decode("utf-8", errors="strict"))
+        parser.close()
+        rows = review_html(raw, base, attachments)
+        report["explicit_notice_paragraph_matches"] = parser.matches
+        report["exact_nonconflicting_pair"] = (
+            len(rows) == 2
+            and {row["population"] for row in rows} == {"listed", "applicant"}
+            and all(row["matched_exact_attachment_anchors"] == 1
+                    and row["conflicting_population_labels"] == 0 for row in rows)
+        )
+        report["date_evidence_bound_to_verified_pair"] = (
+            parser.matches == 1
+            and report["exact_nonconflicting_pair"]
+            and primary_report.get("primary_originals_verified") == 2
+        )
+    except Exception:
+        # Never disclose raw HTML, provider paths or exception contents.
+        pass
+    return report
 
 
 def audit_archived_pair(store, *, parser=None):
@@ -47,6 +137,7 @@ def audit_archived_pair(store, *, parser=None):
         raise ValueError("Catania archived-pair review boundary mismatch")
     result["scope"] = SCOPE
     result["robot_discovery_revision"] = ROBOT_STATE_REVISION
+    result["notice_date_evidence"] = audit_notice(store, result)
     return result
 
 
