@@ -129,3 +129,39 @@ def test_genova_white_list_labels_do_not_match_wrong_or_undated_anchors():
     rows = review_html(stale, base, pins)
     assert [r["explicit_candidate_date_label_matches"] for r in rows] == [0, 0]
     assert rows[1]["conflicting_population_labels"] == 1
+
+
+def test_alessandria_separate_editions_readback_and_no_inherited_approval():
+    from white_list_archive.acquisition import dec03_landing_review as qa
+    seen = []
+
+    class Unavailable:
+        def read_digest_verified(self, key):
+            seen.append(key)
+            raise ValueError("PRIVATE")
+
+    reports = qa.audit_alessandria_landings(Unavailable())
+    assert len(reports) == 2
+    assert [r["candidate_date_not_approved"] for r in reports] == ["2026-11-30", "2026-12-04"]
+    assert len(seen) == len(set(seen)) == 6
+    assert len({r["robot_revision"] for r in reports}) == 2
+    for report in reports:
+        assert report["authorities_reviewed"] == 1
+        assert report["positive_population_labels"] == report["explicit_candidate_date_labels"] == 0
+        assert report["landing_readbacks_verified"] == report["attachment_readbacks_verified"] == 0
+        assert not report["official_edition_date_approved"]
+        assert not report["privacy_approved"] and not report["public_release_eligible"]
+        assert report["postgresql_writes"] == report["public_promotions"] == 0
+        assert "PRIVATE" not in json.dumps(report)
+
+
+def test_alessandria_landing_pins_distinguish_dates_and_population_urls():
+    from white_list_archive.acquisition import dec03_landing_review as qa
+    for _, candidate_date, pins in qa.ALESSANDRIA_LANDING_PINS:
+        (base, _, _), pair = pins["alessandria"]
+        old_date = "30/11/2026" if candidate_date == "2026-12-04" else "04/12/2026"
+        html = (f'<a href="{pair[0][1]}">Elenco imprese iscritte aggiornato al {old_date}</a>'
+                f'<a href="{pair[1][1]}">Elenco imprese richiedenti aggiornato al {old_date}</a>').encode()
+        rows = qa.review_html(html, base, pair)
+        assert [r["population_label_matches"] for r in rows] == [1, 1]
+        assert [r["explicit_candidate_date_label_matches"] for r in rows] == [0, 0]
