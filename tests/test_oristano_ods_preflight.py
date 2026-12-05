@@ -113,3 +113,43 @@ def test_late_rows_do_not_supply_leading_clues():
     ])
     clues = profile_ods(raw, population="applicant")["sheet_profiles"][0]["leading_clues"]
     assert not any(clues.values())
+
+
+def _two_sheets(second_rows):
+    header = SAMPLE.partition("<table:table-header-rows>")[0]
+    with ZipFile(BytesIO(_labeled_sample(second_rows))) as bundle:
+        second = bundle.read("content.xml").decode().split("<office:spreadsheet>", 1)[1]
+    return ods(header + "</table:table>" + second)
+
+
+def test_second_listed_sheet_reports_continuation_clues_without_cell_values():
+    seven = ["private company", "private ID", "x", "y", "z", "w"]
+    raw = _two_sheets([["59381", *seven], ["59382", *seven], ["legend"],
+                       ["59383", *seven]])
+    report = profile_ods(raw, population="listed")
+    first, second = report["sheet_profiles"]
+    assert "bounded_layout_diagnostic" not in first
+    assert second["bounded_layout_diagnostic"] == {
+        "nonempty_slots_examined": 4,
+        "covers_all_nonempty_slots": True,
+        "seven_populated_slots_rows": 3,
+        "literal_first_column_integer_rows": 3,
+        "consecutive_integer_steps": 1,
+        "nonempty_slots_before_exact_header": None,
+    }
+    assert "private" not in repr(report)
+    assert "59381" not in repr(report)
+    assert "bounded_layout_diagnostic" not in profile_ods(
+        raw, population="applicant")["sheet_profiles"][1]
+
+
+def test_bounded_layout_finds_later_exact_header_without_relabeling_title_clues():
+    raw = _two_sheets([["unrecognized"]] * 13 + [
+        ["Denominazione", "Codice fiscale"], *([["other"]] * 84)
+    ])
+    report = profile_ods(raw, population="listed")["sheet_profiles"][1]
+    assert not report["leading_clues"]["identity_header_row_found"]
+    diag = report["bounded_layout_diagnostic"]
+    assert diag["nonempty_slots_before_exact_header"] == 13
+    assert diag["nonempty_slots_examined"] == 96
+    assert not diag["covers_all_nonempty_slots"]
