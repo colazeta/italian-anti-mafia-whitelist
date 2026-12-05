@@ -195,7 +195,7 @@ def test_new_verona_exact_pair_has_distinct_receipt():
     assert not result["source_edition_approved"] and not result["public_release_eligible"]
 
 
-def test_store_unavailable_emits_two_complete_redacted_receipts(monkeypatch, capsys):
+def test_store_unavailable_emits_three_complete_redacted_receipts(monkeypatch, capsys):
     def unavailable():
         raise RuntimeError("PRIVATE PROVIDER DETAIL")
     monkeypatch.setattr(qa.StoreConfig, "from_env", unavailable)
@@ -203,9 +203,10 @@ def test_store_unavailable_emits_two_complete_redacted_receipts(monkeypatch, cap
     lines = capsys.readouterr().out
     assert "PRIVATE" not in lines and "NameError" not in lines
     reports = [json.loads(line) for line in lines.splitlines()]
-    assert len(reports) == 2
+    assert len(reports) == 3
     for report, pins, revision in zip(
-            reports, (qa.PINS, qa.NOV27_PINS), (qa.ROBOT_REVISION, qa.NOV27_REVISION)):
+            reports, (qa.PINS, qa.NOV27_PINS, qa.DEC04_PINS),
+            (qa.ROBOT_REVISION, qa.NOV27_REVISION, qa.DEC04_REVISION)):
         assert report["robot_revision"] == revision
         assert report["originals_expected"] == 2
         assert report["originals_sha_verified"] == report["physical_profiles_completed"] == 0
@@ -232,9 +233,29 @@ def test_pair_failure_does_not_stop_independent_newer_pair(monkeypatch, capsys):
     assert qa.main() == 0
     lines = capsys.readouterr().out
     assert "PRIVATE" not in lines
-    old, new = map(json.loads, lines.splitlines())
-    assert calls == [qa.PINS, qa.NOV27_PINS]
+    old, new, december = map(json.loads, lines.splitlines())
+    assert calls == [qa.PINS, qa.NOV27_PINS, qa.DEC04_PINS]
     assert old["originals_expected"] == 2
     assert old["review_code"] == "source_only_review_failed"
     assert not old["public_release_eligible"]
     assert new["robot_revision"] == qa.NOV27_REVISION
+    assert december["robot_revision"] == qa.DEC04_REVISION
+
+
+@pytest.mark.parametrize("role,title", [
+    ("listed", "Elenco imprese iscritte"),
+    ("applicant", "Elenco imprese richiedenti"),
+])
+def test_dec04_date_cue_cannot_transfer_from_prior_editions(role, title):
+    assert {p[1] for p in qa.DEC04_PINS}.isdisjoint(
+        p[1] for p in (*qa.PINS, *qa.NOV27_PINS)
+    )
+    prior = FakePage(title, f"{title} 27 novembre 2026", [])
+    exact = FakePage(title, f"{title} 04.12.2026", [])
+    body = FakePage(f"{title}\n4/12/2026", title, [])
+    assert not qa.page_profile(prior, role, filename_date_pattern=qa._DATE_DEC04)[
+        "filename_date_in_title_line_cue"]
+    assert qa.page_profile(exact, role, filename_date_pattern=qa._DATE_DEC04)[
+        "filename_date_in_title_line_cue"]
+    assert not qa.page_profile(body, role, filename_date_pattern=qa._DATE_DEC04)[
+        "filename_date_in_title_line_cue"]
