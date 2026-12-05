@@ -1,0 +1,199 @@
+"""Aggregate-only preflight of the exact archived 27 November Messina pair."""
+from collections import Counter
+from io import BytesIO
+import json
+import re
+
+import pdfplumber
+
+from white_list_archive.acquisition.dec03_landing_review import (
+    _Anchors, _date_label, _population_label, _read,
+)
+from white_list_archive.parsers.messina_tables import (
+    _APPLICANT_HEADER, _DATE, _LISTED_HEADER, _iso_if_valid, _listed_status,
+    _sections, _strict_identifiers,
+)
+from white_list_archive.parsers.multi_prefecture_tables import _clean
+from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
+
+SCOPE = "messina_2026_11_27_pinned_pair_source_only"
+ROBOT_REVISION = "f060de76b79d97c80f936dc14d4270c891e162b9"
+LANDING = "https://prefettura.interno.gov.it/it/prefetture/messina/evidenza/white-list"
+LANDING_PIN = ("b9fca53e1f674c36912d17199cbcdca98bc95cea92301a818027aeb4359bfac6", 121977)
+BASE = "https://prefettura.interno.gov.it/sites/default/files/0/2026-11/"
+PINS = {
+    "listed": (BASE + "elenco-whitelist-iscritte-tutte-le-sezioni-online-27.11.2026.pdf",
+               "3d86ac9de3c4d7831bc52dca6a8b3c29094051fd9453b35d9ac7ff1d44416c2c", 1040309),
+    "applicant": (BASE + "richieste-iscrizione-white-list-27.11.2026.pdf",
+                  "176a7ec99ddc502ae81f192a652ceb3b46e855e04c317411090f4f49041695c1", 876324),
+}
+DATE = "2026-11-27"
+LISTED_LABEL_DATE = re.compile(r"\biscritt[ei]\s+white\s+list\s*[-–:]\s*tutte\s+le\s+sezioni\s+al\s+27\s*[/.-]\s*11\s*[/.-]\s*2026(?!\d)", re.I)
+UPDATE = re.compile(r"\bULTIMO\s+AGGIORNAMENTO\s*(?:AL\s+|:\s*)?(\d{2}/\d{2}/\d{4})\b", re.I)
+
+
+def landing_profile(raw):
+    parser = _Anchors(LANDING, [url for url, _, _ in PINS.values()])
+    parser.feed(raw.decode("utf-8", errors="strict"))
+    parser.close()
+    if parser.current is not None:
+        raise ValueError("Unclosed source anchor")
+    out = {}
+    for role, (url, _, _) in PINS.items():
+        labels = parser.labels[url]
+        matches = [label for label in labels if _population_label(label) == role]
+        conflicts = sum(_population_label(label) not in {None, role} for label in labels)
+        out[role] = {"exact_anchors": len(labels), "role_labels": len(matches),
+                     "conflicting_labels": conflicts,
+                     "exact_date_labels": sum(bool(_date_label(label, DATE) or (
+                         role == "listed" and LISTED_LABEL_DATE.search(label))) for label in matches)}
+    return out
+
+
+def applicant_date_profile(page, table, row_indices):
+    date_positions = []
+    malformed = 0
+    words = page.extract_words()
+    if len(words) > 16000:
+        raise ValueError("Page word bound")
+    for word in words:
+        text = _clean(word.get("text"))
+        if float(word["x0"]) >= max(540.0, float(table.bbox[2]) - 1) and _DATE.fullmatch(text):
+            if not _iso_if_valid(text):
+                malformed += 1
+            date_positions.append((float(word["top"]) + float(word["bottom"])) / 2)
+    geometries = table.rows
+    if len(geometries) <= max(row_indices, default=-1):
+        raise ValueError("Unaligned table geometry")
+    occupancy = Counter()
+    unmatched = 0
+    for pos in date_positions:
+        hits = [index for index in row_indices if geometries[index].bbox[1] <= pos < geometries[index].bbox[3]]
+        if len(hits) == 1:
+            occupancy[hits[0]] += 1
+        else:
+            unmatched += 1
+    return {"date_tokens": len(date_positions), "invalid_date_tokens": malformed,
+            "rows_with_exactly_one_date_token": sum(n == 1 for n in occupancy.values()),
+            "date_tokens_outside_expected_row_bands": unmatched}
+
+
+def profile_pages(pages, role):
+    if role not in PINS or not (1 <= len(pages) <= 35):
+        raise ValueError("Population or page bound")
+    totals = Counter(dict.fromkeys(("pages_with_one_exact_header_table", "other_nonempty_tables",
+        "shaped_rows", "unclassified_rows", "blank_identifier_rows", "malformed_identifier_rows",
+        "multiple_identifier_rows", "invalid_section_rows", "invalid_listed_date_rows",
+        "unrecognized_listed_marker_rows", "date_tokens", "invalid_date_tokens",
+        "rows_with_exactly_one_date_token", "date_tokens_outside_expected_row_bands"), 0))
+    id_counts, known_statuses, update_dates = Counter(), Counter(), Counter()
+    page_rows = []
+    width = 8 if role == "listed" else 5
+    header = _LISTED_HEADER if role == "listed" else _APPLICANT_HEADER
+    row_bound = 0
+    for page in pages:
+        if not (0 < page.width <= 2500 and 0 < page.height <= 2500):
+            raise ValueError("Page geometry bound")
+        count = 0
+        try:
+            if role == "listed":
+                margin = page.crop((0, 0, page.width, page.height * .25)).extract_text() or ""
+                if len(margin) > 18000:
+                    raise ValueError("Margin text bound")
+                update_dates.update(set(filter(None, (_iso_if_valid(s) for s in UPDATE.findall(margin)))))
+            candidates = 0
+            tables = page.find_tables()
+            if len(tables) > 25:
+                raise ValueError("Page table bound")
+            for table in tables:
+                rows = [[_clean(cell) for cell in row] for row in table.extract()]
+                row_bound += len(rows)
+                if row_bound > 7000 or any(len(row) > 35 for row in rows):
+                    raise ValueError("Document row or column bound")
+                if not any(any(row) for row in rows):
+                    continue
+                headers = [i for i, row in enumerate(rows) if row == header]
+                if not headers:
+                    totals["other_nonempty_tables"] += 1
+                    continue
+                candidates += 1
+                indices = []
+                for i, row in enumerate(rows):
+                    if not any(row) or i in headers:
+                        continue
+                    if role == "listed" and (row[0].startswith(("PREFETTURA", "Sezione ")) or row[0] == "**DATI NON ORDINATI**"):
+                        continue
+                    if i < headers[0] or len(row) != width or not row[0] or (role == "applicant" and not row[1]):
+                        totals["unclassified_rows"] += 1
+                        continue
+                    count += 1
+                    indices.append(i)
+                    identifiers = _strict_identifiers(row[3])
+                    id_counts.update(identifiers)
+                    totals["blank_identifier_rows"] += not row[3]
+                    totals["malformed_identifier_rows"] += bool(row[3] and not identifiers)
+                    totals["multiple_identifier_rows"] += len(identifiers) > 1
+                    try:
+                        _sections(row[-1])
+                    except RuntimeError:
+                        totals["invalid_section_rows"] += 1
+                    if role == "listed":
+                        totals["invalid_listed_date_rows"] += not (_iso_if_valid(row[4]) and _iso_if_valid(row[5]))
+                        try:
+                            known_statuses[_listed_status(row[6])] += 1
+                        except RuntimeError:
+                            totals["unrecognized_listed_marker_rows"] += 1
+                if role == "applicant":
+                    totals.update(applicant_date_profile(page, table, indices))
+            totals["pages_with_one_exact_header_table"] += candidates == 1
+        finally:
+            page.close()
+        page_rows.append(count)
+    totals["shaped_rows"] = sum(page_rows)
+    return {"pages": len(pages), "page_shaped_rows": page_rows, **totals,
+            "repeated_identifier_values": sum(n > 1 for n in id_counts.values()),
+            "listed_status_signal_counts": dict(sorted(known_statuses.items())),
+            "listed_margin_update_date_pages": dict(sorted(update_dates.items()))}
+
+
+def pdf_profile(raw, role):
+    if not raw.startswith(b"%PDF-"):
+        raise ValueError("Wrong document type")
+    with pdfplumber.open(BytesIO(raw)) as pdf:
+        return profile_pages(pdf.pages, role)
+
+
+def audit(store, *, scanner=pdf_profile):
+    report = {"scope": SCOPE, "robot_revision": ROBOT_REVISION, "landing_sha_verified": False,
+              "official_edition_date_approved": False, "publication_eligible": False,
+              "rows_released": 0, "source_writes": 0, "pdfs": {}}
+    try:
+        raw = _read(store, *LANDING_PIN, 300000)
+        report["landing_sha_verified"] = True
+        report["official_attachment_labels"] = landing_profile(raw)
+    except Exception:
+        report["landing_profile_unverified"] = True
+    for role, (_, digest, size) in PINS.items():
+        item = report["pdfs"][role] = {"pdf_sha_verified": False}
+        try:
+            raw = _read(store, digest, size, 1200000)
+            item["pdf_sha_verified"] = True
+            item["profile"] = scanner(raw, role)
+        except Exception:
+            item["profile_unverified"] = True
+    return report
+
+
+def main():
+    try:
+        cfg = StoreConfig.from_env()
+        report = audit(EvidenceStore(client_for(cfg), cfg))
+    except Exception:
+        report = {"scope": SCOPE, "protected_readback_unavailable": True, "publication_eligible": False}
+    print(json.dumps(report, sort_keys=True))
+    return 0 if "official_attachment_labels" in report and all(
+        "profile" in report["pdfs"][role] for role in PINS) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
