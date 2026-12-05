@@ -28,10 +28,25 @@ LANDINGS = (
 MAX_ROWS = 4000
 DATE_CLUE = "2026-12-01"
 FILE_LABEL = re.compile(r"\.pdf\s*$", re.I)
+LITERAL_DATE = r"(?:0?1\s*[/.-]\s*12\s*[/.-]\s*2026|0?1\s+dicembre\s+2026)"
 EDITION_LINE = re.compile(
     r"\b(?:aggiornat[oaie]\s+al|aggiornamento\s*(?:al|del|:)|"
     r"(?:elenco|white\s*list)\s+(?:al|del)|edizione\s*(?:del|:))\s*"
-    r"(?:0?1\s*[/.-]\s*12\s*[/.-]\s*2026|0?1\s+dicembre\s+2026)(?!\d)", re.I
+    + LITERAL_DATE + r"(?!\d)", re.I
+)
+BARE_DATE = re.compile(r"^\s*" + LITERAL_DATE + r"\s*$", re.I)
+PLACE_DATE = re.compile(
+    r"^\s*Belluno(?:\s*[,.:]\s*|\s+)(?:l[iì]\s+|il\s+)?"
+    + LITERAL_DATE + r"\s*$", re.I
+)
+ROW_FAILURES = (
+    (("Belluno source row must have eight columns",), "width"),
+    (("Belluno source row lacks a company name",), "missing_name"),
+    (("Missing Belluno White List section code", "Unsupported Belluno section-cell"), "section"),
+    (("Missing required Belluno date token",), "missing_required_date"),
+    (("Expected exactly one Belluno date token", "Invalid Belluno date token"), "ambiguous_or_invalid_date"),
+    (("Belluno applicant row unexpectedly", "Belluno applicant row has unsupported"), "applicant_date_layout"),
+    (("Unsupported Belluno listed-row note", "Belluno applicant row lacks"), "unrecognized_outcome"),
 )
 # Probe row rules without asserting an edition or creating a SourceSeries.
 ROW_CONTEXT = dict.fromkeys(("source_key", "authority_key", "authority_name", "register_key",
@@ -59,6 +74,10 @@ def profile_pages(pages):
         "unresolved_rows", "listed_rule_matches", "applicant_rule_matches",
         "nonblank_rows_without_exact_header"), 0))
     statuses = Counter()
+    unresolved_kinds = Counter()
+    outside_widths = Counter()
+    no_table_dates = Counter(dict.fromkeys(("bare_date_pages", "belluno_place_date_pages",
+                                           "explicit_edition_date_pages"), 0))
     table_rows_seen = 0
     for page in pages:
         if not 0 < page.width <= 5000 or not 0 < page.height <= 5000:
@@ -76,6 +95,17 @@ def profile_pages(pages):
         if len(tables) > 40:
             raise ValueError("Page table bound")
         totals["pages_with_multiple_tables"] += len(tables) > 1
+        # The previous edition had a non-table cover and ending page. Look for
+        # document-level evidence on table-free pages only; a bare date alone
+        # remains weaker than a labelled edition even when it matches the pin.
+        if not tables:
+            text = page.extract_text() or ""
+            if len(text) > 32000:
+                raise ValueError("Text-only page bound")
+            lines = text.splitlines()
+            no_table_dates["bare_date_pages"] += any(BARE_DATE.fullmatch(line) for line in lines)
+            no_table_dates["belluno_place_date_pages"] += any(PLACE_DATE.fullmatch(line) for line in lines)
+            no_table_dates["explicit_edition_date_pages"] += any(EDITION_LINE.search(line) for line in lines)
         exact = other = False
         for table in tables:
             table_rows_seen += len(table)
@@ -93,20 +123,29 @@ def profile_pages(pages):
                     continue
                 if not under_header:
                     totals["nonblank_rows_without_exact_header"] += 1
+                    outside_widths[str(sum(bool(value) for value in row))] += 1
                     other = True
                     continue
                 totals["rows_under_exact_header"] += 1
                 try:
                     record, applicant = _parse_row(row, ROW_CONTEXT, totals["rows_under_exact_header"])
-                except ValueError:
+                except ValueError as exc:
                     totals["unresolved_rows"] += 1
+                    # Never serialize messages carrying cells; only known
+                    # fixed prefixes are mapped to fixed diagnostic categories.
+                    category = next((name for prefixes, name in ROW_FAILURES
+                                     if str(exc).startswith(prefixes)), "unknown")
+                    unresolved_kinds[category] += 1
                     continue
                 totals["applicant_rule_matches" if applicant else "listed_rule_matches"] += 1
                 statuses[record["source_status"]] += 1
         totals["pages_with_exact_header"] += exact
         totals["pages_with_other_tables"] += other
         page.close()
-    return {"pages": len(pages), **totals, "row_rule_status_counts": dict(sorted(statuses.items()))}
+    return {"pages": len(pages), **totals, "row_rule_status_counts": dict(sorted(statuses.items())),
+            "table_free_date_clues": dict(no_table_dates),
+            "unresolved_row_rule_categories": dict(sorted(unresolved_kinds.items())),
+            "nonblank_cell_counts_without_exact_header": dict(sorted(outside_widths.items()))}
 
 
 def pdf_profile(raw):

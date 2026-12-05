@@ -52,3 +52,26 @@ def test_source_error_does_not_log_detail_or_approve():
     assert not receipt["pdf_sha_verified"]
     assert receipt["landing_exact_anchors"] == receipt["rows_released"] == 0
     assert not receipt["publication_eligible"] and "private" not in repr(receipt)
+
+
+def test_table_free_date_clues_distinguish_bare_place_and_explicit_labels():
+    report = profile_pages([
+        Page([], "01/12/2026\nnon-printed payload"),
+        Page([], "Belluno, lì 01/12/2026"),
+        Page([], "Aggiornamento al 01/12/2026"),
+        Page([[["notes"]]], "Belluno, lì 01/12/2026"),
+        Page([], "Data presentazione istanza 01/12/2026"),
+    ])
+    assert report["table_free_date_clues"] == {
+        "bare_date_pages": 1, "belluno_place_date_pages": 1, "explicit_edition_date_pages": 1,
+    }
+    assert "non-printed payload" not in repr(report)
+
+
+def test_unresolved_rows_never_expose_parser_exception_text_or_values():
+    wrong_date = ["private company", "office", "private ID", "31/02/2026",
+                  "01/02/2027", "I", "", ""]
+    report = profile_pages([Page([[["legend", ""], _HEADER, wrong_date]], "")])
+    assert report["nonblank_cell_counts_without_exact_header"] == {"1": 1}
+    assert report["unresolved_row_rule_categories"] == {"ambiguous_or_invalid_date": 1}
+    assert "31/02/2026" not in repr(report) and "private" not in repr(report)
