@@ -1,0 +1,146 @@
+"""Read-only, finite structural QA for the two archived Oristano ODS originals.
+
+Only aggregate counts and known identity pins leave the routine. Physical rows
+are not firms or valid administrative observations. This does not approve any
+mapping, source date, edition, privacy review, or publication.
+"""
+import io
+import json
+from hashlib import sha256
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
+
+ROBOT_REVISION = "27fb75ad1750f7d7f5211344fe3dcdc910d6be89"
+PINS = {
+    "listed": ("e6dad5c8f08500a59015cc98f8f9006fd1f940ee420586e16d0b40fcccef8e24", 57762),
+    "applicant": ("21a91128b29c04e93395358afb58798083bc023133af4f5520583104236b8499", 23330),
+}
+MIME = b"application/vnd.oasis.opendocument.spreadsheet"
+OFFICE = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
+TABLE = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}"
+TEXT = "{urn:oasis:names:tc:opendocument:xmlns:text:1.0}"
+MAX_PACKAGE = 128 * 1024
+MAX_CONTENT = 2 * 1024 * 1024
+MAX_ROWS = 1048576
+MAX_COLS = 16384
+ROW_TAGS = {TABLE + "table-row", TABLE + "table-header-rows",
+            TABLE + "table-rows", TABLE + "table-row-group"}
+VALUE_ATTRS = {OFFICE + field for field in ("value", "date-value", "time-value",
+                                           "boolean-value", "string-value")}
+
+
+def _entry(bundle, name, limit):
+    entries = [item for item in bundle.infolist() if item.filename == name]
+    if len(entries) != 1 or entries[0].file_size > limit:
+        raise ValueError("Invalid ODS part")
+    with bundle.open(entries[0]) as source:
+        data = source.read(limit + 1)
+    if len(data) > limit or len(data) != entries[0].file_size:
+        raise ValueError("Invalid ODS part length")
+    return data
+
+
+def _repeat(element, marker, limit):
+    n = int(element.get(TABLE + marker, "1"))
+    if not 1 <= n <= limit:
+        raise ValueError("Invalid repetition")
+    return n
+
+
+def _rows(sheet):
+    for node in sheet:
+        if node.tag == TABLE + "table-row":
+            yield node
+        elif node.tag in ROW_TAGS:
+            yield from _rows(node)
+
+
+def profile_ods(raw):
+    if not isinstance(raw, bytes) or not 0 < len(raw) <= MAX_PACKAGE:
+        raise ValueError("Invalid ODS package size")
+    with ZipFile(io.BytesIO(raw)) as bundle:
+        if len(bundle.infolist()) > 64 or _entry(bundle, "mimetype", 128) != MIME:
+            raise ValueError("Invalid ODS package type")
+        xml = _entry(bundle, "content.xml", MAX_CONTENT).decode("utf-8-sig")
+    if "<!DOCTYPE" in xml.upper() or "<!ENTITY" in xml.upper():
+        raise ValueError("Unexpected XML declarations")
+    doc = ET.fromstring(xml)
+    sheets = doc.findall(f"./{OFFICE}body/{OFFICE}spreadsheet/{TABLE}table")
+    if doc.tag != OFFICE + "document-content" or not 1 <= len(sheets) <= 16:
+        raise ValueError("Invalid sheet layout")
+    result = []
+    for sheet in sheets:
+        rows = nonempty = repeated = max_populated = formulas = physical = 0
+        for row in _rows(sheet):
+            physical += 1
+            r = _repeat(row, "number-rows-repeated", MAX_ROWS)
+            rows += r
+            if rows > MAX_ROWS:
+                raise ValueError("Too many rows")
+            cols = populated = formula_cols = 0
+            for cell in row:
+                if cell.tag not in {TABLE + "table-cell", TABLE + "covered-table-cell"}:
+                    continue
+                c = _repeat(cell, "number-columns-repeated", MAX_COLS)
+                cols += c
+                if cols > MAX_COLS:
+                    raise ValueError("Too many columns")
+                f = TABLE + "formula" in cell.attrib
+                visible = any("".join(p.itertext()).strip() for p in cell.findall(TEXT + "p"))
+                value = any(cell.get(key, "").strip() for key in VALUE_ATTRS)
+                if visible or value or f:
+                    populated += c
+                if f:
+                    formula_cols += c
+            if populated:
+                nonempty += r
+                repeated += int(r > 1)
+            formulas += formula_cols * r
+            max_populated = max(max_populated, populated)
+        result.append({"physical_xml_rows": physical, "expanded_row_slots": rows,
+                       "nonempty_row_slots": nonempty, "repeated_nonempty_runs": repeated,
+                       "max_populated_columns": max_populated, "formula_slots": formulas})
+    return {"sheet_count": len(sheets), "sheet_profiles": result}
+
+
+def audit(store, pins=PINS):
+    if set(pins) != {"listed", "applicant"}:
+        raise ValueError("Exact population pair required")
+    reports = []
+    for pop, (digest, expected_bytes) in pins.items():
+        report = {"population": pop, "source_bytes_verified": False}
+        try:
+            if not 0 < expected_bytes <= MAX_PACKAGE:
+                raise ValueError("Invalid pinned package size")
+            raw = store.read_digest_verified(digest)
+            if not isinstance(raw, bytes) or len(raw) != expected_bytes or sha256(raw).hexdigest() != digest:
+                raise ValueError("Original differs from pin")
+            report["source_bytes_verified"] = True
+            report["physical_profile"] = profile_ods(raw)
+        except Exception:
+            report["review_status"] = ("ods_structure_unverified" if report["source_bytes_verified"]
+                                       else "original_readback_unverified")
+        reports.append(report)
+    return {"scope": "oristano_exact_ods_pair_source_only", "robot_revision": ROBOT_REVISION,
+            "originals_sha_verified": sum(r["source_bytes_verified"] for r in reports),
+            "physical_profiles_completed": sum("physical_profile" in r for r in reports),
+            "edition_approved": False, "privacy_approved": False, "publication_eligible": False,
+            "rows_released": 0, "source_writes": 0, "results": reports}
+
+
+def main():
+    try:
+        config = StoreConfig.from_env()
+        store = EvidenceStore(client_for(config), config)
+        receipt = audit(store)
+    except Exception:
+        receipt = {"scope": "oristano_exact_ods_pair_source_only",
+                   "review_status": "protected_readback_unavailable", "publication_eligible": False}
+    print(json.dumps(receipt, sort_keys=True))
+    return 0 if receipt.get("physical_profiles_completed") == 2 else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
