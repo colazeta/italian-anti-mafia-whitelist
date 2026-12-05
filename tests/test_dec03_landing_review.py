@@ -96,7 +96,7 @@ def test_population_as_at_date_requires_exact_label_not_bare_al_or_filename():
 def test_current_exact_pairs_do_not_replace_prior_pins_or_infer_dates(monkeypatch):
     from white_list_archive.acquisition import dec03_landing_review as qa
     assert set(qa.PINS).isdisjoint(qa.CURRENT_PINS)
-    assert set(qa.CURRENT_PINS) == {"cagliari", "vicenza", "rovigo"}
+    assert set(qa.CURRENT_PINS) == {"cagliari", "vicenza", "rovigo", "genova"}
     assert all({p[0] for p in pair} == {"listed", "applicant"}
                for _, pair in qa.CURRENT_PINS.values())
     assert all(p[-1] is None for authority in ("vicenza", "rovigo")
@@ -106,8 +106,26 @@ def test_current_exact_pairs_do_not_replace_prior_pins_or_infer_dates(monkeypatc
             raise ValueError("PRIVATE")
     report = qa.audit_current(Unavailable())
     assert report["scope"] == "dec04_exact_landing_attachment_pair_provenance"
-    assert report["authorities_reviewed"] == 3
+    assert report["authorities_reviewed"] == 4
     assert report["exact_pairs_linked"] == report["attachment_readbacks_verified"] == 0
     assert not report["official_edition_date_approved"] and not report["privacy_approved"]
     assert report["postgresql_writes"] == report["public_promotions"] == 0
     assert "PRIVATE" not in json.dumps(report)
+
+
+def test_genova_white_list_labels_do_not_match_wrong_or_undated_anchors():
+    from white_list_archive.acquisition.dec03_landing_review import CURRENT_PINS
+    (base, _, _), pins = CURRENT_PINS["genova"]
+    listed_href, applicant_href = (pin[1] for pin in pins)
+    html = (
+        f'<a href="{listed_href}">Elenco imprese iscritte in White List al 03/12/2026</a>'
+        f'<a href="{applicant_href}">Elenco imprese richiedenti l’iscrizione in White List al 03/12/2026</a>'
+    ).encode()
+    assert [r["explicit_candidate_date_label_matches"] for r in review_html(html, base, pins)] == [1, 1]
+    stale = (
+        f'<p>03/12/2026</p><a href="{applicant_href}">Elenco imprese iscritte in White List al 03/12/2026</a>'
+        f'<a href="{listed_href}">Elenco imprese iscritte in White List</a>'
+    ).encode()
+    rows = review_html(stale, base, pins)
+    assert [r["explicit_candidate_date_label_matches"] for r in rows] == [0, 0]
+    assert rows[1]["conflicting_population_labels"] == 1

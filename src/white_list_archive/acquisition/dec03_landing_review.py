@@ -65,6 +65,16 @@ PINS = {
 # (state blob 57d8080e5114bf65f164def47fa53525a447db55). No capture-date inference.
 CURRENT_ROBOT_REVISION = "45f954a104059e12906f28b78a747597db38d6d3"
 CURRENT_PINS = {
+    "genova": (
+        (HOST + "/it/prefetture/genova/elenco-imprese-iscritte-white-list",
+         "1da295ee643dc3ecef586c31b77056ef9641fce60a39050ba836a18086c0d491", 87920),
+        (
+            ("listed", HOST + "/sites/default/files/0/2026-12/wl-03-12-26.pdf",
+             "f0ec14e666044c35b5edcc6981bac215a0b333d4ee1a1a6e3b85594847a1c64d", 1031388, "2026-12-03"),
+            ("applicant", HOST + "/sites/default/files/0/2026-12/sez-richiedenti-03-12-26.pdf",
+             "08017a8da23704f548fe52e68a9613c77ff69dcf6882a158f9333ece09fc3b11", 341102, "2026-12-03"),
+        ),
+    ),
     "cagliari": (
         (HOST + "/it/prefetture/cagliari/evidenza/white-list",
          "5c0f2ac247f4ad673d16dc3d9084df3316df92de0ec72ecb5d533c4f21a7643b", 116965),
@@ -163,9 +173,11 @@ def _date_label(label, expected):
               "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre")
     numeric = rf"(?<!\d)0?{d.day}\s*[/.-]\s*0?{d.month}\s*[/.-]\s*{d.year}(?!\d)"
     written = rf"(?<!\d)0?{d.day}\s+{months[d.month - 1]}\s+{d.year}(?!\d)"
+    population = r"(?:iscritt[ei]|richiedent[ie](?:\s+(?:l['’]\s*)?iscrizion[ei])?)"
+    population_as_at = rf"{population}(?:\s+in\s+white\s+list)?\s+al"
     # Require explicit update/edition wording, not a document filename or bare date.
     return bool(re.search(
-        rf"\b(?:aggiornat[oaie]\s+al|aggiornamento\s*(?:al|del|:)|del|edizione\s*(?:del|:)|(?:iscritt[ei]|richiedent[ie](?:\s+iscrizion[ei])?)\s+al)\s*(?:{numeric}|{written})",
+        rf"\b(?:aggiornat[oaie]\s+al|aggiornamento\s*(?:al|del|:)|del|edizione\s*(?:del|:)|{population_as_at})\s*(?:{numeric}|{written})",
         label))
 
 
