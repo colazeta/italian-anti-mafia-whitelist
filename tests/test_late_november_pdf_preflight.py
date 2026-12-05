@@ -272,3 +272,30 @@ def test_genova_checks_pinned_pair_bytes_and_redacts_independent_failure(monkeyp
     assert report["privacy_approved"] is report["public_release_eligible"] is False
     assert report["postgresql_writes"] == report["public_promotions"] == 0
     assert "PRIVATE STORAGE DETAIL" not in json.dumps(report)
+
+
+
+def test_genova_residual_clues_partition_without_stitching_or_values():
+    rows = [
+        ["PRIVATE FIRM", "12345678901", "", "", "", "", ""],
+        ["Legenda Sez. I - Test Sez. II - Test", "", "", "", "", "", ""],
+        ["Pagina 3 di 21", "", "", "", "", "", ""],
+        ["", "11/12/2026", "", "", "", "", ""],
+        ["PRIVATE APPLICANT", "Sez. IX", "", "", "", "", ""],
+        ["PRIVATE RESIDUAL", "", "", "", "", "", ""],
+        ["PRIVATE RESIDUAL", "unknown", "", "", "", "", ""],
+        [""] * 7,
+    ]
+    report = qa.profile_pages([FakePage(rows)], "genova", "applicant")
+    actual = report["genova_unanchored_shape_clues_not_record_dispositions"]
+    assert actual == {
+        "section_legend_clue": 1, "page_marker_clue": 1,
+        "field_clue_blank_first_cell": 1, "field_clue_nonblank_first_cell": 1,
+        "unclassified_single_cell": 1, "unclassified_multicell": 1,
+    }
+    assert sum(actual.values()) == report["row_shape_clues"]["unanchored_nonheader_nonblank_rows"]
+    assert report["counts"]["physical_rows"] == 8
+    assert report["logical_record_census_approved"] is False
+    output = json.dumps(report)
+    for private in ("PRIVATE", "12345678901", "11/12/2026", "Pagina 3 di 21"):
+        assert private not in output

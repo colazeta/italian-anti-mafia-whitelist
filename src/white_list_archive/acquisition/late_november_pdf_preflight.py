@@ -60,11 +60,34 @@ _POPULATION = {
 _LABEL = re.compile(r"\b(?:aggiornat[oaie]|aggiornamento|situazione)\s+(?:al|del|alla data del)\b", re.I)
 
 
+_GENOVA_SECTION_CLUE = re.compile(r"\bsez\.?\s+(?:X|IX|VIII|VII|VI|V|IV|III|II|I)\b", re.I)
+_GENOVA_DATE_FIELD_CLUE = re.compile(r"(?<!\d)\d{1,2}/\d{1,2}/\d{4}(?!\d)")
+_GENOVA_PROCEDURE_CLUE = re.compile(r"\b(?:in fase di rinnovo|aggiornamento in corso)\b", re.I)
+_GENOVA_LEGEND_CLUE = re.compile(r"^legenda\s+sez\.", re.I)
+_GENOVA_PAGE_MARKER = re.compile(r"^(?:pag\.?|pagina)\s+\d{1,3}\s+(?:di|/)\s+\d{1,3}$", re.I)
+
+
+def _genova_unanchored_class(cells):
+    """Classify physical clues only; never infer or reconstruct an observation."""
+    nonblank = [" ".join(cell.split()) for cell in cells if cell]
+    if len(nonblank) == 1 and _GENOVA_PAGE_MARKER.fullmatch(nonblank[0]):
+        return "page_marker_clue"
+    if (len(nonblank) == 1 and _GENOVA_LEGEND_CLUE.match(nonblank[0])
+            and len(_GENOVA_SECTION_CLUE.findall(nonblank[0])) >= 2):
+        return "section_legend_clue"
+    if any(_GENOVA_DATE_FIELD_CLUE.search(cell) or _GENOVA_SECTION_CLUE.search(cell)
+           or _GENOVA_PROCEDURE_CLUE.search(cell) for cell in nonblank):
+        return ("field_clue_blank_first_cell" if not cells[0]
+                else "field_clue_nonblank_first_cell")
+    return "unclassified_single_cell" if len(nonblank) == 1 else "unclassified_multicell"
+
+
 def profile_pages(pages, authority, population):
     """Count all physical rows, including unresolved shapes; never stitch rows."""
     if (authority not in PINS and authority != "genova") or population not in _POPULATION:
         raise ValueError("Unreviewed candidate scope")
     counts, widths, shapes, positional = Counter(), Counter(), Counter(), Counter()
+    genova_unanchored = Counter()
     date_cue = _DATE_CLUES.get(authority)
     authority_pattern = re.compile(r"\bprefettura\s+(?:di\s+)?" +
                                    re.escape(authority.replace("-", " ")) + r"\b", re.I)
@@ -109,6 +132,8 @@ def profile_pages(pages, authority, population):
                     counts["multicell_identifier_shape_rows"] += 1
                 else:
                     counts["unresolved_multicell_rows"] += 1
+                if authority == "genova" and flags["unanchored_nonheader_nonblank_rows"]:
+                    genova_unanchored[_genova_unanchored_class(cells)] += 1
                 # Prior Perugia has seven cells and explicit continuation sets.
                 # This is only compatibility evidence, not the old parser reused.
                 if authority == "perugia" and len(cells) == 7 and any(cells):
@@ -131,9 +156,16 @@ def profile_pages(pages, authority, population):
                "multicell_identifier_shape_rows", "unresolved_multicell_rows")
     if not counts["pages"] or not counts["physical_rows"] or sum(counts[k] for k in buckets) != counts["physical_rows"]:
         raise ValueError("Unreconciled physical census")
+    genova_check = {}
+    if authority == "genova":
+        if sum(genova_unanchored.values()) != shapes["unanchored_nonheader_nonblank_rows"]:
+            raise ValueError("Unreconciled Genova unanchored census")
+        genova_check = {"genova_unanchored_shape_clues_not_record_dispositions":
+                        dict(genova_unanchored)}
     return {"counts": dict(counts), "physical_widths": dict(widths),
             "row_shape_clues": dict(shapes), "positional_clues_not_logical_rows": dict(positional),
-            "logical_record_census_approved": False, "official_edition_date_approved": False}
+            "logical_record_census_approved": False, "official_edition_date_approved": False,
+            **genova_check}
 
 
 def scan_pdf(raw, authority, population):
