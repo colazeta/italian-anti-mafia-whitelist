@@ -261,3 +261,58 @@ def audit_current(store):
     return {**audit(store, CURRENT_PINS),
             "scope": "dec04_exact_landing_attachment_pair_provenance",
             "robot_revision": CURRENT_ROBOT_REVISION}
+
+
+# Two distinct captured landing snapshots, never transfer a date or QA between editions.
+# The 30 November pair was captured before the 4 December update (robot-state
+# 45f954a...); the 4 December pair is newly recorded in 27fb75a....
+ALESSANDRIA_LANDING_PINS = (
+    ("45f954a104059e12906f28b78a747597db38d6d3", "2026-11-30", {
+        "alessandria": (
+            (HOST + "/it/prefetture/alessandria/evidenza/white-list",
+             "6f6298ae0884f5d072e01616a7cfd383e0625420c2e88fc96b838f07c776bd9b", 114033),
+            (
+                ("listed", HOST + "/sites/default/files/14/2026-11/white-list-30-novembre-2026.pdf",
+                 "99267e31da086c128faacd681d60491668f6dfb23dc1888a5d83ce01a804380d", 1322794, "2026-11-30"),
+                ("applicant", HOST + "/sites/default/files/14/2026-11/elenco-imprese-richiedenti-iscrizione-in-white-list-30-novembre-2026.pdf",
+                 "8fe9a58c82e54b4ea9dc1ede9740f3bae4736d247dbee8629eee295c583f193b", 159812, "2026-11-30"),
+            ),
+        ),
+    }),
+    ("27fb75ad1750f7d7f5211344fe3dcdc910d6be89", "2026-12-04", {
+        "alessandria": (
+            (HOST + "/it/prefetture/alessandria/evidenza/white-list",
+             "aa8f05c4e7b635bafe0dc3c8550908aef393da42604c105c704865079f9fde59", 114026),
+            (
+                ("listed", HOST + "/sites/default/files/14/2026-12/white-list-4-dicembre-2026.pdf",
+                 "facdea91811faa206932a2dc083f98f40a4e64b71f253ebc57242c457722fc8f", 1323068, "2026-12-04"),
+                ("applicant", HOST + "/sites/default/files/14/2026-12/elenco-imprese-richiedenti-iscrizione-in-white-list-4-dicembre-2026.pdf",
+                 "49025d59acc38a0a70f45a636ed655d3448e0779be2106d78a7917d62048cc57", 161314, "2026-12-04"),
+            ),
+        ),
+    }),
+)
+
+
+def audit_alessandria_landings(store):
+    """Report each exact pair separately; no date inheritance or row-level output."""
+    reports = []
+    for revision, candidate_date, pins in ALESSANDRIA_LANDING_PINS:
+        report = audit(store, pins)
+        rows = report["results"][0]["results"]
+        reports.append({
+            **report,
+            "scope": "alessandria_exact_edition_landing_review",
+            "robot_revision": revision,
+            "candidate_date_not_approved": candidate_date,
+            "positive_population_labels": sum(
+                row.get("population_label_matches", 0) > 0
+                and not row.get("conflicting_population_labels", 0)
+                for row in rows
+            ),
+            "explicit_candidate_date_labels": sum(
+                row.get("explicit_candidate_date_label_matches", 0) > 0
+                for row in rows
+            ),
+        })
+    return reports
