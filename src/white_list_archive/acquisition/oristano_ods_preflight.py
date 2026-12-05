@@ -21,6 +21,9 @@ PINS = {
 }
 DATE_CLUES = {"listed": "2026-11-24", "applicant": "2026-11-30"}
 LEADING_NONEMPTY_ROWS = 12
+EXCEPTION_SHEET_INDEX = 1  # Second listed sheet, zero-based.
+EXCEPTION_NONEMPTY_ROWS = 96
+ASCII_ORDINAL = re.compile(r'[1-9][0-9]{0,5}')
 DATE_LABEL = re.compile(
     r"\b(?:aggiornato|aggiornata|aggiornati|aggiornate|aggiornamento|situazione|elenco)\s+al\s+"
     r"(?:(\d{1,2})[./-](\d{1,2})[./-](\d{4})|(\d{4})-(\d{2})-(\d{2}))"
@@ -128,9 +131,13 @@ def profile_ods(raw, *, population=None):
     if doc.tag != OFFICE + "document-content" or not 1 <= len(sheets) <= 16:
         raise ValueError("Invalid sheet layout")
     result = []
-    for sheet in sheets:
+    for sheet_index, sheet in enumerate(sheets):
         rows = nonempty = repeated = max_populated = formulas = physical = 0
         leading_rows = []
+        inspect_exception = population == "listed" and sheet_index == EXCEPTION_SHEET_INDEX
+        diagnostic_rows = full_width_rows = ordinal_rows = adjacent_ordinal_steps = 0
+        previous_ordinal = None
+        first_exact_header = None
         for row in _rows(sheet):
             physical += 1
             r = _repeat(row, "number-rows-repeated", MAX_ROWS)
@@ -140,6 +147,8 @@ def profile_ods(raw, *, population=None):
             cols = populated = formula_cols = 0
             values = []
             inspect = population is not None and len(leading_rows) < LEADING_NONEMPTY_ROWS
+            diagnose = inspect_exception and nonempty + r <= EXCEPTION_NONEMPTY_ROWS
+            first_visible_value = ""
             for cell in row:
                 if cell.tag not in {TABLE + "table-cell", TABLE + "covered-table-cell"}:
                     continue
@@ -150,8 +159,11 @@ def profile_ods(raw, *, population=None):
                 f = TABLE + "formula" in cell.attrib
                 paragraphs = ["".join(p.itertext()).strip() for p in cell.findall(TEXT + "p")]
                 visible = any(paragraphs)
-                if inspect and visible:
-                    values.append(" ".join(paragraphs))
+                if (inspect or diagnose) and visible:
+                    visible_value = " ".join(paragraphs)
+                    values.append(visible_value)
+                    if diagnose and cols == c and c == 1 and not f:
+                        first_visible_value = visible_value
                 value = any(cell.get(key, "").strip() for key in VALUE_ATTRS)
                 if visible or value or f:
                     populated += c
@@ -160,6 +172,22 @@ def profile_ods(raw, *, population=None):
             if populated:
                 if inspect:
                     leading_rows.append((nonempty, values))
+                if diagnose:
+                    diagnostic_rows += r
+                    full_width_rows += r if populated == 7 else 0
+                    keys = {_header_key(value) for value in values}
+                    if first_exact_header is None and keys & NAME_HEADERS and keys & ID_HEADERS:
+                        first_exact_header = nonempty
+                    # Only single physical rows with a literal first-column integer
+                    # are candidates for the shape probe. Not an identifier check.
+                    ordinal = (int(first_visible_value)
+                               if r == 1 and ASCII_ORDINAL.fullmatch(first_visible_value)
+                               else None)
+                    if ordinal is not None:
+                        ordinal_rows += 1
+                        if previous_ordinal is not None and ordinal == previous_ordinal + 1:
+                            adjacent_ordinal_steps += 1
+                    previous_ordinal = ordinal
                 nonempty += r
                 repeated += int(r > 1)
             formulas += formula_cols * r
@@ -169,6 +197,15 @@ def profile_ods(raw, *, population=None):
                        "max_populated_columns": max_populated, "formula_slots": formulas})
         if population is not None:
             result[-1]["leading_clues"] = _leading_sheet_clues(leading_rows, population)
+        if inspect_exception:
+            result[-1]["bounded_layout_diagnostic"] = {
+                "nonempty_slots_examined": diagnostic_rows,
+                "covers_all_nonempty_slots": diagnostic_rows == nonempty,
+                "seven_populated_slots_rows": full_width_rows,
+                "literal_first_column_integer_rows": ordinal_rows,
+                "consecutive_integer_steps": adjacent_ordinal_steps,
+                "nonempty_slots_before_exact_header": first_exact_header,
+            }
     return {"sheet_count": len(sheets), "sheet_profiles": result}
 
 
