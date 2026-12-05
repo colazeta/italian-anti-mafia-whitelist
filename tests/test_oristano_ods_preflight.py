@@ -57,3 +57,59 @@ def test_one_missing_pair_does_not_verify_or_approve_the_other_edition():
     assert report["originals_sha_verified"] == report["physical_profiles_completed"] == 1
     assert report["results"][1]["review_status"] == "original_readback_unverified"
     assert report["publication_eligible"] is report["edition_approved"] is report["privacy_approved"] is False
+
+
+def _labeled_sample(rows):
+    from xml.sax.saxutils import escape
+
+    def row(values):
+        return "<table:table-row>" + "".join(
+            "<table:table-cell><text:p>" + escape(value) + "</text:p></table:table-cell>"
+            for value in values
+        ) + "</table:table-row>"
+
+    start = SAMPLE.partition("<table:table-header-rows>")[0]
+    return ods(start + "".join(row(values) for values in rows) +
+               "</table:table></office:spreadsheet></office:body></office:document-content>")
+
+
+def test_labeled_edition_and_header_are_clues_not_source_rows():
+    raw = _labeled_sample([
+        ["Elenco imprese iscritte aggiornato al 24/11/2026"],
+        ["Denominazione", "Codice fiscale", "Settore"],
+        ["PRIVATE-RECORD", "PRIVATE-ID", "Elenco imprese iscritte aggiornato al 22/11/2026"],
+    ])
+    report = profile_ods(raw, population="listed")
+    assert report["sheet_profiles"][0]["leading_clues"] == {
+        "expected_population_title_found": True,
+        "other_population_title_found": False,
+        "candidate_edition_date_qualified_in_title": True,
+        "different_edition_date_qualified_in_title": False,
+        "identity_header_row_found": True,
+        "nonempty_slots_before_identity_header": 1,
+    }
+    assert "PRIVATE" not in repr(report)
+
+
+def test_wrong_population_and_date_unqualified_or_impossible_are_not_exact():
+    raw = _labeled_sample([
+        ["Elenco imprese iscritte aggiornato al 30/11/2026"],
+        ["Elenco richiedenti iscrizione 30/11/2026"],
+        ["Elenco richiedenti iscrizione aggiornato al 31/11/2026"],
+        ["Elenco richiedenti iscrizione aggiornato al 2026-11-29"],
+    ])
+    clues = profile_ods(raw, population="applicant")["sheet_profiles"][0]["leading_clues"]
+    assert clues["expected_population_title_found"] and clues["other_population_title_found"]
+    assert clues["different_edition_date_qualified_in_title"]
+    assert not clues["candidate_edition_date_qualified_in_title"]
+    assert not clues["identity_header_row_found"]
+    assert clues["nonempty_slots_before_identity_header"] is None
+
+
+def test_late_rows_do_not_supply_leading_clues():
+    raw = _labeled_sample([["unrecognized"]] * 12 + [
+        ["Elenco richiedenti iscrizione aggiornato al 30.11.2026"],
+        ["Ragione sociale", "Partita IVA"],
+    ])
+    clues = profile_ods(raw, population="applicant")["sheet_profiles"][0]["leading_clues"]
+    assert not any(clues.values())
