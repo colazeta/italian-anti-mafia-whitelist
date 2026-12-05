@@ -103,3 +103,54 @@ def test_public_static_payload_excludes_internal_metrics():
     js = (PUBLIC / "app.js").read_text()
     for token in ("D.quality", "D.national", "canonical population", "candidate precision", "schema_fingerprint", "renderCoverage", "renderOverview"):
         assert token not in js
+
+
+
+def test_robot_ods_discovery_is_official_only_and_not_publication():
+    import shutil
+    import subprocess
+    import pytest
+
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("Node is required for the portal helper regression")
+    script = r"""
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const text = fs.readFileSync(process.argv[1], "utf8");
+const end = text.indexOf("// Rank documentary gaps");
+assert.ok(end > 0);
+const {robotCandidateDocuments, robotDocumentHistory, robotPublicationGap} =
+    new Function(text.slice(0, end) + ";return {robotCandidateDocuments,robotDocumentHistory,robotPublicationGap};")();
+const base = "https://prefettura.interno.gov.it/sites/default/files/69/2026-12/";
+const listed = base + "iscritti_white_list_al-24.11.2026.ods";
+const applicant = base + "richiedenti_iscrizione_alle_white-list_al-30.11.2026.ODS";
+const external = "https://example.com/white-list-iscritti-30-11-2026.ods";
+const irrelevant = base + "modulo-white-list.ods";
+const unacquired = base + "white-list-iscritti-01-12-2026.ods";
+const report = {resources: Object.fromEntries(
+    [listed, applicant, external, irrelevant, unacquired].map((url, i) => [
+        url, {role: "candidate", sha256: "hash" + i,
+              archived_sha256: i === 4 ? "" : "hash" + i}
+    ])
+), new_urls: [listed, applicant, external]};
+assert.deepEqual(new Set(robotDocumentHistory(report).map(d => d.url)),
+                 new Set([listed, applicant, unacquired]));
+assert.deepEqual(new Set(robotCandidateDocuments(report).map(d => d.url)),
+                 new Set([listed, applicant, unacquired]));
+assert.equal(robotPublicationGap(report, []).status, "no_release");
+const baseline = [
+    {source_key: "test-listed", population_scope: "listed", reference_date: "2026-11-01", sha256: "old-listed"},
+    {source_key: "test-applicants", population_scope: "applicant", reference_date: "2026-11-01", sha256: "old-applicant"}
+];
+const gap = robotPublicationGap(report, baseline);
+assert.equal(gap.count, 2);
+assert.deepEqual(new Set(gap.later.map(d => d.binding)), new Set(["test-listed", "test-applicants"]));
+assert.equal(gap.unclassified.length, 1);
+assert.equal(gap.unclassified[0].url, unacquired);
+assert.equal(robotPublicationGap(report, [
+    {...baseline[0], sha256: "hash0"}, baseline[1]
+]).count, 1);
+"""
+    subprocess.run([node, "-e", script, str(PUBLIC / "robots.js")],
+                   check=True, capture_output=True, text=True)
