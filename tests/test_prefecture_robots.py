@@ -405,3 +405,51 @@ def test_unreviewed_discovery_hints_fail_closed_on_bad_origins(tmp_path, bad_url
         bad_url), encoding='utf-8')
     with pytest.raises(ValueError, match='official origin'):
         generate_catalog(tmp_path)
+
+
+def test_oristano_exact_ods_routes_are_acquired_as_unbound_candidates(run):
+    host = 'prefettura.interno.gov.it'
+    page = f'https://{host}/it/prefetture/oristano/white-list-elenco-imprese-iscritte'
+    listed = f'https://{host}/sites/default/files/69/2026-11/iscritti_white_list_al-24.11.2026_0.ods'
+    applicant = f'https://{host}/sites/default/files/69/2026-12/richiedenti_iscrizione_alle_white-list_al-30.11.2026.ods'
+    other = listed.replace('/69/', '/70/')
+    external = listed.replace(host, 'outside.example')
+    html = ''.join(f'<a href="{u}">Elenco white list</a>' for u in
+                   (listed, applicant, other, external, listed + '?token=unexpected')).encode()
+    r = robot()
+    r.update(authority_key='oristano', landing_pages=[page], allowed_hosts=[host],
+             sources=[], population_mapping_reviewed=False)
+    def get(url, *args, **kwargs):
+        assert url in (page, listed, applicant)
+        return {**response(url, html if url == page else b'fixture-ods'),
+                'content_type': 'text/html' if url == page else
+                'application/vnd.oasis.opendocument.spreadsheet'}
+    report = run(r, fetch=get, pause=0)
+    assert report['discovered_documents'] == sorted([listed, applicant])
+    assert external in report['external_links_for_review']
+    assert report['requests'] == 3
+    assert report['publication_approved'] is False
+    for url in (listed, applicant):
+        item = report['resources'][url]
+        assert item['role'] == 'candidate'
+        assert item['source_keys'] == []
+        assert item['archived_sha256'] == digest(b'fixture-ods')
+        assert item['capture_history'][0]['reference_date'] is None
+        assert item['capture_history'][0]['source_key'] == 'oristano-robot-discovery'
+
+
+def test_exact_oristano_ods_rejects_html_as_document_response(run):
+    host = 'prefettura.interno.gov.it'
+    page = f'https://{host}/it/prefetture/oristano/white-list-elenco-imprese-iscritte'
+    url = f'https://{host}/sites/default/files/69/2026-11/iscritti_white_list_al-24.11.2026_0.ods'
+    r = robot()
+    r.update(authority_key='oristano', landing_pages=[page], allowed_hosts=[host],
+             sources=[], population_mapping_reviewed=False)
+    def get(u, *args, **kwargs):
+        body = f'<a href="{url}">Elenco iscritte</a>'.encode() if u == page else b'<html>Access denied</html>'
+        return {**response(u, body), 'content_type': 'text/html'}
+    report = run(r, fetch=get, pause=0)
+    assert report['status'] == 'partial'
+    assert report['errors'][0]['stage'] == 'response_validation'
+    assert 'sha256' not in report['resources'][url]
+    assert report['resources'][url]['capture_history']
