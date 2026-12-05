@@ -13,6 +13,7 @@ import re
 
 import pdfplumber
 
+from white_list_archive.acquisition.dec03_landing_review import MAX_HTML, _read, review_html
 from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
 
 
@@ -34,6 +35,24 @@ DEC04_PINS = (
     ("applicant", "58553572741d3ba6b5f8e0183fabdb0a5c8232c47b27edbd055067dcf2992bd0", 333514),
 )
 DEC04_REVISION = "27fb75ad1750f7d7f5211344fe3dcdc910d6be89"
+DEC04_SCOPE = "verona_2026_12_04_filename_pair_source_only"
+PREFETTURA_HOST = "https://prefettura.interno.gov.it"
+# Listed and applicant links are on different exact, archived official pages.
+DEC04_LANDINGS = {
+    "listed": (
+        PREFETTURA_HOST + "/it/prefetture/verona/white-list-elenco-imprese-iscritte",
+        "e007b344cb80bbc9c065163c6d348932c130c89df9e79d5fd09d2764d841c56c",
+        78633,
+        PREFETTURA_HOST + "/sites/default/files/89/2026-12/iscritte-4-12-2026.pdf",
+    ),
+    "applicant": (
+        PREFETTURA_HOST + "/it/prefetture/verona/white-list-elenco-imprese-richiedenti-iscrizione",
+        "b2b7c33bf502f7cf67d3039bdaf7fa38b36046248bb39c9a43ed6c45a76b3cba",
+        78263,
+        PREFETTURA_HOST + "/sites/default/files/89/2026-12/richiedenti-4-12-2026.xls_.pdf",
+    ),
+}
+
 MAX_PDF_BYTES = 2_000_000
 MAX_PAGES = 250
 MAX_TEXT_PER_PAGE = 250_000
@@ -219,11 +238,53 @@ def _unavailable_pair(scope, revision, pins, *, review_code):
     }
 
 
+def review_dec04_landings(store, *, pages=DEC04_LANDINGS) -> dict:
+    """Strict role-specific HTML linkage, not an edition or public approval."""
+    scoped = []
+    for population, pdf_digest, pdf_size in DEC04_PINS:
+        url, digest, size, target = pages[population]
+        result = {
+            "population": population,
+            "landing_sha256": digest,
+            "landing_readback_verified": False,
+            "matched_exact_attachment_anchors": 0,
+            "population_label_matches": 0,
+            "conflicting_population_labels": 0,
+            "explicit_candidate_date_label_matches": 0,
+        }
+        try:
+            raw = _read(store, digest, size, MAX_HTML)
+            result["landing_readback_verified"] = True
+            [checked] = review_html(
+                raw, url, ((population, target, pdf_digest, pdf_size, "2026-12-04"),)
+            )
+            result.update(checked)
+        except Exception:
+            # No exception, page text or observed href is exposed.
+            result["review_code"] = "landing_readback_or_link_review_failed"
+        scoped.append(result)
+    return {
+        "scope": "verona_2026_12_04_role_specific_landing_linkage",
+        "landings_verified": sum(rec["landing_readback_verified"] for rec in scoped),
+        "roles_with_exact_nonconflicting_link": sum(
+            rec["matched_exact_attachment_anchors"] > 0
+            and not rec["conflicting_population_labels"] for rec in scoped
+        ),
+        "roles_with_explicit_date_in_link": sum(
+            rec["explicit_candidate_date_label_matches"] > 0
+            and not rec["conflicting_population_labels"] for rec in scoped
+        ),
+        "official_edition_date_approved": False,
+        "public_release_eligible": False,
+        "results": scoped,
+    }
+
+
 def main() -> int:
     pairs = (
         ("verona_2026_11_19_filename_pair_source_only", ROBOT_REVISION, PINS, _DATE),
         ("verona_2026_11_27_filename_pair_source_only", NOV27_REVISION, NOV27_PINS, _DATE_27),
-        ("verona_2026_12_04_filename_pair_source_only", DEC04_REVISION, DEC04_PINS, _DATE_DEC04),
+        (DEC04_SCOPE, DEC04_REVISION, DEC04_PINS, _DATE_DEC04),
     )
     try:
         config = StoreConfig.from_env()
@@ -244,6 +305,8 @@ def main() -> int:
         except Exception:
             report = _unavailable_pair(
                 scope, revision, pins, review_code="source_only_review_failed")
+        if scope == DEC04_SCOPE:
+            report["landing_linkage"] = review_dec04_landings(store)
         print(json.dumps(report, sort_keys=True))
     return 0  # Source-only errors remain explicit within the receipt, never approvals.
 
