@@ -12,7 +12,7 @@ function robotCandidateDocuments(report){
   return entries.filter(([url,resource])=>{
     if(typeof url!=='string'||resource?.role!=='candidate')return false;
     if(!/^https:\/\/prefettura\.interno\.gov\.it\/sites\/default\/files\//i.test(url))return false;
-    if(!/\.(pdf|xlsx?|docx?)(?:\?.*)?$/i.test(url))return false;
+    if(!/\.(pdf|xlsx?|docx?|ods)(?:\?.*)?$/i.test(url))return false;
     let name;
     try{name=decodeURIComponent(url.split('?')[0].split('/').pop()||'').replace(/[-_]/g,' ').toLowerCase();}
     catch{return false;}
@@ -63,7 +63,9 @@ function robotDocumentDate(url){
 function robotDocumentHistory(report){
   const observations=report?.document_observations||{};
   const urls=new Set([...Object.keys(observations),...Object.keys(report?.resources||{}),...(report?.discovered_documents||[])]);
-  return [...urls].filter(url=>typeof url==='string'&&/^https:\/\//i.test(url)&&/\.(pdf|xlsx?|docx?)(?:[?#].*)?$/i.test(url)).filter(url=>{
+  return [...urls].filter(url=>typeof url==='string'&&/^https:\/\//i.test(url)&&/\.(pdf|xlsx?|docx?|ods)(?:[?#].*)?$/i.test(url)).filter(url=>{
+    // ODS discovery is limited to official Ministry attachments; it does not approve their content.
+    if(/\.ods(?:[?#].*)?$/i.test(url)&&!/^https:\/\/prefettura\.interno\.gov\.it\/sites\/default\/files\//i.test(url))return false;
     let name;try{name=decodeURIComponent(url.split(/[?#]/)[0].split('/').pop()||'');}catch{return false;}
     return report?.resources?.[url]?.role==='source'||(
       /white[ _-]*list|iscritt|richiedent|elenco/i.test(name)&&
