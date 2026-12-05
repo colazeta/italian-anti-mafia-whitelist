@@ -76,6 +76,64 @@ def audit_chieti(store, *, pins=CHIETI, scanner=profile_doc):
     return _receipt("dec04_chieti_current_doc_pair_source_only", rows)
 
 
+
+def profile_oristano_attachment_anchors(raw, population):
+    """Discover only public, population-labelled file routes on the exact landing.
+
+    Do not fetch anything or publish labels, HTML, query-bearing URLs or
+    arbitrary links. The robot's own discovery decision is measured separately.
+    """
+    from urllib.parse import urljoin, urlsplit, unquote
+    import re
+    from white_list_archive.acquisition.prefecture_robots import Links, DOCUMENT, EXCLUDE, RELEVANT
+    from white_list_archive.acquisition.dec03_landing_review import MAX_ANCHORS, _population_label
+
+    if population not in {"listed", "applicant"} or len(raw) > MAX_HTML:
+        raise ValueError("Invalid Oristano anchor review input")
+    parser = Links()
+    parser.feed(raw.decode("utf-8", errors="strict"))
+    parser.close()
+    if len(parser.links) > MAX_ANCHORS:
+        raise ValueError("HTML anchor bound")
+    page = HOST + "/it/prefetture/oristano/" + (
+        "white-list-elenco-imprese-iscritte" if population == "listed"
+        else "white-list-elenco-imprese-richiedenti-iscrizione"
+    )
+    candidates = {}
+    rejected = 0
+    for href, label in parser.links:
+        label = " ".join(label.casefold().split())
+        if _population_label(label) != population or not RELEVANT.search(label):
+            continue
+        try:
+            url = urljoin(page, href)
+            p = urlsplit(url)
+            path = unquote(p.path)
+        except ValueError:
+            rejected += 1
+            continue
+        # Public Ministry file paths only. No credentials, ports, query,
+        # fragments, encoded traversal or arbitrary/non-document links.
+        if (p.scheme != "https" or p.netloc != "prefettura.interno.gov.it"
+                or p.query or p.fragment or not path.startswith("/sites/default/files/")
+                or any(part in {"", ".", ".."} for part in path.split("/")[1:])
+                or not re.fullmatch(r"/[A-Za-z0-9_./() -]+", path)
+                or EXCLUDE.search(label + " " + path)):
+            rejected += 1
+            continue
+        extension = path.rsplit(".", 1)[-1].casefold()
+        if extension not in {"pdf", "xls", "xlsx", "doc", "docx", "csv", "zip", "ods", "odt", "p7m"}:
+            rejected += 1
+            continue
+        candidates[url] = {"url": url, "extension": extension,
+                           "matches_robot_document_pattern": bool(DOCUMENT.search(url))}
+    return {"candidate_public_attachment_routes": sorted(candidates.values(), key=lambda x: x["url"]),
+            "population_labelled_candidates": len(candidates),
+            "rejected_population_labelled_anchors": rejected,
+            "attachment_bytes_verified": False, "date_authenticated": False,
+            "logical_record_census": False}
+
+
 def audit_oristano(store, *, pins=ORISTANO):
     if len(pins) != 2 or {p for p, _, _ in pins} != {"listed", "applicant"}:
         raise ValueError("Complete population pair required")
@@ -86,6 +144,7 @@ def audit_oristano(store, *, pins=ORISTANO):
         try:
             raw = _read(store, digest, size, MAX_HTML)
             item["source_bytes_verified"] = True
+            item["attachment_anchor_review"] = profile_oristano_attachment_anchors(raw, pop)
             item["physical_profile"] = profile_html(raw, pop)
         except Exception as exc:
             item["review_code"] = (

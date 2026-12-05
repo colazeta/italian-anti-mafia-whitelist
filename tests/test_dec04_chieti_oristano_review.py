@@ -51,3 +51,30 @@ def test_oristano_no_tables_is_not_zero_population_and_wrong_pin_fails_closed():
     result = qa.audit_oristano(store, pins=bad)
     assert result["originals_sha_verified"] == 1
     assert result["results"][1]["review_code"] == "source_review_incomplete"
+
+
+def test_oristano_attachment_routes_are_not_population_rows_or_approved_inputs():
+    raw = b"""<html><table><tr><th>Allegato</th></tr>
+    <tr><td><a href="/sites/default/files/1/listed.ods">Elenco imprese iscritte alle white list</a></td></tr>
+    <tr><td><a href="/sites/default/files/1/listed.ods">Elenco imprese iscritte alle white list</a></td></tr>
+    <tr><td><a href="/sites/default/files/1/other.pdf">Elenco imprese richiedenti iscrizione</a></td></tr>
+    <tr><td><a href="/sites/default/files/1/hidden.pdf?secret=PRIVATE">Elenco imprese iscritte</a></td></tr>
+    <tr><td><a href="https://example.org/PRIVATE.pdf">Elenco imprese iscritte</a></td></tr>
+    <tr><td><a href="/sites/default/files/1/%2e%2e/PRIVATE.pdf">Elenco imprese iscritte</a></td></tr>
+    </table></html>"""
+    result = qa.profile_oristano_attachment_anchors(raw, "listed")
+    assert result["population_labelled_candidates"] == 1
+    assert result["candidate_public_attachment_routes"] == [{
+        "url": qa.HOST + "/sites/default/files/1/listed.ods",
+        "extension": "ods", "matches_robot_document_pattern": False}]
+    assert not result["attachment_bytes_verified"] and not result["logical_record_census"]
+    assert "PRIVATE" not in json.dumps(result) and "other.pdf" not in json.dumps(result)
+    assert result["rejected_population_labelled_anchors"] == 3
+
+
+def test_oristano_attachment_route_detects_supported_document_without_table_census():
+    raw = b'<a href="/sites/default/files/1/applicants.pdf">Elenco imprese richiedenti iscrizione</a>'
+    report = qa.profile_oristano_attachment_anchors(raw, "applicant")
+    assert report["population_labelled_candidates"] == 1
+    assert report["candidate_public_attachment_routes"][0]["matches_robot_document_pattern"]
+    assert not report["date_authenticated"]
