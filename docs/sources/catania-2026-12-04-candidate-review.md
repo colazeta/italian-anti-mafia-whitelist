@@ -1,0 +1,5 @@
+# Catania 4 December filename candidates — source-only review
+
+Robot-state `f060de76b79d97c80f936dc14d4270c891e162b9` records two distinct archived attachments, with current and archive SHA matching and two size-matching captures per attachment. Listed: 206599 bytes; applicant: 48407 bytes. Exact pins are in `catania_december04_archive_qa.py`. Both capture reference dates are null; the filename is not an authenticated edition. The selected Catania pair remains 6 November (potential gap 28 days per population).
+
+The existing protected transform step independently rehashes the exact originals and applies the same bounded provisional parser / aggregate-only diagnostics used for earlier candidates. No change to prior pins, approved parsers, permissions, source binding, publication selection or schedule. Any ambiguity remains a review gate. No raw cells, private provider errors, or rows are emitted. Require the actual protected receipt before claiming byte or extraction QA; independently reconcile census, explicit edition attribution, statuses, privacy and finite publication intent before promotion.
