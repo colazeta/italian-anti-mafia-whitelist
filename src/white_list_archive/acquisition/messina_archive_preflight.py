@@ -16,7 +16,7 @@ from white_list_archive.parsers.messina_tables import (
 from white_list_archive.parsers.multi_prefecture_tables import _clean
 from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
 
-SCOPE = "messina_2026_11_27_pinned_pair_source_only"
+SCOPE = "messina_2026_11_27_pinned_pair_residual_source_only"
 ROBOT_REVISION = "f060de76b79d97c80f936dc14d4270c891e162b9"
 LANDING = "https://prefettura.interno.gov.it/it/prefetture/messina/evidenza/white-list"
 LANDING_PIN = ("b9fca53e1f674c36912d17199cbcdca98bc95cea92301a818027aeb4359bfac6", 121977)
@@ -59,23 +59,63 @@ def applicant_date_profile(page, table, row_indices):
     for word in words:
         text = _clean(word.get("text"))
         if float(word["x0"]) >= max(540.0, float(table.bbox[2]) - 1) and _DATE.fullmatch(text):
-            if not _iso_if_valid(text):
-                malformed += 1
-            date_positions.append((float(word["top"]) + float(word["bottom"])) / 2)
+            valid = bool(_iso_if_valid(text))
+            malformed += not valid
+            date_positions.append((float(word["top"]), float(word["bottom"]), valid))
     geometries = table.rows
     if len(geometries) <= max(row_indices, default=-1):
         raise ValueError("Unaligned table geometry")
+    bands = {idx: (geometries[idx].bbox[1], geometries[idx].bbox[3]) for idx in row_indices}
     occupancy = Counter()
-    unmatched = 0
-    for pos in date_positions:
-        hits = [index for index in row_indices if geometries[index].bbox[1] <= pos < geometries[index].bbox[3]]
+    unmatched = []
+    ambiguous = 0
+    for top, bottom, valid in date_positions:
+        center = (top + bottom) / 2
+        hits = [idx for idx, (start, end) in bands.items() if start <= center < end]
         if len(hits) == 1:
             occupancy[hits[0]] += 1
+        elif hits:
+            ambiguous += 1
         else:
-            unmatched += 1
+            unmatched.append((top, bottom, valid))
+    missing = {idx for idx in bands if not occupancy[idx]}
+    candidates = []
+    for top, bottom, valid in unmatched:
+        # Count only a unique positive glyph/row overlap, not proximity or equal
+        # denominators. A candidate is evidence for review, never a reassignment.
+        overlaps = [idx for idx, (start, end) in bands.items()
+                    if max(start, top) < min(end, bottom)]
+        if valid and len(overlaps) == 1 and overlaps[0] in missing:
+            candidates.append(overlaps[0])
+    unique_reviewable = (
+        len(unmatched) == len(missing) == len(candidates) == 1
+        and not ambiguous and not malformed
+        and all(n == 1 for n in occupancy.values())
+    )
     return {"date_tokens": len(date_positions), "invalid_date_tokens": malformed,
             "rows_with_exactly_one_date_token": sum(n == 1 for n in occupancy.values()),
-            "date_tokens_outside_expected_row_bands": unmatched}
+            "date_tokens_outside_expected_row_bands": len(unmatched) + ambiguous,
+            "rows_without_center_date": len(missing),
+            "rows_with_multiple_center_dates": sum(n > 1 for n in occupancy.values()),
+            "date_tokens_in_ambiguous_bands": ambiguous,
+            "pages_with_single_unique_date_glyph_overlap": int(unique_reviewable)}
+
+
+def _malformed_shape(value):
+    compact = re.sub(r"\s+", "", value)
+    if re.fullmatch(r"[0-9]+", compact):
+        return "digits_short" if len(compact) < 11 else "digits_long" if len(compact) > 11 else "digits_split"
+    return "alphanumeric" if re.fullmatch(r"[A-Za-z0-9]+", compact) else "other"
+
+
+def _explicit_legend(rows):
+    nonempty = [row for row in rows if any(row)]
+    if not nonempty or len(nonempty) > 15:
+        return False
+    heading = " ".join(cell for cell in nonempty[0] if cell)
+    return bool(re.fullmatch(r"LEGENDA\s*:?", heading, re.I) and all(
+        sum(bool(cell) for cell in row) <= 2 for row in nonempty
+    ))
 
 
 def profile_pages(pages, role):
@@ -88,6 +128,7 @@ def profile_pages(pages, role):
         "rows_with_exactly_one_date_token", "date_tokens_outside_expected_row_bands"), 0))
     id_counts, known_statuses, update_dates = Counter(), Counter(), Counter()
     page_rows = []
+    malformed_shapes = Counter()
     width = 8 if role == "listed" else 5
     header = _LISTED_HEADER if role == "listed" else _APPLICANT_HEADER
     row_bound = 0
@@ -115,6 +156,8 @@ def profile_pages(pages, role):
                 headers = [i for i, row in enumerate(rows) if row == header]
                 if not headers:
                     totals["other_nonempty_tables"] += 1
+                    if role == "applicant":
+                        totals["other_tables_with_explicit_legend_shape"] += _explicit_legend(rows)
                     continue
                 candidates += 1
                 indices = []
@@ -133,6 +176,8 @@ def profile_pages(pages, role):
                     totals["blank_identifier_rows"] += not row[3]
                     totals["malformed_identifier_rows"] += bool(row[3] and not identifiers)
                     totals["multiple_identifier_rows"] += len(identifiers) > 1
+                    if role == "applicant" and row[3] and not identifiers:
+                        malformed_shapes[_malformed_shape(row[3])] += 1
                     try:
                         _sections(row[-1])
                     except RuntimeError:
@@ -152,6 +197,7 @@ def profile_pages(pages, role):
     totals["shaped_rows"] = sum(page_rows)
     return {"pages": len(pages), "page_shaped_rows": page_rows, **totals,
             "repeated_identifier_values": sum(n > 1 for n in id_counts.values()),
+            "malformed_identifier_shapes": dict(sorted(malformed_shapes.items())),
             "listed_status_signal_counts": dict(sorted(known_statuses.items())),
             "listed_margin_update_date_pages": dict(sorted(update_dates.items()))}
 

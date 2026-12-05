@@ -103,3 +103,23 @@ def test_exact_digests_are_enforced_and_failure_detail_never_leaves_store(monkey
     monkeypatch.setattr(check, "PINS", {"listed": ("source.example", digest, size + 1)})
     bad = check.audit(Store(), scanner=lambda *_: pytest.fail("unverified bytes were parsed"))
     assert not bad["pdfs"]["listed"]["pdf_sha_verified"]
+
+
+def test_date_overlap_is_only_a_candidate_and_not_nearest_row_guess():
+    row = ["private name", "private place", "", "0123456789", "II"]
+    table = Table([check._APPLICANT_HEADER, row])
+    legend = Table([["Legenda", ""], ["A", "A descriptive label"]])
+    base = {"text": "04/01/2025", "x0": 560, "top": 4, "bottom": 11}
+    report = check.profile_pages([Page([table, legend], [base])], "applicant")
+    assert report["rows_without_center_date"] == 1
+    assert report["pages_with_single_unique_date_glyph_overlap"] == 1
+    assert report["rows_with_exactly_one_date_token"] == 0
+    assert report["malformed_identifier_shapes"] == {"digits_short": 1}
+    assert report["other_tables_with_explicit_legend_shape"] == 1
+    assert all(value not in repr(report) for value in ("private", "0123456789", "04/01/2025", "descriptive"))
+    near = check.applicant_date_profile(Page(words=[dict(base, bottom=10)]), table, [1])
+    invalid = check.applicant_date_profile(Page(words=[dict(base, text="31/02/2025")]), table, [1])
+    double = check.applicant_date_profile(Page(words=[base, dict(base)]), table, [1])
+    assert not any(got["pages_with_single_unique_date_glyph_overlap"] for got in (near, invalid, double))
+    assert not check._explicit_legend([["Legend-ish", ""], ["A", "B"]])
+    assert not check._explicit_legend([["Legenda", ""], ["A", "B", "C"]])
