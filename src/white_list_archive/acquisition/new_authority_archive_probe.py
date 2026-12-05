@@ -1897,6 +1897,10 @@ def main() -> int:
     print(json.dumps(audit_landings(store), sort_keys=True))
     from white_list_archive.acquisition.dec03_landing_review import audit_current as audit_current_landings
     print(json.dumps(audit_current_landings(store), sort_keys=True))
+    from white_list_archive.acquisition.dec03_landing_review import audit_alessandria_landings
+    alessandria_landings = audit_alessandria_landings(store)
+    for report in alessandria_landings:
+        print(json.dumps(report, sort_keys=True))
     vicenza_current = audit_current_vicenza(store)
     print(json.dumps(vicenza_current, sort_keys=True))
     rovigo = audit_rovigo_docs(store)
@@ -1922,6 +1926,9 @@ def main() -> int:
         report.get("originals_verified", report.get("physical_profiles_completed", 0))
         != report["originals_expected"] for report in dec03)
     return int(december_incomplete or dec03_incomplete or
+               any(report["landing_readbacks_verified"] != 1 or
+                   report["attachment_readbacks_verified"] != 2
+                   for report in alessandria_landings) or
                family["structural_reconciliations_completed"] != 4 or
                vicenza_current["originals_verified"] != vicenza_current["originals_expected"] or
                rovigo["physical_profiles_completed"] != rovigo["originals_expected"] or
