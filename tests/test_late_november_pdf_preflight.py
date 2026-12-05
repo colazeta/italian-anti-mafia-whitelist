@@ -299,3 +299,41 @@ def test_genova_residual_clues_partition_without_stitching_or_values():
     output = json.dumps(report)
     for private in ("PRIVATE", "12345678901", "11/12/2026", "Pagina 3 di 21"):
         assert private not in output
+
+
+@pytest.mark.parametrize(("next_date", "shift", "gap", "category"), [
+    ("01/12/2026", 0, 0, "one_compatible_neighbour_clue"),
+    ("", 0, 0, "competing_compatible_neighbour_clues"),
+    ("01/12/2026", 2, 0, "no_compatible_neighbour"),
+    ("01/12/2026", 0, 2, "no_compatible_neighbour"),
+])
+def test_genova_geometry_is_conservative_and_emits_only_counts(next_date, shift, gap, category):
+    from types import SimpleNamespace
+    rows = [
+        ["PRIVATE ANCHOR", "12345678901", ""],
+        ["", "", "03/12/2026"],
+        ["PRIVATE OTHER", "12345678902", next_date],
+    ]
+    coordinates = [
+        [(10*col + (shift if i == 1 else 0), (10+gap)*i,
+          10*(col+1) + (shift if i == 1 else 0), (10+gap)*i+10) for col in range(3)]
+        for i in range(3)
+    ]
+    class TablePage(FakePage):
+        def find_tables(self):
+            return [SimpleNamespace(rows=[SimpleNamespace(cells=r) for r in coordinates],
+                                    extract=lambda: self.rows)]
+    report = qa.profile_pages([TablePage(rows)], "genova", "applicant")
+    assert report["genova_same_table_geometry_clues_not_record_dispositions"] == {category: 1}
+    encoded = json.dumps(report)
+    for value in ("PRIVATE", "12345678901", "12345678902", "03/12/2026"):
+        assert value not in encoded
+    assert report["logical_record_census_approved"] is False
+
+
+def test_genova_geometry_missing_does_not_infer_alternative():
+    result = qa.profile_pages([FakePage([["", "Sez. VI"], ["PRIVATE", "03/12/2026"]])],
+                              "genova", "listed")
+    assert result["genova_same_table_geometry_clues_not_record_dispositions"] == {
+        "geometry_unavailable": 1, "no_eligible_blank_first_field_clue": 1,
+    }

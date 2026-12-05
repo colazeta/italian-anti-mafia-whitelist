@@ -82,12 +82,83 @@ def _genova_unanchored_class(cells):
     return "unclassified_single_cell" if len(nonblank) == 1 else "unclassified_multicell"
 
 
+def _genova_row_slots(layout, cells):
+    """Finite column geometry; a physical slot is not a semantic field."""
+    if len(layout) != len(cells):
+        return None
+    slots = {}
+    for value, bbox in zip(cells, layout, strict=True):
+        if bbox is None:
+            if value:
+                return None
+            continue
+        x0, top, x1, bottom = bbox
+        if not (x0 < x1 and top < bottom):
+            return None
+        slot = (round(x0, 1), round(x1, 1))
+        if slot in slots:
+            return None
+        slots[slot] = bool(value)
+    return slots or None
+
+
+def _genova_same_table_candidate(rows, layouts, index):
+    """Aggregate only exact-column complementary-neighbour clues.
+
+    Do not look beyond immediate adjacent physical rows, infer cross-page
+    joins, accept records, or return source values/coordinates.
+    """
+    cells = rows[index]
+    kind = _genova_unanchored_class(cells)
+    if kind == "section_legend_clue":
+        return "legend_clue_separate"
+    if kind == "page_marker_clue":
+        return "page_marker_clue_separate"
+    if kind != "field_clue_blank_first_cell":
+        return "no_eligible_blank_first_field_clue"
+    if layouts is None or len(layouts) != len(rows):
+        return "geometry_unavailable"
+    residual_layout = layouts[index]
+    residual = _genova_row_slots(residual_layout, cells)
+    if not residual or residual_layout[0] is None:
+        return "geometry_unavailable"
+    occupied = {slot for slot, has_value in residual.items() if has_value}
+    if not occupied:
+        return "geometry_unavailable"
+    candidates = 0
+    for neighbour in (index - 1, index + 1):
+        if not 0 <= neighbour < len(rows):
+            continue
+        anchor = rows[neighbour]
+        if not anchor or not anchor[0]:
+            continue
+        flags = row_shape_clues(anchor)
+        if flags["header_like_rows"] or not (
+            flags["eleven_digit_whole_cell_rows"] or flags["sixteen_character_whole_cell_rows"]
+        ):
+            continue
+        donor_layout = layouts[neighbour]
+        donor = _genova_row_slots(donor_layout, anchor)
+        if not donor or donor_layout[0] is None:
+            continue
+        donor_cells = {(round(b[0], 1), round(b[2], 1)): b for b in donor_layout if b}
+        target_cells = {(round(b[0], 1), round(b[2], 1)): b for b in residual_layout if b}
+        if not all(slot in donor and not donor[slot] for slot in occupied):
+            continue
+        gaps = [target_cells[slot][1] - donor_cells[slot][3] if neighbour < index
+                else donor_cells[slot][1] - target_cells[slot][3] for slot in occupied]
+        if all(0 <= gap <= 1 for gap in gaps):
+            candidates += 1
+    return ("no_compatible_neighbour", "one_compatible_neighbour_clue",
+            "competing_compatible_neighbour_clues")[candidates]
+
+
 def profile_pages(pages, authority, population):
     """Count all physical rows, including unresolved shapes; never stitch rows."""
     if (authority not in PINS and authority != "genova") or population not in _POPULATION:
         raise ValueError("Unreviewed candidate scope")
     counts, widths, shapes, positional = Counter(), Counter(), Counter(), Counter()
-    genova_unanchored = Counter()
+    genova_unanchored, genova_adjacency = Counter(), Counter()
     date_cue = _DATE_CLUES.get(authority)
     authority_pattern = re.compile(r"\bprefettura\s+(?:di\s+)?" +
                                    re.escape(authority.replace("-", " ")) + r"\b", re.I)
@@ -112,7 +183,16 @@ def profile_pages(pages, authority, population):
         counts["tableless_pages"] += not tables
         counts["multiple_table_pages"] += len(tables) > 1
         for table in tables:
-            for index, row in enumerate(table.extract() or []):
+            extracted = table.extract() or []
+            genova_cells, layouts = None, None
+            if authority == "genova":
+                if len(extracted) > MAX_ROWS - counts["physical_rows"]:
+                    raise ValueError("PDF census bounds")
+                genova_cells = [[str(cell or "").strip() for cell in row] for row in extracted]
+                geometry = getattr(table, "rows", ())
+                if len(geometry) == len(extracted) and all(hasattr(row, "cells") for row in geometry):
+                    layouts = [row.cells for row in geometry]
+            for index, row in enumerate(extracted):
                 counts["physical_rows"] += 1
                 counts["physical_cells"] += len(row)
                 if counts["physical_rows"] > MAX_ROWS or counts["physical_cells"] > MAX_CELLS:
@@ -134,6 +214,7 @@ def profile_pages(pages, authority, population):
                     counts["unresolved_multicell_rows"] += 1
                 if authority == "genova" and flags["unanchored_nonheader_nonblank_rows"]:
                     genova_unanchored[_genova_unanchored_class(cells)] += 1
+                    genova_adjacency[_genova_same_table_candidate(genova_cells, layouts, index)] += 1
                 # Prior Perugia has seven cells and explicit continuation sets.
                 # This is only compatibility evidence, not the old parser reused.
                 if authority == "perugia" and len(cells) == 7 and any(cells):
@@ -158,10 +239,13 @@ def profile_pages(pages, authority, population):
         raise ValueError("Unreconciled physical census")
     genova_check = {}
     if authority == "genova":
-        if sum(genova_unanchored.values()) != shapes["unanchored_nonheader_nonblank_rows"]:
+        if (sum(genova_unanchored.values()) != shapes["unanchored_nonheader_nonblank_rows"]
+                or sum(genova_adjacency.values()) != shapes["unanchored_nonheader_nonblank_rows"]):
             raise ValueError("Unreconciled Genova unanchored census")
         genova_check = {"genova_unanchored_shape_clues_not_record_dispositions":
-                        dict(genova_unanchored)}
+                        dict(genova_unanchored),
+                        "genova_same_table_geometry_clues_not_record_dispositions":
+                        dict(genova_adjacency)}
     return {"counts": dict(counts), "physical_widths": dict(widths),
             "row_shape_clues": dict(shapes), "positional_clues_not_logical_rows": dict(positional),
             "logical_record_census_approved": False, "official_edition_date_approved": False,
