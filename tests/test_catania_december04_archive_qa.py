@@ -73,3 +73,48 @@ def test_exact_december_pair_is_distinct_from_earlier_candidates():
     )
     assert not {p[2] for p in qa.PINS} & {p[2] for p in nov13.PINS + nov20.PINS}
     assert qa.SCOPE == "catania_2026_12_04_filename_candidate_source_only"
+
+def test_notice_explicit_statement_and_exact_pair_required():
+    from hashlib import sha256
+    from white_list_archive.acquisition import catania_december04_archive_qa as qa
+
+    hrefs = [x[1] for x in qa.ATTACHMENTS]
+    def run(statement, *, originals=2, duplicate=False):
+        raw = (statement + f'<a href="{hrefs[0]}">file.xlsx</a>'
+               + f'<a href="{hrefs[1]}">file.xlsx</a>'
+               + (f'<a href="{hrefs[1]}">duplicate.xlsx</a>' if duplicate else "")).encode()
+        digest = sha256(raw).hexdigest()
+
+        class Store:
+            def read_digest_verified(self, key):
+                assert key == digest
+                return raw
+
+        result = qa.audit_notice(Store(), {"primary_originals_verified": originals},
+                                 landing=(qa.LANDING[0], digest, len(raw)))
+        assert not result["official_edition_date_approved"]
+        return result
+
+    positive = run("<p>White List aggiornata al <strong>4 dicembre 2026</strong></p>")
+    assert positive["landing_readback_verified"]
+    assert positive["date_evidence_bound_to_verified_pair"]
+    for statement in (
+        "<p>Ultimo aggiornamento 4 dicembre 2026</p>",
+        "<p>White List aggiornata al 3 dicembre 2026</p>",
+        "<script><p>White List aggiornata al 4 dicembre 2026</p></script>",
+    ):
+        assert not run(statement)["date_evidence_bound_to_verified_pair"]
+    assert not run("<p>White List aggiornata al 4 dicembre 2026</p>",
+                   originals=1)["date_evidence_bound_to_verified_pair"]
+    assert not run("<p>White List aggiornata al 4 dicembre 2026</p>",
+                   duplicate=True)["date_evidence_bound_to_verified_pair"]
+
+
+def test_notice_corrupt_original_fails_closed():
+    class Store:
+        def read_digest_verified(self, digest):
+            return b"not the pinned notice"
+    report = qa.audit_notice(Store(), {"primary_originals_verified": 2})
+    assert not report["landing_readback_verified"]
+    assert not report["date_evidence_bound_to_verified_pair"]
+    assert not report["official_edition_date_approved"]
