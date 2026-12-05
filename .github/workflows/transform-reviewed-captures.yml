@@ -159,6 +159,11 @@ jobs:
         if: ${{ matrix.shard == 2 && !cancelled() }}
         continue-on-error: true
         run: python -m white_list_archive.acquisition.oristano_ods_preflight
+      # Read one exact archived combined PDF and its two frozen official landings.
+      - name: Audit the pinned Belluno combined PDF and landings (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.belluno_archive_preflight
       - name: Recover and replay reviewed archive manifests
         id: archive_replay
         if: matrix.shard == 1
