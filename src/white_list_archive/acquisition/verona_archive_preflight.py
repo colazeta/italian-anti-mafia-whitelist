@@ -28,6 +28,12 @@ NOV27_PINS = (
     ("applicant", "267001344513f602bec6d5b36cbff8aeed3cb4851f3dc55c28514fa7e6b64c06", 325364),
 )
 NOV27_REVISION = "0cb71f05ec1dacc83441fcc0a680980f2c29751a"
+# Independent edition candidate; frozen robot receipt 47499041142.
+DEC04_PINS = (
+    ("listed", "75db8555f5c7a18f14f79448eac1fa9926cb1927ae21123cf393950bc612b315", 1052111),
+    ("applicant", "58553572741d3ba6b5f8e0183fabdb0a5c8232c47b27edbd055067dcf2992bd0", 333514),
+)
+DEC04_REVISION = "27fb75ad1750f7d7f5211344fe3dcdc910d6be89"
 MAX_PDF_BYTES = 2_000_000
 MAX_PAGES = 250
 MAX_TEXT_PER_PAGE = 250_000
@@ -35,6 +41,7 @@ MAX_TABLE_ROWS_PER_PAGE = 20_000
 MAX_TABLE_CELLS_PER_PAGE = 200_000
 _DATE = re.compile(r"(?<!\d)(?:19\s*[/.-]\s*11\s*[/.-]\s*2026|19\s+novembre\s+2026)(?!\d)", re.I)
 _DATE_27 = re.compile(r"(?<!\d)(?:27\s*[/.-]\s*11\s*[/.-]\s*2026|27\s+novembre\s+2026)(?!\d)", re.I)
+_DATE_DEC04 = re.compile(r"(?<!\d)(?:0?4\s*[/.-]\s*12\s*[/.-]\s*2026|0?4\s+dicembre\s+2026)(?!\d)", re.I)
 _TITLE = {
     "listed": re.compile(r"\b(?:elenco|white\s*list)\b.{0,120}\b(?:iscritte|iscritti)\b", re.I),
     "applicant": re.compile(r"\b(?:elenco|white\s*list)\b.{0,120}\b(?:richiedenti|richieste|istanze)\b", re.I),
@@ -216,6 +223,7 @@ def main() -> int:
     pairs = (
         ("verona_2026_11_19_filename_pair_source_only", ROBOT_REVISION, PINS, _DATE),
         ("verona_2026_11_27_filename_pair_source_only", NOV27_REVISION, NOV27_PINS, _DATE_27),
+        ("verona_2026_12_04_filename_pair_source_only", DEC04_REVISION, DEC04_PINS, _DATE_DEC04),
     )
     try:
         config = StoreConfig.from_env()
