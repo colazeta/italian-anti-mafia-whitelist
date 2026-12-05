@@ -259,3 +259,36 @@ def test_dec04_date_cue_cannot_transfer_from_prior_editions(role, title):
         "filename_date_in_title_line_cue"]
     assert not qa.page_profile(body, role, filename_date_pattern=qa._DATE_DEC04)[
         "filename_date_in_title_line_cue"]
+
+
+def test_dec04_landing_uses_each_exact_link_and_ignores_page_timestamps():
+    l = qa.DEC04_LANDINGS["listed"]
+    a = qa.DEC04_LANDINGS["applicant"]
+    originals = (
+        f'<time>4 dicembre 2026</time><a href="{l[3]}">Elenco imprese iscritte aggiornato al 4 dicembre 2026</a>'
+        f'<a href="{a[3]}">Wrong page for the applicant link</a>'.encode(),
+        f'<time>4 dicembre 2026</time><a href="{a[3]}">richiedenti-4-12-2026.xls_.pdf</a>'.encode(),
+    )
+    pins = {}
+    archived = {}
+    for population, raw, original in zip(("listed", "applicant"), originals, (l, a), strict=True):
+        digest = sha256(raw).hexdigest()
+        pins[population] = original[0], digest, len(raw), original[3]
+        archived[digest] = raw
+
+    class Store:
+        def read_digest_verified(self, key):
+            return archived[key]
+
+    result = qa.review_dec04_landings(Store(), pages=pins)
+    assert result["landings_verified"] == result["roles_with_exact_nonconflicting_link"] == 2
+    assert result["roles_with_explicit_date_in_link"] == 1
+    assert result["results"][1]["explicit_candidate_date_label_matches"] == 0
+    assert not result["official_edition_date_approved"] and not result["public_release_eligible"]
+    assert "Wrong page" not in json.dumps(result)
+
+    del archived[pins["applicant"][1]]
+    missing = qa.review_dec04_landings(Store(), pages=pins)
+    assert missing["landings_verified"] == missing["roles_with_exact_nonconflicting_link"] == 1
+    assert missing["results"][1]["review_code"] == "landing_readback_or_link_review_failed"
+    assert missing["results"][1]["matched_exact_attachment_anchors"] == 0
