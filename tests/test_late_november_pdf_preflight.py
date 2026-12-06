@@ -761,3 +761,32 @@ def test_alessandria_update_inside_grid_but_before_heading_and_identity(role, wi
         assert report["same_explicit_update_template_above_heading_and_first_identity"] is passed
         assert report["december"]["row_placement_counts"] == {placement: 1}
         assert "Synthetic" not in repr(report) and "dicembre" not in repr(report)
+
+
+def test_alessandria_december_residuals_use_exact_multiplicity_and_reviewed_header_boundary():
+    h, a, b, c, u = (("sensitive-" + tag,) for tag in "habcu")
+    heading = ("Ragione sociale", "Codice fiscale")
+    r = qa._alessandria_december_residual_comparison(
+        [h, a, a, b, c, u], [a, b], [a, c], [h, heading], "applicant",
+    )
+    assert r["october_header_envelope_recognised"]
+    assert r["december_tuple_continuity"] == {
+        "exact_october_header_envelope_tuple": 1,
+        "exact_residual_in_both_priors": 1,
+        "exact_residual_in_october_only": 1,
+        "exact_residual_in_november_only": 1,
+        "no_exact_prior_tuple": 2,
+    }
+    assert not r["dispositions_approved"] and "sensitive" not in repr(r)
+    bad = qa._alessandria_december_residual_comparison([h], [], [], [h], "applicant")
+    assert bad["december_tuple_continuity"] == {"no_exact_prior_tuple": 1}
+
+
+def test_alessandria_december_residual_comparison_rejects_profile_drift():
+    profile = {"counts": {"physical_rows": 2, "identity_bearing_rows": 1,
+                          "unresolved_nonidentity_rows": 1}, "all_physical_rows_sha256": "fixture"}
+    pin = (2, 1, "fixture")
+    qa._alessandria_require_residual_profile(profile, [("fixture",)], pin)
+    for rows, tested_pin in [([], pin), ([("fixture",)], (2, 1, "other"))]:
+        with pytest.raises(ValueError, match="residual census drift"):
+            qa._alessandria_require_residual_profile(profile, rows, tested_pin)

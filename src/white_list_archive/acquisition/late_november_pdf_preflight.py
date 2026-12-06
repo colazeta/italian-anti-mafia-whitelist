@@ -826,25 +826,83 @@ def _alessandria_verified_pdf(store, expected_sha, size):
     return raw
 
 
+_AL_DECEMBER_PHYSICAL_PINS = {
+    "listed": (768, 731, "4ec2c9d90a9a5dbfb22ca72492214e66e1a12b0aa5cb9f4f4423a423b768ca41"),
+    "applicant": (67, 65, "d8adb0099086e06f32d72684a4d81a2f58854340d9cba26c84ed3ef781a32e8d"),
+}
+_AL_NOVEMBER_PHYSICAL_PINS = {
+    "listed": (768, 731, "e66b4e2e515f66ada3d1fbd619c71aecd5f19b1735225064a93d663367616384"),
+    "applicant": (66, 64, "05f91ccc3147546038d34a9d1377d6a37f95eb99139c96b702877905270824f1"),
+}
+
+
+def _alessandria_require_residual_profile(profile, rows, pin):
+    counts = profile["counts"]
+    actual = (counts["physical_rows"], counts["identity_bearing_rows"],
+              profile["all_physical_rows_sha256"])
+    if (actual != pin or len(rows) != counts["unresolved_nonidentity_rows"]
+            or counts.get("pages_not_one_table", 0) or counts.get("unexpected_width_rows", 0)):
+        raise ValueError("Alessandria residual census drift")
+
+
+def _alessandria_december_residual_comparison(current, oct_residuals, nov_residuals, oct_prefix, population):
+    # The prefix must reproduce the prior accepted header envelope; otherwise
+    # compare only exact residual tuples. Consume exact occurrences as multisets.
+    limit = 10 if population == "listed" else 2
+    prefix_ok = (len(oct_prefix) == limit and any(
+        re.search(r"\b(?:ragione sociale|codice fiscale|partita iva)\b", cell, re.I)
+        for cell in oct_prefix[-1]
+    ))
+    oct_counts = Counter(oct_residuals)
+    nov_counts = Counter(nov_residuals)
+    prefix_counts = Counter(oct_prefix if prefix_ok else [])
+    categories = Counter()
+    for row in current:
+        oct_match, nov_match, prefix_match = (counter[row] > 0 for counter in
+                                               (oct_counts, nov_counts, prefix_counts))
+        for counter, match in ((oct_counts, oct_match), (nov_counts, nov_match),
+                               (prefix_counts, prefix_match)):
+            if match:
+                counter[row] -= 1
+        if prefix_match:
+            category = "exact_october_header_envelope_tuple"
+        elif oct_match and nov_match:
+            category = "exact_residual_in_both_priors"
+        elif oct_match:
+            category = "exact_residual_in_october_only"
+        elif nov_match:
+            category = "exact_residual_in_november_only"
+        else:
+            category = "no_exact_prior_tuple"
+        categories[category] += 1
+    return {"october_header_envelope_recognised": bool(prefix_ok),
+            "october_residual_count": len(oct_residuals), "november_residual_count": len(nov_residuals),
+            "december_residual_count": len(current), "december_tuple_continuity": dict(sorted(categories.items())),
+            "dispositions_approved": False}
+
+
 def audit_alessandria_december(store):
     """Review the newly archived PDFs, never transfer November approval or rows."""
     from white_list_archive.parsers.alessandria_october import PROFILES
 
     revision, _, landing_pins = ALESSANDRIA_LANDING_PINS[1]
     attachments = landing_pins["alessandria"][1]
+    november_pins = {role: (digest, size) for role, digest, size in ALESSANDRIA_PINS}
     results = []
     for population, _, digest, size, _ in attachments:
         old = PROFILES["listed" if population == "listed" else "applicants"]
         item = {"population": population, "candidate_sha256": digest, "candidate_bytes": size,
                 "reviewed_october_sha256": old["sha256"],
                 "candidate_source_bytes_verified": False, "october_source_bytes_verified": False}
+        december_rows = []
         try:
             raw = _alessandria_verified_pdf(store, digest, size)
             item["candidate_source_bytes_verified"] = True
             candidate_prefix = []
             with pdfplumber.open(BytesIO(raw)) as pdf:
                 item["candidate_physical_profile"] = alessandria_physical_profile(
-                    pdf.pages, population, private_prefix=candidate_prefix, date_pattern=_ALESSANDRIA_DECEMBER_DATE,
+                    pdf.pages, population, private_prefix=candidate_prefix, private_residuals=december_rows,
+                    date_pattern=_ALESSANDRIA_DECEMBER_DATE,
                 )
                 try:
                     candidate_margin = _alessandria_first_page_margin_clues(pdf.pages[0], _ALESSANDRIA_DECEMBER_DATE, population=population)
@@ -874,6 +932,30 @@ def audit_alessandria_december(store):
                 item["printed_title_review"] = _alessandria_december_title_evidence(
                     previous_prefix, candidate_prefix, population,
                 )
+                try:
+                    _alessandria_require_residual_profile(item["candidate_physical_profile"], december_rows,
+                                                          _AL_DECEMBER_PHYSICAL_PINS[population])
+                    oct_rows, nov_rows, prefix = [], [], []
+                    with pdfplumber.open(BytesIO(raw)) as oct_pdf:
+                        october_profile = alessandria_physical_profile(
+                            oct_pdf.pages, population, private_residuals=oct_rows,
+                            private_prefix=prefix, date_pattern=_OCTOBER_DATE,
+                        )
+                    _alessandria_require_residual_profile(october_profile, oct_rows, (
+                        old["physical_rows"], old["source_rows"], old["row_digest"],
+                    ))
+                    november_raw = _alessandria_verified_pdf(store, *november_pins[population])
+                    with pdfplumber.open(BytesIO(november_raw)) as nov_pdf:
+                        november_profile = alessandria_physical_profile(
+                            nov_pdf.pages, population, private_residuals=nov_rows,
+                        )
+                    _alessandria_require_residual_profile(november_profile, nov_rows,
+                                                          _AL_NOVEMBER_PHYSICAL_PINS[population])
+                    item["residual_continuity"] = _alessandria_december_residual_comparison(
+                        december_rows, oct_rows, nov_rows, prefix, population,
+                    )
+                except Exception as exc:
+                    item["residual_continuity_error_type"] = type(exc).__name__
             except Exception as exc:
                 item["printed_title_review_error_type"] = type(exc).__name__
         results.append(item)
@@ -890,6 +972,7 @@ def audit_alessandria_december(store):
                 x.get("printed_margin_review", {}).get(
                     "same_explicit_update_template_above_heading_and_first_identity", False
                 ) for x in results),
+            "residual_continuity_comparisons_completed": sum("residual_continuity" in x for x in results),
             "source_edition_approved": False, "official_edition_date_approved": False,
             "logical_record_count_approved": False, "privacy_approved": False, "public_release_eligible": False,
             "postgresql_writes": 0, "public_promotions": 0, "results": results}
