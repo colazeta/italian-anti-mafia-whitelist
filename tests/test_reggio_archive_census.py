@@ -69,7 +69,15 @@ def test_read_only_reggio_probe_not_skipped_by_independent_ascoli_failure():
     assert "if: ${{ matrix.shard == 0 && !cancelled() }}" in block
     assert "continue-on-error: true" in block
     ascoli = workflow.split("- name: Materialise exact reviewed Ascoli source snapshot (private only)", 1)[1]
-    assert "continue-on-error: true" not in ascoli.split("- name:", 1)[0]
+    ascoli_block = ascoli.split("- name:", 1)[0]
+    assert "id: ascoli-write" in ascoli_block
+    assert "continue-on-error: true" in ascoli_block
+    # Failure remains fatal at the terminal gate, not silently green, while
+    # other independent archive QA steps can still run.
+    terminal = workflow.split("- name: Surface blocked private database stages after independent work", 1)[1].split("- name:", 1)[0]
+    assert "always()" in terminal
+    assert "steps.ascoli-write.outcome == 'failure'" in terminal
+    assert "exit 1" in terminal
 
 
 def test_applicant_title_date_is_redacted_and_not_an_approved_edition():
