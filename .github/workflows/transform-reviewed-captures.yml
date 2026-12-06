@@ -167,12 +167,12 @@ jobs:
         if: ${{ matrix.shard == 2 && !cancelled() }}
         continue-on-error: true
         run: python -m white_list_archive.acquisition.dec04_chieti_oristano_review
-      # Four frozen Roma PDF originals, aggregate source evidence only, no database.
+      # Exact Roma December fingerprints; narrow exception evidence only, no database.
       - name: Check archived Roma December field gates (source only)
         if: ${{ matrix.shard == 2 && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
         continue-on-error: true
         timeout-minutes: 2
-        run: python -m white_list_archive.acquisition.roma_december_field_qa
+        run: python -m white_list_archive.acquisition.roma_december_field_qa --candidate-exceptions
       # Exact archived ODS only, under the same evidence-archive boundary.
       - name: Verify the two pinned Oristano ODS originals (source only)
         if: ${{ matrix.shard == 2 && !cancelled() }}

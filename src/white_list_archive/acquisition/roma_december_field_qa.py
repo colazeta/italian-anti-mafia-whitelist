@@ -4,6 +4,7 @@ from datetime import date
 from io import BytesIO
 import json
 import re
+import sys
 
 import pdfplumber
 
@@ -11,11 +12,13 @@ from .dec03_landing_review import MAX_ATTACHMENT, _read
 from .roma_december_archive_qa import BASELINE_PDFS, MAX_PAGES, PINS
 from ..parsers.roma_positioned import (
     _APPLICANT_UPDATE_NOTES, _LISTED_OTHER_NOTES, _LISTED_UPDATE_NOTES,
+    _REVIEWED_BAD_APPLICANT_DATES, _REVIEWED_BAD_LISTED_DATES,
     _row_starts, _sections, _text_in_band,
 )
 from ..storage.evidence import EvidenceStore, StoreConfig, client_for
 
 SCOPE = "roma_december_field_gate_source_only"
+EXCEPTION_SCOPE = "roma_december_exact_exception_source_only"
 # Independent geometry receipt #440, not authenticated logical populations.
 DECEMBER_GEOMETRY = {"listed": (171, 2196), "applicant": (149, 2373)}
 BASELINE_VOCABULARY = {"listed": (954, 9, 2), "applicant": (3, 20, 2)}
@@ -154,15 +157,98 @@ def audit(store, *, pins=PINS, baselines=BASELINE_PDFS, scanner=scan):
     }
 
 
+
+def _exception_category(value):
+    # Fixed clues only. Never return source text or map an editorial outcome.
+    clean = value.strip().upper()
+    if clean in {"NOTE", "NOTA", "ANNOTAZIONI", "SEZIONE", "SEZIONI"}:
+        return "exact_header_word"
+    if clean in _LISTED_UPDATE_NOTES or clean in {
+        "IN FASE DI AGGIORNAMENTO", "AGGIORNAMENTO IN CORSO.", "IN FASE DI RINNOVO",
+        "RINNOVO IN CORSO",
+    }:
+        return "explicit_update_wording_clue"
+    if re.fullmatch(r"(?:IN ISTRUTTORIA|ISTRUTTORIA IN CORSO|IN ATTESA DI ISTRUTTORIA)[.]?", clean):
+        return "explicit_procedural_wording_clue"
+    if clean in _LISTED_OTHER_NOTES:
+        return "wording_known_only_in_listed_population"
+    if re.search(r"\b(?:DINIEGO|RESPINT[AO]|RINUNCI[AO]|ARCHIVIAT[AO]|SOSPES[AO]|CANCELLAT[AO])\b", clean):
+        return "administrative_term_without_outcome_inference"
+    return "unclassified"
+
+
+def candidate_exceptions(raw, role):
+    listed = role == "listed"
+    rows = 0
+    known_bad = _REVIEWED_BAD_LISTED_DATES if listed else _REVIEWED_BAD_APPLICANT_DATES
+    malformed = Counter()
+    clues = Counter()
+    with pdfplumber.open(BytesIO(raw)) as pdf:
+        pages = len(pdf.pages)
+        if not 0 < pages <= MAX_PAGES:
+            raise ValueError("PDF page bound")
+        for page in pdf.pages:
+            words = page.extract_words(x_tolerance=1, y_tolerance=2,
+                                       keep_blank_chars=False, use_text_flow=False)
+            starts, _ = _row_starts(words, listed=listed)
+            rows += len(starts)
+            for i, top in enumerate(starts):
+                hi = starts[i + 1] - 3 if i + 1 < len(starts) else 540
+                primary = _text_in_band(words, 426, 486 if listed else 492, top - 3, hi)
+                expiry = _text_in_band(words, 582, 648, top - 3, hi) if listed else ""
+                malformed.update(v for v in (primary, expiry) if _day(v) == "unparseable")
+                if not listed:
+                    note = _text_in_band(words, 564, 850, top - 3, hi)
+                    if _note(note, listed=False) == "unclassified":
+                        clues[_exception_category(note)] += 1
+                        if _text_in_band(words, 564, 850, top - 1.6, top + 1.6):
+                            clues["exception_has_text_on_row_start_line"] += 1
+            page.close()
+    return {
+        "geometry_matches_prior_receipt": (pages, rows) == DECEMBER_GEOMETRY[role],
+        "malformed_date_counts_exactly_match_september": malformed == Counter({v: 1 for v in known_bad}),
+        "malformed_date_occurrences": sum(malformed.values()),
+        "malformed_date_occurrences_outside_september_vocabulary":
+            sum(n for v, n in malformed.items() if v not in known_bad),
+        "applicant_exception_clues_not_outcomes": dict(clues),
+    }
+
+
+def audit_candidate_exceptions(store, pins=PINS, scanner=candidate_exceptions):
+    results = []
+    for role, _, (_, sha, size) in pins:
+        row = {"population": role, "candidate_sha256": sha,
+               "candidate_readback_verified": False}
+        try:
+            raw = _read(store, sha, size, MAX_ATTACHMENT)
+            row["candidate_readback_verified"] = True
+            row.update(scanner(raw, role))
+        except Exception as exc:
+            row["error_type"] = type(exc).__name__
+        results.append(row)
+    return {
+        "scope": EXCEPTION_SCOPE, "review_only": True, "edition_reference_date_approved": False,
+        "logical_population_census_approved": False, "privacy_approved": False,
+        "publication_approved": False, "results": results,
+    }
+
+
 def main():
+    args = sys.argv[1:]
+    if args not in ([], ["--candidate-exceptions"]):
+        return 2
+    scope = EXCEPTION_SCOPE if args else SCOPE
     try:
         config = StoreConfig.from_env()
-        report = audit(EvidenceStore(client_for(config), config))
+        store = EvidenceStore(client_for(config), config)
+        report = audit_candidate_exceptions(store) if args else audit(store)
     except Exception as exc:
-        print(json.dumps({"scope": SCOPE, "review_only": True,
+        print(json.dumps({"scope": scope, "review_only": True,
                           "error_type": type(exc).__name__}, sort_keys=True))
         return 1
     print(json.dumps(report, sort_keys=True))
+    if args:
+        return int(any(not row.get("geometry_matches_prior_receipt") for row in report["results"]))
     return int(any(not row["baseline_vocabulary_and_geometry_reproduced"]
                    or not row["candidate_geometry_reproduced"] for row in report["results"]))
 
