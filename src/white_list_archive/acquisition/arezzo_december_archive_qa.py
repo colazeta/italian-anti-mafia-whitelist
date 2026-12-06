@@ -1,6 +1,7 @@
 """Read-only QA for three exact archived Arezzo source observations.
 Never infer a common edition or release from coexistence on an official page.
 """
+from collections import Counter
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -10,7 +11,10 @@ import openpyxl
 from docx import Document
 
 from white_list_archive.acquisition.dec03_landing_review import MAX_HTML, review_html
-from white_list_archive.parsers.arezzo_openxml import parse_arezzo_applicants, parse_arezzo_listed
+from white_list_archive.parsers.arezzo_openxml import (
+    _applicant_activities, _clean, _source_date, _validate_listed_header,
+    parse_arezzo_applicants, parse_arezzo_listed,
+)
 from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
 
 SCOPE = "arezzo_december_exact_observations"
@@ -50,8 +54,39 @@ def _present(value):
     return value is not None and bool(str(value).strip())
 
 
+def _listed_row_gate(row):
+    values = list(row) + [None] * max(0, 7 - len(row))
+    cleaned = [_clean(x) for x in values[:7]]
+    if not any(cleaned):
+        return "only_outside_parser_width"
+    missing = sum(not cleaned[i] for i in (0, 3, 4, 5))
+    if missing:
+        labels = {0: "name", 3: "identifier", 4: "listing_date", 5: "expiry_date"}
+        if missing > 1:
+            return "multiple_required_cells_blank"
+        return next("blank_" + label for i, label in labels.items() if not cleaned[i])
+    return "candidate_shape" if _source_date(values[5]) else "unparsed_expiry_date"
+
+
+def _applicant_row_gate(row):
+    values = list(row) + [""] * max(0, 6 - len(row))
+    cleaned = [_clean(x) for x in values[:6]]
+    if not any(cleaned):
+        return "only_outside_parser_width"
+    if not cleaned[0] or not cleaned[3] or not cleaned[5]:
+        return "required_cell_blank"
+    if not _source_date(cleaned[5]):
+        return "unparsed_application_date"
+    try:
+        _applicant_activities(cleaned[4])
+    except ValueError:
+        # Never normalize an unknown activity into a legal source category.
+        return "unmapped_activity_wording"
+    return "candidate_shape"
+
+
 def _physical_rows(raw, role):
-    """Independently count nonempty data rows and populated cells past fixed columns."""
+    """Count physical rows and report only bounded, non-identifying gate categories."""
     if role == "listed":
         book = openpyxl.load_workbook(BytesIO(raw), data_only=True, read_only=True)
         try:
@@ -61,24 +96,34 @@ def _physical_rows(raw, role):
             for sheet in book.worksheets:
                 if not sheet.max_row or not sheet.max_column or sheet.max_row > 3000 or sheet.max_column > 30:
                     raise ValueError("Worksheet dimensions outside review bounds")
+                top = list(sheet.iter_rows(min_row=1, max_row=5, values_only=True))
+                _validate_listed_header(top, sheet.title)
+                if not _clean(top[3][0]).casefold().startswith("sezione"):
+                    raise ValueError("Listed section heading changed")
                 rows.extend(sheet.iter_rows(min_row=6, values_only=True))
         finally:
             book.close()
-        width = 7
+        width, classifier = 7, _listed_row_gate
     else:
         doc = Document(BytesIO(raw))
-        if len(doc.tables) != 1 or len(doc.tables[0].rows) > 3000:
+        if len(doc.tables) != 1 or not 1 <= len(doc.tables[0].rows) <= 3000:
             raise ValueError("Applicant table shape outside review bounds")
+        header = " | ".join(_clean(c.text).casefold() for c in doc.tables[0].rows[0].cells)
+        if any(x not in header for x in ("ragione sociale", "sede legale", "codice fiscale",
+                                          "attività", "data di presentazione")):
+            raise ValueError("Applicant header changed")
         rows = [tuple(cell.text for cell in row.cells) for row in doc.tables[0].rows[1:]]
-        width = 6
-    return (sum(any(_present(v) for v in row) for row in rows),
-            sum(any(_present(v) for v in row[width:]) for row in rows))
+        width, classifier = 6, _applicant_row_gate
+    nonempty = [row for row in rows if any(_present(v) for v in row)]
+    return (len(nonempty),
+            sum(any(_present(v) for v in row[width:]) for row in nonempty),
+            dict(sorted(Counter(classifier(row) for row in nonempty).items())))
 
 
 def profile(raw, candidate):
     role, url, digest, _, _ = candidate
     _check_zip(raw, role)
-    physical, extra = _physical_rows(raw, role)
+    physical, extra, gates = _physical_rows(raw, role)
     parser_name, parser = (("arezzo_listed", parse_arezzo_listed) if role == "listed"
                            else ("arezzo_applicants", parse_arezzo_applicants))
     cfg = {"parser": parser_name, "source_key": "arezzo-qa-" + role,
@@ -86,12 +131,18 @@ def profile(raw, candidate):
            "register_key": "arezzo-ordinary", "register_name": "White List ordinaria",
            "source_page_url": LANDING[0], "resource_url": url, "sha256": digest,
            "population_scope": role, "reference_date": "2026-12-05"}
-    batch = parser(BytesIO(raw), cfg)
+    counts = {"physical_nonempty_data_rows": physical,
+              "rows_with_extra_populated_columns": extra, "row_gate_counts": gates}
+    try:
+        batch = parser(BytesIO(raw), cfg)
+    except ValueError:
+        return {**counts, "parser_completed": False, "parser_error_type": "ValueError",
+                "no_detected_row_gap": False}
     d = batch.diagnostics
     accepted = d["date_rows"] - (d["dropped_date_rows"] if role == "applicant" else 0)
     return {
-        "physical_nonempty_data_rows": physical,
-        "rows_with_extra_populated_columns": extra,
+        **counts,
+        "parser_completed": True,
         "parser_candidate_rows_before_grouping": accepted,
         "parser_dropped_rows": d["dropped_date_rows"],
         "parser_candidate_observations": len(batch.records),

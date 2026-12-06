@@ -93,3 +93,29 @@ def test_xlsx_physically_populated_extra_cell_is_not_silently_discarded():
     assert report["parser_candidate_observations"] == 1
     assert not report["no_detected_row_gap"]
     assert "TEST PRIVATE ENTITY" not in json.dumps(report)
+
+
+def test_docx_unknown_activity_stops_parser_but_exposes_only_aggregate_reason():
+    d = Document()
+    t = d.add_table(rows=1, cols=6)
+    for cell, value in zip(t.rows[0].cells, ("Ragione sociale", "Sede legale", "Sede secondaria",
+                                            "Codice fiscale", "Attività", "Data di presentazione"), strict=True):
+        cell.text = value
+    for cell, value in zip(t.add_row().cells, ("ONLY FIXTURE ENTITY", "Arezzo", "", "01234567890",
+                                                "FIXTURE UNKNOWN ACTIVITY", "30/11/2026"), strict=True):
+        cell.text = value
+    f = BytesIO()
+    d.save(f)
+    b = f.getvalue()
+    report = qa.profile(b, _pinned("applicant", qa.BASE + "sample.docx", b, "2026-12-01"))
+    assert report["row_gate_counts"] == {"unmapped_activity_wording": 1}
+    assert not report["parser_completed"]
+    assert not report["no_detected_row_gap"]
+    assert "FIXTURE UNKNOWN ACTIVITY" not in json.dumps(report)
+    assert "ONLY FIXTURE ENTITY" not in json.dumps(report)
+
+
+def test_listed_missing_fields_and_unparseable_expiry_are_distinct():
+    assert qa._listed_row_gate(["Company", "Office", "", "", "1/1/2025", "1/1/2027"]) == "blank_identifier"
+    assert qa._listed_row_gate(["Company", "Office", "", "01234567890", "1/1/2025", "broken"]) == "unparsed_expiry_date"
+    assert qa._listed_row_gate(["Company", "Office", "", "01234567890", "broken", "1/1/2027"]) == "candidate_shape"
