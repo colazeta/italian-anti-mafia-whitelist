@@ -142,3 +142,19 @@ def test_identity_cell_geometry_needs_both_columns_and_full_bijection():
     assert check._identity_cell_date_profile(geom, [0, 1], dates, hits) == {
         "pages_with_unavailable_identity_cell_geometry": 1
     }
+
+
+def test_ancillary_table_diagnostic_distinguishes_geometry_and_reviewable_shapes():
+    main = (20, 30, 530, 500)
+    box = (545, 30, 620, 500)
+    dates = [["Data di presentazione dell’istanza"], ["01/10/2025"], ["02/10/2025"]]
+    report = check._other_applicant_table(dates, box, main)
+    assert report["ancillary_tables_date_column_candidate"] == 1
+    assert report["ancillary_rows_with_standalone_date"] == 2
+    assert "01/10/2025" not in repr(report)
+    assert check._other_applicant_table(dates, (10, 30, 40, 500), main)["ancillary_tables_date_column_candidate"] == 0
+    assert check._other_applicant_table([*dates, ["Private field"]], box, main)["ancillary_tables_date_column_candidate"] == 0
+    legend = [["Sezione I", "sector one"], ["II", "sector two"], ["III", "sector three"]]
+    assert check._other_applicant_table(legend, box, main)["ancillary_tables_section_key_candidate"] == 1
+    assert check._other_applicant_table([*legend, ["II", "another"]], box, main)["ancillary_tables_section_key_candidate"] == 0
+    assert check._other_applicant_table([*legend, ["IV", "00000000001"]], box, main)["ancillary_tables_section_key_candidate"] == 0

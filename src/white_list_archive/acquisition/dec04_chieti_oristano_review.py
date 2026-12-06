@@ -10,7 +10,7 @@ import re
 
 from white_list_archive.acquisition.chieti_archive_preflight import MAX_BYTES, profile_doc
 from white_list_archive.acquisition.dec03_landing_review import (
-    MAX_HTML, _Anchors, _date_label, _population_label, review_html,
+    MAX_HTML, _Anchors, _population_label, review_html,
 )
 from white_list_archive.acquisition.la_spezia_archive_preflight import profile_html
 from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
@@ -86,7 +86,7 @@ def profile_oristano_notice_date(raw, population):
     suffix = "white-list-elenco-imprese-" + ("iscritte" if population == "listed" else "richiedenti-iscrizione")
     page = HOST + "/it/prefetture/oristano/" + suffix
     url = ORISTANO_ATTACHMENT_ROUTES[population]
-    clue = ORISTANO_CANDIDATE_DATE[population]
+    year, month, day = map(int, ORISTANO_CANDIDATE_DATE[population].split("-"))
     html = raw.decode("utf-8", errors="strict")
     anchors = _Anchors(page, [url])
     anchors.feed(html)
@@ -101,11 +101,13 @@ def profile_oristano_notice_date(raw, population):
     # a population-specific phrase and an explicit as-of/update date.
     def says_date(label):
         label = re.sub(r"\baggiornat([oaie])\s+alla data del\b", r"aggiornat\1 al", label)
-        explicit = re.search(
+        cues = list(re.finditer(
             r"\b(?:aggiornat[oaie]|aggiornamento|iscritt[ei]|richiedent[ie](?:\s+(?:l['’]\s*)?iscrizion[ei])?"
-            r"|(?:alle|nelle|in) white[- ]list)\s+al\s+(.+)$", label,
-        )
-        return bool(explicit and _date_label("aggiornato al " + explicit.group(1), clue))
+            r"|(?:alle|nelle|in) white[- ]list)\s+al\s+", label,
+        ))
+        # Never borrow a later date from a different event in the same text.
+        expected = rf"(?:0?{day}\s*[/.-]\s*0?{month}\s*[/.-]\s*{year}|{day}\s+novembre\s+{year})\b"
+        return bool(cues and all(re.match(expected, label[cue.end():]) for cue in cues))
 
     matching = [label for label in labels if _population_label(label) == population]
     conflicts = sum(_population_label(label) not in {None, population} for label in labels)

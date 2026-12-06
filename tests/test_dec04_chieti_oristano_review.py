@@ -97,3 +97,22 @@ def test_oristano_explicit_dates_require_exact_role_and_human_words():
     assert not qa.profile_oristano_notice_date(raw, "applicant")["same_population_anchor_date_evidence"]
     only_file = f'<a href="{target}">imprese-iscritte-al-24.11.2026.ods</a>'.encode()
     assert not qa.profile_oristano_notice_date(only_file, "listed")["same_population_anchor_date_evidence"]
+
+
+def test_oristano_notice_does_not_borrow_a_later_unrelated_date():
+    target = qa.ORISTANO_ATTACHMENT_ROUTES["listed"]
+    text = "Elenco imprese iscritte aggiornato al 23 novembre 2026; avviso del 24 novembre 2026"
+    raw = f'<main><p>{text}</p><a href="{target}">{text}</a></main>'.encode()
+    got = qa.profile_oristano_notice_date(raw, "listed")
+    assert got["population_label_matches"] == 1
+    assert got["explicit_date_exact_anchor_matches"] == got["explicit_date_main_paragraph_matches"] == 0
+    assert not got["same_population_anchor_date_evidence"]
+
+
+def test_oristano_notice_rejects_conflicting_cues_but_not_unrelated_trailing_date():
+    target = qa.ORISTANO_ATTACHMENT_ROUTES["applicant"]
+    text = "Elenco imprese richiedenti iscrizione al 30/11/2026; avviso del 2 dicembre 2026"
+    raw = f'<a href="{target}">{text}</a>'.encode()
+    assert qa.profile_oristano_notice_date(raw, "applicant")["same_population_anchor_date_evidence"]
+    raw = f'<a href="{target}">{text}; aggiornato al 1 dicembre 2026</a>'.encode()
+    assert not qa.profile_oristano_notice_date(raw, "applicant")["same_population_anchor_date_evidence"]
