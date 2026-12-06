@@ -69,6 +69,7 @@ def test_workflow_gates_only_database_dependent_stages_and_retains_failure():
         "Backfill bounded missing snapshots of exact approved archived inputs",
         "Retain consistent private database KPI checkpoint",
     ):
+        assert "steps.db-preflight.outcome == 'success'" in step(name)
         assert "steps.db-preflight.outputs.available == 'true'" in step(name)
     for name in (
         "Audit archived Cagliari November pairs (source only)",
@@ -79,9 +80,14 @@ def test_workflow_gates_only_database_dependent_stages_and_retains_failure():
         "Extract unbound archived candidates for private review",
     ):
         assert "db-preflight" not in step(name)
+    preflight = step("Check private database availability without exposing provider details")
+    assert "timeout --kill-after=5s 45s python -m " in preflight
+    assert "timeout-minutes: 2" in preflight
+    assert "continue-on-error: true" in preflight
     terminal = step("Surface blocked private database stages after independent work")
     assert "always()" in terminal and "exit 1" in terminal
-    for condition in ("steps.db-preflight.outputs.available != 'true'",
+    for condition in ("steps.db-preflight.outcome != 'success'",
+                      "steps.db-preflight.outputs.available != 'true'",
                       "steps.ascoli-write.outcome == 'failure'",
                       "steps.historical-write.outcome == 'failure'"):
         assert condition in terminal

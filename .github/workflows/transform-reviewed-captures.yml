@@ -152,7 +152,9 @@ jobs:
       # archive-only work independent; an unavailable DB is a final failure.
       - name: Check private database availability without exposing provider details
         id: db-preflight
-        run: python -m white_list_archive.acquisition.database_preflight
+        continue-on-error: true
+        timeout-minutes: 2
+        run: timeout --kill-after=5s 45s python -m white_list_archive.acquisition.database_preflight
       # Finite archive-only QA, independent of failed database stages.
       - name: Audit finite late-November Perugia Reggio Savona PDFs (source only)
         if: ${{ matrix.shard == 2 && !cancelled() }}
@@ -180,7 +182,7 @@ jobs:
         run: python -m white_list_archive.acquisition.messina_archive_preflight
       - name: Recover and replay reviewed archive manifests
         id: archive_replay
-        if: ${{ matrix.shard == 1 && steps.db-preflight.outputs.available == 'true' }}
+        if: ${{ matrix.shard == 1 && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
         continue-on-error: true
         run: python -m white_list_archive.acquisition.recover_reviewed_manifest
       # Read exactly four publicly documented legacy SHA pins in the primary
@@ -200,7 +202,7 @@ jobs:
       # the existing relational writer is called; never approve or publish.
       - name: Materialise exact reviewed Ascoli source snapshot (private only)
         id: ascoli-write
-        if: ${{ matrix.shard == 0 && steps.db-preflight.outputs.available == 'true' }}
+        if: ${{ matrix.shard == 0 && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
         continue-on-error: true
         run: python -m white_list_archive.acquisition.ascoli_private_snapshot_backfill
       # The preceding Ascoli materialisation may fail independently. Keep its
@@ -280,7 +282,7 @@ jobs:
       # source capture checks; never create an edition or public release.
       - name: Reconcile exact historical capture checks in PostgreSQL (source only)
         id: historical-write
-        if: ${{ matrix.shard == 0 && steps.db-preflight.outputs.available == 'true' }}
+        if: ${{ matrix.shard == 0 && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
         continue-on-error: true
         run: python -m white_list_archive.storage.historical_capture_reconciliation
       - name: Validate transformer and candidate-extraction selection contracts
@@ -304,7 +306,7 @@ jobs:
           --state "${RUNNER_TEMP}/robot-state.json"
           --source-config data/publication/multi_prefecture_pilot.json
       - name: Interpret changed captures from verified archive objects
-        if: ${{ steps.db-preflight.outputs.available == 'true' }}
+        if: ${{ steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
         env:
           SHARD: ${{ matrix.shard }}
         run: |
@@ -320,7 +322,7 @@ jobs:
             --report "${RUNNER_TEMP}/auto-transform-summary.json" \
             --public-report /tmp/public-actions/white-list-auto-transform/summary.json
       - name: Backfill bounded missing snapshots of exact approved archived inputs
-        if: ${{ always() && steps.db-preflight.outputs.available == 'true' && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' }}
+        if: ${{ always() && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' }}
         env:
           SHARD: ${{ matrix.shard }}
         run: |
@@ -330,7 +332,7 @@ jobs:
             --code-revision "$(git rev-parse HEAD)" \
             --shard "$SHARD" --shards 4 --limit 4
       - name: Retain consistent private database KPI checkpoint
-        if: ${{ always() && matrix.shard == 0 && steps.db-preflight.outputs.available == 'true' }}
+        if: ${{ always() && matrix.shard == 0 && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
         run: |
           set -euo pipefail
           python -m white_list_archive.acquisition.production_checkpoint \
@@ -398,7 +400,7 @@ jobs:
           retention-days: 14
 
       - name: Surface blocked private database stages after independent work
-        if: ${{ always() && !cancelled() && (steps.db-preflight.outputs.available != 'true' || steps.ascoli-write.outcome == 'failure' || steps.historical-write.outcome == 'failure') }}
+        if: ${{ always() && !cancelled() && (steps.db-preflight.outcome != 'success' || steps.db-preflight.outputs.available != 'true' || steps.ascoli-write.outcome == 'failure' || steps.historical-write.outcome == 'failure') }}
         run: |
           echo 'Private database availability or required database write not verified'
           exit 1
