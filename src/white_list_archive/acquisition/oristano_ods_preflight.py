@@ -39,6 +39,8 @@ ID_HEADERS = {"codice fiscale", "c f", "cf", "partita iva", "p iva", "piva", "co
 
 LITERAL_ID_SHAPE = re.compile(r"(?:[0-9]{11}|[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z])")
 REFERENCE_COLUMN_LIMIT = 32
+IDENTIFIER_TOKEN = re.compile(rf"(?<!\w){LITERAL_ID_SHAPE.pattern}(?!\w)")
+SECTION_LABEL = re.compile(r"(?:SEZ(?:IONE|\.)|CATEGORIA)\s*(?:[IVX]{1,6}|[0-9]{1,2})\b", re.I)
 
 MIME = b"application/vnd.oasis.opendocument.spreadsheet"
 OFFICE = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
@@ -139,6 +141,26 @@ def _cell_identifier_state(cell, literal, *, repeated, has_value, formula):
     return "other_literal"
 
 
+def _residual_literal_profile(literal, state):
+    """Report only lexical clues; never split or assign identifiers."""
+    if state == "separated_digits":
+        return "has_eleven_digit_total" if sum(c in "0123456789" for c in literal) == 11 else "different_digit_total"
+    if state != "other_literal":
+        return None
+    n = sum(1 for _ in IDENTIFIER_TOKEN.finditer(literal.upper()))
+    if n > 1:
+        return "contains_multiple_identifier_shaped_tokens"
+    if n == 1:
+        return "contains_one_identifier_shaped_token"
+    if re.fullmatch(r"[–—-]+", literal) or literal.casefold() in {"n.d.", "n/d", "non disponibile"}:
+        return "explicit_placeholder_shape"
+    if SECTION_LABEL.match(literal):
+        return "starts_with_section_label"
+    if not any(c.isdigit() for c in literal):
+        return "text_without_digits"
+    return "other_without_identifier_shaped_token"
+
+
 def _second_sheet_reference_diagnostic(peer_layouts, candidate_rows):
     """Compare only structural flags; no text, row mappings, or values leave."""
     votes = Counter(peer_layouts)
@@ -149,20 +171,29 @@ def _second_sheet_reference_diagnostic(peer_layouts, candidate_rows):
         "peer_identity_column_layout_variants": len(votes),
         "unanimous_reference_identity_layout": usable,
         "single_literal_rows_examined": len(candidate_rows),
-        "rows_with_identifier_shape_in_any_literal_cell": sum(bool(ids) for _, ids, _ in candidate_rows),
+        "rows_with_identifier_shape_in_any_literal_cell": sum(bool(ids) for _, ids, _, _, _ in candidate_rows),
         "rows_with_reference_name_and_identifier_shape": 0,
         "rows_with_reference_name_without_reference_identifier_shape": 0,
         "rows_with_identifier_shape_only_outside_reference_column": 0,
     }
     missing = Counter()
+    lexical = Counter()
+    covered_by_name = 0
     if usable:
         name_col, id_col = next(iter(votes))
-        for text_cols, id_cols, cell_states in candidate_rows:
+        for text_cols, id_cols, cell_states, literal_classes, spans in candidate_rows:
             counts["rows_with_reference_name_and_identifier_shape"] += name_col in text_cols and id_col in id_cols
             counts["rows_with_reference_name_without_reference_identifier_shape"] += name_col in text_cols and id_col not in id_cols
             counts["rows_with_identifier_shape_only_outside_reference_column"] += bool(id_cols) and id_col not in id_cols
             if name_col in text_cols and id_col not in id_cols:
-                missing[cell_states.get(id_col, "missing_column_slot")] += 1
+                state = cell_states.get(id_col, "missing_column_slot")
+                missing[state] += 1
+                if id_col in literal_classes:
+                    lexical[literal_classes[id_col]] += 1
+                if state == "covered_cell" and name_col < id_col <= spans.get(name_col, name_col):
+                    covered_by_name += 1
+    counts["residual_literal_clue_counts"] = dict(sorted(lexical.items()))
+    counts["residual_covered_cells_spanned_from_name_column"] = covered_by_name
     counts["reference_identifier_shape_residual_states"] = dict(sorted(missing.items()))
     return counts
 
@@ -210,6 +241,8 @@ def profile_ods(raw, *, population=None):
             header_name_cols, header_id_cols, text_cols, id_cols = set(), set(), set(), set()
             literal_outside_bound = False
             cell_states = {}
+            literal_classes = {}
+            spans = {}
             for cell in row:
                 if cell.tag not in {TABLE + "table-cell", TABLE + "covered-table-cell"}:
                     continue
@@ -242,10 +275,19 @@ def profile_ods(raw, *, population=None):
                         first_visible_value = visible_value
                 value = any(cell.get(key, "").strip() for key in VALUE_ATTRS)
                 if track_exception and cols - c < REFERENCE_COLUMN_LIMIT:
-                    state = _cell_identifier_state(cell, " ".join(paragraphs).strip(),
-                                                   repeated=c > 1, has_value=value, formula=f)
+                    literal = " ".join(paragraphs).strip()
+                    state = _cell_identifier_state(cell, literal, repeated=c > 1, has_value=value, formula=f)
+                    clue = _residual_literal_profile(literal, state)
+                    if c == 1 and literal and cell.tag == TABLE + "table-cell" and not f:
+                        span = _repeat(cell, "number-columns-spanned", MAX_COLS)
+                        if cols + span - 1 > MAX_COLS:
+                            raise ValueError("Invalid column span")
+                        if span > 1:
+                            spans[cols] = cols + span - 1
                     for col in range(cols - c + 1, min(cols, REFERENCE_COLUMN_LIMIT) + 1):
                         cell_states[col] = state
+                        if clue is not None:
+                            literal_classes[col] = clue
                 if visible or value or f:
                     populated += c
                 if f:
@@ -258,7 +300,7 @@ def profile_ods(raw, *, population=None):
                     if not literal_outside_bound and len(header_name_cols) == len(header_id_cols) == 1:
                         peer_layouts.append((next(iter(header_name_cols)), next(iter(header_id_cols))))
                 if track_exception and not literal_outside_bound:
-                    exception_literal_rows.append((text_cols, id_cols, cell_states))
+                    exception_literal_rows.append((text_cols, id_cols, cell_states, literal_classes, spans))
                 if diagnose:
                     diagnostic_rows += r
                     full_width_rows += r if populated == 7 else 0
@@ -318,7 +360,7 @@ def audit(store, pins=PINS):
             report["review_status"] = ("ods_structure_unverified" if report["source_bytes_verified"]
                                        else "original_readback_unverified")
         reports.append(report)
-    return {"scope": "oristano_exact_ods_pair_second_sheet_field_residual_source_only", "robot_revision": ROBOT_REVISION,
+    return {"scope": "oristano_exact_ods_pair_second_sheet_token_clues_source_only", "robot_revision": ROBOT_REVISION,
             "originals_sha_verified": sum(r["source_bytes_verified"] for r in reports),
             "physical_profiles_completed": sum("physical_profile" in r for r in reports),
             "edition_approved": False, "privacy_approved": False, "publication_eligible": False,
@@ -331,7 +373,7 @@ def main():
         store = EvidenceStore(client_for(config), config)
         receipt = audit(store)
     except Exception:
-        receipt = {"scope": "oristano_exact_ods_pair_second_sheet_field_residual_source_only",
+        receipt = {"scope": "oristano_exact_ods_pair_second_sheet_token_clues_source_only",
                    "review_status": "protected_readback_unavailable", "publication_eligible": False}
     print(json.dumps(receipt, sort_keys=True))
     return 0 if receipt.get("physical_profiles_completed") == 2 else 1
