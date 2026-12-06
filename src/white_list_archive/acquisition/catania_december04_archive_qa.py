@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from enum import Enum
 from io import BytesIO
 from html.parser import HTMLParser
 from pathlib import Path
@@ -264,13 +265,30 @@ def _column_region_overlap(ranges, anchored, tail):
     }
 
 
+class _TailRegionStage(Enum):
+    SHEET_PRECHECK = "sheet_precheck"
+    ANCHOR_CENSUS = "anchor_census"
+    REGION_METADATA = "region_metadata"
+
+
+class _TailRegionUnavailable(ValueError):
+    def __init__(self, stage):
+        super().__init__(stage.value)
+        self.stage = stage
+
+
 def profile_tail_regions(sheet, *, expected_anchored, expected_tail):
     if (sheet.title != "Foglio1" or not 1 <= sheet.max_row <= MAX_ROWS
             or not 1 <= sheet.max_column <= MAX_COLS):
-        raise ValueError("Unexpected listed sheet geometry")
+        raise _TailRegionUnavailable(_TailRegionStage.SHEET_PRECHECK)
+    try:
+        start = _header_row(sheet, "listed") + 1
+    except Exception:
+        raise _TailRegionUnavailable(_TailRegionStage.SHEET_PRECHECK) from None
     anchored, tail = [], []
     anchor_style = Counter()
-    for row in range(_header_row(sheet, "listed") + 1, sheet.max_row + 1):
+    other_nonempty_shapes = 0
+    for row in range(start, sheet.max_row + 1):
         cells = [sheet.cell(row, col) for col in range(1, 9)]
         values = [_clean(cell.value) for cell in cells]
         if values[3] and values[4]:
@@ -278,18 +296,29 @@ def profile_tail_regions(sheet, *, expected_anchored, expected_tail):
             anchor_style[tuple(cell.style_id for cell in cells)] += 1
         elif not any(values[2:]) and values[0] and values[1]:
             tail.append(row)
+        elif values[3] or values[4] or (values[0] and values[1]) or any(values[5:]):
+            # New incomplete anchors or a different data-like row shape
+            # invalidate the narrow comparison, even if a denominator matches.
+            raise _TailRegionUnavailable(_TailRegionStage.ANCHOR_CENSUS)
         elif any(values):
-            raise ValueError("Additional unclassified row shape")
-    if len(anchored) != expected_anchored or len(tail) != expected_tail or not anchored or min(tail) <= max(anchored):
-        raise ValueError("Tail denominator or placement changed")
-    filter_ranges = [CellRange(sheet.auto_filter.ref)] if sheet.auto_filter.ref else []
-    table_ranges = [CellRange(table.ref) for table in sheet.tables.values()]
-    print_ranges = list(PrintArea.from_string(sheet.print_area).ranges) if sheet.print_area else []
-    merged = sheet.merged_cells.ranges
-    if sum(map(len, (filter_ranges, table_ranges, print_ranges, merged))) > 500:
-        raise ValueError("Range bound")
+            # Align with the existing evidence census: single/sparse leading
+            # cells alone are not part of the picked tail. Count, do not classify.
+            other_nonempty_shapes += 1
+    if (len(anchored) != expected_anchored or len(tail) != expected_tail
+            or not anchored or not tail or min(tail) <= max(anchored)):
+        raise _TailRegionUnavailable(_TailRegionStage.ANCHOR_CENSUS)
+    try:
+        filter_ranges = [CellRange(sheet.auto_filter.ref)] if sheet.auto_filter.ref else []
+        table_ranges = [CellRange(table.ref) for table in sheet.tables.values()]
+        print_ranges = list(PrintArea.from_string(sheet.print_area).ranges) if sheet.print_area else []
+        merged = sheet.merged_cells.ranges
+        if sum(map(len, (filter_ranges, table_ranges, print_ranges, merged))) > 500:
+            raise ValueError("Range bound")
+    except Exception:
+        raise _TailRegionUnavailable(_TailRegionStage.REGION_METADATA) from None
     return {
         "full_signature_rows": len(anchored), "name_office_tail_rows": len(tail),
+        "other_nonempty_physical_shapes": other_nonempty_shapes,
         "auto_filter": _column_region_overlap(filter_ranges, anchored, tail),
         "structured_table": _column_region_overlap(table_ranges, anchored, tail),
         "print_area": _column_region_overlap(print_ranges, anchored, tail),
@@ -309,18 +338,25 @@ def audit_tail_regions(store, primary_report):
     listed = next((r for r in primary_report.get("results", [])
                    if r.get("source_key") == "catania-listed" and r.get("population") == "listed"), {})
     if listed.get("primary_bytes") != "sha256_verified":
-        return {"state": "unknown"}
+        return {"state": "unknown", "stage": "primary_precondition"}
     try:
         raw = _read(store, PINS[0][2], ATTACHMENTS[0][3], 10_000_000)
-        wb = openpyxl.load_workbook(BytesIO(raw), read_only=False, data_only=False)
-        try:
-            if wb.sheetnames != ["Foglio1"]:
-                raise ValueError("Unexpected sheet list")
-            return profile_tail_regions(wb.active, expected_anchored=1934, expected_tail=10)
-        finally:
-            wb.close()
     except Exception:
-        return {"state": "unknown"}
+        return {"state": "unknown", "stage": "pinned_readback"}
+    try:
+        wb = openpyxl.load_workbook(BytesIO(raw), read_only=False, data_only=False)
+    except Exception:
+        return {"state": "unknown", "stage": "workbook_open"}
+    try:
+        if wb.sheetnames != ["Foglio1"]:
+            raise _TailRegionUnavailable(_TailRegionStage.SHEET_PRECHECK)
+        return profile_tail_regions(wb.active, expected_anchored=1934, expected_tail=10)
+    except _TailRegionUnavailable as exc:
+        return {"state": "unknown", "stage": exc.stage.value}
+    except Exception:
+        return {"state": "unknown", "stage": "workbook_profile"}
+    finally:
+        wb.close()
 
 
 def audit_archived_pair(store, *, parser=None):
