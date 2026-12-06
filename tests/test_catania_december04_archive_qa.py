@@ -205,3 +205,44 @@ def test_semantic_notice_probe_keeps_strict_evidence_and_approval_unchanged():
         "explicit_candidate_date_cues": 1, "other_explicit_update_date_cues": 0,
     }
     assert not got["date_evidence_bound_to_verified_pair"] and not got["official_edition_date_approved"]
+
+
+def test_tail_regions_show_independent_workbook_boundaries_without_cell_values():
+    from openpyxl import Workbook
+    from openpyxl.styles import Font
+    from openpyxl.worksheet.table import Table
+    from pytest import raises
+    from white_list_archive.parsers.catania_candidate import HEADERS
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Foglio1"
+    labels = [HEADERS["listed"].get(pos, "SETTORE") for pos in range(8)]
+    sheet.append(labels)
+    sheet.append(["PRIVATE NAME 1", "PRIVATE PLACE 1", "", "2", "00000000001", "", "", ""])
+    sheet.append(["PRIVATE NAME 2", "PRIVATE PLACE 2", "", "3", "00000000002", "", "", ""])
+    sheet.append(["TAIL NAME 1", "TAIL PLACE 1"])
+    sheet.append(["TAIL NAME 2", "TAIL PLACE 2"])
+    sheet["A5"].font = Font(bold=True)
+    sheet.auto_filter.ref = "A1:H3"
+    sheet.add_table(Table(displayName="Demo", ref="A1:H4"))
+    sheet.print_area = ["A1:H4", "A5:B5"]
+    sheet.merge_cells("D5:E5")
+    sheet.row_dimensions[5].hidden = True
+
+    report = qa.profile_tail_regions(sheet, expected_anchored=2, expected_tail=2)
+    assert report["auto_filter"]["anchored_rows_inside"] == 2
+    assert report["auto_filter"]["tail_rows_inside"] == 0
+    assert report["structured_table"]["tail_rows_inside"] == 1
+    assert report["print_area"] == {"configured_ranges": 2, "ranges_spanning_required_columns": 1,
+                                    "anchored_rows_inside": 2, "tail_rows_inside": 1}
+    assert report["explicit_hidden_tail_rows"] == 1
+    assert report["tail_rows_with_merged_cell_across_sector_or_identifier"] == 1
+    assert report["tail_style_equals_an_anchored_row_style"] == 1
+    assert report["no_row_dispositions"]
+    assert not any(v in repr(report) for v in ("PRIVATE", "TAIL NAME", "00000000001", "A1:H"))
+    with raises(ValueError):
+        qa.profile_tail_regions(sheet, expected_anchored=2, expected_tail=1)
+    sheet["G5"] = "stray data"
+    with raises(ValueError):
+        qa.profile_tail_regions(sheet, expected_anchored=2, expected_tail=2)

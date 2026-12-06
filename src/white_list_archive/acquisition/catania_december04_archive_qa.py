@@ -8,11 +8,19 @@ No new writer, network acquisition, SourceEdition or public promotion.
 from __future__ import annotations
 
 import json
+from collections import Counter
+from io import BytesIO
 from html.parser import HTMLParser
 from pathlib import Path
 import re
 import tempfile
 
+import openpyxl
+from openpyxl.worksheet.cell_range import CellRange
+from openpyxl.worksheet.print_settings import PrintArea
+
+from white_list_archive.parsers.catania_candidate import MAX_COLS, MAX_ROWS, _header_row
+from white_list_archive.parsers.multi_prefecture_tables import _clean
 from white_list_archive.acquisition.dec03_landing_review import MAX_HTML, _read, review_html
 
 from white_list_archive.acquisition.catania_november13_archive_qa import (
@@ -241,6 +249,80 @@ def audit_tail_overlap(store, primary_report):
     return report
 
 
+
+def _column_region_overlap(ranges, anchored, tail):
+    # A range that excludes any of the name/office/sector/ID columns is not
+    # a boundary test for this record layout.
+    usable = [region for region in ranges if region.min_col == 1 and region.max_col >= 5]
+    def contains(row):
+        return any(region.min_row <= row <= region.max_row for region in usable)
+    return {
+        "configured_ranges": len(ranges),
+        "ranges_spanning_required_columns": len(usable),
+        "anchored_rows_inside": sum(contains(row) for row in anchored),
+        "tail_rows_inside": sum(contains(row) for row in tail),
+    }
+
+
+def profile_tail_regions(sheet, *, expected_anchored, expected_tail):
+    if (sheet.title != "Foglio1" or not 1 <= sheet.max_row <= MAX_ROWS
+            or not 1 <= sheet.max_column <= MAX_COLS):
+        raise ValueError("Unexpected listed sheet geometry")
+    anchored, tail = [], []
+    anchor_style = Counter()
+    for row in range(_header_row(sheet, "listed") + 1, sheet.max_row + 1):
+        cells = [sheet.cell(row, col) for col in range(1, 9)]
+        values = [_clean(cell.value) for cell in cells]
+        if values[3] and values[4]:
+            anchored.append(row)
+            anchor_style[tuple(cell.style_id for cell in cells)] += 1
+        elif not any(values[2:]) and values[0] and values[1]:
+            tail.append(row)
+        elif any(values):
+            raise ValueError("Additional unclassified row shape")
+    if len(anchored) != expected_anchored or len(tail) != expected_tail or not anchored or min(tail) <= max(anchored):
+        raise ValueError("Tail denominator or placement changed")
+    filter_ranges = [CellRange(sheet.auto_filter.ref)] if sheet.auto_filter.ref else []
+    table_ranges = [CellRange(table.ref) for table in sheet.tables.values()]
+    print_ranges = list(PrintArea.from_string(sheet.print_area).ranges) if sheet.print_area else []
+    merged = sheet.merged_cells.ranges
+    if sum(map(len, (filter_ranges, table_ranges, print_ranges, merged))) > 500:
+        raise ValueError("Range bound")
+    return {
+        "full_signature_rows": len(anchored), "name_office_tail_rows": len(tail),
+        "auto_filter": _column_region_overlap(filter_ranges, anchored, tail),
+        "structured_table": _column_region_overlap(table_ranges, anchored, tail),
+        "print_area": _column_region_overlap(print_ranges, anchored, tail),
+        "explicit_hidden_tail_rows": sum(bool(getattr(sheet.row_dimensions.get(row), "hidden", False)) for row in tail),
+        "tail_rows_with_merged_cell_across_sector_or_identifier": sum(
+            any(m.min_row <= row <= m.max_row and max(m.min_col, 4) <= min(m.max_col, 5) for m in merged)
+            for row in tail
+        ),
+        "tail_style_equals_an_anchored_row_style": sum(
+            tuple(sheet.cell(row, col).style_id for col in range(1, 9)) in anchor_style for row in tail
+        ),
+        "no_row_dispositions": True,
+    }
+
+
+def audit_tail_regions(store, primary_report):
+    listed = next((r for r in primary_report.get("results", [])
+                   if r.get("source_key") == "catania-listed" and r.get("population") == "listed"), {})
+    if listed.get("primary_bytes") != "sha256_verified":
+        return {"state": "unknown"}
+    try:
+        raw = _read(store, PINS[0][2], ATTACHMENTS[0][3], 10_000_000)
+        wb = openpyxl.load_workbook(BytesIO(raw), read_only=False, data_only=False)
+        try:
+            if wb.sheetnames != ["Foglio1"]:
+                raise ValueError("Unexpected sheet list")
+            return profile_tail_regions(wb.active, expected_anchored=1934, expected_tail=10)
+        finally:
+            wb.close()
+    except Exception:
+        return {"state": "unknown"}
+
+
 def audit_archived_pair(store, *, parser=None):
     """Retain the original contract, replacing only the two candidate byte pins."""
     kwargs = {"pins": PINS}
@@ -263,6 +345,7 @@ def audit_archived_pair(store, *, parser=None):
     result["robot_discovery_revision"] = ROBOT_STATE_REVISION
     result["notice_date_evidence"] = audit_notice(store, result)
     result["tail_overlap_review"] = audit_tail_overlap(store, result)
+    result["tail_region_review"] = audit_tail_regions(store, result)
     return result
 
 
