@@ -576,3 +576,11 @@ def test_savona_485_never_treats_an_inscription_start_or_ambiguous_expiry_as_exp
     assert qa._savona_identifier_shape("ABCDEF00A00A000A") == "personal_tax_code_shape"
     assert qa._savona_identifier_shape("000-000-00000") == "grouped_eleven_digits"
     assert qa._savona_identifier_shape("other private fixture") == "unclassified"
+
+
+def test_savona_485_duplicate_expiry_comparison_needs_matching_resolved_headers():
+    assert qa._savona_compare_expiries(("29/11/2026", ""), ("29/11/2026", None)) == "not_comparable"
+    assert qa._savona_compare_expiries(("29/11/2026", ""), ("29.11.2026", "")) == "same"
+    assert qa._savona_compare_expiries(("29/11/2026", None), ("30/11/2026", None)) == "different"
+    assert qa._savona_compare_expiries(("29/11/2026", ""), ("31/11/2026", "")) == "not_comparable"
+    assert qa._savona_compare_expiries(("", ""), (None, None)) == "not_comparable"

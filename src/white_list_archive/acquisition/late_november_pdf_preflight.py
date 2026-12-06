@@ -863,18 +863,37 @@ def _savona_expiry_slots(cells, standard_slots):
     }
 
 
+def _savona_expiry_date(value):
+    match = re.fullmatch(r"([0-9]{1,2})([/.-])([0-9]{1,2})\2(20[0-9]{2})", value)
+    if not match:
+        return None
+    try:
+        return date(int(match[4]), int(match[3]), int(match[1]))
+    except ValueError:
+        return None
+
+
 def _savona_expiry_relation(value):
     if not value:
         return "blank"
-    match = re.fullmatch(r"([0-9]{1,2})([/.-])([0-9]{1,2})\2(20[0-9]{2})", value)
-    if not match:
-        return "unparsed"
-    try:
-        expiry = date(int(match[4]), int(match[3]), int(match[1]))
-    except ValueError:
+    expiry = _savona_expiry_date(value)
+    if expiry is None:
         return "unparsed"
     edition = date(2026, 11, 30)
     return "before" if expiry < edition else "after" if expiry > edition else "on"
+
+
+def _savona_compare_expiries(previous, current):
+    # None signals unresolved header, distinct from a resolved blank cell.
+    if tuple(text is not None for text in previous) != tuple(text is not None for text in current):
+        return "not_comparable"
+    if not any(previous) or not any(current):
+        return "not_comparable"
+    left = tuple(_savona_expiry_date(text) if text else text for text in previous)
+    right = tuple(_savona_expiry_date(text) if text else text for text in current)
+    if any(raw and parsed is None for raw, parsed in zip(previous + current, left + right)):
+        return "not_comparable"
+    return "same" if left == right else "different"
 
 
 def savona_logical_candidate_pages(pages, population):
@@ -953,8 +972,7 @@ def savona_logical_candidate_pages(pages, population):
                             if population == "listed":
                                 repeated_outcomes[("not_comparable" if not previous[1] or not outcome else
                                                    "same" if previous[1] == outcome else "different")] += 1
-                                repeated_expiries[("not_comparable" if not any(previous[2]) or not any(expiries) else
-                                                   "same" if previous[2] == expiries else "different")] += 1
+                                repeated_expiries[_savona_compare_expiries(previous[2], expiries)] += 1
                     if population == "listed":
                         label = _SAVONA_OUTCOMES.get(outcome, "other" if outcome else "blank")
                         outcomes[label] += 1
