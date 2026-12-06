@@ -118,3 +118,54 @@ def test_notice_corrupt_original_fails_closed():
     assert not report["landing_readback_verified"]
     assert not report["date_evidence_bound_to_verified_pair"]
     assert not report["official_edition_date_approved"]
+
+
+def test_december_tail_comparisons_are_independent_and_denominator_checked(monkeypatch):
+    from hashlib import sha256
+    raw = b"synthetic pinned listed bytes"
+    digest = sha256(raw).hexdigest()
+    monkeypatch.setattr(qa, "PINS", (
+        ("catania-listed", "listed", digest), qa.PINS[1],
+    ))
+    monkeypatch.setattr(qa, "ATTACHMENTS", (
+        ("listed", "unused", digest, len(raw), "2026-12-04"), qa.ATTACHMENTS[1],
+    ))
+
+    class Store:
+        def read_digest_verified(self, key):
+            assert key == digest
+            return raw
+
+    def prior(store, path, key):
+        assert key == qa.PRIOR_LISTED_SHA256
+        assert path.read_bytes() == raw
+        return {"prior_original_sha256_verified": True,
+                "ambiguous_name_office_rows_compared": 10,
+                "names_matching_prior_anchored": 3,
+                "name_office_pairs_matching_prior_anchored": 2}
+
+    def applicant(store, path, key):
+        assert key == qa.PINS[1][2]
+        return {"ambiguous_listed_rows_compared": 9}
+
+    monkeypatch.setattr(qa, "_compare_ambiguous_to_prior_listed", prior)
+    monkeypatch.setattr(qa, "_compare_ambiguous_to_current_applicants", applicant)
+    report = {"results": [{
+        "source_key": "catania-listed", "population": "listed",
+        "primary_bytes": "sha256_verified",
+        "candidate_blocker_class": "unclassified_data_like_row",
+        "candidate_layout_triage": {"unclassified_with_name_and_office": 10},
+    }]}
+    got = qa.audit_tail_overlap(Store(), report)
+    assert got["prior_selected_overlap"]["name_office_pairs_matching_prior_anchored"] == 2
+    assert got["same_candidate_applicant_overlap"] == {"state": "unknown"}
+
+    class CorruptStore:
+        def read_digest_verified(self, key):
+            return b"private provider error"
+
+    unknown = qa.audit_tail_overlap(CorruptStore(), report)
+    assert all(v == {"state": "unknown"} for v in unknown.values())
+    assert "private provider error" not in json.dumps(unknown)
+    report["results"][0]["primary_bytes"] = "unknown"
+    assert qa.audit_tail_overlap(Store(), report) == unknown
