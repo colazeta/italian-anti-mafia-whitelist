@@ -698,6 +698,59 @@ def _alessandria_december_title_evidence(previous, current, population):
     }
 
 
+_AL_EDITION_LINE = re.compile(r"\bwhite\s*list\b", re.I)
+
+
+def _alessandria_first_page_margin_clues(page, date_pattern):
+    """Collect private templates; any possible table overlap stays unresolved."""
+    if not (0 < page.width <= 5000 and 0 < page.height <= 5000):
+        raise ValueError("Alessandria first page dimensions")
+    maximum_y = page.height * .25
+    tables = page.find_tables()
+    first_table_top = min((table.bbox[1] for table in tables), default=None)
+    if first_table_top is not None and not 0 <= first_table_top <= page.height:
+        raise ValueError("Alessandria table coordinates outside page")
+    lines = page.crop((0, 0, page.width, maximum_y)).extract_text_lines(return_chars=False)
+    if sum(len(line.get("text", "")) for line in lines) > MAX_TEXT:
+        raise ValueError("Alessandria margin text bounds")
+    clues = []
+    for line in lines:
+        text = " ".join(line.get("text", "").casefold().split())
+        if len(date_pattern.findall(text)) != 1:
+            continue
+        label = "explicit_update" if _LABEL.search(text) else "white_list_title" if _AL_EDITION_LINE.search(text) else None
+        if label is None:
+            continue
+        top, bottom = line.get("top"), line.get("bottom")
+        if not (isinstance(top, (int, float)) and isinstance(bottom, (int, float))
+                and 0 <= top < bottom <= maximum_y):
+            placement = "coordinates_unresolved"
+        elif first_table_top is None:
+            placement = "table_boundary_unresolved"
+        elif bottom <= first_table_top:
+            placement = "strictly_above_first_table"
+        else:
+            placement = "inside_or_overlapping_table_band"
+        # This intermediate is used only in-memory and never goes into a receipt.
+        clues.append((label, placement, date_pattern.sub("<edition-date>", text)))
+    return clues
+
+
+def _alessandria_compare_margin_clues(prior, current):
+    def safe_counts(clues):
+        labels = Counter(label for label, _, _ in clues)
+        geometry = Counter(place for _, place, _ in clues)
+        return {"label_counts": dict(sorted(labels.items())),
+                "placement_counts": dict(sorted(geometry.items()))}
+
+    match = len(prior) == len(current) == 1 and prior[0] == current[0]
+    return {"october": safe_counts(prior), "december": safe_counts(current),
+            "single_date_masked_template_and_placement_match": bool(match),
+            "single_template_match_strictly_outside_table": bool(match and
+                current[0][1] == "strictly_above_first_table"),
+            "date_clue_only": True}
+
+
 def _alessandria_verified_pdf(store, expected_sha, size):
     raw = store.read_digest_verified(expected_sha)
     if (not isinstance(raw, bytes) or len(raw) != size or len(raw) > MAX_BYTES or
@@ -726,6 +779,11 @@ def audit_alessandria_december(store):
                 item["candidate_physical_profile"] = alessandria_physical_profile(
                     pdf.pages, population, private_prefix=candidate_prefix, date_pattern=_ALESSANDRIA_DECEMBER_DATE,
                 )
+                try:
+                    candidate_margin = _alessandria_first_page_margin_clues(pdf.pages[0], _ALESSANDRIA_DECEMBER_DATE)
+                except Exception as exc:
+                    candidate_margin = None
+                    item["december_margin_review_error_type"] = type(exc).__name__
         except Exception as exc:
             item["candidate_review_error_type"] = type(exc).__name__
         else:
@@ -738,6 +796,14 @@ def audit_alessandria_december(store):
                         raise ValueError("Alessandria prior first page dimensions")
                     tables = first.find_tables()
                     previous_prefix = (tables[0].extract() or [])[:(10 if population == "listed" else 2)] if len(tables) == 1 else []
+                    if candidate_margin is not None:
+                        try:
+                            previous_margin = _alessandria_first_page_margin_clues(first, _OCTOBER_DATE)
+                            item["printed_margin_review"] = _alessandria_compare_margin_clues(
+                                previous_margin, candidate_margin,
+                            )
+                        except Exception as exc:
+                            item["october_margin_review_error_type"] = type(exc).__name__
                 item["printed_title_review"] = _alessandria_december_title_evidence(
                     previous_prefix, candidate_prefix, population,
                 )
@@ -749,6 +815,9 @@ def audit_alessandria_december(store):
             "physical_profiles_completed": sum("candidate_physical_profile" in x for x in results),
             "single_printed_titles_matching_template": sum(
                 x.get("printed_title_review", {}).get("single_printed_title_matches_reviewed_template", False)
+                for x in results),
+            "strictly_outside_table_matching_templates": sum(
+                x.get("printed_margin_review", {}).get("single_template_match_strictly_outside_table", False)
                 for x in results),
             "source_edition_approved": False, "official_edition_date_approved": False,
             "logical_record_count_approved": False, "privacy_approved": False, "public_release_eligible": False,

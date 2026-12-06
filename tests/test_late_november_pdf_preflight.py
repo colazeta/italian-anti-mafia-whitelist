@@ -674,3 +674,43 @@ def test_alessandria_december_exact_two_pins_fail_closed_independently():
     assert report["scope"] == qa.ALESSANDRIA_DECEMBER_SCOPE
     assert not report["privacy_approved"] and not report["official_edition_date_approved"]
     assert report["public_promotions"] == 0 and "private fixture" not in repr(report)
+
+
+def test_alessandria_margin_printed_dates_compare_as_templates_only_outside_table():
+    class Page:
+        width, height = 800, 600
+
+        def __init__(self, lines, table_top):
+            self.lines, self.table_top = lines, table_top
+
+        def find_tables(self):
+            if self.table_top is None:
+                return []
+            return [type("Table", (), {"bbox": (20, self.table_top, 780, 400)})()]
+
+        def crop(self, box):
+            assert box == (0, 0, 800, 150)
+            return self
+
+        def extract_text_lines(self, *, return_chars):
+            assert not return_chars
+            return [{"text": line, "top": top, "bottom": bottom} for line, top, bottom in self.lines]
+
+    october = Page([("White List aggiornata al 28 ottobre 2026", 20, 33)], 67)
+    new_text = "White List aggiornata al 4 dicembre 2026"
+    old = qa._alessandria_first_page_margin_clues(october, qa._OCTOBER_DATE)
+    exact = qa._alessandria_first_page_margin_clues(
+        Page([(new_text, 20, 33), ("entry 4 dicembre 2026", 90, 110)], 67),
+        qa._ALESSANDRIA_DECEMBER_DATE,
+    )
+    good = qa._alessandria_compare_margin_clues(old, exact)
+    assert good["single_template_match_strictly_outside_table"]
+    assert good["december"] == {"label_counts": {"explicit_update": 1},
+                               "placement_counts": {"strictly_above_first_table": 1}}
+    for page in [Page([(new_text, 63, 76)], 67), Page([(new_text, 20, 33)], None),
+                 Page([(new_text, 20, 33), (new_text, 40, 55)], 67),
+                 Page([("Different White List aggiornata al 4 dicembre 2026", 20, 33)], 67)]:
+        reject = qa._alessandria_first_page_margin_clues(page, qa._ALESSANDRIA_DECEMBER_DATE)
+        r = qa._alessandria_compare_margin_clues(old, reject)
+        assert not r["single_template_match_strictly_outside_table"]
+        assert "Different" not in repr(r) and "dicembre" not in repr(r)
