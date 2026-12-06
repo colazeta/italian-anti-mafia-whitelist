@@ -9,12 +9,17 @@ from __future__ import annotations
 
 import json
 from html.parser import HTMLParser
+from pathlib import Path
+import tempfile
 
 from white_list_archive.acquisition.dec03_landing_review import MAX_HTML, _read, review_html
 
 from white_list_archive.acquisition.catania_november13_archive_qa import (
     _unknown,
     audit_primary_archive,
+    _compare_ambiguous_to_prior_listed,
+    _compare_ambiguous_to_current_applicants,
+    PRIOR_LISTED_SHA256,
 )
 
 # Both bytes were captured in the existing robot pipeline and have matching
@@ -117,6 +122,48 @@ def audit_notice(store, primary_report, *, landing=LANDING, attachments=ATTACHME
     return report
 
 
+def audit_tail_overlap(store, primary_report):
+    """Reuse the bounded comparisons on the exact December pair.
+
+    Name/office equality is only a review clue, not identity or population
+    assignment. Preserve all unresolved rows and expose aggregate counts only.
+    """
+    report = {"prior_selected_overlap": {"state": "unknown"},
+              "same_candidate_applicant_overlap": {"state": "unknown"}}
+    listed = next((row for row in primary_report.get("results", [])
+                   if row.get("source_key") == "catania-listed"
+                   and row.get("population") == "listed"), {})
+    triage = listed.get("candidate_layout_triage") or {}
+    expected = triage.get("unclassified_with_name_and_office")
+    if (listed.get("primary_bytes") != "sha256_verified"
+            or listed.get("candidate_blocker_class") != "unclassified_data_like_row"
+            or type(expected) is not int or expected <= 0):
+        return report
+    try:
+        raw = _read(store, PINS[0][2], ATTACHMENTS[0][3], 10_000_000)
+        with tempfile.TemporaryDirectory(prefix="catania-dec04-tail-") as directory:
+            path = Path(directory) / "candidate.xlsx"
+            path.write_bytes(raw)
+            for label, digest, compare, count_key in (
+                ("prior_selected_overlap", PRIOR_LISTED_SHA256,
+                 _compare_ambiguous_to_prior_listed, "ambiguous_name_office_rows_compared"),
+                ("same_candidate_applicant_overlap", PINS[1][2],
+                 _compare_ambiguous_to_current_applicants, "ambiguous_listed_rows_compared"),
+            ):
+                try:
+                    comparison = compare(store, path, digest)
+                    if comparison.get(count_key) != expected:
+                        raise ValueError("Tail denominator mismatch")
+                    report[label] = comparison
+                except Exception:
+                    # Each independent comparison may remain unknown.
+                    pass
+    except Exception:
+        # Never disclose provider errors, text or locators.
+        pass
+    return report
+
+
 def audit_archived_pair(store, *, parser=None):
     """Retain the original contract, replacing only the two candidate byte pins."""
     kwargs = {"pins": PINS}
@@ -138,6 +185,7 @@ def audit_archived_pair(store, *, parser=None):
     result["scope"] = SCOPE
     result["robot_discovery_revision"] = ROBOT_STATE_REVISION
     result["notice_date_evidence"] = audit_notice(store, result)
+    result["tail_overlap_review"] = audit_tail_overlap(store, result)
     return result
 
 
