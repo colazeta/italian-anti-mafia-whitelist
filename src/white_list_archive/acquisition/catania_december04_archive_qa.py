@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 import tempfile
 
 from white_list_archive.acquisition.dec03_landing_review import MAX_HTML, _read, review_html
@@ -87,6 +88,79 @@ class _NoticeParagraphs(HTMLParser):
             self.in_paragraph = False
 
 
+
+_EXPLICIT_NOTICE_AS_OF = re.compile(
+    r"\bwhite[ -]list(?: provinciale)? aggiornata (?:al|alla data del) "
+    r"(\d{1,2})\s+"
+    r"(gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)"
+    r"\s+(\d{4})\b"
+)
+_VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"}
+_NOTICE_REGION = {"main", "article"}
+_EXCLUDED = {"a", "aside", "footer", "nav", "script", "style", "template", "noscript"}
+_BLOCKS = {"div", "p", "section", "li", "ul", "ol", "table", "tr", "td", "th", "blockquote",
+           "main", "article", "h1", "h2", "h3", "h4", "h5", "h6"}
+
+
+class _MainNoticeText(HTMLParser):
+    """Report source text cues across semantic blocks, never HTML or source strings."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.stack = []
+        self.parts = []
+        self.expected = 0
+        self.other = 0
+
+    def _active(self):
+        return bool(self.stack and self.stack[-1][1] and not self.stack[-1][2])
+
+    def _flush(self):
+        statement = " ".join("".join(self.parts).casefold().split())
+        for day, month, year in _EXPLICIT_NOTICE_AS_OF.findall(statement):
+            expected = (int(day), month, year) == (4, "dicembre", "2026")
+            self.expected += expected
+            self.other += not expected
+        self.parts = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in _BLOCKS or tag in _EXCLUDED or tag in {"br", "hr"}:
+            self._flush()
+        if tag in _VOID:
+            return
+        attrs = dict(attrs)
+        prior = self.stack[-1] if self.stack else (None, False, False)
+        blocked = (prior[2] or tag in _EXCLUDED or "hidden" in attrs
+                   or (attrs.get("aria-hidden") or "").casefold() == "true")
+        region = prior[1] or tag in _NOTICE_REGION or (attrs.get("role") or "").casefold() == "main"
+        if len(self.stack) >= 128:
+            raise ValueError("Notice markup nesting bound")
+        self.stack.append((tag, region, blocked))
+
+    def handle_endtag(self, tag):
+        if tag in _BLOCKS or tag in _EXCLUDED:
+            self._flush()
+        for i in range(len(self.stack) - 1, -1, -1):
+            if self.stack[i][0] == tag:
+                del self.stack[i:]
+                return
+
+    def handle_data(self, data):
+        if self._active():
+            self.parts.append(data)
+
+    def close(self):
+        super().close()
+        self._flush()
+
+
+def profile_main_notice_text(html):
+    parser = _MainNoticeText()
+    parser.feed(html)
+    parser.close()
+    return {"explicit_candidate_date_cues": parser.expected,
+            "other_explicit_update_date_cues": parser.other}
+
 def audit_notice(store, primary_report, *, landing=LANDING, attachments=ATTACHMENTS):
     """A date-evidence receipt, never approval or a publication intent."""
     report = {
@@ -95,13 +169,15 @@ def audit_notice(store, primary_report, *, landing=LANDING, attachments=ATTACHME
         "exact_nonconflicting_pair": False,
         "date_evidence_bound_to_verified_pair": False,
         "official_edition_date_approved": False,
+        "semantic_notice_date_probe": None,
     }
     try:
         base, digest, size = landing
         raw = _read(store, digest, size, MAX_HTML)
         report["landing_readback_verified"] = True
         parser = _NoticeParagraphs()
-        parser.feed(raw.decode("utf-8", errors="strict"))
+        html = raw.decode("utf-8", errors="strict")
+        parser.feed(html)
         parser.close()
         rows = review_html(raw, base, attachments)
         report["explicit_notice_paragraph_matches"] = parser.matches
@@ -116,6 +192,7 @@ def audit_notice(store, primary_report, *, landing=LANDING, attachments=ATTACHME
             and report["exact_nonconflicting_pair"]
             and primary_report.get("primary_originals_verified") == 2
         )
+        report["semantic_notice_date_probe"] = profile_main_notice_text(html)
     except Exception:
         # Never disclose raw HTML, provider paths or exception contents.
         pass
