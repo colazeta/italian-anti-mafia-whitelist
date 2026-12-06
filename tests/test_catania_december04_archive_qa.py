@@ -169,3 +169,39 @@ def test_december_tail_comparisons_are_independent_and_denominator_checked(monke
     assert "private provider error" not in json.dumps(unknown)
     report["results"][0]["primary_bytes"] = "unknown"
     assert qa.audit_tail_overlap(Store(), report) == unknown
+
+
+def test_semantic_notice_clue_accepts_split_inline_text_but_not_page_metadata():
+    html = """<html><head><title>White list aggiornata al 4 dicembre 2026</title></head>
+    <body><main><nav>White list aggiornata al 4 dicembre 2026</nav><article>
+      <h2>White list <strong>aggiornata al</strong> 4 dicembre 2026: elenco e allegati</h2>
+      <p>Pagina aggiornata al 4 dicembre 2026</p>
+      <p>White list aggiornata al 3 dicembre 2026; avviso del 4 dicembre 2026</p>
+      <p hidden>White list aggiornata al 4 dicembre 2026</p>
+      <a href="white-list-4-dicembre.xlsx">White list aggiornata al 4 dicembre 2026</a>
+      <script>White list aggiornata al 4 dicembre 2026</script>
+    </article></main></body></html>"""
+    assert qa.profile_main_notice_text(html) == {
+        "explicit_candidate_date_cues": 1, "other_explicit_update_date_cues": 1,
+    }
+
+
+def test_semantic_notice_probe_keeps_strict_evidence_and_approval_unchanged():
+    from hashlib import sha256
+    base = qa.LANDING[0]
+    anchors = " ".join(f'<a href="{url}">{"Imprese iscritte" if role == "listed" else "Richiedenti iscrizione"}</a>'
+                       for role, url, *_ in qa.ATTACHMENTS)
+    raw = ('<main><article><h2>White List provinciale aggiornata alla data del 4 dicembre 2026</h2>'
+           + anchors + '</article></main>').encode()
+
+    class Store:
+        def read_digest_verified(self, key):
+            return raw
+
+    got = qa.audit_notice(Store(), {"primary_originals_verified": 2},
+                          landing=(base, sha256(raw).hexdigest(), len(raw)))
+    assert got["exact_nonconflicting_pair"]
+    assert got["semantic_notice_date_probe"] == {
+        "explicit_candidate_date_cues": 1, "other_explicit_update_date_cues": 0,
+    }
+    assert not got["date_evidence_bound_to_verified_pair"] and not got["official_edition_date_approved"]
