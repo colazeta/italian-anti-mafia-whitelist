@@ -4,10 +4,14 @@ No publication, date approval, source writes or new acquisition. All outputs
 are aggregate diagnostics; source values and provider errors stay private.
 """
 from hashlib import sha256
+from html.parser import HTMLParser
 import json
+import re
 
 from white_list_archive.acquisition.chieti_archive_preflight import MAX_BYTES, profile_doc
-from white_list_archive.acquisition.dec03_landing_review import MAX_HTML, review_html
+from white_list_archive.acquisition.dec03_landing_review import (
+    MAX_HTML, _Anchors, _population_label, review_html,
+)
 from white_list_archive.acquisition.la_spezia_archive_preflight import profile_html
 from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
 
@@ -28,6 +32,96 @@ ORISTANO = (
     ("listed", "d09025993b0a72bcdbc06cdbf46037f7dfe73125b1bb84d8d8a1c1b135713fdb", 77880),
     ("applicant", "75c858d47b70ac24104dd28bbdc9ab807a045bfdce6a31cabb16aa2aafeddd7b", 78085),
 )
+
+ORISTANO_ATTACHMENT_ROUTES = {
+    "listed": HOST + "/sites/default/files/69/2026-11/iscritti_white_list_al-24.11.2026_0.ods",
+    "applicant": HOST + "/sites/default/files/69/2026-12/richiedenti_iscrizione_alle_white-list_al-30.11.2026.ods",
+}
+ORISTANO_CANDIDATE_DATE = {"listed": "2026-11-24", "applicant": "2026-11-30"}
+
+
+class _OristanoParagraphDates(HTMLParser):
+    """Count bounded main-content paragraphs, excluding link text."""
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.main = 0
+        self.hidden = 0
+        self.anchor = 0
+        self.parts = None
+        self.paragraphs = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in {"script", "style", "template", "noscript"}:
+            self.hidden += 1
+        if self.hidden:
+            return
+        if tag == "main":
+            self.main += 1
+        if tag == "a":
+            self.anchor += 1
+        if tag == "p" and self.main:
+            self.parts = []
+
+    def handle_data(self, data):
+        if self.parts is not None and not self.hidden and not self.anchor:
+            self.parts.append(data)
+
+    def handle_endtag(self, tag):
+        if tag in {"script", "style", "template", "noscript"}:
+            self.hidden = max(0, self.hidden - 1)
+        if self.hidden:
+            return
+        if tag == "a":
+            self.anchor = max(0, self.anchor - 1)
+        if tag == "p" and self.parts is not None and self.main:
+            self.paragraphs.append(" ".join("".join(self.parts).casefold().split()))
+            self.parts = None
+        if tag == "main":
+            self.main = max(0, self.main - 1)
+
+
+def profile_oristano_notice_date(raw, population):
+    if population not in ORISTANO_ATTACHMENT_ROUTES or len(raw) > MAX_HTML:
+        raise ValueError("Invalid Oristano date review input")
+    suffix = "white-list-elenco-imprese-" + ("iscritte" if population == "listed" else "richiedenti-iscrizione")
+    page = HOST + "/it/prefetture/oristano/" + suffix
+    url = ORISTANO_ATTACHMENT_ROUTES[population]
+    year, month, day = map(int, ORISTANO_CANDIDATE_DATE[population].split("-"))
+    html = raw.decode("utf-8", errors="strict")
+    anchors = _Anchors(page, [url])
+    anchors.feed(html)
+    anchors.close()
+    if anchors.current is not None:
+        raise ValueError("Unclosed source anchor")
+    body = _OristanoParagraphDates()
+    body.feed(html)
+    body.close()
+    labels = [label for label in anchors.labels[url] if not re.search(r"\.ods\s*$", label)]
+    # The source often spells “aggiornato alla data del ...”; require both
+    # a population-specific phrase and an explicit as-of/update date.
+    def says_date(label):
+        label = re.sub(r"\baggiornat([oaie])\s+alla data del\b", r"aggiornat\1 al", label)
+        cues = list(re.finditer(
+            r"\b(?:aggiornat[oaie]|aggiornamento|iscritt[ei]|richiedent[ie](?:\s+(?:l['’]\s*)?iscrizion[ei])?"
+            r"|(?:alle|nelle|in) white[- ]list)\s+al\s+", label,
+        ))
+        # Never borrow a later date from a different event in the same text.
+        expected = rf"(?:0?{day}\s*[/.-]\s*0?{month}\s*[/.-]\s*{year}|{day}\s+novembre\s+{year})\b"
+        return bool(cues and all(re.match(expected, label[cue.end():]) for cue in cues))
+
+    matching = [label for label in labels if _population_label(label) == population]
+    conflicts = sum(_population_label(label) not in {None, population} for label in labels)
+    label_dates = sum(says_date(label) for label in matching)
+    body_dates = sum(_population_label(p) == population and says_date(p) for p in body.paragraphs)
+    return {
+        "exact_attachment_anchors": len(anchors.labels[url]),
+        "population_label_matches": len(matching),
+        "conflicting_population_labels": conflicts,
+        "explicit_date_exact_anchor_matches": label_dates,
+        "explicit_date_main_paragraph_matches": body_dates,
+        "same_population_anchor_date_evidence": len(matching) == 1 and not conflicts and label_dates == 1,
+        "date_approved": False,
+    }
 
 
 def _read(store, digest, size, limit):
@@ -145,6 +239,7 @@ def audit_oristano(store, *, pins=ORISTANO):
             raw = _read(store, digest, size, MAX_HTML)
             item["source_bytes_verified"] = True
             item["attachment_anchor_review"] = profile_oristano_attachment_anchors(raw, pop)
+            item["attachment_date_notice_review"] = profile_oristano_notice_date(raw, pop)
             item["physical_profile"] = profile_html(raw, pop)
         except Exception as exc:
             item["review_code"] = (
@@ -154,7 +249,7 @@ def audit_oristano(store, *, pins=ORISTANO):
                 else "source_review_incomplete")
             item["error_type"] = type(exc).__name__
         rows.append(item)
-    return _receipt("dec04_oristano_official_html_pair_source_only", rows)
+    return _receipt("dec04_oristano_official_html_date_notice_source_only", rows)
 
 
 def main():
