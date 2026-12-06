@@ -3,16 +3,29 @@ from collections import Counter
 from io import BytesIO
 import json
 import re
+import sys
 
 import pdfplumber
 
 from .dec03_landing_review import HOST, MAX_ATTACHMENT, MAX_HTML, _read, review_html
+from ..parsers.roma_positioned import _row_starts
 from ..storage.evidence import EvidenceStore, StoreConfig, client_for
 
 SCOPE = "roma_december_pinned_pair_source_only"
 ROBOT_REVISION = "f060de76b79d97c80f936dc14d4270c891e162b9"
 CANDIDATE_DATE = "2026-12-04"
 MAX_PAGES = 250
+FOOTER_SCOPE = "roma_december_compared_to_reviewed_september_source_only"
+# The public-source review pins both September editions and documents the
+# printed footer date, not the legal publication date of the landing page.
+BASELINE_PDFS = {
+    "listed": ("8a2bbdb210757a8e7bf1da74db4bd7440c4fc45b3198b09e225c0aee2e6ef4af",
+               498_221, 168, 2169),
+    "applicant": ("9bf34641f92b7480492646f0ab442b47305438a06547e1739dafd324c2b1b32a",
+                  405_505, 142, 2259),
+}
+FOOTER_DATES = (re.compile(r"14/09/2026"), re.compile(r"0?4[/.-]12[/.-]2026"))
+CLOCK_TOKEN = re.compile(r"(?:[01]?[0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]")
 PINS = (
     (
         "listed",
@@ -140,16 +153,120 @@ def audit(store, pins=PINS, printed_pdf=_printed_pdf):
     }
 
 
+
+def _footer_point(words, bbox, date_pattern):
+    x0, y0, x1, y1 = map(float, bbox)
+    width, height = x1 - x0, y1 - y0
+    if width <= 0 or height <= 0:
+        raise ValueError("PDF page geometry")
+    tokens = [
+        ((float(w["x0"]) - x0) / width, (float(w["top"]) - y0) / height, w["text"])
+        for w in words if float(w["top"]) >= y1 - .12 * height
+    ]
+    dates = [(x, y) for x, y, token in tokens if date_pattern.fullmatch(token)]
+    if len(dates) != 1:
+        return None, False
+    x, y = dates[0]
+    nearby_clock = any(
+        abs(dx - x) <= .15 and abs(dy - y) <= .025 and CLOCK_TOKEN.fullmatch(token)
+        for dx, dy, token in tokens
+    )
+    return (x, y), nearby_clock
+
+
+def _footer_census(raw, role, date_pattern):
+    # Raw words and derived row keys never leave this function.
+    points = []
+    rows = excluded = clock_pages = single_date_pages = rows_missing = 0
+    with pdfplumber.open(BytesIO(raw)) as pdf:
+        pages = len(pdf.pages)
+        if not 0 < pages <= MAX_PAGES:
+            raise ValueError("PDF page bound")
+        for page in pdf.pages:
+            words = page.extract_words(x_tolerance=1, y_tolerance=2,
+                                       keep_blank_chars=False, use_text_flow=False)
+            point, clock = _footer_point(words, page.bbox, date_pattern)
+            if point is not None:
+                points.append(point)
+                single_date_pages += 1
+            clock_pages += int(clock)
+            starts, pseudo = _row_starts(words, listed=(role == "listed"))
+            rows += len(starts)
+            excluded += sum(pseudo.values())
+            rows_missing += int(not starts)
+            page.close()
+    return ({
+        "pages": pages, "single_footer_date_pages": single_date_pages,
+        "nearby_clock_pages": clock_pages, "row_signature_starts": rows,
+        "reviewed_header_shape_matches": excluded, "no_row_signature_pages": rows_missing,
+    }, points)
+
+
+def _same_footer_slot(baseline, candidate, baseline_pages, candidate_pages):
+    if not baseline or not candidate or len(baseline) != baseline_pages or len(candidate) != candidate_pages:
+        return False
+    # Compare every point, not just averages: moved or duplicated dates fail.
+    xs, ys = zip(*(baseline + candidate), strict=True)
+    return max(xs) - min(xs) <= .015 and max(ys) - min(ys) <= .01
+
+
+def audit_footer(store, pins=PINS, baselines=BASELINE_PDFS, census=_footer_census):
+    out = []
+    for role, _, (_, sha, size) in pins:
+        old_sha, old_size, pages, rows = baselines[role]
+        item = {"population": role, "baseline_sha256": old_sha, "candidate_sha256": sha,
+                "same_footer_slot": False, "baseline_geometry_reproduced": False}
+        coordinates = {}
+        for label, digest, byte_count, date_pattern in (
+            ("september", old_sha, old_size, FOOTER_DATES[0]),
+            ("december", sha, size, FOOTER_DATES[1]),
+        ):
+            try:
+                raw = _read(store, digest, byte_count, MAX_ATTACHMENT)
+                item[f"{label}_readback_verified"] = True
+                item[label], coordinates[label] = census(raw, role, date_pattern)
+            except Exception as exc:
+                item[f"{label}_error_type"] = type(exc).__name__
+        if "september" in item and "december" in item:
+            old, new = item["september"], item["december"]
+            item["baseline_geometry_reproduced"] = (
+                old["pages"] == pages and old["row_signature_starts"] == rows
+                and old["no_row_signature_pages"] == 0
+            )
+            item["same_footer_slot"] = (
+                old["pages"] == pages and _same_footer_slot(
+                    coordinates["september"], coordinates["december"], pages, new["pages"])
+            )
+            item["both_have_sibling_footer_clock_on_all_pages"] = all(
+                report["pages"] == report["nearby_clock_pages"] for report in (old, new)
+            )
+        out.append(item)
+    return {
+        "scope": FOOTER_SCOPE, "review_only": True, "edition_reference_date_approved": False,
+        "logical_population_census_approved": False, "privacy_approved": False,
+        "publication_approved": False, "results": out,
+    }
+
+
 def main():
+    args = sys.argv[1:]
+    if args not in ([], ["--compare-september"]):
+        return 2
+    compare = bool(args)
+    scope = FOOTER_SCOPE if compare else SCOPE
     try:
         config = StoreConfig.from_env()
         store = EvidenceStore(client_for(config), config)
-        report = audit(store)
+        report = audit_footer(store) if compare else audit(store)
     except Exception as exc:
-        print(json.dumps({"scope": SCOPE, "review_only": True,
+        print(json.dumps({"scope": scope, "review_only": True,
                           "error_type": type(exc).__name__}, sort_keys=True))
         return 1
     print(json.dumps(report, sort_keys=True))
+    if compare:
+        return int(any(not row.get("baseline_geometry_reproduced") or not row.get("same_footer_slot")
+                       or not row.get("both_have_sibling_footer_clock_on_all_pages")
+                       for row in report["results"]))
     return int(any("printed_evidence" not in row or "landing_error_type" in row
                    for row in report["results"]))
 

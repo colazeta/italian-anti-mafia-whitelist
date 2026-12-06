@@ -93,3 +93,55 @@ def test_job_uses_existing_protected_read_only_lane():
     assert "timeout-minutes: 2" in block
     assert "available" not in block
     assert "run: python -m white_list_archive.acquisition.roma_december_archive_qa" in block
+
+
+def _word(text, x, top):
+    return {"text": text, "x0": x, "top": top}
+
+
+def test_footer_slot_ignores_row_dates_rejects_duplicate_and_needs_companion_clock():
+    pattern = qa.FOOTER_DATES[1]
+    words = [_word("04/12/2026", 480, 200), _word("04/12/2026", 510, 560),
+             _word("17:22:23", 545, 560)]
+    assert qa._footer_point(words, (0, 0, 600, 600), pattern) == ((.85, 560/600), True)
+    assert qa._footer_point(words[0:2], (0, 0, 600, 600), pattern)[1] is False
+    assert qa._footer_point(words + [_word("04/12/2026", 590, 570)],
+                            (0, 0, 600, 600), pattern) == (None, False)
+    assert qa._footer_point(words[0:1], (0, 0, 600, 600), pattern) == (None, False)
+
+
+def test_same_slot_checks_all_pages_in_both_roles_not_just_average():
+    old, new = [(.8, .96), (.802, .961)], [(.803, .96)] * 3
+    assert qa._same_footer_slot(old, new, 2, 3)
+    assert not qa._same_footer_slot(old, new, 2, 4)
+    assert not qa._same_footer_slot(old, [(.7, .96), (.9, .96), (.8, .96)], 2, 3)
+    assert not qa._same_footer_slot(old, [(.8, .925)] * 3, 2, 3)
+
+
+def test_baseline_and_candidate_are_exact_and_audit_exposes_no_layout_values():
+    data, pins = _fixtures()
+    baselines = {}
+    for role, _, _ in pins:
+        raw = f"synthetic BASELINE SECRET {role}".encode()
+        digest = _digest(raw)
+        data[digest] = raw
+        baselines[role] = (digest, len(raw), 2, 3)
+    del data[baselines["applicant"][0]]
+
+    def census(raw, role, pattern):
+        assert raw in data.values()
+        return ({"pages": 2, "row_signature_starts": 3, "no_row_signature_pages": 0,
+                 "nearby_clock_pages": 2, "single_footer_date_pages": 2}, [(.812345, .967891)] * 2)
+
+    report = qa.audit_footer(_Store(data), pins, baselines, census)
+    listed, applicant = report["results"]
+    assert listed["same_footer_slot"] and listed["baseline_geometry_reproduced"]
+    assert listed["both_have_sibling_footer_clock_on_all_pages"]
+    assert applicant["september_error_type"] == "KeyError"
+    assert applicant["december_readback_verified"]
+    assert not applicant["same_footer_slot"]
+    dumped = json.dumps(report)
+    for value in ("SOURCE-VALUE", "SECRET", "0.812345", "0.967891"):
+        assert value not in dumped
+    assert report["review_only"] and not any(
+        value for key, value in report.items() if key.endswith("_approved"))
