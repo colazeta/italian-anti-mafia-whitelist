@@ -7,6 +7,7 @@ mapping, source date, edition, privacy review, or publication.
 import io
 import json
 import re
+from collections import Counter
 from datetime import date
 from hashlib import sha256
 from xml.etree import ElementTree as ET
@@ -35,6 +36,9 @@ POPULATION_TITLE = {
 }
 NAME_HEADERS = {"impresa", "denominazione", "denominazione impresa", "ragione sociale", "denominazione sociale"}
 ID_HEADERS = {"codice fiscale", "c f", "cf", "partita iva", "p iva", "piva", "codice fiscale partita iva"}
+
+LITERAL_ID_SHAPE = re.compile(r"(?:[0-9]{11}|[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z])")
+REFERENCE_COLUMN_LIMIT = 32
 
 MIME = b"application/vnd.oasis.opendocument.spreadsheet"
 OFFICE = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
@@ -115,6 +119,31 @@ def _leading_sheet_clues(leading_rows, population):
     }
 
 
+
+def _second_sheet_reference_diagnostic(peer_layouts, candidate_rows):
+    """Compare only structural flags; no text, row mappings, or values leave."""
+    votes = Counter(peer_layouts)
+    # With no peer agreement, identifier shapes elsewhere remain clues only.
+    usable = len(peer_layouts) >= 2 and len(votes) == 1
+    counts = {
+        "peer_sheets_with_unambiguous_identity_columns": len(peer_layouts),
+        "peer_identity_column_layout_variants": len(votes),
+        "unanimous_reference_identity_layout": usable,
+        "single_literal_rows_examined": len(candidate_rows),
+        "rows_with_identifier_shape_in_any_literal_cell": sum(bool(ids) for _, ids in candidate_rows),
+        "rows_with_reference_name_and_identifier_shape": 0,
+        "rows_with_reference_name_without_reference_identifier_shape": 0,
+        "rows_with_identifier_shape_only_outside_reference_column": 0,
+    }
+    if usable:
+        name_col, id_col = next(iter(votes))
+        for text_cols, id_cols in candidate_rows:
+            counts["rows_with_reference_name_and_identifier_shape"] += name_col in text_cols and id_col in id_cols
+            counts["rows_with_reference_name_without_reference_identifier_shape"] += name_col in text_cols and id_col not in id_cols
+            counts["rows_with_identifier_shape_only_outside_reference_column"] += bool(id_cols) and id_col not in id_cols
+    return counts
+
+
 def profile_ods(raw, *, population=None):
     if population is not None and population not in DATE_CLUES:
         raise ValueError("Unexpected population")
@@ -131,6 +160,8 @@ def profile_ods(raw, *, population=None):
     if doc.tag != OFFICE + "document-content" or not 1 <= len(sheets) <= 16:
         raise ValueError("Invalid sheet layout")
     result = []
+    peer_layouts = []
+    exception_literal_rows = []
     for sheet_index, sheet in enumerate(sheets):
         rows = nonempty = repeated = max_populated = formulas = physical = 0
         leading_rows = []
@@ -138,6 +169,7 @@ def profile_ods(raw, *, population=None):
         diagnostic_rows = full_width_rows = ordinal_rows = adjacent_ordinal_steps = 0
         previous_ordinal = None
         first_exact_header = None
+        seen_peer_identity_header = False
         for row in _rows(sheet):
             physical += 1
             r = _repeat(row, "number-rows-repeated", MAX_ROWS)
@@ -149,6 +181,11 @@ def profile_ods(raw, *, population=None):
             inspect = population is not None and len(leading_rows) < LEADING_NONEMPTY_ROWS
             diagnose = inspect_exception and nonempty + r <= EXCEPTION_NONEMPTY_ROWS
             first_visible_value = ""
+            track_peer = (population == "listed" and not inspect_exception and inspect
+                          and not seen_peer_identity_header and r == 1)
+            track_exception = diagnose and r == 1
+            header_name_cols, header_id_cols, text_cols, id_cols = set(), set(), set(), set()
+            literal_outside_bound = False
             for cell in row:
                 if cell.tag not in {TABLE + "table-cell", TABLE + "covered-table-cell"}:
                     continue
@@ -162,6 +199,21 @@ def profile_ods(raw, *, population=None):
                 if (inspect or diagnose) and visible:
                     visible_value = " ".join(paragraphs)
                     values.append(visible_value)
+                    if c == 1 and not f and cell.tag == TABLE + "table-cell" and (track_peer or track_exception):
+                        if cols > REFERENCE_COLUMN_LIMIT:
+                            literal_outside_bound = True
+                        elif track_peer:
+                            key = _header_key(visible_value)
+                            if key in NAME_HEADERS:
+                                header_name_cols.add(cols)
+                            if key in ID_HEADERS:
+                                header_id_cols.add(cols)
+                        else:
+                            is_id = LITERAL_ID_SHAPE.fullmatch(visible_value.upper()) is not None
+                            if is_id:
+                                id_cols.add(cols)
+                            elif any(char.isalpha() for char in visible_value):
+                                text_cols.add(cols)
                     if diagnose and cols == c and c == 1 and not f:
                         first_visible_value = visible_value
                 value = any(cell.get(key, "").strip() for key in VALUE_ATTRS)
@@ -172,6 +224,12 @@ def profile_ods(raw, *, population=None):
             if populated:
                 if inspect:
                     leading_rows.append((nonempty, values))
+                if track_peer and header_name_cols and header_id_cols:
+                    seen_peer_identity_header = True
+                    if not literal_outside_bound and len(header_name_cols) == len(header_id_cols) == 1:
+                        peer_layouts.append((next(iter(header_name_cols)), next(iter(header_id_cols))))
+                if track_exception and not literal_outside_bound:
+                    exception_literal_rows.append((text_cols, id_cols))
                 if diagnose:
                     diagnostic_rows += r
                     full_width_rows += r if populated == 7 else 0
@@ -206,6 +264,10 @@ def profile_ods(raw, *, population=None):
                 "consecutive_integer_steps": adjacent_ordinal_steps,
                 "nonempty_slots_before_exact_header": first_exact_header,
             }
+    if population == "listed" and len(sheets) > EXCEPTION_SHEET_INDEX:
+        result[EXCEPTION_SHEET_INDEX]["peer_identity_layout_diagnostic"] = _second_sheet_reference_diagnostic(
+            peer_layouts, exception_literal_rows
+        )
     return {"sheet_count": len(sheets), "sheet_profiles": result}
 
 
@@ -227,7 +289,7 @@ def audit(store, pins=PINS):
             report["review_status"] = ("ods_structure_unverified" if report["source_bytes_verified"]
                                        else "original_readback_unverified")
         reports.append(report)
-    return {"scope": "oristano_exact_ods_pair_source_only", "robot_revision": ROBOT_REVISION,
+    return {"scope": "oristano_exact_ods_pair_second_sheet_reference_source_only", "robot_revision": ROBOT_REVISION,
             "originals_sha_verified": sum(r["source_bytes_verified"] for r in reports),
             "physical_profiles_completed": sum("physical_profile" in r for r in reports),
             "edition_approved": False, "privacy_approved": False, "publication_eligible": False,
@@ -240,7 +302,7 @@ def main():
         store = EvidenceStore(client_for(config), config)
         receipt = audit(store)
     except Exception:
-        receipt = {"scope": "oristano_exact_ods_pair_source_only",
+        receipt = {"scope": "oristano_exact_ods_pair_second_sheet_reference_source_only",
                    "review_status": "protected_readback_unavailable", "publication_eligible": False}
     print(json.dumps(receipt, sort_keys=True))
     return 0 if receipt.get("physical_profiles_completed") == 2 else 1

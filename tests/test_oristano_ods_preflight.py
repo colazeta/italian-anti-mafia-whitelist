@@ -153,3 +153,44 @@ def test_bounded_layout_finds_later_exact_header_without_relabeling_title_clues(
     assert diag["nonempty_slots_before_exact_header"] == 13
     assert diag["nonempty_slots_examined"] == 96
     assert not diag["covers_all_nonempty_slots"]
+
+
+def _sheets(*row_groups):
+    opening = SAMPLE.partition("<table:table-header-rows>")[0]
+    opening = opening.split("<table:table ", 1)[0]
+    body = []
+    for group in row_groups:
+        with ZipFile(BytesIO(_labeled_sample(group))) as bundle:
+            document = bundle.read("content.xml").decode()
+        body.append(document.split("<office:spreadsheet>", 1)[1].split("</office:spreadsheet>", 1)[0])
+    return ods(opening + "".join(body) + "</office:spreadsheet></office:body></office:document-content>")
+
+
+def test_second_sheet_compares_literal_identity_shapes_only_with_peer_consensus():
+    reference = [["Ordinale", "Denominazione", "Partita IVA"]]
+    candidate = [
+        ["metadata", "Private firm", "00000000001"],
+        ["metadata", "Private firm incomplete", "0000000002"],
+        ["00000000003", "Private firm moved", ""],
+        ["", "", "RSSMRA80A01H501U"],
+    ]
+    got = profile_ods(_sheets(reference, candidate, reference), population="listed")
+    diag = got["sheet_profiles"][1]["peer_identity_layout_diagnostic"]
+    assert diag == {
+        "peer_sheets_with_unambiguous_identity_columns": 2,
+        "peer_identity_column_layout_variants": 1,
+        "unanimous_reference_identity_layout": True,
+        "single_literal_rows_examined": 4,
+        "rows_with_identifier_shape_in_any_literal_cell": 3,
+        "rows_with_reference_name_and_identifier_shape": 1,
+        "rows_with_reference_name_without_reference_identifier_shape": 2,
+        "rows_with_identifier_shape_only_outside_reference_column": 1,
+    }
+    assert not any(token in repr(got) for token in ("Private firm", "00000000001", "RSSMRA80A01H501U"))
+    conflict = [["Partita IVA", "Denominazione", "Ordinale"]]
+    got = profile_ods(_sheets(reference, candidate, conflict), population="listed")
+    diag = got["sheet_profiles"][1]["peer_identity_layout_diagnostic"]
+    assert not diag["unanimous_reference_identity_layout"]
+    assert diag["peer_identity_column_layout_variants"] == 2
+    assert diag["rows_with_reference_name_and_identifier_shape"] == 0
+    assert diag["rows_with_identifier_shape_in_any_literal_cell"] == 3

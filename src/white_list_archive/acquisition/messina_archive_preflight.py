@@ -1,5 +1,5 @@
 """Aggregate-only preflight of the exact archived 27 November Messina pair."""
-from collections import Counter
+from collections import Counter, defaultdict
 from io import BytesIO
 import json
 import re
@@ -16,7 +16,7 @@ from white_list_archive.parsers.messina_tables import (
 from white_list_archive.parsers.multi_prefecture_tables import _clean
 from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
 
-SCOPE = "messina_2026_11_27_pinned_pair_ancillary_source_only"
+SCOPE = "messina_2026_11_27_pinned_pair_ancillary_identity_source_only"
 ROBOT_REVISION = "f060de76b79d97c80f936dc14d4270c891e162b9"
 LANDING = "https://prefettura.interno.gov.it/it/prefetture/messina/evidenza/white-list"
 LANDING_PIN = ("b9fca53e1f674c36912d17199cbcdca98bc95cea92301a818027aeb4359bfac6", 121977)
@@ -205,6 +205,49 @@ def _other_applicant_table(rows, box, main_box):
     return shape
 
 
+
+def _positive_overlap(a, b):
+    return (
+        a is not None and b is not None
+        and max(a[0], b[0]) < min(a[2], b[2])
+        and max(a[1], b[1]) < min(a[3], b[3])
+    )
+
+
+def _ancillary_identity_summary(ancillary, main_by_identifier):
+    """Compare exact identifiers privately; geometry is evidence, not a row disposition."""
+    counts = Counter(dict.fromkeys((
+        "ancillary_identifier_only_rows",
+        "ancillary_identifier_rows_all_tokens_in_main",
+        "ancillary_identifier_rows_any_token_missing_from_main",
+        "ancillary_identifier_only_rows_unique_single_id_main_match",
+        "ancillary_identifier_only_rows_unique_match_same_page",
+        "ancillary_identifier_only_rows_unique_match_overlaps_main_id_cell",
+    ), 0))
+    for page_no, row, box in ancillary:
+        cells = [cell for cell in row if cell]
+        ids = {value for cell in cells for value in _strict_identifiers(cell)}
+        if not ids:
+            continue
+        all_matched = all(value in main_by_identifier for value in ids)
+        counts["ancillary_identifier_rows_all_tokens_in_main"] += all_matched
+        counts["ancillary_identifier_rows_any_token_missing_from_main"] += not all_matched
+        identifier_only = len(cells) == len(ids) == 1 and cells[0].upper() in ids
+        counts["ancillary_identifier_only_rows"] += identifier_only
+        if not identifier_only:
+            continue
+        matches = main_by_identifier.get(next(iter(ids)), ())
+        if len(matches) != 1 or not matches[0][1]:
+            continue
+        counts["ancillary_identifier_only_rows_unique_single_id_main_match"] += 1
+        other_page, _, other_box = matches[0]
+        if page_no == other_page:
+            counts["ancillary_identifier_only_rows_unique_match_same_page"] += 1
+            counts["ancillary_identifier_only_rows_unique_match_overlaps_main_id_cell"] += _positive_overlap(
+                box, other_box
+            )
+    return counts
+
 def profile_pages(pages, role):
     if role not in PINS or not (1 <= len(pages) <= 35):
         raise ValueError("Population or page bound")
@@ -219,7 +262,9 @@ def profile_pages(pages, role):
     width = 8 if role == "listed" else 5
     header = _LISTED_HEADER if role == "listed" else _APPLICANT_HEADER
     row_bound = 0
-    for page in pages:
+    main_by_identifier = defaultdict(list)
+    ancillary_identity_rows = []
+    for page_no, page in enumerate(pages):
         if not (0 < page.width <= 2500 and 0 < page.height <= 2500):
             raise ValueError("Page geometry bound")
         count = 0
@@ -248,6 +293,10 @@ def profile_pages(pages, role):
                     if role == "applicant":
                         totals["other_tables_with_explicit_legend_shape"] += _explicit_legend(rows)
                         other_tables.append((rows, table.bbox))
+                        for i, row in enumerate(rows):
+                            if any(row):
+                                box = table.rows[i].bbox if i < len(table.rows) else None
+                                ancillary_identity_rows.append((page_no, row, box))
                     continue
                 candidates += 1
                 data_boxes.append(table.bbox)
@@ -264,6 +313,11 @@ def profile_pages(pages, role):
                     indices.append(i)
                     identifiers = _strict_identifiers(row[3])
                     id_counts.update(identifiers)
+                    if role == "applicant" and identifiers:
+                        cells = getattr(table.rows[i], "cells", ()) if i < len(table.rows) else ()
+                        identifier_cell = cells[3] if len(cells) > 3 else None
+                        for identifier in identifiers:
+                            main_by_identifier[identifier].append((page_no, len(identifiers) == 1, identifier_cell))
                     totals["blank_identifier_rows"] += not row[3]
                     totals["malformed_identifier_rows"] += bool(row[3] and not identifiers)
                     totals["multiple_identifier_rows"] += len(identifiers) > 1
@@ -287,6 +341,8 @@ def profile_pages(pages, role):
         finally:
             page.close()
         page_rows.append(count)
+    if role == "applicant":
+        totals.update(_ancillary_identity_summary(ancillary_identity_rows, main_by_identifier))
     totals["shaped_rows"] = sum(page_rows)
     return {"pages": len(pages), "page_shaped_rows": page_rows, **totals,
             "repeated_identifier_values": sum(n > 1 for n in id_counts.values()),
