@@ -6,6 +6,7 @@ source/semantic writes, raw rows, locators, provider details or promotion.
 from __future__ import annotations
 
 from collections import Counter
+from datetime import date
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -658,6 +659,110 @@ def audit_alessandria_residual_continuity(store):
             "public_promotions": 0, "results": results}
 
 
+# Two exact archived pairs; basename numbers and capture order are not editions.
+SAVONA_MARGIN_SCOPE = "savona_two_archived_pairs_printed_update_margins"
+SAVONA_SECOND_REVISION = "0cb71f05ec1dacc83441fcc0a680980f2c29751a"
+SAVONA_SECOND_PINS = (
+    ("listed", "b2c846fbdb086d4eb88a84c2ee57757a0332db3b8fb082986f500157c92cdf9a", 346576),
+    ("applicant", "b48663717526cd97266e082533280f4df6877c4e1d0828c77c70c025fb2ee6cf", 27478),
+)
+_SAVONA_MONTHS = tuple("gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split())
+_SAVONA_WEEKDAYS = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
+_SAVONA_UPDATE = re.compile(
+    r"aggiornato (?:a|al) (?:(?P<weekday>" + "|".join(_SAVONA_WEEKDAYS) + r") )?"
+    r"(?P<day>[0-9]{1,2}) (?P<month>" + "|".join(_SAVONA_MONTHS) + r") (?P<year>20[0-9]{2})"
+    r"(?: pagina [0-9]{1,3} di [0-9]{1,3})?$"
+)
+_SAVONA_TITLES = {
+    "listed": re.compile(r"\belenco (?:ditte|imprese) iscritt[ei]\b"),
+    "applicant": re.compile(r"\belenco (?:delle )?(?:(?:ditte|imprese) (?:che hanno presentato |che hanno )?)?(?:richiedenti|richieste|richiesto|istanze)\b"),
+}
+
+
+def _savona_update_date(line):
+    """Recognise only a complete labelled footer; never dates within table rows."""
+    text = " ".join(line.casefold().split())
+    match = _SAVONA_UPDATE.fullmatch(text)
+    if not match:
+        return None
+    d = date(int(match["year"]), _SAVONA_MONTHS.index(match["month"]) + 1, int(match["day"]))
+    if not date(2026, 1, 1) <= d <= date(2026, 11, 30):
+        raise ValueError("Printed date outside frozen capture year")
+    if match["weekday"] and _SAVONA_WEEKDAYS[d.weekday()] != match["weekday"]:
+        raise ValueError("Printed weekday/date mismatch")
+    return d.isoformat()
+
+
+def savona_margin_pages(pages, population):
+    """Aggregate only role-title and labelled update margins, never row text."""
+    title = _SAVONA_TITLES[population]
+    opposite = _SAVONA_TITLES["applicant" if population == "listed" else "listed"]
+    counts = Counter()
+    printed = Counter()
+    if not 1 <= len(pages) <= MAX_PAGES:
+        raise ValueError("Savona PDF page count outside bounds")
+    first_header = None
+    for page in pages:
+        if not (0 < page.width <= 5000 and 0 < page.height <= 5000):
+            raise ValueError("Savona PDF dimensions outside bounds")
+        header = page.crop((0, 0, page.width, page.height * .18)).extract_text() or ""
+        footer = page.crop((0, page.height * .84, page.width, page.height)).extract_text() or ""
+        if max(len(header), len(footer)) > MAX_TEXT:
+            raise ValueError("Savona margin outside bounds")
+        header = " ".join(header.casefold().split())
+        title_matches = bool(title.search(header))
+        authority = bool(re.search(r"\bprefettura di savona\b", header))
+        conflict = bool(opposite.search(header))
+        if first_header is None:
+            first_header = title_matches and authority and not conflict
+        counts["title_pages"] += title_matches
+        counts["authority_pages"] += authority
+        counts["opposite_title_pages"] += conflict
+        dates = set()
+        for line in footer.splitlines():
+            try:
+                d = _savona_update_date(line)
+            except ValueError:
+                counts["invalid_labelled_date_lines"] += 1
+                continue
+            if d:
+                dates.add(d)
+            elif " ".join(line.casefold().split()).startswith(("aggiornato al ", "aggiornato a ")):
+                counts["unresolved_update_label_lines"] += 1
+        counts["labelled_update_pages"] += bool(dates)
+        counts["contradictory_update_pages"] += len(dates) > 1
+        printed.update(dates)
+        page.close()
+    # A missing or ambiguous label never borrows a date from the other PDF.
+    unanimous = bool(first_header and counts["opposite_title_pages"] == 0
+                     and counts["invalid_labelled_date_lines"] == 0
+                     and counts["unresolved_update_label_lines"] == 0
+                     and counts["contradictory_update_pages"] == 0
+                     and len(printed) == 1 and counts["labelled_update_pages"] == len(pages))
+    return {"pages": len(pages), "first_page_title_and_authority_match": first_header,
+            "margin_counts": dict(sorted(counts.items())), "labelled_dates": dict(sorted(printed.items())),
+            "unanimous_printed_update_date": next(iter(printed)) if unanimous else None,
+            "binding_or_date_approved": False}
+
+
+def audit_savona_printed_dates(store):
+    def margins(raw, population):
+        if not (isinstance(raw, bytes) and raw.startswith(b"%PDF-") and len(raw) <= MAX_BYTES):
+            raise ValueError("Savona original is not a bounded PDF")
+        with pdfplumber.open(BytesIO(raw)) as pdf:
+            return savona_margin_pages(pdf.pages, population)
+
+    pairs = [audit_pair(store, pins=pins, scanner=margins, scope=SAVONA_MARGIN_SCOPE, robot_revision=revision)
+             for revision, pins in ((ROBOT_REVISION, PINS["savona"]),
+                                    (SAVONA_SECOND_REVISION, SAVONA_SECOND_PINS))]
+    return {"scope": SAVONA_MARGIN_SCOPE, "review_only": True, "originals_expected": 4,
+            "originals_sha_verified": sum(p["originals_sha_verified"] for p in pairs),
+            "margin_profiles_completed": sum(p["physical_profiles_completed"] for p in pairs),
+            "source_edition_approved": False, "privacy_approved": False,
+            "public_release_eligible": False, "postgresql_writes": 0, "public_promotions": 0,
+            "pairs": pairs}
+
+
 def audit_genova(store):
     """Check only the two exact current originals; never run the old parser."""
     return audit_pair(
@@ -741,6 +846,13 @@ def main():
     except Exception as exc:
         print(json.dumps({"scope": REGGIO_LANDING_SCOPE, "review_only": True,
                           "error_type": type(exc).__name__}))
+    # Savona is a separate aggregate receipt. Do not change the legacy return
+    # value or gate other protected lanes on either unreviewed Savona variant.
+    try:
+        print(json.dumps(audit_savona_printed_dates(store), sort_keys=True))
+    except Exception as exc:
+        print(json.dumps({"scope": SAVONA_MARGIN_SCOPE,
+                          "review_only": True, "error_type": type(exc).__name__}))
     return int(not (old_ok and current_ok and continuity_ok and genova_ok))
 
 
