@@ -92,7 +92,7 @@ def test_job_uses_existing_protected_read_only_lane():
     assert "github.event_name == 'push' || github.event_name == 'workflow_dispatch'" in block
     assert "timeout-minutes: 2" in block
     assert "available" not in block
-    assert "run: python -m white_list_archive.acquisition.roma_december_field_qa" in block
+    assert "run: python -m white_list_archive.acquisition.roma_december_field_qa --candidate-exceptions" in block
 
 
 def _word(text, x, top):
@@ -201,3 +201,29 @@ def test_field_gate_keeps_baseline_independent_and_redacts_a_failed_archive_read
     assert not applicant["candidate_geometry_reproduced"]
     assert not any(v for key, v in report.items() if key.endswith("_approved"))
     assert "PRIVATE" not in json.dumps(report)
+
+
+def test_exception_classifier_does_not_infer_outcome_or_fuzzily_classify_headers():
+    from white_list_archive.acquisition import roma_december_field_qa as fields
+
+    assert fields._exception_category("NOTE") == "exact_header_word"
+    assert fields._exception_category("NOTE: INTEGRAZIONE") == "unclassified"
+    assert fields._exception_category("DINIEGO ANNULLATO") == "administrative_term_without_outcome_inference"
+    assert fields._exception_category("RINNOVO IN CORSO") == "explicit_update_wording_clue"
+    assert fields._exception_category("IN ISTRUTTORIA.") == "explicit_procedural_wording_clue"
+
+
+def test_candidate_exception_audit_fails_closed_on_a_bad_pin():
+    from white_list_archive.acquisition import roma_december_field_qa as fields
+
+    data, pins = _fixtures()
+    del data[pins[1][2][1]]
+    report = fields.audit_candidate_exceptions(
+        _Store(data), pins, lambda _raw, _: {"geometry_matches_prior_receipt": True})
+    listed, applicant = report["results"]
+    assert listed["candidate_readback_verified"]
+    assert applicant["error_type"] == "KeyError"
+    assert not applicant["candidate_readback_verified"]
+    assert report["scope"] == fields.EXCEPTION_SCOPE
+    assert not any(v for k, v in report.items() if k.endswith("_approved"))
+    assert "SOURCE-VALUE" not in json.dumps(report)
