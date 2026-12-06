@@ -16,7 +16,7 @@ from white_list_archive.parsers.messina_tables import (
 from white_list_archive.parsers.multi_prefecture_tables import _clean
 from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
 
-SCOPE = "messina_2026_11_27_pinned_pair_residual_source_only"
+SCOPE = "messina_2026_11_27_pinned_pair_cell_geometry_source_only"
 ROBOT_REVISION = "f060de76b79d97c80f936dc14d4270c891e162b9"
 LANDING = "https://prefettura.interno.gov.it/it/prefetture/messina/evidenza/white-list"
 LANDING_PIN = ("b9fca53e1f674c36912d17199cbcdca98bc95cea92301a818027aeb4359bfac6", 121977)
@@ -50,6 +50,48 @@ def landing_profile(raw):
     return out
 
 
+def _identity_cell_date_profile(geometries, row_indices, date_positions, row_hits):
+    """Report a second, independent geometric criterion; do not assign dates."""
+    columns = []
+    for col in (0, 1):
+        intervals = {}
+        for idx in row_indices:
+            cells = getattr(geometries[idx], "cells", ())
+            if len(cells) <= col or cells[col] is None:
+                return {"pages_with_unavailable_identity_cell_geometry": 1}
+            _, top, _, bottom = cells[col]
+            if not (0 <= top < bottom):
+                return {"pages_with_unavailable_identity_cell_geometry": 1}
+            intervals[idx] = (top, bottom)
+        columns.append(intervals)
+    agreed = Counter()
+    comparable = Counter()
+    residual = []
+    for (top, bottom, valid), hits in zip(date_positions, row_hits, strict=True):
+        center = (top + bottom) / 2
+        by_col = [[idx for idx, (start, end) in col.items() if start <= center < end]
+                  for col in columns]
+        both = valid and len(by_col[0]) == 1 and by_col[0] == by_col[1]
+        if both:
+            agreed[by_col[0][0]] += 1
+        if len(hits) == 1 and both and hits == by_col[0]:
+            comparable[hits[0]] += 1
+        elif len(hits) > 1:
+            residual.append(by_col[0][0] if both and by_col[0][0] in hits else None)
+    unmatched = set(row_indices) - set(comparable)
+    # Require complete agreement on all other rows on the same page, and an
+    # exact bijection in the alternative geometry. Nothing leaves as a mapping.
+    candidate = (
+        len(row_indices) == len(date_positions) and len(residual) == len(unmatched) == 1
+        and residual[0] in unmatched and len(agreed) == len(row_indices)
+        and all(n == 1 for n in agreed.values())
+        and all(n == 1 for n in comparable.values())
+    )
+    return {"rows_with_one_date_in_both_identity_cells": sum(n == 1 for n in agreed.values()),
+            "rows_with_identity_cell_and_row_band_agreement": sum(n == 1 for n in comparable.values()),
+            "pages_with_single_ambiguous_band_supported_by_both_identity_cells": int(candidate)}
+
+
 def applicant_date_profile(page, table, row_indices):
     date_positions = []
     malformed = 0
@@ -69,9 +111,11 @@ def applicant_date_profile(page, table, row_indices):
     occupancy = Counter()
     unmatched = []
     ambiguous = 0
+    row_hits = []
     for top, bottom, valid in date_positions:
         center = (top + bottom) / 2
         hits = [idx for idx, (start, end) in bands.items() if start <= center < end]
+        row_hits.append(hits)
         if len(hits) == 1:
             occupancy[hits[0]] += 1
         elif hits:
@@ -98,7 +142,8 @@ def applicant_date_profile(page, table, row_indices):
             "rows_without_center_date": len(missing),
             "rows_with_multiple_center_dates": sum(n > 1 for n in occupancy.values()),
             "date_tokens_in_ambiguous_bands": ambiguous,
-            "pages_with_single_unique_date_glyph_overlap": int(unique_reviewable)}
+            "pages_with_single_unique_date_glyph_overlap": int(unique_reviewable),
+            **_identity_cell_date_profile(geometries, row_indices, date_positions, row_hits)}
 
 
 def _malformed_shape(value):

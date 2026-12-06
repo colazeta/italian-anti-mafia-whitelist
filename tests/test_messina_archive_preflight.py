@@ -123,3 +123,22 @@ def test_date_overlap_is_only_a_candidate_and_not_nearest_row_guess():
     assert not any(got["pages_with_single_unique_date_glyph_overlap"] for got in (near, invalid, double))
     assert not check._explicit_legend([["Legend-ish", ""], ["A", "B"]])
     assert not check._explicit_legend([["Legenda", ""], ["A", "B", "C"]])
+
+
+def test_identity_cell_geometry_needs_both_columns_and_full_bijection():
+    def row(a, b):
+        return SimpleNamespace(cells=[(20, *a[:1], 40, a[1]), (42, *b[:1], 60, b[1])])
+    geom = [row((10, 20), (10, 20)), row((20, 30), (20, 30))]
+    dates = [(14, 16, True), (24, 26, True)]
+    hits = [[0, 1], [1]]
+    key = "pages_with_single_ambiguous_band_supported_by_both_identity_cells"
+    positive = check._identity_cell_date_profile(geom, [0, 1], dates, hits)
+    assert positive[key] == 1 and positive["rows_with_identity_cell_and_row_band_agreement"] == 1
+    assert check._identity_cell_date_profile(geom, [0, 1], [(14, 16, False), dates[1]], hits)[key] == 0
+    assert check._identity_cell_date_profile(geom, [0, 1], [dates[0], dates[0]], hits)[key] == 0
+    geom[1] = row((20, 30), (10, 30))
+    assert check._identity_cell_date_profile(geom, [0, 1], dates, hits)[key] == 0
+    geom[1].cells[1] = None
+    assert check._identity_cell_date_profile(geom, [0, 1], dates, hits) == {
+        "pages_with_unavailable_identity_cell_geometry": 1
+    }
