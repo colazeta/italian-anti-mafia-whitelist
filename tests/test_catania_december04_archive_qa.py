@@ -246,3 +246,37 @@ def test_tail_regions_show_independent_workbook_boundaries_without_cell_values()
     sheet["G5"] = "stray data"
     with raises(ValueError):
         qa.profile_tail_regions(sheet, expected_anchored=2, expected_tail=2)
+
+
+def test_tail_regions_count_sparse_labels_without_ignoring_data_like_rows():
+    from openpyxl import Workbook
+    from pytest import raises
+    from white_list_archive.parsers.catania_candidate import HEADERS
+
+    sheet = Workbook().active
+    sheet.title = "Foglio1"
+    sheet.append([HEADERS["listed"].get(pos, "SETTORE") for pos in range(8)])
+    sheet.append(["PRIVATE heading"])
+    sheet.append(["PRIVATE firm", "PRIVATE office", None, "I", "00000000001"])
+    sheet.append([None, None, "PRIVATE lone cell"])
+    sheet.append(["PRIVATE tail", "PRIVATE tail office"])
+    report = qa.profile_tail_regions(sheet, expected_anchored=1, expected_tail=1)
+    assert report["other_nonempty_physical_shapes"] == 2
+    assert report["name_office_tail_rows"] == 1
+    assert "PRIVATE" not in repr(report)
+    sheet["G4"] = "PRIVATE source value"
+    with raises(qa._TailRegionUnavailable) as failed:
+        qa.profile_tail_regions(sheet, expected_anchored=1, expected_tail=1)
+    assert failed.value.stage is qa._TailRegionStage.ANCHOR_CENSUS
+    assert "PRIVATE" not in str(failed.value)
+
+
+def test_tail_region_audit_keeps_provider_errors_out_and_reports_only_stage():
+    class Store:
+        def read_digest_verified(self, key):
+            raise RuntimeError("PRIVATE provider detail")
+
+    assert qa.audit_tail_regions(Store(), {}) == {"state": "unknown", "stage": "primary_precondition"}
+    primary_receipt = {"results": [{"source_key": "catania-listed", "population": "listed",
+                                    "primary_bytes": "sha256_verified"}]}
+    assert qa.audit_tail_regions(Store(), primary_receipt) == {"state": "unknown", "stage": "pinned_readback"}
