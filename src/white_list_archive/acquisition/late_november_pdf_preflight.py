@@ -896,7 +896,7 @@ def _savona_compare_expiries(previous, current):
     return "same" if left == right else "different"
 
 
-def savona_logical_candidate_pages(pages, population):
+def savona_logical_candidate_pages(pages, population, *, private_names_by_id=None):
     """Bounded header-local reconciliation. No row dispositions or raw output."""
     if population not in {"listed", "applicant"} or not 1 <= len(pages) <= MAX_PAGES:
         raise ValueError("Unsupported Savona review scope")
@@ -960,6 +960,9 @@ def savona_logical_candidate_pages(pages, population):
                     else:
                         counts["id_other_candidates" if ident else "id_blank_candidates"] += 1
                     id_shapes[_savona_identifier_shape(ident)] += 1
+                    if private_names_by_id is not None:
+                        name = cells[header["name"]].casefold()
+                        private_names_by_id.setdefault(ident, Counter())[name] += 1
                     outcome = cells[header["outcome"]].casefold() if population == "listed" else ""
                     expiries = tuple(cells[expiry_slots[key]] if key in expiry_slots else None
                                      for key in ("first_inscription_end", "renewal_expiry"))
@@ -999,15 +1002,94 @@ def savona_logical_candidate_pages(pages, population):
     }
 
 
+SAVONA_CONTINUITY_SCOPE = "savona_november_30_repeated_identifier_prior_edition_review"
+
+
+def _savona_repeated_id_continuity(previous, current):
+    current_groups = {identifier: names for identifier, names in current.items()
+                      if identifier and sum(names.values()) > 1}
+    name_clues = Counter()
+    groups = Counter()
+    previous_ids_by_name = {}
+    for previous_id, previous_names in previous.items():
+        for name in previous_names:
+            previous_ids_by_name.setdefault(name, set()).add(previous_id)
+    for identifier, names in current_groups.items():
+        previous_names = previous.get(identifier, {})
+        shared_exact = previous_names.keys() & names.keys()
+        groups["same_id_seen" if previous_names else "same_id_absent"] += 1
+        groups["prior_id_has_other_names"] += bool(previous_names.keys() - names.keys())
+        groups["prior_id_has_multiple_names"] += len(previous_names) > 1
+        for name in names:
+            prior_ids = previous_ids_by_name.get(name, set())
+            other_id_seen = bool(prior_ids - {identifier, ""})
+            if name in shared_exact:
+                name_clues["same_id_and_name_also_other_id" if other_id_seen else "same_id_and_name_only"] += 1
+            elif other_id_seen:
+                name_clues["name_only_with_other_nonblank_ids"] += 1
+            elif "" in prior_ids:
+                name_clues["name_only_without_identifier"] += 1
+            else:
+                name_clues["name_not_seen"] += 1
+    return {"current_repeated_identifier_groups": len(current_groups),
+            "group_evidence": dict(sorted(groups.items())),
+            "current_distinct_name_evidence": dict(sorted(name_clues.items()))}
+
+
+def _savona_complete_candidate_scan(profile):
+    counts = profile.get("counts", {})
+    unresolved = ("tableless_pages", "tables_without_one_exact_header", "unresolved_without_unique_header",
+                  "unresolved_width_rows", "unresolved_ordinal_or_name_rows")
+    return (counts.get("ordinal_name_candidate_rows", 0) > 0
+            and not any(counts.get(key, 0) for key in unresolved)
+            and not profile.get("candidate_ordinal_gaps", 0)
+            and not profile.get("candidate_ordinal_duplicates", 0))
+
+
 def audit_savona_485_candidate_census(store):
-    def census(raw, population):
+    current_names = {}
+
+    def census(raw, population, *, names=None):
         if not (isinstance(raw, bytes) and raw.startswith(b"%PDF-") and len(raw) <= MAX_BYTES):
             raise ValueError("Savona original is not a bounded PDF")
         with pdfplumber.open(BytesIO(raw)) as pdf:
-            return savona_logical_candidate_pages(pdf.pages, population)
+            return savona_logical_candidate_pages(pdf.pages, population, private_names_by_id=names)
 
-    return audit_pair(store, pins=SAVONA_SECOND_PINS, scanner=census,
-                      scope=SAVONA_LOGICAL_SCOPE, robot_revision=SAVONA_SECOND_REVISION)
+    current = audit_pair(
+        store, pins=SAVONA_SECOND_PINS,
+        scanner=lambda raw, role: census(raw, role, names=current_names if role == "listed" else None),
+        scope=SAVONA_LOGICAL_SCOPE, robot_revision=SAVONA_SECOND_REVISION,
+    )
+    _, prior_sha, prior_size = PINS["savona"][0]
+    comparison = {
+        "scope": SAVONA_CONTINUITY_SCOPE, "review_only": True, "current_revision": SAVONA_SECOND_REVISION,
+        "previous_revision": ROBOT_REVISION, "previous_listed_original_sha256": prior_sha,
+        "previous_source_bytes_verified": False, "continuity_completed": False,
+        "source_edition_approved": False, "identifier_disposition_approved": False,
+        "privacy_approved": False, "public_promotions": 0, "postgresql_writes": 0,
+    }
+    current_profile = current["results"][0].get("physical_pdf_profile", {})
+    if not (_savona_complete_candidate_scan(current_profile)
+            and current_profile.get("repeated_nonblank_identifier_occurrences", 0)):
+        comparison["review_code"] = "current_listed_pair_comparison_not_applicable"
+    else:
+        try:
+            previous = store.read_digest_verified(prior_sha)
+            if len(previous) != prior_size or sha256(previous).hexdigest() != prior_sha:
+                raise ValueError("Savona prior listed original failed identity")
+            comparison["previous_source_bytes_verified"] = True
+            previous_names = {}
+            profile = census(previous, "listed", names=previous_names)
+            comparison["prior_listed_candidate_rows"] = profile["counts"].get("ordinal_name_candidate_rows", 0)
+            if _savona_complete_candidate_scan(profile):
+                comparison.update(_savona_repeated_id_continuity(previous_names, current_names))
+                comparison["continuity_completed"] = True
+            else:
+                comparison["review_code"] = "previous_header_bound_scan_incomplete"
+        except Exception as exc:
+            comparison["review_code"] = "prior_listed_source_only_review_failed"
+            comparison["error_type"] = type(exc).__name__
+    return current, comparison
 
 
 def audit_genova(store):
@@ -1106,7 +1188,8 @@ def main():
         print(json.dumps({"scope": SAVONA_LANDING_SCOPE,
                           "review_only": True, "error_type": type(exc).__name__}))
     try:
-        print(json.dumps(audit_savona_485_candidate_census(store), sort_keys=True))
+        for review in audit_savona_485_candidate_census(store):
+            print(json.dumps(review, sort_keys=True))
     except Exception as exc:
         print(json.dumps({"scope": SAVONA_LOGICAL_SCOPE,
                           "review_only": True, "error_type": type(exc).__name__}))

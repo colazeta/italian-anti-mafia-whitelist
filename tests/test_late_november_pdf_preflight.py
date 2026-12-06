@@ -584,3 +584,56 @@ def test_savona_485_duplicate_expiry_comparison_needs_matching_resolved_headers(
     assert qa._savona_compare_expiries(("29/11/2026", None), ("30/11/2026", None)) == "different"
     assert qa._savona_compare_expiries(("29/11/2026", ""), ("31/11/2026", "")) == "not_comparable"
     assert qa._savona_compare_expiries(("", ""), (None, None)) == "not_comparable"
+
+
+def test_savona_485_continuity_preserves_ambiguity_and_exposes_only_counts():
+    previous = {
+        "11111111111": qa.Counter({"same fixture": 1, "other fixture": 1}),
+        "22222222222": qa.Counter({"same fixture": 1, "changed identifier fixture": 1}),
+        "": qa.Counter({"no id fixture": 1}),
+    }
+    current = {
+        "11111111111": qa.Counter({"same fixture": 1, "changed identifier fixture": 1, "no id fixture": 1}),
+        "33333333333": qa.Counter({"new fixture": 2}),
+        "": qa.Counter({"blank fixture": 2}),
+        "44444444444": qa.Counter({"irrelevant fixture": 1}),
+    }
+    report = qa._savona_repeated_id_continuity(previous, current)
+    assert report == {
+        "current_repeated_identifier_groups": 2,
+        "group_evidence": {"prior_id_has_multiple_names": 1, "prior_id_has_other_names": 1,
+                           "same_id_absent": 1, "same_id_seen": 1},
+        "current_distinct_name_evidence": {"same_id_and_name_also_other_id": 1,
+                                           "name_only_with_other_nonblank_ids": 1,
+                                           "name_only_without_identifier": 1, "name_not_seen": 1},
+    }
+    assert "fixture" not in repr(report) and "11111111111" not in repr(report)
+
+
+def test_savona_485_continuity_does_not_read_prior_if_current_pin_is_unavailable():
+    class Unavailable:
+        def __init__(self):
+            self.reads = []
+
+        def read_digest_verified(self, key):
+            self.reads.append(key)
+            raise RuntimeError("private fixture secret")
+
+    store = Unavailable()
+    current, continuity = qa.audit_savona_485_candidate_census(store)
+    assert store.reads == [pin[1] for pin in qa.SAVONA_SECOND_PINS]
+    assert current["originals_sha_verified"] == 0
+    assert continuity["scope"] == qa.SAVONA_CONTINUITY_SCOPE
+    assert not continuity["previous_source_bytes_verified"] and not continuity["continuity_completed"]
+    assert continuity["review_code"] == "current_listed_pair_comparison_not_applicable"
+    assert "private fixture" not in repr((current, continuity))
+
+
+def test_savona_485_continuity_ignores_no_unresolved_table_payload():
+    assert qa._savona_complete_candidate_scan({"counts": {"ordinal_name_candidate_rows": 2}})
+    assert not qa._savona_complete_candidate_scan({
+        "counts": {"ordinal_name_candidate_rows": 2, "unresolved_ordinal_or_name_rows": 1},
+    })
+    assert not qa._savona_complete_candidate_scan({
+        "counts": {"ordinal_name_candidate_rows": 2}, "candidate_ordinal_gaps": 1,
+    })
