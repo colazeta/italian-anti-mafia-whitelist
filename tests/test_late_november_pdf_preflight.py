@@ -531,3 +531,48 @@ def test_savona_485_never_inherits_a_header_on_the_next_table_or_page():
     assert p["counts"]["ordinal_name_candidate_rows"] == 1
     assert p["counts"]["unresolved_without_unique_header"] == 3
     assert p["explicit_listed_outcome_wording_counts"] == {}
+
+
+def test_savona_485_reviews_identifier_shapes_duplicates_and_expiry_without_raw_values():
+    class Table:
+        def extract(self):
+            return [
+                ["N.", "Ragione sociale", "Cod. fiscale / Partita IVA", "Scadenza prima iscrizione",
+                 "Fine rinnovo", "Esito"],
+                ["1", "Fixture Alpha", "11111111111", "29/11/2026", "", "Nulla osta scaduto"],
+                ["2", "fixture ALPHA", "11111111111", "29/11/2026", "01/12/2026", "Rinnovo"],
+                ["3", "Fixture Beta", "CHE-000.000.000", "30/11/2026", "31/11/2026", "In fase di rinnovo"],
+                ["4", "Fixture Gamma", "ABCDEF00A00A000A / IT 11111111111", "30/11/26", "",
+                 "Unmapped private wording"],
+            ]
+
+    class Page(_SavonaPage):
+        def find_tables(self):
+            return [Table()]
+
+    value = qa.savona_logical_candidate_pages([Page("", "")], "listed")
+    assert value["identifier_shape_counts"] == {
+        "eleven_digits": 2, "swiss_identifier_shape": 1, "tax_code_and_vat_shape": 1,
+    }
+    assert value["repeated_identifier_name_comparison"] == {"same": 1}
+    assert value["repeated_identifier_listed_outcome_comparison"] == {"different": 1}
+    assert value["repeated_identifier_listed_expiry_comparison"] == {"different": 1}
+    assert value["listed_expiry_header_table_counts"] == {"first_inscription_end": 1, "renewal_expiry": 1}
+    first = value["listed_expiry_relation_by_explicit_outcome"]["first_inscription_end"]
+    renew = value["listed_expiry_relation_by_explicit_outcome"]["renewal_expiry"]
+    assert first == {"nulla_osta_scaduto": {"before": 1}, "rinnovo": {"before": 1},
+                     "in_fase_di_rinnovo": {"on": 1}, "other": {"unparsed": 1}}
+    assert renew == {"nulla_osta_scaduto": {"blank": 1}, "rinnovo": {"after": 1},
+                     "in_fase_di_rinnovo": {"unparsed": 1}, "other": {"blank": 1}}
+    for raw in ("Fixture", "11111111111", "CHE-000", "29/11/2026", "Unmapped private"):
+        assert raw not in repr(value)
+    assert not value["identifier_privacy_approved"] and not value["status_approved"]
+
+
+def test_savona_485_never_treats_an_inscription_start_or_ambiguous_expiry_as_expiry():
+    assert qa._savona_expiry_slots(
+        ["Data prima iscrizione", "Scadenza", "Fine rinnovo", "Scadenza rinnovo"], {},
+    ) == {}
+    assert qa._savona_identifier_shape("ABCDEF00A00A000A") == "personal_tax_code_shape"
+    assert qa._savona_identifier_shape("000-000-00000") == "grouped_eleven_digits"
+    assert qa._savona_identifier_shape("other private fixture") == "unclassified"
