@@ -637,3 +637,40 @@ def test_savona_485_continuity_ignores_no_unresolved_table_payload():
     assert not qa._savona_complete_candidate_scan({
         "counts": {"ordinal_name_candidate_rows": 2}, "candidate_ordinal_gaps": 1,
     })
+
+
+def test_alessandria_december_compares_only_one_date_in_reviewed_title_envelope():
+    header = ["Ragione sociale", "Codice fiscale", "Data della domanda"]
+    october = [["White List 28 ottobre 2026", ""], header]
+    december = [["White List 4 dicembre 2026", ""], header]
+    result = qa._alessandria_december_title_evidence(october, december, "applicant")
+    assert result["single_printed_title_matches_reviewed_template"] and result["date_clue_only"]
+
+    wrong_title = [["Non White List 04/12/2026", ""], header]
+    note_in_record = [["Riga di prova 4 dicembre 2026", ""], header]
+    duplicated = [["White List 4 dicembre 2026", "04/12/2026"], header]
+    for wrong in (wrong_title, note_in_record, duplicated, december[:-1]):
+        report = qa._alessandria_december_title_evidence(october, wrong, "applicant")
+        assert not report["single_printed_title_matches_reviewed_template"]
+        assert "Riga" not in repr(report) and "04/12" not in repr(report)
+
+
+def test_alessandria_december_exact_two_pins_fail_closed_independently():
+    class Unavailable:
+        def __init__(self):
+            self.reads = []
+
+        def read_digest_verified(self, key):
+            self.reads.append(key)
+            raise RuntimeError("private fixture secret")
+
+    store = Unavailable()
+    report = qa.audit_alessandria_december(store)
+    assert store.reads == [
+        "facdea91811faa206932a2dc083f98f40a4e64b71f253ebc57242c457722fc8f",
+        "49025d59acc38a0a70f45a636ed655d3448e0779be2106d78a7917d62048cc57",
+    ]
+    assert report["originals_expected"] == 2 and report["originals_sha_verified"] == 0
+    assert report["scope"] == qa.ALESSANDRIA_DECEMBER_SCOPE
+    assert not report["privacy_approved"] and not report["official_edition_date_approved"]
+    assert report["public_promotions"] == 0 and "private fixture" not in repr(report)
