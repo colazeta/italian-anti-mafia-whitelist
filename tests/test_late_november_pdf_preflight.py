@@ -374,3 +374,65 @@ def test_reggio_landing_checks_exact_roles_without_edition_approval(
     report = qa.audit_reggio_landing(Store())
     assert report["attachment_readbacks_verified"] == 1
     assert not report["both_roles_explicitly_date_labelled"]
+
+
+class _SavonaMargin:
+    def __init__(self, text):
+        self.text = text
+
+    def extract_text(self):
+        return self.text
+
+
+class _SavonaPage:
+    width = 800
+    height = 600
+
+    def __init__(self, header, footer):
+        self.header, self.footer = header, footer
+
+    def crop(self, box):
+        return _SavonaMargin(self.header if box[1] == 0 else self.footer)
+
+    def close(self):
+        pass
+
+
+def test_savona_requires_an_explicit_unanimous_label_and_own_title():
+    listed = "Prefettura di Savona\nELENCO DITTE ISCRITTE NELLA WHITE LIST"
+    footer = "Aggiornato a lunedì 16 novembre 2026\nPagina 1 di 2"
+    profile = qa.savona_margin_pages([_SavonaPage(listed, footer), _SavonaPage(listed, footer)], "listed")
+    assert profile["unanimous_printed_update_date"] == "2026-11-16"
+    assert profile["labelled_dates"] == {"2026-11-16": 2}
+    assert profile["binding_or_date_approved"] is False
+    assert qa.savona_margin_pages([_SavonaPage(listed, footer)], "applicant")["unanimous_printed_update_date"] is None
+    assert qa.savona_margin_pages([_SavonaPage(listed, footer), _SavonaPage(listed, "16/11/2026")], "listed")["unanimous_printed_update_date"] is None
+
+
+def test_savona_date_conflicts_invalid_weekday_and_unresolved_shapes_are_distinct():
+    applicant = "Prefettura di Savona\nElenco delle ditte che hanno richiesto l'iscrizione"
+    profile = qa.savona_margin_pages([
+        _SavonaPage(applicant, "Aggiornato a lunedì 30 novembre 2026\nAggiornato al 27 novembre 2026"),
+        _SavonaPage(applicant, "Aggiornato a giovedì 30 novembre 2026\nAggiornato al 30/11/26"),
+    ], "applicant")
+    assert profile["first_page_title_and_authority_match"] is True
+    assert profile["labelled_dates"] == {"2026-11-27": 1, "2026-11-30": 1}
+    assert profile["margin_counts"]["contradictory_update_pages"] == 1
+    assert profile["margin_counts"]["invalid_labelled_date_lines"] == 1
+    assert profile["margin_counts"]["unresolved_update_label_lines"] == 1
+    assert profile["unanimous_printed_update_date"] is None
+
+
+def test_savona_four_exact_pins_fail_closed_without_verified_archive():
+    class Unavailable:
+        def read_digest_verified(self, digest):
+            return b"not original data"
+
+    receipt = qa.audit_savona_printed_dates(Unavailable())
+    assert receipt["originals_expected"] == 4
+    assert receipt["originals_sha_verified"] == receipt["margin_profiles_completed"] == 0
+    assert receipt["public_release_eligible"] is False
+    assert [pair["robot_revision"] for pair in receipt["pairs"]] == [qa.ROBOT_REVISION, qa.SAVONA_SECOND_REVISION]
+    assert [result["original_sha256"] for pair in receipt["pairs"] for result in pair["results"]] == [
+        pin[1] for pin in (*qa.PINS["savona"], *qa.SAVONA_SECOND_PINS)
+    ]
