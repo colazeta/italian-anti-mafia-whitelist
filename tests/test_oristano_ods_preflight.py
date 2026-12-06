@@ -185,6 +185,7 @@ def test_second_sheet_compares_literal_identity_shapes_only_with_peer_consensus(
         "rows_with_reference_name_and_identifier_shape": 1,
         "rows_with_reference_name_without_reference_identifier_shape": 2,
         "rows_with_identifier_shape_only_outside_reference_column": 1,
+        "reference_identifier_shape_residual_states": {"blank_cell": 1, "short_digits": 1},
     }
     assert not any(token in repr(got) for token in ("Private firm", "00000000001", "RSSMRA80A01H501U"))
     conflict = [["Partita IVA", "Denominazione", "Ordinale"]]
@@ -194,3 +195,23 @@ def test_second_sheet_compares_literal_identity_shapes_only_with_peer_consensus(
     assert diag["peer_identity_column_layout_variants"] == 2
     assert diag["rows_with_reference_name_and_identifier_shape"] == 0
     assert diag["rows_with_identifier_shape_in_any_literal_cell"] == 3
+    assert diag["reference_identifier_shape_residual_states"] == {}
+
+
+def test_second_sheet_residual_representation_never_infers_missing_digits():
+    reference = [["Ordinale", "Denominazione", "Partita IVA"]]
+    sample = _sheets(reference, [["", "private name A", "token-a"], ["", "private name B", "token-b"],
+                                 ["", "private name C", "000 000 000 01"],
+                                 ["", "private name D"]], reference)
+    with ZipFile(BytesIO(sample)) as bundle:
+        doc = bundle.read("content.xml").decode()
+    doc = doc.replace("<table:table-cell><text:p>token-a</text:p></table:table-cell>",
+                      '<table:table-cell office:value-type="float" office:value="12345678901"/>')
+    doc = doc.replace("<table:table-cell><text:p>token-b</text:p></table:table-cell>", "<table:covered-table-cell/>")
+    report = profile_ods(ods(doc), population="listed")
+    diag = report["sheet_profiles"][1]["peer_identity_layout_diagnostic"]
+    assert diag["rows_with_reference_name_without_reference_identifier_shape"] == 4
+    assert diag["reference_identifier_shape_residual_states"] == {
+        "covered_cell": 1, "typed_value_without_literal": 1, "separated_digits": 1, "missing_column_slot": 1,
+    }
+    assert not any(token in repr(report) for token in ("12345678901", "private name", "000 000 000 01"))

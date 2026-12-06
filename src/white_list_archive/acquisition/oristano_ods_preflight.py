@@ -120,6 +120,25 @@ def _leading_sheet_clues(leading_rows, population):
 
 
 
+def _cell_identifier_state(cell, literal, *, repeated, has_value, formula):
+    """Classify the representation only; never repair or validate identifiers."""
+    if cell.tag == TABLE + "covered-table-cell":
+        return "covered_cell"
+    if formula:
+        return "formula_cell"
+    if repeated and (literal or has_value):
+        return "nonempty_repeated_cell"
+    if not literal:
+        return "typed_value_without_literal" if has_value else "blank_cell"
+    if LITERAL_ID_SHAPE.fullmatch(literal.upper()):
+        return "literal_identifier_shape"
+    if re.fullmatch(r"[0-9]+", literal):
+        return "short_digits" if len(literal) < 11 else "long_digits"
+    if re.fullmatch(r"[0-9][0-9 .,/\-]*[0-9]", literal):
+        return "separated_digits"
+    return "other_literal"
+
+
 def _second_sheet_reference_diagnostic(peer_layouts, candidate_rows):
     """Compare only structural flags; no text, row mappings, or values leave."""
     votes = Counter(peer_layouts)
@@ -130,17 +149,21 @@ def _second_sheet_reference_diagnostic(peer_layouts, candidate_rows):
         "peer_identity_column_layout_variants": len(votes),
         "unanimous_reference_identity_layout": usable,
         "single_literal_rows_examined": len(candidate_rows),
-        "rows_with_identifier_shape_in_any_literal_cell": sum(bool(ids) for _, ids in candidate_rows),
+        "rows_with_identifier_shape_in_any_literal_cell": sum(bool(ids) for _, ids, _ in candidate_rows),
         "rows_with_reference_name_and_identifier_shape": 0,
         "rows_with_reference_name_without_reference_identifier_shape": 0,
         "rows_with_identifier_shape_only_outside_reference_column": 0,
     }
+    missing = Counter()
     if usable:
         name_col, id_col = next(iter(votes))
-        for text_cols, id_cols in candidate_rows:
+        for text_cols, id_cols, cell_states in candidate_rows:
             counts["rows_with_reference_name_and_identifier_shape"] += name_col in text_cols and id_col in id_cols
             counts["rows_with_reference_name_without_reference_identifier_shape"] += name_col in text_cols and id_col not in id_cols
             counts["rows_with_identifier_shape_only_outside_reference_column"] += bool(id_cols) and id_col not in id_cols
+            if name_col in text_cols and id_col not in id_cols:
+                missing[cell_states.get(id_col, "missing_column_slot")] += 1
+    counts["reference_identifier_shape_residual_states"] = dict(sorted(missing.items()))
     return counts
 
 
@@ -186,6 +209,7 @@ def profile_ods(raw, *, population=None):
             track_exception = diagnose and r == 1
             header_name_cols, header_id_cols, text_cols, id_cols = set(), set(), set(), set()
             literal_outside_bound = False
+            cell_states = {}
             for cell in row:
                 if cell.tag not in {TABLE + "table-cell", TABLE + "covered-table-cell"}:
                     continue
@@ -217,6 +241,11 @@ def profile_ods(raw, *, population=None):
                     if diagnose and cols == c and c == 1 and not f:
                         first_visible_value = visible_value
                 value = any(cell.get(key, "").strip() for key in VALUE_ATTRS)
+                if track_exception and cols - c < REFERENCE_COLUMN_LIMIT:
+                    state = _cell_identifier_state(cell, " ".join(paragraphs).strip(),
+                                                   repeated=c > 1, has_value=value, formula=f)
+                    for col in range(cols - c + 1, min(cols, REFERENCE_COLUMN_LIMIT) + 1):
+                        cell_states[col] = state
                 if visible or value or f:
                     populated += c
                 if f:
@@ -229,7 +258,7 @@ def profile_ods(raw, *, population=None):
                     if not literal_outside_bound and len(header_name_cols) == len(header_id_cols) == 1:
                         peer_layouts.append((next(iter(header_name_cols)), next(iter(header_id_cols))))
                 if track_exception and not literal_outside_bound:
-                    exception_literal_rows.append((text_cols, id_cols))
+                    exception_literal_rows.append((text_cols, id_cols, cell_states))
                 if diagnose:
                     diagnostic_rows += r
                     full_width_rows += r if populated == 7 else 0
@@ -289,7 +318,7 @@ def audit(store, pins=PINS):
             report["review_status"] = ("ods_structure_unverified" if report["source_bytes_verified"]
                                        else "original_readback_unverified")
         reports.append(report)
-    return {"scope": "oristano_exact_ods_pair_second_sheet_reference_source_only", "robot_revision": ROBOT_REVISION,
+    return {"scope": "oristano_exact_ods_pair_second_sheet_field_residual_source_only", "robot_revision": ROBOT_REVISION,
             "originals_sha_verified": sum(r["source_bytes_verified"] for r in reports),
             "physical_profiles_completed": sum("physical_profile" in r for r in reports),
             "edition_approved": False, "privacy_approved": False, "publication_eligible": False,
@@ -302,7 +331,7 @@ def main():
         store = EvidenceStore(client_for(config), config)
         receipt = audit(store)
     except Exception:
-        receipt = {"scope": "oristano_exact_ods_pair_second_sheet_reference_source_only",
+        receipt = {"scope": "oristano_exact_ods_pair_second_sheet_field_residual_source_only",
                    "review_status": "protected_readback_unavailable", "publication_eligible": False}
     print(json.dumps(receipt, sort_keys=True))
     return 0 if receipt.get("physical_profiles_completed") == 2 else 1
