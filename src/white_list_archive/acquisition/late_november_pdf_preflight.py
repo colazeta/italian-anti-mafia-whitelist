@@ -14,7 +14,9 @@ import re
 
 import pdfplumber
 
-from white_list_archive.acquisition.dec03_landing_review import HOST, audit as audit_landings
+from white_list_archive.acquisition.dec03_landing_review import (
+    ALESSANDRIA_LANDING_PINS, HOST, audit as audit_landings,
+)
 from white_list_archive.acquisition.verona_archive_preflight import audit_pair, row_shape_clues
 from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
 
@@ -369,7 +371,8 @@ def _alessandria_residual_shape(cells, population):
     return "other_nonidentity_fields_only"
 
 
-def alessandria_physical_profile(pages, population, *, private_residuals=None, private_prefix=None):
+def alessandria_physical_profile(pages, population, *, private_residuals=None, private_prefix=None,
+                                date_pattern=_ALESSANDRIA_DATE):
     """Independent full-row digest and denominator, matching October's census basis."""
     from white_list_archive.parsers.multi_prefecture_tables import _clean
     if population not in _POPULATION:
@@ -385,9 +388,9 @@ def alessandria_physical_profile(pages, population, *, private_residuals=None, p
         header = page.crop((0, 0, page.width, page.height * .25)).extract_text() or ""
         if len(header) > MAX_TEXT:
             raise ValueError("PDF header bounds")
-        counts["header_date_clue_pages"] += bool(_ALESSANDRIA_DATE.search(header))
+        counts["header_date_clue_pages"] += bool(date_pattern.search(header))
         counts["labelled_header_date_clue_pages"] += any(
-            _ALESSANDRIA_DATE.search(line) and
+            date_pattern.search(line) and
             (_LABEL.search(line) or re.search(r"\bwhite\s*list\b", line, re.I))
             for line in header.splitlines())
         tables = page.find_tables()
@@ -427,7 +430,7 @@ def alessandria_physical_profile(pages, population, *, private_residuals=None, p
                     elif any(re.search(r"\b(?:ragione sociale|codice fiscale|partita iva)\b", cell, re.I)
                              for cell in cells):
                         counts["column_heading_shape_rows"] += 1
-                    elif any(_ALESSANDRIA_DATE.search(cell) and re.search(r"\bwhite\s*list\b", cell, re.I)
+                    elif any(date_pattern.search(cell) and re.search(r"\bwhite\s*list\b", cell, re.I)
                              for cell in cells):
                         counts["dated_title_shape_rows"] += 1
                     else:
@@ -657,6 +660,99 @@ def audit_alessandria_residual_continuity(store):
             "source_edition_approved": False, "privacy_approved": False,
             "public_release_eligible": False, "postgresql_writes": 0,
             "public_promotions": 0, "results": results}
+
+
+ALESSANDRIA_DECEMBER_SCOPE = "alessandria_04_december_printed_title_and_physical_review"
+_ALESSANDRIA_DECEMBER_DATE = re.compile(
+    r"(?<![0-9])0?4\s+dicembre\s+2026\b|(?<![0-9])0?4[./-]12[./-]2026(?![0-9])", re.I,
+)
+
+
+def _alessandria_prefix_templates(prefix, population, date_pattern):
+    from white_list_archive.parsers.multi_prefecture_tables import _clean
+    limit = 10 if population == "listed" else 2
+    if len(prefix) != limit:
+        return None
+    prepared = [tuple(_clean(v) for v in row) for row in prefix]
+    header = " ".join(prepared[-1])
+    if not (re.search(r"\bragione sociale\b|\bdenominazione\b", header, re.I)
+            and re.search(r"\bcodice fiscale\b|\bpartita iva\b", header, re.I)):
+        return None
+    return tuple(template for row in prepared[:-1]
+                 if (template := _alessandria_title_template(row, date_pattern)) is not None)
+
+
+def _alessandria_december_title_evidence(previous, current, population):
+    prior = _alessandria_prefix_templates(previous, population, _OCTOBER_DATE)
+    candidate = _alessandria_prefix_templates(current, population, _ALESSANDRIA_DECEMBER_DATE)
+    return {
+        "previous_prefix_boundary_recognised": prior is not None,
+        "december_prefix_boundary_recognised": candidate is not None,
+        "previous_printed_candidate_title_rows": len(prior or ()),
+        "december_printed_candidate_title_rows": len(candidate or ()),
+        "single_printed_title_matches_reviewed_template": bool(
+            prior is not None and candidate is not None and len(prior) == len(candidate) == 1
+            and prior == candidate
+        ),
+        "date_clue_only": True,
+    }
+
+
+def _alessandria_verified_pdf(store, expected_sha, size):
+    raw = store.read_digest_verified(expected_sha)
+    if (not isinstance(raw, bytes) or len(raw) != size or len(raw) > MAX_BYTES or
+            not raw.startswith(b"%PDF-") or sha256(raw).hexdigest() != expected_sha):
+        raise ValueError("Alessandria original identity mismatch")
+    return raw
+
+
+def audit_alessandria_december(store):
+    """Review the newly archived PDFs, never transfer November approval or rows."""
+    from white_list_archive.parsers.alessandria_october import PROFILES
+
+    revision, _, landing_pins = ALESSANDRIA_LANDING_PINS[1]
+    attachments = landing_pins["alessandria"][1]
+    results = []
+    for population, _, digest, size, _ in attachments:
+        old = PROFILES["listed" if population == "listed" else "applicants"]
+        item = {"population": population, "candidate_sha256": digest, "candidate_bytes": size,
+                "reviewed_october_sha256": old["sha256"],
+                "candidate_source_bytes_verified": False, "october_source_bytes_verified": False}
+        try:
+            raw = _alessandria_verified_pdf(store, digest, size)
+            item["candidate_source_bytes_verified"] = True
+            candidate_prefix = []
+            with pdfplumber.open(BytesIO(raw)) as pdf:
+                item["candidate_physical_profile"] = alessandria_physical_profile(
+                    pdf.pages, population, private_prefix=candidate_prefix, date_pattern=_ALESSANDRIA_DECEMBER_DATE,
+                )
+        except Exception as exc:
+            item["candidate_review_error_type"] = type(exc).__name__
+        else:
+            try:
+                raw = _alessandria_verified_pdf(store, old["sha256"], old["bytes"])
+                item["october_source_bytes_verified"] = True
+                with pdfplumber.open(BytesIO(raw)) as pdf:
+                    first = pdf.pages[0]
+                    if not (0 < first.width <= 5000 and 0 < first.height <= 5000):
+                        raise ValueError("Alessandria prior first page dimensions")
+                    tables = first.find_tables()
+                    previous_prefix = (tables[0].extract() or [])[:(10 if population == "listed" else 2)] if len(tables) == 1 else []
+                item["printed_title_review"] = _alessandria_december_title_evidence(
+                    previous_prefix, candidate_prefix, population,
+                )
+            except Exception as exc:
+                item["printed_title_review_error_type"] = type(exc).__name__
+        results.append(item)
+    return {"scope": ALESSANDRIA_DECEMBER_SCOPE, "robot_revision": revision, "review_only": True,
+            "originals_expected": 2, "originals_sha_verified": sum(x["candidate_source_bytes_verified"] for x in results),
+            "physical_profiles_completed": sum("candidate_physical_profile" in x for x in results),
+            "single_printed_titles_matching_template": sum(
+                x.get("printed_title_review", {}).get("single_printed_title_matches_reviewed_template", False)
+                for x in results),
+            "source_edition_approved": False, "official_edition_date_approved": False,
+            "logical_record_count_approved": False, "privacy_approved": False, "public_release_eligible": False,
+            "postgresql_writes": 0, "public_promotions": 0, "results": results}
 
 
 # Two exact archived pairs; basename numbers and capture order are not editions.
@@ -1175,6 +1271,11 @@ def main():
     except Exception as exc:
         print(json.dumps({"scope": REGGIO_LANDING_SCOPE, "review_only": True,
                           "error_type": type(exc).__name__}))
+    try:
+        print(json.dumps(audit_alessandria_december(store), sort_keys=True))
+    except Exception as exc:
+        print(json.dumps({"scope": ALESSANDRIA_DECEMBER_SCOPE,
+                          "review_only": True, "error_type": type(exc).__name__}))
     # Savona is a separate aggregate receipt. Do not change the legacy return
     # value or gate other protected lanes on either unreviewed Savona variant.
     try:
