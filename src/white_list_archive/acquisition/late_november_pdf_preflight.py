@@ -666,6 +666,15 @@ SAVONA_SECOND_PINS = (
     ("listed", "b2c846fbdb086d4eb88a84c2ee57757a0332db3b8fb082986f500157c92cdf9a", 346576),
     ("applicant", "b48663717526cd97266e082533280f4df6877c4e1d0828c77c70c025fb2ee6cf", 27478),
 )
+SAVONA_LANDING_SCOPE = "savona_two_archived_pairs_exact_role_links"
+_SAVONA_LANDING = HOST + "/it/prefetture/savona/evidenza/white-list"
+_SAVONA_ATTACHMENT_ROOT = HOST + "/sites/default/files/0/2026-11/"
+_SAVONA_LANDING_VARIANTS = (
+    (ROBOT_REVISION, "502", "2026-11-24",
+     "d76de941a61f0d2030a6b60ec1e0c896cdb375ae913d4cb40fe36bf7007970ac", 108269, PINS["savona"]),
+    (SAVONA_SECOND_REVISION, "485", "2026-11-30",
+     "2e990bca48a64b86da9cba99c7c487092c2f2ad3bee0c74aad5cc30822068f95", 108268, SAVONA_SECOND_PINS),
+)
 _SAVONA_MONTHS = tuple("gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split())
 _SAVONA_WEEKDAYS = ("lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica")
 _SAVONA_UPDATE = re.compile(
@@ -763,6 +772,33 @@ def audit_savona_printed_dates(store):
             "pairs": pairs}
 
 
+def audit_savona_landings(store, variants=_SAVONA_LANDING_VARIANTS):
+    """Match each exact archived page only to its own role-labelled pair."""
+    pairs = []
+    for revision, suffix, printed_date, digest, size, pins in variants:
+        paths = {"listed": "whitelist", "applicant": "richieste"}
+        attachments = tuple(
+            (role, f"{_SAVONA_ATTACHMENT_ROOT}{paths[role]}-{suffix}.pdf",
+             sha, bytes_, printed_date)
+            for role, sha, bytes_ in pins
+        )
+        report = audit_landings(store, {"savona": ((_SAVONA_LANDING, digest, size), attachments)})
+        rows = report["results"][0]["results"]
+        strict_role_links = (
+            report["exact_pairs_linked"] == 1
+            and all(row.get("matched_exact_attachment_anchors") == 1
+                    and row.get("population_label_matches") == 1
+                    and not row.get("conflicting_population_labels") for row in rows)
+        )
+        pairs.append({"robot_revision": revision, "variant": suffix,
+                      "printed_update_date_from_pdf_receipt": printed_date,
+                      "strict_role_links": strict_role_links, "provenance": report})
+    return {"scope": SAVONA_LANDING_SCOPE, "review_only": True, "pairs": pairs,
+            "strict_role_pairs": sum(item["strict_role_links"] for item in pairs),
+            "source_edition_approved": False, "privacy_approved": False,
+            "public_release_eligible": False, "postgresql_writes": 0, "public_promotions": 0}
+
+
 def audit_genova(store):
     """Check only the two exact current originals; never run the old parser."""
     return audit_pair(
@@ -852,6 +888,11 @@ def main():
         print(json.dumps(audit_savona_printed_dates(store), sort_keys=True))
     except Exception as exc:
         print(json.dumps({"scope": SAVONA_MARGIN_SCOPE,
+                          "review_only": True, "error_type": type(exc).__name__}))
+    try:
+        print(json.dumps(audit_savona_landings(store), sort_keys=True))
+    except Exception as exc:
+        print(json.dumps({"scope": SAVONA_LANDING_SCOPE,
                           "review_only": True, "error_type": type(exc).__name__}))
     return int(not (old_ok and current_ok and continuity_ok and genova_ok))
 

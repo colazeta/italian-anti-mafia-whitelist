@@ -436,3 +436,35 @@ def test_savona_four_exact_pins_fail_closed_without_verified_archive():
     assert [result["original_sha256"] for pair in receipt["pairs"] for result in pair["results"]] == [
         pin[1] for pin in (*qa.PINS["savona"], *qa.SAVONA_SECOND_PINS)
     ]
+
+
+def test_savona_landing_requires_exact_variant_and_both_roles():
+    from hashlib import sha256
+
+    def pin(raw):
+        return sha256(raw).hexdigest(), len(raw)
+
+    listed, applicant = b"example listed", b"example applicant"
+    pins = (("listed", *pin(listed)), ("applicant", *pin(applicant)))
+    root = "/sites/default/files/0/2026-11/"
+    good = (
+        f'<a href="{root}whitelist-485.pdf">Elenco imprese iscritte</a>'
+        f'<a href="{root}richieste-485.pdf">Elenco richiedenti iscrizione</a>'
+    ).encode()
+    swapped = good.replace(b"whitelist-485", b"temporary").replace(
+        b"richieste-485", b"whitelist-485").replace(b"temporary", b"richieste-485")
+    other_variant = good.replace(b"485", b"501")
+    pdf_only_labels = good.replace(b"Elenco imprese iscritte", b"whitelist-485.pdf").replace(
+        b"Elenco richiedenti iscrizione", b"richieste-485.pdf")
+
+    class Store:
+        def read_digest_verified(self, key):
+            return {pin(v)[0]: v for v in (listed, applicant, good, swapped, other_variant, pdf_only_labels)}[key]
+
+    variants = [("fixture", "485", "2026-11-30", *pin(h), pins)
+                for h in (good, swapped, other_variant, pdf_only_labels)]
+    receipt = qa.audit_savona_landings(Store(), variants)
+    assert [p["strict_role_links"] for p in receipt["pairs"]] == [True, False, False, False]
+    assert receipt["strict_role_pairs"] == 1
+    assert receipt["pairs"][0]["provenance"]["results"][0]["results"][0]["explicit_candidate_date_label_matches"] == 0
+    assert receipt["source_edition_approved"] is receipt["public_release_eligible"] is False
