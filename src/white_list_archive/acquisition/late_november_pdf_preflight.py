@@ -799,6 +799,122 @@ def audit_savona_landings(store, variants=_SAVONA_LANDING_VARIANTS):
             "public_release_eligible": False, "postgresql_writes": 0, "public_promotions": 0}
 
 
+SAVONA_LOGICAL_SCOPE = "savona_november_30_header_bound_candidate_census"
+
+# Explicit strings from the prior official PDF, not statuses inferred from dates.
+_SAVONA_OUTCOMES = {
+    "nulla osta": "nulla_osta",
+    "nulla osta scaduto": "nulla_osta_scaduto",
+    "rinnovo": "rinnovo",
+    "rinnovo scaduto": "rinnovo_scaduto",
+    "in fase di rinnovo": "in_fase_di_rinnovo",
+    "in aggiornamento": "in_aggiornamento",
+}
+
+
+def _savona_header_slots(cells, population):
+    labels = [re.sub(r"[^a-z0-9]+", " ", cell.casefold()).strip() for cell in cells]
+    specs = {
+        "ordinal": lambda label: label in {"n", "num", "numero", "n ordine"},
+        "name": lambda label: label in {"ragione sociale", "denominazione", "ditta ragione sociale"},
+        "identifier": lambda label: bool(re.search(r"\b(?:fiscale|partita iva|p iva)\b", label)),
+    }
+    if population == "listed":
+        specs["outcome"] = lambda label: label == "esito"
+    hits = {key: [i for i, label in enumerate(labels) if match(label)] for key, match in specs.items()}
+    if not all(len(indices) == 1 for indices in hits.values()):
+        return None
+    slots = {key: indices[0] for key, indices in hits.items()}
+    return slots if len(set(slots.values())) == len(slots) else None
+
+
+def savona_logical_candidate_pages(pages, population):
+    """Bounded header-local reconciliation. No row dispositions or raw output."""
+    if population not in {"listed", "applicant"} or not 1 <= len(pages) <= MAX_PAGES:
+        raise ValueError("Unsupported Savona review scope")
+    counts, widths, layout_shapes, outcomes, identifiers, ordinal_counts = (Counter() for _ in range(6))
+    for page in pages:
+        counts["pages"] += 1
+        if not (0 < page.width <= 5000 and 0 < page.height <= 5000):
+            raise ValueError("Savona PDF dimensions outside bounds")
+        tables = page.find_tables()
+        counts["tables"] += len(tables)
+        counts["tableless_pages"] += not tables
+        for table in tables:
+            rows = table.extract() or []
+            headers = {}
+            prepared = []
+            for index, row in enumerate(rows):
+                cells = [" ".join(str(cell or "").split()) for cell in row]
+                counts["physical_rows"] += 1
+                counts["physical_cells"] += len(cells)
+                if counts["physical_rows"] > MAX_ROWS or counts["physical_cells"] > MAX_CELLS:
+                    raise ValueError("Savona census exceeds bounds")
+                widths[len(cells)] += 1
+                prepared.append(cells)
+                header = _savona_header_slots(cells, population)
+                if header is not None:
+                    headers[index] = (len(cells), header)
+            if len(headers) != 1:
+                counts["tables_without_one_exact_header"] += 1
+            else:
+                counts["tables_with_one_exact_header"] += 1
+                width, header = next(iter(headers.values()))
+                layout_shapes["/".join(str(header[ch]) for ch in header) + ":" + str(width)] += 1
+            for index, cells in enumerate(prepared):
+                if not any(cells):
+                    counts["blank_rows"] += 1
+                elif index in headers:
+                    counts["header_rows"] += 1
+                elif len(headers) != 1:
+                    counts["unresolved_without_unique_header"] += 1
+                elif index < next(iter(headers)):
+                    counts["before_header_nonblank_rows"] += 1
+                elif len(cells) != width:
+                    counts["unresolved_width_rows"] += 1
+                elif not re.fullmatch(r"[1-9][0-9]{0,4}", cells[header["ordinal"]]) or not cells[header["name"]]:
+                    counts["unresolved_ordinal_or_name_rows"] += 1
+                else:
+                    counts["ordinal_name_candidate_rows"] += 1
+                    ordinal_counts[int(cells[header["ordinal"]])] += 1
+                    ident = cells[header["identifier"]].upper()
+                    # Never synthesize IDs, strip punctuation or discard an unusual format.
+                    if re.fullmatch(r"[0-9]{11}", ident):
+                        counts["id_eleven_digit_candidates"] += 1
+                    elif re.fullmatch(r"[A-Z0-9]{16}", ident):
+                        counts["id_sixteen_alphanumeric_candidates"] += 1
+                    else:
+                        counts["id_other_candidates" if ident else "id_blank_candidates"] += 1
+                    if ident:
+                        identifiers[ident] += 1
+                    if population == "listed":
+                        outcome = cells[header["outcome"]].casefold()
+                        outcomes[_SAVONA_OUTCOMES.get(outcome, "other" if outcome else "blank")] += 1
+        page.close()
+    maximum = max(ordinal_counts, default=0)
+    return {
+        "counts": dict(sorted(counts.items())), "physical_widths": dict(sorted(widths.items())),
+        "header_slot_shape_counts": dict(sorted(layout_shapes.items())),
+        "explicit_listed_outcome_wording_counts": dict(sorted(outcomes.items())),
+        "candidate_ordinal_gaps": maximum - len(ordinal_counts),
+        "candidate_ordinal_duplicates": sum(n - 1 for n in ordinal_counts.values()),
+        "repeated_nonblank_identifier_occurrences": sum(n - 1 for n in identifiers.values()),
+        "candidate_profiles_only": True, "logical_record_count_approved": False,
+        "identifier_privacy_approved": False, "status_approved": False,
+    }
+
+
+def audit_savona_485_candidate_census(store):
+    def census(raw, population):
+        if not (isinstance(raw, bytes) and raw.startswith(b"%PDF-") and len(raw) <= MAX_BYTES):
+            raise ValueError("Savona original is not a bounded PDF")
+        with pdfplumber.open(BytesIO(raw)) as pdf:
+            return savona_logical_candidate_pages(pdf.pages, population)
+
+    return audit_pair(store, pins=SAVONA_SECOND_PINS, scanner=census,
+                      scope=SAVONA_LOGICAL_SCOPE, robot_revision=SAVONA_SECOND_REVISION)
+
+
 def audit_genova(store):
     """Check only the two exact current originals; never run the old parser."""
     return audit_pair(
@@ -893,6 +1009,11 @@ def main():
         print(json.dumps(audit_savona_landings(store), sort_keys=True))
     except Exception as exc:
         print(json.dumps({"scope": SAVONA_LANDING_SCOPE,
+                          "review_only": True, "error_type": type(exc).__name__}))
+    try:
+        print(json.dumps(audit_savona_485_candidate_census(store), sort_keys=True))
+    except Exception as exc:
+        print(json.dumps({"scope": SAVONA_LOGICAL_SCOPE,
                           "review_only": True, "error_type": type(exc).__name__}))
     return int(not (old_ok and current_ok and continuity_ok and genova_ok))
 
