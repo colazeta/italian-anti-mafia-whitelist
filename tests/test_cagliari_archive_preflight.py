@@ -112,3 +112,59 @@ def test_current_pair_is_separate_and_rehashed(monkeypatch):
     assert not report["source_edition_approved"] and not report["privacy_approved"]
     assert report["postgresql_writes"] == report["public_promotions"] == 0
     assert "PRIVATE" not in json.dumps(report)
+
+
+def test_cross_document_comparison_has_disjoint_redacted_buckets():
+    from white_list_archive.acquisition.cagliari_archive_preflight import _cross_document_counts
+
+    one = ("12345678901", "PRIVATE A", "PRIVATE OFFICE", "01/11/2026")
+    repeated = ("12345678902", "PRIVATE B", "PRIVATE OFFICE", "01/11/2026")
+    changed = ("12345678901", "PRIVATE C", "PRIVATE OFFICE", "01/11/2026")
+    absent = ("12345678903", "PRIVATE D", "PRIVATE OFFICE", "01/11/2026")
+    result = _cross_document_counts([one, repeated, changed, absent, None],
+                                    [one, repeated, repeated])
+    assert result == {"comparison_completed": True, "listed_shapes": 5, "applicant_shapes": 3,
+                      "no_row_dispositions": True, "invalid_identity": 1,
+                      "exact_unique_identity": 1, "repeated_exact_identity": 1,
+                      "identifier_only": 1, "no_identifier_match": 1}
+    assert "PRIVATE" not in json.dumps(result) and "12345678901" not in json.dumps(result)
+    assert not _cross_document_counts([one], [None])["comparison_completed"]
+
+
+def test_collector_validates_literal_fields_without_using_ordinals_or_status():
+    from white_list_archive.acquisition.cagliari_archive_preflight import _applicant_identity
+
+    a = ["1", "PRIVATE NAME", "PRIVATE OFFICE", "12345678901", "I", "30/11/2026", "istruttoria"]
+    b = ["4", "Private Name", "Private Office", "", "12345678901", "Other", "30/11/2026", ""]
+    assert _applicant_identity(a) == _applicant_identity(b)
+    assert _applicant_identity(a[:3] + ["123"] + a[4:]) is None
+
+
+def test_exact_current_pair_reconciles_four_and_twenty_seven(monkeypatch):
+    from white_list_archive.acquisition import cagliari_archive_preflight as qa
+
+    listed, applicant = b"synthetic listed", b"synthetic applicant"
+    blobs = {sha256(raw).hexdigest(): raw for raw in (listed, applicant)}
+    pins = tuple(("2026-11-30", role, sha256(raw).hexdigest(), len(raw))
+                 for role, raw in (("listed", listed), ("applicant", applicant)))
+    monkeypatch.setattr(qa, "CURRENT_PINS", pins)
+    one = ("12345678901", "PRIVATE A", "PRIVATE OFFICE", "01/11/2026")
+    other = ("12345678902", "PRIVATE B", "PRIVATE OFFICE", "01/11/2026")
+
+    def scanner(raw, _clue, *, applicant_identities):
+        applicant_identities.extend([one, other, other, other] if raw == listed
+                                     else [one] + [("99999999999", "PRIVATE C", "PRIVATE OFFICE", "18/11/2026")] * 26)
+        return {}
+
+    class Store:
+        def read_digest_verified(self, key):
+            return blobs[key]
+
+    monkeypatch.setattr(qa, "profile_pdf", scanner)
+    result = qa.audit_current(Store(), scanner=scanner)
+    comparison = result["applicant_shape_cross_document"]
+    assert comparison["comparison_completed"] and comparison["no_row_dispositions"]
+    assert comparison["exact_unique_identity"] == 1 and comparison["no_identifier_match"] == 3
+    assert "PRIVATE" not in json.dumps(result) and "12345678901" not in json.dumps(result)
+    monkeypatch.setattr(qa, "CURRENT_PINS", (pins[0], (*pins[1][:3], len(applicant) + 1)))
+    assert not qa.audit_current(Store(), scanner=scanner)["applicant_shape_cross_document"]["comparison_completed"]

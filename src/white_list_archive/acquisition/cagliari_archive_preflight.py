@@ -38,7 +38,43 @@ def date_shape(value):
     return True
 
 
-def profile_pages(pages, filename_date):
+def _applicant_identity(cells):
+    identifier, applied = cells[-4].upper(), cells[-2]
+    if not re.fullmatch(r"[0-9]{11}|[A-Z0-9]{16}", identifier) or not date_shape(applied):
+        return None
+    name, office = (cell.casefold() for cell in cells[1:3])
+    if not name or not office:
+        return None
+    return (identifier, name, office, applied)
+
+
+def _cross_document_counts(listed_shapes, applicant_shapes):
+    """Compare physical shapes, not status or publication eligibility."""
+    counts = dict.fromkeys(("invalid_identity", "exact_unique_identity",
+                            "repeated_exact_identity", "identifier_only",
+                            "no_identifier_match"), 0)
+    exact = Counter(key for key in applicant_shapes if key is not None)
+    if None in applicant_shapes:
+        return {"comparison_completed": False, "reason": "applicant_identity_incomplete"}
+    identifiers = {key[0] for key in exact}
+    for key in listed_shapes:
+        if key is None:
+            bucket = "invalid_identity"
+        elif exact[key] > 1:
+            bucket = "repeated_exact_identity"
+        elif exact[key] == 1:
+            bucket = "exact_unique_identity"
+        elif key[0] in identifiers:
+            bucket = "identifier_only"
+        else:
+            bucket = "no_identifier_match"
+        counts[bucket] += 1
+    return {"comparison_completed": True, "listed_shapes": len(listed_shapes),
+            "applicant_shapes": len(applicant_shapes),
+            "no_row_dispositions": True, **counts}
+
+
+def profile_pages(pages, filename_date, *, applicant_identities=None):
     counts, widths, sectors = Counter(), Counter(), Counter()
     groups = set()
     group_sectors = set()
@@ -90,6 +126,8 @@ def profile_pages(pages, filename_date):
                     group_notes[key] = note_class
                 elif len(cells) in (7, 8) and cells[0].isdigit():
                     counts["applicant_shaped_rows"] += 1
+                    if applicant_identities is not None:
+                        applicant_identities.append(_applicant_identity(cells))
                     counts["applicant_rows_invalid_date"] += not date_shape(cells[-2])
                     counts["applicant_rows_istruttoria_clue"] += "istruttoria" in cells[-1].casefold()
                     counts["applicant_rows_with_identifier_syntax"] += bool(re.fullmatch(r"\d{11}|[A-Za-z0-9]{16}", cells[-4]))
@@ -142,11 +180,11 @@ def profile_pages(pages, filename_date):
         "logical_record_census_approved": False}
 
 
-def profile_pdf(raw, filename_date):
+def profile_pdf(raw, filename_date, *, applicant_identities=None):
     if not raw.startswith(b"%PDF-") or not 0 < len(raw) <= MAX_BYTES:
         raise ValueError("Invalid bounded PDF")
     with pdfplumber.open(BytesIO(raw)) as pdf:
-        return profile_pages(pdf.pages, filename_date)
+        return profile_pages(pdf.pages, filename_date, applicant_identities=applicant_identities)
 
 
 def audit(store, pins=PINS, scanner=profile_pdf):
@@ -178,10 +216,24 @@ def audit(store, pins=PINS, scanner=profile_pdf):
 
 
 def audit_current(store, scanner=profile_pdf):
+    identities = []
+    def collect(raw, clue):
+        current = []
+        profile = scanner(raw, clue, applicant_identities=current)
+        identities.append(current)
+        return profile
+
+    report = audit(store, pins=CURRENT_PINS, scanner=collect if scanner is profile_pdf else scanner)
+    comparison = {"comparison_completed": False, "reason": "exact_pair_or_census_incomplete"}
+    if (report["physical_profiles_completed"] == 2 and
+            [item["population_clue"] for item in report["results"]] == ["listed", "applicant"]
+            and [len(role) for role in identities] == [4, 27]):
+        comparison = _cross_document_counts(*identities)
     return {
-        **audit(store, pins=CURRENT_PINS, scanner=scanner),
+        **report,
         "scope": "cagliari_november_30_archived_pair_source_only",
         "robot_revision": CURRENT_ROBOT_REVISION,
+        "applicant_shape_cross_document": comparison,
     }
 
 
