@@ -337,3 +337,40 @@ def test_genova_geometry_missing_does_not_infer_alternative():
     assert result["genova_same_table_geometry_clues_not_record_dispositions"] == {
         "geometry_unavailable": 1, "no_eligible_blank_first_field_clue": 1,
     }
+
+
+@pytest.mark.parametrize("applicant_date_text,expected", [
+    ("Elenco richiedenti aggiornato al 24/11/2026", True),
+    ("richiedenti-del-24-nov-2026.pdf", False),
+    ("Elenco richiedenti aggiornato al 23/11/2026", False),
+])
+def test_reggio_landing_checks_exact_roles_without_edition_approval(
+        monkeypatch, applicant_date_text, expected):
+    targets = qa._REGGIO_TARGETS
+    landing = (
+        '<p>Ultimo aggiornamento del 24/11/2026</p>'
+        f'<a href="{targets["listed"]}">Elenco iscritti al 24/11/2026</a>'
+        f'<a href="{targets["applicant"]}">{applicant_date_text}</a>'
+        '<p>PRIVATE SOURCE TEXT</p>'
+    ).encode()
+    listed, applicant = b"%PDF-LISTED", b"%PDF-APPLICANT"
+    digest = lambda raw: sha256(raw).hexdigest()
+    monkeypatch.setattr(qa, "REGGIO_LANDING", (qa.REGGIO_LANDING[0], digest(landing), len(landing)))
+    monkeypatch.setitem(qa.PINS, "reggio-calabria", (
+        ("listed", digest(listed), len(listed)), ("applicant", digest(applicant), len(applicant))))
+    blobs = {digest(raw): raw for raw in (listed, applicant, landing)}
+
+    class Store:
+        def read_digest_verified(self, key):
+            return blobs[key]
+
+    report = qa.audit_reggio_landing(Store())
+    assert report["exact_pairs_linked"] == 1
+    assert report["both_roles_explicitly_date_labelled"] is expected
+    assert not report["official_edition_date_approved"]
+    assert not report["public_release_eligible"]
+    assert "PRIVATE SOURCE TEXT" not in json.dumps(report)
+    del blobs[digest(applicant)]
+    report = qa.audit_reggio_landing(Store())
+    assert report["attachment_readbacks_verified"] == 1
+    assert not report["both_roles_explicitly_date_labelled"]

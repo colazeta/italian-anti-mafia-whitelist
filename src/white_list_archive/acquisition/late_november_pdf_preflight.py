@@ -13,6 +13,7 @@ import re
 
 import pdfplumber
 
+from white_list_archive.acquisition.dec03_landing_review import HOST, audit as audit_landings
 from white_list_archive.acquisition.verona_archive_preflight import audit_pair, row_shape_clues
 from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
 
@@ -31,6 +32,21 @@ PINS = {
         ("applicant", "cf6c63dafa855ae964546c70540aef2f34ab47c3b062eea46e25f379dd0f8709", 29559),
     ),
 }
+# Same frozen robot-state and PDF digests as the existing Reggio candidate.
+# Only role-labelled text on the matching attachment can corroborate an edition.
+REGGIO_LANDING_SCOPE = "reggio_calabria_exact_november_landing_role_date_review"
+REGGIO_CANDIDATE_DATE = "2026-11-24"
+REGGIO_LANDING = (
+    HOST + "/it/prefetture/reggio-calabria/evidenza/white-list",
+    "802c1f242b93f0615b426a363b2c2f5c6797447927abe4e9bf9d15971e6b464e",
+    133302,
+)
+_REGGIO_TARGETS = {
+    "listed": HOST + "/sites/default/files/0/2026-11/white-list-foglio-unico-nuove-attivita-24-nov-2026.pdf",
+    "applicant": HOST + "/sites/default/files/0/2026-11/elenco-richieste-iscrizioni-white-list-foglio-del-24-nov-2026.pdf",
+}
+
+
 # Exact candidates from the independent existing Genova backlog lane.
 # Robot receipt and filename date do not authenticate the document edition.
 GENOVA_REVISION = "45f954a104059e12906f28b78a747597db38d6d3"
@@ -653,6 +669,25 @@ def audit_genova(store):
     )
 
 
+def audit_reggio_landing(store):
+    """Corroborate each role independently; no edition or logical-row approval."""
+    attachments = tuple(
+        (population, _REGGIO_TARGETS[population], digest, size, REGGIO_CANDIDATE_DATE)
+        for population, digest, size in PINS["reggio-calabria"]
+    )
+    report = audit_landings(store, {"reggio-calabria": (REGGIO_LANDING, attachments)})
+    rows = report["results"][0]["results"]
+    both_roles_dated = (
+        report["exact_pairs_linked"] == 1
+        and len(rows) == 2
+        and all(row.get("population_label_matches") == 1
+                and row.get("explicit_candidate_date_label_matches") == 1
+                and not row.get("conflicting_population_labels") for row in rows)
+    )
+    return {**report, "scope": REGGIO_LANDING_SCOPE, "robot_revision": ROBOT_REVISION,
+            "both_roles_explicitly_date_labelled": both_roles_dated}
+
+
 def main():
     try:
         cfg = StoreConfig.from_env()
@@ -699,6 +734,12 @@ def main():
         genova_ok = genova["physical_profiles_completed"] == genova["originals_expected"]
     except Exception as exc:
         print(json.dumps({"scope": GENOVA_SCOPE, "review_only": True,
+                          "error_type": type(exc).__name__}))
+    # This additional provenance receipt is independent of the existing PDF results.
+    try:
+        print(json.dumps(audit_reggio_landing(store), sort_keys=True))
+    except Exception as exc:
+        print(json.dumps({"scope": REGGIO_LANDING_SCOPE, "review_only": True,
                           "error_type": type(exc).__name__}))
     return int(not (old_ok and current_ok and continuity_ok and genova_ok))
 
