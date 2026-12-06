@@ -186,6 +186,8 @@ def test_second_sheet_compares_literal_identity_shapes_only_with_peer_consensus(
         "rows_with_reference_name_without_reference_identifier_shape": 2,
         "rows_with_identifier_shape_only_outside_reference_column": 1,
         "reference_identifier_shape_residual_states": {"blank_cell": 1, "short_digits": 1},
+        "residual_literal_clue_counts": {},
+        "residual_covered_cells_spanned_from_name_column": 0,
     }
     assert not any(token in repr(got) for token in ("Private firm", "00000000001", "RSSMRA80A01H501U"))
     conflict = [["Partita IVA", "Denominazione", "Ordinale"]]
@@ -215,3 +217,32 @@ def test_second_sheet_residual_representation_never_infers_missing_digits():
         "covered_cell": 1, "typed_value_without_literal": 1, "separated_digits": 1, "missing_column_slot": 1,
     }
     assert not any(token in repr(report) for token in ("12345678901", "private name", "000 000 000 01"))
+
+
+def test_residual_clues_are_lexical_and_count_only_covered_name_span():
+    reference = [["Ordinale", "Denominazione", "Partita IVA"]]
+    sample = _sheets(reference, [
+        ["", "private cell name", "C.F. 00000000001 / P.IVA 00000000002"],
+        ["", "private cell name", "IT00000000003"],  # not a bounded standalone token
+        ["", "private cell name", "000 000 000 04"],
+        ["", "private spanning name", "covered first"],
+        ["", "private unmerged", "covered second"],
+        ["", "private cell name", "Sezione VII"],
+    ], reference)
+    with ZipFile(BytesIO(sample)) as bundle:
+        doc = bundle.read("content.xml").decode()
+    doc = doc.replace("<table:table-cell><text:p>private spanning name</text:p>",
+                      '<table:table-cell table:number-columns-spanned="2"><text:p>private spanning name</text:p>')
+    for label in ("first", "second"):
+        doc = doc.replace(f"<table:table-cell><text:p>covered {label}</text:p></table:table-cell>",
+                          "<table:covered-table-cell/>")
+    report = profile_ods(ods(doc), population="listed")
+    diag = report["sheet_profiles"][1]["peer_identity_layout_diagnostic"]
+    assert diag["residual_covered_cells_spanned_from_name_column"] == 1
+    assert diag["residual_literal_clue_counts"] == {
+        "contains_multiple_identifier_shaped_tokens": 1,
+        "has_eleven_digit_total": 1,
+        "other_without_identifier_shaped_token": 1,
+        "starts_with_section_label": 1,
+    }
+    assert not any(token in repr(report) for token in ("00000000001", "000 000 000 04", "private spanning name"))
