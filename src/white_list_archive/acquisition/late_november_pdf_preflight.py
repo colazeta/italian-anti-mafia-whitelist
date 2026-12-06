@@ -799,7 +799,7 @@ def audit_savona_landings(store, variants=_SAVONA_LANDING_VARIANTS):
             "public_release_eligible": False, "postgresql_writes": 0, "public_promotions": 0}
 
 
-SAVONA_LOGICAL_SCOPE = "savona_november_30_header_bound_candidate_census"
+SAVONA_LOGICAL_SCOPE = "savona_november_30_identifier_expiry_review"
 
 # Explicit strings from the prior official PDF, not statuses inferred from dates.
 _SAVONA_OUTCOMES = {
@@ -828,11 +828,82 @@ def _savona_header_slots(cells, population):
     return slots if len(set(slots.values())) == len(slots) else None
 
 
+def _savona_identifier_shape(identifier):
+    """Shape only; never validate or collapse legal identifiers."""
+    cf = r"[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]"
+    if not identifier:
+        return "blank"
+    if re.fullmatch(r"[0-9]{11}", identifier):
+        return "eleven_digits"
+    if re.fullmatch(cf, identifier):
+        return "personal_tax_code_shape"
+    vat = r"(?:IT ?)?[0-9]{11}"
+    sep = r"(?: *[;/,-] *| +)"
+    if re.fullmatch(rf"(?:{cf}{sep}{vat}|{vat}{sep}{cf})", identifier):
+        return "tax_code_and_vat_shape"
+    if re.fullmatch(r"(?:CHE[- ]?[0-9]{3}(?:[. ]?[0-9]{3}){2}|CH[0-9]{9})", identifier):
+        return "swiss_identifier_shape"
+    if re.fullmatch(r"IT ?[0-9]{11}", identifier):
+        return "italian_prefix_and_eleven_digits"
+    if re.fullmatch(r"[0-9]+(?:[ .-][0-9]+)+", identifier) and len(re.sub(r"[^0-9]", "", identifier)) == 11:
+        return "grouped_eleven_digits"
+    return "unclassified"
+
+
+def _savona_expiry_slots(cells, standard_slots):
+    # Accept only labels that identify both the expiry/end and its type.
+    labels = [re.sub(r"[^a-z0-9]+", " ", cell.casefold()).split() for cell in cells]
+    specs = {"first_inscription_end": {"prima", "iscrizione"}, "renewal_expiry": {"rinnovo"}}
+    return {
+        key: hits[0] for key, keywords in specs.items()
+        if len(hits := [i for i, words in enumerate(labels)
+                        if i not in standard_slots.values() and keywords.issubset(words)
+                        and set(words) & {"scadenza", "fine", "termine"}]) == 1
+        and not (key == "renewal_expiry" and "iscrizione" in labels[hits[0]])
+    }
+
+
+def _savona_expiry_date(value):
+    match = re.fullmatch(r"([0-9]{1,2})([/.-])([0-9]{1,2})\2(20[0-9]{2})", value)
+    if not match:
+        return None
+    try:
+        return date(int(match[4]), int(match[3]), int(match[1]))
+    except ValueError:
+        return None
+
+
+def _savona_expiry_relation(value):
+    if not value:
+        return "blank"
+    expiry = _savona_expiry_date(value)
+    if expiry is None:
+        return "unparsed"
+    edition = date(2026, 11, 30)
+    return "before" if expiry < edition else "after" if expiry > edition else "on"
+
+
+def _savona_compare_expiries(previous, current):
+    # None signals unresolved header, distinct from a resolved blank cell.
+    if tuple(text is not None for text in previous) != tuple(text is not None for text in current):
+        return "not_comparable"
+    if not any(previous) or not any(current):
+        return "not_comparable"
+    left = tuple(_savona_expiry_date(text) if text else text for text in previous)
+    right = tuple(_savona_expiry_date(text) if text else text for text in current)
+    if any(raw and parsed is None for raw, parsed in zip(previous + current, left + right)):
+        return "not_comparable"
+    return "same" if left == right else "different"
+
+
 def savona_logical_candidate_pages(pages, population):
     """Bounded header-local reconciliation. No row dispositions or raw output."""
     if population not in {"listed", "applicant"} or not 1 <= len(pages) <= MAX_PAGES:
         raise ValueError("Unsupported Savona review scope")
     counts, widths, layout_shapes, outcomes, identifiers, ordinal_counts = (Counter() for _ in range(6))
+    id_shapes, repeated_names, repeated_outcomes, repeated_expiries, expiry_slot_presence = (Counter() for _ in range(5))
+    expiry_by_outcome = {}
+    seen_id_fields = {}
     for page in pages:
         counts["pages"] += 1
         if not (0 < page.width <= 5000 and 0 < page.height <= 5000):
@@ -859,7 +930,10 @@ def savona_logical_candidate_pages(pages, population):
                 counts["tables_without_one_exact_header"] += 1
             else:
                 counts["tables_with_one_exact_header"] += 1
-                width, header = next(iter(headers.values()))
+                header_index = next(iter(headers))
+                width, header = headers[header_index]
+                expiry_slots = _savona_expiry_slots(prepared[header_index], header) if population == "listed" else {}
+                expiry_slot_presence.update(expiry_slots.keys())
                 layout_shapes["/".join(str(header[ch]) for ch in header) + ":" + str(width)] += 1
             for index, cells in enumerate(prepared):
                 if not any(cells):
@@ -885,11 +959,26 @@ def savona_logical_candidate_pages(pages, population):
                         counts["id_sixteen_alphanumeric_candidates"] += 1
                     else:
                         counts["id_other_candidates" if ident else "id_blank_candidates"] += 1
+                    id_shapes[_savona_identifier_shape(ident)] += 1
+                    outcome = cells[header["outcome"]].casefold() if population == "listed" else ""
+                    expiries = tuple(cells[expiry_slots[key]] if key in expiry_slots else None
+                                     for key in ("first_inscription_end", "renewal_expiry"))
                     if ident:
                         identifiers[ident] += 1
+                        name = cells[header["name"]].casefold()
+                        previous = seen_id_fields.setdefault(ident, (name, outcome, expiries))
+                        if identifiers[ident] > 1:
+                            repeated_names["same" if previous[0] == name else "different"] += 1
+                            if population == "listed":
+                                repeated_outcomes[("not_comparable" if not previous[1] or not outcome else
+                                                   "same" if previous[1] == outcome else "different")] += 1
+                                repeated_expiries[_savona_compare_expiries(previous[2], expiries)] += 1
                     if population == "listed":
-                        outcome = cells[header["outcome"]].casefold()
-                        outcomes[_SAVONA_OUTCOMES.get(outcome, "other" if outcome else "blank")] += 1
+                        label = _SAVONA_OUTCOMES.get(outcome, "other" if outcome else "blank")
+                        outcomes[label] += 1
+                        for key, value in zip(("first_inscription_end", "renewal_expiry"), expiries):
+                            expiry_by_outcome.setdefault(key, {}).setdefault(label, Counter())[
+                                _savona_expiry_relation(value) if value is not None else "header_unresolved"] += 1
         page.close()
     maximum = max(ordinal_counts, default=0)
     return {
@@ -899,6 +988,12 @@ def savona_logical_candidate_pages(pages, population):
         "candidate_ordinal_gaps": maximum - len(ordinal_counts),
         "candidate_ordinal_duplicates": sum(n - 1 for n in ordinal_counts.values()),
         "repeated_nonblank_identifier_occurrences": sum(n - 1 for n in identifiers.values()),
+        "identifier_shape_counts": dict(sorted(id_shapes.items())),
+        "repeated_identifier_name_comparison": dict(sorted(repeated_names.items())),
+        "repeated_identifier_listed_outcome_comparison": dict(sorted(repeated_outcomes.items())),
+        "repeated_identifier_listed_expiry_comparison": dict(sorted(repeated_expiries.items())),
+        "listed_expiry_header_table_counts": dict(sorted(expiry_slot_presence.items())),
+        "listed_expiry_relation_by_explicit_outcome": expiry_by_outcome,
         "candidate_profiles_only": True, "logical_record_count_approved": False,
         "identifier_privacy_approved": False, "status_approved": False,
     }
