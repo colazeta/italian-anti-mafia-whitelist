@@ -714,3 +714,50 @@ def test_alessandria_margin_printed_dates_compare_as_templates_only_outside_tabl
         r = qa._alessandria_compare_margin_clues(old, reject)
         assert not r["single_template_match_strictly_outside_table"]
         assert "Different" not in repr(r) and "dicembre" not in repr(r)
+
+
+@pytest.mark.parametrize("role,width,index", [("listed", 7, 3), ("applicant", 6, 2)])
+def test_alessandria_update_inside_grid_but_before_heading_and_identity(role, width, index):
+    from types import SimpleNamespace
+    heading, identity = [""] * width, [""] * width
+    heading[0], heading[index] = "Denominazione", "P. IVA"
+    identity[0], identity[index] = "Synthetic private text", "00123456789"
+
+    class Page:
+        width, height = 800, 600
+
+        def __init__(self, date, place=(20, 33), duplicate_heading=False, missing_heading=False):
+            self.date, self.place = date, place
+            self.rows = [[""] * width, [""] * width, heading, identity]
+            if duplicate_heading:
+                self.rows[1] = heading
+            if missing_heading:
+                self.rows[2] = [""] * width
+
+        def find_tables(self):
+            bboxes = [(20, lo, 780, hi) for lo, hi in [(10, 36), (36, 44), (44, 60), (60, 84)]]
+            return [SimpleNamespace(bbox=(20, 10, 780, 84), rows=[SimpleNamespace(bbox=b) for b in bboxes],
+                                    extract=lambda: self.rows)]
+
+        def crop(self, box):
+            return self
+
+        def extract_text_lines(self, *, return_chars):
+            return [{"text": f"White List aggiornata al {self.date}",
+                     "top": self.place[0], "bottom": self.place[1]}]
+
+    prior = qa._alessandria_first_page_margin_clues(Page("28 ottobre 2026"), qa._OCTOBER_DATE, population=role)
+    for args, passed, placement in [
+        ({}, True, "above_heading_and_first_identity"),
+        ({"place": (40, 52)}, False, "overlaps_heading_above_first_identity"),
+        ({"place": (60, 73)}, False, "not_above_first_identity_row"),
+        ({"duplicate_heading": True}, False, "above_first_identity_heading_unresolved"),
+        ({"missing_heading": True}, False, "above_first_identity_heading_unresolved"),
+    ]:
+        new = qa._alessandria_first_page_margin_clues(Page("4 dicembre 2026", **args),
+                                                     qa._ALESSANDRIA_DECEMBER_DATE, population=role)
+        report = qa._alessandria_compare_margin_clues(prior, new)
+        assert not report["single_template_match_strictly_outside_table"]
+        assert report["same_explicit_update_template_above_heading_and_first_identity"] is passed
+        assert report["december"]["row_placement_counts"] == {placement: 1}
+        assert "Synthetic" not in repr(report) and "dicembre" not in repr(report)
