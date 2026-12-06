@@ -831,3 +831,17 @@ def test_savona_older_conflict_remains_detectable_when_newer_source_splits_ident
         "name_only_with_other_nonblank_ids": 1, "same_id_and_name_only": 1,
     }
     assert "name two" not in json.dumps(result)
+
+
+def test_savona_december_uses_archive_bounded_margins_without_widening_november():
+    from datetime import date
+
+    listed = "Prefettura di Savona — Elenco ditte iscritte"
+    day = "Aggiornato a giovedì 3 dicembre 2026"
+    assert qa.savona_margin_pages([_SavonaPage(listed, day)], "listed")["unanimous_printed_update_date"] is None
+    reviewed = qa.savona_margin_pages([_SavonaPage(listed, day)], "listed", latest_date=date(2026, 12, 5))
+    assert reviewed["unanimous_printed_update_date"] == "2026-12-03"
+    future = "Aggiornato a domenica 6 dicembre 2026"
+    rejected = qa.savona_margin_pages([_SavonaPage(listed, future)], "listed", latest_date=date(2026, 12, 5))
+    assert rejected["unanimous_printed_update_date"] is None
+    assert rejected["margin_counts"]["invalid_labelled_date_lines"] == 1

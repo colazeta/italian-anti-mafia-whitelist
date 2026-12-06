@@ -1008,21 +1008,21 @@ _SAVONA_TITLES = {
 }
 
 
-def _savona_update_date(line):
+def _savona_update_date(line, *, latest_date=date(2026, 11, 30)):
     """Recognise only a complete labelled footer; never dates within table rows."""
     text = " ".join(line.casefold().split())
     match = _SAVONA_UPDATE.fullmatch(text)
     if not match:
         return None
     d = date(int(match["year"]), _SAVONA_MONTHS.index(match["month"]) + 1, int(match["day"]))
-    if not date(2026, 1, 1) <= d <= date(2026, 11, 30):
+    if not date(2026, 1, 1) <= d <= latest_date:
         raise ValueError("Printed date outside frozen capture year")
     if match["weekday"] and _SAVONA_WEEKDAYS[d.weekday()] != match["weekday"]:
         raise ValueError("Printed weekday/date mismatch")
     return d.isoformat()
 
 
-def savona_margin_pages(pages, population):
+def savona_margin_pages(pages, population, *, latest_date=date(2026, 11, 30)):
     """Aggregate only role-title and labelled update margins, never row text."""
     title = _SAVONA_TITLES[population]
     opposite = _SAVONA_TITLES["applicant" if population == "listed" else "listed"]
@@ -1050,7 +1050,7 @@ def savona_margin_pages(pages, population):
         dates = set()
         for line in footer.splitlines():
             try:
-                d = _savona_update_date(line)
+                d = _savona_update_date(line, latest_date=latest_date)
             except ValueError:
                 counts["invalid_labelled_date_lines"] += 1
                 continue
@@ -1456,7 +1456,7 @@ def audit_savona_december_reconciliation(store):
             if len(raw) != size or sha256(raw).hexdigest() != digest or not raw.startswith(b"%PDF-"):
                 raise ValueError("Savona December PDF identity mismatch")
             with pdfplumber.open(BytesIO(raw)) as pdf:
-                margins = savona_margin_pages(pdf.pages, role)
+                margins = savona_margin_pages(pdf.pages, role, latest_date=date(2026, 12, 5))
             with pdfplumber.open(BytesIO(raw)) as pdf:
                 profile = savona_logical_candidate_pages(
                     pdf.pages, role, private_names_by_id=new_names if role == "listed" else None)
