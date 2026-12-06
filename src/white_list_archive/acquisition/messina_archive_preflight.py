@@ -16,7 +16,7 @@ from white_list_archive.parsers.messina_tables import (
 from white_list_archive.parsers.multi_prefecture_tables import _clean
 from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
 
-SCOPE = "messina_2026_11_27_pinned_pair_cell_geometry_source_only"
+SCOPE = "messina_2026_11_27_pinned_pair_ancillary_source_only"
 ROBOT_REVISION = "f060de76b79d97c80f936dc14d4270c891e162b9"
 LANDING = "https://prefettura.interno.gov.it/it/prefetture/messina/evidenza/white-list"
 LANDING_PIN = ("b9fca53e1f674c36912d17199cbcdca98bc95cea92301a818027aeb4359bfac6", 121977)
@@ -163,6 +163,48 @@ def _explicit_legend(rows):
     ))
 
 
+_DATE_COLUMN_LABEL = re.compile(
+    r"DATA\s+(?:(?:DI\s+)?PRESENTAZIONE\s+(?:(?:DELL['’]\s*)|(?:DEL(?:LA)?\s+))?)?"
+    r"(?:ISTANZA|DOMANDA|RICHIESTA)", re.I,
+)
+_SECTION_KEY = re.compile(r"(?:SEZ(?:IONE|\.)\s*)?(I{1,3}|IV|VI{0,3}|IX|X)\s*[.)]?", re.I)
+
+
+def _other_applicant_table(rows, box, main_box):
+    data = [[cell for cell in row if cell] for row in rows if any(row)]
+    if not data:
+        return {}
+    shape = Counter(ancillary_nonempty_rows=len(data))
+    shape["ancillary_rows_with_at_least_three_cells"] = sum(len(row) >= 3 for row in data)
+    shape["ancillary_rows_with_standalone_date"] = sum(
+        any(_DATE.fullmatch(cell) and _iso_if_valid(cell) for cell in row) for row in data
+    )
+    shape["ancillary_rows_with_identifier"] = sum(
+        any(_strict_identifiers(cell) for cell in row) for row in data
+    )
+    if main_box is not None:
+        shape["ancillary_tables_right_of_data"] = int(box[0] >= main_box[2] - 1)
+        shape["ancillary_tables_below_data"] = int(box[1] >= main_box[3] - 1)
+        vertically_overlaps = max(box[1], main_box[1]) < min(box[3], main_box[3])
+        shape["ancillary_tables_date_column_candidate"] = int(
+            shape["ancillary_tables_right_of_data"] and vertically_overlaps
+            and len(data) >= 2 and all(len(row) == 1 for row in data)
+            and _DATE_COLUMN_LABEL.fullmatch(data[0][0]) is not None
+            and shape["ancillary_rows_with_standalone_date"] == len(data) - 1
+        )
+    pairs = [row for row in data if len(row) == 2 and _SECTION_KEY.fullmatch(row[0])]
+    keys = {_SECTION_KEY.fullmatch(row[0]).group(1).upper() for row in pairs}
+    shape["ancillary_section_key_pairs"] = len(pairs)
+    shape["ancillary_tables_section_key_candidate"] = int(
+        len(pairs) == len(keys) >= 3
+        and len(data) - len(pairs) <= 1
+        and (len(pairs) == len(data) or re.fullmatch(r"LEGENDA\s*:?", " ".join(data[0]), re.I))
+        and not shape["ancillary_rows_with_standalone_date"]
+        and not shape["ancillary_rows_with_identifier"]
+    )
+    return shape
+
+
 def profile_pages(pages, role):
     if role not in PINS or not (1 <= len(pages) <= 35):
         raise ValueError("Population or page bound")
@@ -191,6 +233,8 @@ def profile_pages(pages, role):
             tables = page.find_tables()
             if len(tables) > 25:
                 raise ValueError("Page table bound")
+            other_tables = []
+            data_boxes = []
             for table in tables:
                 rows = [[_clean(cell) for cell in row] for row in table.extract()]
                 row_bound += len(rows)
@@ -203,8 +247,10 @@ def profile_pages(pages, role):
                     totals["other_nonempty_tables"] += 1
                     if role == "applicant":
                         totals["other_tables_with_explicit_legend_shape"] += _explicit_legend(rows)
+                        other_tables.append((rows, table.bbox))
                     continue
                 candidates += 1
+                data_boxes.append(table.bbox)
                 indices = []
                 for i, row in enumerate(rows):
                     if not any(row) or i in headers:
@@ -235,6 +281,8 @@ def profile_pages(pages, role):
                             totals["unrecognized_listed_marker_rows"] += 1
                 if role == "applicant":
                     totals.update(applicant_date_profile(page, table, indices))
+            for rows, box in other_tables:
+                totals.update(_other_applicant_table(rows, box, data_boxes[0] if candidates == 1 else None))
             totals["pages_with_one_exact_header_table"] += candidates == 1
         finally:
             page.close()
