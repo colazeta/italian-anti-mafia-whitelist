@@ -158,3 +158,40 @@ def test_ancillary_table_diagnostic_distinguishes_geometry_and_reviewable_shapes
     assert check._other_applicant_table(legend, box, main)["ancillary_tables_section_key_candidate"] == 1
     assert check._other_applicant_table([*legend, ["II", "another"]], box, main)["ancillary_tables_section_key_candidate"] == 0
     assert check._other_applicant_table([*legend, ["IV", "00000000001"]], box, main)["ancillary_tables_section_key_candidate"] == 0
+
+
+def test_ancillary_identity_checks_exact_membership_and_independent_geometry_without_values():
+    unique, missing, multiple, paired = "00000000001", "00000000002", "00000000003", "00000000004"
+    main_id_cell = (400, 10, 500, 20)
+    main = {unique: [(0, True, main_id_cell)],
+            multiple: [(0, False, main_id_cell)],
+            paired: [(0, False, main_id_cell)]}
+    got = check._ancillary_identity_summary([
+        (0, [unique], (410, 11, 483, 19)),
+        (0, [unique], (480, 20, 511, 30)),  # contact alone is not overlap
+        (1, [unique], (410, 11, 483, 19)),
+        (0, [missing], (410, 11, 483, 19)),
+        (0, [multiple], (410, 11, 483, 19)),
+        (0, [paired, "private text"], (410, 11, 483, 19)),
+    ], main)
+    assert got["ancillary_identifier_only_rows"] == 5
+    assert got["ancillary_identifier_rows_all_tokens_in_main"] == 5
+    assert got["ancillary_identifier_rows_any_token_missing_from_main"] == 1
+    assert got["ancillary_identifier_only_rows_unique_single_id_main_match"] == 3
+    assert got["ancillary_identifier_only_rows_unique_match_same_page"] == 2
+    assert got["ancillary_identifier_only_rows_unique_match_overlaps_main_id_cell"] == 1
+    assert all(value not in repr(got) for value in (unique, missing, paired, "private text"))
+
+
+def test_ancillary_identity_comparison_is_document_wide_but_geometry_is_not():
+    identifier = "00000000001"
+    main = Table([check._APPLICANT_HEADER, ["Name", "Place", "", identifier, "II"]])
+    main.rows[1].cells = [None, None, None, (400, 10, 500, 20), None]
+    ancillary = Table([[identifier]])
+    ancillary.rows[0].bbox = (400, 10, 500, 20)
+    got = check.profile_pages([Page([main, ancillary]), Page([ancillary])], "applicant")
+    assert got["ancillary_identifier_rows_all_tokens_in_main"] == 2
+    assert got["ancillary_identifier_only_rows_unique_single_id_main_match"] == 2
+    assert got["ancillary_identifier_only_rows_unique_match_same_page"] == 1
+    assert got["ancillary_identifier_only_rows_unique_match_overlaps_main_id_cell"] == 1
+    assert identifier not in repr(got)
