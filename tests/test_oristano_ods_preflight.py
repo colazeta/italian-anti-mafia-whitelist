@@ -187,6 +187,7 @@ def test_second_sheet_compares_literal_identity_shapes_only_with_peer_consensus(
         "rows_with_identifier_shape_only_outside_reference_column": 1,
         "reference_identifier_shape_residual_states": {"blank_cell": 1, "short_digits": 1},
         "residual_literal_clue_counts": {},
+        "multi_identifier_clue_counts": {},
         "residual_covered_cells_spanned_from_name_column": 0,
     }
     assert not any(token in repr(got) for token in ("Private firm", "00000000001", "RSSMRA80A01H501U"))
@@ -246,3 +247,25 @@ def test_residual_clues_are_lexical_and_count_only_covered_name_span():
         "starts_with_section_label": 1,
     }
     assert not any(token in repr(report) for token in ("00000000001", "000 000 000 04", "private spanning name"))
+
+
+def test_multi_identifier_probe_distinguishes_distinct_pair_labels_from_repeats_and_bare_tokens():
+    reference = [["Ordinale", "Denominazione", "Partita IVA"]]
+    sample = _sheets(reference, [
+        ["", "private cell name", "C.F. RSSMRA80A01H501U / P.IVA 00000000002"],
+        ["", "private cell name", "00000000003 / 00000000004"],
+        ["", "private cell name", "C.F. 00000000005, 00000000005"],
+        ["", "private cell name", "00000000006 / 00000000006 / 00000000007"],
+    ], reference)
+    report = profile_ods(sample, population="listed")
+    diag = report["sheet_profiles"][1]["peer_identity_layout_diagnostic"]
+    assert diag["multi_identifier_clue_counts"] == {
+        "both_tokens_have_distinct_explicit_cf_and_vat_labels": 1,
+        "distinct_tokens_in_cell": 2,
+        "one_numeric_and_one_alphanumeric": 1,
+        "repeated_token_in_cell": 2,
+        "some_explicit_cf_or_vat_label_without_distinct_pair": 1,
+        "three_or_more_tokens": 1,
+        "two_numeric": 2,
+    }
+    assert not any(token in repr(report) for token in ("00000000002", "RSSMRA80A01H501U", "private cell name"))

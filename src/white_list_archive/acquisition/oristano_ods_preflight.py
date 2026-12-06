@@ -161,6 +161,41 @@ def _residual_literal_profile(literal, state):
     return "other_without_identifier_shaped_token"
 
 
+
+_CF_CUE = re.compile(r"(?:\bC\s*\.?\s*F\.?|\bCOD(?:ICE)?\.?\s+FISCALE)\s*[:=]?\s*$")
+_VAT_CUE = re.compile(r"(?:\bP\s*\.?\s*IVA|\bPARTITA\s+IVA)\s*[:=]?\s*$")
+
+
+def _multi_identifier_clues(literal):
+    text = literal.upper()
+    tokens = list(IDENTIFIER_TOKEN.finditer(text))
+    if len(tokens) < 2:
+        return ()
+    values = {token.group() for token in tokens}
+    numbers = sum(token.group().isascii() and token.group().isdigit() for token in tokens)
+    if len(tokens) != 2:
+        pattern = "three_or_more_tokens"
+    elif numbers == 1:
+        pattern = "one_numeric_and_one_alphanumeric"
+    elif numbers == 2:
+        pattern = "two_numeric"
+    else:
+        pattern = "two_alphanumeric"
+    hits = [pattern]
+    hits.append("repeated_token_in_cell" if len(values) != len(tokens) else "distinct_tokens_in_cell")
+    if len(tokens) == 2:
+        roles = []
+        end = 0
+        for token in tokens:
+            prefix = text[end:token.start()]
+            roles.append("cf" if _CF_CUE.search(prefix) else "vat" if _VAT_CUE.search(prefix) else None)
+            end = token.end()
+        if set(roles) == {"cf", "vat"}:
+            hits.append("both_tokens_have_distinct_explicit_cf_and_vat_labels")
+        elif any(roles):
+            hits.append("some_explicit_cf_or_vat_label_without_distinct_pair")
+    return tuple(hits)
+
 def _second_sheet_reference_diagnostic(peer_layouts, candidate_rows):
     """Compare only structural flags; no text, row mappings, or values leave."""
     votes = Counter(peer_layouts)
@@ -171,17 +206,18 @@ def _second_sheet_reference_diagnostic(peer_layouts, candidate_rows):
         "peer_identity_column_layout_variants": len(votes),
         "unanimous_reference_identity_layout": usable,
         "single_literal_rows_examined": len(candidate_rows),
-        "rows_with_identifier_shape_in_any_literal_cell": sum(bool(ids) for _, ids, _, _, _ in candidate_rows),
+        "rows_with_identifier_shape_in_any_literal_cell": sum(bool(ids) for _, ids, _, _, _, _ in candidate_rows),
         "rows_with_reference_name_and_identifier_shape": 0,
         "rows_with_reference_name_without_reference_identifier_shape": 0,
         "rows_with_identifier_shape_only_outside_reference_column": 0,
     }
     missing = Counter()
     lexical = Counter()
+    multi_clue_counts = Counter()
     covered_by_name = 0
     if usable:
         name_col, id_col = next(iter(votes))
-        for text_cols, id_cols, cell_states, literal_classes, spans in candidate_rows:
+        for text_cols, id_cols, cell_states, literal_classes, spans, multi_clues in candidate_rows:
             counts["rows_with_reference_name_and_identifier_shape"] += name_col in text_cols and id_col in id_cols
             counts["rows_with_reference_name_without_reference_identifier_shape"] += name_col in text_cols and id_col not in id_cols
             counts["rows_with_identifier_shape_only_outside_reference_column"] += bool(id_cols) and id_col not in id_cols
@@ -190,9 +226,11 @@ def _second_sheet_reference_diagnostic(peer_layouts, candidate_rows):
                 missing[state] += 1
                 if id_col in literal_classes:
                     lexical[literal_classes[id_col]] += 1
+                multi_clue_counts.update(multi_clues.get(id_col, ()))
                 if state == "covered_cell" and name_col < id_col <= spans.get(name_col, name_col):
                     covered_by_name += 1
     counts["residual_literal_clue_counts"] = dict(sorted(lexical.items()))
+    counts["multi_identifier_clue_counts"] = dict(sorted(multi_clue_counts.items()))
     counts["residual_covered_cells_spanned_from_name_column"] = covered_by_name
     counts["reference_identifier_shape_residual_states"] = dict(sorted(missing.items()))
     return counts
@@ -242,6 +280,7 @@ def profile_ods(raw, *, population=None):
             literal_outside_bound = False
             cell_states = {}
             literal_classes = {}
+            multi_clues = {}
             spans = {}
             for cell in row:
                 if cell.tag not in {TABLE + "table-cell", TABLE + "covered-table-cell"}:
@@ -288,6 +327,8 @@ def profile_ods(raw, *, population=None):
                         cell_states[col] = state
                         if clue is not None:
                             literal_classes[col] = clue
+                            if state in {"other_literal", "separated_digits"}:
+                                multi_clues[col] = _multi_identifier_clues(literal)
                 if visible or value or f:
                     populated += c
                 if f:
@@ -300,7 +341,7 @@ def profile_ods(raw, *, population=None):
                     if not literal_outside_bound and len(header_name_cols) == len(header_id_cols) == 1:
                         peer_layouts.append((next(iter(header_name_cols)), next(iter(header_id_cols))))
                 if track_exception and not literal_outside_bound:
-                    exception_literal_rows.append((text_cols, id_cols, cell_states, literal_classes, spans))
+                    exception_literal_rows.append((text_cols, id_cols, cell_states, literal_classes, spans, multi_clues))
                 if diagnose:
                     diagnostic_rows += r
                     full_width_rows += r if populated == 7 else 0
@@ -360,7 +401,7 @@ def audit(store, pins=PINS):
             report["review_status"] = ("ods_structure_unverified" if report["source_bytes_verified"]
                                        else "original_readback_unverified")
         reports.append(report)
-    return {"scope": "oristano_exact_ods_pair_second_sheet_token_clues_source_only", "robot_revision": ROBOT_REVISION,
+    return {"scope": "oristano_exact_ods_pair_second_sheet_multi_identifier_source_only", "robot_revision": ROBOT_REVISION,
             "originals_sha_verified": sum(r["source_bytes_verified"] for r in reports),
             "physical_profiles_completed": sum("physical_profile" in r for r in reports),
             "edition_approved": False, "privacy_approved": False, "publication_eligible": False,
@@ -373,7 +414,7 @@ def main():
         store = EvidenceStore(client_for(config), config)
         receipt = audit(store)
     except Exception:
-        receipt = {"scope": "oristano_exact_ods_pair_second_sheet_token_clues_source_only",
+        receipt = {"scope": "oristano_exact_ods_pair_second_sheet_multi_identifier_source_only",
                    "review_status": "protected_readback_unavailable", "publication_eligible": False}
     print(json.dumps(receipt, sort_keys=True))
     return 0 if receipt.get("physical_profiles_completed") == 2 else 1
