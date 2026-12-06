@@ -10,6 +10,7 @@ from datetime import date
 from hashlib import sha256
 from io import BytesIO
 import json
+import os
 import re
 
 import pdfplumber
@@ -1007,21 +1008,21 @@ _SAVONA_TITLES = {
 }
 
 
-def _savona_update_date(line):
+def _savona_update_date(line, *, latest_date=date(2026, 11, 30)):
     """Recognise only a complete labelled footer; never dates within table rows."""
     text = " ".join(line.casefold().split())
     match = _SAVONA_UPDATE.fullmatch(text)
     if not match:
         return None
     d = date(int(match["year"]), _SAVONA_MONTHS.index(match["month"]) + 1, int(match["day"]))
-    if not date(2026, 1, 1) <= d <= date(2026, 11, 30):
+    if not date(2026, 1, 1) <= d <= latest_date:
         raise ValueError("Printed date outside frozen capture year")
     if match["weekday"] and _SAVONA_WEEKDAYS[d.weekday()] != match["weekday"]:
         raise ValueError("Printed weekday/date mismatch")
     return d.isoformat()
 
 
-def savona_margin_pages(pages, population):
+def savona_margin_pages(pages, population, *, latest_date=date(2026, 11, 30)):
     """Aggregate only role-title and labelled update margins, never row text."""
     title = _SAVONA_TITLES[population]
     opposite = _SAVONA_TITLES["applicant" if population == "listed" else "listed"]
@@ -1049,7 +1050,7 @@ def savona_margin_pages(pages, population):
         dates = set()
         for line in footer.splitlines():
             try:
-                d = _savona_update_date(line)
+                d = _savona_update_date(line, latest_date=latest_date)
             except ValueError:
                 counts["invalid_labelled_date_lines"] += 1
                 continue
@@ -1411,6 +1412,80 @@ def audit_savona_485_candidate_census(store):
     return current, comparison
 
 
+
+SAVONA_DECEMBER_SCOPE = "savona_december_new_pair_conflict_reconciliation"
+SAVONA_DECEMBER_REVISION = "f060de76b79d97c80f936dc14d4270c891e162b9"
+SAVONA_DECEMBER_SOURCES = (
+    ("listed", "whitelist-240-3.pdf", "89dc78d39dfcfef55e3315dae81fdcf70709e646ddffbb09c2c918da6cfb8bdc", 346635),
+    ("applicant", "richieste-240-2.pdf", "a939bca02ba3be0df4bdfce0e71f404f2a69fd69ecb4a8e24f02356081bf8056", 27467),
+)
+
+
+def _savona_newer_shared_printed_date(results, older_date):
+    if len(results) != 2 or {item["population"] for item in results} != set(_POPULATION):
+        return None
+    dates = [item["margins"]["unanimous_printed_update_date"] for item in results]
+    if not dates[0] or dates[0] != dates[1]:
+        return None
+    return dates[0] if date.fromisoformat(dates[0]) > date.fromisoformat(older_date) else None
+
+
+def audit_savona_december_reconciliation(store):
+    """Test whether a different archived edition independently resolves the older conflict."""
+    try:
+        # No expected edition is taken from HTTP metadata or the link basename.
+        attachments = tuple((role, f"{HOST}/sites/default/files/0/2026-12/{file}", digest, size, None)
+                            for role, file, digest, size in SAVONA_DECEMBER_SOURCES)
+        landing = audit_landings(store, {"savona": ((
+            _SAVONA_LANDING, "99fecf548d6735704d116de8a3cfec35fda1fe8575a1358bd3c846e58ac72611", 108276,
+        ), attachments)})
+        links = landing["results"][0]["results"]
+        strict_links = (len(links) == 2 and landing["exact_pairs_linked"] == 1
+                        and all(link.get("matched_exact_attachment_anchors") == 1
+                                and link.get("population_label_matches") == 1
+                                and not link.get("conflicting_population_labels") for link in links))
+        result = {"scope": SAVONA_DECEMBER_SCOPE, "robot_revision": SAVONA_DECEMBER_REVISION,
+                  "review_only": True, "strict_role_links": strict_links, "sources": [],
+                  "source_edition_approved": False, "identifier_disposition_approved": False,
+                  "privacy_approved": False, "postgresql_writes": 0, "public_promotions": 0}
+        if not strict_links:
+            return result
+        new_names = {}
+        for role, _, digest, size in SAVONA_DECEMBER_SOURCES:
+            raw = store.read_digest_verified(digest)
+            if len(raw) != size or sha256(raw).hexdigest() != digest or not raw.startswith(b"%PDF-"):
+                raise ValueError("Savona December PDF identity mismatch")
+            with pdfplumber.open(BytesIO(raw)) as pdf:
+                margins = savona_margin_pages(pdf.pages, role, latest_date=date(2026, 12, 5))
+            with pdfplumber.open(BytesIO(raw)) as pdf:
+                profile = savona_logical_candidate_pages(
+                    pdf.pages, role, private_names_by_id=new_names if role == "listed" else None)
+            result["sources"].append({"population": role, "original_sha256": digest, "margins": margins,
+                                      "candidate_profile": {k: v for k, v in profile.items()
+                                                            if k != "listed_expiry_relation_by_explicit_outcome"}})
+        result["shared_newer_printed_date"] = _savona_newer_shared_printed_date(result["sources"], "2026-11-30")
+        if not result["shared_newer_printed_date"] or not all(
+                _savona_complete_candidate_scan(item["candidate_profile"]) for item in result["sources"]):
+            return result
+        _, digest, size = SAVONA_SECOND_PINS[0]
+        raw = store.read_digest_verified(digest)
+        if len(raw) != size or sha256(raw).hexdigest() != digest or not raw.startswith(b"%PDF-"):
+            raise ValueError("Savona prior PDF identity mismatch")
+        old_names = {}
+        with pdfplumber.open(BytesIO(raw)) as pdf:
+            prior = savona_logical_candidate_pages(pdf.pages, "listed", private_names_by_id=old_names)
+        if _savona_complete_candidate_scan(prior):
+            # Invert the chronological direction: locate each *older* repeated-ID
+            # pair in the independently dated newer document, even if it is now unique.
+            result["older_conflict_in_newer_original"] = _savona_repeated_id_continuity(new_names, old_names)
+        return result
+    except Exception as exc:
+        return {"scope": SAVONA_DECEMBER_SCOPE, "robot_revision": SAVONA_DECEMBER_REVISION, "review_only": True,
+                "error_type": type(exc).__name__, "source_edition_approved": False,
+                "identifier_disposition_approved": False, "privacy_approved": False,
+                "postgresql_writes": 0, "public_promotions": 0}
+
+
 def audit_genova(store):
     """Check only the two exact current originals; never run the old parser."""
     return audit_pair(
@@ -1517,6 +1592,8 @@ def main():
     except Exception as exc:
         print(json.dumps({"scope": SAVONA_LOGICAL_SCOPE,
                           "review_only": True, "error_type": type(exc).__name__}))
+    if os.environ.get("REVIEW_SAVONA_DECEMBER_EXACT_PAIR") == "true":
+        print(json.dumps(audit_savona_december_reconciliation(store), sort_keys=True))
     return int(not (old_ok and current_ok and continuity_ok and genova_ok))
 
 
