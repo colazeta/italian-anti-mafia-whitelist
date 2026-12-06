@@ -790,3 +790,44 @@ def test_alessandria_december_residual_comparison_rejects_profile_drift():
     for rows, tested_pin in [([], pin), ([("fixture",)], (2, 1, "other"))]:
         with pytest.raises(ValueError, match="residual census drift"):
             qa._alessandria_require_residual_profile(profile, rows, tested_pin)
+
+
+def test_savona_december_edition_requires_both_roles_and_advance():
+    def row(role, day):
+        return {"population": role, "margins": {"unanimous_printed_update_date": day}}
+    for first, second in [(None, "2026-12-03"), ("2026-12-03", "2026-12-04"),
+                          ("2026-11-30", "2026-11-30")]:
+        assert qa._savona_newer_shared_printed_date(
+            [row("listed", first), row("applicant", second)], "2026-11-30") is None
+    listed = row("listed", "2026-12-03")
+    assert qa._savona_newer_shared_printed_date([listed, listed], "2026-11-30") is None
+    assert qa._savona_newer_shared_printed_date(
+        [listed, row("applicant", "2026-12-03")], "2026-11-30") == "2026-12-03"
+
+
+def test_savona_december_ambiguous_official_links_stop_before_pdf_scan(monkeypatch):
+    def landing(_store, bindings):
+        assert tuple(entry[4] for entry in bindings["savona"][1]) == (None, None)
+        return {"exact_pairs_linked": 1, "results": [{"results": [
+            {"matched_exact_attachment_anchors": 1, "population_label_matches": 1},
+            {"matched_exact_attachment_anchors": 2, "population_label_matches": 1},
+        ]}]}
+
+    monkeypatch.setattr(qa, "audit_landings", landing)
+    receipt = qa.audit_savona_december_reconciliation(object())
+    assert receipt["strict_role_links"] is False
+    assert receipt["sources"] == []
+    assert receipt["public_promotions"] == 0
+    assert receipt["postgresql_writes"] == 0
+
+
+def test_savona_older_conflict_remains_detectable_when_newer_source_splits_identifier():
+    result = qa._savona_repeated_id_continuity(
+        {"example1": {"name one": 1}, "example2": {"name two": 1}},
+        {"example1": {"name one": 1, "name two": 1}},
+    )
+    assert result["current_repeated_identifier_groups"] == 1
+    assert result["current_distinct_name_evidence"] == {
+        "name_only_with_other_nonblank_ids": 1, "same_id_and_name_only": 1,
+    }
+    assert "name two" not in json.dumps(result)
