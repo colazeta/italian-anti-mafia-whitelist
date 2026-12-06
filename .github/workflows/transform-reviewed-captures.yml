@@ -170,7 +170,7 @@ jobs:
         continue-on-error: true
         run: python -m white_list_archive.acquisition.dec04_chieti_oristano_review
       - name: Audit the exact Arezzo observations (source only)
-        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Audit the December Arezzo observations') }}
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && (contains(github.event.head_commit.message, 'Audit the December Arezzo observations') || contains(github.event.head_commit.message, 'Classify the two exact Arezzo import blockers')) }}
         continue-on-error: true
         timeout-minutes: 2
         run: python -m white_list_archive.acquisition.arezzo_december_archive_qa
