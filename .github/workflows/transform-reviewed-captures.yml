@@ -28,6 +28,7 @@ on:
       - 'src/white_list_archive/acquisition/dec03_family_census.py'
       - 'src/white_list_archive/acquisition/dec03_landing_review.py'
       - 'src/white_list_archive/acquisition/roma_december_archive_qa.py'
+      - 'src/white_list_archive/acquisition/roma_december_field_qa.py'
       - 'src/white_list_archive/acquisition/dec03_projection_review.py'
       - 'src/white_list_archive/acquisition/late_november_pdf_preflight.py'
       - 'src/white_list_archive/acquisition/verona_archive_preflight.py'
@@ -167,11 +168,11 @@ jobs:
         continue-on-error: true
         run: python -m white_list_archive.acquisition.dec04_chieti_oristano_review
       # Four frozen Roma PDF originals, aggregate source evidence only, no database.
-      - name: Check exact archived Roma December landings and PDF titles (source only)
+      - name: Check archived Roma December field gates (source only)
         if: ${{ matrix.shard == 2 && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
         continue-on-error: true
         timeout-minutes: 2
-        run: python -m white_list_archive.acquisition.roma_december_archive_qa --compare-september
+        run: python -m white_list_archive.acquisition.roma_december_field_qa
       # Exact archived ODS only, under the same evidence-archive boundary.
       - name: Verify the two pinned Oristano ODS originals (source only)
         if: ${{ matrix.shard == 2 && !cancelled() }}

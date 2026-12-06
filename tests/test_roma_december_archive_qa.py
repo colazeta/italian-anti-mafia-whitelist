@@ -86,13 +86,13 @@ def test_job_uses_existing_protected_read_only_lane():
     from pathlib import Path
 
     yml = Path(".github/workflows/transform-reviewed-captures.yml").read_text()
-    block = yml.split("name: Check exact archived Roma December landings and PDF titles", 1)[1]
+    block = yml.split("name: Check archived Roma December field gates", 1)[1]
     block = block.split("      # Exact archived ODS only", 1)[0]
     assert "matrix.shard == 2 && !cancelled()" in block
     assert "github.event_name == 'push' || github.event_name == 'workflow_dispatch'" in block
     assert "timeout-minutes: 2" in block
     assert "available" not in block
-    assert "run: python -m white_list_archive.acquisition.roma_december_archive_qa" in block
+    assert "run: python -m white_list_archive.acquisition.roma_december_field_qa" in block
 
 
 def _word(text, x, top):
@@ -145,3 +145,59 @@ def test_baseline_and_candidate_are_exact_and_audit_exposes_no_layout_values():
         assert value not in dumped
     assert report["review_only"] and not any(
         value for key, value in report.items() if key.endswith("_approved"))
+
+
+def test_field_audit_counts_vocabulary_dates_and_identifier_shapes_without_values():
+    from collections import Counter
+    from white_list_archive.acquisition import roma_december_field_qa as fields
+
+    words = [
+        _word("PRIVATE NAME", 45, 80), _word("01234567890", 330, 80),
+        _word("29/02/2026", 430, 80), _word("I", 660, 80),
+        _word("AGGIORNAMENTO IN CORSO", 726, 80),
+        _word("CONTINUATION CLUE", 45, 108), _word("01/12/2026", 430, 108),
+        _word("OTHER NAME", 45, 150), _word("01234567890", 330, 150),
+        _word("UNKNOWN NOTE", 726, 150), _word("Z", 660, 150),
+    ]
+    counts, occurrences = Counter(), Counter()
+    fields.scan_page(words, "listed", counts, occurrences)
+    assert counts["row_starts"] == 2
+    assert counts["note_reviewed_update"] == counts["note_unclassified"] == 1
+    assert counts["section_recognised"] == counts["section_nonempty_unrecognised"] == 1
+    assert counts["identifier_eleven_shape"] == 2
+    assert counts["name_date_alignment_without_start"] == 1
+    assert sum(occurrences.values()) - len(occurrences) == 1
+    assert "UNKNOWN NOTE" not in repr(counts)
+    assert "01234567890" not in repr(counts)
+    assert fields._day("29/02/2026") == "unparseable"
+    assert fields._day("29/02/2024") == "calendar"
+
+
+def test_field_gate_keeps_baseline_independent_and_redacts_a_failed_archive_read():
+    from white_list_archive.acquisition import roma_december_field_qa as fields
+
+    data, pins = _fixtures()
+    baselines = {}
+    markers = {}
+    for role, _, (_, current_sha, _) in pins:
+        raw = f"synthetic BASELINE PRIVATE {role}".encode()
+        digest = _digest(raw)
+        data[digest] = raw
+        markers[raw] = (fields.BASELINE_PDFS[role][2:], fields.BASELINE_VOCABULARY[role])
+        markers[data[current_sha]] = (fields.DECEMBER_GEOMETRY[role], (0, 0, 0))
+        baselines[role] = (digest, len(raw), *fields.BASELINE_PDFS[role][2:])
+    del data[pins[1][2][1]]
+
+    def scanner(raw, role):
+        (pages, rows), (updates, empty, bad) = markers[raw]
+        return dict(pages=pages, row_starts=rows, note_reviewed_update=updates,
+                    core_evidence_empty=empty, date_unparseable=bad, note_unclassified=0)
+
+    report = fields.audit(_Store(data), pins=pins, baselines=baselines, scanner=scanner)
+    listed, applicant = report["results"]
+    assert listed["baseline_vocabulary_and_geometry_reproduced"] and listed["candidate_geometry_reproduced"]
+    assert applicant["baseline_vocabulary_and_geometry_reproduced"]
+    assert applicant["december_error_type"] == "KeyError"
+    assert not applicant["candidate_geometry_reproduced"]
+    assert not any(v for key, v in report.items() if key.endswith("_approved"))
+    assert "PRIVATE" not in json.dumps(report)
