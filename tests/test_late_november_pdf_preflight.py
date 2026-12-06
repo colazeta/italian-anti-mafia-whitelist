@@ -468,3 +468,66 @@ def test_savona_landing_requires_exact_variant_and_both_roles():
     assert receipt["strict_role_pairs"] == 1
     assert receipt["pairs"][0]["provenance"]["results"][0]["results"][0]["explicit_candidate_date_label_matches"] == 0
     assert receipt["source_edition_approved"] is receipt["public_release_eligible"] is False
+
+
+def test_savona_485_candidate_uses_local_header_and_keeps_outcomes_disjoint():
+    class Table:
+        def extract(self):
+            return [
+                ["Prefettura di Savona", "", "", ""],
+                ["N.", "Ragione sociale", "Cod. fiscale / Partita IVA", "Esito"],
+                ["1", "Fixture A", "11111111111", "Nulla Osta"],
+                ["2", "Fixture B", "11111111111", "Nulla Osta scaduto"],
+                ["4", "Fixture C", "synthetic outside shape", "Rinnovo scaduto"],
+                ["4", "Fixture D", "", "Unknown private fixture text"],
+                ["", "Fixture residual", "", "Rinnovo"],
+                ["5", "Fixture width", "11111111111"],
+                ["", "", "", ""],
+            ]
+
+    class Page(_SavonaPage):
+        def find_tables(self):
+            return [Table()]
+
+    value = qa.savona_logical_candidate_pages([Page("", "")], "listed")
+    assert value["counts"]["physical_rows"] == 9
+    assert value["counts"]["ordinal_name_candidate_rows"] == 4
+    assert value["counts"]["unresolved_ordinal_or_name_rows"] == 1
+    assert value["counts"]["unresolved_width_rows"] == 1
+    assert value["counts"]["id_blank_candidates"] == value["counts"]["id_other_candidates"] == 1
+    assert value["candidate_ordinal_gaps"] == value["candidate_ordinal_duplicates"] == 1
+    assert value["repeated_nonblank_identifier_occurrences"] == 1
+    assert value["explicit_listed_outcome_wording_counts"] == {
+        "nulla_osta": 1, "nulla_osta_scaduto": 1, "rinnovo_scaduto": 1, "other": 1,
+    }
+    assert not value["logical_record_count_approved"]
+    assert "Fixture" not in repr(value) and "11111111111" not in repr(value)
+
+
+def test_savona_485_never_inherits_a_header_on_the_next_table_or_page():
+    header = ["N.", "Ragione sociale", "Cod. fiscale / Partita IVA", "Note"]
+    payload = ["1", "Example", "22222222222", "Unknown private fixture text"]
+
+    class Table:
+        def __init__(self, rows):
+            self.rows = rows
+
+        def extract(self):
+            return self.rows
+
+    class Page(_SavonaPage):
+        def __init__(self, *tables):
+            self.tables = tables
+
+        def find_tables(self):
+            return [Table(rows) for rows in self.tables]
+
+    p = qa.savona_logical_candidate_pages([
+        Page([header, payload], [payload]),
+        Page([payload], [header, header, payload]),
+    ], "applicant")
+    assert p["counts"]["tables_with_one_exact_header"] == 1
+    assert p["counts"]["tables_without_one_exact_header"] == 3
+    assert p["counts"]["ordinal_name_candidate_rows"] == 1
+    assert p["counts"]["unresolved_without_unique_header"] == 3
+    assert p["explicit_listed_outcome_wording_counts"] == {}
