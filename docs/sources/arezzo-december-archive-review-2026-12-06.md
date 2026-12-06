@@ -1,0 +1,7 @@
+# Arezzo — bounded review of December observations
+
+Arezzo is already covered. The public baseline is the September verification, not publication of these December attachments. The Prefecture's front page identifies an announcement about listed and applicant enterprises dated 1 December, but this is not by itself a date or authority binding for any particular archive byte.
+
+The 5 December robot revision bound in the review contains two listed workbook candidates and one applicant document. A shared capture or similar modification timestamp is not an authoritative common edition. Read the exact archived official register landing and each exact attachment by size and SHA. Report unique links, their role labels, and explicit candidate dates in those same role-labelled anchors. Keep all three source observations distinct: the second listed candidate must not silently replace the first or inherit the applicant's date.
+
+Only when the role binding is clear, run the established parser against that verified source in memory. An independent physical count detects logical row losses and populated columns outside the reviewed parser width. A passing count is not clearance of malformed records, dates, status/identity conflicts or privacy. No company values, provider exception strings, production DB writes, promotions or changes to permissions. The existing protected shard runs this diagnostic on the matching trusted merge title only.
