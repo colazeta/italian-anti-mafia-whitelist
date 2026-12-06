@@ -27,6 +27,7 @@ on:
       - 'src/white_list_archive/acquisition/new_authority_archive_probe.py'
       - 'src/white_list_archive/acquisition/dec03_family_census.py'
       - 'src/white_list_archive/acquisition/dec03_landing_review.py'
+      - 'src/white_list_archive/acquisition/roma_december_archive_qa.py'
       - 'src/white_list_archive/acquisition/dec03_projection_review.py'
       - 'src/white_list_archive/acquisition/late_november_pdf_preflight.py'
       - 'src/white_list_archive/acquisition/verona_archive_preflight.py'
@@ -165,6 +166,12 @@ jobs:
         if: ${{ matrix.shard == 2 && !cancelled() }}
         continue-on-error: true
         run: python -m white_list_archive.acquisition.dec04_chieti_oristano_review
+      # Four frozen Roma objects, aggregate source evidence only, no database.
+      - name: Check exact archived Roma December landings and PDF titles (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.roma_december_archive_qa
       # Exact archived ODS only, under the same evidence-archive boundary.
       - name: Verify the two pinned Oristano ODS originals (source only)
         if: ${{ matrix.shard == 2 && !cancelled() }}
@@ -287,7 +294,7 @@ jobs:
         run: python -m white_list_archive.storage.historical_capture_reconciliation
       - name: Validate transformer and candidate-extraction selection contracts
         id: transform-contracts
-        run: python -m pytest -q tests/test_database_preflight.py tests/test_auto_transform.py tests/test_candidate_extract.py tests/test_catania_candidate.py tests/test_catania_november13_archive_qa.py tests/test_catania_november20_archive_qa.py tests/test_catania_december04_archive_qa.py tests/test_catania_november20_tail_review.py tests/test_catania_tail_private_review.py tests/test_catania_capture_provenance_audit.py tests/test_approved_snapshot_backfill.py tests/test_ascoli_private_source_qa.py tests/test_ascoli_private_snapshot_backfill.py tests/test_reggio_archive_census.py tests/test_new_authority_archive_probe.py tests/test_verona_archive_preflight.py tests/test_la_spezia_archive_preflight.py tests/test_oristano_ods_preflight.py tests/test_belluno_archive_preflight.py tests/test_vercelli_archive_preflight.py tests/test_messina_archive_preflight.py
+        run: python -m pytest -q tests/test_database_preflight.py tests/test_roma_december_archive_qa.py tests/test_auto_transform.py tests/test_candidate_extract.py tests/test_catania_candidate.py tests/test_catania_november13_archive_qa.py tests/test_catania_november20_archive_qa.py tests/test_catania_december04_archive_qa.py tests/test_catania_november20_tail_review.py tests/test_catania_tail_private_review.py tests/test_catania_capture_provenance_audit.py tests/test_approved_snapshot_backfill.py tests/test_ascoli_private_source_qa.py tests/test_ascoli_private_snapshot_backfill.py tests/test_reggio_archive_census.py tests/test_new_authority_archive_probe.py tests/test_verona_archive_preflight.py tests/test_la_spezia_archive_preflight.py tests/test_oristano_ods_preflight.py tests/test_belluno_archive_preflight.py tests/test_vercelli_archive_preflight.py tests/test_messina_archive_preflight.py
       - name: Load safe current capture index
         id: load-capture-index
         run: |
