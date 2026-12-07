@@ -39,7 +39,7 @@ def test_exact_candidate_still_requalifies_old_original(monkeypatch, role, sha, 
     )
     expected = {"status": "documentary_comparison_ready", "old_observations": 0, "new_observations": 0}
     if sha == DECEMBER:
-        expected.update(dict.fromkeys(rr._BIELLA_DISPOSITION_COUNTERS | rr._BIELLA_EDITORIAL_COUNTERS | rr._BIELLA_PROJECTION_COUNTERS, 0))
+        expected.update(dict.fromkeys(rr._BIELLA_DISPOSITION_COUNTERS | rr._BIELLA_EDITORIAL_COUNTERS | rr._BIELLA_PROJECTION_COUNTERS | rr._BIELLA_EXCEPTION_SUMMARY_FIELDS, 0))
     assert result == expected
     assert original_reads == [biella_review.SOURCE_SHA256]
 

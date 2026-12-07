@@ -64,3 +64,35 @@ def test_public_summary_exposes_only_fixed_projection_counters():
     assert p["results"][0]["sources"][0]["biella_documentary_delta"]["december_projection_rows_scanned"] == 2
     assert "ABCDEF" not in json.dumps(p)
     assert "december_projection_raw_identifier" not in p["results"][0]["sources"][0]["biella_documentary_delta"]
+
+
+def test_exception_continuity_requires_exact_source_group_and_date_context():
+    listed = row(identifier="0012345678", observed_expiry_date="", source_status="listed")
+    applicant = row(scope="applicant", identifier="012345678", application_date="", source_status="pending")
+    new_listing_date = {**listed, "observed_listing_date": "2026-02-01"}
+    different_name = {**applicant, "name": "another fixture"}
+    new_status = {**applicant, "source_status": "listed"}
+    out = rr._biella_december_exception_continuity(
+        [listed, applicant], [listed, new_listing_date, applicant, different_name, new_status])
+    assert out["december_exception_raw_only_current_observations"] == 5
+    assert out["december_exception_raw_only_no_prior_exact_group"] == 1
+    assert out["december_exception_raw_only_additional_multiplicity"] == 2
+    assert out["december_exception_raw_only_marker_10"] == 2
+    assert out["december_exception_raw_only_marker_9"] == 3
+    assert out["december_exception_blank_date_current_observations"] == 5
+    assert out["december_exception_blank_date_no_prior_same_context"] == 3
+    assert out["december_exception_blank_date_additional_multiplicity"] == 0
+    assert "0012345678" not in repr(out)
+
+
+def test_preserves_short_source_tokens_and_counts_date_multiplicity_separately():
+    a = row(identifier="01234", observed_expiry_date="", source_status="listed")
+    b = row(key="2", identifier="not-an-id")
+    c = row(key="3", identifier="123456789012")
+    d = row(key="4", identifier="12345678901", identifiers=["12345678901"])
+    out = rr._biella_december_exception_continuity([a], [a, a, b, c, d])
+    assert out["december_exception_raw_only_marker_8_or_fewer"] == 2
+    assert out["december_exception_raw_only_marker_11_or_more"] == 1
+    assert out["december_exception_raw_only_marker_not_ascii_numeric"] == 1
+    assert out["december_exception_blank_date_no_prior_same_context"] == 0
+    assert out["december_exception_blank_date_additional_multiplicity"] == 1
