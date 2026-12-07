@@ -204,7 +204,7 @@ jobs:
         continue-on-error: true
         run: python -m white_list_archive.acquisition.oristano_ods_preflight
       - name: Cross-check Oristano rows against explicitly headed sections
-        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Cross-check Oristano identifier exceptions') }}
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Reconcile all Oristano exception rows') }}
         continue-on-error: true
         timeout-minutes: 2
         run: python -m white_list_archive.acquisition.oristano_section_crosscheck
