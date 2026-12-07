@@ -204,6 +204,12 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         run: python -m white_list_archive.acquisition.treviso_edition_evidence
+      # Exact December Rovigo Word pair; the earlier November pair remains separate.
+      - name: Review the exact December Rovigo source pair (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact December Rovigo Word pair') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.rovigo_current_preflight
       # Exact Roma December fingerprints; narrow exception evidence only, no database.
       - name: Check archived Roma December field gates (source only)
         if: ${{ matrix.shard == 2 && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
