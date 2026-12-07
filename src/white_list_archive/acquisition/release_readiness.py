@@ -625,6 +625,75 @@ def _biella_december_projection_counts(old, new):
     return counts
 
 
+_BIELLA_EXCEPTION_SUMMARY_FIELDS = frozenset({
+    "december_exception_raw_only_current_observations",
+    "december_exception_raw_only_no_prior_exact_group",
+    "december_exception_raw_only_additional_multiplicity",
+    "december_exception_raw_only_marker_8_or_fewer",
+    "december_exception_raw_only_marker_9",
+    "december_exception_raw_only_marker_10",
+    "december_exception_raw_only_marker_11_or_more",
+    "december_exception_raw_only_marker_not_ascii_numeric",
+    "december_exception_blank_date_current_observations",
+    "december_exception_blank_date_no_prior_same_context",
+    "december_exception_blank_date_additional_multiplicity",
+})
+
+
+def _biella_december_exception_continuity(old, new):
+    """Distinguish retained documentary exceptions and new/multiplied cases.
+
+    Keys are exact source text within one population, not resolved entities.
+    A prior occurrence is evidence of continuity, not just cause to approve it.
+    """
+    def collect(rows, result=None):
+        raw_only, blank_dates = Counter(), Counter()
+        for row in rows:
+            scope = row["population_scope"]
+            if scope == "listed":
+                date_field = "observed_expiry_date"
+                # A blank expiry attached to a different listing date is new context.
+                context = row.get("observed_listing_date")
+            elif scope == "applicant":
+                date_field, context = "application_date", None
+            else:
+                raise ValueError("Unexpected Biella population in exception review")
+            value = row["identifier_field_raw"]
+            key = scope, row["name"], value
+            if value and not row.get("identifiers"):
+                raw_only[key] += 1
+                if result is not None:
+                    if not value.isascii() or not value.isdecimal():
+                        length = "not_ascii_numeric"
+                    elif len(value) <= 8:
+                        length = "8_or_fewer"
+                    elif len(value) in (9, 10):
+                        length = str(len(value))
+                    else:
+                        length = "11_or_more"
+                    result[f"december_exception_raw_only_marker_{length}"] += 1
+            if not row.get(date_field):
+                blank_dates[(key, context, row.get("source_status"))] += 1
+        return raw_only, blank_dates
+
+    result = dict.fromkeys(_BIELLA_EXCEPTION_SUMMARY_FIELDS, 0)
+    old_raw, old_blank = collect(old)
+    new_raw, new_blank = collect(new, result)
+    result.update({
+        "december_exception_raw_only_current_observations": sum(new_raw.values()),
+        "december_exception_raw_only_no_prior_exact_group": sum(
+            count for key, count in new_raw.items() if key not in old_raw),
+        "december_exception_raw_only_additional_multiplicity": sum(
+            count for key, count in (new_raw - old_raw).items() if key in old_raw),
+        "december_exception_blank_date_current_observations": sum(new_blank.values()),
+        "december_exception_blank_date_no_prior_same_context": sum(
+            count for key, count in new_blank.items() if key not in old_blank),
+        "december_exception_blank_date_additional_multiplicity": sum(
+            count for key, count in (new_blank - old_blank).items() if key in old_blank),
+    })
+    return result
+
+
 def _biella_pinned_delta(store, job, manifest, new_records, updated):
     from white_list_archive.publishing import biella_review
     from white_list_archive.publishing.public_contract import public_record
@@ -648,6 +717,7 @@ def _biella_pinned_delta(store, job, manifest, new_records, updated):
             result.update(_biella_december_disposition_counts(old_records, new_records))
             result.update(_biella_december_editorial_counts(old_records, new_records))
             result.update(_biella_december_projection_counts(old_records, new_records))
+            result.update(_biella_december_exception_continuity(old_records, new_records))
         return {"status": "documentary_comparison_ready", **result}
     except Exception:
         return {"status": "comparison_requires_review"}
@@ -816,7 +886,7 @@ def public_summary(report):
             if isinstance(delta, dict) and delta.get("status") in {
                     "outside_frozen_pair", "comparison_requires_review", "documentary_comparison_ready"}:
                 projected["biella_documentary_delta"] = {"status": delta["status"], **{
-                    k: v for k, v in delta.items() if k in (_BIELLA_DELTA_COUNTERS | _BIELLA_FIELD_COUNTERS | _BIELLA_DISPOSITION_COUNTERS | _BIELLA_EDITORIAL_COUNTERS | _BIELLA_PROJECTION_COUNTERS)
+                    k: v for k, v in delta.items() if k in (_BIELLA_DELTA_COUNTERS | _BIELLA_FIELD_COUNTERS | _BIELLA_DISPOSITION_COUNTERS | _BIELLA_EDITORIAL_COUNTERS | _BIELLA_PROJECTION_COUNTERS | _BIELLA_EXCEPTION_SUMMARY_FIELDS)
                     and type(v) is int and v >= 0}}
             safe["sources"].append(projected)
         result["results"].append(safe)
