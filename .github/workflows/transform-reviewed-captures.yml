@@ -30,6 +30,7 @@ on:
       - 'src/white_list_archive/acquisition/ragusa_archive_preflight.py'
       - 'src/white_list_archive/acquisition/ragusa_header_review.py'
       - 'src/white_list_archive/acquisition/treviso_archive_preflight.py'
+      - 'src/white_list_archive/acquisition/treviso_edition_evidence.py'
       - 'src/white_list_archive/acquisition/roma_december_archive_qa.py'
       - 'src/white_list_archive/acquisition/roma_december_field_qa.py'
       - 'src/white_list_archive/acquisition/dec03_projection_review.py'
@@ -198,6 +199,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         run: python -m white_list_archive.acquisition.treviso_archive_preflight
+      - name: Separate Treviso edition wording from other printed dates
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Disambiguate the Treviso printed dates') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.treviso_edition_evidence
       # Exact Roma December fingerprints; narrow exception evidence only, no database.
       - name: Check archived Roma December field gates (source only)
         if: ${{ matrix.shard == 2 && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}

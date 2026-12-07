@@ -24,3 +24,20 @@ Direct official GETs returned HTTP 403, once per resource. Do not retry
 or change access. The protected repository flow independently uses
 already archived originals. Completeness, parser QA, interpretation and
 privacy review remain separate future gates.
+
+## Protected receipt and remaining gate
+
+Run 47846087950, shard 2 job 146722272982 step 12 verified the exact landing
+and both originals. Each exact attachment has one matching population
+label and no contrasting label. Neither anchor attests an edition date.
+The listed first-page header indicates a full date with unproven edition
+context; the applicant first-page header has the expected authority and
+role but does not attest the edition date. This is not a completeness or
+publication decision.
+
+The follow-up separates unlabelled dates, administrative/publication
+dates and explicit edition wording, distinguishing two-digit from fully
+stated years. It reads only before the earliest located table on the first
+and last page of the exact PDFs. No actual unrelated dates or header text
+are reported. A short year, even next to an edition marker, stays a clue
+requiring source reconciliation rather than an approved edition.
