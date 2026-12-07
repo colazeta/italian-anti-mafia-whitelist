@@ -1,6 +1,7 @@
 """Look for documentary corroboration of unqualified identifiers, never infer them."""
 import io
 import json
+import re
 from collections import Counter, defaultdict
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
@@ -15,13 +16,26 @@ from white_list_archive.acquisition.dec03_landing_review import _read
 SCOPE = "oristano_listed_headerless_physical_slot_corroboration_source_only"
 EXPECTED_EXCEPTION_LAYOUT = (74, 48, 26)
 LIMIT_ROWS = 1500
+SLOT_TREATMENT = "no_identifier_projection_pending_source_review"
+# A name or an arbitrary line starting with a section word is not a header.
+_SECTION_CODE = re.compile(r"(?:SEZIONE|SEZ\.|CATEGORIA)\s+(?:I|II|III|IV|V|VI|VII|VIII|IX|X|10|[1-9])", re.I)
 
 
-def _literal_rows(sheet):
+def _merged_section_span(occupied, covered):
+    if len(occupied) != 1:
+        return None
+    col, end, rows, plain, label = occupied[0]
+    if (plain and rows == 1 and col < end <= REFERENCE_COLUMN_LIMIT
+            and all(i in covered for i in range(col + 1, end + 1)) and _SECTION_CODE.fullmatch(label)):
+        return (col, end)
+    return None
+
+
+def _literal_rows(sheet, *, section_spans=None):
     """Sparse fixed layout; never promote covered, merged, formula or typed-only cells."""
     result = []
     for row in _rows(sheet):
-        col, items, nonempty = 0, {}, False
+        col, items, occupied, covered = 0, {}, [], set()
         for cell in row:
             if cell.tag not in {TABLE + "table-cell", TABLE + "covered-table-cell"}:
                 continue
@@ -31,24 +45,28 @@ def _literal_rows(sheet):
                 raise ValueError("Too many columns")
             paragraphs = ["".join(p.itertext()).strip() for p in cell.findall(TEXT + "p")]
             formula = TABLE + "formula" in cell.attrib
-            nonempty |= any(paragraphs) or formula or any(cell.get(key, "").strip() for key in VALUE_ATTRS)
-            if col > REFERENCE_COLUMN_LIMIT:
+            typed = any(cell.get(key, "").strip() for key in VALUE_ATTRS)
+            if not (any(paragraphs) or formula or typed):
+                if section_spans is not None and cell.tag == TABLE + "covered-table-cell":
+                    covered.update(range(col - repeat + 1, min(col, REFERENCE_COLUMN_LIMIT) + 1))
                 continue
-            if (repeat != 1 or cell.tag != TABLE + "table-cell" or formula
-                    or any(_repeat(cell, f"number-{dim}-spanned", MAX_COLS) != 1 for dim in ("columns", "rows"))):
-                continue
+            plain = repeat == 1 and cell.tag == TABLE + "table-cell" and not formula
+            columns, rows = (_repeat(cell, f"number-{dim}-spanned", MAX_COLS) for dim in ("columns", "rows"))
             text = " ".join(" ".join(paragraph.split()) for paragraph in paragraphs).strip()
-            if text:
+            occupied.append((col, col + columns - 1, rows, plain and not typed, text))
+            if col <= REFERENCE_COLUMN_LIMIT and plain and columns == rows == 1 and text:
                 items[col] = text
         # A nonempty excluded cell contributes to the denominator only.
-        if nonempty:
+        if occupied:
             if _repeat(row, "number-rows-repeated", 1048576) != 1 or len(result) >= LIMIT_ROWS:
                 raise ValueError("Repeated or excessive literal source rows")
             result.append(items)
+            if section_spans is not None:
+                section_spans.append(_merged_section_span(occupied, covered))
     return result
 
 
-def compare_sheets(sheets, *, expected_layout=None):
+def compare_sheets(sheets, *, expected_layout=None, section_spans=None):
     layouts = Counter()
     peers = []
     for i, rows in enumerate(sheets):
@@ -96,6 +114,26 @@ def compare_sheets(sheets, *, expected_layout=None):
             "exception_literal_rows", "exception_rows_with_plain_name_and_id_shape", "residual_rows"
     )) != expected_layout:
         return "exception_population_unreconciled", counts
+    if section_spans is not None:
+        if len(section_spans) != len(exception):
+            raise ValueError("Physical section slots are not aligned")
+        dispositions = Counter()
+        for cells, span in zip(exception, section_spans, strict=True):
+            if cells.get(name):
+                dispositions["ordinary_identity_shape_unreviewed" if
+                             LITERAL_ID_SHAPE.fullmatch(cells.get(ident, "").upper()) else
+                             "retain_as_identifier_unresolved"] += 1
+            elif span and not cells and span[0] <= min(name, ident) <= max(name, ident) <= span[1]:
+                dispositions["explicit_merged_section_non_record"] += 1
+            else:
+                dispositions["retain_as_unclassified_slot"] += 1
+        counts["slot_treatment"] = {
+            "rule": SLOT_TREATMENT,
+            "ordinary_identity_shape_unreviewed": dispositions["ordinary_identity_shape_unreviewed"],
+            "retain_as_identifier_unresolved": dispositions["retain_as_identifier_unresolved"],
+            "explicit_merged_section_non_record": dispositions["explicit_merged_section_non_record"],
+            "retain_as_unclassified_slot": dispositions["retain_as_unclassified_slot"],
+        }
     for cells in exception:
         key = cells.get(name)
         raw = cells.get(ident, "")
@@ -130,8 +168,13 @@ def inspect(raw):
     sheets = doc.findall(f"./{OFFICE}body/{OFFICE}spreadsheet/{TABLE}table")
     if doc.tag != OFFICE + "document-content" or not 3 <= len(sheets) <= 16:
         raise ValueError("Invalid ODS sheet structure")
-    return compare_sheets([_literal_rows(sheet) for sheet in sheets],
-                          expected_layout=EXPECTED_EXCEPTION_LAYOUT)
+    spans = []
+    literal_sheets = [
+        _literal_rows(sheet, section_spans=spans if index == EXCEPTION_SHEET_INDEX else None)
+        for index, sheet in enumerate(sheets)
+    ]
+    return compare_sheets(literal_sheets, expected_layout=EXPECTED_EXCEPTION_LAYOUT,
+                          section_spans=spans)
 
 
 def audit(store):

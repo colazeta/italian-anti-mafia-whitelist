@@ -64,3 +64,53 @@ def test_small_or_wrongly_shaped_scope_cannot_return_zero_matches_as_a_complete_
     status, info = o.compare_sheets([a, exception, a], expected_layout=(1, 0, 1))
     assert status == "documentary_comparison_only"
     assert info["residual_single_peer_literal_and_token_rows"] == 1
+
+
+def test_slot_treatment_keeps_unqualified_identity_unresolved_and_does_not_exclude_merge_by_shape():
+    a = [_HEADER, {2: "Fixture", 4: "ambiguous token pair"}]
+    exception = [{2: "Fixture", 4: "ambiguous token pair"}, {}, {}, {2: "Other", 4: "00001234567"}]
+    finding, info = o.compare_sheets(
+        [a, exception, a], expected_layout=(4, 1, 3),
+        section_spans=[None, (2, 4), (2, 3), None],
+    )
+    assert finding == "documentary_comparison_only"
+    assert info["slot_treatment"] == {
+        "rule": o.SLOT_TREATMENT, "ordinary_identity_shape_unreviewed": 1,
+        "retain_as_identifier_unresolved": 1, "explicit_merged_section_non_record": 1,
+        "retain_as_unclassified_slot": 1,
+    }
+    assert info["residual_exact_labelled_peer_cell_rows"] == 1
+    assert "Fixture" not in repr(info) and "ambiguous token pair" not in repr(info)
+
+
+def test_merge_as_header_requires_single_plain_section_code_and_no_second_payload():
+    xml = ET.fromstring(f"""
+      <table:table xmlns:table="{o.TABLE[1:-1]}" xmlns:text="{o.TEXT[1:-1]}">
+        <table:table-row>
+          <table:table-cell/>
+          <table:table-cell table:number-columns-spanned="3"><text:p>Sezione IV</text:p></table:table-cell>
+          <table:covered-table-cell table:number-columns-repeated="2"/>
+        </table:table-row>
+        <table:table-row>
+          <table:table-cell table:number-columns-spanned="4"><text:p>Sezione II Fixture SA</text:p></table:table-cell>
+          <table:covered-table-cell table:number-columns-repeated="3"/>
+        </table:table-row>
+        <table:table-row>
+          <table:table-cell table:number-columns-spanned="4"><text:p>Sezione II</text:p></table:table-cell>
+          <table:covered-table-cell><text:p>other literal</text:p></table:covered-table-cell>
+        </table:table-row>
+        <table:table-row>
+          <table:table-cell table:number-columns-spanned="4" table:formula="cached"><text:p>Sezione II</text:p></table:table-cell>
+        </table:table-row>
+      </table:table>""")
+    spans = []
+    assert o._literal_rows(xml, section_spans=spans) == [{}, {}, {}, {}]
+    assert spans == [(2, 4), None, None, None]
+
+
+def test_slot_treatment_does_not_run_on_unreconciled_population():
+    a = [_HEADER, {2: "Fixture", 4: "ambiguous"}]
+    finding, info = o.compare_sheets([a, [{}], a], expected_layout=(2, 0, 2),
+                                    section_spans=[(2, 4)])
+    assert finding == "exception_population_unreconciled"
+    assert "slot_treatment" not in info
