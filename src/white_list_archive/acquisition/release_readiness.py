@@ -230,9 +230,12 @@ _BIELLA_DELTA_DATE = "2026-11-25"
 _BIELLA_DELTA_BYTES = 204481
 # Bind bytes and the source-stated update date as a tuple, never independently.
 # December receipt: Transform Robot Candidates 47723059973, job 146314989176.
+_BIELLA_DECEMBER_PAIR = (
+    "463c4c6563753484d01ae52c304fa16338572abea52724b8e7072ac630c75af8", 204277, "2026-12-04",
+)
 _BIELLA_REVIEW_PAIRS = frozenset({
     *((sha, _BIELLA_DELTA_BYTES, _BIELLA_DELTA_DATE) for sha in _BIELLA_DELTA_SHAS),
-    ("463c4c6563753484d01ae52c304fa16338572abea52724b8e7072ac630c75af8", 204277, "2026-12-04"),
+    _BIELLA_DECEMBER_PAIR,
 })
 _BIELLA_DELTA_COUNTERS = frozenset({
     "old_observations", "new_observations", "old_only_text_keys", "new_only_text_keys",
@@ -406,6 +409,60 @@ def biella_observation_delta(old, new):
     return result
 
 
+_BIELLA_DISPOSITION_FIELDS = ("identity", "address", "activities", "status_dates")
+_BIELLA_DISPOSITION_COUNTERS = frozenset(
+    f"december_distinct_values_changed_{field}" for field in _BIELLA_DISPOSITION_FIELDS
+) | {
+    "december_singleton_outcome_states_changed",
+    "december_multi_observation_outcome_multiset_changed",
+    "december_singleton_listing_expiry_order_new_conflicts",
+    "december_singleton_listing_expiry_order_unresolved_missing_date",
+}
+
+
+def _biella_december_disposition_counts(old, new):
+    """Sort December exceptions without inferring identity or printing source values."""
+    def grouped(rows):
+        out = {}
+        for row in rows:
+            out.setdefault((row["name"], row["identifier_field_raw"]), []).append(row)
+        return out
+
+    def distinct(rows, field):
+        return {json.dumps({k: row[k] for k in _BIELLA_FIELD_FAMILIES[field] if k in row},
+                           sort_keys=True, ensure_ascii=False) for row in rows}
+
+    def listing_order(row):
+        start, end = row.get("observed_listing_date"), row.get("observed_expiry_date")
+        if not (start and end):
+            return "missing"
+        return "ordered" if start <= end else "reversed"
+
+    a, b = grouped(old), grouped(new)
+    counts = dict.fromkeys(_BIELLA_DISPOSITION_COUNTERS, 0)
+    for key in a.keys() & b.keys():
+        left, right = a[key], b[key]
+        for field in _BIELLA_DISPOSITION_FIELDS:
+            if distinct(left, field) != distinct(right, field):
+                counts[f"december_distinct_values_changed_{field}"] += 1
+        left_status = Counter(r["source_status"] for r in left)
+        right_status = Counter(r["source_status"] for r in right)
+        if len(left) != 1 or len(right) != 1:
+            if left_status != right_status:
+                counts["december_multi_observation_outcome_multiset_changed"] += 1
+            continue
+        if left_status != right_status:
+            counts["december_singleton_outcome_states_changed"] += 1
+        if right[0].get("population_scope") == "listed" and (
+                left_status != right_status or distinct(left, "status_dates") != distinct(right, "status_dates")):
+            before, after = listing_order(left[0]), listing_order(right[0])
+            if after == "reversed" and before != "reversed":
+                counts["december_singleton_listing_expiry_order_new_conflicts"] += 1
+            if after == "missing":
+                counts["december_singleton_listing_expiry_order_unresolved_missing_date"] += 1
+    return counts
+
+
 def _biella_pinned_delta(store, job, manifest, new_records, updated):
     from white_list_archive.publishing import biella_review
     from white_list_archive.publishing.public_contract import public_record
@@ -423,8 +480,11 @@ def _biella_pinned_delta(store, job, manifest, new_records, updated):
             # Existing finite profile independently rechecks the old exact bytes,
             # date, physical census and complete semantic digest before comparison.
             old = biella_review.qualify(path, cfg, checked_at=manifest["captured_at"])
-        return {"status": "documentary_comparison_ready",
-                **biella_observation_delta([public_record(r) for r in old.records], new_records)}
+        old_records = [public_record(r) for r in old.records]
+        result = biella_observation_delta(old_records, new_records)
+        if identity == _BIELLA_DECEMBER_PAIR:
+            result.update(_biella_december_disposition_counts(old_records, new_records))
+        return {"status": "documentary_comparison_ready", **result}
     except Exception:
         return {"status": "comparison_requires_review"}
 
@@ -592,7 +652,7 @@ def public_summary(report):
             if isinstance(delta, dict) and delta.get("status") in {
                     "outside_frozen_pair", "comparison_requires_review", "documentary_comparison_ready"}:
                 projected["biella_documentary_delta"] = {"status": delta["status"], **{
-                    k: v for k, v in delta.items() if k in (_BIELLA_DELTA_COUNTERS | _BIELLA_FIELD_COUNTERS)
+                    k: v for k, v in delta.items() if k in (_BIELLA_DELTA_COUNTERS | _BIELLA_FIELD_COUNTERS | _BIELLA_DISPOSITION_COUNTERS)
                     and type(v) is int and v >= 0}}
             safe["sources"].append(projected)
         result["results"].append(safe)
