@@ -28,7 +28,11 @@ _TITLE = re.compile(r"\bwhite[ -]?list\b")
 # Role-attached full dates only. Capture and response dates never qualify.
 _AS_OF = re.compile(r"\b(?:iscritte|in\s+attesa\s+(?:di\s+|d['’]\s*)iscrizion[ei])"
                     r"(?:\s+nella\s+white\s+list)?\s+al\s+(\d{1,2})\s+novembre\s+2026\b")
-_FULL_DATE = re.compile(r"(?<!\d)\d{1,2}(?:\s+novembre\s+|[./-]\d{1,2}[./-])2026\b")
+_FULL_DATE = re.compile(
+    r"(?<!\d)\d{1,2}(?:\s+(?:gennaio|febbraio|marzo|aprile|maggio|giugno|"
+    r"luglio|agosto|settembre|ottobre|novembre|dicembre)\s+|"
+    r"\s*[./-]\s*\d{1,2}\s*[./-]\s*)\d{4}(?!\d)"
+)
 
 
 def role(text):

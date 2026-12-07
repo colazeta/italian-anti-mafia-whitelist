@@ -38,6 +38,8 @@ def test_role_is_exact_and_filenames_do_not_qualify(label, value):
     ("imprese iscritte nella white list al 27 novembre 2026", True),
     ("imprese iscritte nella white list al 27 novembre 2026 aggiornamento del 26 novembre 2026", False),
     ("imprese iscritte nella white list 27/11/2026", False),
+    ("imprese iscritte al 27 novembre 2026 aggiornamento del 26 dicembre 2026", False),
+    ("imprese iscritte al 27 novembre 2026 aggiornamento del 26/11/2025", False),
     ("elenco imprese iscritte aggiornato al 27.11.2026", True),
     ("elenco imprese iscritte aggiornato al 27.11.26", False),
     ("documento aggiornato al 19 novembre 2026", False),
