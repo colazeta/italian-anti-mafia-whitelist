@@ -8,11 +8,11 @@ from zipfile import ZipFile
 from white_list_archive.acquisition.oristano_ods_preflight import (
     EXCEPTION_SHEET_INDEX, ID_HEADERS, IDENTIFIER_TOKEN, LEADING_NONEMPTY_ROWS,
     LITERAL_ID_SHAPE, MAX_COLS, MAX_CONTENT, MAX_PACKAGE, MIME, NAME_HEADERS, OFFICE, PINS,
-    REFERENCE_COLUMN_LIMIT, ROBOT_REVISION, TABLE, TEXT, _entry, _header_key, _repeat, _rows,
+    REFERENCE_COLUMN_LIMIT, ROBOT_REVISION, TABLE, TEXT, VALUE_ATTRS, _entry, _header_key, _repeat, _rows,
 )
 from white_list_archive.acquisition.dec03_landing_review import _read
 
-SCOPE = "oristano_listed_headerless_complete_slot_corroboration_source_only"
+SCOPE = "oristano_listed_headerless_physical_slot_corroboration_source_only"
 EXPECTED_EXCEPTION_LAYOUT = (74, 48, 26)
 LIMIT_ROWS = 1500
 
@@ -21,7 +21,7 @@ def _literal_rows(sheet):
     """Sparse fixed layout; never promote covered, merged, formula or typed-only cells."""
     result = []
     for row in _rows(sheet):
-        col, items = 0, {}
+        col, items, nonempty = 0, {}, False
         for cell in row:
             if cell.tag not in {TABLE + "table-cell", TABLE + "covered-table-cell"}:
                 continue
@@ -29,15 +29,19 @@ def _literal_rows(sheet):
             col += repeat
             if col > MAX_COLS:
                 raise ValueError("Too many columns")
+            paragraphs = ["".join(p.itertext()).strip() for p in cell.findall(TEXT + "p")]
+            formula = TABLE + "formula" in cell.attrib
+            nonempty |= any(paragraphs) or formula or any(cell.get(key, "").strip() for key in VALUE_ATTRS)
             if col > REFERENCE_COLUMN_LIMIT:
                 continue
-            if (repeat != 1 or cell.tag != TABLE + "table-cell" or TABLE + "formula" in cell.attrib
+            if (repeat != 1 or cell.tag != TABLE + "table-cell" or formula
                     or any(_repeat(cell, f"number-{dim}-spanned", MAX_COLS) != 1 for dim in ("columns", "rows"))):
                 continue
-            text = " ".join(" ".join("".join(p.itertext()).split()) for p in cell.findall(TEXT + "p")).strip()
+            text = " ".join(" ".join(paragraph.split()) for paragraph in paragraphs).strip()
             if text:
                 items[col] = text
-        if items:
+        # A nonempty excluded cell contributes to the denominator only.
+        if nonempty:
             if _repeat(row, "number-rows-repeated", 1048576) != 1 or len(result) >= LIMIT_ROWS:
                 raise ValueError("Repeated or excessive literal source rows")
             result.append(items)
