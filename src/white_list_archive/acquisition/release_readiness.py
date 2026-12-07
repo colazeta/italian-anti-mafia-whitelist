@@ -532,6 +532,99 @@ def _biella_december_editorial_counts(old, new):
     return counts
 
 
+_BIELLA_PROJECTION_FLAGS = ("email", "labelled_phone", "cf_shape", "identifier_shape_outside_id")
+_BIELLA_PROJECTION_EXCEPTION_KEYS = (
+    "raw_only_cf_shape", "raw_only_eleven_digit", "raw_only_other_numeric",
+    "raw_only_other_text", "missing_population_date", "raw_only_and_missing_population_date",
+    "reversed_listing_expiry_dates",
+)
+_BIELLA_PROJECTION_COUNTERS = frozenset({
+    "december_projection_rows_scanned",
+    *("december_projection_" + label + "_rows" for label in _BIELLA_PROJECTION_EXCEPTION_KEYS),
+    *(f"december_projection_{kind}_{metric}" for kind in _BIELLA_PROJECTION_FLAGS
+      for metric in ("rows", "novel_placements", "increased_occurrences")),
+})
+_BIELLA_PROJECTION_METADATA = {
+    "record_locator", "source_row_ordinal", "reference_date", "capture_sha256",
+    "source_key", "authority_key", "authority_name", "register_key", "register_name",
+    "population_scope", "source_page_url", "resource_url", "parser_name", "parser_version",
+}
+_BIELLA_EMAIL = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
+_BIELLA_PHONE = re.compile(r"(?i)(?:\b(?:tel(?:efono)?|cell(?:ulare)?|fax)\.?\s*[:.]?\s*|\+39[ .-]*)((?:\d[ .-]*){7,14})(?!\d)")
+_BIELLA_ID11 = re.compile(r"(?<!\d)\d{11}(?!\d)")
+
+
+def _biella_december_projection_counts(old, new):
+    """Scan every candidate record and nested field, not just changed variants.
+
+    A shape is a review flag, not proof of an individual's data or a privacy
+    clearance. An exact unchanged marker may still need a disposition.
+    """
+    def clues(node, path=()):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if not path and key in _BIELLA_PROJECTION_METADATA:
+                    continue
+                if path == ("source_fields",) and key in {"physical_locator", "physical_locators"}:
+                    continue
+                yield from clues(value, (*path, key))
+        elif isinstance(node, list):
+            for value in node:
+                yield from clues(value, (*path, "[]"))
+        elif isinstance(node, str):
+            for regex, kind in ((_BIELLA_EMAIL, "email"), (_BIELLA_PHONE, "labelled_phone"),
+                                (_CF_SHAPE, "cf_shape"), (_BIELLA_ID11, "identifier_shape_outside_id")):
+                if kind == "identifier_shape_outside_id" and path[0] in {"identifier_field_raw", "identifiers"}:
+                    continue
+                for match in regex.finditer(node):
+                    value = match[1] if kind == "labelled_phone" else match[0]
+                    yield kind, path, value.casefold()
+
+    def census(rows, counts=None):
+        observed = {kind: Counter() for kind in _BIELLA_PROJECTION_FLAGS}
+        for row in rows:
+            scope = row["population_scope"]
+            if scope not in {"listed", "applicant"}:
+                raise ValueError("Unexpected Biella population in projection audit")
+            group_key = scope, row["name"], row["identifier_field_raw"]
+            seen = set()
+            for kind, path, value in clues(row):
+                observed[kind][(group_key, path, value)] += 1
+                seen.add(kind)
+            if counts is None:
+                continue
+            counts["december_projection_rows_scanned"] += 1
+            date_missing = not row.get("observed_expiry_date" if scope == "listed" else "application_date")
+            if date_missing:
+                seen.add("missing_population_date")
+            raw = row["identifier_field_raw"]
+            if raw and not row.get("identifiers"):
+                if _CF_SHAPE.fullmatch(raw.strip()):
+                    seen.add("raw_only_cf_shape")
+                elif _BIELLA_ID11.fullmatch(raw.strip()):
+                    seen.add("raw_only_eleven_digit")
+                elif raw.strip().isascii() and raw.strip().isdecimal():
+                    seen.add("raw_only_other_numeric")
+                else:
+                    seen.add("raw_only_other_text")
+                if date_missing:
+                    seen.add("raw_only_and_missing_population_date")
+            if scope == "listed":
+                start, end = row.get("observed_listing_date"), row.get("observed_expiry_date")
+                if start and end and start > end:
+                    seen.add("reversed_listing_expiry_dates")
+            for label in seen:
+                counts["december_projection_" + label + "_rows"] += 1
+        return observed
+
+    counts = dict.fromkeys(_BIELLA_PROJECTION_COUNTERS, 0)
+    before, after = census(old), census(new, counts)
+    for kind in _BIELLA_PROJECTION_FLAGS:
+        counts[f"december_projection_{kind}_novel_placements"] = len(after[kind].keys() - before[kind].keys())
+        counts[f"december_projection_{kind}_increased_occurrences"] = sum((after[kind] - before[kind]).values())
+    return counts
+
+
 def _biella_pinned_delta(store, job, manifest, new_records, updated):
     from white_list_archive.publishing import biella_review
     from white_list_archive.publishing.public_contract import public_record
@@ -554,6 +647,7 @@ def _biella_pinned_delta(store, job, manifest, new_records, updated):
         if identity == _BIELLA_DECEMBER_PAIR:
             result.update(_biella_december_disposition_counts(old_records, new_records))
             result.update(_biella_december_editorial_counts(old_records, new_records))
+            result.update(_biella_december_projection_counts(old_records, new_records))
         return {"status": "documentary_comparison_ready", **result}
     except Exception:
         return {"status": "comparison_requires_review"}
@@ -722,7 +816,7 @@ def public_summary(report):
             if isinstance(delta, dict) and delta.get("status") in {
                     "outside_frozen_pair", "comparison_requires_review", "documentary_comparison_ready"}:
                 projected["biella_documentary_delta"] = {"status": delta["status"], **{
-                    k: v for k, v in delta.items() if k in (_BIELLA_DELTA_COUNTERS | _BIELLA_FIELD_COUNTERS | _BIELLA_DISPOSITION_COUNTERS | _BIELLA_EDITORIAL_COUNTERS)
+                    k: v for k, v in delta.items() if k in (_BIELLA_DELTA_COUNTERS | _BIELLA_FIELD_COUNTERS | _BIELLA_DISPOSITION_COUNTERS | _BIELLA_EDITORIAL_COUNTERS | _BIELLA_PROJECTION_COUNTERS)
                     and type(v) is int and v >= 0}}
             safe["sources"].append(projected)
         result["results"].append(safe)
