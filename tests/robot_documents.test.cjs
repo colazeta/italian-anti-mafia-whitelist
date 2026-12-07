@@ -175,4 +175,40 @@ assert.equal(udineGap.count,0); // Filename has no official edition date.
 assert.equal(udineGap.unclassified.length,1);
 assert.equal(udineGap.unclassified[0].population,'applicant');
 
+// Multiple URLs sharing a source/date group must not hide a distinct archived
+// attachment or inflate binary versions for aliases of exactly the same bytes.
+const listedVariant='https://prefettura.interno.gov.it/sites/default/files/18/2026-11/white-list-iscritti-13-novembre-2026-v2.xlsx';
+const variantReport={status:'unchanged',resources:{
+  [listedUrl]:{role:'candidate',sha256:'v1',archived_sha256:'v1'},
+  [repeated]:{role:'candidate',sha256:'v1',archived_sha256:'v1'},
+  [listedVariant]:{role:'candidate',sha256:'v2',archived_sha256:'v2'},
+  [applicantsUrl]:{role:'candidate',sha256:'a1',archived_sha256:'a1'}
+}};
+const variantsGap=robotPublicationGap(variantReport,published);
+assert.equal(variantsGap.count,2); // Preserve historical ranking unit.
+assert.equal(variantsGap.laterLinkCount,4);
+assert.equal(variantsGap.laterVariantCount,3);
+assert.equal(variantsGap.laterAliasCount,1);
+assert.equal(variantsGap.laterMultiVariantGroups,1);
+assert.equal(variantsGap.later.find(r=>r.binding==='catania-listed').attachments.length,3);
+assert.deepEqual(new Set(variantsGap.later.flatMap(r=>r.attachments.map(a=>a.url))),
+  new Set([listedUrl,repeated,listedVariant,applicantsUrl]));
+// Mixed/operational scopes may group separate listed/applicant documents by date.
+// Keep both populations and byte identities; don't convert the group to a source edition.
+const mixed=[source('operational','operational_mixed','2026-09-01')];
+const mixedGap=robotPublicationGap({status:'partial',resources:{
+  [listedUrl]:{role:'candidate',sha256:'listed-byte',archived_sha256:'listed-byte'},
+  [applicantsUrl]:{role:'candidate',sha256:'app-byte',archived_sha256:'app-byte'}
+}},mixed);
+assert.equal(mixedGap.count,1);
+assert.equal(mixedGap.laterVariantCount,2);
+assert.equal(mixedGap.laterMultiVariantGroups,1);
+assert.deepEqual(new Set(mixedGap.later[0].attachments.map(a=>a.population)),new Set(['listed','applicant']));
+assert.equal(mixedGap.incomplete,true);
+const emptyGap=robotPublicationGap({status:'unchanged',resources:{}},published);
+assert.equal(emptyGap.laterVariantCount,0);
+assert.equal(emptyGap.laterLinkCount,0);
+assert.equal(emptyGap.laterAliasCount,0);
+assert.equal(emptyGap.laterMultiVariantGroups,0);
+
 console.log('Document history, publication baseline and candidate counts passed');
