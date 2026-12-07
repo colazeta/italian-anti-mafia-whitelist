@@ -1,0 +1,5 @@
+# Venezia — exact archive role and edition checks
+
+Expansion only: Venezia is not among the 74 covered authorities. Start from the two individual official population pages and the four archived files recorded in the 5 December robot state. The November filenames include 28 November; the December candidates have distinct bytes. A filename, modification day or older landing metadata is not the edition of an attachment.
+
+The protected audit validates each original using size and digest, measures the matching named role links and exact anchor date evidence, then separately reads labelled date and page-count metadata in the PDF margins. It reports contradictory and missing evidence explicitly and never carries an edition or role from one original to another. Page numbering matches only if every ordinal and denominator agrees with the physical PDF; even then table completeness, identifiers, outcomes and publication are not approved. No table rows or source text are emitted, no change to permissions, no data ingestion. This finite audit uses the existing protected shard on a matching trusted push only.
