@@ -119,5 +119,17 @@ def test_pdf_reads_only_first_page_above_the_earliest_table(monkeypatch):
         "bounded_header_checked", True, True
     )
     assert treviso.first_header(b"%PDF- fixture", "applicant", "2026-11-27") == (
-        "bounded_header_checked", False, False
+        "header_role_conflicts", False, False
     )
+
+
+
+def test_conflicting_title_role_vetoes_attested_anchor_date():
+    source, landing, pins = fixture(
+        '<a href="/listed.pdf">Imprese iscritte al 27 novembre 2026</a>'
+    )
+    out = audit(source, landing=landing, pins=pins,
+                scan=lambda *_: ("header_role_conflicts", False, False))
+    assert out["results"][0]["matching_explicit_anchor_date_count"] == 1
+    assert out["results"][0]["header_check"] == "header_role_conflicts"
+    assert out["results"][0]["official_edition_date_evidence"] is None

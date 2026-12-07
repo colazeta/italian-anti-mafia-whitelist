@@ -67,7 +67,11 @@ def first_header(raw, population, expected):
     text = " ".join(raw_text.casefold().split())
     if not text or len(text) > 2048:
         return "empty_or_oversized_header", False, False
-    role_ok = bool(_AUTHORITY.search(text) and _TITLE.search(text) and role(text) == population)
+    has_prefecture_heading = bool(_AUTHORITY.search(text) and _TITLE.search(text))
+    declared_role = role(text) if has_prefecture_heading else None
+    if declared_role not in {None, population}:
+        return "header_role_conflicts", False, False
+    role_ok = declared_role == population
     edition_seen = role_ok and labelled_date(text, expected)
     if role_ok and _FULL_DATE.search(text) and not edition_seen:
         return "header_date_not_reconciled", True, False
@@ -111,7 +115,7 @@ def audit(store, *, landing=LANDING, pins=PINS, scan=first_header):
         item["header_explicit_candidate_date_attested"] = title_date
         # A document header cannot substitute for the exact official link.
         proof = (links is not None and len(labels) == 1 and not conflicts and
-                 not item["anchor_date_not_reconciled"] and finding != "header_date_not_reconciled" and
+                 not item["anchor_date_not_reconciled"] and finding not in {"header_date_not_reconciled", "header_role_conflicts"} and
                  item["attachment_readback_verified"] and
                  ((matching and item["matching_explicit_anchor_date_count"] == 1) or
                   (title_role and title_date)))
