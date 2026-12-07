@@ -192,3 +192,43 @@ def test_nov25_date_must_be_visible_in_exact_role_specific_link():
         "listed": {"exact_anchors": 1, "explicit_role_and_update_labels": 0},
         "applicant": {"exact_anchors": 1, "explicit_role_and_update_labels": 0},
     }
+
+
+def test_pinned_date_review_preserves_null_and_never_uses_name_alone(monkeypatch):
+    from white_list_archive.acquisition import lecce_archive_preflight as module
+    monkeypatch.setattr(module, "_PRIOR_DATE_LITERALS",
+                        frozenset({("PRIVATE-NAME", "expiry", "PRIVATE-MALFORMED")}))
+    same = ["PRIVATE-NAME", "", "", "12345678901", "01/01/2026", "PRIVATE-MALFORMED", ""]
+    wrong_role = ["PRIVATE-NAME", "", "", "12345678901", "PRIVATE-MALFORMED", "02/02/2026", ""]
+    new_raw = ["PRIVATE-NAME", "", "", "12345678901", "01/01/2026", "OTHER-MALFORMED", ""]
+    blank = ["OTHER-NAME", "", "", "98765432101", "", "01/01/2026", ""]
+    page = Page([["SEZIONE I", "", "", "", "", "", ""], same, wrong_role, same, new_raw, blank])
+    result = profile_pages([page], "listed", date_gate=(1, 6, 5, 4, 3))
+    assert result["listed_invalid_date_treatment"] == {
+        "finding": "retain_invalid_date_fields_unset",
+        "treatment_ready_for_review": True,
+        "groups_matching_prior_documented_null_date_literals": 1,
+        "groups_requiring_new_editorial_review": 2,
+        "listing_fields_to_keep_unset": 1,
+        "expiry_fields_to_keep_unset": 2,
+        "groups_with_already_empty_date_field": 1,
+        "repaired_dates": 0,
+    }
+    assert not result["privacy_approved"]
+    assert "PRIVATE" not in json.dumps(result)
+    assert "12345678901" not in json.dumps(result)
+    assert "OTHER-NAME" not in json.dumps(result)
+    wrong = profile_pages([page], "listed", date_gate=(1, 6, 5, 5, 3))
+    assert wrong["listed_invalid_date_treatment"] == {
+        "finding": "listed_date_envelope_unreconciled", "treatment_ready_for_review": False,
+    }
+
+
+def test_invalid_date_treatment_rejects_nonpinned_edition():
+    import pytest
+    from white_list_archive.acquisition.lecce_archive_preflight import audit_edition, main
+    with pytest.raises(ValueError, match="pinned"):
+        audit_edition(None, "2026-11-19", date_treatment=True)
+    with pytest.raises(SystemExit) as exc:
+        main(["--edition", "2026-11-19", "--date-treatment"])
+    assert exc.value.code == 2

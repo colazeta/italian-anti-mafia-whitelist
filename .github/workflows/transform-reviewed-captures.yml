@@ -318,7 +318,12 @@ jobs:
       - name: Audit archived Lecce 25 November PDF pair (source only)
         if: ${{ matrix.shard == 0 && !cancelled() }}
         continue-on-error: true
-        run: python -m white_list_archive.acquisition.lecce_archive_preflight --edition 2026-11-25
+        env:
+          CHECK_PINNED_DATE_TREATMENT: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'Preserve unresolved Lecce dates without correction') }}
+        run: |
+          args=(--edition 2026-11-25)
+          if [[ "$CHECK_PINNED_DATE_TREATMENT" == "true" ]]; then args+=(--date-treatment); fi
+          python -m white_list_archive.acquisition.lecce_archive_preflight "${args[@]}"
       # Independent archived current-delta pair review; no source approval.
       - name: Audit archived Cagliari November pairs (source only)
         if: ${{ matrix.shard == 0 && !cancelled() }}

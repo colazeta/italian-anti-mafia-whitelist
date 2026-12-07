@@ -16,7 +16,7 @@ import pdfplumber
 
 from white_list_archive.acquisition.dec03_landing_review import MAX_HTML, _Anchors, _read
 from white_list_archive.parsers.lecce_tables import (
-    _ADMIN_PREFIXES, _iso_if_valid, _status, _strict_identifiers,
+    _ADMIN_PREFIXES, _REVIEWED_MALFORMED_DATES, _iso_if_valid, _status, _strict_identifiers,
 )
 from white_list_archive.parsers.multi_prefecture_tables import _clean
 from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
@@ -55,6 +55,35 @@ APPLICANT_HEADER = [
 ]
 SECTION = re.compile(r"^SEZIONE\s+([IVX]+)\b", re.I)
 SECTIONS = frozenset(("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"))
+NOV25_DATE_GATE = (80, 2208, 1819, 877, 5)
+_PRIOR_DATE_LITERALS = frozenset(
+    (name, role, raw) for _page, _row, name, role, raw in _REVIEWED_MALFORMED_DATES
+)
+
+
+def _date_treatment(groups, counts, *, expected, baseline):
+    missing = {row: tuple((role, raw) for role, raw in zip(("listing", "expiry"), row[4:6])
+                          if raw and not _iso_if_valid(raw)) for row in groups}
+    exceptions = {row: fields for row, fields in missing.items() if fields}
+    envelope = (counts["pages"], counts["physical_rows"], counts["candidate_data_shaped_rows"],
+                len(groups), len(exceptions))
+    if envelope != expected or counts["unclassified_rows"]:
+        return {"finding": "listed_date_envelope_unreconciled", "treatment_ready_for_review": False}
+    prior_groups = sum(all((row[0], role, raw) in baseline for role, raw in fields)
+                       for row, fields in exceptions.items())
+    counts_by_role = Counter(role for fields in exceptions.values() for role, _raw in fields)
+    # Comparison supports preserving the same unresolved field, never identity,
+    # date correction, or approval of a candidate/older edition by inheritance.
+    return {
+        "finding": "retain_invalid_date_fields_unset",
+        "treatment_ready_for_review": True,
+        "groups_matching_prior_documented_null_date_literals": prior_groups,
+        "groups_requiring_new_editorial_review": len(exceptions) - prior_groups,
+        "listing_fields_to_keep_unset": counts_by_role["listing"],
+        "expiry_fields_to_keep_unset": counts_by_role["expiry"],
+        "groups_with_already_empty_date_field": sum(not row[4] or not row[5] for row in groups),
+        "repaired_dates": 0,
+    }
 
 
 def labelled_marker_clue(text, marker):
@@ -64,7 +93,7 @@ def labelled_marker_clue(text, marker):
     return bool(re.search(label + re.escape(marker) + r"(?!\d)", text, re.I))
 
 
-def profile_pages(pages, population, *, marker=MARKER):
+def profile_pages(pages, population, *, marker=MARKER, date_gate=None):
     """Census every physical row; report only bounded, aggregate review clues."""
     if population not in {"listed", "applicant"}:
         raise ValueError("Unknown population")
@@ -191,7 +220,7 @@ def profile_pages(pages, population, *, marker=MARKER):
             group_review["groups_with_repeated_same_section"] += any(n > 1 for n in group_sections[key].values())
         if len(group_statuses) != len(grouped) or sum(sum(v.values()) for v in group_sections.values()) != counts["candidate_data_shaped_rows"]:
             raise ValueError("Unreconciled exact tuple groups")
-    return {
+    result = {
         "counts": {k: counts[k] for k in (
             "pages", "filename_date_marker_pages", "tables", "pages_not_one_table",
             "pages_with_bounded_header_geometry", "labelled_edition_marker_clue_pages",
@@ -211,13 +240,18 @@ def profile_pages(pages, population, *, marker=MARKER):
         "privacy_approved": False,
         "logical_record_census_approved": False,
     }
+    if population == "listed" and date_gate is not None:
+        result["listed_invalid_date_treatment"] = _date_treatment(
+            grouped, counts, expected=date_gate, baseline=_PRIOR_DATE_LITERALS,
+        )
+    return result
 
 
-def profile_pdf(raw, population, *, marker=MARKER):
+def profile_pdf(raw, population, *, marker=MARKER, date_gate=None):
     if not isinstance(raw, bytes) or not 0 < len(raw) <= MAX_BYTES or not raw.startswith(b"%PDF-"):
         raise ValueError("Invalid bounded PDF")
     with pdfplumber.open(BytesIO(raw)) as pdf:
-        return profile_pages(pdf.pages, population, marker=marker)
+        return profile_pages(pdf.pages, population, marker=marker, date_gate=date_gate)
 
 
 def audit_pair(store, *, pins=PINS, scanner=None, marker=MARKER,
@@ -285,9 +319,15 @@ def _nov25_landing_evidence(store, paired_receipt):
                     for x in labels.values()))}
 
 
-def audit_edition(store, edition, *, scanner=None):
+def audit_edition(store, edition, *, scanner=None, date_treatment=False):
     # Closed profile lookup: no unreviewed digest/date overrides from CLI.
     pins, revision, marker, scope = EDITION_PROFILES[edition]
+    if date_treatment:
+        if edition != "2026-11-25" or scanner is not None:
+            raise ValueError("Date treatment is restricted to the pinned 25 November edition")
+        scanner = lambda raw, population: profile_pdf(
+            raw, population, marker=marker, date_gate=NOV25_DATE_GATE,
+        )
     result = audit_pair(store, pins=pins, scanner=scanner, marker=marker,
                         scope=scope, robot_revision=revision)
     if edition == "2026-11-25":
@@ -298,11 +338,15 @@ def audit_edition(store, edition, *, scanner=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--edition", choices=tuple(EDITION_PROFILES), default="2026-11-19")
-    edition = parser.parse_args(argv).edition
+    parser.add_argument("--date-treatment", action="store_true")
+    args = parser.parse_args(argv)
+    edition = args.edition
+    if args.date_treatment and edition != "2026-11-25":
+        parser.error("--date-treatment requires the exact 2026-11-25 edition")
     _, revision, _, scope = EDITION_PROFILES[edition]
     try:
         cfg = StoreConfig.from_env()
-        report = audit_edition(EvidenceStore(client_for(cfg), cfg), edition)
+        report = audit_edition(EvidenceStore(client_for(cfg), cfg), edition, date_treatment=args.date_treatment)
     except Exception:
         report = {"scope": scope, "robot_revision": revision,
                   "review_code": "protected_source_read_unavailable",
