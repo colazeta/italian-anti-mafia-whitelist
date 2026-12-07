@@ -99,7 +99,7 @@ def _calendar(raw):
         return ""
 
 
-def family_census(pages, authority, population, headers, original_sha):
+def family_census(pages, authority, population, headers, original_sha, *, include_projection_review=True):
     """Provisional reconstruction with disjoint physical roles and no silent drops."""
     if authority not in PRIOR_PINS or population not in {"listed", "applicant"} or not headers:
         raise ValueError("Unsupported family boundary")
@@ -218,7 +218,8 @@ def family_census(pages, authority, population, headers, original_sha):
         "logical_record_census_approved": False, "official_edition_date_approved": False,
         "privacy_approved": False, "public_release_eligible": False,
     }
-    if structural_complete and (counts["pages"], counts["physical_rows"]) == CURRENT_PHYSICAL_COUNTS.get((authority, population)):
+    if (include_projection_review and structural_complete
+            and (counts["pages"], counts["physical_rows"]) == CURRENT_PHYSICAL_COUNTS.get((authority, population))):
         from white_list_archive.acquisition.dec03_projection_review import review_projection
         try:
             projection = review_projection(authority, population, original_sha,
