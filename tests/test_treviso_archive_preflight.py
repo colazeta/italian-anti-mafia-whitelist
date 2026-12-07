@@ -135,3 +135,14 @@ def test_conflicting_title_role_vetoes_attested_anchor_date():
     assert out["results"][0]["matching_explicit_anchor_date_count"] == 1
     assert out["results"][0]["header_check"] == "header_role_conflicts"
     assert out["results"][0]["official_edition_date_evidence"] is None
+
+
+def test_date_conflict_on_unclassified_anchor_is_not_ignored():
+    source, landing, pins = fixture(
+        '<a href="/listed.pdf">Elenco aggiornato al 26 dicembre 2026</a>'
+    )
+    out = audit(source, landing=landing, pins=pins,
+                scan=lambda *_: ("bounded_header_checked", True, True))
+    assert out["results"][0]["correct_role_label_count"] == 0
+    assert out["results"][0]["anchor_date_not_reconciled"] is True
+    assert out["results"][0]["official_edition_date_evidence"] is None

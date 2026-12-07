@@ -77,8 +77,8 @@ def first_header(raw, population, expected):
         return "header_role_conflicts", False, False
     role_ok = declared_role == population
     edition_seen = role_ok and labelled_date(text, expected)
-    if role_ok and _FULL_DATE.search(text) and not edition_seen:
-        return "header_date_not_reconciled", True, False
+    if has_prefecture_heading and _FULL_DATE.search(text) and not labelled_date(text, expected):
+        return "header_date_not_reconciled", role_ok, False
     return "bounded_header_checked", role_ok, edition_seen
 
 
@@ -112,7 +112,7 @@ def audit(store, *, landing=LANDING, pins=PINS, scan=first_header):
         except Exception:
             finding, title_role, title_date = "bounded_source_check_failed", False, False
         item["anchor_date_not_reconciled"] = any(
-            _FULL_DATE.search(label) and not labelled_date(label, expected) for label in matching
+            _FULL_DATE.search(label) and not labelled_date(label, expected) for label in labels
         )
         item["header_check"] = finding
         item["header_authority_and_role_attested"] = title_role
