@@ -39,7 +39,7 @@ def test_exact_candidate_still_requalifies_old_original(monkeypatch, role, sha, 
     )
     expected = {"status": "documentary_comparison_ready", "old_observations": 0, "new_observations": 0}
     if sha == DECEMBER:
-        expected.update(dict.fromkeys(rr._BIELLA_DISPOSITION_COUNTERS, 0))
+        expected.update(dict.fromkeys(rr._BIELLA_DISPOSITION_COUNTERS | rr._BIELLA_EDITORIAL_COUNTERS, 0))
     assert result == expected
     assert original_reads == [biella_review.SOURCE_SHA256]
 
@@ -89,3 +89,36 @@ def test_disposition_distinguishes_multiplicity_from_actual_values_and_clashes()
         "december_singleton_listing_expiry_order_new_conflicts": 1,
         "december_singleton_listing_expiry_order_unresolved_missing_date": 1,
     }
+
+def test_editorial_prescreen_checks_new_variants_without_exporting_text():
+    def row(name, **changes):
+        return {
+            "name": name, "identifier_field_raw": "fixture",
+            "source_status": "pending", "population_scope": "applicant",
+            "outcome_raw": "in lavorazione", "requested_activities": ["Attività A"],
+            "requested_activities_raw": "Attività A", **changes,
+        }
+
+    duplicate = row("copies")
+    recognised = row("typography", outcome_raw=" IN   AGGIORN.TO ",
+                     source_status="renewal_update_in_progress")
+    ambiguous = row("uncertain", outcome_raw="annotazione di aggiornamento da verificare",
+                    source_status="renewal_update_in_progress")
+    disagreement = row("different", outcome_raw="ISCRITTA")
+    conflict = row("projection", requested_activities_raw="redacted@example.invalid")
+    unchanged_clue = row("old", requested_activities=["old@example.invalid"],
+                         requested_activities_raw="old@example.invalid")
+    result = rr._biella_december_editorial_counts(
+        [duplicate, row("typography"), row("uncertain"), row("different"),
+         row("projection"), unchanged_clue],
+        [duplicate, duplicate, recognised, ambiguous, disagreement, conflict,
+         {**unchanged_clue, "application_date": "2026-12-01"}],
+    )
+    assert result == {
+        "december_editorial_changed_groups": 5,
+        "december_editorial_unrecognised_marker_groups": 1,
+        "december_editorial_mapping_disagreement_groups": 1,
+        "december_editorial_activity_projection_disagreement_groups": 1,
+        "december_editorial_new_identifier_or_contact_clue_groups": 1,
+    }
+    assert ".invalid" not in repr(result)
