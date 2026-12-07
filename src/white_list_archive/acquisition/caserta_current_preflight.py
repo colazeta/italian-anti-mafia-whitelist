@@ -6,7 +6,7 @@ import re
 
 import pdfplumber
 
-from .dec03_landing_review import MAX_ATTACHMENT, MAX_HTML, _date_label, _read, review_html
+from .dec03_landing_review import MAX_HTML, _date_label, _read, review_html
 
 REVISION = "b78d66562504a2907a221a39eaf475c12e708799"
 HOST = "https://prefettura.interno.gov.it"
@@ -19,6 +19,7 @@ PINS = (
     ("applicant", ROOT + "elenco_imprese_richiedenti_iscrizione_white_list-al-07.12.2026.pdf",
      "e8357d86c91c57ad392d9dfaac51807b9894e3dec9118a3e4283df8f7dcd233b", 2575562, "2026-12-07"),
 )
+MAX_CASERTA_PDF = 2_600_000
 _WIDTH = {"listed": 9, "applicant": 8}
 _DATE_SHAPE = re.compile(r"(?<!\d)\d{1,2}(?:[./-]\d{1,2}[./-]|\s+[a-zà]+\s+)\d{4}(?!\d)")
 
@@ -124,7 +125,7 @@ def audit(store, *, landing=LANDING, pins=PINS, scan=_scan):
         if links is not None:
             item.update(links[i])
         try:
-            raw = _read(store, digest, size, MAX_ATTACHMENT)
+            raw = _read(store, digest, size, MAX_CASERTA_PDF)
             item["attachment_readback_verified"] = True
             profile = scan(raw, population, target)
             item["physical_profile"] = profile

@@ -1,7 +1,9 @@
 from hashlib import sha256
 from types import SimpleNamespace
 
-from white_list_archive.acquisition.caserta_current_preflight import audit, header_evidence, table_profile
+from white_list_archive.acquisition.caserta_current_preflight import (
+    LANDING, MAX_CASERTA_PDF, PINS, audit, header_evidence, table_profile,
+)
 
 DAY = "2026-12-07"
 
@@ -43,3 +45,16 @@ def test_exact_link_mandatory_even_with_pdf_header_and_no_row_text_output():
     assert results["results"][0]["candidate_edition_source_evidence"] == DAY
     assert "candidate_edition_source_evidence" not in results["results"][1]
     assert not results["public_release_eligible"] and results["postgresql_writes"] == 0
+
+
+def test_exact_production_pins_reach_the_archive_reader():
+    calls = []
+
+    def spy(digest):
+        calls.append(digest)
+        return b"not the pinned file"
+
+    r = audit(SimpleNamespace(read_digest_verified=spy))
+    assert calls == [LANDING[1], *(p[2] for p in PINS)]
+    assert MAX_CASERTA_PDF == 2_600_000
+    assert not any(x["attachment_readback_verified"] for x in r["results"])
