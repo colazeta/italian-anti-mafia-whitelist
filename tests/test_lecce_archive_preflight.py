@@ -107,7 +107,7 @@ def test_exact_tuple_review_counts_groups_not_sector_rows():
 
 def test_newer_edition_pins_do_not_reuse_old_date_marker_or_originals():
     from white_list_archive.acquisition.lecce_archive_preflight import (
-        EDITION_PROFILES, audit_edition,
+        EDITION_PROFILES, NOV25_LANDING, audit_edition,
     )
     old_pins, _, _, old_scope = EDITION_PROFILES['2026-11-19']
     new_pins, revision, marker, new_scope = EDITION_PROFILES['2026-11-25']
@@ -125,7 +125,8 @@ def test_newer_edition_pins_do_not_reuse_old_date_marker_or_originals():
             return b'PRIVATE-WRONG-BYTES'
     store = Store()
     result = audit_edition(store, '2026-11-25')
-    assert store.requested == [p[1] for p in new_pins]
+    assert store.requested == [p[1] for p in new_pins] + [NOV25_LANDING[1]]
+    assert result["dated_landing_evidence"]["both_exact_dated_anchors_verified"] is False
     assert result['scope'] == new_scope and result['robot_revision'] == revision
     assert result['originals_sha_verified'] == 0
     assert result['physical_profiles_completed'] == 0
@@ -169,3 +170,25 @@ def test_edition_marker_requires_label_in_bounded_or_administrative_header():
     assert not report["source_edition_approved"]
     assert "PRIVATE" not in json.dumps(report)
     assert "11111111111" not in json.dumps(report)
+
+
+def test_nov25_date_must_be_visible_in_exact_role_specific_link():
+    from white_list_archive.acquisition.lecce_archive_preflight import (
+        NOV25_ANCHORS, review_nov25_landing,
+    )
+    listed, applicant = NOV25_ANCHORS
+    def a(url, label):
+        return f'<a href="{url}">{label}</a>'
+    good = review_nov25_landing(
+        (a(listed[1], listed[2].upper()) + a(applicant[1], applicant[2].upper())).encode()
+    )
+    assert all(v == {"exact_anchors": 1, "explicit_role_and_update_labels": 1}
+               for v in good.values())
+    wrong = review_nov25_landing(
+        (a(listed[1], listed[1].split("/")[-1]) + a(applicant[1] + "?new", applicant[2])
+         + a(applicant[1], listed[2])).encode()
+    )
+    assert wrong == {
+        "listed": {"exact_anchors": 1, "explicit_role_and_update_labels": 0},
+        "applicant": {"exact_anchors": 1, "explicit_role_and_update_labels": 0},
+    }
