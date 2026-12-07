@@ -136,7 +136,11 @@ def audit(store, landings=LANDINGS, pins=PINS):
             pdf = raw.startswith(b"%PDF-")
         except Exception:
             pdf = False
-        linked = bool(landing_status[expected]["role_heading_verified"] and pdf and role_label and not other_count)
+        linked = bool(
+            landing_status[expected]["role_heading_verified"]
+            and landing_status[other]["readback_verified"]
+            and pdf and role_label and not other_count
+        )
         findings.append({
             "section": section, "expected_population": expected, "attachment_sha256": digest,
             "original_pdf_verified": pdf, "exact_anchor_count": len(labels),

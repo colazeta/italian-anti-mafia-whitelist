@@ -55,3 +55,22 @@ def test_exact_attachments_headings_and_no_cross_population(opposite, wrong_titl
 ])
 def test_never_reads_bare_dates_filenames_or_invalid_dates(label):
     assert not rg._explicit_dates(label)
+
+
+def test_missing_opposite_page_cannot_certify_an_otherwise_exact_partition():
+    pdf = b"%PDF-1.2\nfixture"
+    path = "2026-12/one.pdf"
+    html = (
+        "<h1>White List - Elenco imprese iscritte</h1>"
+        f"<a href='{rg._FILES + path}'>Sezione I aggiornata al 4 dicembre 2026</a>"
+    ).encode()
+    hd, pd = sha256(html).hexdigest(), sha256(pdf).hexdigest()
+    originals = {hd: html, pd: pdf}
+    out = rg.audit(SimpleNamespace(read_digest_verified=originals.__getitem__), {
+        "listed": ("https://example.invalid/listed", hd, len(html)),
+        "applicant": ("https://example.invalid/applicant", "absent", 1),
+    }, (("i", path, pd, len(pdf)),))
+    evidence = out["results"][0]
+    assert evidence["original_pdf_verified"] and evidence["exact_anchor_count"] == 1
+    assert not evidence["exact_role_and_section_verified"]
+    assert evidence["unambiguous_explicit_anchor_edition_date"] is None
