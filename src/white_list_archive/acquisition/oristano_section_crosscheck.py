@@ -21,17 +21,17 @@ SLOT_TREATMENT = "no_identifier_projection_pending_source_review"
 _SECTION_CODE = re.compile(r"(?:SEZIONE|SEZ\.|CATEGORIA)\s+(?:I|II|III|IV|V|VI|VII|VIII|IX|X|10|[1-9])", re.I)
 
 
-def _merged_section_span(occupied, covered):
+def _merged_heading(occupied, covered):
     if len(occupied) != 1:
         return None
     col, end, rows, plain, label = occupied[0]
     if (plain and rows == 1 and col < end <= REFERENCE_COLUMN_LIMIT
-            and all(i in covered for i in range(col + 1, end + 1)) and _SECTION_CODE.fullmatch(label)):
-        return (col, end)
+            and all(i in covered for i in range(col + 1, end + 1)) and 0 < len(label) <= 180):
+        return (col, end, label)
     return None
 
 
-def _literal_rows(sheet, *, section_spans=None):
+def _literal_rows(sheet, *, section_spans=None, heading_slots=None):
     """Sparse fixed layout; never promote covered, merged, formula or typed-only cells."""
     result = []
     for row in _rows(sheet):
@@ -47,7 +47,7 @@ def _literal_rows(sheet, *, section_spans=None):
             formula = TABLE + "formula" in cell.attrib
             typed = any(cell.get(key, "").strip() for key in VALUE_ATTRS)
             if not (any(paragraphs) or formula or typed):
-                if section_spans is not None and cell.tag == TABLE + "covered-table-cell":
+                if (section_spans is not None or heading_slots is not None) and cell.tag == TABLE + "covered-table-cell":
                     covered.update(range(col - repeat + 1, min(col, REFERENCE_COLUMN_LIMIT) + 1))
                 continue
             plain = repeat == 1 and cell.tag == TABLE + "table-cell" and not formula
@@ -61,14 +61,42 @@ def _literal_rows(sheet, *, section_spans=None):
             if _repeat(row, "number-rows-repeated", 1048576) != 1 or len(result) >= LIMIT_ROWS:
                 raise ValueError("Repeated or excessive literal source rows")
             result.append(items)
-            if section_spans is not None:
-                section_spans.append(_merged_section_span(occupied, covered))
+            if section_spans is not None or heading_slots is not None:
+                heading = _merged_heading(occupied, covered)
+                if section_spans is not None:
+                    section_spans.append(heading[:2] if heading and _SECTION_CODE.fullmatch(heading[2]) else None)
+                if heading_slots is not None:
+                    heading_slots.append(heading)
     return result
 
 
-def compare_sheets(sheets, *, expected_layout=None, section_spans=None):
+_LISTED_TITLE = re.compile(
+    r"^(?:elenco|lista)\s+(?:(?:delle|degli)\s+)?(?:(?:imprese|ditte|operatori)\s+)?iscritt[ei]\b",
+    re.I,
+)
+
+
+def _peer_title_votes(heading_slots, peer_headers, name, ident):
+    # At most one vote per labelled sheet. Only identical text, span, and
+    # position before a verified peer header can establish document metadata.
+    votes = Counter()
+    for i, pos in peer_headers:
+        votes.update({
+            heading for heading in heading_slots[i][:pos]
+            if heading and heading[0] <= min(name, ident) <= max(name, ident) <= heading[1]
+            and _LISTED_TITLE.match(heading[2]) and not IDENTIFIER_TOKEN.search(heading[2].upper())
+        })
+    return votes
+
+
+def compare_sheets(sheets, *, expected_layout=None, section_spans=None, heading_slots=None):
     layouts = Counter()
     peers = []
+    peer_headers = []
+    if heading_slots is not None and (
+        len(heading_slots) != len(sheets) or any(len(a) != len(b) for a, b in zip(heading_slots, sheets, strict=True))
+    ):
+        raise ValueError("Merged heading rows are not aligned")
     for i, rows in enumerate(sheets):
         if i == EXCEPTION_SHEET_INDEX:
             continue
@@ -82,6 +110,7 @@ def compare_sheets(sheets, *, expected_layout=None, section_spans=None):
             pos, name, ident = headers[0]
             layouts[(name, ident)] += 1
             peers.append(rows[pos+1:])
+            peer_headers.append((i, pos))
     counts = dict.fromkeys((
         "consenting_peer_sheet_count", "peer_layout_variants", "exception_literal_rows",
         "exception_rows_without_plain_name", "exception_rows_with_plain_name_and_id_shape",
@@ -118,13 +147,19 @@ def compare_sheets(sheets, *, expected_layout=None, section_spans=None):
         if len(section_spans) != len(exception):
             raise ValueError("Physical section slots are not aligned")
         dispositions = Counter()
-        for cells, span in zip(exception, section_spans, strict=True):
+        peer_titles = _peer_title_votes(heading_slots, peer_headers, name, ident) if heading_slots is not None else Counter()
+        seen_named_row = False
+        for i, (cells, span) in enumerate(zip(exception, section_spans, strict=True)):
             if cells.get(name):
+                seen_named_row = True
                 dispositions["ordinary_identity_shape_unreviewed" if
                              LITERAL_ID_SHAPE.fullmatch(cells.get(ident, "").upper()) else
                              "retain_as_identifier_unresolved"] += 1
             elif span and not cells and span[0] <= min(name, ident) <= max(name, ident) <= span[1]:
                 dispositions["explicit_merged_section_non_record"] += 1
+            elif (heading_slots is not None and not seen_named_row and not cells
+                  and peer_titles[heading_slots[EXCEPTION_SHEET_INDEX][i]] >= 2):
+                dispositions["peer_confirmed_list_title_non_record"] += 1
             else:
                 dispositions["retain_as_unclassified_slot"] += 1
         counts["slot_treatment"] = {
@@ -134,6 +169,8 @@ def compare_sheets(sheets, *, expected_layout=None, section_spans=None):
             "explicit_merged_section_non_record": dispositions["explicit_merged_section_non_record"],
             "retain_as_unclassified_slot": dispositions["retain_as_unclassified_slot"],
         }
+        if heading_slots is not None:
+            counts["slot_treatment"]["peer_confirmed_list_title_non_record"] = dispositions["peer_confirmed_list_title_non_record"]
     for cells in exception:
         key = cells.get(name)
         raw = cells.get(ident, "")
@@ -168,13 +205,14 @@ def inspect(raw):
     sheets = doc.findall(f"./{OFFICE}body/{OFFICE}spreadsheet/{TABLE}table")
     if doc.tag != OFFICE + "document-content" or not 3 <= len(sheets) <= 16:
         raise ValueError("Invalid ODS sheet structure")
-    spans = []
+    spans, headings = [], [[] for _ in sheets]
     literal_sheets = [
-        _literal_rows(sheet, section_spans=spans if index == EXCEPTION_SHEET_INDEX else None)
+        _literal_rows(sheet, section_spans=spans if index == EXCEPTION_SHEET_INDEX else None,
+                      heading_slots=headings[index])
         for index, sheet in enumerate(sheets)
     ]
     return compare_sheets(literal_sheets, expected_layout=EXPECTED_EXCEPTION_LAYOUT,
-                          section_spans=spans)
+                          section_spans=spans, heading_slots=headings)
 
 
 def audit(store):

@@ -251,7 +251,7 @@ jobs:
         continue-on-error: true
         run: python -m white_list_archive.acquisition.oristano_ods_preflight
       - name: Reconcile Oristano headerless slots without emitting identifiers
-        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Reconcile Oristano headerless slots before candidate review') }}
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify Oristano list titles against headed peer sheets') }}
         continue-on-error: true
         timeout-minutes: 2
         run: python -m white_list_archive.acquisition.oristano_section_crosscheck
