@@ -40,6 +40,7 @@ on:
       - 'src/white_list_archive/acquisition/chieti_archive_preflight.py'
       - 'src/white_list_archive/acquisition/dec04_chieti_oristano_review.py'
       - 'src/white_list_archive/acquisition/oristano_ods_preflight.py'
+      - 'src/white_list_archive/acquisition/oristano_section_crosscheck.py'
       - 'src/white_list_archive/acquisition/belluno_archive_preflight.py'
       - 'src/white_list_archive/acquisition/messina_archive_preflight.py'
       - 'src/white_list_archive/acquisition/catania_tail_private_review.py'
@@ -202,6 +203,11 @@ jobs:
         if: ${{ matrix.shard == 2 && !cancelled() }}
         continue-on-error: true
         run: python -m white_list_archive.acquisition.oristano_ods_preflight
+      - name: Cross-check Oristano rows against explicitly headed sections
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Cross-check Oristano identifier exceptions') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.oristano_section_crosscheck
       # Read one exact archived combined PDF and its two frozen official landings.
       - name: Audit the pinned Belluno combined PDF and landings (source only)
         if: ${{ matrix.shard == 0 && !cancelled() }}
