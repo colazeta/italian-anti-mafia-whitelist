@@ -14,6 +14,7 @@ import re
 
 import pdfplumber
 
+from white_list_archive.acquisition.dec03_landing_review import MAX_HTML, _Anchors, _read
 from white_list_archive.parsers.lecce_tables import (
     _ADMIN_PREFIXES, _iso_if_valid, _status, _strict_identifiers,
 )
@@ -39,6 +40,15 @@ EDITION_PROFILES = {
     "2026-11-25": (NEWER_PINS, "f0bfd25aaa98e8aba43e1a452601cb33942149db", "25/11/2026",
                    "lecce_2026_11_25_archived_pair_source_only"),
 }
+NOV25_LANDING = ("https://prefettura.interno.gov.it/it/prefetture/lecce/evidenza/white-list",
+                 "85270a05ae4fc3de1bbcada483f53caf7ad61a53614e333f2a2726fdec3cc3bc", 136542)
+_NOV25_ROOT = "https://prefettura.interno.gov.it/sites/default/files/49/2026-11/"
+NOV25_ANCHORS = (
+    ("listed", _NOV25_ROOT + "elenco-white-list-per-categoria-aggiornato-25-novembre-2026_0.pdf",
+     "elenco white list per categoria aggiornato 25 novembre 2026"),
+    ("applicant", _NOV25_ROOT + "elenco-richiedenti-iscrizione-aggiornato-25-novembre-2026_1.pdf",
+     "elenco richiedenti iscrizione aggiornato 25 novembre 2026"),
+)
 APPLICANT_HEADER = [
     "RAGIONE SOCIALE", "SEDE LEGALE", "CODICE FISCALE",
     "DATA DI PRESENTAZIONE DELL'ISTANZA",
@@ -244,11 +254,45 @@ def audit_pair(store, *, pins=PINS, scanner=None, marker=MARKER,
     }
 
 
+def review_nov25_landing(raw):
+    """Exact link and visible label must agree; don't treat URL names as evidence."""
+    if len(raw) > MAX_HTML:
+        raise ValueError("HTML size bound")
+    p = _Anchors(NOV25_LANDING[0], [url for _, url, _ in NOV25_ANCHORS])
+    p.feed(raw.decode("utf-8", errors="strict"))
+    p.close()
+    if p.current is not None:
+        raise ValueError("Unclosed target anchor")
+    return {
+        pop: {"exact_anchors": len(p.labels[url]),
+              "explicit_role_and_update_labels": p.labels[url].count(label)}
+        for pop, url, label in NOV25_ANCHORS
+    }
+
+
+def _nov25_landing_evidence(store, paired_receipt):
+    _, digest, size = NOV25_LANDING
+    result = {"landing_sha256": digest, "landing_bytes": size,
+              "landing_readback_verified": False, "both_exact_dated_anchors_verified": False}
+    try:
+        labels = review_nov25_landing(_read(store, digest, size, MAX_HTML))
+    except Exception as exc:
+        return {**result, "landing_error_type": type(exc).__name__}
+    return {**result, "landing_readback_verified": True, "roles": labels,
+            "both_exact_dated_anchors_verified": (
+                paired_receipt["originals_sha_verified"] == 2 and
+                all(x == {"exact_anchors": 1, "explicit_role_and_update_labels": 1}
+                    for x in labels.values()))}
+
+
 def audit_edition(store, edition, *, scanner=None):
     # Closed profile lookup: no unreviewed digest/date overrides from CLI.
     pins, revision, marker, scope = EDITION_PROFILES[edition]
-    return audit_pair(store, pins=pins, scanner=scanner, marker=marker,
-                      scope=scope, robot_revision=revision)
+    result = audit_pair(store, pins=pins, scanner=scanner, marker=marker,
+                        scope=scope, robot_revision=revision)
+    if edition == "2026-11-25":
+        result["dated_landing_evidence"] = _nov25_landing_evidence(store, result)
+    return result
 
 
 def main(argv=None):
