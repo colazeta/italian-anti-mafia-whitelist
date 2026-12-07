@@ -6,13 +6,14 @@ from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
 from white_list_archive.acquisition.oristano_ods_preflight import (
-    ASCII_ORDINAL, EXCEPTION_SHEET_INDEX, ID_HEADERS, IDENTIFIER_TOKEN, LEADING_NONEMPTY_ROWS,
+    EXCEPTION_SHEET_INDEX, ID_HEADERS, IDENTIFIER_TOKEN, LEADING_NONEMPTY_ROWS,
     LITERAL_ID_SHAPE, MAX_COLS, MAX_CONTENT, MAX_PACKAGE, MIME, NAME_HEADERS, OFFICE, PINS,
     REFERENCE_COLUMN_LIMIT, ROBOT_REVISION, TABLE, TEXT, _entry, _header_key, _repeat, _rows,
 )
 from white_list_archive.acquisition.dec03_landing_review import _read
 
-SCOPE = "oristano_listed_headerless_identifier_corroboration_source_only"
+SCOPE = "oristano_listed_headerless_complete_slot_corroboration_source_only"
+EXPECTED_EXCEPTION_LAYOUT = (74, 48, 26)
 LIMIT_ROWS = 1500
 
 
@@ -43,7 +44,7 @@ def _literal_rows(sheet):
     return result
 
 
-def compare_sheets(sheets):
+def compare_sheets(sheets, *, expected_layout=None):
     layouts = Counter()
     peers = []
     for i, rows in enumerate(sheets):
@@ -60,8 +61,9 @@ def compare_sheets(sheets):
             layouts[(name, ident)] += 1
             peers.append(rows[pos+1:])
     counts = dict.fromkeys((
-        "consenting_peer_sheet_count", "peer_layout_variants", "exception_ordinal_rows",
-        "exception_ordinal_rows_without_literal_name", "residual_ordinal_rows",
+        "consenting_peer_sheet_count", "peer_layout_variants", "exception_literal_rows",
+        "exception_rows_without_plain_name", "exception_rows_with_plain_name_and_id_shape",
+        "residual_rows", "residual_rows_eligible_for_literal_comparison",
         "residual_exact_labelled_peer_cell_rows", "residual_name_only_labelled_peer_rows",
         "residual_token_matches_labelled_peer_identifier_rows",
         "residual_single_peer_literal_and_token_rows", "residual_conflicting_peer_token_rows",
@@ -76,18 +78,26 @@ def compare_sheets(sheets):
         for cells in rows:
             if cells.get(name) and cells.get(ident):
                 documents[cells[name]].add(cells[ident])
-    for cells in sheets[EXCEPTION_SHEET_INDEX]:
-        if not ASCII_ORDINAL.fullmatch(cells.get(1, "")):
-            continue
-        counts["exception_ordinal_rows"] += 1
+    # The pinned sheet has no ordinal column. Reconcile all literal row
+    # slots to the separate shape census before interpreting any comparisons.
+    exception = sheets[EXCEPTION_SHEET_INDEX]
+    counts["exception_literal_rows"] = len(exception)
+    counts["exception_rows_without_plain_name"] = sum(not row.get(name) for row in exception)
+    counts["exception_rows_with_plain_name_and_id_shape"] = sum(
+        bool(row.get(name)) and bool(LITERAL_ID_SHAPE.fullmatch(row.get(ident, "").upper()))
+        for row in exception
+    )
+    counts["residual_rows"] = len(exception) - counts["exception_rows_with_plain_name_and_id_shape"]
+    if expected_layout is not None and tuple(counts[k] for k in (
+            "exception_literal_rows", "exception_rows_with_plain_name_and_id_shape", "residual_rows"
+    )) != expected_layout:
+        return "exception_population_unreconciled", counts
+    for cells in exception:
         key = cells.get(name)
-        if not key:
-            counts["exception_ordinal_rows_without_literal_name"] += 1
-            continue
         raw = cells.get(ident, "")
-        if LITERAL_ID_SHAPE.fullmatch(raw.upper()):
+        if not key or LITERAL_ID_SHAPE.fullmatch(raw.upper()):
             continue
-        counts["residual_ordinal_rows"] += 1
+        counts["residual_rows_eligible_for_literal_comparison"] += 1
         candidates = documents.get(key, set())
         if not candidates:
             continue
@@ -116,7 +126,8 @@ def inspect(raw):
     sheets = doc.findall(f"./{OFFICE}body/{OFFICE}spreadsheet/{TABLE}table")
     if doc.tag != OFFICE + "document-content" or not 3 <= len(sheets) <= 16:
         raise ValueError("Invalid ODS sheet structure")
-    return compare_sheets([_literal_rows(sheet) for sheet in sheets])
+    return compare_sheets([_literal_rows(sheet) for sheet in sheets],
+                          expected_layout=EXPECTED_EXCEPTION_LAYOUT)
 
 
 def audit(store):
