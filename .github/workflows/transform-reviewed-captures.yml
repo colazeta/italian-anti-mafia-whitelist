@@ -27,6 +27,7 @@ on:
       - 'src/white_list_archive/acquisition/new_authority_archive_probe.py'
       - 'src/white_list_archive/acquisition/dec03_family_census.py'
       - 'src/white_list_archive/acquisition/dec03_landing_review.py'
+      - 'src/white_list_archive/acquisition/catanzaro_dec07_source.py'
       - 'src/white_list_archive/acquisition/ragusa_archive_preflight.py'
       - 'src/white_list_archive/acquisition/ragusa_header_review.py'
       - 'src/white_list_archive/acquisition/treviso_archive_preflight.py'
@@ -221,6 +222,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 3
         run: python -m white_list_archive.acquisition.caserta_heading_context
+      - name: Review the exact December Catanzaro edition evidence (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Catanzaro December edition evidence') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.catanzaro_dec07_source
       # Exact Roma December fingerprints; narrow exception evidence only, no database.
       - name: Check archived Roma December field gates (source only)
         if: ${{ matrix.shard == 2 && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
