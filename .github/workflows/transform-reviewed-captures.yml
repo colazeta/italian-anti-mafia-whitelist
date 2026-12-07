@@ -29,6 +29,7 @@ on:
       - 'src/white_list_archive/acquisition/dec03_landing_review.py'
       - 'src/white_list_archive/acquisition/catanzaro_dec07_source.py'
       - 'src/white_list_archive/acquisition/catanzaro_dec07_layout.py'
+      - 'src/white_list_archive/acquisition/catanzaro_dec07_residuals.py'
       - 'src/white_list_archive/acquisition/ragusa_archive_preflight.py'
       - 'src/white_list_archive/acquisition/ragusa_header_review.py'
       - 'src/white_list_archive/acquisition/treviso_archive_preflight.py'
@@ -233,6 +234,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: python -m white_list_archive.acquisition.catanzaro_dec07_layout
+      - name: Classify the exact Catanzaro December residual shapes (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Classify the exact Catanzaro December residual shapes') }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python -m white_list_archive.acquisition.catanzaro_dec07_residuals
       # Exact Roma December fingerprints; narrow exception evidence only, no database.
       - name: Check archived Roma December field gates (source only)
         if: ${{ matrix.shard == 2 && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
