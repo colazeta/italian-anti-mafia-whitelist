@@ -114,3 +114,33 @@ def test_slot_treatment_does_not_run_on_unreconciled_population():
                                     section_spans=[(2, 4)])
     assert finding == "exception_population_unreconciled"
     assert "slot_treatment" not in info
+
+
+def test_only_independent_peer_titles_before_real_headers_can_exclude_a_slot():
+    t = (1, 5, "Elenco delle imprese iscritte – WHITE LIST")
+    arbitrary = (1, 5, "MYSTERY-LABEL")
+    other_span = (1, 6, t[2])
+    peer = [{}, {}, _HEADER, {2: "Private record", 4: "00001234567"}]
+    exception = [{}, {}, {}, {2: "Private record", 4: "00001234567"}, {}]
+    headings = [[t, arbitrary, None, None], [t, other_span, arbitrary, None, t],
+                [t, arbitrary, None, None]]
+    finding, info = o.compare_sheets(
+        [peer, exception, peer], section_spans=[None] * 5, heading_slots=headings,
+        expected_layout=(5, 1, 4),
+    )
+    assert finding == "documentary_comparison_only"
+    r = info["slot_treatment"]
+    assert r["peer_confirmed_list_title_non_record"] == 1
+    assert r["retain_as_unclassified_slot"] == 3
+    assert "WHITE LIST" not in repr(info) and "MYSTERY" not in repr(info) and "Private" not in repr(info)
+
+
+def test_one_peer_with_two_repetitions_is_not_two_independent_votes():
+    t = (1, 5, "Elenco delle imprese iscritte – WHITE LIST")
+    peer = [{}, {}, _HEADER]
+    _result, info = o.compare_sheets(
+        [peer, [{}], peer], section_spans=[None],
+        heading_slots=[[t, t, None], [t], [None, None, None]],
+    )
+    assert info["slot_treatment"]["peer_confirmed_list_title_non_record"] == 0
+    assert info["slot_treatment"]["retain_as_unclassified_slot"] == 1
