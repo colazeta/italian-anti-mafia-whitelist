@@ -210,6 +210,12 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         run: python -m white_list_archive.acquisition.rovigo_current_preflight
+      # Audit the new Caserta edition without changing the existing public parser.
+      - name: Review the exact December Caserta PDF pair (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact December Caserta PDF pair') }}
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python -m white_list_archive.acquisition.caserta_current_preflight
       # Exact Roma December fingerprints; narrow exception evidence only, no database.
       - name: Check archived Roma December field gates (source only)
         if: ${{ matrix.shard == 2 && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
