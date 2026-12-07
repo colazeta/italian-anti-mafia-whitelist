@@ -239,11 +239,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 5
         run: python -m white_list_archive.acquisition.catanzaro_dec07_residuals
-      - name: Review the exact December Napoli ordinary edition evidence (source only)
-        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Napoli December edition evidence') }}
+      - name: Read the first-page headings of the exact December Napoli originals (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Napoli December PDF headings') }}
         continue-on-error: true
         timeout-minutes: 2
-        run: python -m white_list_archive.acquisition.napoli_dec07_source
+        run: python -m white_list_archive.acquisition.napoli_dec07_heading
       # Exact Roma December fingerprints; narrow exception evidence only, no database.
       - name: Check archived Roma December field gates (source only)
         if: ${{ matrix.shard == 2 && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
