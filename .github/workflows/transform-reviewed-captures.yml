@@ -250,8 +250,8 @@ jobs:
         if: ${{ matrix.shard == 2 && !cancelled() }}
         continue-on-error: true
         run: python -m white_list_archive.acquisition.oristano_ods_preflight
-      - name: Cross-check Oristano rows against explicitly headed sections
-        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Count merged Oristano row slots without interpreting them') }}
+      - name: Reconcile Oristano headerless slots without emitting identifiers
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Reconcile Oristano headerless slots before candidate review') }}
         continue-on-error: true
         timeout-minutes: 2
         run: python -m white_list_archive.acquisition.oristano_section_crosscheck
