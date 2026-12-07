@@ -228,6 +228,12 @@ _BIELLA_DELTA_SHAS = frozenset({
 _BIELLA_REPLAY_SHA = "60fa8903200505d0621f17685fb9520ed129cdf71cdd8bb582e132743fad23ca"
 _BIELLA_DELTA_DATE = "2026-11-25"
 _BIELLA_DELTA_BYTES = 204481
+# Bind bytes and the source-stated update date as a tuple, never independently.
+# December receipt: Transform Robot Candidates 47723059973, job 146314989176.
+_BIELLA_REVIEW_PAIRS = frozenset({
+    *((sha, _BIELLA_DELTA_BYTES, _BIELLA_DELTA_DATE) for sha in _BIELLA_DELTA_SHAS),
+    ("463c4c6563753484d01ae52c304fa16338572abea52724b8e7072ac630c75af8", 204277, "2026-12-04"),
+})
 _BIELLA_DELTA_COUNTERS = frozenset({
     "old_observations", "new_observations", "old_only_text_keys", "new_only_text_keys",
     "shared_text_keys", "shared_keys_changed_multiplicity", "shared_keys_changed_status",
@@ -404,11 +410,10 @@ def _biella_pinned_delta(store, job, manifest, new_records, updated):
     from white_list_archive.publishing import biella_review
     from white_list_archive.publishing.public_contract import public_record
     cfg = job["config"]
+    identity = (manifest.get("sha256"), manifest.get("byte_size"), updated)
     if (cfg.get("sha256") != biella_review.SOURCE_SHA256
             or cfg.get("reference_date") != biella_review.REFERENCE_DATE
-            or manifest.get("sha256") not in _BIELLA_DELTA_SHAS
-            or manifest.get("byte_size") != _BIELLA_DELTA_BYTES
-            or updated != _BIELLA_DELTA_DATE):
+            or identity not in _BIELLA_REVIEW_PAIRS):
         return {"status": "outside_frozen_pair"}
     try:
         raw = store.read_digest_verified(biella_review.SOURCE_SHA256)
