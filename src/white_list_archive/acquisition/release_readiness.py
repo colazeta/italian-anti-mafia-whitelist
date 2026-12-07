@@ -463,6 +463,75 @@ def _biella_december_disposition_counts(old, new):
     return counts
 
 
+# Editorial cross-check: unlike the applicant parser, no substring is
+# sufficient to accept a renewal marker. New wording remains reviewable, not
+# rejected or automatically promoted. All output is an allowlisted aggregate.
+_BIELLA_EDITORIAL_STATUS = {
+    "listed": {"": "listed", "in aggiorn.to": "renewal_update_in_progress",
+               "aggiornamento": "renewal_update_in_progress"},
+    "applicant": {"": "pending", "in lavorazione": "pending", "iscritto": "listed",
+                  "iscritta": "listed", "in aggiorn.to": "renewal_update_in_progress",
+                  "in aggiornamento": "renewal_update_in_progress",
+                  "aggiorn.to": "renewal_update_in_progress",
+                  "aggiornamento": "renewal_update_in_progress"},
+}
+_BIELLA_EDITORIAL_COUNTERS = frozenset({
+    "december_editorial_changed_groups",
+    "december_editorial_unrecognised_marker_groups",
+    "december_editorial_mapping_disagreement_groups",
+    "december_editorial_activity_projection_disagreement_groups",
+    "december_editorial_new_identifier_or_contact_clue_groups",
+})
+_BIELLA_CONTACT_CLUE = re.compile(r"\b[^\s@]+@[^\s@]+\.[^\s@]+|(?<!\d)\d{11}(?!\d)")
+
+
+def _biella_december_editorial_counts(old, new):
+    """Review exact new status/date and activity variants, not inferred transitions."""
+    def grouped(rows):
+        out = {}
+        for row in rows:
+            key = row["population_scope"], row["name"], row["identifier_field_raw"]
+            out.setdefault(key, []).append(row)
+        return out
+
+    def variant(row):
+        return json.dumps({k: row[k] for k in (
+            _BIELLA_FIELD_FAMILIES["status_dates"] | _BIELLA_FIELD_FAMILIES["activities"]
+        ) if k in row}, sort_keys=True, ensure_ascii=False)
+
+    def clue_values(row):
+        return {row.get("outcome_raw", ""), row.get("requested_activities_raw", ""),
+                *row.get("requested_activities", [])}
+
+    previous, current = grouped(old), grouped(new)
+    counts = dict.fromkeys(_BIELLA_EDITORIAL_COUNTERS, 0)
+    for key, rows in current.items():
+        before = previous.get(key, [])
+        old_variants = {variant(row) for row in before}
+        novel = [row for row in rows if variant(row) not in old_variants]
+        if not novel:
+            continue
+        counts["december_editorial_changed_groups"] += 1
+        status_map = _BIELLA_EDITORIAL_STATUS[key[0]]
+        findings = set()
+        old_text = set().union(*(clue_values(row) for row in before))
+        for row in novel:
+            marker = " ".join(row.get("outcome_raw", "").split()).casefold()
+            expected = status_map.get(marker)
+            if expected is None:
+                findings.add("unrecognised_marker")
+            elif expected != row.get("source_status"):
+                findings.add("mapping_disagreement")
+            if row.get("requested_activities_raw") != " · ".join(row.get("requested_activities", [])):
+                findings.add("activity_projection_disagreement")
+            if any(_contains_cf_shape(value) or _BIELLA_CONTACT_CLUE.search(value)
+                   for value in clue_values(row) - old_text):
+                findings.add("new_identifier_or_contact_clue")
+        for finding in findings:
+            counts[f"december_editorial_{finding}_groups"] += 1
+    return counts
+
+
 def _biella_pinned_delta(store, job, manifest, new_records, updated):
     from white_list_archive.publishing import biella_review
     from white_list_archive.publishing.public_contract import public_record
@@ -484,6 +553,7 @@ def _biella_pinned_delta(store, job, manifest, new_records, updated):
         result = biella_observation_delta(old_records, new_records)
         if identity == _BIELLA_DECEMBER_PAIR:
             result.update(_biella_december_disposition_counts(old_records, new_records))
+            result.update(_biella_december_editorial_counts(old_records, new_records))
         return {"status": "documentary_comparison_ready", **result}
     except Exception:
         return {"status": "comparison_requires_review"}
@@ -652,7 +722,7 @@ def public_summary(report):
             if isinstance(delta, dict) and delta.get("status") in {
                     "outside_frozen_pair", "comparison_requires_review", "documentary_comparison_ready"}:
                 projected["biella_documentary_delta"] = {"status": delta["status"], **{
-                    k: v for k, v in delta.items() if k in (_BIELLA_DELTA_COUNTERS | _BIELLA_FIELD_COUNTERS | _BIELLA_DISPOSITION_COUNTERS)
+                    k: v for k, v in delta.items() if k in (_BIELLA_DELTA_COUNTERS | _BIELLA_FIELD_COUNTERS | _BIELLA_DISPOSITION_COUNTERS | _BIELLA_EDITORIAL_COUNTERS)
                     and type(v) is int and v >= 0}}
             safe["sources"].append(projected)
         result["results"].append(safe)
