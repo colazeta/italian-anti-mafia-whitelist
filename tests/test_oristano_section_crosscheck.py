@@ -44,8 +44,13 @@ def test_literal_reader_does_not_infer_values_from_formulas_spans_or_covered_cel
           <table:table-cell table:formula="cached"><text:p>cached</text:p></table:table-cell>
           <table:table-cell><text:p>value 5</text:p></table:table-cell>
         </table:table-row>
+        <table:table-row>
+          <table:table-cell table:number-columns-spanned="2"><text:p>merged only</text:p></table:table-cell>
+          <table:covered-table-cell/>
+        </table:table-row>
+        <table:table-row table:number-rows-repeated="1000"><table:table-cell/></table:table-row>
       </table:table>""")
-    assert o._literal_rows(xml) == [{1: "value 1", 5: "value 5"}]
+    assert o._literal_rows(xml) == [{1: "value 1", 5: "value 5"}, {}]
 
 
 
