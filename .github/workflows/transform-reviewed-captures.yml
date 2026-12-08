@@ -356,6 +356,8 @@ jobs:
       - name: Audit archived Cagliari November pairs (source only)
         if: ${{ matrix.shard == 0 && !cancelled() }}
         continue-on-error: true
+        env:
+          CHECK_EXACT_CAGLIARI_CURRENT_LAYOUT: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the four Cagliari forms against their local heading') }}
         run: python -m white_list_archive.acquisition.cagliari_archive_preflight
       # Read-only Chieti delta audit; no new acquisition, parser binding or publisher.
       - name: Audit archived Chieti 20 November DOC pair (source only)

@@ -168,3 +168,73 @@ def test_exact_current_pair_reconciles_four_and_twenty_seven(monkeypatch):
     assert "PRIVATE" not in json.dumps(result) and "12345678901" not in json.dumps(result)
     monkeypatch.setattr(qa, "CURRENT_PINS", (pins[0], (*pins[1][:3], len(applicant) + 1)))
     assert not qa.audit_current(Store(), scanner=scanner)["applicant_shape_cross_document"]["comparison_completed"]
+
+
+def test_current_four_shapes_only_use_local_nonconflicting_heading_or_table():
+    from white_list_archive.acquisition import cagliari_archive_preflight as qa
+
+    # Synthetic unrelated reference cells must never be logged.
+    candidate = ["1", "PRIVATE NAME", "PRIVATE OFFICE", "12345678901", "I", "15/11/2026", ""]
+    listed = ["1", "Sez. 1", "PRIVATE NAME", "PRIVATE OFFICE", "",
+              "12345678901", "01/11/2026", "01/11/2027", ""]
+    class Table:
+        def __init__(self, rows, bounds):
+            self.rows = rows
+            self.bbox = bounds
+        def extract(self):
+            return self.rows
+    class GeometryPage:
+        width, height = 600, 800
+        def __init__(self, tables=(), lines=()):
+            self.tables, self.lines = list(tables), lines
+        def find_tables(self):
+            return self.tables
+        def crop(self, box, *, strict):
+            assert strict
+            return self
+        def extract_text_lines(self, *, return_chars):
+            assert not return_chars
+            return [{"text": txt, "top": top, "bottom": top + 8} for txt, top in self.lines]
+
+    title = "Elenco delle imprese richiedenti l’iscrizione nella white list"
+    normal = (10, 100, 550, 170)
+    tests = [
+        GeometryPage([Table([candidate], normal)], [(title, 75)]),
+        GeometryPage([Table([candidate, listed], normal)], [(title, 75)]),
+        GeometryPage([Table([listed], (10, 30, 550, 93)), Table([candidate], normal)], [(title, 74)]),
+        GeometryPage([Table([candidate], normal)], [
+            (title, 63), ("Elenco delle imprese iscritte nella white list", 85),
+        ]),
+    ]
+    report = qa.current_listed_layout_evidence(tests + [GeometryPage()] * 21)
+    assert report["four_shape_denominator_reconciled"]
+    assert report["heading_clues_not_row_dispositions"] == {
+        "separate_table_with_explicit_applicant_heading": 1,
+        "interleaved_with_listed_shapes": 1,
+        "separate_table_without_exact_role_heading": 1,
+        "ambiguous_or_repeated_heading": 1,
+    }
+    assert not qa.current_listed_layout_evidence(tests[:-1] + [GeometryPage()] * 22)[
+        "heading_clues_not_row_dispositions"
+    ]
+    assert "PRIVATE" not in repr(report) and "12345678901" not in repr(report)
+    assert qa._prefecture_title_role("Elenco imprese iscritte e richiedenti") is None
+    assert qa._prefecture_title_role("White List - Elenco Ditte richiedenti iscrizione al 30/11/2026") == "applicant"
+
+
+def test_current_four_shapes_refuses_nonmatching_bytes_without_scanning(monkeypatch):
+    from white_list_archive.acquisition import cagliari_archive_preflight as qa
+    called = []
+    class Store:
+        def read_digest_verified(self, key):
+            called.append(key)
+            return b"%PDF-1.7 private unreviewed content"
+    def forbidden(*_args):
+        raise AssertionError("Should not inspect mismatched PDF bytes")
+    monkeypatch.setattr(qa.pdfplumber, "open", forbidden)
+    result = qa.audit_current_listed_layout(Store())
+    assert called == [qa.CURRENT_PINS[0][2]]
+    assert result["review_code"] == "bounded_layout_review_unavailable"
+    assert not result["source_bytes_verified"] and not result["source_edition_approved"]
+    assert not result["parser_or_population_approved"] and result["public_promotions"] == 0
+    assert "private unreviewed" not in repr(result)

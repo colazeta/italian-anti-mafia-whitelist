@@ -4,6 +4,7 @@ from datetime import date
 from hashlib import sha256
 from io import BytesIO
 import json
+import os
 import re
 
 import pdfplumber
@@ -237,10 +238,122 @@ def audit_current(store, scanner=profile_pdf):
     }
 
 
+CURRENT_LAYOUT_SCOPE = "cagliari_november_30_listed_attachment_four_shape_layout_only"
+_CURRENT_TITLE_SUFFIX = r"(?: (?:nella|alla) white list)?(?: al \d{2}/\d{2}/\d{4})?"
+_CURRENT_TITLE_PREFIX = r"(?:white list [-–—] )?elenco (?:delle )?(?:imprese|ditte) "
+_CURRENT_APPLICANT_TITLE = re.compile(
+    _CURRENT_TITLE_PREFIX + r"richiedenti(?: (?:l['’]iscrizione|iscrizione))?" + _CURRENT_TITLE_SUFFIX, re.I
+)
+_CURRENT_LISTED_TITLE = re.compile(_CURRENT_TITLE_PREFIX + r"iscritte" + _CURRENT_TITLE_SUFFIX, re.I)
+
+
+def _prefecture_title_role(text):
+    text = " ".join(text.split())
+    if not text or len(text) > 240:
+        return None
+    if _CURRENT_APPLICANT_TITLE.fullmatch(text):
+        return "applicant"
+    if _CURRENT_LISTED_TITLE.fullmatch(text):
+        return "listed"
+    return None
+
+
+def _current_table_heading_clues(page, table, tables, rows, first_target):
+    # A standalone heading can label only the nearest table, never another
+    # page, overlapping table, ordinary row or a whole-page keyword hit.
+    x0, top, x1, bottom = table.bbox
+    if not (0 <= x0 < x1 <= page.width and 0 < top < bottom <= page.height):
+        return None
+    if any(other is not table and other.bbox[1] < bottom and other.bbox[3] > top for other in tables):
+        return None
+    prior_bottom = max((other.bbox[3] for other in tables
+                        if other is not table and other.bbox[3] <= top), default=0)
+    band_top = max(prior_bottom, top - 115)
+    headings = Counter()
+    if band_top < top:
+        band = page.crop((0, band_top, page.width, top), strict=True)
+        for line in band.extract_text_lines(return_chars=False):
+            if band_top <= line["top"] < line["bottom"] <= top:
+                role = _prefecture_title_role(line["text"])
+                if role:
+                    headings[role] += 1
+    for row in rows[:first_target]:
+        nonblank = [v for v in row if v]
+        if len(nonblank) == 1 and (role := _prefecture_title_role(nonblank[0])):
+            headings[role] += 1
+    return headings
+
+
+def current_listed_layout_evidence(pages):
+    """Distinguish four physical shapes by local heading/table evidence only."""
+    clues = Counter()
+    found = inspected = 0
+    for page in pages:
+        inspected += 1
+        if inspected > 25 or not (0 < page.width <= 2000 and 0 < page.height <= 2000):
+            raise ValueError("Current Cagliari page bound exceeded")
+        tables = page.find_tables()
+        if len(tables) > 12:
+            raise ValueError("Current Cagliari table bound exceeded")
+        for table in tables:
+            vals = table.extract()
+            if len(vals) > 160 or any(len(row) > 18 for row in vals):
+                raise ValueError("Current Cagliari table size exceeded")
+            rows = [[_clean(v) for v in row] for row in vals]
+            targets = [i for i, row in enumerate(rows)
+                       if len(row) in (7, 8) and row[0].isdigit()]
+            if not targets:
+                continue
+            found += len(targets)
+            if found > 4:
+                raise ValueError("Current Cagliari denominator exceeded")
+            if any(len(row) == 9 and row[0].isdigit() and SECTION.fullmatch(row[1]) for row in rows):
+                key = "interleaved_with_listed_shapes"
+            else:
+                headings = _current_table_heading_clues(page, table, tables, rows, targets[0])
+                if headings is None:
+                    key = "ambiguous_table_geometry"
+                elif headings["applicant"] == 1 and not headings["listed"]:
+                    key = "separate_table_with_explicit_applicant_heading"
+                elif headings["listed"] and not headings["applicant"]:
+                    key = "separate_table_with_listed_heading"
+                elif headings["applicant"] or headings["listed"]:
+                    key = "ambiguous_or_repeated_heading"
+                else:
+                    key = "separate_table_without_exact_role_heading"
+            clues[key] += len(targets)
+    complete = inspected == 25 and found == 4 and sum(clues.values()) == 4
+    return {"inspected_pages": inspected, "four_shape_denominator_reconciled": complete,
+            "heading_clues_not_row_dispositions": dict(clues) if complete else {}}
+
+
+def audit_current_listed_layout(store):
+    report = {"scope": CURRENT_LAYOUT_SCOPE, "review_only": True, "source_bytes_verified": False,
+              "source_edition_approved": False, "parser_or_population_approved": False,
+              "privacy_approved": False, "postgresql_writes": 0, "public_promotions": 0}
+    try:
+        _, role, digest, size = CURRENT_PINS[0]
+        if role != "listed":
+            raise ValueError("Expected the pinned listed attachment")
+        raw = store.read_digest_verified(digest)
+        if len(raw) != size or sha256(raw).hexdigest() != digest or not raw.startswith(b"%PDF-"):
+            raise ValueError("Exact Cagliari PDF not verified")
+        report["source_bytes_verified"] = True
+        with pdfplumber.open(BytesIO(raw)) as pdf:
+            report.update(current_listed_layout_evidence(pdf.pages))
+    except Exception:
+        report["review_code"] = "bounded_layout_review_unavailable"
+    return report
+
+
 def main():
     try:
         config = StoreConfig.from_env()
         store = EvidenceStore(client_for(config), config)
+        if os.environ.get("CHECK_EXACT_CAGLIARI_CURRENT_LAYOUT") == "true":
+            result = audit_current_listed_layout(store)
+            print(json.dumps(result, sort_keys=True))
+            return int(not result.get("four_shape_denominator_reconciled"))
         report = audit(store)
         current = audit_current(store)
     except Exception:
