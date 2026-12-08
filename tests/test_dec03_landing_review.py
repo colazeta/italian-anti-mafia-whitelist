@@ -165,3 +165,42 @@ def test_alessandria_landing_pins_distinguish_dates_and_population_urls():
         rows = qa.review_html(html, base, pair)
         assert [r["population_label_matches"] for r in rows] == [1, 1]
         assert [r["explicit_candidate_date_label_matches"] for r in rows] == [0, 0]
+
+
+def test_novara_four_alternatives_must_not_inherit_population_or_date():
+    from white_list_archive.acquisition.dec03_landing_review import audit_novara_alternative_landings
+    import pytest
+    sh = lambda b: sha256(b).hexdigest()
+    docs = (b"%PDF-fixture", b"xlsx-fixture", b"%PDF-other", b"xlsx-other")
+    pins = tuple((role, BASE + "/" + name, sh(raw), len(raw), None)
+                 for (role, name), raw in zip(
+                     (("listed", "a.pdf"), ("listed", "a.xlsx"),
+                      ("applicant", "b.pdf"), ("applicant", "b.xlsx")), docs, strict=True))
+    html = (
+        f'<a href="{pins[0][1]}">Elenco imprese iscritte aggiornato al 07/12/2026</a>'
+        f'<a href="{pins[1][1]}">Elenco imprese iscritte</a>'
+        f'<a href="{pins[2][1]}">Elenco imprese richiedenti</a>'
+        f'<a href="{pins[3][1]}">PRIVATE-NAME</a>'
+    ).encode()
+    blobs = {sh(raw): raw for raw in (*docs, html)}
+
+    class Store:
+        def read_digest_verified(self, key):
+            return blobs[key]
+
+    report = audit_novara_alternative_landings(Store(), landing=(BASE, sh(html), len(html)), pins=pins)
+    assert report["attachment_readbacks_verified"] == 4
+    assert report["positive_exact_population_anchors"] == 3
+    assert not report["all_four_population_anchors_verified"]
+    assert not report["format_equivalence_approved"] and not report["logical_population_approved"]
+    assert not report["official_edition_date_approved"] and not report["privacy_approved"]
+    assert report["postgresql_writes"] == report["public_promotions"] == 0
+    assert "PRIVATE-NAME" not in json.dumps(report)
+    assert "exact_pairs_linked" not in report
+    assert all(not row["date_clue_checked"] for row in report["results"][0]["results"])
+    del blobs[sh(docs[0])]
+    result = audit_novara_alternative_landings(Store(), landing=(BASE, sh(html), len(html)), pins=pins)
+    assert result["attachment_readbacks_verified"] == 3
+    assert result["positive_exact_population_anchors"] == 2
+    with pytest.raises(ValueError):
+        audit_novara_alternative_landings(Store(), landing=(BASE, sh(html), len(html)), pins=pins[:3])
