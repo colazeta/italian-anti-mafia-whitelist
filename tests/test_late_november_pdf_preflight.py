@@ -845,3 +845,48 @@ def test_savona_december_uses_archive_bounded_margins_without_widening_november(
     rejected = qa.savona_margin_pages([_SavonaPage(listed, future)], "listed", latest_date=date(2026, 12, 5))
     assert rejected["unanimous_printed_update_date"] is None
     assert rejected["margin_counts"]["invalid_labelled_date_lines"] == 1
+
+
+def test_savona_preheader_shares_no_raw_text_and_requires_exact_role_and_authority():
+    from datetime import date
+    from types import SimpleNamespace
+
+    class EmbeddedTitlePage(_SavonaPage):
+        def __init__(self, title):
+            super().__init__("", "Aggiornato a giovedì 3 dicembre 2026")
+            self.title = title
+
+        def find_tables(self):
+            rows = [
+                [self.title, None, None, None],
+                ["N.", "RAGIONE SOCIALE", "COD. FISCALE / PARTITA IVA", "ESITO"],
+                ["1", "do not emit this ordinary body row", "test fixture", "simulated"],
+            ]
+            return [SimpleNamespace(extract=lambda: rows, rows=[
+                SimpleNamespace(bbox=(0, 140, 800, 170)),
+                SimpleNamespace(bbox=(0, 170, 800, 180)),
+                SimpleNamespace(bbox=(0, 180, 800, 250)),
+            ])]
+
+        def crop(self, box):
+            if box[1] > 0:
+                return _SavonaMargin(self.footer)
+            if box[3] <= self.height * .18:
+                return _SavonaMargin("")
+            assert box[3] == 170, "The ordinary rows must be outside the crop"
+            return _SavonaMargin(self.title)
+
+    instance = EmbeddedTitlePage("Prefettura di Savona — Elenco ditte iscritte")
+    cutoff = date(2026, 12, 5)
+    assert qa.savona_margin_pages([instance], "listed", latest_date=cutoff)[
+        "unanimous_printed_update_date"] is None
+    reviewed = qa.savona_margin_pages([instance], "listed", latest_date=cutoff, try_first_preheader=True)
+    assert reviewed["unanimous_printed_update_date"] == "2026-12-03"
+    assert reviewed["margin_counts"]["bounded_preheader_pages"] == 1
+    assert "do not emit" not in repr(reviewed) and "Prefettura di Savona" not in repr(reviewed)
+    for title in ("Prefettura di Savona — Elenco delle imprese richiedenti",
+                  "Elenco ditte iscritte", "Prefettura di Genova — Elenco ditte iscritte"):
+        negative = qa.savona_margin_pages([EmbeddedTitlePage(title)], "listed",
+                                         latest_date=cutoff, try_first_preheader=True)
+        assert negative["unanimous_printed_update_date"] is None
+        assert negative["binding_or_date_approved"] is False

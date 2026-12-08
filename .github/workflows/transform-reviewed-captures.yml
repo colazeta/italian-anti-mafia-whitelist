@@ -170,7 +170,7 @@ jobs:
         if: ${{ matrix.shard == 2 && !cancelled() }}
         continue-on-error: true
         env:
-          REVIEW_SAVONA_DECEMBER_EXACT_PAIR: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'Audit the newer exact Savona pair') }}
+          REVIEW_SAVONA_DECEMBER_EXACT_PAIR: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Savona December preheader') }}
         run: python -m white_list_archive.acquisition.late_november_pdf_preflight
       # Current exact Chieti DOC and Oristano HTML originals; source-only diagnostics.
       - name: Audit exact Chieti and Oristano current population pairs (source only)
