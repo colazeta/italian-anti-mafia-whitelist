@@ -6,14 +6,18 @@ source/semantic writes, raw rows, locators, provider details or promotion.
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import closing
 from datetime import date
 from hashlib import sha256
 from io import BytesIO
 import json
+import math
 import os
 import re
+import subprocess
 
 import pdfplumber
+import pypdfium2
 
 from white_list_archive.acquisition.dec03_landing_review import (
     ALESSANDRIA_LANDING_PINS, HOST, audit as audit_landings,
@@ -1022,23 +1026,30 @@ def _savona_update_date(line, *, latest_date=date(2026, 11, 30)):
     return d.isoformat()
 
 
-def _savona_first_preheader(page, population):
+def _savona_first_preheader_bottom(page, population):
     """Use only the first-page prefix ahead of the unique column heading."""
     tables = page.find_tables()
     if len(tables) != 1:
-        return ""
+        return None
     table = tables[0]
     rows = table.extract() or []
     if not 2 <= len(rows) <= 24 or len(table.rows) != len(rows):
-        return ""
+        return None
     headings = [
         i for i, row in enumerate(rows)
         if len(row) <= 20 and _savona_header_slots([str(cell or "") for cell in row], population)
     ]
     if headings != [1] or sum(bool(str(cell or "").strip()) for cell in rows[0]) != 1:
-        return ""
+        return None
     top = table.rows[1].bbox[1]
     if not 0 < top <= page.height * .45:
+        return None
+    return top
+
+
+def _savona_first_preheader(page, population):
+    top = _savona_first_preheader_bottom(page, population)
+    if top is None:
         return ""
     text = page.crop((0, 0, page.width, top)).extract_text() or ""
     if len(text) > 4000:
@@ -1462,6 +1473,82 @@ def _savona_newer_shared_printed_date(results, older_date):
     return dates[0] if date.fromisoformat(dates[0]) > date.fromisoformat(older_date) else None
 
 
+def _savona_december_header_image(raw, page, population):
+    """Render a physically bounded first-page strip, excluding every table heading/body."""
+    top = _savona_first_preheader_bottom(page, population)
+    x0, y0, x1, y1 = page.bbox
+    if (top is None or x0 != 0 or y0 != 0 or not 100 <= x1 <= 1000
+            or not 100 <= y1 <= 1400 or not 18 <= top <= 450 or len(raw) > MAX_BYTES):
+        return None
+    with pypdfium2.PdfDocument(raw) as document:
+        with closing(document[0]) as rendered:
+            if (rendered.get_rotation() != 0 or
+                    any(abs(a - b) > .25 for a, b in zip(rendered.get_size(), (x1, y1), strict=True))):
+                return None
+            # Round inward and keep another 2 pt before the column header.
+            bound = math.floor(top) - 2
+            with closing(rendered.render(scale=3, crop=(0, y1 - bound, 0, 0), may_draw_forms=False)) as bitmap:
+                if not (0 < bitmap.width <= 3000 and 0 < bitmap.height <= bound * 3):
+                    return None
+                with BytesIO() as output:
+                    bitmap.to_pil().save(output, format="PNG")
+                    return output.getvalue()
+
+
+_SAVONA_OPTICAL_AUTHORITY = re.compile(
+    r"\bprefettura (?:di savona|[-–—]? ?ufficio territoriale del governo di savona)\b"
+)
+
+
+def _savona_december_optical_authority(raw, page, population):
+    """A positive clue is not proof of binding or a change to the edition gate."""
+    if not raw.startswith(b"%PDF-"):
+        return "not_eligible"
+    try:
+        png = _savona_december_header_image(raw, page, population)
+        if not png or len(png) > 2_500_000:
+            return "not_eligible"
+        proc = subprocess.run(
+            ["tesseract", "stdin", "stdout", "-l", "eng", "--psm", "11", "--dpi", "216"],
+            input=png, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            timeout=8, check=True, env={"PATH": os.defpath, "LANG": "C.UTF-8", "OMP_THREAD_LIMIT": "1"},
+        )
+        if len(proc.stdout) > 4000:
+            return "unavailable"
+        text = " ".join(proc.stdout.decode("utf-8").casefold().split())
+        opposite = _SAVONA_TITLES["applicant" if population == "listed" else "listed"]
+        if opposite.search(text):
+            return "conflicting_role_clue"
+        return "exact_authority_clue" if _SAVONA_OPTICAL_AUTHORITY.search(text) else "not_found"
+    except (OSError, ValueError, UnicodeError, subprocess.SubprocessError, pypdfium2.PdfiumError):
+        return "unavailable"
+
+
+SAVONA_DECEMBER_OPTICAL_SCOPE = "savona_december_first_preheader_optical_authority_only"
+
+
+def audit_savona_december_optical_authority(store):
+    """Use the same two originals as the strict approved-link *diagnostic* receipt."""
+    report = {"scope": SAVONA_DECEMBER_OPTICAL_SCOPE, "review_only": True, "sources": {},
+              "source_edition_approved": False, "identifier_disposition_approved": False,
+              "privacy_approved": False, "postgresql_writes": 0, "public_promotions": 0}
+    for role, _, digest, size in SAVONA_DECEMBER_SOURCES:
+        try:
+            raw = store.read_digest_verified(digest)
+            if len(raw) != size or sha256(raw).hexdigest() != digest or not raw.startswith(b"%PDF-"):
+                raise ValueError("Savona original identity mismatch")
+        except Exception:
+            report["sources"][role] = {"original_verified": False, "visual_result": "unavailable"}
+            continue
+        try:
+            with pdfplumber.open(BytesIO(raw)) as pdf:
+                outcome = _savona_december_optical_authority(raw, pdf.pages[0], role)
+        except Exception:
+            outcome = "unavailable"
+        report["sources"][role] = {"original_verified": True, "visual_result": outcome}
+    return report
+
+
 def audit_savona_december_reconciliation(store):
     """Test whether a different archived edition independently resolves the older conflict."""
     try:
@@ -1563,6 +1650,11 @@ def main():
                   "public_promotions": 0}
         print(json.dumps(report, sort_keys=True))
         return 1
+    if os.environ.get("REVIEW_SAVONA_DECEMBER_AUTHORITY_STRIP") == "true":
+        report = audit_savona_december_optical_authority(store)
+        print(json.dumps(report, sort_keys=True))
+        return int(not all(item["original_verified"] and item["visual_result"] != "unavailable"
+                           for item in report["sources"].values()))
     # Keep the existing six-source receipt and the current-delta outcome
     # independent; a failure in one lane cannot suppress the other's attempt.
     old_ok = current_ok = False

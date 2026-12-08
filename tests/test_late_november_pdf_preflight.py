@@ -890,3 +890,71 @@ def test_savona_preheader_shares_no_raw_text_and_requires_exact_role_and_authori
                                          latest_date=cutoff, try_first_preheader=True)
         assert negative["unanimous_printed_update_date"] is None
         assert negative["binding_or_date_approved"] is False
+
+
+def test_savona_optical_receipt_has_only_a_fixed_enum_and_keeps_roles_distinct(monkeypatch):
+    from types import SimpleNamespace
+    import subprocess
+
+    calls = []
+    monkeypatch.setattr(qa, "_savona_december_header_image", lambda *_: b"header-only")
+    def run(argv, **kwargs):
+        calls.append((argv, kwargs))
+        return SimpleNamespace(stdout=b"Prefettura - Ufficio territoriale del Governo di Savona\nprivate unused words")
+    monkeypatch.setattr(qa.subprocess, "run", run)
+    assert qa._savona_december_optical_authority(b"%PDF-x", object(), "listed") == "exact_authority_clue"
+    assert calls[0][1]["input"] == b"header-only"
+    assert calls[0][1]["stderr"] == subprocess.DEVNULL
+    assert set(calls[0][1]["env"]) == {"PATH", "LANG", "OMP_THREAD_LIMIT"}
+    monkeypatch.setattr(qa.subprocess, "run", lambda *_a, **_kw: SimpleNamespace(
+        stdout=b"Prefettura di Savona\nElenco ditte richiedenti l'iscrizione nella white list"
+    ))
+    assert qa._savona_december_optical_authority(b"%PDF-x", object(), "listed") == "conflicting_role_clue"
+    monkeypatch.setattr(qa.subprocess, "run", lambda *_a, **_kw: SimpleNamespace(
+        stdout=b"Provincia di Savona\nMinistero dell'Interno"
+    ))
+    assert qa._savona_december_optical_authority(b"%PDF-x", object(), "listed") == "not_found"
+    def unavailable(*_a, **_kw):
+        raise subprocess.TimeoutExpired(cmd="do not emit", timeout=8)
+    monkeypatch.setattr(qa.subprocess, "run", unavailable)
+    assert qa._savona_december_optical_authority(b"%PDF-x", object(), "listed") == "unavailable"
+
+
+def test_savona_header_png_stops_before_body_on_real_pdf(monkeypatch):
+    from io import BytesIO
+    from PIL import Image, ImageDraw
+
+    image = Image.new("RGB", (410, 600), "white")
+    ImageDraw.Draw(image).rectangle((0, 130, 409, 599), fill="red")
+    pdf = BytesIO()
+    image.save(pdf, format="PDF", resolution=72.0)
+    monkeypatch.setattr(qa, "_savona_first_preheader_bottom", lambda *_: 130)
+    with qa.pdfplumber.open(BytesIO(pdf.getvalue())) as document:
+        result = qa._savona_december_header_image(pdf.getvalue(), document.pages[0], "listed")
+    with Image.open(BytesIO(result)).convert("RGB") as cropped:
+        assert cropped.size == (1230, 384)
+        assert all(low >= 245 for low, _ in cropped.getextrema())
+
+    monkeypatch.setattr(qa, "_savona_first_preheader_bottom", lambda *_: None)
+    with qa.pdfplumber.open(BytesIO(pdf.getvalue())) as document:
+        assert qa._savona_december_header_image(pdf.getvalue(), document.pages[0], "listed") is None
+
+
+def test_savona_optical_archive_readback_refuses_unpinned_bytes_without_rendering(monkeypatch):
+    sought = []
+    class Store:
+        def read_digest_verified(self, key):
+            sought.append(key)
+            return b"%PDF-1.7 private unpinned test data"
+
+    def should_not_render(*_a):
+        raise AssertionError("Wrong bytes should not reach the reviewer")
+    monkeypatch.setattr(qa.pdfplumber, "open", should_not_render)
+    result = qa.audit_savona_december_optical_authority(Store())
+    assert sought == [digest for _, _, digest, _ in qa.SAVONA_DECEMBER_SOURCES]
+    assert set(result["sources"]) == {"listed", "applicant"}
+    assert all(not x["original_verified"] and x["visual_result"] == "unavailable"
+               for x in result["sources"].values())
+    assert result["review_only"] and not result["source_edition_approved"]
+    assert result["public_promotions"] == result["postgresql_writes"] == 0
+    assert "private unpinned" not in repr(result)
