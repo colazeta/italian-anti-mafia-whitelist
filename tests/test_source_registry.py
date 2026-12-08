@@ -101,8 +101,8 @@ def test_salerno_has_two_distinct_reviewed_archive_series():
     )
 
     expected = {
-        "salerno-applicants": ("applicant", "all", "elencorichiedenti.php"),
-        "salerno-listed-by-sector": ("listed", "per_sector", "elencosettori.php"),
+        "salerno-applicants": ("applicant", "all"),
+        "salerno-listed-by-sector": ("listed", "per_sector"),
     }
     salerno_rows = {
         row["source_series_key"]: row
@@ -110,11 +110,14 @@ def test_salerno_has_two_distinct_reviewed_archive_series():
         if row["authority_key"] == "salerno"
     }
     assert set(salerno_rows) == set(expected)
-    for key, (population, sector, path) in expected.items():
+    for key, (population, sector) in expected.items():
         row = salerno_rows[key]
         assert row["population_scope"] == population
         assert row["sector_scope"] == sector
-        assert row["series_url"] == "https://www.utgsa.it/whitelist/" + path
+        assert row["series_url"] == (
+            "https://prefettura.interno.gov.it/it/prefetture/salerno/evidenza/white-list"
+        )
+        assert row["resource_resolution_status"] == "landing_page_resolved"
         context = reviewed_source_series_context(
             key,
             authority_csv=REGISTRY / "territorial_authorities.csv",
