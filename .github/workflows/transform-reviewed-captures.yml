@@ -27,6 +27,7 @@ on:
       - 'src/white_list_archive/acquisition/new_authority_archive_probe.py'
       - 'src/white_list_archive/acquisition/dec03_family_census.py'
       - 'src/white_list_archive/acquisition/dec03_landing_review.py'
+      - 'src/white_list_archive/acquisition/ancona_dec04_source_review.py'
       - 'src/white_list_archive/acquisition/catanzaro_dec07_source.py'
       - 'src/white_list_archive/acquisition/catanzaro_dec07_layout.py'
       - 'src/white_list_archive/acquisition/catanzaro_dec07_residuals.py'
@@ -325,6 +326,12 @@ jobs:
         if: ${{ matrix.shard == 0 && !cancelled() }}
         continue-on-error: true
         run: python -m white_list_archive.acquisition.new_authority_archive_probe
+      # One shot in the existing protected job; no public promotion.
+      - name: Review the exact December Ancona combined original (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact December Ancona combined original') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.ancona_dec04_source_review
       # Exact new landing for four previously reviewed Novara alternatives; archive only.
       - name: Review the exact Novara four-alternative landing (source only)
         if: ${{ matrix.shard == 0 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Novara four-alternative landing') }}
