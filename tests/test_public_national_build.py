@@ -298,3 +298,34 @@ def test_partial_public_preservation_without_frozen_manifest_fails_before_networ
             runtime_code_revision="pinned-revision",
             require_archived_changes=True,
         )
+
+
+def test_salerno_mapping_alone_does_not_publish_an_authority(monkeypatch):
+    import json
+    from white_list_archive.acquisition.national_index import NationalIndexEntry
+    from white_list_archive.publishing import public_national_registry as publishing
+
+    root = Path(__file__).resolve().parents[1]
+    data = root / "data/source_registry"
+    registry = read_csv(data / "territorial_authorities.csv")
+    entries = [
+        NationalIndexEntry(
+            row["jurisdiction_name"], "White List",
+            "https://prefettura.interno.gov.it/it/prefetture/"
+            + row["authority_key"] + "/evidenza/white-list",
+            "https://prefettura.interno.gov.it/it/white-list-nazionale",
+        )
+        for row in registry
+    ]
+    monkeypatch.setattr(publishing, "discover_national_index", lambda **kw: entries)
+    config = json.loads((root / "data/publication/multi_prefecture_pilot.json").read_text())
+    assert all(row["authority_key"] != "salerno" for row in config["sources"])
+    result = publishing.build_prefecture_index(
+        config, data / "verified_primary_pages.csv", data / "source_series_inventory.csv",
+    )
+    row = next(item for item in result["prefectures"] if item["authority_key"] == "salerno")
+    assert result["meta"]["published_count"] == 74
+    assert row["mapped"] and not row["published"]
+    assert row["mapping_status"] == "source_mapped"
+    assert row["series_count"] == 2
+    assert row["last_source_update"] == ""
