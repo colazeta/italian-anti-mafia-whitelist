@@ -165,12 +165,18 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         run: timeout --kill-after=5s 45s python -m white_list_archive.acquisition.database_preflight
+      - name: Prepare the bounded Savona header OCR runtime
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Read the exact Savona December authority strip') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
       # Finite archive-only QA, independent of failed database stages.
       - name: Audit finite late-November Perugia Reggio Savona PDFs (source only)
         if: ${{ matrix.shard == 2 && !cancelled() }}
         continue-on-error: true
         env:
           REVIEW_SAVONA_DECEMBER_EXACT_PAIR: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Savona December preheader') }}
+          REVIEW_SAVONA_DECEMBER_AUTHORITY_STRIP: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'Read the exact Savona December authority strip') }}
         run: python -m white_list_archive.acquisition.late_november_pdf_preflight
       # Current exact Chieti DOC and Oristano HTML originals; source-only diagnostics.
       - name: Audit exact Chieti and Oristano current population pairs (source only)
