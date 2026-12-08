@@ -6,6 +6,23 @@ const robotDate=value=>value?new Date(value).toLocaleString('it-IT',{timeZone:'E
 
 /* A source URL change, a page change, and an unreviewed document are different facts.
    The robot-state file contains discovery evidence, not private parser or release state. */
+// Finite discovery clues for the independently rehashed Genova 3 December pair.
+ // The short-year/abbreviated filenames are not general date or role rules.
+ // Do not carry these clues to replacement bytes, other authorities or explicit bindings.
+function robotGenovaDec03Clue(report,url){
+  if(report?.authority_key!=='genova')return null;
+  const resource=report.resources?.[url];
+  if(resource?.role!=='candidate'||!resource.sha256||resource.archived_sha256!==resource.sha256||
+    !Array.isArray(resource.source_keys)||resource.source_keys.length)return null;
+  const pins={
+    'https://prefettura.interno.gov.it/sites/default/files/0/2026-12/wl-03-12-26.pdf':
+      ['f0ec14e666044c35b5edcc6981bac215a0b333d4ee1a1a6e3b85594847a1c64d','listed'],
+    'https://prefettura.interno.gov.it/sites/default/files/0/2026-12/sez-richiedenti-03-12-26.pdf':
+      ['08017a8da23704f548fe52e68a9613c77ff69dcf6882a158f9333ece09fc3b11','applicant']
+  };
+  const pin=Object.hasOwn(pins,url)?pins[url]:null;
+  return pin&&resource.sha256===pin[0]?{date:'2026-12-03',population:pin[1]}:null;
+}
 function robotCandidateDocuments(report){
   const entries=Object.entries(report?.resources||{});
   const newUrls=new Set(report?.new_urls||[]);
@@ -16,7 +33,7 @@ function robotCandidateDocuments(report){
     let name;
     try{name=decodeURIComponent(url.split('?')[0].split('/').pop()||'').replace(/[-_]/g,' ').toLowerCase();}
     catch{return false;}
-    return /(white\s*list|iscritt|richiedent|elenco.{0,25}(imprese|ditte)|ditte.{0,20}iscritte)/i.test(name)&&
+    return Boolean(robotGenovaDec03Clue(report,url))||/(white\s*list|iscritt|richiedent|elenco.{0,25}(imprese|ditte)|ditte.{0,20}iscritte)/i.test(name)&&
       !/(sequestrat|modul|dichiaraz|domand|istanza|comunicaz|fac.?simil|autocertificaz)/i.test(name);
   }).map(([url,resource])=>{
     let name=url.split('?')[0].split('/').pop()||'Documento ufficiale';
@@ -67,7 +84,7 @@ function robotDocumentHistory(report){
     // ODS discovery is limited to official Ministry attachments; it does not approve their content.
     if(/\.ods(?:[?#].*)?$/i.test(url)&&!/^https:\/\/prefettura\.interno\.gov\.it\/sites\/default\/files\//i.test(url))return false;
     let name;try{name=decodeURIComponent(url.split(/[?#]/)[0].split('/').pop()||'');}catch{return false;}
-    return report?.resources?.[url]?.role==='source'||(
+    return Boolean(robotGenovaDec03Clue(report,url))||report?.resources?.[url]?.role==='source'||(
       /white[ _-]*list|iscritt|richiedent|elenco/i.test(name)&&
       !/sequestrat|modul|dichiaraz|domand|istanza|comunicaz|fac.?simil|autocertificaz/i.test(name));
   }).map(url=>{
@@ -75,7 +92,7 @@ function robotDocumentHistory(report){
     const captures=Array.isArray(resource.capture_history)?resource.capture_history:[];
     const seen=observations[url]?.first_seen_at||captures.map(c=>c.captured_at).filter(Boolean).sort()[0]||'';
     let name;try{name=decodeURIComponent(url.split(/[?#]/)[0].split('/').pop()||'');}catch{name='Documento ufficiale';}
-    return {url,name,date:robotDocumentDate(url),seen,modified:resource.last_modified||'',
+    return {url,name,date:robotGenovaDec03Clue(report,url)?.date||robotDocumentDate(url),seen,modified:resource.last_modified||'',
       versions:new Set(captures.map(c=>c.sha256).filter(Boolean)).size};
   }).sort((a,b)=>b.date.localeCompare(a.date)||b.seen.localeCompare(a.seen)||
     (Date.parse(b.modified)||0)-(Date.parse(a.modified)||0)||a.url.localeCompare(b.url));
@@ -111,12 +128,13 @@ function robotPublicationGap(report,selectedSources){
     const resource=report.resources?.[doc.url]||{};
     // Only an explicitly associated source or a filename plausibly identifying
     // a White List attachment can enter an automatic backlog comparison.
-    if(resource.role!=='source'&&!/white[ _-]*list|iscritt|richiedent|richiest|elenco.{0,30}(imprese|ditte)/i.test(doc.name))continue;
+    const finiteClue=robotGenovaDec03Clue(report,doc.url);
+    if(!finiteClue&&resource.role!=='source'&&!/white[ _-]*list|iscritt|richiedent|richiest|elenco.{0,30}(imprese|ditte)/i.test(doc.name))continue;
     const digest=resource.sha256||resource.archived_sha256||'';
     const acquired=Boolean(resource.archived_sha256&&resource.archived_sha256===digest);
     // A source already selected for publication cannot also be outstanding.
     if(digest&&publishedHashes.has(digest))continue;
-    const population=robotDocumentPopulation(doc.name);
+    const population=finiteClue?.population||robotDocumentPopulation(doc.name);
     const sourceKeys=(Array.isArray(resource.source_keys)?resource.source_keys:[]).filter(k=>byKey.has(k));
     const scoped=sourceKeys.length?sourceKeys.map(k=>byKey.get(k)):
       selectedSources.filter(s=>s.population_scope===population||
