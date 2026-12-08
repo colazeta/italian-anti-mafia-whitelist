@@ -316,3 +316,62 @@ def audit_alessandria_landings(store):
             ),
         })
     return reports
+
+
+# Exact 7 December Novara landing and four alternative originals. The 331 and
+# 455 filename suffixes are not dates or counts. No PDF/XLSX is preferred here.
+NOVARA_LANDING_REVISION = "b78d66562504a2907a221a39eaf475c12e708799"
+NOVARA_LANDING = (
+    HOST + "/it/prefetture/novara/evidenza/white-list",
+    "2a56f0c9cf7b0610e439af29691582d1ae25f68f521542f3b91b6731622d3306", 105673,
+)
+_NOVARA_ROOT = HOST + "/sites/default/files/8/2026-11/"
+NOVARA_ALTERNATIVES = (
+    ("listed", _NOVARA_ROOT + "imprese-iscritte-white-list-331.xlsx",
+     "6749d8c1b9e5f9ec5bcd6c15a7bbc7b84d17cc6502ff135e4447a37c88eee5b2", 37006, None),
+    ("listed", _NOVARA_ROOT + "imprese-iscritte-white-list-331.pdf",
+     "68bf14d684b39e04a434b56fbab239ad43de7a25f1ebc3113d04be4838c1d315", 1071220, None),
+    ("applicant", _NOVARA_ROOT + "white-list-richieste-da-evadere-455.xlsx",
+     "f1f0976ae3c10226cd4973eb7786e48070c1d63c6eb8a6483b42106434f5689d", 32214, None),
+    ("applicant", _NOVARA_ROOT + "white-list-richieste-da-evadere-455.pdf",
+     "48a287404d1a4cd9824c5b7b2d4f9f9f460719df39d9e0339db2f6b203a8f4c7", 875632, None),
+)
+
+
+def audit_novara_alternative_landings(store, *, landing=NOVARA_LANDING, pins=NOVARA_ALTERNATIVES):
+    """Check all four links separately; no date or cross-format identity inference."""
+    pairs = {(pin[0], pin[1].rsplit(".", 1)[-1]) for pin in pins}
+    if (len(pins) != 4 or pairs != {(role, fmt) for role in ("listed", "applicant")
+                                    for fmt in ("pdf", "xlsx")}
+            or len({pin[1] for pin in pins}) != 4
+            or len({pin[2] for pin in pins}) != 4
+            or any(pin[4] is not None for pin in pins)):
+        raise ValueError("Four distinct undated Novara alternatives required")
+    report = audit(store, {"novara": (landing, pins)})
+    item = report["results"][0]
+    rows = item["results"]
+    for row, pin in zip(rows, pins, strict=True):
+        row["format"] = pin[1].rsplit(".", 1)[-1]
+    # The generic two-attachment pair flag cannot be used for four alternatives.
+    item.pop("exact_pair_linked_to_verified_landing")
+    report.pop("exact_pairs_linked")
+    positive = sum(row["attachment_readback_verified"]
+                   and row.get("matched_exact_attachment_anchors") == 1
+                   and row.get("population_label_matches") == 1
+                   and row.get("conflicting_population_labels") == 0 for row in rows)
+    return {**report, "scope": "novara_four_alternatives_exact_landing_source_only",
+            "robot_revision": NOVARA_LANDING_REVISION,
+            "positive_exact_population_anchors": positive,
+            "all_four_population_anchors_verified": bool(item["landing_readback_verified"] and positive == 4),
+            "format_equivalence_approved": False, "logical_population_approved": False}
+
+
+def main_novara_landing():
+    import json
+    from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
+
+    cfg = StoreConfig.from_env()
+    report = audit_novara_alternative_landings(EvidenceStore(client_for(cfg), cfg))
+    print(json.dumps(report, sort_keys=True))
+    return int(report["landing_readbacks_verified"] != 1
+               or report["attachment_readbacks_verified"] != 4)

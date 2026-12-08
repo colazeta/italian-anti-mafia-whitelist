@@ -325,6 +325,12 @@ jobs:
         if: ${{ matrix.shard == 0 && !cancelled() }}
         continue-on-error: true
         run: python -m white_list_archive.acquisition.new_authority_archive_probe
+      # Exact new landing for four previously reviewed Novara alternatives; archive only.
+      - name: Review the exact Novara four-alternative landing (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Novara four-alternative landing') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -c 'from white_list_archive.acquisition.dec03_landing_review import main_novara_landing; raise SystemExit(main_novara_landing())'
       # Physical-only readback of both separately archived Verona PDF originals.
       # No new capture, reviewed edition, public source or publisher.
       - name: Audit archived Verona listed/applicant PDFs (source only)
