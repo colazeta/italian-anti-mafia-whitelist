@@ -47,7 +47,7 @@ def heading_evidence(text, population):
             ))}
 
 
-def inspect_heading(raw, population):
+def inspect_heading(raw, population, *, matcher=heading_evidence):
     if not raw.startswith(b"%PDF-"):
         raise ValueError("Not a PDF")
     with pdfplumber.open(BytesIO(raw)) as pdf:
@@ -63,7 +63,7 @@ def inspect_heading(raw, population):
         if not 0 < top <= page.height:
             return {"safe_heading_crop_available": False}
         text = page.crop((0, 0, page.width, top)).extract_text()
-        return {"safe_heading_crop_available": True, **heading_evidence(text, population)}
+        return {"safe_heading_crop_available": True, **matcher(text, population)}
 
 
 def audit(store, sources=SOURCES, inspect=inspect_heading):

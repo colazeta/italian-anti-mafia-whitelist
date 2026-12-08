@@ -244,6 +244,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         run: python -m white_list_archive.acquisition.napoli_dec07_heading
+      - name: Review the exact Parma November source pair (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Parma November source pair') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.parma_nov13_source
       # Exact Roma December fingerprints; narrow exception evidence only, no database.
       - name: Check archived Roma December field gates (source only)
         if: ${{ matrix.shard == 2 && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
