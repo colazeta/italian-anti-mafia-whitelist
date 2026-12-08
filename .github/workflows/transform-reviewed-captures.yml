@@ -249,6 +249,12 @@ jobs:
         continue-on-error: true
         timeout-minutes: 2
         run: python -m white_list_archive.acquisition.parma_nov13_source
+      # One protected review of a distinct archived PDF and its exact landing.
+      - name: Review the exact Belluno December 7 edition (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Belluno December 7 edition') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.belluno_dec07_source
       # Exact Roma December fingerprints; narrow exception evidence only, no database.
       - name: Check archived Roma December field gates (source only)
         if: ${{ matrix.shard == 2 && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
