@@ -34,7 +34,7 @@ def test_territorial_authority_seed_is_complete_and_unique():
 def test_verified_primary_pages_reference_seeded_authorities():
     authorities = {row["authority_key"] for row in _read_csv("territorial_authorities.csv")}
     pages = _read_csv("verified_primary_pages.csv")
-    assert len(pages) == 74
+    assert len(pages) == 75
     assert len({row["authority_key"] for row in pages}) == len(pages)
     assert {row["authority_key"] for row in pages} <= authorities
     assert all(row["verification_status"] == "verified" for row in pages)
@@ -93,3 +93,33 @@ def test_national_index_parser_extracts_real_links_from_table_fixture():
     assert entries[0].white_list_url.startswith("https://www.regione.vda.it/")
     assert entries[1].white_list_url == "https://prefettura.interno.gov.it/it/prefetture/milano/evidenza/white-list"
     assert entries[2].title == "WHITE LIST"
+
+
+def test_salerno_has_two_distinct_reviewed_archive_series():
+    from white_list_archive.persistence.source_series_registration import (
+        reviewed_source_series_context,
+    )
+
+    expected = {
+        "salerno-applicants": ("applicant", "all", "elencorichiedenti.php"),
+        "salerno-listed-by-sector": ("listed", "per_sector", "elencosettori.php"),
+    }
+    salerno_rows = {
+        row["source_series_key"]: row
+        for row in _read_csv("source_series_inventory.csv")
+        if row["authority_key"] == "salerno"
+    }
+    assert set(salerno_rows) == set(expected)
+    for key, (population, sector, path) in expected.items():
+        row = salerno_rows[key]
+        assert row["population_scope"] == population
+        assert row["sector_scope"] == sector
+        assert row["series_url"] == "https://www.utgsa.it/whitelist/" + path
+        context = reviewed_source_series_context(
+            key,
+            authority_csv=REGISTRY / "territorial_authorities.csv",
+            series_csv=REGISTRY / "source_series_inventory.csv",
+        )
+        assert (context.authority_key, context.regime_code, context.source_series_key) == (
+            "salerno", "WL-REGIME-L190-2012", key,
+        )
