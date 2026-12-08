@@ -40,6 +40,7 @@ on:
       - 'src/white_list_archive/acquisition/late_november_pdf_preflight.py'
       - 'src/white_list_archive/acquisition/verona_archive_preflight.py'
       - 'src/white_list_archive/acquisition/la_spezia_archive_preflight.py'
+      - 'src/white_list_archive/acquisition/sondrio_landing_preflight.py'
       - 'src/white_list_archive/acquisition/lecce_archive_preflight.py'
       - 'src/white_list_archive/acquisition/cagliari_archive_preflight.py'
       - 'src/white_list_archive/acquisition/chieti_archive_preflight.py'
@@ -336,6 +337,11 @@ jobs:
         if: ${{ matrix.shard == 0 && !cancelled() }}
         continue-on-error: true
         run: python -m white_list_archive.acquisition.la_spezia_archive_preflight
+      # One finite source-discovery readback, not a recurrent external crawler.
+      - name: Review exact Sondrio December landing links (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Review exact Sondrio December landing links') }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.sondrio_landing_preflight
       # Current-delta review, independent of database and unrelated failures.
       - name: Audit archived Lecce 25 November PDF pair (source only)
         if: ${{ matrix.shard == 0 && !cancelled() }}
