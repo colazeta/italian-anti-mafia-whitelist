@@ -36,10 +36,13 @@ def _positive_number(s: str) -> int:
 
 
 def _coordinates(url: str) -> tuple[str, int | None]:
-    target = urlsplit(url)
+    try:
+        target = urlsplit(url)
+        fields = parse_qs(target.query, keep_blank_values=True, strict_parsing=True, max_num_fields=4)
+    except ValueError:
+        raise ValueError("Malformed Salerno source locator") from None
     if target.scheme != "https" or target.netloc != _HOST or target.fragment:
         raise ValueError("Unexpected Salerno source origin")
-    fields = parse_qs(target.query, keep_blank_values=True, strict_parsing=True)
     if target.path == _SECTORS and not fields:
         return "index", None
     if target.path == _APPLICANTS and not fields:

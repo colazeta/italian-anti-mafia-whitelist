@@ -128,3 +128,8 @@ def test_listed_count_must_equal_physical_rows() -> None:
     body = document('<p class="card-text">L’elenco contiene 2 righe</p>' + table(LISTED_HEAD, [row]))
     with pytest.raises(ValueError, match="sector total"):
         preflight_salerno(body, LISTED)
+
+
+def test_error_does_not_echo_malformed_query_fields() -> None:
+    with pytest.raises(ValueError, match=r"^Malformed Salerno source locator$"):
+        preflight_salerno(document(""), APPLICANT + "?TEST-PRIVATE")
