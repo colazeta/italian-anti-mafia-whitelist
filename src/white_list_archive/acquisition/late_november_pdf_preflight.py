@@ -1022,7 +1022,32 @@ def _savona_update_date(line, *, latest_date=date(2026, 11, 30)):
     return d.isoformat()
 
 
-def savona_margin_pages(pages, population, *, latest_date=date(2026, 11, 30)):
+def _savona_first_preheader(page, population):
+    """Use only the first-page prefix ahead of the unique column heading."""
+    tables = page.find_tables()
+    if len(tables) != 1:
+        return ""
+    table = tables[0]
+    rows = table.extract() or []
+    if not 2 <= len(rows) <= 24 or len(table.rows) != len(rows):
+        return ""
+    headings = [
+        i for i, row in enumerate(rows)
+        if len(row) <= 20 and _savona_header_slots([str(cell or "") for cell in row], population)
+    ]
+    if headings != [1] or sum(bool(str(cell or "").strip()) for cell in rows[0]) != 1:
+        return ""
+    top = table.rows[1].bbox[1]
+    if not 0 < top <= page.height * .45:
+        return ""
+    text = page.crop((0, 0, page.width, top)).extract_text() or ""
+    if len(text) > 4000:
+        raise ValueError("Savona preheader outside bounds")
+    return " ".join(text.casefold().split())
+
+
+def savona_margin_pages(pages, population, *, latest_date=date(2026, 11, 30),
+                        try_first_preheader=False):
     """Aggregate only role-title and labelled update margins, never row text."""
     title = _SAVONA_TITLES[population]
     opposite = _SAVONA_TITLES["applicant" if population == "listed" else "listed"]
@@ -1043,6 +1068,13 @@ def savona_margin_pages(pages, population, *, latest_date=date(2026, 11, 30)):
         authority = bool(re.search(r"\bprefettura di savona\b", header))
         conflict = bool(opposite.search(header))
         if first_header is None:
+            if try_first_preheader and not conflict and not (title_matches and authority):
+                prefix = _savona_first_preheader(page, population)
+                if prefix:
+                    title_matches = bool(title.search(prefix))
+                    authority = bool(re.search(r"\bprefettura di savona\b", prefix))
+                    conflict = bool(opposite.search(prefix))
+                    counts["bounded_preheader_pages"] += 1
             first_header = title_matches and authority and not conflict
         counts["title_pages"] += title_matches
         counts["authority_pages"] += authority
@@ -1456,7 +1488,8 @@ def audit_savona_december_reconciliation(store):
             if len(raw) != size or sha256(raw).hexdigest() != digest or not raw.startswith(b"%PDF-"):
                 raise ValueError("Savona December PDF identity mismatch")
             with pdfplumber.open(BytesIO(raw)) as pdf:
-                margins = savona_margin_pages(pdf.pages, role, latest_date=date(2026, 12, 5))
+                margins = savona_margin_pages(pdf.pages, role, latest_date=date(2026, 12, 5),
+                                              try_first_preheader=True)
             with pdfplumber.open(BytesIO(raw)) as pdf:
                 profile = savona_logical_candidate_pages(
                     pdf.pages, role, private_names_by_id=new_names if role == "listed" else None)
