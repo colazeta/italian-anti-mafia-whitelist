@@ -23,6 +23,21 @@ LABELS = {
 }
 
 
+_PUBLIC_SLUG_TOKENS = frozenset({
+    "white", "list", "whitelist", "wl", "elenco", "elenchi", "ditte", "imprese",
+    "iscritte", "iscritti", "richiedenti", "richiedente", "richieste", "richiesta",
+    "iscrizione", "iscrizioni", "alla", "alla", "della", "delle", "dei", "di",
+    "da", "in", "che", "hanno", "richiesto", "prefettura", "sondrio",
+})
+
+
+def _public_slug(value, *, legacy=False):
+    tokens = re.split(r"[-_]", value.casefold())
+    if legacy and tokens and re.fullmatch(r"[0-9]{1,10}", tokens[-1]):
+        tokens.pop()  # Legacy public content ID, not an arbitrary path token.
+    return bool(tokens and all(t in _PUBLIC_SLUG_TOKENS for t in tokens))
+
+
 def _target(href):
     # Reject ambiguous, credentialed and query/fragment-bearing links from
     # public diagnostics. Even a public authority can link a private portal.
@@ -37,11 +52,11 @@ def _target(href):
             return "restricted_or_ambiguous", None, url
         if p.hostname == "prefettura.interno.gov.it" and re.fullmatch(
                 r"/it/prefetture/sondrio/[a-z0-9-]+(?:/[a-z0-9-]+)*", p.path):
-            if "white-list" in p.path or "iscritt" in p.path or "richiedent" in p.path:
+            if _public_slug(p.path.rsplit("/", 1)[-1]) and "/" not in p.path.removeprefix("/it/prefetture/sondrio/"):
                 return "official_page_candidate", url, url
         if p.hostname in {"prefettura.it", "www.prefettura.it"} and re.fullmatch(
                 r"/sondrio/contenuti/[A-Za-z0-9_-]+\.htm", p.path):
-            if re.search(r"white[_-]?list|iscritt|richiedent", p.path, re.I):
+            if _public_slug(p.path.rsplit("/", 1)[-1][:-4], legacy=True):
                 return "legacy_official_page_candidate", url, url
         if p.hostname in {"prefettura.interno.gov.it", "prefettura.it", "www.prefettura.it"}:
             return "other_official_target_review_required", None, url
@@ -152,6 +167,24 @@ def audit(store, pin=PIN):
     return out
 
 
+def main():
+    try:
+        config = StoreConfig.from_env()
+        report = audit(EvidenceStore(client_for(config), config))
+    except Exception:
+        # Configuration/provider errors must not emit locations or credentials.
+        report = {
+            "scope": "sondrio_exact_dec07_landing_link_discovery",
+            "robot_revision": ROBOT_REVISION, "original_sha256": PIN[0],
+            "expected_bytes": PIN[1], "original_verified": False,
+            "review_only": True, "population_complete": False,
+            "source_edition_approved": False, "privacy_approved": False,
+            "public_release_eligible": False, "postgresql_writes": 0,
+            "public_promotions": 0, "review_code": "protected_source_read_unavailable",
+        }
+    print(json.dumps(report, sort_keys=True))
+    return 0
+
+
 if __name__ == "__main__":
-    config = StoreConfig.from_env()
-    print(json.dumps(audit(EvidenceStore(client_for(config), config)), sort_keys=True))
+    raise SystemExit(main())

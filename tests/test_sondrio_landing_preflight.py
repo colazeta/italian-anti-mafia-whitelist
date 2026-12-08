@@ -29,6 +29,8 @@ def test_separate_population_links_are_discovery_only():
     "https://private.example/PRIVATE", "https://prefettura.interno.gov.it/it/prefetture/sondrio/white-list?token=PRIVATE",
     "https://PRIVATE@prefettura.interno.gov.it/it/prefetture/sondrio/white-list",
     "javascript:PRIVATE", "https://prefettura.interno.gov.it/it/prefetture/sondrio/white-list#PRIVATE",
+    "https://prefettura.interno.gov.it/it/prefetture/sondrio/white-list-private",
+    "https://www.prefettura.it/sondrio/contenuti/White_list_PRIVATE.htm",
 ])
 def test_unreviewed_targets_and_credentials_are_redacted(target):
     p = qa.profile(html(target, target))
@@ -67,3 +69,12 @@ def test_unclosed_anchor_and_non_html_fail_closed():
         qa.profile(b"<html><a href='/a'>")
     with pytest.raises(ValueError):
         qa.profile(b"not HTML")
+
+def test_main_provider_error_is_redacted(monkeypatch, capsys):
+    def broken():
+        raise RuntimeError("PRIVATE PROVIDER DETAIL")
+    monkeypatch.setattr(qa.StoreConfig, "from_env", broken)
+    assert qa.main() == 0
+    captured = capsys.readouterr().out
+    assert "PRIVATE" not in captured
+    assert json.loads(captured)["review_code"] == "protected_source_read_unavailable"
