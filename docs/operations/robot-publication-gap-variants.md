@@ -33,3 +33,25 @@ The tests cover multiple distinct byte identities, SHA-identical aliases,
 separate listed/applicant files in a mixed group, partial checks and zero
 candidates, without relaxing any eligibility gate. The source-version history
 remains independent of this current attachment-clue diagnostic.
+
+
+## Finite Genova discovery correction (8 December 2026)
+
+The exact 3 December listed and applicant PDFs have independently rehashed
+archive evidence (protected run 48009273847, job 147283039920; issue #225
+comment 7515224229). The selected Genova series both remain dated 10 September.
+The abbreviated listed filename and two-digit year in both filenames were
+missed by the existing discovery heuristics. The correction recognises only
+the two exact official URL/SHA pairs, within the Genova report, with matching
+current/archive hashes and no explicit source binding. It does not interpret
+short years generally, treat a later replacement as reviewed or override a
+source binding. The population and date are discovery clues only: neither
+a certified date, parser approval, privacy approval nor a publication intent.
+
+On robot-state blob `a0b46e49d75c2f281f43c66740fd80108be3d22c` and selected
+source config blob `cea8644dbd829ef42148a02bd26365f23cbb0d08`, an independent
+recomputation of the prior and proposed rules yields 406 → 408 groups,
+414 → 416 links, 412 → 414 group/SHA pairs and 1004 → 1003 unclassified
+clues. Genova changes from 4 to 6 groups and 5 to 4 unclassified clues.
+This is a measurement correction, not a reduction in publication lag.
+No new asset, original redistribution, source manifest, selector or publisher.
