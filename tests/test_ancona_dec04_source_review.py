@@ -86,3 +86,23 @@ def test_pdf_title_accepts_explicit_edition_not_row_date_or_filename():
     assert not check(["Aggiornamento al 03/12/2026", "Impresa 1 del 04/12/2026"])[
         "candidate_date_in_prefecture_title"
     ]
+
+
+def test_pdf_title_rejects_conflicting_explicit_dates_regardless_of_order():
+    from white_list_archive.acquisition.ancona_dec04_source_review import _pdf_headings
+
+    title = ["Prefettura di Ancona", "White List"]
+    matching = "Aggiornamento al 4 dicembre 2026"
+    conflicting = "Edizione del 03/12/2026"
+    for lines in ([matching, conflicting], [conflicting, matching]):
+        report = _pdf_headings(_pdf(title + lines), "2026-12-04")
+        assert not report["candidate_date_in_prefecture_title"]
+
+
+def test_pdf_title_allows_repeated_matching_dates_in_different_formats():
+    from white_list_archive.acquisition.ancona_dec04_source_review import _pdf_headings
+
+    title = ["Prefettura di Ancona", "White List"]
+    lines = ["Edizione del 04/12/2026", "Aggiornamento al 4 dicembre 2026"]
+    report = _pdf_headings(_pdf(title + lines), "2026-12-04")
+    assert report["candidate_date_in_prefecture_title"]

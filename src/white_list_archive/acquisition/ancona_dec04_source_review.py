@@ -49,16 +49,21 @@ def _pdf_headings(raw: bytes, expected: str) -> dict:
             " ".join(lines[i:i + 2]) for i, line in enumerate(lines)
             if re.search(r"\b(?:aggiornat[oaie]|aggiornamento|edizione)\b", line)
         ]
+        explicit_matches = [
+            _date_label(match.group(), expected)
+            for candidate in candidates
+            for match in re.finditer(
+                r"\b(?:aggiornat[oaie]\s+al|aggiornamento\s*(?:al|del|:)|"
+                r"edizione\s*(?:del|:))\s*\d{1,2}(?:\s*[./-]\s*\d{1,2}\s*[./-]\s*|"
+                r"\s+[a-zà]+\s+)\d{4}(?!\d)", candidate,
+            )
+        ]
         return {
             "pages": len(pdf.pages),
-            "candidate_date_in_prefecture_title": issuer_and_register and any(
-                _date_label(match.group(), expected)
-                for candidate in candidates
-                for match in re.finditer(
-                    r"\b(?:aggiornat[oaie]\s+al|aggiornamento\s*(?:al|del|:)|"
-                    r"edizione\s*(?:del|:))\s*\d{1,2}(?:\s*[./-]\s*\d{1,2}\s*[./-]\s*|"
-                    r"\s+[a-zà]+\s+)\d{4}(?!\d)", candidate,
-                )
+            # One matching heading is not enough if another explicit edition
+            # date contradicts it. Equivalent repeated formats are harmless.
+            "candidate_date_in_prefecture_title": (
+                issuer_and_register and bool(explicit_matches) and all(explicit_matches)
             ),
         }
 
