@@ -1742,6 +1742,7 @@ def test_dec10_followup_uses_new_novara_pins():
 
 
 def test_dec10_followup_docx_counts_and_privacy():
+    import pytest
     from io import BytesIO
     from zipfile import ZipFile
     from white_list_archive.acquisition import dec10_followup_review as qa
