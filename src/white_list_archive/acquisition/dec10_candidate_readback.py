@@ -34,7 +34,7 @@ AGRIGENTO_PINS = (
 )
 
 
-def selected_push(event, *, github_sha, checkout_sha):
+def selected_push(event, *, github_sha, checkout_sha, marker=MARKER):
     """Only a designated push of the exact checked-out trusted main revision."""
     if not isinstance(event, dict) or not re.fullmatch(r"[a-f0-9]{40}", github_sha or ""):
         return False
@@ -45,10 +45,10 @@ def selected_push(event, *, github_sha, checkout_sha):
                 and event.get("ref") == "refs/heads/main"
                 and event.get("after") == head.get("id") == github_sha == checkout_sha
                 and isinstance(head.get("message"), str)
-                and head["message"].splitlines()[:1] == [MARKER])
+                and head["message"].splitlines()[:1] == [marker])
 
 
-def selected_from_environment():
+def selected_from_environment(*, marker=MARKER):
     if (os.environ.get("GITHUB_EVENT_NAME") != "push"
             or os.environ.get("GITHUB_REF") != "refs/heads/main"
             or os.environ.get("GITHUB_REPOSITORY") != REPOSITORY):
@@ -64,7 +64,7 @@ def selected_from_environment():
             check=True, timeout=5,
         ).stdout.strip()
         return selected_push(event, github_sha=os.environ.get("GITHUB_SHA"),
-                             checkout_sha=revision)
+                             checkout_sha=revision, marker=marker)
     except (OSError, KeyError, ValueError, subprocess.SubprocessError):
         return False
 
