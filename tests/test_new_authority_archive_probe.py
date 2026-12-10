@@ -1709,3 +1709,121 @@ def test_dec10_replacement_landing_does_not_repeat_attachment_reads(monkeypatch)
     assert current["attachment_readbacks_from_same_batch"] == 4
     assert current["context_diagnostic_completed"]
     assert not current["population_binding_approved"]
+
+
+def test_dec10_followup_exact_gate_is_separate():
+    from white_list_archive.acquisition import dec10_candidate_readback as original
+    from white_list_archive.acquisition import dec10_followup_review as qa
+    revision = "a" * 40
+    event = {"ref": "refs/heads/main", "after": revision,
+             "repository": {"full_name": original.REPOSITORY},
+             "head_commit": {"id": revision, "message": qa.MARKER}}
+    assert original.selected_push(event, github_sha=revision, checkout_sha=revision, marker=qa.MARKER)
+    assert not original.selected_push(event, github_sha=revision, checkout_sha=revision)
+    assert not original.selected_push(event, github_sha=revision, checkout_sha="b" * 40, marker=qa.MARKER)
+
+
+def test_dec10_followup_uses_new_novara_pins():
+    from white_list_archive.acquisition import dec10_followup_review as qa
+
+    def compare(store, *, pdf_pins, workbook_pins):
+        assert {p[1] for p in pdf_pins} == {
+            "ebf27fcc5022d7f4128a3240d8248f1605beb5e0a17a583260981a114b760a01",
+            "2e851d79af7606dbd15e517425772e8b2be033b660d3137820972d22ad7259dd"}
+        assert {p[1] for p in workbook_pins} == {
+            "15a8f758981156b42202eb5824fffdfb6e52d2948b642a95942eac68326bc358",
+            "252381e2561634ff37d47953b5ffc6c88faff777761bffa8a53bbe3a7b624904"}
+        return {"originals_verified": 4, "comparisons_completed": 2}
+
+    report = qa.audit_novara_current(None, compare)
+    assert report["comparisons_completed"] == 2
+    assert not report["format_equivalence_approved"]
+    assert not report["public_release_eligible"]
+
+
+def test_dec10_followup_docx_counts_and_privacy():
+    import pytest
+    from io import BytesIO
+    from zipfile import ZipFile
+    from white_list_archive.acquisition import dec10_followup_review as qa
+    import json
+
+    def package(rows):
+        xml = '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:tbl>'
+        xml += rows + '</w:tbl></w:body></w:document>'
+        buf = BytesIO()
+        with ZipFile(buf, "w") as archive:
+            archive.writestr("word/document.xml", xml)
+        return buf.getvalue()
+
+    def row(value):
+        return '<w:tr><w:tc><w:p><w:r><w:t>' + value + '</w:t></w:r></w:p></w:tc></w:tr>'
+
+    raw = package(row("Heading") + row("private synthetic name") + row("Heading") + row(""))
+    report = qa.docx_table_profile(raw)
+    assert report["counts"]["physical_rows"] == 4
+    assert report["counts"]["exact_first_row_repetitions"] == 1
+    assert report["counts"]["other_nonblank_rows"] == 1
+    assert report["counts"]["blank_other_rows"] == 1
+    assert "private synthetic name" not in json.dumps(report)
+    assert not report["logical_record_census_approved"]
+    with pytest.raises(ValueError):
+        qa.docx_table_profile(package('<w:tr><w:tc><w:tbl>' + row("nested") + '</w:tbl></w:tc></w:tr>'))
+
+
+def test_dec10_followup_campobasso_independent_readbacks():
+    from hashlib import sha256
+    from white_list_archive.acquisition import dec10_followup_review as qa
+    import json
+    html = b'<a href="/a.xlsx">Elenco imprese iscritte del 23 novembre 2026</a><a href="/b.docx">Elenco imprese richiedenti del 23 novembre 2026</a>'
+    docs = (b"private synthetic listed", b"private synthetic applicant")
+    digest = lambda raw: sha256(raw).hexdigest()
+    landing = (qa.HOST + "/", digest(html), len(html))
+    pins = tuple((population, qa.HOST + "/" + filename, digest(raw), len(raw), "2026-11-23")
+                 for population, filename, raw in zip(("listed", "applicant"), ("a.xlsx", "b.docx"), docs, strict=True))
+    blobs = {digest(raw): raw for raw in (html, *docs)}
+    calls = []
+
+    class Store:
+        def read_digest_verified(self, key):
+            calls.append(key)
+            return blobs[key]
+
+    def scanner(raw):
+        return {"physical_rows": 1}
+
+    report = qa.audit_campobasso(Store(), scanner, landing=landing, pins=pins, docx_scanner=scanner)
+    assert len(calls) == len(set(calls)) == 3
+    assert report["attachment_readbacks_verified"] == report["physical_profiles_completed"] == 2
+    assert all(r["explicit_candidate_date_label_matches"] == 1 for r in report["results"])
+    assert not report["source_edition_approved"]
+    assert "private synthetic" not in json.dumps(report)
+    blobs[pins[0][2]] = b"x" * pins[0][3]
+    report = qa.audit_campobasso(Store(), scanner, landing=landing, pins=pins, docx_scanner=scanner)
+    assert report["attachment_readbacks_verified"] == report["physical_profiles_completed"] == 1
+    assert report["results"][1]["attachment_readback_verified"]
+
+
+def test_dec10_followup_independent_failures(monkeypatch):
+    from white_list_archive.acquisition import dec10_followup_review as qa
+    calls = []
+
+    def fail(store, compare):
+        calls.append("novara")
+        raise ValueError("private diagnostic detail")
+
+    def succeed(store, scanner):
+        calls.append("campobasso")
+        return {"landing_diagnostic_completed": True, "attachment_readbacks_verified": 2,
+                "physical_profiles_completed": 2}
+
+    monkeypatch.setattr(qa, "audit_novara_current", fail)
+    monkeypatch.setattr(qa, "audit_campobasso", succeed)
+    monkeypatch.setattr(qa, "selected_from_environment", lambda **kw: False)
+    assert qa.run_selected(None, None, None) == ([], False)
+    assert not calls
+    monkeypatch.setattr(qa, "selected_from_environment", lambda **kw: True)
+    reports, failed = qa.run_selected(None, None, None)
+    assert failed and calls == ["novara", "campobasso"]
+    assert reports[0]["diagnostic_error_type"] == "ValueError"
+    assert "private diagnostic detail" not in str(reports)
