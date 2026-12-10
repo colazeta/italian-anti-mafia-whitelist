@@ -1610,3 +1610,102 @@ def test_vicenza_bounded_review_refuses_text_or_rows_after_expected_extent():
                  b'<row r="89"/><row r="1048576"/>'):
         with pytest.raises(ValueError, match="layout unresolved"):
             _vicenza_applicant_bounded_profile(_vicenza_bounded_sample(tail))
+
+
+def test_dec10_exact_push_gate():
+    from white_list_archive.acquisition import dec10_candidate_readback as qa
+    revision = "a" * 40
+    event = {"ref": "refs/heads/main", "after": revision,
+             "repository": {"full_name": qa.REPOSITORY},
+             "head_commit": {"id": revision, "message": qa.MARKER + "\n\nReview only."}}
+    assert qa.selected_push(event, github_sha=revision, checkout_sha=revision)
+    assert not qa.selected_push(event, github_sha=revision, checkout_sha="b" * 40)
+    assert not qa.selected_push({**event, "ref": "refs/heads/other"},
+                                github_sha=revision, checkout_sha=revision)
+    assert not qa.selected_push({**event, "head_commit": {"id": revision, "message": "Other " + qa.MARKER}},
+                                github_sha=revision, checkout_sha=revision)
+    assert not qa.selected_push({**event, "repository": {"full_name": "other/repo"}},
+                                github_sha=revision, checkout_sha=revision)
+
+
+def test_dec10_agrigento_reads_each_exact_original_once_and_fails_closed():
+    from hashlib import sha256
+    import json
+    from white_list_archive.acquisition import dec10_candidate_readback as qa
+    html = b'<a href="/a.pdf">Elenco imprese iscritte</a><a href="/b.pdf">Elenco imprese richiedenti</a>'
+    docs = (b"private test listed", b"private test applicants")
+    digest = lambda raw: sha256(raw).hexdigest()
+    landing = (qa.HOST + "/", digest(html), len(html))
+    pins = tuple((population, qa.HOST + "/" + filename, digest(raw), len(raw), "2026-12-04")
+                 for population, filename, raw in zip(("listed", "applicant"),
+                                                     ("a.pdf", "b.pdf"), docs, strict=True))
+    blobs = {digest(raw): raw for raw in (html, *docs)}
+    calls = []
+
+    class Store:
+        def read_digest_verified(self, key):
+            calls.append(key)
+            return blobs[key]
+
+    def scanner(raw, population, *, authority):
+        assert authority == "agrigento"
+        return {"physical_rows": 1, "logical_record_census_approved": False}
+
+    report = qa.audit_agrigento(Store(), scanner, landing=landing, pins=pins)
+    assert len(calls) == len(set(calls)) == 3
+    assert report["attachment_readbacks_verified"] == report["physical_profiles_completed"] == 2
+    assert report["landing_diagnostic_completed"]
+    assert not report["official_edition_date_approved"] and not report["public_release_eligible"]
+    assert "private test" not in json.dumps(report)
+    blobs[pins[0][2]] = b"x" * pins[0][3]
+    report = qa.audit_agrigento(Store(), scanner, landing=landing, pins=pins)
+    assert report["attachment_readbacks_verified"] == report["physical_profiles_completed"] == 1
+    assert not report["results"][0]["attachment_readback_verified"]
+    assert report["results"][1]["attachment_readback_verified"]
+
+
+def test_dec10_unselected_no_read_and_independent_failure(monkeypatch):
+    from white_list_archive.acquisition import dec10_candidate_readback as qa
+    calls = []
+
+    def fail(store):
+        calls.append("novara")
+        raise ValueError("private diagnostic detail")
+
+    def succeed(store, scanner):
+        calls.append("agrigento")
+        return {"landing_diagnostic_completed": True, "attachment_readbacks_verified": 2,
+                "physical_profiles_completed": 2}
+
+    monkeypatch.setattr(qa, "audit_novara_landings", fail)
+    monkeypatch.setattr(qa, "audit_agrigento", succeed)
+    monkeypatch.setattr(qa, "selected_from_environment", lambda: False)
+    assert qa.run_selected(None, None) == ([], False)
+    assert calls == []
+    monkeypatch.setattr(qa, "selected_from_environment", lambda: True)
+    reports, failed = qa.run_selected(None, None)
+    assert failed and calls == ["novara", "agrigento"]
+    assert reports[0]["diagnostic_error_type"] == "ValueError"
+    assert "private diagnostic detail" not in str(reports)
+
+
+def test_dec10_replacement_landing_does_not_repeat_attachment_reads(monkeypatch):
+    from hashlib import sha256
+    from white_list_archive.acquisition import dec10_candidate_readback as qa
+    html = b'<div>Elenco imprese iscritte <a href="/a.pdf">file</a></div>'
+    digest = sha256(html).hexdigest()
+    monkeypatch.setattr(qa, "NOVARA_NEW_LANDING", (qa.HOST + "/", digest, len(html)))
+    monkeypatch.setattr(qa.novara, "audit", lambda store: {"attachment_readbacks_verified": 4,
+                                                         "context_diagnostic_completed": True})
+    calls = []
+
+    class Store:
+        def read_digest_verified(self, key):
+            calls.append(key)
+            return html
+
+    previous, current = qa.audit_novara_landings(Store())
+    assert calls == [digest]
+    assert current["attachment_readbacks_from_same_batch"] == 4
+    assert current["context_diagnostic_completed"]
+    assert not current["population_binding_approved"]
