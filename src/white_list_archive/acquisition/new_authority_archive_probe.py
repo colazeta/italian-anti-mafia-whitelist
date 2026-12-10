@@ -1042,7 +1042,7 @@ def novara_pdf_pages(pages, population, *, authority="novara"):
     """Independent physical PDF census; date labels only, never record values."""
     if population not in _PDF_POPULATION_CUES:
         raise ValueError("Unknown population")
-    if authority not in {"novara", "nuoro", "reggio calabria", "catanzaro"}:
+    if authority not in {"novara", "nuoro", "reggio calabria", "catanzaro", "agrigento"}:
         raise ValueError("Unknown reviewed authority")
     counts, widths, shapes, dates = Counter(), Counter(), Counter(), Counter()
     anchor_counts, aligned_shapes, residual_alignment = Counter(), Counter(), Counter()
@@ -1884,6 +1884,11 @@ def audit_novara_cross_format(store, *, pdf_pins=NOVARA_PDF_PINS,
 def main() -> int:
     config = StoreConfig.from_env()
     store = EvidenceStore(client_for(config), config)
+    # Finite push-selected continuation; the existing shared workflow remains unchanged.
+    from white_list_archive.acquisition.dec10_candidate_readback import run_selected
+    finite_reports, finite_failed = run_selected(store, novara_pdf_profile)
+    for report in finite_reports:
+        print(json.dumps(report, sort_keys=True))
     december = audit_december_candidates(store)
     for report in december:
         print(json.dumps(report, sort_keys=True))
@@ -1925,7 +1930,7 @@ def main() -> int:
     dec03_incomplete = any(
         report.get("originals_verified", report.get("physical_profiles_completed", 0))
         != report["originals_expected"] for report in dec03)
-    return int(december_incomplete or dec03_incomplete or
+    return int(finite_failed or december_incomplete or dec03_incomplete or
                any(report["landing_readbacks_verified"] != 1 or
                    report["attachment_readbacks_verified"] != 2
                    for report in alessandria_landings) or
