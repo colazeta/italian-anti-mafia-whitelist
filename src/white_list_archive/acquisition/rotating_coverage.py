@@ -6,6 +6,7 @@ binding, publication, SQL write or live network retrieval is authorised.
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from uuid import UUID
 
@@ -237,6 +238,11 @@ def review(state, store, ledger, selector, catalog, revision, *, commissioning=F
 
 def run_if_selected(state, store, revision, event, selected_push):
     """Run on a completed territorial sweep or the explicit commissioning push."""
+    # The commissioning push also reaches ordinary CI. Only the protected
+    # transform job supplies the frozen index and uses the extra summary.
+    if (os.environ.get("GITHUB_JOB") != "transform"
+            or not isinstance(revision, str) or not transform._HEX40.fullmatch(revision)):
+        return None
     commissioning = event == "push" and selected_push(marker=MARKER)
     if event != "workflow_run" and not commissioning:
         return None

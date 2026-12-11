@@ -180,6 +180,14 @@ def test_only_regular_sweeps_and_marked_commissioning_run_and_require_private_re
         return rotation.run_if_selected(args[0], None, REV, event,
                                         lambda marker: approved and marker == rotation.MARKER)
 
+    # A main push is visible to every CI job. The commissioning title
+    # alone must never add a second JSON document to an ordinary CLI run.
+    monkeypatch.setenv("GITHUB_JOB", "static-and-db")
+    assert run("push", True) is None
+    assert run("workflow_run") is None
+    monkeypatch.setenv("GITHUB_JOB", "transform")
+    for revision in ("", "main", None):
+        assert rotation.run_if_selected(args[0], None, revision, "push", lambda **kw: True) is None
     for event in ("schedule", "push", "workflow_dispatch", "pull_request"):
         assert run(event) is None
     assert not reads and not saved
@@ -227,3 +235,12 @@ def test_stale_or_inconsistent_page_cannot_supply_a_current_link(monkeypatch, ki
         page[kind] = None
     private, out = rotation.review(*args)
     assert out["pairs_for_review"] == 0 and not private["prova"] and not reads
+
+
+def test_rotation_matches_the_protected_job_and_frozen_index_contract():
+    workflow = (Path(__file__).resolve().parents[1] /
+                ".github/workflows/transform-reviewed-captures.yml").read_text()
+    job = workflow.split("\n  transform:\n", 1)[1]
+    assert "environment: evidence-archive" in job
+    assert "ROBOT_STATE_REVISION: ${{ needs.freeze-inputs.outputs.robot_state_revision }}" in job
+    assert "python -m white_list_archive.acquisition.release_readiness" in job
