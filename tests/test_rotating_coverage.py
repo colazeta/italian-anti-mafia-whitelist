@@ -31,9 +31,12 @@ def _fixture(monkeypatch, *, listed="Elenco imprese iscritte", applicant="Elenco
         capture = {"capture_id": str(uuid4()), "captured_at": AT, "source_key": "prova-robot-discovery",
                    "byte_size": 120, "http_status": 200, "sha256": str(i + 1) * 64,
                    "content_type": "text/html" if url in pages else "application/pdf"}
-        resources[url] = {"role": "landing" if url in pages else "candidate", "capture_history": [capture]}
+        resources[url] = {"role": "landing" if url in pages else "candidate", "capture_history": [capture],
+                          "capture_ids": [capture["capture_id"]], "last_checked_at": AT, "resolved_url": url,
+                          "byte_size": capture["byte_size"], "sha256": capture["sha256"],
+                          "archived_sha256": capture["sha256"]}
     snap = {"authority_key": "prova", "status": "changed", "checked_at": AT,
-            "last_successful_check_at": AT, "resources": resources}
+            "last_successful_check_at": AT, "resources": resources, "captured_urls": list(resources)}
     state = {"schema_version": 1, "robots": {"prova": snap}}
     catalogue = {"schema_version": 1, "robots": [{"authority_key": "prova", "allowed_hosts": [HOST],
                                                   "landing_pages": pages, "sources": []}]}
@@ -98,6 +101,7 @@ def test_missing_or_unreliable_evidence_cannot_be_a_pair(monkeypatch, kind):
         resource["capture_history"].append(dict(item))
     elif kind == "shared_bytes":
         item["sha256"] = report["resources"][LEFT]["capture_history"][0]["sha256"]
+        resource["sha256"] = resource["archived_sha256"] = item["sha256"]
     elif kind == "bad_status":
         item["http_status"] = 403
     elif kind == "missing":
@@ -190,3 +194,36 @@ def test_only_regular_sweeps_and_marked_commissioning_run_and_require_private_re
     out = run("workflow_run")
     assert out["report_verified"] is False
     assert "pairs_for_review" not in out and "protected" not in json.dumps(out)
+
+
+def test_rechecked_unchanged_landing_page_preserves_the_original_time(monkeypatch):
+    args, reads = _fixture(monkeypatch)
+    report = args[0]["robots"]["prova"]
+    report["captured_urls"].remove(PAGE)
+    past = "2026-09-10T18:00:00Z"
+    report["resources"][PAGE]["capture_history"][0]["captured_at"] = past
+    private, out = rotation.review(*args)
+    assert reads == [PAGE, LEFT, RIGHT]
+    assert out["pairs_for_review"] == out["results"][0]["retained_pages"] == 1
+    assert private["prova"]["page_0"]["captured_at"] == past
+    assert private["prova"]["page_0"]["checked_at"] == AT
+
+
+@pytest.mark.parametrize("kind", ["sha256", "archived_sha256", "byte_size", "capture_ids", "last_checked_at",
+                                  "resolved_url", "duplicate", "changed", "future"])
+def test_stale_or_inconsistent_page_cannot_supply_a_current_link(monkeypatch, kind):
+    args, reads = _fixture(monkeypatch)
+    report = args[0]["robots"]["prova"]
+    report["captured_urls"].remove(PAGE)
+    page = report["resources"][PAGE]
+    page["capture_history"][0]["captured_at"] = "2026-09-10T18:00:00Z"
+    if kind == "duplicate":
+        page["capture_history"] *= 2
+    elif kind == "changed":
+        report["captured_urls"].append(PAGE)
+    elif kind == "future":
+        page["capture_history"][0]["captured_at"] = "2027-01-03T12:00:00Z"
+    else:
+        page[kind] = None
+    private, out = rotation.review(*args)
+    assert out["pairs_for_review"] == 0 and not private["prova"] and not reads

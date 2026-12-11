@@ -47,20 +47,37 @@ def _scope(ledger, selector, catalog):
 
 
 def _entry(report, url, role, start):
-    """Require one success in the current check window, excluding stale history."""
+    """Bind the current successful check to the precise archived original."""
     resource = report["resources"].get(url)
-    if not resource or resource.get("role") != role:
+    if (not resource or resource.get("role") != role
+            or resource.get("last_checked_at") != report["checked_at"]
+            or resource.get("sha256") != resource.get("archived_sha256")
+            or (role == "landing" and resource.get("resolved_url") != url)):
         return None
+    # Landing bytes are retained only on change. For an unchanged page,
+    # use the original capture ID carried forward by this successful check.
+    # A new or changed page, and every attachment, requires a fresh capture.
+    retained = role == "landing" and url not in report["captured_urls"]
     matches = []
     for h in resource.get("capture_history", []):
         at = transform._capture_timestamp_utc(h.get("captured_at"))
-        if at is not None and start <= at <= start + BUDGET:
+        if at is None:
+            continue
+        if retained:
+            if at >= start:
+                return None
+            if resource.get("capture_ids") == [h.get("capture_id")]:
+                matches.append(h)
+        elif start <= at <= start + BUDGET:
             matches.append(h)
     if len(matches) != 1:
         return None
     item = matches[0]
     limit = MAX_HTML if role == "landing" else MAX_ATTACHMENT
     if (item.get("source_key") != report["authority_key"] + "-robot-discovery"
+            or item.get("sha256") != resource.get("sha256")
+            or item.get("byte_size") != resource.get("byte_size")
+            or resource.get("capture_ids") != [item.get("capture_id")]
             or item.get("http_status") != 200
             or type(item.get("byte_size")) is not int or not 0 < item["byte_size"] <= limit
             or not transform._HEX64.fullmatch(item.get("sha256") or "")
@@ -116,6 +133,9 @@ def _review(store, robot, report, turn, summary, proofs, selected_hashes):
             continue
         raw, proofs[f"page_{index}"] = _verify(store, page)
         summary["pages_verified"] += 1
+        proofs[f"page_{index}"].update(captured_at=page["state"]["captured_at"],
+                                      checked_at=report["checked_at"])
+        summary["retained_pages"] += int(url not in report["captured_urls"])
         found, conflict = _links(raw, url, hosts)
         ambiguous |= conflict
         for role, links in found.items():
@@ -193,7 +213,7 @@ def review(state, store, ledger, selector, catalog, revision, *, commissioning=F
     details, results = {}, []
     for k in chosen:
         item = {"authority": k, "track": "expansion" if k in gaps else "update",
-                "pages_verified": 0, "attachments_verified": 0,
+                "pages_verified": 0, "retained_pages": 0, "attachments_verified": 0,
                 "listed_links": None, "applicant_links": None}
         details[k] = {}
         try:

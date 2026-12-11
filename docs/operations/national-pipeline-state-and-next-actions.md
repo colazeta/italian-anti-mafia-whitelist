@@ -52,9 +52,12 @@ still apply.
   and one already selected authority with candidate material. These are
   scheduling clues. The counts do not measure confirmed new editions.
 - Use only the protected catalogue and original bytes. Read up to three
-  approved landing pages and two attachments per authority. Each reading
-  needs a unique, successful discovery capture within 150 seconds of that
-  authority's check. Page and attachment limits are 250 kB and 2.5 MB.
+  approved landing pages and two attachments per authority. A new page or
+  attachment needs a unique discovery capture within 150 seconds of the check.
+  For an unchanged page, match the current check, retained capture ID, URL,
+  bytes and both digests before verifying the original. Preserve both times
+  and count retained pages separately. Page and attachment limits are 250 kB
+  and 2.5 MB.
   No live downloads, database connections or new timer are involved.
 - Inspect the `rotating_coverage_review` summary on shard 1. Require
   `report_verified` and the private evidence before follow-up. Unverified
