@@ -17,6 +17,8 @@ The [selected release](../../data/publication/public_snapshot.json) contains **7
 
 This audit used [main fa55582](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/fa55582db3a304735f91b0a0e306eb9e00be3a69) and [robot-state 6cb8612](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/6cb8612c0bf754769e817a0e49f5b5cb0cf358ff). Keep the selected directory's 74 mapped authorities, the internal discovery inventory and the robot check feed separate. In particular, 65 old `NEVER_CHECKED` flags in the monitor do not describe the current robot run. The selector ledger deliberately leaves live verification null. Deployment evidence belongs to the [publisher](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48260224675) and dated readback.
 
+The [first candidate build](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48882375887/job/150327042996) received HTTP 403 while rediscovering the national directory. For builds that preserve selected sources, use only the territorial identities and official links in the verified five-file restore. Require exact agreement with the 106-key seed after the [four alias joins](../../data/source_registry/national_index_authority_aliases.csv). Recompute mappings and publication flags from current reviewed inputs. A corrupt or incomplete directory stops the build. Live index discovery and link audits remain independent. An unavailable link is never a successful check. Review directory changes separately before adopting a different roster.
+
 ## Decisions and acceptance tests
 
 | Phase and priority | Evidence and dependency | Action and measurable exit |

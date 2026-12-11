@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import json
 from collections import Counter
 from pathlib import Path
 
@@ -41,7 +42,7 @@ def test_verified_primary_pages_reference_seeded_authorities():
     assert all(row["landing_url"].startswith("https://") for row in pages)
 
 
-def test_national_index_authority_aliases_reference_seeded_and_verified_catalog_keys():
+def test_national_index_aliases_require_verified_sources_or_exact_robot_landing_urls():
     authorities = {row["authority_key"] for row in _read_csv("territorial_authorities.csv")}
     verified = {row["authority_key"] for row in _read_csv("verified_primary_pages.csv")}
     aliases = _read_csv("national_index_authority_aliases.csv")
@@ -49,7 +50,15 @@ def test_national_index_authority_aliases_reference_seeded_and_verified_catalog_
     assert len({row["national_index_key"] for row in aliases}) == len(aliases)
     assert all(row["national_index_key"] and row["catalog_authority_key"] and row["reason"] for row in aliases)
     assert {row["catalog_authority_key"] for row in aliases} <= authorities
-    assert {row["catalog_authority_key"] for row in aliases} <= verified
+    robots = json.loads((REGISTRY / "prefecture_robots.json").read_bytes())["robots"]
+    series = {row["authority_key"] for row in _read_csv("source_series_inventory.csv")}
+    assert {"bolzano-bozen", "pesaro-e-urbino"} <= verified
+    for row in aliases:
+        key = row["catalog_authority_key"]
+        if key not in verified:
+            assert key not in series
+            landing = f"https://prefettura.interno.gov.it/it/prefetture/{row['national_index_key']}/evidenza/white-list"
+            assert [r["authority_key"] for r in robots if landing in r["landing_pages"]] == [key]
     assert any(
         row["national_index_key"] == "pesaro-urbino" and row["catalog_authority_key"] == "pesaro-e-urbino"
         for row in aliases

@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-from white_list_archive.acquisition.national_index import discover_national_index
+from white_list_archive.acquisition.national_index import NationalIndexEntry, discover_national_index
 from white_list_archive.parsers.cosenza_combined_v2 import PARSER_NAME as COSENZA_PARSER_NAME
 from white_list_archive.parsers.cosenza_combined_v2 import PARSER_VERSION as COSENZA_PARSER_VERSION
 from white_list_archive.parsers.cosenza_combined_v2 import parse_pdf as parse_cosenza
@@ -1673,8 +1673,11 @@ def build_prefecture_index(
     config: dict[str, Any],
     verified_pages: Path,
     source_series: Path,
+    *,
+    entries: list[NationalIndexEntry] | None = None,
 ) -> dict[str, Any]:
-    entries = discover_national_index(max_pages=12, timeout=45)
+    if entries is None:
+        entries = discover_national_index(max_pages=12, timeout=45)
     if len(entries) < 90:
         raise RuntimeError(f"National White List index unexpectedly small: {len(entries)} entries")
 

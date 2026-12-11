@@ -22,6 +22,10 @@ White List landing pages that have been independently verified against an offici
 
 The 11 December 2026 inventory includes 79 verified primary pages for 106 authorities.
 
+### `national_index_authority_aliases.csv`
+
+The four explicit aliases join Ministry link slugs to territorial keys. La Spezia and Monza e della Brianza each have an exact corroborating robot landing URL. Both remain unclassified by population. No URL is fetched or inserted on the basis of an alias.
+
 ### `pilot_source_profiles.csv`
 
 A deliberately heterogeneous pilot sample used to design source-series and parser taxonomy before attempting national parsing. It records publication models, populations, formats and historical-snapshot signals.
