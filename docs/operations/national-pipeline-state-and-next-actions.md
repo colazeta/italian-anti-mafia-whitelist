@@ -1,4 +1,85 @@
-# National pipeline: operational states and remaining work
+# National pipeline and research roadmap
+
+**11 December 2026** · [Operations #225](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225) · [Coverage #380](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/380) · [Preservation #163](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/163)
+
+## What is available
+
+The [selected release](../../data/publication/public_snapshot.json) contains **74,505 source-document presences from 74 of 106 authorities**. Its 142 sources cover 77 register scopes. Reference dates range from 22 May to 12 November 2026. A national count of unique businesses cannot be inferred. The first target of 85 requires **11 additional authorities verified on the live portal**.
+
+| Measure | Evidence at the checkpoint | Interpretation |
+|---|---|---|
+| Territorial monitoring | [106 configured robots](../../data/source_registry/prefecture_robots.json), [106 checks](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48874696887), 104 non-partial, 2 partial | Pistoia had two acquisition errors. Cosenza had 29 pending URLs. A changed page does not establish a new list. |
+| Discovery | [Pages](../../data/source_registry/verified_primary_pages.csv) and [series](../../data/source_registry/source_series_inventory.csv) moved from 75 / 148 to **79 / 156** in this revision. Both populations mapped in 82 of 82 inventoried scopes. | The denominator excludes 27 authorities. Bologna, Ferrara and Modena have two regimes each. Five mapped authorities still lack a selected public release. |
+| Selected and served | [17 November release](https://github.com/colazeta/italian-anti-mafia-whitelist/releases/tag/public-data-44159882124-1) and [portal](https://colazeta.github.io/italian-anti-mafia-whitelist/), checked 11 December at 21:37 UTC | Release manifest matched the selector. Each of five decompressed files equalled the served bytes, length and SHA-256. CSV and JSON both contained 74,505 rows. Regenerating the selected fields reproduced the [monitor](../../data/monitoring/national_coverage.json). |
+| Later attachment clues | 426 groups, 434 links, 432 group/hash pairs in 31 of 74 comparable authorities, plus 1,037 unclassified clues | The [portal calculation](../../public-site/robots.js) uses filename dates and content hashes. HTML refreshes need separate date checks. Keep variants and 32 authorities without a baseline separate. |
+| Processing | [Robot-triggered transformer](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48878165429) failed on all four shards. 40 candidate quarantine outcomes had private readback, 0 extracted, 0 successful extraction reuses. | The 40 include reused quarantines. 1,288 routable candidates and 386 initial deferrals are a separate queue. The selector excludes authorities without reviewed publication mappings. |
+| Production and recovery | Direct SQL returned HTTP 402 on 11 December. All four database probes were unavailable. [Cosenza preflight](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48878165534) failed. [Historical run](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48878165508) skipped both processing jobs. | The quota dimension and current row counts are unknown. The 10 canonical validation flags and 3 durable evidence flags in the monitor are historical attestations. They do not measure current database population or national R2 completeness. |
+
+This audit used [main fa55582](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/fa55582db3a304735f91b0a0e306eb9e00be3a69) and [robot-state 6cb8612](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/6cb8612c0bf754769e817a0e49f5b5cb0cf358ff). Keep the selected directory's 74 mapped authorities, the internal discovery inventory and the robot check feed separate. In particular, 65 old `NEVER_CHECKED` flags in the monitor do not describe the current robot run. The selector ledger deliberately leaves live verification null. Deployment evidence belongs to the [publisher](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48260224675) and dated readback.
+
+The [first candidate build](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48882375887/job/150327042996) received HTTP 403 while rediscovering the national directory. For builds that preserve selected sources, use only the territorial identities and official links in the verified five-file restore. Require exact agreement with the 106-key seed after the [four alias joins](../../data/source_registry/national_index_authority_aliases.csv). Recompute mappings and publication flags from current reviewed inputs. A corrupt or incomplete directory stops the build. Live index discovery and link audits remain independent. An unavailable link is never a successful check. Review directory changes separately before adopting a different roster.
+
+## Decisions and acceptance tests
+
+| Phase and priority | Evidence and dependency | Action and measurable exit |
+|---|---|---|
+| 0 · P0 · Audit | Baseline above. [#67](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/67) remains open. Main reported unprotected with no repository rulesets. | Refresh from exact revisions, inspect active runs and any pending selector first. Require passing checks on the reviewed head, serial merge and post-merge evidence. Review automated writers before changing server-side protection. |
+| 1 · P0 · Restore the operating loop | [Database boundary](transform-database-availability.md). The last inspected [candidate](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48009273890) returned `no_release_delta`. | Confirm provider availability and identify the exhausted allowance before changing capacity. Verify a committed [production checkpoint](private-production-checkpoints.md) and its readback. Advance one reviewed pair through persisted capture, interpretation, finite intent, unchanged unrelated rows/reports, proposal, selector and 5/5 live hashes and sizes. Repeat the same inputs with zero duplicate releases. |
+| 2 · P0 · Expand coverage | 74 → 85 → 95 → 106. See the queue below. | Qualify both populations for each regime, including explicitly combined or shared sources. Require physical reconciliation, date and privacy decisions, versioned bindings and [publication handoff](validated-candidate-publication-handoff.md). Recount actual selected authorities after deployment. Keep exceptions in the 106 denominator. |
+| 3 · P1 · Populate the relational model | [Parser and projection contracts](../architecture/parser-families-and-semantic-pipeline.md). Current production totals unavailable. | For each authority, join original, capture, labelled inputs, parse snapshot, attributed edition, semantic observation and resolution. Report counts, nulls, conflicting identifiers and unmatched links per layer. Require zero unexplained count or provenance mismatches and idempotent replay. Never merge by name alone. |
+| 4 · P0 preservation, P1 history | [7 November recovery](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/42404767266) exercised a primary-provider restore. [Independent recovery](../architecture/evidence-recovery.md) remains open. | Reconcile every selected input including bundles against immutable bytes and receipts. Measure verified, missing and unknown separately. Restore a frozen sample and database graph on an authorised independent target, verify hashes and role coverage. Preserve intervening versions and distinguish observation from legal effect. |
+| 5 · P2 · Geography and external links | [Cosenza benchmark](../../README.md#geography-strategy) found 624 candidates among 1,298 addresses. | Replicate against Pistoia, report accepted, ambiguous and unmatched shares by precision, version ISTAT/SITUAS and NUTS, retain originals. Require match provenance and a reviewed false-match sample before linking procurement data. |
+| 6 · P1 · Public access and correction | Five static files. [#218](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/218) and [MCP PR #220](https://github.com/colazeta/italian-anti-mafia-whitelist/pull/220) remain open. Full JSON is 113,124,950 bytes. | Reuse a single release manifest for scoped search, catalogue, dictionaries, API and MCP. Test low-bandwidth mobile access, keyboard use, identical scope totals and explicit dates. Keep elections separate. Before expanding exposed fields, review sole-trader exposure, retention and reuse, record private correction requests, verify affected derivatives and propagate corrections via a reviewed successor. |
+| 7 · P2 · Research | [Research pilot](../../research/white_list_performance_pilot/README.md) has a separate experimental denominator. [#217](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/217) tracks date anomalies. | Reproduce descriptive counts with the selected tag, unit, period, denominator, missingness and exclusions. Compare only compatible cohorts and sector schemes. Publish a duration only with evidenced start and end dates. No risk ranking, automatic removal or legal-status inference. |
+| 8 · P1 · Routine operation | One territorial scheduler, serial transformer and single publisher. Availability and persistent cost remain material constraints. | Track check age, error age, queue residence, fresh versus reused quarantines, storage growth, Actions minutes, database usage, restore results and bytes per lookup. Require an unattended refresh and a restore drill within documented limits before moving to routine operation. Keep external geocoding opt-in. |
+
+## Expansion queue
+
+The [archived landing review](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48878165429/job/150312453588) independently rehashed the official pages and attachments. For Reggio Calabria, Vicenza and Rovigo each exact link had one human-readable population match and no conflict. [Savona](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48878165429/job/150312453581) met the same discovery test on two archived versions. The eight new inventory rows identify recurring series. No discovery capture is relabelled and no provisional digest becomes an approval.
+
+| Authority | Listed evidence | Applicant evidence | Next decision |
+|---|---|---|---|
+| Reggio Calabria | 556 physical rows, one heading and one numbered placeholder, 554 provisional observations | 758 physical rows, 77 headings, 681 provisional observations | The [December profiles](../../src/white_list_archive/acquisition/dec03_projection_review.py) supersede the November candidate for current review. Resolve 30 + 2 unknown outcomes, 2 + 2 nonblank unparsed dates and 14 + 31 raw identifiers without structured tokens. Review 2 + 5 sixteen-character tokens for privacy. Neither exact anchor independently dates its PDF. |
+| Savona | Pair 485 carries a 30 November printed update. Repeated identifiers need source-level disposition. | Companion PDF also carries the printed date. | Reconcile the [physical and logical census](../sources/savona-late-november-printed-dates.md) and compare later alternatives separately. |
+| Rovigo | Role-labelled DOC | Separate role-labelled DOC | Recover table boundaries, continuation rows and explicit dates before rotating to newer URLs. |
+| Vicenza | Role-labelled XLSX | Separate role-labelled XLSX | Verify sheet bounds, non-cell content and date evidence for each version before accepting a family. |
+| Salerno | Ten linked sector pages | Paginated application list | [Bound a complete collection](../sources/salerno-linked-web-lists-2026-12-08.md) and compare opening and closing totals. Samples alone cannot establish completeness. |
+| Rieti | Candidate XLSX | Candidate XLSX | The two exact links lack independent role labels. Resolve header roles, identifiers and dates before inventory promotion. |
+| Novara | PDF and workbook alternatives | PDF and workbook alternatives | Use the [exact comparison](../sources/dec10-novara-campobasso-followup.md). Reconcile residual rows without concatenating formats. |
+| Verona | Dedicated page and PDF | Dedicated page and PDF | Verify date and contents within each [role-specific input](verona-pdf-archive-preflight-2026-11-23.md). |
+| La Spezia | Dedicated HTML | Dedicated HTML | Reconcile updated tables and [unlabelled rows](la-spezia-archived-html-source-review-2026-11-23.md). |
+| Oristano | ODS | ODS | Verify worksheet roles and multiple identifiers against exact [landing evidence](dec04-chieti-oristano-current-review.md). |
+| Trieste | Ten sector hypotheses | Separate candidate PDF | Reconcile memberships across sectors without counting repeated companies as new entities. |
+
+These eleven form a working queue for 85. Other authorities can advance first when stronger evidence is available. For the other 21, both roles remain subject to individual verification in the [national ledger](../../data/monitoring/national_coverage.json) and #380.
+
+| Remaining authorities | Evidence gap and action |
+|---|---|
+| Latina, Siena, Teramo, Venezia, Verbano-Cusio-Ossola | Reconcile the two candidate families independently, check dates and separate technical replacements from editions. |
+| Ragusa, Vibo Valentia, Rimini | Reconstruct the listed sector denominator and check the applicant source separately. Do not equate a generic list with applications. |
+| Reggio Emilia | Separate ordinary and reconstruction regimes for each population. Review any comprehensive-file overlap. |
+| Isernia, Livorno, Massa-Carrara, Nuoro, Pavia, Terni, Vercelli | Establish applicant or combined coverage while verifying the listed candidates. Preserve unknowns and superseded dates. |
+| Mantova, Monza e della Brianza, Sondrio, Varese | Check landing links and both roles. Exclude unrelated documents. Follow the [Sondrio origin review](sondrio-archived-landing-links-2026-12-07.md) before extending collection. |
+| Treviso | Verify the [paired evidence](../sources/treviso-exact-current-pair-2026-12-07.md) against replacements. Keep distinct dates per population. |
+
+### Capture provenance and the current edition queue
+
+The [paired check](../../src/white_list_archive/acquisition/paired_discovery.py) reuses the protected readiness job for five exact windows, including Rieti as a separate unresolved case. The designated main push uses the exact subject `Verify paired discovery captures for the national coverage review`. It attempts one landing and two attachments per authority within the original robot budget. The immutable catalogue, check timestamp, URL, source, full content and both links must agree. Rieti can pass link verification while role verification remains false. The private report retains the proof. Only aggregate outcomes leave the worker. Acceptance requires 15/15 readbacks, five linked pairs and separate role results in the actual job. Scheduled runs do no additional work.
+
+[PR #323](https://github.com/colazeta/italian-anti-mafia-whitelist/pull/323) reconciled the **16 November** Reggio candidate at 544 / 703. Retain its [dossier](../sources/reggio-calabria-candidate-review-2026-11-16.md) independently of the 554 / 681 December pair. Do not import the September draft #219. The review date in the inventory denotes this evidence check, never the official date of an edition.
+
+In parallel, [archived HTML readiness](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48878165429/job/150312453561) found a priority refresh for **Taranto**. Both pages explicitly report 11 December against 6 November selected, a potential 35 days per population. Check 401 listed-source observations including 178 updates, 220 applications, eight malformed listed dates and six plus two raw-only identifiers. Verify closed fields and the database capture links before a new replay request. Biella (4 December, 133 / 111) and Como (1 December, 400 / 14) follow. Reconcile Como's published counters with physical rows. No intent has been granted by these counts. Resume [#267](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/267) for the residual Catania provenance gap. Preserve the explicit hold on #495 and keep #490 independent.
+
+### Updating this page
+
+1. Recheck main, issue comments, open PRs and active writers. Pin robot-state separately. Read the selected manifest before using any counts. Resume an existing proposal before starting another.
+2. Run `white-list-source-population-coverage` with temporary JSON and CSV destinations. Compare each authority's selected sources with the frozen robot report via `robotPublicationGap`. Track partial checks independently.
+3. Use `python -m white_list_archive.publishing.public_snapshot verify-live --manifest data/publication/public_snapshot.json`. Check the five release assets as well. Regenerate selected monitoring on a temporary copy from the verified registry and compare the result. Preserve the last known good release on failure.
+4. Record the exact run, denominator, change, unknowns, next gate and any open reservation in #225. Cross-link #380 for expansion. Update the table above when a gate changes. Keep archived observations and dated receipts intact.
+
+## Historical implementation baseline
+
+The November checkpoint below explains earlier decisions. The queue above supersedes its priority order.
 
 Checkpoint: 15 November 2026. Runtime evidence belongs in issue #225 and the
 existing private operational reports. The table maps actual stored/runtime states;
@@ -24,7 +105,7 @@ national original-byte replay and genuinely independent original recovery remain
 separate acceptance criteria. Issue #16's closed label is not evidence of the
 independent-provider control: its latest substantive comments retain that limit.
 
-## Persistent observation and metric definitions
+### Persistent observation and metric definitions
 
 - `production_checkpoint` retains transaction-consistent private PostgreSQL
   counts with source tables, timestamps and explicit structural/integrity limits.
@@ -70,7 +151,7 @@ the two committed backfills. The full approved backfill becomes **124/142**
 verified scopes: 122 reused + 2 new, 3 deferred, 8 quarantines, 7 missing index
 bindings; those outcome counts reconcile to 142.
 
-## Priority order after the Biella release
+### Historical priorities after the Biella release
 
 1. **Como 10 November, then Taranto 6 November:** original/provenance/date/parser
    metadata already verified by the bounded cohort. Add exhaustive physical-row

@@ -16,11 +16,11 @@ The current layers are:
 6. **PostgreSQL `geo.*`** — derived geocoding candidates/results and versioned geographic-unit assignments.
 7. **PostgreSQL `mart.*`** — curator/statistical read surfaces, including `mart.address_geography`.
 8. **Dataset Explorer audit package** — private browser with per-table CSVs and preserved original source documents.
-9. [`../data/releases/`](../data/releases/) — deliberately reviewed public/reuse products. There is no row-level public White List release yet.
+9. The [selected version](../data/publication/public_snapshot.json) identifies the [reviewed public files](https://github.com/colazeta/italian-anti-mafia-whitelist/releases/tag/public-data-44159882124-1). The [public portal](https://colazeta.github.io/italian-anti-mafia-whitelist/) serves five derivatives. Each registry row represents a source-backed observation. Use the selector for current filenames, lengths and SHA-256 values.
 
 ## National source and parser registry
 
-`data/source_registry/` currently includes 106 territorial authorities, 34 independently verified primary White List pages, 28 qualified recurring source series, parser families, parser bindings, semantic profiles and 11 dated Cosenza editions identified for historical recovery.
+The [operational roadmap](operations/national-pipeline-state-and-next-actions.md) separates inventories, checks, current production evidence and release totals. The [registry](../data/source_registry/) also holds versioned parser and semantic profiles and 11 dated Cosenza editions identified for historical recovery.
 
 ### Mandatory two-population coverage
 
@@ -45,13 +45,13 @@ builds a deterministic ledger with statuses such as:
 - `COVERED_COMBINED_SERIES`;
 - `UNRESOLVED_REQUIRES_REVIEW`.
 
-Missing discovery is never interpreted as “not published”. At the current 34 verified-page / 28 source-series baseline the ledger contains **35 register/discovery scopes**: **12 complete**, **23 unresolved/incomplete**. Bologna contributes a second scope because ordinary and post-sisma registers are treated separately.
+On 11 December 2026 the discovery ledger covers 79 verified authorities, 156 series and 82 known register scopes. Both populations are mapped in each of these scopes. The 27 other authorities remain outside that denominator. Keep missing populations unresolved. Bologna, Ferrara and Modena have separate ordinary and reconstruction scopes.
 
 The **Copertura nazionale** tab of the internal Explorer shows this matrix directly.
 
 ## Cosenza source/semantic/canonical population
 
-The current parser-v2 profile records:
+The reproducible Cosenza benchmark for the two frozen inputs records:
 
 - 1,327 source observations on 28 June 2026;
 - 1,334 on 3 August 2026;
@@ -60,7 +60,7 @@ The current parser-v2 profile records:
 - 913 observed listing dates;
 - 428 observed nominal expiry dates.
 
-Automatic downstream processing currently materialises:
+The benchmark materialises:
 
 - 2,661 entity observations;
 - 3,258 identifier observations;
@@ -93,7 +93,7 @@ The intended fields include:
 
 The preferred primary source for Italian civic coordinates is **ANNCSU**, with **ISTAT/SITUAS** for administrative units and versioned NUTS for European statistical geography. External geocoding is a labelled fallback.
 
-**Current status:** the schema and relational integrity tests are implemented, but the 1,298 Cosenza canonical addresses have **not yet been bulk-geocoded/enriched**. The public ANNCSU massive-download page is available, but its current download endpoint rejects the automated GitHub runner. This blocker is tracked explicitly; the Explorer therefore shows geography objects as `NOT_YET_POPULATED` / `NOT_YET_PROCESSED`, not as completed data.
+The [Cosenza validation benchmark](../README.md#geography-strategy) found 624 candidates among 1,298 addresses. Keep candidate matches, accepted geocodes and the precision of the accepted locations separate. Read the populated production tables before describing national geographic coverage.
 
 See [`architecture/geography-and-population-coverage.md`](architecture/geography-and-population-coverage.md).
 
@@ -189,9 +189,9 @@ white-list-table-bundle \
   --preview-limit 50
 ```
 
-## What does not exist yet
+## Operational limits
 
-There is still no durable hosted PostgreSQL instance, completed bulk geography enrichment, final public row-level browser or permanent source-document object store. The current database is reproducibly reconstructed in workflows and the audit Explorer remains private/retention-bound.
+The protected archive uses content-addressed R2 storage and a hosted PostgreSQL service. The [operational roadmap](operations/national-pipeline-state-and-next-actions.md) records the current database access limitation, evidence for individual originals and the outstanding independent recovery test. The internal Explorer remains private. Check the selected release and actual deployment separately before reporting public coverage.
 
 ## Interpretation warning
 

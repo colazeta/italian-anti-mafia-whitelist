@@ -8,7 +8,9 @@ import os
 import tempfile
 from collections import Counter
 from pathlib import Path
+from urllib.parse import urlparse
 
+from white_list_archive.acquisition.national_index import NATIONAL_INDEX_URL, NationalIndexEntry
 from white_list_archive.publishing.frozen_release import (
     PUBLIC_PROJECTOR_REVISION,
     build_registry_from_release,
@@ -20,6 +22,7 @@ from white_list_archive.publishing.public_snapshot import restore
 from white_list_archive.publishing.public_national_registry import (
     build_prefecture_index,
     build_registry,
+    _authority_key_from_url,
     _semantic_digest,
     write_prefecture_csv,
     write_registry_csv,
@@ -62,6 +65,38 @@ def _write_rows(path: Path, rows: list[dict[str, str]], fieldnames: list[str]) -
         writer.writerows(rows)
 
 
+SOURCE_REGISTRY = Path(__file__).resolve().parents[3] / "data/source_registry"
+
+
+def _selected_index_entries(directory: dict, aliases: Path) -> list[NationalIndexEntry]:
+    """Take only the Ministry directory identities from the verified five-file restore."""
+    expected = {row["authority_key"] for row in _read_rows(SOURCE_REGISTRY / "territorial_authorities.csv")}
+    canonical = {row["national_index_key"]: row["catalog_authority_key"] for row in _read_rows(aliases)}
+    meta, rows = directory["meta"], directory["prefectures"]
+    if (meta["national_index_url"] != NATIONAL_INDEX_URL or meta["authority_count"] != len(rows)
+            or len(rows) != len(expected) or len(expected) != 106):
+        raise ValueError("Selected national directory has an invalid origin or denominator")
+    seen, entries = set(), []
+    for row in rows:
+        key = canonical.get(row["authority_key"], row["authority_key"])
+        urls = row["official_white_list_urls"]
+        name, title = row["jurisdiction_name"], row["national_index_title"]
+        if (key not in expected or key in seen or not isinstance(urls, list) or not urls
+                or len(urls) != len(set(urls)) or not name or not title):
+            raise ValueError("Invalid or duplicate selected territorial identity")
+        seen.add(key)
+        for url in urls:
+            parsed = urlparse(url)
+            slug = _authority_key_from_url(url, name)
+            italian = parsed.path.startswith("/it/prefetture/")
+            german = key == "bolzano-bozen" and parsed.path.startswith("/de/prefetture/bolzano/")
+            if (parsed.scheme != "https" or parsed.netloc != "prefettura.interno.gov.it"
+                    or not (italian or german) or canonical.get(slug, slug) != key):
+                raise ValueError("Selected Ministry link does not match its territorial identity")
+            entries.append(NationalIndexEntry(name, title, url, NATIONAL_INDEX_URL))
+    return entries
+
+
 def _alias_inputs(
     verified_pages: Path,
     source_series: Path,
@@ -77,6 +112,13 @@ def _alias_inputs(
         catalog_key = alias["catalog_authority_key"]
 
         matches = [row for row in verified if row["authority_key"] == catalog_key]
+        # A reviewed territorial alias can predate verification of the populations.
+        # It must resolve to an actual robot landing page, and grants no mapping.
+        if not matches and not any(row["authority_key"] == catalog_key for row in series):
+            robots = json.loads((SOURCE_REGISTRY / "prefecture_robots.json").read_bytes())["robots"]
+            landing = f"https://prefettura.interno.gov.it/it/prefetture/{national_key}/evidenza/white-list"
+            if [r["authority_key"] for r in robots if landing in r["landing_pages"]] == [catalog_key]:
+                continue
         if len(matches) != 1:
             raise RuntimeError(
                 f"Authority alias {national_key}->{catalog_key}: expected exactly one verified primary page, got {len(matches)}"
@@ -216,6 +258,7 @@ def _build_registry_from_selected_inputs(
     preserved_source_keys: tuple[str, ...] = (),
     public_snapshot_manifest: Path | None = None,
     require_archived_changes: bool = False,
+    selected_directory: Path | None = None,
 ) -> dict:
     """Select live legacy mode or strict archive-backed release replay.
 
@@ -238,6 +281,7 @@ def _build_registry_from_selected_inputs(
         return _build_with_preserved_public_sources(
             config, work_dir, preserved_source_keys, public_snapshot_manifest,
             release_manifest_path=release_manifest_path,
+            selected_directory=selected_directory,
             runtime_code_revision=runtime_code_revision,
         )
     release_manifest = None
@@ -313,6 +357,7 @@ def _read_scope_binding(path: Path, cfg: dict) -> dict:
 def _build_with_preserved_public_sources(
     config: dict, work_dir: Path, keys: tuple[str, ...], manifest_path: Path,
     *, release_manifest_path: Path | None = None, runtime_code_revision: str | None = None,
+    selected_directory: Path | None = None,
 ) -> dict:
     """Compose explicit approved public editions with newly checked source scopes.
 
@@ -326,6 +371,8 @@ def _build_with_preserved_public_sources(
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     with tempfile.TemporaryDirectory(prefix='approved-public-editions-') as temporary:
         restore(manifest, Path(temporary))
+        if selected_directory is not None:
+            selected_directory.write_bytes((Path(temporary) / "prefectures.json").read_bytes())
         approved = json.loads((Path(temporary) / 'registry.json').read_text(encoding='utf-8'))
     validate_registry(approved)
     preserved_records, preserved_reports = [], []
@@ -465,6 +512,7 @@ def main(argv: list[str] | None = None) -> int:
             args.authority_aliases,
             Path(tmp),
         )
+        selected_directory = Path(tmp) / "prefectures.json" if args.public_snapshot_manifest else None
         registry = _build_registry_from_selected_inputs(
             config,
             args.work_dir,
@@ -473,11 +521,14 @@ def main(argv: list[str] | None = None) -> int:
             preserved_source_keys=tuple(preserved_keys),
             public_snapshot_manifest=args.public_snapshot_manifest,
             require_archived_changes=args.require_archived_changes,
+            selected_directory=selected_directory,
         )
         prefectures = build_prefecture_index(
             _alias_publication_config(config, args.authority_aliases),
             verified,
             series,
+            entries=_selected_index_entries(json.loads(selected_directory.read_bytes()), args.authority_aliases)
+            if selected_directory is not None else None,
         )
         prefectures = _canonicalise_prefecture_authority_keys(
             prefectures,
@@ -510,7 +561,9 @@ def main(argv: list[str] | None = None) -> int:
                 "prefectures_in_national_index": prefectures["meta"]["authority_count"],
                 "mapped_prefectures": prefectures["meta"]["mapped_count"],
                 "published_prefectures": prefectures["meta"]["published_count"],
-                "source_mode": "archived_frozen_release" if args.release_manifest else "legacy_live_migration_mode",
+                "directory_mode": "verified_selected_snapshot" if selected_directory else "live_discovery",
+                "source_mode": "archived_frozen_release" if args.release_manifest else (
+                    "preserved_public_derivatives" if preserved_keys else "legacy_live_migration_mode"),
             },
             ensure_ascii=False,
         )

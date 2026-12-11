@@ -4,6 +4,8 @@ A national, standardised, longitudinal and provenance-aware data infrastructure 
 
 ## Start here
 
+- [National roadmap, evidence and next decisions](docs/operations/national-pipeline-state-and-next-actions.md) · [selected snapshot](data/publication/public_snapshot.json) · [public archive](https://colazeta.github.io/italian-anti-mafia-whitelist/)
+
 - **See what data/model objects exist:** [`docs/data-access.md`](docs/data-access.md) and [`data/catalog.csv`](data/catalog.csv).
 - **Understand geography and listed/applicant source completeness:** [`docs/architecture/geography-and-population-coverage.md`](docs/architecture/geography-and-population-coverage.md).
 - **Understand parser families and automatic ontology population:** [`docs/architecture/parser-families-and-semantic-pipeline.md`](docs/architecture/parser-families-and-semantic-pipeline.md).
@@ -41,8 +43,8 @@ The project currently contains:
 - an audited PostgreSQL 18 schema with tri-temporal canonical state;
 - immutable source capture, SHA-256 content identity and parser provenance;
 - **106** territorial authorities in the national universe;
-- **74** independently verified primary White List pages;
-- **146** qualified recurring source series;
+- **79** verified primary White List pages;
+- **156** inventoried recurring source series across **82** register scopes;
 - reusable parser families with deterministic source-series/fingerprint routing;
 - stable parser record contracts and semantic profiles;
 - automatic semantic projection and guarded canonicalisation;
@@ -54,7 +56,7 @@ The project currently contains:
 
 ## Validated Cosenza pilot
 
-The current live pilot uses the frozen official editions **28 June 2026** and **3 August 2026**.
+This reproducible benchmark is separate from current production counts. It uses the frozen official editions **28 June 2026** and **3 August 2026**.
 
 Parser v2 produces:
 
@@ -66,7 +68,7 @@ Parser v2 produces:
 - **3,226** procedure observations;
 - **8,710** requested-sector observations.
 
-The semantic layer retains **600 explicit review/QA issues** rather than hiding uncertainty. Guarded canonicalisation currently materialises:
+The semantic layer retains **600 explicit review/QA issues** rather than hiding uncertainty. In this benchmark, guarded canonicalisation materialises:
 
 - **1,343** `LegalEntity` rows;
 - **2,655** accepted entity resolutions and **6** unresolved observations;
@@ -120,7 +122,7 @@ applicant
 
 A combined `listed_and_applicant` source satisfies both without creating fake duplicate source series. If only one population has been discovered, the other remains `UNRESOLVED_REQUIRES_REVIEW`; it is **never** interpreted as “not published”. Completeness is assessed per register/regime, so special registers such as Bologna post-sisma remain separate.
 
-At the **27 September 2026** discovery checkpoint, **74 verified pages / 146 source series** define **77 register scopes**, all with both logical populations accounted for. The national universe remains **106 authorities**: the other **32** still require source discovery. Discovery completeness does not mean that every source has been parsed or durably archived. Recompute with `white-list-source-population-coverage`; do not interpret unknown authorities as non-publishing.
+At the **11 December 2026** review, 79 of 106 authorities have inventoried sources for both populations in all 82 known register scopes. The other 27 require further discovery. The [selected public release](data/publication/public_snapshot.json) contains 74 authorities, 77 registers and 142 sources. Five authorities have paired source mappings awaiting further work before publication. Run `white-list-source-population-coverage` for the discovery totals. Missing evidence leaves the relevant population unresolved.
 
 ## Parser-family strategy
 

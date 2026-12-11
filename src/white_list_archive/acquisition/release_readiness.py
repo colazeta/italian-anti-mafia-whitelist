@@ -11,6 +11,7 @@ from datetime import date
 from html.parser import HTMLParser
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import tempfile
@@ -847,6 +848,18 @@ def main(argv=None):
                     != {(j["source_key"], j["captures"]["primary"]["state"]["capture_id"]) for j in latest}):
                 report["frozen_biella_replay"] = triage(
                     frozen, lambda job: inspect_job(job, store))["results"][0]
+        # Reuse the frozen state, protected reader and existing private receipt.
+        # No additional reads on scheduled runs or unrelated pushes.
+        from . import paired_discovery
+        from .dec10_candidate_readback import selected_from_environment
+        paired = None
+        robot_revision = os.environ.get("ROBOT_STATE_REVISION", "")
+        if (re.fullmatch(r"[a-f0-9]{40}", robot_revision)
+                and selected_from_environment(marker=paired_discovery.MARKER)):
+            proofs, paired = paired_discovery.audit(state, store)
+            report["paired_discovery"] = {
+                "robot_revision": robot_revision, "proofs": proofs, "summary": paired,
+            }
         transform.persist_operational_report(store, report)
     except Exception:
         print(json.dumps({"readiness_operational_status": "failed", "publications": 0, "approvals": 0}))
@@ -854,6 +867,9 @@ def main(argv=None):
     # Counts/dates/source content identities are safe operational metadata.
     # No names, row locators, raw text, provider coordinates or exception messages.
     print(json.dumps(public_summary(report), sort_keys=True))
+    if paired is not None:
+        print(json.dumps(paired, sort_keys=True))
+        return int(not all(item["both_links_and_captures_verified"] for item in paired["results"]))
     return 0
 
 

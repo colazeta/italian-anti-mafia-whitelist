@@ -1,3 +1,5 @@
 national_index_key,catalog_authority_key,reason
 bolzano,bolzano-bozen,Ministry national index URL uses /prefetture/bolzano while the project canonical authority key preserves the bilingual jurisdiction name.
 pesaro-urbino,pesaro-e-urbino,Ministry national index URL uses /prefetture/pesaro-urbino while the project canonical authority key preserves the territorial authority name Pesaro e Urbino.
+spezia,la-spezia,The selected index uses /prefetture/spezia for La Spezia. The territorial robot confirms this landing URL independently of population mapping.
+monza-e-brianza,monza-e-della-brianza,The selected index uses /prefetture/monza-e-brianza for Monza e della Brianza. The territorial robot confirms this landing URL independently of population mapping.
