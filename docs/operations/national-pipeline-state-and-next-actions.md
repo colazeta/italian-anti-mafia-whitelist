@@ -35,6 +35,43 @@ The [corrected PR build](https://github.com/colazeta/italian-anti-mafia-whitelis
 | 7 · P2 · Research | [Research pilot](../../research/white_list_performance_pilot/README.md) has a separate experimental denominator. [#217](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/217) tracks date anomalies. | Reproduce descriptive counts with the selected tag, unit, period, denominator, missingness and exclusions. Compare only compatible cohorts and sector schemes. Publish a duration only with evidenced start and end dates. No risk ranking, automatic removal or legal-status inference. |
 | 8 · P1 · Routine operation | One territorial scheduler, serial transformer and single publisher. Availability and persistent cost remain material constraints. | Track check age, error age, queue residence, fresh versus reused quarantines, storage growth, Actions minutes, database usage, restore results and bytes per lookup. Require an unattended refresh and a restore drill within documented limits before moving to routine operation. Keep external geocoding opt-in. |
 
+## Ongoing coverage review
+
+On a successful territorial sweep the existing protected readiness worker runs
+[an archive-only review](../../src/white_list_archive/acquisition/rotating_coverage.py).
+It uses the frozen robot revision and requires agreement between the selected
+release tag, registry digest, monitor totals and robot roster. A stale monitor
+leaves this review unconfirmed. The independent database and publication gates
+still apply.
+
+- Visit four authorities outside the selection in turn, including complex,
+  partial or missing cases. With 32 stable gaps the base rotation spans eight
+  consecutive daily check dates. The median UTC check date determines the
+  starting point. A retry of the same sweep repeats the same selection.
+- Visit up to three further gaps with two distinct eligible candidate hashes
+  and one already selected authority with candidate material. These are
+  scheduling clues. The counts do not measure confirmed new editions.
+- Use only the protected catalogue and original bytes. Read up to three
+  approved landing pages and two attachments per authority. Each reading
+  needs a unique, successful discovery capture within 150 seconds of that
+  authority's check. Page and attachment limits are 250 kB and 2.5 MB.
+  No live downloads, database connections or new timer are involved.
+- Inspect the `rotating_coverage_review` summary on shard 1. Require
+  `report_verified` and the private evidence before follow-up. Unverified
+  objects, shared inputs, multiple links, partial checks, missing populations
+  and additional pages require distinct follow-up. A single link never proves
+  the absence of an applicant list. Check the actual register and regime.
+- For `pair_for_review`, the worker found two different archived attachments
+  under distinct human-readable population labels. Confirm the labels and
+  dates in the originals, reconcile rows, review exceptions and privacy, then
+  follow the [validated handoff](validated-candidate-publication-handoff.md).
+  Only a verified deployment changes the public coverage count.
+
+The initial marked main push also checks the Avellino and Livorno follow-ups.
+Unrelated pushes and manual reruns outside the approved routes cannot create
+additional territorial reviews. The protected worker records extraction
+attempts and [reused quarantines](automatic-candidate-extraction.md) separately.
+
 ## Expansion queue
 
 The [archived landing review](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48878165429/job/150312453588) independently rehashed the official pages and attachments. For Reggio Calabria, Vicenza and Rovigo each exact link had one human-readable population match and no conflict. [Savona](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48878165429/job/150312453581) met the same discovery test on two archived versions. The eight new inventory rows identify recurring series. No discovery capture is relabelled and no provisional digest becomes an approval.
