@@ -58,7 +58,14 @@ def test_cli_readiness_uses_both_latest_populations_even_if_unchanged(
     from copy import deepcopy
     from test_auto_transform import _scalar, _history, H1, H2
     from white_list_archive.storage import evidence
+    from white_list_archive.acquisition import dec10_candidate_readback, rotating_coverage
 
+    # Ordinary CI on a marked main push must still return one JSON object.
+    monkeypatch.setenv("GITHUB_JOB", "static-and-db")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "push")
+    monkeypatch.delenv("ROBOT_STATE_REVISION", raising=False)
+    monkeypatch.setattr(dec10_candidate_readback, "selected_from_environment",
+                        lambda *, marker: marker == rotating_coverage.MARKER)
     state, config = _scalar()
     template = config['sources'][0]
     config['sources'] = []
