@@ -11,6 +11,7 @@ import time
 import psycopg
 
 from white_list_archive.persistence.parse_snapshot import persist_parse_snapshot, snapshot_sha256
+from white_list_archive.acquisition.auto_transform import _check_committed_inputs
 
 
 def _sha(data: bytes) -> str:
@@ -345,6 +346,33 @@ with psycopg.connect(dsn) as conn:
             (series_id,),
         )
         assert cur.fetchone()[0] == 0
+
+    # Read each labelled capture back through its actual input and series.
+    # An additional link to an earlier check of the same original is legitimate.
+    listed_manifest = dict(
+        capture_id=capture_ids[0], source_key="ci-parse-snapshot",
+        resource_url="https://official.example.test/snapshot.pdf",
+        captured_at="2026-09-23T05:00:00Z", sha256=content_sha, byte_size=len(content_bytes))
+    applicant_manifest = dict(
+        capture_id=other_capture_id, source_key="ci-parse-snapshot",
+        resource_url="https://official.example.test/applicants.pdf",
+        captured_at="2026-09-23T05:20:00Z", sha256=other_sha, byte_size=len(other_bytes))
+    inputs = {"listed": listed_manifest, "applicants": applicant_manifest}
+    _check_committed_inputs(conn, first["parse_run_id"], "ci-parse-snapshot", {"primary": listed_manifest})
+    _check_committed_inputs(conn, bundle["parse_run_id"], "ci-parse-snapshot", inputs)
+    for wrong in (
+        {"listed": applicant_manifest, "applicants": listed_manifest},
+        {"listed": listed_manifest},
+        dict(inputs, listed=dict(listed_manifest, capture_id=capture_ids[1])),
+        dict(inputs, applicants=dict(applicant_manifest, resource_url="https://ci.invalid/other")),
+        dict(inputs, listed=dict(listed_manifest, byte_size=1)),
+    ):
+        try:
+            _check_committed_inputs(conn, bundle["parse_run_id"], "ci-parse-snapshot", wrong)
+        except RuntimeError as exc:
+            assert "labelled interpretation input" in str(exc)
+        else:
+            raise AssertionError("Mismatched capture graph was accepted")
 
     # Input provenance is immutable too.
     try:
@@ -702,6 +730,12 @@ finally:
         first_conn.close()
 
 with psycopg.connect(dsn) as verify_conn:
+    _check_committed_inputs(verify_conn, concurrent_first["parse_run_id"],
+        "ci-parse-snapshot-concurrent", {"primary": dict(
+            capture_id=concurrent_capture_id, source_key="ci-parse-snapshot-concurrent",
+            resource_url="https://official.example.test/concurrent.pdf",
+            captured_at="2026-09-23T06:00:00Z", sha256=concurrent_sha,
+            byte_size=len(concurrent_bytes))})
     with verify_conn.cursor() as cur:
         cur.execute(
             "SELECT count(*) FROM source.parse_run WHERE content_object_id=%s",

@@ -14,7 +14,7 @@ from pathlib import Path
 from . import auto_transform as transform
 
 
-def existing_snapshot(conn, job):
+def existing_snapshot(conn, job, *, counters=None):
     """Verify complete input/config identities across prior code revisions.
 
     A backfill fills absence; it does not silently replace an interpretation
@@ -38,8 +38,7 @@ def existing_snapshot(conn, job):
         matches = [str(identity) for identity, hashes in cur.fetchall() if hashes == expected]
     digests = set()
     from white_list_archive.persistence.parse_snapshot import snapshot_sha256
-    for identity in matches:
-        records, diagnostics = transform.read_snapshot_verified(conn, identity)
+    for records, diagnostics in transform.verified_snapshot_groups(conn, matches, counters=counters):
         if transform._quality_flags(cfg, records, diagnostics):
             raise ValueError('Previously stored approved-source snapshot has QA drift')
         digests.add(snapshot_sha256(records, diagnostics))
@@ -98,14 +97,17 @@ def main(argv=None):
     store = EvidenceStore(client_for(config), config)
     dsn = os.environ['EVIDENCE_DATABASE_URL']
 
+    counters = {"identical_copies_verified": 0, "duplicate_json_bytes_avoided": 0}
+
     def lookup(job):
         with transform.private_connection(dsn) as conn:
-            return existing_snapshot(conn, job)
+            return existing_snapshot(conn, job, counters=counters)
 
     report = backfill(jobs, limit=args.limit, lookup=lookup, materialise=lambda job: transform.transform_one(
         job, store=store, dsn=dsn, code_revision=args.code_revision,
         authority_registry=Path('data/source_registry/territorial_authorities.csv'),
         series_registry=Path('data/source_registry/source_series_inventory.csv')))
+    report.update(counters)
     report.update(schema_version=1, run_at=datetime.now(timezone.utc).isoformat(),
                   shard=args.shard, shards=args.shards, code_revision=args.code_revision,
                   missing_capture_bindings=len(deferred))

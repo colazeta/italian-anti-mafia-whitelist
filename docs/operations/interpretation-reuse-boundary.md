@@ -63,3 +63,41 @@ trees; missing revisions; corrupt stored snapshots; and the import boundary.
 Production acceptance must additionally show unchanged source inputs reused by
 the ordinary protected workflow without new duplicate snapshots. Issue #225
 records that observed result separately from unit-test or merge success.
+
+## Committed links and duplicate transfers
+
+For a new or reused interpretation, the separate post-commit connection now
+checks every input label against its expected capture UUID, series, canonical
+URL, timestamp, content object, SHA-256, byte count and durable status.
+Earlier checks of the same original may coexist. An extra input or a missing
+link for this attempt fails readback even if both endpoints exist. The full
+committed snapshot is still rehashed independently.
+
+When several revisions match, the reuse and approved backfill lookups group
+up to eight IDs at a time by exact stored digest, count and the bytewise text
+of **both** JSONB columns. Plain JSONB equality would conflate 1 and 1.0.
+The client checks the complete ID multiset and rehashes each distinct body.
+A missing, corrupt or divergent copy still blocks acceptance. Single matches
+keep the direct read. There is no cross-transaction cache or deletion.
+
+The backfill counters `identical_copies_verified` and
+`duplicate_json_bytes_avoided` measure repeated copies and their UTF-8 JSON
+body sizes within those batches. They measure neither the full transfer nor
+the server work required to compare copies. A verified copy may still fail QA.
+
+In an isolated PostgreSQL 18 rehearsal, the two selected 6 November Taranto
+projections (609 observations) were loaded with synthetic capture metadata
+and one, two or four identical code revisions per source. Each transaction
+was rolled back. Summing libpq result value lengths for snapshot payload
+queries during backfill lookup gave the following results.
+
+| Revisions per source | Previous bytes | Grouped bytes |
+|---:|---:|---:|
+| 1 | 873,449 | 873,449 |
+| 2 | 1,746,898 | 873,599 |
+| 4 | 3,493,796 | 873,747 |
+
+These figures exclude framing, TLS, other queries and the independent final
+readback. Actual production traffic, compute time and quota impact remain
+unmeasured. On recovery, inspect the protected backfill counters and verify
+the committed graph on an ordinary unchanged capture before claiming reuse.
