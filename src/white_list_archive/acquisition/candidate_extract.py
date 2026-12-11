@@ -8,14 +8,16 @@ is produced here. Full extracted rows stay in the protected evidence store.
 from __future__ import annotations
 
 import argparse
-from collections import Counter
+from collections import Counter, deque
 from copy import deepcopy
 from datetime import datetime, timezone
+from functools import lru_cache
 import hashlib
 import json
 import os
 from pathlib import Path
 import re
+import subprocess
 import tempfile
 from urllib.parse import unquote, urlsplit
 
@@ -129,8 +131,8 @@ def select_candidate_jobs(state: dict, config: dict, catalog: dict, *,
             jobs.append({"authority_key": authority, "url": url,
                          "source_key_hypothesis": routes[0]["source_key"],
                          "config": routes[0], "capture": latest})
-    # Handle the newest incoming candidates first; already staged identities
-    # are skipped cheaply and never consume the bounded parsing budget.
+    # The scheduler consumes this recency order from both ends per authority.
+    # Reused outcomes do not consume the bounded parsing budget.
     jobs.sort(key=lambda j: (_capture_timestamp_utc(j["capture"]["captured_at"]),
                              j["authority_key"], j["url"]), reverse=True)
     return jobs, deferred
@@ -146,19 +148,83 @@ def _parser_hypothesis(job: dict) -> str:
     return job["config"]["parser"]
 
 
+def _fair_queue(jobs, day):
+    """Round-robin by authority. Two recent documents, then an older one.
+
+    Start in a different place each UTC day, including after relevant code
+    changes or temporary storage errors. No persistent cursor can skip a job.
+    """
+    groups = {}
+    for job in jobs:
+        groups.setdefault(job["authority_key"], deque()).append(job)
+    if not groups:
+        return
+    order = deque(sorted(groups))
+    order.rotate(-(day * MAX_NEW_PER_SHARD % len(order)))
+    tour_days = (len(order) + MAX_NEW_PER_SHARD - 1) // MAX_NEW_PER_SHARD
+    index = (day // tour_days) % 3
+    while order:
+        authority = order.popleft()
+        group = groups[authority]
+        yield group.pop() if index % 3 == 2 else group.popleft()
+        index += 1
+        if group:
+            order.append(authority)
+
+
+# Include the reader, extraction and provenance contract in addition to
+# the parser families, adapters, public contract and declared dependencies.
+_EXTRA_PATHS = (
+    "src/white_list_archive/acquisition/candidate_extract.py",
+    "src/white_list_archive/acquisition/interpretation_code.py",
+    "src/white_list_archive/acquisition/auto_transform.py",
+    "src/white_list_archive/acquisition/prefecture_robots.py",
+    "src/white_list_archive/storage",
+    "src/white_list_archive/persistence",
+    ".github/workflows/transform-reviewed-captures.yml",
+)
+
+
+@lru_cache(maxsize=256)
+def _implementation(revision: str, root: Path | None = None) -> str:
+    """Compare Git objects only. Never fetch or execute historical code."""
+    from .interpretation_code import code_objects
+
+    if not isinstance(revision, str) or not _HEX40.fullmatch(revision):
+        raise ValueError("Invalid candidate processing revision")
+    root = root or Path(__file__).resolve().parents[3]
+    objects = code_objects(revision, root)
+    if objects is not None:
+        try:
+            extra = subprocess.run(
+                ["git", "-C", str(root), "ls-tree", revision, "--", *_EXTRA_PATHS],
+                check=True, capture_output=True, timeout=10,
+            ).stdout
+        except (OSError, subprocess.SubprocessError):
+            extra = b""
+        paths = {line.split(b"\t", 1)[-1] for line in extra.splitlines()}
+        if paths == {p.encode() for p in _EXTRA_PATHS}:
+            return "objects:" + hashlib.sha256(objects + extra).hexdigest()
+    return "commit:" + revision
+
+
+def _digest(obj):
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, ensure_ascii=False,
+                                     separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+
+
 def _identity(job: dict, code_revision: str) -> dict:
     cfg = job["config"]
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "capture_source_key": job["authority_key"] + "-robot-discovery",
         "document_url": job["url"],
         "document_sha256": job["capture"]["sha256"],
         "parser_hypothesis": _parser_hypothesis(job),
         "source_series_hypothesis": cfg["source_key"],
-        "parser_config_sha256": hashlib.sha256(json.dumps(
-            cfg, sort_keys=True, ensure_ascii=False, separators=(",", ":"),
-            allow_nan=False).encode("utf-8")).hexdigest(),
-        "code_revision": code_revision,
+        "parser_config_sha256": _digest(cfg),
+        "document_bytes": job["capture"]["byte_size"],
+        "implementation": _implementation(code_revision),
         "source_reference_date": None,
         "publication_approved": False,
     }
@@ -191,6 +257,15 @@ def _read_existing(store, key: str, identity: dict) -> dict | None:
             or not isinstance(payload.get("diagnostics"), dict)
             or not isinstance(payload.get("qa_flags"), list)):
         raise ValueError("Conflicting or damaged immutable candidate extraction")
+    if (payload.get("publication_approved") is not False
+            or not isinstance(payload.get("capture_id"), str) or not payload["capture_id"]
+            or not isinstance(payload.get("capture_manifest_sha256"), str)
+            or not _HEX64.fullmatch(payload["capture_manifest_sha256"])
+            or _implementation(payload.get("code_revision")) != identity["implementation"]
+            or payload.get("payload_sha256") != _digest({
+                k: v for k, v in payload.items() if k != "payload_sha256"
+            })):
+        raise ValueError("Invalid candidate receipt provenance or integrity")
     status = payload.get("review_status")
     if status == "unapproved_candidate_extraction":
         if not payload["records"]:
@@ -206,6 +281,10 @@ def _read_existing(store, key: str, identity: dict) -> dict | None:
 
 
 def _persist(store, key: str, payload: dict) -> dict:
+    # Diagnostic counters can have integer keys. Compare and hash the JSON
+    # representation that a fresh reader will see.
+    payload = json.loads(json.dumps(payload, allow_nan=False, ensure_ascii=False))
+    payload = {**payload, "payload_sha256": _digest(payload)}
     raw = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
                      allow_nan=False).encode("utf-8")
     if not raw or len(raw) > MAX_RECORD_BYTES:
@@ -239,8 +318,14 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
     manifest, receipt, content = _verified_capture(store, capture)
     if manifest["source_key"] != identity["capture_source_key"]:
         raise ValueError("Unbound discovery capture identity was changed")
-    # Once exact archive provenance is verified, a source/parser incompatibility
-    # is recorded under this exact code revision. Unchanged failures are reused
+    provenance = {
+        "identity": identity,
+        "code_revision": code_revision,
+        "capture_id": manifest["capture_id"],
+        "capture_manifest_sha256": _digest(manifest),
+        "publication_approved": False,
+    }
+    # Keep the actual producing commit. Unchanged failures are reused
     # on later cycles rather than starving the bounded processing backlog.
     # Infrastructure/readback errors remain retryable and are not cached.
     try:
@@ -285,23 +370,22 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
         # A candidate may legitimately differ from approved row totals. This is
         # highlighted for review, not silently normalised or declared approved.
         payload = {
-            "identity": identity,
+            **provenance,
             "review_status": "unapproved_candidate_extraction",
-            "capture_id": manifest["capture_id"],
-            "capture_manifest_sha256": hashlib.sha256(json.dumps(
-                manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")
-            ).encode()).hexdigest(),
             "parser_revision": revision,
             "qa_flags": flags,
             "records": batch.records,
             "diagnostics": batch.diagnostics,
         }
+    except (OSError, ImportError, MemoryError, subprocess.TimeoutExpired):
+        # A temporary runtime or filesystem problem says nothing about a document.
+        raise
     except Exception as exc:
+        # Format-specific parsers also raise BadZipFile, XML parser errors and
+        # library-specific exceptions outside the ValueError hierarchy.
         rejected = {
-            "identity": identity,
+            **provenance,
             "review_status": "quarantined_candidate_extraction",
-            "capture_id": manifest["capture_id"],
-            "publication_approved": False,
             "error_type": type(exc).__name__,
             "qa_flags": [],
             "records": [],
@@ -318,11 +402,16 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
 
 def _public(report: dict) -> dict:
     """Closed and aggregate-only GitHub artifact; no identities or source rows."""
-    return {k: report[k] for k in (
+    result = {k: report[k] for k in (
         "schema_version", "shard", "shards", "candidate_files",
         "extracted", "reused", "quarantined", "blocked", "deferred",
         "private_readback_verified", "source_quality_flags", "publications"
     )}
+    for field in ("new_attempts", "attempted_authorities", "fresh_quarantines",
+                  "reused_quarantines", "unverified_attempts"):
+        if field in report:
+            result[field] = report[field]
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -354,7 +443,8 @@ def main(argv: list[str] | None = None) -> int:
             blocked = True
     outcomes = []
     new_attempts = 0
-    for job in jobs:
+    attempted = set()
+    for job in _fair_queue(jobs, datetime.now(timezone.utc).date().toordinal()):
         if blocked:
             outcomes.append({"status": "blocked", "reason": "private_archive_unavailable",
                              "candidate_url": job["url"], "source_series_hypothesis": job["source_key_hypothesis"]})
@@ -369,6 +459,7 @@ def main(argv: list[str] | None = None) -> int:
                              "source_series_hypothesis": job["source_key_hypothesis"]})
             if outcome["status"] not in {"reused_candidate_extraction", "reused_candidate_quarantine"}:
                 new_attempts += 1
+                attempted.add(job["authority_key"])
         except Exception as exc:
             # Safe diagnostic classes only; no provider messages, original rows,
             # source URLs, object keys or identifiers cross this boundary.
@@ -376,7 +467,16 @@ def main(argv: list[str] | None = None) -> int:
                              "candidate_url": job["url"],
                              "source_series_hypothesis": job["source_key_hypothesis"]})
             new_attempts += 1
+            attempted.add(job["authority_key"])
     report = {
+        "code_revision": args.code_revision,
+        "new_attempts": new_attempts,
+        "attempted_authorities": len(attempted),
+        "fresh_quarantines": sum(r["status"] == "quarantined" and bool(r.get("private_readback"))
+                                 for r in outcomes),
+        "reused_quarantines": sum(r["status"] == "reused_candidate_quarantine" for r in outcomes),
+        "unverified_attempts": sum(r["status"] == "quarantined" and not r.get("private_readback")
+                                   for r in outcomes),
         "schema_version": 1, "run_at": datetime.now(timezone.utc).isoformat(),
         "shard": args.shard, "shards": args.shards, "candidate_files": len(jobs),
         "extracted": sum(r["status"] == "extracted_candidate_for_review" for r in outcomes),
