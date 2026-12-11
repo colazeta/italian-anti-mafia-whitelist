@@ -12,9 +12,10 @@ import os
 from pathlib import Path
 
 from . import auto_transform as transform
+from .snapshot_recheck import RecheckDeferred, SnapshotRecheck
 
 
-def existing_snapshot(conn, job, *, counters=None):
+def existing_snapshot(conn, job, *, counters=None, recheck=None):
     """Verify complete input/config identities across prior code revisions.
 
     A backfill fills absence; it does not silently replace an interpretation
@@ -36,6 +37,8 @@ def existing_snapshot(conn, job, *, counters=None):
             GROUP BY pr.parse_run_id
         ''', (cfg['parser'], configuration_sha256(cfg)))
         matches = [str(identity) for identity, hashes in cur.fetchall() if hashes == expected]
+    if matches and recheck is not None:
+        return recheck.verify(conn, matches, cfg, expected)
     digests = set()
     from white_list_archive.persistence.parse_snapshot import snapshot_sha256
     for records, diagnostics in transform.verified_snapshot_groups(conn, matches, counters=counters):
@@ -72,6 +75,8 @@ def backfill(jobs, *, limit, lookup, materialise):
                 raise ValueError('Backfill cannot grant publication approval')
             result['materialised'] += 1
             result['outcomes'].append(outcome)
+        except RecheckDeferred:
+            result['deferred'] += 1
         except Exception as exc:
             result['quarantined'] += 1
             result['outcomes'].append({'source_key': job['source_key'], 'error_type': type(exc).__name__})
@@ -97,17 +102,18 @@ def main(argv=None):
     store = EvidenceStore(client_for(config), config)
     dsn = os.environ['EVIDENCE_DATABASE_URL']
 
-    counters = {"identical_copies_verified": 0, "duplicate_json_bytes_avoided": 0}
+    recheck = SnapshotRecheck(store, args.shard)
 
     def lookup(job):
         with transform.private_connection(dsn) as conn:
-            return existing_snapshot(conn, job, counters=counters)
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            return existing_snapshot(conn, job, recheck=recheck)
 
     report = backfill(jobs, limit=args.limit, lookup=lookup, materialise=lambda job: transform.transform_one(
         job, store=store, dsn=dsn, code_revision=args.code_revision,
         authority_registry=Path('data/source_registry/territorial_authorities.csv'),
         series_registry=Path('data/source_registry/source_series_inventory.csv')))
-    report.update(counters)
+    report.update(recheck.metrics)
     report.update(schema_version=1, run_at=datetime.now(timezone.utc).isoformat(),
                   shard=args.shard, shards=args.shards, code_revision=args.code_revision,
                   missing_capture_bindings=len(deferred))
