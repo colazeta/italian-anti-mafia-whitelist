@@ -95,3 +95,66 @@ def test_private_diagnostic_attempts_are_append_only_and_verified():
     with pytest.raises(RuntimeError, match="readback"):
         persist_operational_report(store, report)
     assert len(client.objects) == 3  # A failed readback never deletes prior evidence.
+
+
+def test_snapshot_groups_require_every_identity_and_recheck_distinct_payloads():
+    import json
+    from white_list_archive.acquisition.auto_transform import verified_snapshot_groups
+    records, diagnostics = [{"name": "Synthetic", "source_status": "listed"}], {"total": 1}
+    sha = snapshot_sha256(records, diagnostics)
+    a, b = json.dumps(records), json.dumps(diagnostics)
+    calls = []
+
+    class Cursor:
+        def __enter__(self): return self
+        def __exit__(self, *_): pass
+        def execute(self, query, parameters):
+            assert 'records_json::text COLLATE "C"' in query
+            assert 'diagnostics_json::text COLLATE "C"' in query
+            calls.append(parameters[0])
+        def fetchall(self): return self.rows
+
+    cursor = Cursor()
+    conn = SimpleNamespace(cursor=lambda: cursor)
+    ids = ["first", "second"]
+    counters = dict(identical_copies_verified=0, duplicate_json_bytes_avoided=0)
+    cursor.rows = [(ids[::-1], sha, 1, a, b)]
+    assert list(verified_snapshot_groups(conn, ids, counters=counters)) == [(records, diagnostics)]
+    assert counters == {"identical_copies_verified": 1, "duplicate_json_bytes_avoided": len(a) + len(b)}
+    assert calls == [ids]
+    with pytest.raises(RuntimeError, match="Duplicate"):
+        list(verified_snapshot_groups(conn, ["first", "first"]))
+    for wrong in (["first"], ["first", "first"], ["third", "first"], [*ids, "third"]):
+        cursor.rows = [(wrong, sha, 1, a, b)]
+        with pytest.raises(RuntimeError, match="identity"):
+            list(verified_snapshot_groups(conn, ids))
+    for payload in ((sha, 2, a, b), ("0"*64, 1, a, b), (sha, 1, a, "{}"),
+                    (sha, 1, '[{"name":"different"}]', b)):
+        cursor.rows = [(["first"], sha, 1, a, b), (["second"], *payload)]
+        with pytest.raises(RuntimeError, match="integrity"):
+            list(verified_snapshot_groups(conn, ids))
+
+
+def test_snapshot_batches_limit_payloads_and_check_tail(monkeypatch):
+    from white_list_archive.acquisition import auto_transform
+    calls = []
+    records, diagnostics = [{"source_status": "listed"}], {}
+    digest = snapshot_sha256(records, diagnostics)
+
+    class Cursor:
+        def __enter__(self): return self
+        def __exit__(self, *_): pass
+        def execute(self, query, parameters):
+            self.ids = parameters[0]
+            calls.append(self.ids)
+        def fetchall(self): return [(self.ids, digest, 1, '[{"source_status":"listed"}]', '{}')]
+
+    cursor = Cursor()
+    conn = SimpleNamespace(cursor=lambda: cursor)
+    def single(conn, key):
+        calls.append([key])
+        return records, diagnostics
+    monkeypatch.setattr(auto_transform, "read_snapshot_verified", single)
+    ids = [str(i) for i in range(17)]
+    assert len(list(auto_transform.verified_snapshot_groups(conn, ids))) == 3
+    assert calls == [ids[:8], ids[8:16], ids[16:]]

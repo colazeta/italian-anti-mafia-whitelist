@@ -293,8 +293,8 @@ def test_conflicting_equivalent_interpretations_fail_closed(monkeypatch):
         def cursor(self):
             return Cursor()
 
-    monkeypatch.setattr("white_list_archive.acquisition.auto_transform.read_snapshot_verified",
-                        lambda conn, identity: ([{"source_status": identity}], {}))
+    monkeypatch.setattr("white_list_archive.acquisition.auto_transform.verified_snapshot_groups",
+                        lambda conn, identities: (([{"source_status": i}], {}) for i in identities))
     with pytest.raises(ValueError, match="Multiple interpretation"):
         _reuse_existing_snapshot(
             Connection(), parser_name="approved_parser", code_revision="f" * 40,
