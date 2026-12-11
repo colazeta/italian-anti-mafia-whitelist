@@ -192,6 +192,7 @@ def test_archived_bytes_are_parsed_once_and_rows_stay_in_private_store(monkeypat
     monkeypatch.setattr(catania_candidate, "parse_candidate_xlsx", lambda path, parse_cfg: (
         seen.append(("parsed", parse_cfg["reference_date"])) or Batch()
     ))
+    monkeypatch.setattr(c, "_implementation", lambda rev: "objects:" + "1" * 64)
     first = c.extract_one(job, store=store, code_revision=SHA_CODE)
     assert first["status"] == "extracted_candidate_for_review"
     assert first["records"] == 1
@@ -211,8 +212,9 @@ def test_archived_bytes_are_parsed_once_and_rows_stay_in_private_store(monkeypat
     assert payload["review_status"] == "unapproved_candidate_extraction"
     assert payload["identity"]["parser_hypothesis"] == "catania_candidate_listed"
 
-    second = c.extract_one(job, store=store, code_revision=SHA_CODE)
+    second = c.extract_one(job, store=store, code_revision="d" * 40)
     assert second["status"] == "reused_candidate_extraction"
+    assert payload["code_revision"] == SHA_CODE
     assert store.client.writes == 1
     assert seen == [("verified", "catania-robot-discovery"), ("parsed", "")]
 
@@ -297,3 +299,154 @@ def test_candidate_extraction_is_wired_to_trusted_main_transform_and_never_pages
     assert "environment: evidence-archive" in workflow
     assert "Retain aggregate candidate-extraction status only" in workflow
     assert "actions/deploy-pages" not in workflow
+
+
+def test_priority_rotates_across_authorities_and_retains_all_ages():
+    jobs = [{"authority_key": str(i), "serial": j}
+            for i in range(13) for j in range(18)]
+    visits = set()
+    for day in range(3):
+        ordered = list(c._fair_queue(jobs, day))
+        assert sorted(map(id, ordered)) == sorted(map(id, jobs))
+        first = ordered[:6]
+        assert len({j["authority_key"] for j in first}) == 6
+        assert sorted(j["serial"] for j in first) == [0, 0, 0, 0, 17, 17]
+        visits.update(j["authority_key"] for j in first)
+    assert len(visits) == 13
+    assert list(c._fair_queue([], 0)) == []
+
+
+def test_private_candidate_fingerprint_covers_code_and_keeps_producing_revision(tmp_path, monkeypatch):
+    from test_interpretation_code import _code_repository
+    from white_list_archive.parsers import catania_candidate
+
+    commit = _code_repository(tmp_path)
+    for name in c._EXTRA_PATHS:
+        path = tmp_path / name
+        if not path.suffix:
+            path = path / "fixture.py"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("test-only implementation")
+    a = commit()
+    (tmp_path / "README.md").write_text("New operating note")
+    b = commit()
+    parser = tmp_path / "src/white_list_archive/parsers/fixture.py"
+    parser.write_text("changed parser")
+    updated = commit()
+    worker = tmp_path / c._EXTRA_PATHS[0]
+    worker.write_text("changed candidate worker")
+    changed_worker = commit()
+    worker.unlink()
+    incomplete = commit()
+    impl = c._implementation
+    monkeypatch.setattr(c, "_implementation", lambda rev: impl(rev, tmp_path))
+    assert c._implementation(a).startswith("objects:")
+    assert c._implementation(a) == c._implementation(b)
+    assert c._implementation(b) != c._implementation(updated)
+    assert c._implementation(updated) != c._implementation(changed_worker)
+    for rev in (incomplete, SHA_CODE):
+        assert c._implementation(rev) == "commit:" + rev
+    with pytest.raises(ValueError):
+        c._implementation("HEAD")
+
+    job = next(item for item in c.select_candidate_jobs(*_fixture())[0] if item["url"] == NEW_LIST)
+    store = _store()
+    calls = []
+
+    def archive(storage, entry):
+        calls.append(entry["state"]["capture_id"])
+        return entry["state"], {}, b"private"
+
+    def reject(path, cfg):
+        raise ValueError("unapproved")
+
+    monkeypatch.setattr(c, "_verified_capture", archive)
+    monkeypatch.setattr(catania_candidate, "parse_candidate_xlsx", reject)
+    assert c.extract_one(job, store=store, code_revision=a)["status"] == "quarantined"
+    assert c.extract_one(job, store=store, code_revision=b)["status"] == "reused_candidate_quarantine"
+    assert len(calls) == store.client.writes == 1
+    key, = store.client.objects
+    original = json.loads(store.client.objects[key])
+    assert original["code_revision"] == a
+    assert original["publication_approved"] is False
+    assert original["identity"]["source_reference_date"] is None
+    for changed in [dict(job, config=dict(job["config"], threshold=2)),
+                    dict(job, capture=dict(job["capture"], sha256=HASH_OLD)),
+                    dict(job, capture=dict(job["capture"], byte_size=10)),
+                    dict(job, url=NEW_APPLICANTS)]:
+        assert c._key(c._identity(changed, b)) != key
+    assert c.extract_one(job, store=store, code_revision=updated)["status"] == "quarantined"
+    assert len(calls) == store.client.writes == 2
+    for field, value in (("diagnostics", {"extra": True}), ("code_revision", changed_worker),
+                         ("publication_approved", True), ("capture_id", "")):
+        corrupt = dict(original, **{field: value})
+        if field != "diagnostics":
+            corrupt.pop("payload_sha256")
+            corrupt["payload_sha256"] = c._digest(corrupt)
+        store.client.objects[key] = json.dumps(corrupt).encode()
+        with pytest.raises(ValueError, match="provenance"):
+            c.extract_one(job, store=store, code_revision=b)
+    assert len(calls) == store.client.writes == 2
+
+
+def test_candidate_io_errors_are_retryable(monkeypatch):
+    from white_list_archive.parsers import catania_candidate
+
+    def io_error(*args):
+        raise OSError("private infrastructure failure")
+
+    store = _store()
+    job = next(item for item in c.select_candidate_jobs(*_fixture())[0] if item["url"] == NEW_LIST)
+    monkeypatch.setattr(c, "_verified_capture", io_error)
+    with pytest.raises(OSError):
+        c.extract_one(job, store=store, code_revision=SHA_CODE)
+    monkeypatch.setattr(c, "_verified_capture", lambda store, entry: (entry["state"], {}, b"private"))
+    monkeypatch.setattr(catania_candidate, "parse_candidate_xlsx", io_error)
+    with pytest.raises(OSError):
+        c.extract_one(job, store=store, code_revision=SHA_CODE)
+    assert store.client.writes == 0
+
+
+def test_real_cli_moves_past_unchanged_quarantines_without_expanding_public_data(tmp_path, monkeypatch):
+    from white_list_archive.storage import evidence
+    from white_list_archive.parsers import catania_candidate
+
+    state, cfg, robots = _fixture()
+    docs = state["robots"]["catania"]["resources"]
+    for ix in range(10):
+        docs[NEW_LIST.replace("13-novembre", f"serie-{ix:02}-novembre")] = {
+            "role": "candidate", "capture_history": [_capture(f"{ix:064x}")],
+        }
+    args = []
+    for option, content in (("state", state), ("source-config", cfg), ("robot-catalog", robots),
+                            ("report", {}), ("public-report", {})):
+        file = tmp_path / option
+        file.write_text(json.dumps(content))
+        args += ["--" + option, str(file)]
+
+    store = _store()
+    monkeypatch.setattr(evidence.StoreConfig, "from_env", lambda: store.config)
+    monkeypatch.setattr(evidence, "client_for", lambda settings: store.client)
+    monkeypatch.setattr(evidence, "EvidenceStore", lambda *args: store)
+    monkeypatch.setattr(c, "_implementation", lambda rev: "objects:" + "1" * 64)
+    monkeypatch.setattr(c, "_verified_capture", lambda store, entry: (entry["state"], {}, b"private"))
+    seen = []
+
+    def reject(path, cfg):
+        seen.append(cfg["resource_url"])
+        raise ValueError("sensitive source details")
+
+    monkeypatch.setattr(catania_candidate, "parse_candidate_xlsx", reject)
+    for i, (new, reused, remaining) in enumerate(((6, 0, 6), (6, 6, 0), (0, 12, 0))):
+        assert c.main(args + ["--code-revision", str(i + 1) * 40]) == 1
+        raw = (tmp_path / "public-report").read_text()
+        out = json.loads(raw)
+        assert out["candidate_files"] == 12
+        assert out["new_attempts"] == out["fresh_quarantines"] == new
+        assert out["reused_quarantines"] == reused
+        assert out["quarantined"] == out["private_readback_verified"] == new + reused
+        assert out["deferred"] == remaining
+        assert out["unverified_attempts"] == out["publications"] == 0
+        assert out["attempted_authorities"] == int(new > 0)
+        assert "https" not in raw and "sensitive" not in raw and "catania" not in raw
+    assert len(seen) == len(set(seen)) == 12
