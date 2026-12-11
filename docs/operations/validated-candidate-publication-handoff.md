@@ -66,6 +66,16 @@ Source dates cannot move backwards. All observations/status totals and full
 digests must match the intent. Every unrelated observation and source report,
 including its original verification time, must remain exact.
 
+## Staging the first release for an authority
+
+The [protected staging script](../../scripts/stage_reviewed_national_candidate.py) previously substituted existing keys only. A reviewed addition disappeared before the configuration digest check. The [synthetic regression](../../tests/test_stage_expansion.py) exercises the producer, the national validation gate, the two-file selector proposal and the five-file bundle reader with isolated private inputs.
+
+1. Complete date, physical census, source binding and field-level privacy review. Verify the actual database capture and catalogue receipts for each source. A discovery link alone does not authorise a replay.
+2. Submit the finite request under `data/publication/archive_replay_requests/` and link its evidence. Put the exact sorted list of new monitored authorities in `publication.expansion_authorities`. Use the same keys in `config.sources`, `parser_versions` and `changes`. Retain the national envelope and require both populations for each register, combined or separate. Keep existing-authority refreshes separate.
+3. Compute the candidate configuration hash over the national sources in their existing order followed by the reviewed additions in request order. Keep the actual national configuration and selector unchanged in this first PR. If the selector advances, re-review against the new baseline. A completed exact selection needs no further replay.
+4. On trusted main the protected worker reconstructs the frozen manifest, replays the reviewed inputs and validates every old and new scope. Inspect the verified bundle and the three proposed configuration files in the existing `rebased-review-proposals-*` artifact. Check the intent hash, unchanged preserved keys and full reviewed configuration. An artifact confers no approval.
+5. Apply those exact inputs only through the ordinary configuration PR and tested selector process. Once selected, rechecking the identical registry must return `no_release_delta`, zero approvals and no proposal. Enrol preservation only after the five live assets match. Retire a superseded request alongside the next reviewed edition so it cannot be mistaken for an active expansion.
+
 ## Integrity, identity and retry
 
 The preserver chooses the latest unexpired, unambiguous public build artifact
@@ -138,14 +148,11 @@ completed private replay or a passed publication candidate. Legacy stand-alone
 builder calls remain available for existing migration tests and are not
 mistaken for this protected release gate.
 
-This is a code-level capability and regression boundary, **not** evidence that
-the frozen Taranto inputs have been supplied to or verified by the publication
-workflow. PR checks remain unprivileged: they must not receive new R2 secrets or
-publish archived individual source rows. Before any main-only candidate can
-proceed, the existing authorised protected runner must provide a reviewable,
-source-key-exact frozen manifest and run the replay and five-asset tests.
-Publication handoff remains conditional on reviewed intent, complete public
-digests, unchanged outside-scope reports and the existing sole publisher.
-A failed or unavailable protected replay leaves the selected Como release
-untouched. No new SourceEdition, administrative status, semantic or canonical
-observation follows merely from successful source replay.
+The [6 November Taranto pair](../../data/publication/archive_replay_requests/taranto-2026-11-06.json)
+is already present in the selected public release. The [11 December staging
+check](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48884075393/job/150333064528)
+confirmed exact reuse. The later Taranto observations still require a separate
+source review, private provenance and a new intent. Unprivileged PR checks
+receive only approved public derivatives. A failed protected replay leaves the
+selected release unchanged. No administrative or canonical status follows from
+a successful replay.

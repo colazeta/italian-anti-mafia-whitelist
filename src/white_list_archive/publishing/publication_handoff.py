@@ -86,14 +86,24 @@ def prepare_proposal(*, selected_manifest, candidate_manifest, selected_bytes, c
         raise ValueError("Incremental handoff cannot change source coverage")
     existing_changes = {key for key in before if records_digest(before[key]) != records_digest(after[key])
                         or _without_check_time(old_reports[key]) != _without_check_time(reports[key])}
+    # The selector may have advanced to the reviewed expansion before the
+    # preservation list is enrolled. Revalidate the exact profiles on replay.
+    changed = existing_changes | added
+    replay = expansion and not changed
+    reviewed = changed
     if expansion:
         authorities = intent["expansion_authorities"]
-        expected = {reports[key]["authority_key"] for key in added}
+        if replay:
+            if (selected_bytes != candidate_bytes or not isinstance(intent.get("changes"), dict)
+                    or not isinstance(authorities, list)):
+                raise ValueError("An expansion replay requires the exact selected registry")
+            reviewed = {key for key, report in reports.items() if report["authority_key"] in authorities}
+        expected = {reports[key]["authority_key"] for key in reviewed}
         monitored = {row["authority_key"] for row in monitoring["prefectures"]}
         selected_authorities = {report["authority_key"] for report in old_reports.values()}
         if (not isinstance(authorities, list) or not authorities
                 or any(not isinstance(key, str) or not key for key in authorities)
-                or authorities != sorted(expected) or expected & selected_authorities
+                or authorities != sorted(expected) or (not replay and expected & selected_authorities)
                 or not expected <= monitored or existing_changes):
             raise ValueError("Expansion requires exactly the newly reviewed authorities and unchanged selected sources")
         if (candidate["meta"]["authority_count"] != len(selected_authorities | expected)
@@ -103,7 +113,6 @@ def prepare_proposal(*, selected_manifest, candidate_manifest, selected_bytes, c
         for field in ("authority_count", "register_count", "source_count"):
             if selected["meta"][field] != candidate["meta"][field]:
                 raise ValueError("Incremental handoff changed public coverage")
-    changed = existing_changes | added
     receipt = {"schema_version": 1, "state": "no_release_delta" if not changed else "review_intent_required",
                "candidate_release_tag": candidate_manifest["release_tag"],
                "selected_release_tag": selected_manifest["release_tag"],
@@ -111,21 +120,25 @@ def prepare_proposal(*, selected_manifest, candidate_manifest, selected_bytes, c
                "candidate_manifest_sha256": _digest(candidate_manifest),
                "source_config_sha256": _digest(config), "changed_sources": sorted(changed),
                "publications": 0, "approval_granted": False}
-    if not changed or intent is None:
+    if (not changed and not replay) or intent is None:
         return receipt, {}
     intent_fields = {"schema_version", "baseline_manifest_sha256", "source_config_sha256", "review_document", "changes"}
     if expansion:
         intent_fields.add("expansion_authorities")
+    baseline = intent.get("baseline_manifest_sha256")
+    selected_digest = receipt["selected_manifest_sha256"]
     if (set(intent) != intent_fields
             or type(intent["schema_version"]) is not int or intent["schema_version"] != 1
-            or intent["baseline_manifest_sha256"] != _digest(selected_manifest)
-            or intent["source_config_sha256"] != _digest(config)):
+            or not isinstance(baseline, str) or not re.fullmatch(r"[0-9a-f]{64}", baseline)
+            or (not replay and baseline != selected_digest)
+            or (replay and baseline == selected_digest)
+            or intent["source_config_sha256"] != receipt["source_config_sha256"]):
         raise ValueError("Stale or unreviewed publication intent")
     document = intent["review_document"]
     if (not isinstance(document, str) or not re.fullmatch(r"docs/sources/[A-Za-z0-9_-]+\.md", document)):
         raise ValueError("Publication intent lacks a source review document")
     changes = intent["changes"]
-    if not isinstance(changes, dict) or set(changes) != changed:
+    if not isinstance(changes, dict) or set(changes) != reviewed:
         raise ValueError("Candidate differs from the explicitly reviewed source scope")
     configured = {row["source_key"]: row for row in config["sources"]}
     if len(configured) != len(config["sources"]) or set(configured) != set(after):
@@ -165,6 +178,8 @@ def prepare_proposal(*, selected_manifest, candidate_manifest, selected_bytes, c
     for key in set(before) - changed:
         if old_reports[key] != reports[key]:
             raise ValueError("Unrelated source verification report changed")
+    if replay:
+        return receipt, {}
     identity = _digest({"baseline": _digest(selected_manifest), "config": _digest(config), "intent": intent})
     receipt.update(state="selector_proposal_ready", review_document=document,
                    proposal_identity=identity, branch="release/select-validated-" + identity[:24])
