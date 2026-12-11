@@ -893,6 +893,13 @@ def main(argv=None):
     # Counts/dates/source content identities are safe operational metadata.
     # No names, row locators, raw text, provider coordinates or exception messages.
     print(json.dumps(public_summary(report), sort_keys=True))
+    # Keep the optional discovery receipt independent of existing readiness
+    # evidence, SQL availability and the outcome of unrelated quarantines.
+    from . import rotating_coverage
+    rotation = rotating_coverage.run_if_selected(
+        state, store, robot_revision, os.environ.get("GITHUB_EVENT_NAME"), selected_from_environment)
+    if rotation is not None:
+        print(json.dumps(rotation, sort_keys=True))
     if compare_taranto:
         group = next(r for r in report["results"] if r["authority_key"] == "taranto")
         return int(group["status"] != "review_metadata_ready" or len(group["sources"]) != 2
