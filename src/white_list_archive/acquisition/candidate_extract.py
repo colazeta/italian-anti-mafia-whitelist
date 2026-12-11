@@ -377,8 +377,12 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
             "records": batch.records,
             "diagnostics": batch.diagnostics,
         }
-    except (ValueError, RuntimeError) as exc:
-        # Filesystem, import, process and archive errors must remain retryable.
+    except (OSError, ImportError, MemoryError, subprocess.TimeoutExpired):
+        # A temporary runtime or filesystem problem says nothing about a document.
+        raise
+    except Exception as exc:
+        # Format-specific parsers also raise BadZipFile, XML parser errors and
+        # library-specific exceptions outside the ValueError hierarchy.
         rejected = {
             **provenance,
             "review_status": "quarantined_candidate_extraction",

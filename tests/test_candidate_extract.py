@@ -450,3 +450,20 @@ def test_real_cli_moves_past_unchanged_quarantines_without_expanding_public_data
         assert out["attempted_authorities"] == int(new > 0)
         assert "https" not in raw and "sensitive" not in raw and "catania" not in raw
     assert len(seen) == len(set(seen)) == 12
+
+
+def test_malformed_xlsx_is_quarantined_once_by_the_actual_reader(monkeypatch):
+    store = _store()
+    job = next(item for item in c.select_candidate_jobs(*_fixture())[0] if item["url"] == NEW_LIST)
+    reads = []
+
+    def archive(storage, entry):
+        reads.append(entry["state"]["capture_id"])
+        return entry["state"], {}, b"invalid XLSX archive"
+
+    monkeypatch.setattr(c, "_verified_capture", archive)
+    first = c.extract_one(job, store=store, code_revision=SHA_CODE)
+    assert first["error_type"] == "BadZipFile"
+    assert first["status"] == "quarantined" and first["private_readback"]
+    assert c.extract_one(job, store=store, code_revision=SHA_CODE)["status"] == "reused_candidate_quarantine"
+    assert len(reads) == store.client.writes == 1
