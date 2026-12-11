@@ -1135,17 +1135,23 @@ def audit_savona_printed_dates(store):
             "pairs": pairs}
 
 
+def savona_landing_pair(suffix, printed_date, digest, size, pins):
+    """Reuse the role URLs and originals from an exact reviewed page variant."""
+    paths = {"listed": "whitelist", "applicant": "richieste"}
+    attachments = tuple(
+        (role, f"{_SAVONA_ATTACHMENT_ROOT}{paths[role]}-{suffix}.pdf",
+         sha, bytes_, printed_date)
+        for role, sha, bytes_ in pins
+    )
+    return (_SAVONA_LANDING, digest, size), attachments
+
+
 def audit_savona_landings(store, variants=_SAVONA_LANDING_VARIANTS):
     """Match each exact archived page only to its own role-labelled pair."""
     pairs = []
     for revision, suffix, printed_date, digest, size, pins in variants:
-        paths = {"listed": "whitelist", "applicant": "richieste"}
-        attachments = tuple(
-            (role, f"{_SAVONA_ATTACHMENT_ROOT}{paths[role]}-{suffix}.pdf",
-             sha, bytes_, printed_date)
-            for role, sha, bytes_ in pins
-        )
-        report = audit_landings(store, {"savona": ((_SAVONA_LANDING, digest, size), attachments)})
+        pair = savona_landing_pair(suffix, printed_date, digest, size, pins)
+        report = audit_landings(store, {"savona": pair})
         rows = report["results"][0]["results"]
         strict_role_links = (
             report["exact_pairs_linked"] == 1
