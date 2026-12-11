@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import tempfile
 import subprocess
-from collections import Counter
+from collections import Counter, defaultdict
 
 from white_list_archive.acquisition.auto_transform import private_connection
 from white_list_archive.acquisition.recover_reviewed_manifest import recover
@@ -30,6 +30,45 @@ def tracked_json(revision, path):
     return json.loads(subprocess.check_output(['git', 'show', f'{revision}:{path}']))
 
 
+def reviewed_config(national, request, monitoring):
+    """Apply substitutions in place or append an explicitly reviewed expansion."""
+    current = {s['source_key']: s for s in national['sources']}
+    sources = request['config']['sources']
+    updates = {s['source_key']: s for s in sources}
+    if (len(current) != len(national['sources']) or not sources or len(updates) != len(sources)
+            or set(updates) != set(request['changes']) or set(updates) != set(request['parser_versions'])
+            or any(not isinstance(k, str) or not k or Path(k).name != k or k == '..' for k in updates)):
+        raise ValueError('Missing, duplicate or inconsistent reviewed source keys')
+
+    if 'expansion_authorities' not in request['publication']:
+        if not updates.keys() <= current.keys():
+            raise ValueError('New sources require an explicit authority expansion')
+        return {**national, 'sources': [updates.get(k, s) for k, s in current.items()]}, updates
+
+    authorities = {s['authority_key'] for s in sources}
+    monitored = {row['authority_key'] for row in monitoring['prefectures']}
+    if (request['publication']['expansion_authorities'] != sorted(authorities)
+            or not authorities <= monitored):
+        raise ValueError('Expansion must name exactly the reviewed monitored authorities')
+    scopes = defaultdict(set)
+    for source in sources:
+        scopes[source['authority_key'], source['register_key']].add(source['population_scope'])
+    if any(roles not in ({'listed_and_applicant'}, {'listed', 'applicant'}) for roles in scopes.values()):
+        raise ValueError('Incomplete or ambiguous expansion population coverage')
+
+    existing = [s for s in national['sources'] if s['authority_key'] in authorities]
+    if existing or current.keys() & updates.keys():
+        # A later config PR can already contain the complete, unchanged expansion.
+        if existing != sources:
+            raise ValueError('Expansion cannot update or extend an existing authority')
+        candidate = national
+    else:
+        candidate = {**national, 'sources': national['sources'] + sources}
+    if configuration_sha256({**candidate, 'sources': sources}) != configuration_sha256(request['config']):
+        raise ValueError('Frozen expansion metadata differs from national configuration')
+    return candidate, updates
+
+
 def reconcile(request, selected, national, updates):
     intent = {**request['publication'], 'changes': request['changes']}
     if configuration_sha256(selected) == intent['baseline_manifest_sha256']:
@@ -38,13 +77,15 @@ def reconcile(request, selected, national, updates):
         root = Path(directory)
         public_snapshot.restore(selected, root/'current')
         rows, reports = publication_handoff._groups(json.loads((root/'current/registry.json').read_bytes()))
-        if all(publication_handoff.records_digest(rows[k]) == spec['records_sha256']
+        if all(k in rows and publication_handoff.records_digest(rows[k]) == spec['records_sha256']
                and len(rows[k]) == spec['count']
                and Counter(r['source_status'] for r in rows[k]) == spec['statuses']
                and all(reports[k].get(f) == spec[f] for f in ('parser', 'sha256', 'reference_date'))
                for k, spec in intent['changes'].items()):
             print('Reviewed edition already selected', flush=True)
             return None
+        if 'expansion_authorities' in intent:
+            raise ValueError('Selected baseline changed. Review the expansion against the new selector')
         revision, original = baseline_revision(intent['baseline_manifest_sha256'])
         previous = tracked_json(revision, 'data/publication/multi_prefecture_pilot.json')
         previous['sources'] = [updates.get(s['source_key'], s) for s in previous['sources']]
@@ -69,8 +110,10 @@ def stage(request_path, output):
     if not Path(intent['review_document']).is_file():
         raise ValueError('Publication review document missing')
     national = json.loads(Path('data/publication/multi_prefecture_pilot.json').read_text())
-    updates = {s['source_key']: s for s in request['config']['sources']}
-    national['sources'] = [updates.get(s['source_key'], s) for s in national['sources']]
+    monitoring = json.loads(Path(publication_handoff.MONITORING).read_text())
+    candidate, updates = reviewed_config(national, request, monitoring)
+    first_expansion = 'expansion_authorities' in intent and len(candidate['sources']) > len(national['sources'])
+    national = candidate
     intent = reconcile(request, selected, national, updates)
     if intent is None:
         return
@@ -121,7 +164,7 @@ def stage(request_path, output):
         public_snapshot.restore(selected, before)
         approved, _ = publication_handoff.prepare_proposal(selected_manifest=selected, candidate_manifest=packed,
             selected_bytes=(before/'registry.json').read_bytes(), candidate_bytes=publication_handoff.verify_candidate_files(packed, data),
-            config=national, monitoring=json.loads(Path(publication_handoff.MONITORING).read_text()), intent=intent)
+            config=national, monitoring=monitoring, intent=intent)
         if approved['state'] != 'selector_proposal_ready':
             raise ValueError('Full national comparison did not validate the intended changes')
         diagnostics = {}
@@ -139,7 +182,7 @@ def stage(request_path, output):
                 complete = Path(staging)/'bundle'
                 shutil.copytree(bundle, complete)
                 complete.rename(destination)
-        if intent['baseline_manifest_sha256'] != request['publication']['baseline_manifest_sha256']:
+        if first_expansion or intent['baseline_manifest_sha256'] != request['publication']['baseline_manifest_sha256']:
             proposal = output.with_name(output.name + '-proposals') / configuration_sha256(intent)
             proposal.mkdir(parents=True, exist_ok=True)
             for name, value in [('incremental_release_intent.json', intent),
