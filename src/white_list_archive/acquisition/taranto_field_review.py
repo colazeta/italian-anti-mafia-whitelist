@@ -123,8 +123,9 @@ def reconcile(cells, records, cfg):
         counts["blank_office_rows"] += not office
         counts["blank_identifier_rows"] += not raw
         counts["malformed_rows"] += bool(malformed)
-        if malformed:
-            seen["malformed_contexts"][(context, tuple(malformed))] += 1
+        # One context per cell. Correcting an expiry must not manufacture a
+        # new finding for an unchanged listing date on the same row.
+        seen["malformed_contexts"].update((context, field, text) for field, text in malformed)
         if raw and not identifiers:
             seen["raw_only_contexts"][context] += 1
             counts["raw_only_rows"] += 1

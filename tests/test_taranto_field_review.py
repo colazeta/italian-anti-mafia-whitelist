@@ -139,3 +139,21 @@ def test_designated_comparison_requires_both_populations_and_private_readback(tm
     jobs.pop()
     assert ready.main(args) == 1
     assert saved[-1]["results"][2]["status"] == "incomplete_population_inputs"
+
+
+def test_correcting_one_malformed_date_leaves_the_other_context_unchanged(tmp_path):
+    def edit(x):
+        return x.replace("01/09/2026", "31/02/2026").replace("01/09/2027", "31/02/2027")
+
+    def occurrences(change):
+        cfg, cells, rows, _ = parsed(tmp_path, edit=change)
+        return review.reconcile(cells, rows, cfg)[1]
+
+    both = occurrences(edit)
+    assert both["malformed_contexts"].total() == 2
+    for wrong, fixed in (("31/02/2026", "01/09/2026"), ("31/02/2027", "01/09/2027")):
+        one = occurrences(lambda x: edit(x).replace(wrong, fixed))
+        assert review.compare(one, both)["new_malformed_contexts"] == 0
+        assert review.compare(both, one)["new_malformed_contexts"] == 1
+    swapped = occurrences(lambda x: edit(x).replace("31/02/2026", "31/02/2027"))
+    assert review.compare(swapped, both)["new_malformed_contexts"] == 1
