@@ -17,6 +17,7 @@ import re
 import tempfile
 
 from . import auto_transform as transform
+from . import taranto_field_review
 
 COHORT = ("biella", "como", "taranto")
 MONTHS = {name: index for index, name in enumerate((
@@ -177,6 +178,10 @@ def como_complete_physical_rows(path: Path, population: str) -> int:
 
 
 def taranto_complete_physical_rows(path: Path, population: str) -> int:
+    return len(taranto_evidence_rows(path, population))
+
+
+def taranto_evidence_rows(path: Path, population: str) -> list[list[str]]:
     """Independent fail-closed census of the complete Taranto evidence table.
 
     This deliberately examines raw physical cells instead of using the family
@@ -204,17 +209,17 @@ def taranto_complete_physical_rows(path: Path, population: str) -> int:
     table, header_index = selected[0]
     if any(any(family._clean(value) for value in row) for row in table[:header_index]):
         raise ValueError("Unreviewed Taranto pre-header physical row")
-    count = 0
+    rows = []
     for row in table[header_index + 1:]:
         values = [family._clean(value) for value in row]
         if not any(values):
             continue
         if len(values) != width or not values[0] or not any(values[1:]) or family._fold(row) == header:
             raise ValueError("Unclassified nonempty Taranto physical row")
-        count += 1
-    if count == 0:
+        rows.append(values)
+    if not rows:
         raise ValueError("No complete Taranto physical observations")
-    return count
+    return rows
 
 
 
@@ -724,7 +729,7 @@ def _biella_pinned_delta(store, job, manifest, new_records, updated):
         return {"status": "comparison_requires_review"}
 
 
-def inspect_job(job, store):
+def inspect_job(job, store, *, prior_request=None):
     """Strict source triage; QA drift from the old edition remains explicit."""
     from white_list_archive.publishing import public_national_registry as registry
     from white_list_archive.publishing.public_contract import public_record
@@ -743,6 +748,7 @@ def inspect_job(job, store):
         public_records = [public_record(record) for record in batch.records]
         from white_list_archive.publishing.publication_handoff import records_digest
         physical = None
+        field_counts = None
         if cfg["authority_key"] == "biella":
             physical = biella_complete_physical_rows(path, cfg["population_scope"])
             if physical != batch.diagnostics.get("sector_rows"):
@@ -752,13 +758,22 @@ def inspect_job(job, store):
             if physical != batch.diagnostics.get("source_rows") or physical != len(batch.records):
                 raise ValueError("Como physical source denominator mismatch")
         elif cfg["authority_key"] == "taranto":
-            physical = taranto_complete_physical_rows(path, cfg["population_scope"])
+            cells = taranto_evidence_rows(path, cfg["population_scope"])
+            physical = len(cells)
             if physical != batch.diagnostics.get("source_rows") or physical != len(batch.records):
                 raise ValueError("Taranto physical source denominator mismatch")
+            if cfg["source_key"] != job["source_key"]:
+                raise ValueError("Taranto source key mismatch")
+            field_counts, evidence = taranto_field_review.reconcile(cells, public_records, cfg)
+            if prior_request is not None:
+                old = taranto_field_review.prior_evidence(
+                    store, job["config"], prior_request, manifest["captured_at"])
+                field_counts.update(taranto_field_review.compare(evidence, old))
     delta = (_biella_pinned_delta(store, job, manifest, public_records, updated)
              if cfg["authority_key"] == "biella" else None)
     return {
         "biella_documentary_delta": delta,
+        **({"taranto_field_counts": field_counts} if field_counts is not None else {}),
         "source_key": job["source_key"], "status": "source_candidate_requires_review",
         "sha256": manifest["sha256"], "bytes": manifest["byte_size"],
         "reference_date": updated, "previous_reference_date": job["config"].get("reference_date"),
@@ -839,7 +854,20 @@ def main(argv=None):
         state = json.loads(args.state.read_text())
         source_config = json.loads(args.source_config.read_text())
         jobs, _ = transform.select_reviewed_jobs(state, source_config, include_unchanged=True)
-        report = triage(jobs, lambda job: inspect_job(job, store))
+        from .dec10_candidate_readback import selected_from_environment
+        robot_revision = os.environ.get("ROBOT_STATE_REVISION", "")
+        compare_taranto = (bool(re.fullmatch(r"[a-f0-9]{40}", robot_revision))
+                           and selected_from_environment(marker=taranto_field_review.MARKER))
+
+        def inspect(job):
+            if compare_taranto and job["config"]["authority_key"] == "taranto":
+                prior = Path("data/publication/archive_replay_requests/taranto-2026-11-06.json")
+                return inspect_job(job, store, prior_request=json.loads(prior.read_text()))
+            return inspect_job(job, store)
+
+        report = triage(jobs, inspect)
+        if compare_taranto:
+            report["taranto_comparison_revision"] = robot_revision
         frozen = frozen_biella_jobs(state, source_config)
         if frozen:
             latest = [j for j in jobs if j["config"]["authority_key"] == "biella"]
@@ -851,9 +879,7 @@ def main(argv=None):
         # Reuse the frozen state, protected reader and existing private receipt.
         # No additional reads on scheduled runs or unrelated pushes.
         from . import paired_discovery
-        from .dec10_candidate_readback import selected_from_environment
         paired = None
-        robot_revision = os.environ.get("ROBOT_STATE_REVISION", "")
         if (re.fullmatch(r"[a-f0-9]{40}", robot_revision)
                 and selected_from_environment(marker=paired_discovery.MARKER)):
             proofs, paired = paired_discovery.audit(state, store)
@@ -867,6 +893,11 @@ def main(argv=None):
     # Counts/dates/source content identities are safe operational metadata.
     # No names, row locators, raw text, provider coordinates or exception messages.
     print(json.dumps(public_summary(report), sort_keys=True))
+    if compare_taranto:
+        group = next(r for r in report["results"] if r["authority_key"] == "taranto")
+        return int(group["status"] != "review_metadata_ready" or len(group["sources"]) != 2
+                   or any("prior_rows" not in row.get("taranto_field_counts", {})
+                          for row in group["sources"]))
     if paired is not None:
         print(json.dumps(paired, sort_keys=True))
         return int(not all(item["both_links_and_captures_verified"] for item in paired["results"]))
@@ -898,6 +929,11 @@ def public_summary(report):
             projected["quality_counts"] = {k: v for k, v in diag.items() if k in numeric and type(v) is int}
             projected["status_counts"] = {k: v for k, v in diag.get("status_counts", {}).items()
                 if k in {"listed", "pending", "renewal_update_in_progress", "other_or_unknown"} and type(v) is int}
+            fields = row.get("taranto_field_counts")
+            if group["authority_key"] == "taranto" and isinstance(fields, dict):
+                projected["taranto_field_counts"] = {
+                    k: v for k, v in fields.items()
+                    if k in taranto_field_review.COUNTERS and type(v) is int and v >= 0}
             delta = row.get("biella_documentary_delta")
             if isinstance(delta, dict) and delta.get("status") in {
                     "outside_frozen_pair", "comparison_requires_review", "documentary_comparison_ready"}:
