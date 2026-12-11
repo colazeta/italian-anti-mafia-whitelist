@@ -242,6 +242,15 @@ def audit(store, pins=PINS):
                 row.get("matched_exact_attachment_anchors", 0) > 0 and
                 not row.get("conflicting_population_labels", 0) for row in rows)
         )
+        if (authority == "reggio-calabria" and (landing, attachments) == PINS[authority]
+                and item["exact_pair_linked_to_verified_landing"]):
+            from .dec10_candidate_readback import selected_from_environment
+            from .reggio_december_comparison import local_dates, MARKER
+            if selected_from_environment(marker=MARKER):
+                try:
+                    item["reggio_local_date_counts"] = local_dates(raw, url, attachments)
+                except Exception as exc:
+                    item["reggio_local_date_error_type"] = type(exc).__name__
         results.append(item)
     return {
         "scope": "dec03_exact_landing_attachment_pair_provenance",
