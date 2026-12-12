@@ -56,7 +56,7 @@ def grid_page(page, layout):
             counts["physical_rows"] += 1
             widths[str(len(cells))] += 1
             text = [" ".join((cell or "").split()) for cell in cells]
-            joined = " ".join(text)
+            joined = " ".join(text).strip()
             counts["text_chars"] += len(joined)
             if counts["text_chars"] > prior.MAX_TEXT:
                 raise ValueError("text bound")
