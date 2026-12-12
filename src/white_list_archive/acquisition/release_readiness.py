@@ -900,6 +900,11 @@ def main(argv=None):
         state, store, robot_revision, os.environ.get("GITHUB_EVENT_NAME"), selected_from_environment)
     if rotation is not None:
         print(json.dumps(rotation, sort_keys=True))
+    from . import avellino_livorno_review
+    followup = avellino_livorno_review.run_if_selected(
+        state, store, robot_revision, os.environ.get("GITHUB_EVENT_NAME"), selected_from_environment)
+    if followup is not None:
+        print(json.dumps(followup, sort_keys=True))
     if compare_taranto:
         group = next(r for r in report["results"] if r["authority_key"] == "taranto")
         return int(group["status"] != "review_metadata_ready" or len(group["sources"]) != 2
