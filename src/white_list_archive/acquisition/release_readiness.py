@@ -922,6 +922,14 @@ def main(argv=None):
         print(json.dumps(december, sort_keys=True))
         if not trento_vicenza_review.complete(december):
             return 1
+    from . import asti_oristano_review
+    finite = asti_oristano_review.run_if_selected(
+        state, store, source_config, robot_revision,
+        os.environ.get("GITHUB_EVENT_NAME"), selected_from_environment)
+    if finite is not None:
+        print(json.dumps(finite, sort_keys=True))
+        if not asti_oristano_review.complete(finite):
+            return 1
     if compare_taranto:
         group = next(r for r in report["results"] if r["authority_key"] == "taranto")
         return int(group["status"] != "review_metadata_ready" or len(group["sources"]) != 2

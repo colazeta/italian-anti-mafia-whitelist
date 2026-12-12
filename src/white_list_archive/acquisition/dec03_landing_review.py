@@ -156,7 +156,7 @@ class _Anchors(HTMLParser):
 
 def _population_label(label):
     # Filename text alone is never a human-readable date attribution.
-    if re.search(r"\.(?:pdf|xlsx?|docx?)\s*$", label):
+    if re.search(r"\.(?:pdf|xlsx?|docx?|ods)\s*$", label):
         return None
     applicant = bool(re.search(r"\brichiedent[ie]\b|\brichieste?\s+(?:di\s+)?iscrizion[ei]\b", label))
     listed = bool(re.search(r"\biscritt[ei]\b|\belench[io]\s+dei\s+fornitori\b", label))
@@ -177,7 +177,7 @@ def _date_label(label, expected):
     population_as_at = rf"{population}(?:\s+in\s+white\s+list)?\s+al"
     # Require explicit update/edition wording, not a document filename or bare date.
     return bool(re.search(
-        rf"\b(?:aggiornat[oaie]\s+al|aggiornamento\s*(?:al|del|:)|del|edizione\s*(?:del|:)|{population_as_at})\s*(?:{numeric}|{written})",
+        rf"\b(?:aggiornat[oaie]\s+(?:all['’]|al)|aggiornamento\s*(?:al|del|:)|del|edizione\s*(?:del|:)|{population_as_at})\s*(?:{numeric}|{written})",
         label))
 
 
