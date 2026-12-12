@@ -1827,3 +1827,68 @@ def test_dec10_followup_independent_failures(monkeypatch):
     assert failed and calls == ["novara", "campobasso"]
     assert reports[0]["diagnostic_error_type"] == "ValueError"
     assert "private diagnostic detail" not in str(reports)
+
+
+def test_campobasso_listed_followup_reports_strict_and_sparse_separately():
+    from white_list_archive.acquisition import dec10_followup_review as qa
+    from white_list_archive.acquisition.new_authority_archive_probe import (
+        SAFE_STRUCTURE_ERROR_CODES, workbook_coordinate_diagnostic,
+    )
+    from zipfile import ZipFile
+    import re
+    book = Workbook()
+    ws = book.active
+    ws.title = "PRIVATE SHEET"
+    ws.append(["denominazione", "codice fiscale", "sede legale"])
+    ws.append(["PRIVATE NAME", "12345678901", "PRIVATE ADDRESS"])
+    original = BytesIO()
+    book.save(original)
+    book.close()
+    out = BytesIO()
+    with ZipFile(BytesIO(original.getvalue())) as source, ZipFile(out, "w") as target:
+        for item in source.infolist():
+            content = source.read(item.filename)
+            if item.filename == "xl/worksheets/sheet1.xml":
+                content, substitutions = re.subn(
+                    rb'<dimension ref="[^"]+"\s*/>', b'<dimension ref="A1:AMJ2"/>', content)
+                assert substitutions == 1
+            target.writestr(item, content)
+    raw = out.getvalue()
+    pin = ("listed", "unused", sha256(raw).hexdigest(), len(raw), "2026-11-23")
+
+    class Store:
+        def read_digest_verified(self, key):
+            assert key == pin[2]
+            return raw
+
+    result = qa.audit_campobasso_workbook(
+        Store(), workbook_structure, workbook_coordinate_diagnostic, SAFE_STRUCTURE_ERROR_CODES, pin=pin)
+    assert result["archive_readback_verified"] and result["diagnostic_completed"]
+    assert not result["strict_structure_passed"]
+    assert result["strict_review_code"] == "declared_dimensions_out_of_bounds"
+    assert result["redacted_sparse_shape_review"]["worksheets"][0]["physical_rows"] == 2
+    assert not result["public_release_eligible"] and not result["privacy_approved"]
+    for secret in ("PRIVATE SHEET", "PRIVATE NAME", "12345678901", "PRIVATE ADDRESS"):
+        assert secret not in json.dumps(result)
+
+
+def test_campobasso_listed_followup_never_logs_unknown_errors_or_reads_on_other_push(monkeypatch):
+    from white_list_archive.acquisition import dec10_followup_review as qa
+    raw = b"synthetic"
+    pin = ("listed", "unused", sha256(raw).hexdigest(), len(raw), "2026-11-23")
+
+    def unexpected_stage(*args, **kwargs):
+        raise AssertionError("This stage must not execute")
+
+    class Store:
+        def read_digest_verified(self, key):
+            return raw
+
+    def unexpected_error(_):
+        raise ValueError("PRIVATE SOURCE DETAIL")
+
+    result = qa.audit_campobasso_workbook(Store(), unexpected_error, unexpected_stage, {}, pin=pin)
+    assert result["strict_review_code"] == "unclassified_library_failure"
+    assert not result["diagnostic_completed"] and "PRIVATE SOURCE DETAIL" not in repr(result)
+    monkeypatch.setattr(qa, "selected_from_environment", lambda *, marker: marker == qa.MARKER)
+    assert qa.run_selected_campobasso_workbook(None, unexpected_stage, unexpected_stage, {}) == (None, False)
