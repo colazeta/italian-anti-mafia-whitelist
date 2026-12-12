@@ -280,9 +280,17 @@ def profile_bands_and_columns(raw, authority, role):
             "population_approved": False, "privacy_approved": False}
 
 
+def band_review_complete(result):
+    """Receipt persistence alone is not successful completion of all profiles."""
+    expected = sum(len(entries) for entries in prior.PINS.values())
+    return (result.get("scope") == BAND_SCOPE and result.get("report_verified") is True
+            and result.get("originals_expected") == expected
+            and result.get("originals_verified") == expected
+            and result.get("profiles_completed") == expected)
+
+
 def run_if_selected(state, store, revision, event, selected_push):
-    if (os.environ.get("GITHUB_JOB") != "transform" or event != "push"
-            ):
+    if os.environ.get("GITHUB_JOB") != "transform" or event != "push":
         return None
     band_selected = selected_push(marker=BAND_MARKER)
     grid_selected = selected_push(marker=MARKER)
