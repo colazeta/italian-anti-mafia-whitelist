@@ -1,0 +1,70 @@
+from collections import Counter
+from types import SimpleNamespace
+import json
+
+from white_list_archive.acquisition import avellino_livorno_grid_census as census
+from white_list_archive.parsers import avellino_positioned as positioned
+
+
+def _row(y, cells=5):
+    return SimpleNamespace(bbox=(100, y, 850, y + 20), cells=[None] * cells)
+
+
+def test_independent_grid_counts_and_anchor_reconciliation(monkeypatch):
+    values = [
+        ["Denominazione", "Codice fiscale", "Sede", "Attività", "Data"],
+        ["Synthetic confidential", "ABCDEFGHIJKLMNOP", "office", "activity", "01/12/2026"],
+        ["Other", "", "office", "activity", ""],
+        ["", "", "", "", ""],
+    ]
+    table = SimpleNamespace(rows=[_row(y) for y in (0, 20, 40, 60)],
+                            extract=lambda: values)
+    page = SimpleNamespace(find_tables=lambda: [table], extract_words=lambda **kw: [])
+    monkeypatch.setattr(positioned, "_date_spans", lambda words: [
+        {"x0": 620, "x1": 660, "top": 25, "bottom": 30},
+        {"x0": 620, "x1": 660, "top": 90, "bottom": 95},
+    ])
+    counts, widths = census.grid_page(page, positioned._LISTED)
+    assert counts["physical_rows"] == 4
+    assert counts["header_shaped_rows"] == counts["blank_rows"] == 1
+    assert counts["other_nonblank_rows"] == 2
+    assert counts["other_rows_with_date_shape"] == counts["other_rows_with_16char_token"] == 1
+    assert counts["anchors_in_one_other_row"] == counts["anchors_outside_other_rows"] == 1
+    assert counts["other_rows_without_anchor"] == 1
+    assert widths == Counter({"5": 4})
+    assert "Synthetic confidential" not in json.dumps(counts)
+    assert "ABCDEFGHIJKLMNOP" not in json.dumps(counts)
+
+
+def test_missing_grid_does_not_certify_absence(monkeypatch):
+    class Page:
+        def find_tables(self):
+            return []
+        def close(self):
+            pass
+    class PDF:
+        pages = [Page()]
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            pass
+    monkeypatch.setattr(census.pdfplumber, "open", lambda *args: PDF())
+    result = census.profile_pdf(b"%PDF-synthetic", "livorno", "listed")
+    assert result["pages"] == 1 and result["pages_with_grid"] == 0
+    assert result["grid_detected_on_all_pages"] is False
+    assert result["logical_census_approved"] is False
+
+
+def test_receipt_requires_exact_marker_and_frozen_revision(monkeypatch):
+    saved = []
+    monkeypatch.setenv("GITHUB_JOB", "transform")
+    monkeypatch.setattr(census.Path, "read_text", lambda *a, **k: "{}")
+    monkeypatch.setattr(census.prior, "audit", lambda *a, **k: ({}, {"approvals": 0}))
+    monkeypatch.setattr(census.transform, "persist_operational_report",
+                        lambda store, out: saved.append(out))
+    selected = lambda *, marker: marker == census.MARKER
+    assert census.run_if_selected({}, None, census.prior.REVISION, "workflow_run", selected) is None
+    assert not census.run_if_selected({}, None, "1" * 40, "push", selected)["report_verified"]
+    assert not saved
+    assert census.run_if_selected({}, None, census.prior.REVISION, "push", selected)["report_verified"]
+    assert saved[0]["summary"]["scope"] == census.SCOPE
