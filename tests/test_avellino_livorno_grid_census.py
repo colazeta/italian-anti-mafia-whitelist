@@ -143,3 +143,14 @@ def test_band_receipt_requires_frozen_revision_and_does_not_approve(monkeypatch)
     assert result["report_verified"] and result["approvals"] == result["publications"] == 0
     assert calls == [census.profile_bands_and_columns]
     assert saved[0]["summary"]["scope"] == census.BAND_SCOPE
+
+
+def test_band_receipt_does_not_certify_incomplete_profiles():
+    base = {"scope": census.BAND_SCOPE, "report_verified": True,
+            "originals_expected": 3, "originals_verified": 3, "profiles_completed": 3}
+    assert census.band_review_complete(base)
+    assert not census.band_review_complete({**base, "profiles_completed": 2})
+    assert not census.band_review_complete({**base, "report_verified": False})
+    assert not census.band_review_complete({**base, "originals_expected": 0,
+                                            "originals_verified": 0, "profiles_completed": 0})
+    assert not census.band_review_complete({"report_verified": True})
