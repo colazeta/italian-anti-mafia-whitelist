@@ -68,3 +68,89 @@ def test_receipt_requires_exact_marker_and_frozen_revision(monkeypatch):
     assert not saved
     assert census.run_if_selected({}, None, census.prior.REVISION, "push", selected)["report_verified"]
     assert saved[0]["summary"]["scope"] == census.SCOPE
+
+
+
+def test_identifier_visual_lines_are_independent_of_dates():
+    def word(text, x, y):
+        return {"text": text, "x0": x, "x1": x + 20, "top": y, "bottom": y + 4}
+
+    words = [
+        word("12345678901", 270, 10),
+        word("ABCDEF12G34H567I", 270, 30),
+        word("12345", 270, 50),
+        word("678901", 290, 51),
+        word("not-an-identifier", 270, 70),
+        word("12345678901", 500, 90),
+    ]
+    centres, lines = census.identifier_lines(words, 260, 320)
+    assert centres == [12, 32, 52.5]
+    assert lines == 4
+    counts = census.alignment_counts(centres, [12, 32, 90], 3)
+    assert counts["mutual_unique"] == 2
+    assert counts["identifier_unmatched"] == counts["date_unmatched"] == 1
+    assert counts["identifier_multiple_dates"] == counts["date_multiple_identifiers"] == 0
+
+
+def test_alignment_does_not_greedily_resolve_ambiguous_pairs():
+    counts = census.alignment_counts([10, 12], [11, 13, 30], 2)
+    assert counts["mutual_unique"] == 0
+    assert counts["identifier_multiple_dates"] == 1
+    assert counts["date_multiple_identifiers"] == 1
+    assert counts["date_unmatched"] == 1
+
+
+def test_livorno_column_clues_do_not_output_cells():
+    values = [
+        ["Denominazione", "Codice fiscale", "Sede", "Data scadenza"],
+        ["Synthetic confidential", "ABCDEFGHIJKLMNOP", "office", "01/12/2026"],
+        ["Another", "", "rinnovo", "domanda di iscrizione"],
+        ["", "", "", ""],
+    ]
+    table = SimpleNamespace(rows=[_row(y, 4) for y in (0, 20, 40, 60)], extract=lambda: values)
+    page = SimpleNamespace(find_tables=lambda: [table])
+    counts = census.column_page(page)
+    assert counts["physical_rows"] == 4
+    assert counts["header_shaped_rows"] == counts["blank_rows"] == 1
+    assert counts["other_nonblank_rows"] == 2
+    assert counts["column_4_header_expiry_clue"] == 1
+    assert counts["column_4_date_shape"] == 1
+    assert counts["column_2_token16"] == 1
+    assert counts["column_3_other_renewal_clue"] == 1
+    assert counts["column_4_other_application_clue"] == 1
+    assert "Synthetic confidential" not in json.dumps(counts)
+    assert "ABCDEFGHIJKLMNOP" not in json.dumps(counts)
+
+
+def test_band_receipt_requires_frozen_revision_and_does_not_approve(monkeypatch):
+    saved = []
+    calls = []
+    monkeypatch.setenv("GITHUB_JOB", "transform")
+    monkeypatch.setattr(census.Path, "read_text", lambda *a, **k: "{}")
+    def audit(*args, **kwargs):
+        calls.append(kwargs["scanner"])
+        return {}, {"approvals": 0, "publications": 0}
+    monkeypatch.setattr(census.prior, "audit", audit)
+    monkeypatch.setattr(census.transform, "persist_operational_report",
+                        lambda store, out: saved.append(out))
+    selected = lambda *, marker: marker == census.BAND_MARKER
+    assert census.run_if_selected({}, None, census.prior.REVISION, "workflow_run", selected) is None
+    assert not census.run_if_selected({}, None, "1" * 40, "push", selected)["report_verified"]
+    assert not census.run_if_selected({}, None, census.prior.REVISION, "push",
+                                      lambda **kw: True)["report_verified"]
+    assert not saved
+    result = census.run_if_selected({}, None, census.prior.REVISION, "push", selected)
+    assert result["report_verified"] and result["approvals"] == result["publications"] == 0
+    assert calls == [census.profile_bands_and_columns]
+    assert saved[0]["summary"]["scope"] == census.BAND_SCOPE
+
+
+def test_band_receipt_does_not_certify_incomplete_profiles():
+    base = {"scope": census.BAND_SCOPE, "report_verified": True,
+            "originals_expected": 3, "originals_verified": 3, "profiles_completed": 3}
+    assert census.band_review_complete(base)
+    assert not census.band_review_complete({**base, "profiles_completed": 2})
+    assert not census.band_review_complete({**base, "report_verified": False})
+    assert not census.band_review_complete({**base, "originals_expected": 0,
+                                            "originals_verified": 0, "profiles_completed": 0})
+    assert not census.band_review_complete({"report_verified": True})
