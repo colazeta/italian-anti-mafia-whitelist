@@ -915,6 +915,13 @@ def main(argv=None):
         if (grid.get("scope") == avellino_livorno_grid_census.BAND_SCOPE
                 and not avellino_livorno_grid_census.band_review_complete(grid)):
             return 1
+    from . import trento_vicenza_review
+    december = trento_vicenza_review.run_if_selected(
+        state, store, robot_revision, os.environ.get("GITHUB_EVENT_NAME"), selected_from_environment)
+    if december is not None:
+        print(json.dumps(december, sort_keys=True))
+        if not trento_vicenza_review.complete(december):
+            return 1
     if compare_taranto:
         group = next(r for r in report["results"] if r["authority_key"] == "taranto")
         return int(group["status"] != "review_metadata_ready" or len(group["sources"]) != 2
