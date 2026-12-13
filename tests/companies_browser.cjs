@@ -117,6 +117,34 @@ async function checkCsv(page,series){
       await page.locator('#company-title:focus').waitFor();
       assert.equal(await authority.inputValue(),other.authority);
       assert.equal(await query.inputValue(),name.toLocaleLowerCase('it'));
+      stage='local editions and direct links';
+      for(const key of ['biella','como']){
+        await page.goto(baseURL+'#societa/'+key);
+        await page.locator(`#company-authority option[value="${key}"]:checked`).waitFor({state:'attached'});
+        const editions=series.filter(s=>s.authority===key);
+        assert.equal(editions.length,2);
+        assert.equal(await query.inputValue(),'');
+        assert.equal(await page.locator('#company-permalink').getAttribute('href'),'#societa/'+key);
+        const items=page.locator('.company-editions li');
+        assert.equal(await items.count(),editions.length);
+        for(const [index,s] of editions.entries()){
+          const item=items.nth(index);
+          assert.equal(await item.locator('a').getAttribute('href'),s.url);
+          assert.equal(await item.locator('time').textContent(),displayDate(s.date));
+          assert.ok((await item.textContent()).includes(s.rows.length.toLocaleString('it-IT')+' presenze su '+s.total.toLocaleString('it-IT')));
+          await page.locator('#company-series').selectOption(s.key);
+          assert.equal(await total(),s.rows.length);
+          assert.ok(await fits());
+          if(width===1440&&s.rows.length)await checkCsv(page,[s]);
+        }
+      }
+      await authority.selectOption('biella');
+      assert.equal(page.url(),baseURL+'#societa/biella');
+      assert.equal(await page.locator('#company-series').inputValue(),'all');
+      await page.locator('#company-reset').click();
+      assert.equal(page.url(),baseURL+'#societa');
+      assert.equal(await total(),national);
+      assert.ok(await page.locator('#company-series').isHidden());
       assert.equal(requests,loaded);
       assert.deepEqual(background,[projectionURL]);
       assert.equal(errors,0);
