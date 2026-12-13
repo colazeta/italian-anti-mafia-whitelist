@@ -458,7 +458,8 @@ def audit_successor(state, store, revision):
     result["physical_profiles_completed"] = sum("physical_profile" in r for r in result["results"])
     # Persist even a bounded partial outcome; successful readback does not approve any source.
     try:
-        persist_operational_report(store, {"summary": result, "proofs": proofs})
+        persist_operational_report(store, {"summary": {k: v for k, v in result.items() if k != "report_verified"},
+                                           "proofs": proofs})
         result["report_verified"] = True
     except Exception:
         result["review_status"] = "receipt_readback_failed"
@@ -478,7 +479,9 @@ def main():
         receipt = (audit_successor(json.loads(args.successor_state.read_bytes()), store, args.robot_revision)
                    if args.successor_state else audit(store))
     except Exception:
-        receipt = {"scope": "oristano_exact_ods_pair_second_sheet_multi_identifier_source_only",
+        receipt = {"scope": ("oristano_december_ods_successor_source_only" if args.successor_state
+                             else "oristano_exact_ods_pair_second_sheet_multi_identifier_source_only"),
+                   "report_verified": False,
                    "review_status": "protected_readback_unavailable", "publication_eligible": False}
     print(json.dumps(receipt, sort_keys=True))
     return 0 if (receipt.get("physical_profiles_completed") == 2 and
