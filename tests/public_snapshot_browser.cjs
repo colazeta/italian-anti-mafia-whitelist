@@ -113,6 +113,20 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
 
       await page.getByRole('button',{name:'Prefetture',exact:true}).click();
       await page.locator('#pref-q').waitFor();
+      const directory=JSON.parse(fs.readFileSync('public-site/data/prefectures.json')).prefectures;
+      const onlyMapped=directory.filter(p=>p.mapping_status==='source_mapped');
+      if(onlyMapped.length){
+        await page.locator('#pref-status').selectOption('source_mapped');
+        for(const row of onlyMapped){
+          assert.equal(row.published,false);
+          assert.equal(row.mapped,true);
+          await page.locator('#pref-q').fill(row.authority_key);
+          const hit=page.locator('.prefecture-grid tbody tr').filter({hasText:row.jurisdiction_name}).first();
+          assert.match(await hit.innerText(),/Fonte individuata/);
+          assert.equal(await hit.locator('a').getAttribute('href'),row.verified_primary_page);
+        }
+        await page.locator('#pref-status').selectOption('all');
+      }
       await page.locator('#pref-q').fill('zzzz_no_prefecture');
       assert.match(await page.locator('#view-prefectures tbody').innerText(),/Nessuna Prefettura/);
       await page.getByRole('button',{name:'Qualità dei dati',exact:true}).click();

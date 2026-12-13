@@ -11,6 +11,7 @@ on:
       - 'src/white_list_archive/publishing/public_robots.py'
       - 'data/publication/public_snapshot.json'
       - 'src/white_list_archive/publishing/public_snapshot.py'
+      - 'src/white_list_archive/publishing/verified_outcome.py'
       - 'src/white_list_archive/publishing/public_artifact.py'
       - 'tests/public_snapshot_browser.cjs'
       - 'tests/test_public_presentation.py'
@@ -24,6 +25,7 @@ on:
       - 'src/white_list_archive/publishing/public_robots.py'
       - 'data/publication/public_snapshot.json'
       - 'src/white_list_archive/publishing/public_snapshot.py'
+      - 'src/white_list_archive/publishing/verified_outcome.py'
       - 'src/white_list_archive/publishing/public_artifact.py'
       - 'tests/public_snapshot_browser.cjs'
       - 'tests/test_public_presentation.py'
@@ -35,7 +37,7 @@ permissions:
 
 concurrency:
   group: public-portal-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -103,11 +105,23 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Verify all five deployed public files against the selected manifest
+      - name: Verify all five deployed public files and measure the selector change
         env:
           PYTHONPATH: src
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
-        run: >-
-          python -m white_list_archive.publishing.public_snapshot verify-live
-          --manifest data/publication/public_snapshot.json
-          --base-url "$PAGES_URL"
+          PREVIOUS_REVISION: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          manifest=data/publication/public_snapshot.json
+          previous="$RUNNER_TEMP/previous-public-snapshot.json"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            [[ "$PREVIOUS_REVISION" =~ ^[0-9a-f]{40}$ ]]
+            git fetch --no-tags --depth=1 origin "$PREVIOUS_REVISION"
+            git show "$PREVIOUS_REVISION:$manifest" > "$previous"
+          else
+            cp "$manifest" "$previous"
+          fi
+          python -m white_list_archive.publishing.verified_outcome \
+            --previous "$previous" --manifest "$manifest" --base-url "$PAGES_URL" \
+            --output "$RUNNER_TEMP/verified-outcome.json"
+          cat "$RUNNER_TEMP/verified-outcome.json" >> "$GITHUB_STEP_SUMMARY"

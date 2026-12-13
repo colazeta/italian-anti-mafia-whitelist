@@ -1,4 +1,4 @@
-"""Finite expansion staging, using synthetic observations and fake private I/O."""
+"""Finite expansion and refresh staging with synthetic observations and fake private I/O."""
 from contextlib import nullcontext
 from copy import deepcopy
 import hashlib
@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from test_publication_handoff import expansion_fixture
+from test_publication_handoff import expansion_fixture, fixture
 from test_reviewed_publication_isolation import script
 from white_list_archive.publishing.frozen_release import configuration_sha256
 
@@ -26,20 +26,41 @@ def example():
     return args, base, request
 
 
+def refresh_example():
+    args = fixture()
+    before = json.loads(args['selected_bytes'])
+    base = {'sources': before['meta']['sources']}
+    for source in base['sources']:
+        source['expected_source_rows'] = 2
+    for source in args['config']['sources']:
+        source['expected_source_rows'] = 3 if source['source_key'] == 'fixture-combined' else 2
+    args['intent']['source_config_sha256'] = configuration_sha256(args['config'])
+    request = {'config': {'sources': args['config']['sources'][:1]},
+               'publication': {k: v for k, v in args['intent'].items() if k != 'changes'},
+               'changes': args['intent']['changes'], 'parser_versions': {'fixture-combined': '1'}}
+    return args, base, request
+
+
 def write_json(path, value):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(value))
 
 
-def test_reviewed_new_authority_reaches_verified_bundle_without_changing_selector(tmp_path, monkeypatch):
+@pytest.mark.parametrize('case', [example, refresh_example], ids=['expansion', 'same-baseline-refresh'])
+def test_reviewed_change_reaches_verified_bundle_without_changing_selector(tmp_path, monkeypatch, case):
     stage = script('stage_reviewed_national_candidate')
     consumer = script('restore_protected_candidate')
-    args, base, request = example()
+    args, base, request = case()
+    key, change = next(iter(request['changes'].items()))
+    preserved = [s['source_key'] for s in base['sources'] if s['source_key'] != key]
+    authorities = {s['authority_key'] for s in args['config']['sources']}
     monkeypatch.chdir(tmp_path)
     write_json(stage.publication_handoff.SELECTOR, args['selected_manifest'])
     write_json(stage.publication_handoff.MONITORING, args['monitoring'])
     write_json('data/publication/multi_prefecture_pilot.json', base)
+    write_json('data/publication/preserved_public_sources.json', [s['source_key'] for s in base['sources']])
+    write_json(stage.publication_handoff.INTENT, {'previous': True})
     write_json(request['publication']['review_document'], {})
     write_json('request.json', request)
     monkeypatch.setenv('GITHUB_RUN_ID', '123')
@@ -64,16 +85,17 @@ def test_reviewed_new_authority_reaches_verified_bundle_without_changing_selecto
         assert '--require-archived-changes' in argv
         assert arg('--release-manifest').read_bytes() == payload
         assert json.loads(arg('--source-config').read_text()) == args['config']
-        assert json.loads(arg('--preserved-public-sources').read_text()) == ['fixture-combined', 'other-combined']
+        assert json.loads(arg('--preserved-public-sources').read_text()) == preserved
         directory = arg('--registry-json').parent
         directory.mkdir()
         for name in stage.public_snapshot.FILES:
             (directory/name).write_bytes(name.encode())
         (directory/'registry.json').write_bytes(args['candidate_bytes'])
         write_json(directory/'prefectures.json', {
-            'prefectures': [dict(r, published=True) for r in args['monitoring']['prefectures']],
-            'meta': dict(authority_count=3, mapped_count=3, published_count=3)})
-        write_json(arg('--work-dir')/'new-combined.diagnostics.json', {'public_records': 2})
+            'prefectures': [dict(r, published=r['authority_key'] in authorities)
+                            for r in args['monitoring']['prefectures']],
+            'meta': dict(authority_count=3, mapped_count=3, published_count=len(authorities))})
+        write_json(arg('--work-dir')/f'{key}.diagnostics.json', {'public_records': change['count']})
 
     monkeypatch.setattr(stage.public_snapshot, 'restore', restore)
     monkeypatch.setattr(stage.public_national_build, 'main', project)
@@ -90,11 +112,31 @@ def test_reviewed_new_authority_reaches_verified_bundle_without_changing_selecto
     proposal = tmp_path/'bundles-proposals'/bundle.name
     assert json.loads((proposal/'multi_prefecture_pilot.json').read_text()) == args['config']
     assert json.loads((proposal/'incremental_release_intent.json').read_text()) == args['intent']
-    assert json.loads((proposal/'preserved_public_sources.json').read_text()) == [
-        'fixture-combined', 'other-combined']
-    write_json('data/publication/multi_prefecture_pilot.json', args['config'])
+    assert json.loads((proposal/'preserved_public_sources.json').read_text()) == preserved
+    assert json.loads(Path(stage.publication_handoff.INTENT).read_text()) == {'previous': True}
+    assert {p.name for p in proposal.iterdir()} == {
+        'preserved_public_sources.json', 'multi_prefecture_pilot.json', 'incremental_release_intent.json'}
+    # An identical request produces just one handoff. Once applied by the
+    # configuration PR, a new main run must still verify the bundle.
     stage.stage(Path('request.json'), output)
     assert len(list(output.iterdir())) == 1
+    assert list(proposal.parent.iterdir()) == [proposal]
+    for path in proposal.iterdir():
+        write_json(Path('data/publication')/path.name, json.loads(path.read_text()))
+    stage.stage(Path('request.json'), tmp_path/'next')
+    assert (tmp_path/'next'/bundle.name).is_dir()
+    assert not (tmp_path/'next-proposals').exists()
+
+
+def test_conflicting_input_proposal_is_not_overwritten(tmp_path):
+    stage = script('stage_reviewed_national_candidate')
+    args, _, _ = refresh_example()
+    output = tmp_path/'review'
+    proposal = tmp_path/'review-proposals'/configuration_sha256(args['intent'])
+    write_json(proposal/'preserved_public_sources.json', ['wrong-scope'])
+    with pytest.raises(ValueError, match='Conflicting review inputs'):
+        stage.propose_review_inputs(output, args['intent'], args['config'], ['other-combined'])
+    assert json.loads((proposal/'preserved_public_sources.json').read_text()) == ['wrong-scope']
 
 
 def test_split_populations_and_repeated_config_preserve_source_order():

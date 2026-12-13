@@ -103,6 +103,33 @@ def reconcile(request, selected, national, updates):
             'source_config_sha256': configuration_sha256(national)}
 
 
+def propose_review_inputs(output, intent, national, preserved):
+    """Offer exactly the inputs missing from main, never write the checkout."""
+    inputs = {
+        'incremental_release_intent.json': intent,
+        'multi_prefecture_pilot.json': national,
+        'preserved_public_sources.json': preserved,
+    }
+    current = Path('data/publication')
+    if all((current/name).is_file() and json.loads((current/name).read_bytes()) == value
+           for name, value in inputs.items()):
+        return
+    directory = output.with_name(output.name + '-proposals')
+    proposal = directory / configuration_sha256(intent)
+    if proposal.exists():
+        if (set(p.name for p in proposal.iterdir()) != set(inputs)
+                or any(json.loads((proposal/name).read_bytes()) != value for name, value in inputs.items())):
+            raise ValueError('Conflicting review inputs for the same intent')
+        return
+    directory.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=directory.parent) as temporary:
+        staging = Path(temporary)/'inputs'
+        staging.mkdir()
+        for name, value in inputs.items():
+            (staging/name).write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n')
+        staging.rename(proposal)
+
+
 def stage(request_path, output):
     request = json.loads(request_path.read_text())
     intent = {**request['publication'], 'changes': request['changes']}
@@ -111,9 +138,7 @@ def stage(request_path, output):
         raise ValueError('Publication review document missing')
     national = json.loads(Path('data/publication/multi_prefecture_pilot.json').read_text())
     monitoring = json.loads(Path(publication_handoff.MONITORING).read_text())
-    candidate, updates = reviewed_config(national, request, monitoring)
-    first_expansion = 'expansion_authorities' in intent and len(candidate['sources']) > len(national['sources'])
-    national = candidate
+    national, updates = reviewed_config(national, request, monitoring)
     intent = reconcile(request, selected, national, updates)
     if intent is None:
         return
@@ -182,13 +207,9 @@ def stage(request_path, output):
                 complete = Path(staging)/'bundle'
                 shutil.copytree(bundle, complete)
                 complete.rename(destination)
-        if first_expansion or intent['baseline_manifest_sha256'] != request['publication']['baseline_manifest_sha256']:
-            proposal = output.with_name(output.name + '-proposals') / configuration_sha256(intent)
-            proposal.mkdir(parents=True, exist_ok=True)
-            for name, value in [('incremental_release_intent.json', intent),
-                                ('multi_prefecture_pilot.json', national),
-                                ('preserved_public_sources.json', preserved)]:
-                (proposal/name).write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n')
+        # A same-baseline refresh also needs a configuration PR. The build
+        # otherwise restores every preserved key and sees no release delta.
+        propose_review_inputs(output, intent, national, preserved)
         print(json.dumps(approved), flush=True)
 
 

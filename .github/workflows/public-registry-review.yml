@@ -12,7 +12,7 @@ on:
       - 'data/publication/multi_prefecture_pilot.json'
       - 'data/publication/incremental_release_intent.json'
       - 'src/white_list_archive/publishing/publication_handoff.py'
-      - 'src/white_list_archive/acquisition/release_readiness.py'
+      - 'data/publication/directory_release_intent.json'
       - 'data/publication/preserved_public_sources.json'
       - 'data/publication/approved_semantic_public_derivative.json'
       - 'src/white_list_archive/publishing/public_candidate_gate.py'
@@ -113,7 +113,7 @@ on:
       - 'data/publication/multi_prefecture_pilot.json'
       - 'data/publication/incremental_release_intent.json'
       - 'src/white_list_archive/publishing/publication_handoff.py'
-      - 'src/white_list_archive/acquisition/release_readiness.py'
+      - 'data/publication/directory_release_intent.json'
       - 'data/publication/preserved_public_sources.json'
       - 'data/publication/approved_semantic_public_derivative.json'
       - 'src/white_list_archive/publishing/public_candidate_gate.py'
@@ -129,7 +129,7 @@ permissions:
 
 concurrency:
   group: public-registry-candidate-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   stage-reviewed:
@@ -204,6 +204,8 @@ jobs:
         run: python scripts/reviewed_bundle_release.py /tmp/reviewed-national "$GITHUB_SHA"
 
   build:
+    outputs:
+      decision: ${{ steps.intent.outputs.decision }}
     needs: stage-reviewed
     if: >-
       always() && !cancelled() &&
@@ -1009,12 +1011,20 @@ jobs:
       # protected preserver. PRs get no Git write, release or deploy authority.
       # Keep the review receipt outside the public build/artifact.
       - name: Validate the finite publication intent before merge
+        id: intent
         run: |
           python -m white_list_archive.publishing.public_snapshot pack \
             --output /tmp/public-intent-review --tag public-data-review-${{ github.run_id }}
           python -m white_list_archive.publishing.publication_handoff --review-only \
             --candidate-manifest /tmp/public-intent-review/manifest.json \
             --candidate-data public-site/data --output /tmp/public-intent-review-result
+          decision=$(python -c 'import json; print(json.load(open("/tmp/public-intent-review-result/proposal.json"))["state"])')
+          echo "decision=$decision" >> "$GITHUB_OUTPUT"
+          echo "Candidate decision: $decision. Live publications at this stage: 0." >> "$GITHUB_STEP_SUMMARY"
+          case "$decision" in
+            selector_proposal_ready|no_release_delta) ;;
+            *) echo "Finite release review required before distributing derivatives"; exit 1 ;;
+          esac
       - name: Install browser acceptance test runtime
         run: |
           npm install --no-save --package-lock=false playwright@1.55.0
@@ -1041,14 +1051,14 @@ jobs:
           path: /tmp/public-link-audit.json
           retention-days: 14
       - name: Save reviewable public build
-        if: success()
+        if: success() && steps.intent.outputs.decision == 'selector_proposal_ready'
         uses: actions/upload-artifact@v4
         with:
           name: public-portal-review-attempt-${{ github.run_attempt }}
           path: public-site/
           retention-days: 14
   preserve:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.decision == 'selector_proposal_ready'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -1105,6 +1115,18 @@ jobs:
           state=$(python -c 'import json; print(json.load(open("/tmp/public-selection-proposal/proposal.json"))["state"])')
           if [ "$state" = no_release_delta ]; then
             echo 'Already selected source observations: no duplicate release or selector branch.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          test "$state" = selector_proposal_ready
+          branch=$(python -c 'import json; print(json.load(open("/tmp/public-selection-proposal/proposal.json"))["branch"])')
+          existing=$(git ls-remote --heads origin "refs/heads/$branch")
+          if [ -n "$existing" ]; then
+            # Revalidate the earlier proposal and its durable assets. Never
+            # issue a second public tag just because a main run was repeated.
+            python -m white_list_archive.publishing.publication_handoff \
+              --candidate-manifest /tmp/public-registry-release/manifest.json \
+              --candidate-data public-site/data --output /tmp/public-selection-proposal --resume-branch
+            cat /tmp/public-selection-proposal/proposal.json >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
