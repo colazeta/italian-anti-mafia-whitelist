@@ -7,7 +7,7 @@ enter a frozen release. Nothing here accesses live URLs or a database.
 from __future__ import annotations
 
 import csv
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 import re
 
@@ -29,17 +29,47 @@ def _reviewed_series():
     return indexed
 
 
+def _capture_before_publication(robot, resource, source, key):
+    """Only a new, source-keyed record for the exact check can enter replay."""
+    at = robot.get("checked_at")
+    if (not at or robot.get("last_successful_check_at") != at
+            or resource.get("last_checked_at") != at
+            or resource.get("resolved_url") != source["resource_url"]
+            or resource.get("sha256") != source["sha256"]
+            or resource.get("archived_sha256") != source["sha256"]
+            or resource.get("source_keys") != [] or not isinstance(resource.get("capture_history"), list)
+            or not isinstance(resource.get("reviewed_capture_history"), list)):
+        raise ValueError("Missing or unbound reviewed resource")
+    events = [entry for entry in resource["reviewed_capture_history"] if entry.get("checked_at") == at]
+    if len(events) != 1:
+        raise ValueError("Missing or duplicate acquisition binding")
+    event = events[0]
+    start = _capture_timestamp_utc(at)
+    instant = _capture_timestamp_utc(event.get("captured_at"))
+    if (start is None or instant is None or not start <= instant <= start + timedelta(seconds=150)
+            or event.get("source_key") != key or event.get("reference_date") is not None
+            or event.get("population_scope") != source.get("population_scope")
+            or event.get("byte_size") != resource.get("byte_size")
+            or any(row.get("capture_id") == event.get("capture_id") for row in resource["capture_history"])):
+        raise ValueError("Acquisition binding does not match the reviewed series")
+    return events
+
+
 def _indexed_capture(robot, key, member, reference):
     """Choose the latest compatible exact check independently of list order."""
     url = member["resource_url"]
     resource = robot["resources"].get(url)
-    if (not isinstance(resource, dict) or resource.get("role") != "source"
+    if isinstance(resource, dict) and resource.get("role") in ("landing", "candidate"):
+        history = _capture_before_publication(robot, resource, member, key)
+    elif (not isinstance(resource, dict) or resource.get("role") != "source"
             or not isinstance(resource.get("source_keys"), list)
             or resource["source_keys"].count(key) != 1
             or not isinstance(resource.get("capture_history"), list)):
         raise ValueError("Missing or unbound reviewed resource")
+    else:
+        history = resource["capture_history"]
     matches = {}
-    for entry in resource["capture_history"]:
+    for entry in history:
         if entry.get("source_key") != key or entry.get("sha256") != member["sha256"]:
             continue
         if entry.get("reference_date") not in (None, reference) or entry.get("captured_at") is None:

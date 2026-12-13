@@ -1,0 +1,223 @@
+"""Re-enrol two reviewed originals without recasting their discovery records."""
+from copy import deepcopy
+import json
+from pathlib import Path
+
+import pytest
+
+from test_archive_first_replay import store
+from white_list_archive.acquisition import archive_selection as selector
+from white_list_archive.acquisition import capture_bindings as bindings
+from white_list_archive.acquisition import prefecture_robots as robots
+from white_list_archive.acquisition import rotating_coverage as rotation
+from white_list_archive.acquisition.auto_transform import select_reviewed_jobs
+from white_list_archive.acquisition.candidate_extract import select_candidate_jobs
+
+HOST = 'prefettura.interno.gov.it'
+BASE = 'https://' + HOST
+PAGE = BASE+'/it/prefetture/oristano/'
+INDEX = PAGE+'white-list'
+PAGES = list(robots._ORISTANO_ROLE_PAGES)
+FILES = BASE+'/sites/default/files/69/2026-12/'
+REVIEW = 'https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/10/job/12'
+
+
+def case(tmp_path, kind='pdf'):
+    data = tmp_path / bindings.BINDINGS
+    data.parent.mkdir(parents=True,exist_ok=True)
+    (data.parent/'verified_primary_pages.csv').write_text(
+        f'authority_key,landing_url,verification_status\noristano,{INDEX},verified\n')
+    (data.parent/'source_series_inventory.csv').write_text(
+        'source_series_key,authority_key,regime_code,population_scope,sector_scope,series_url\n'
+        f'oristano-listed,oristano,WL-REGIME-L190-2012,listed,all,{INDEX}\n'
+        f'oristano-applicants,oristano,WL-REGIME-L190-2012,applicant,all,{INDEX}\n')
+    robot = dict(authority_key='oristano',landing_pages=[INDEX,*PAGES],allowed_hosts=[HOST],
+                 max_depth=2,max_requests=10,time_budget_seconds=150,population_mapping_reviewed=False,sources=[])
+    payload = {INDEX:b'<h1>White List</h1>'}
+    pins = []
+    for i, scope in enumerate(('listed','applicant')):
+        title = ('Imprese iscritte','Imprese richiedenti')[i]
+        url = FILES+f'elenco-{i}.{kind}'
+        if kind == 'html':
+            url = PAGES[i]
+            payload[url] = f'<h1>{title}</h1><table></table>'.encode()
+        else:
+            payload[PAGES[i]] = f'<a href="{url}">{title}</a>'.encode()
+            payload[url] = f'%test-{kind}-{i}'.encode()
+        pins.append(dict(authority_key='oristano',source_key='oristano-'+('listed','applicants')[i],
+                         population_scope=scope,landing_url=INDEX,url=url,byte_size=len(payload[url]),
+                         sha256=robots.digest(payload[url]),review_url=REVIEW))
+    data.write_text(json.dumps(dict(schema_version=1,bindings=pins)))
+    return dict(schema_version=1,robots=[robot]), pins, payload
+
+
+def run(tmp_path,evidence,robot,payload,old=None,redirect=False):
+    urls = []
+    def fetch(url,*args,**kwargs):
+        urls.append(url)
+        return dict(body=payload[url],resolved_url=url+('-other' if redirect else ''),status=200,
+                    content_type='text/html' if url in robot['landing_pages'] else 'application/octet-stream')
+    report = robots.run_robot(robot, old, store=evidence, work_dir=tmp_path, fetch=fetch,pause=0)
+    assert len(set(urls)) == len(urls) == report['requests']
+    return report
+
+
+def select(tmp_path,monkeypatch,report,pins,evidence):
+    monkeypatch.setattr(selector,'SERIES', (tmp_path/bindings.BINDINGS).parent/'source_series_inventory.csv')
+    sources = [{k:r[k] for k in ('authority_key','population_scope','source_key','sha256')}
+               | dict(resource_url=r['url'],reference_date='2020-01-01',parser='synthetic') for r in pins]
+    req = dict(config=dict(sources=sources),parser_versions={s['source_key']:'1' for s in sources},
+               changes={s['source_key']:{f:s[f] for f in ('parser','sha256','reference_date')} for s in sources})
+    return selector.select_archive_inputs(req,dict(schema_version=1,robots={'oristano':report}),evidence)
+
+
+@pytest.mark.parametrize('kind',['pdf','ods','html'])
+def test_fresh_independent_receipts_are_replayable_but_are_not_parser_jobs(tmp_path,monkeypatch,kind):
+    catalog,pins,payload = case(tmp_path,kind)
+    evidence = store()
+    base = catalog['robots'][0]
+    enrolled = bindings.enrol(catalog,tmp_path)['robots'][0]
+    assert 'capture_bindings' not in base and not enrolled['sources']
+    old = run(tmp_path,evidence,enrolled,payload)
+    assert not old['population_mapping_reviewed']
+    original = deepcopy(old)
+    new = run(tmp_path,evidence,enrolled,payload,old)
+    assert new['population_mapping_reviewed'] and not new['publication_approved']
+    assert old == original
+    assert old['requests'] == new['requests']
+    proof = select(tmp_path,monkeypatch,new,pins,evidence)
+    assert len(proof) == 2
+    for pin, binding in zip(pins,proof,strict=True):
+        url = pin['url']
+        item = new['resources'][url]
+        assert item['role'] == ('landing' if kind == 'html' else 'candidate')
+        assert item['source_keys'] == []
+        assert item['capture_history'][:-1] == old['resources'][url]['capture_history']
+        assert all(r['source_key']=='oristano-robot-discovery' for r in item['capture_history'])
+        event, = item['reviewed_capture_history']
+        assert event['source_key']==pin['source_key'] and event['reference_date'] is None
+        assert event['capture_id'] not in {e['capture_id'] for e in item['capture_history']}
+        assert event['capture_id']==binding['resources'][0]['capture']['capture_id']
+        assert rotation._entry(new,url,item['role'],rotation.transform._capture_timestamp_utc(new['checked_at']))
+    state = dict(schema_version=1,robots={'oristano':new})
+    assert select_reviewed_jobs(state,{'sources':[]}) == ([],[])
+    assert select_candidate_jobs(state,{'sources':[]},catalog) == ([],[])
+    retired = run(tmp_path,evidence,base,payload,new)
+    assert not retired['population_mapping_reviewed']
+    for pin in pins:
+        url = pin['url']
+        assert retired['resources'][url]['reviewed_capture_history']==new['resources'][url]['reviewed_capture_history']
+
+
+@pytest.mark.parametrize('bad',['changed','redirect','conflicting_link','wrong_population','discovery_id',
+                               'false_key','stale','absent_history','duplicate_event','swapped_url'])
+def test_replay_rejects_drift_reused_discoveries_and_cross_binding(tmp_path,monkeypatch,bad):
+    catalog,pins,payload = case(tmp_path)
+    robot = bindings.enrol(catalog,tmp_path)['robots'][0]
+    evidence = store()
+    first = run(tmp_path,evidence,robot,payload)
+    url = pins[0]['url']
+    if bad == 'changed':
+        payload[url] += b'changed'
+    if bad == 'conflicting_link':
+        payload[PAGES[0]] += f'<a href="{url}">Imprese richiedenti</a>'.encode()
+    report = run(tmp_path,evidence,robot,payload,first,redirect=(bad=='redirect'))
+    item = report['resources'][url]
+    if bad in ('changed','redirect','conflicting_link'):
+        assert not report['population_mapping_reviewed'] and not item.get('reviewed_capture_history')
+    else:
+        event = item['reviewed_capture_history'][0]
+        if bad=='wrong_population':
+            event['population_scope']='applicant'
+        elif bad=='discovery_id':
+            event['capture_id']=item['capture_ids'][0]
+        elif bad=='false_key':
+            event['source_key']='oristano-applicants'
+        elif bad=='stale':
+            event['captured_at']='2023-01-01T10:00:00+00:00'
+        elif bad=='absent_history':
+            item.pop('reviewed_capture_history')
+        elif bad=='duplicate_event':
+            item['reviewed_capture_history'].append(deepcopy(event))
+        elif bad=='swapped_url':
+            pins[1]['url']=url
+    with pytest.raises(ValueError):
+        select(tmp_path,monkeypatch,report,pins,evidence)
+
+
+@pytest.mark.parametrize('bad',['missing','authority','source_key','population_scope','review_url',
+                                'byte_size','sha256','url','landing_url','parser','duplicate','shared','configured'])
+def test_only_exact_closed_reviewed_pairs_enter_queue(tmp_path,bad):
+    catalog,pins,_ = case(tmp_path)
+    if bad=='missing':
+        pins.pop()
+    elif bad=='configured':
+        catalog['robots'][0]['population_mapping_reviewed']=True
+    elif bad=='duplicate':
+        pins.append(pins[0])
+    elif bad=='shared':
+        pins[1]['url']=pins[0]['url']
+    elif bad=='authority':
+        pins[0]['authority_key']='unrelated'
+    else:
+        pins[0][bad] = {'url':BASE+'/it/prefetture/another/white-list','byte_size':True}.get(bad,'bad')
+    (tmp_path/bindings.BINDINGS).write_text(json.dumps(dict(schema_version=1,bindings=pins)))
+    with pytest.raises(ValueError):
+        bindings.enrol(catalog,tmp_path)
+
+
+def test_current_review_registry_is_compatible_with_approved_catalogue():
+    root = Path(__file__).resolve().parents[1]
+    catalog = json.loads((root / robots.CATALOG).read_bytes())
+    original = deepcopy(catalog)
+    enrolled = bindings.enrol(catalog,root)
+    assert catalog == original
+    for before, after in zip(catalog['robots'],enrolled['robots'],strict=True):
+        assert before['sources']==after['sources']
+        assert before['landing_pages']==after['landing_pages']
+        if 'capture_bindings' in after:
+            assert not before['sources'] and len(after['capture_bindings'])==2
+
+
+def publish_pair(tmp_path, catalog, pins):
+    target = tmp_path/'data/publication/multi_prefecture_pilot.json'
+    target.parent.mkdir()
+    sources = [{k: p[k] for k in ('authority_key','source_key','population_scope')}
+               | dict(register_key='oristano-ordinary') for p in pins]
+    robot = catalog['robots'][0]
+    robot['population_mapping_reviewed'] = True
+    robot['sources'] = [dict(source_key=p['source_key'],population_scope=p['population_scope'],
+                             url=p['url'],approved_sha256=p['sha256']) for p in pins]
+    target.write_text(json.dumps(dict(sources=sources)))
+    return target, sources
+
+
+def test_new_versions_retire_only_the_matching_pair_before_selector_moves(tmp_path):
+    catalog,pins,_ = case(tmp_path)
+    publish_pair(tmp_path,catalog,pins)
+    assert bindings.enrol(catalog,tmp_path) == catalog
+    source = catalog['robots'][0]['sources'][1]
+    source.update(url=FILES+'replacement.pdf',approved_sha256='e'*64)
+    assert bindings.enrol(catalog,tmp_path) == catalog
+
+
+@pytest.mark.parametrize('bad',['partial','role','different_owner','collision','regime','catalogue_role'])
+def test_publication_conflicts_cannot_retire_a_binding(tmp_path,bad):
+    catalog,pins,_ = case(tmp_path)
+    target,sources = publish_pair(tmp_path,catalog,pins)
+    if bad == 'partial':
+        sources.pop()
+    elif bad == 'role':
+        sources[0]['population_scope']='applicant'
+    elif bad == 'different_owner':
+        sources[0]['authority_key']='other'
+    elif bad == 'regime':
+        for s in sources:
+            s['register_key']='oristano-reconstruction'
+    elif bad == 'collision':
+        catalog['robots'].append(dict(authority_key='elsewhere',sources=[catalog['robots'][0]['sources'][0]]))
+    elif bad == 'catalogue_role':
+        catalog['robots'][0]['sources'][0]['population_scope']='applicant'
+    target.write_text(json.dumps(dict(sources=sources)))
+    with pytest.raises(ValueError):
+        bindings.enrol(catalog,tmp_path)

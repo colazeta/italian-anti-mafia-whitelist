@@ -20,6 +20,7 @@ from urllib.error import HTTPError
 from urllib.parse import parse_qs, urldefrag, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from white_list_archive.acquisition import capture_bindings
 from white_list_archive.acquisition.archive_first import archive_payload
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -108,6 +109,8 @@ def validate_catalog(catalog, authorities):
     if catalog['schema_version'] != 1 or len(keys) != len(set(keys)) or set(keys) != set(authorities):
         raise ValueError('Every canonical authority must have exactly one robot')
     for robot in robots:
+        if 'capture_bindings' in robot:
+            raise ValueError('Acquisition pins must come from the separate review registry')
         if not robot['landing_pages'] or not re.fullmatch('[a-z0-9-]+', robot['authority_key']):
             raise ValueError('Robot needs a safe identity and a recorded landing page')
         for url in robot['landing_pages'] + [s['url'] for s in robot['sources']]:
@@ -298,7 +301,11 @@ def run_robot(robot, previous=None, *, mode='capture', store=None, work_dir=Path
     # documents already checked in this cycle, while rereading current sources.
     continuing = bool(previous.get('pending_urls'))
     cycle_started_at = (previous.get('cycle_started_at') or previous.get('checked_at') or at) if continuing else at
-    current = set(robot['landing_pages']) | set(approved)
+    pins = {row['url']: row for row in robot.get('capture_bindings', [])}
+    linked, bound = set(), set()
+    # Do not request extra URLs. Only prioritise reviewed documents that
+    # current official pages actually expose in the normal discovery queue.
+    current = set(robot['landing_pages']) | set(approved) | set(pins)
     def needs_visit(url):
         old = resources.get(url, {})
         return (url in current or not continuing or old.get('last_checked_at', '') < cycle_started_at
@@ -319,7 +326,7 @@ def run_robot(robot, previous=None, *, mode='capture', store=None, work_dir=Path
         # attachments without interpreting filenames as administrative dates.
         queue.sort(key=lambda item: item[0], reverse=True)
         queue.sort(key=lambda item: (
-            0 if item[0] in robot['landing_pages'] else 1 if item[0] in approved else 2 if item[2] == 'landing' else 3,
+            0 if item[0] in robot['landing_pages'] else 1 if item[0] in approved or item[0] in pins else 2 if item[2] == 'landing' else 3,
             resources.get(item[0], {}).get('last_checked_at', '')))
         url, depth, role = queue.pop(0)
         if url in seen or not needs_visit(url):
@@ -355,12 +362,21 @@ def run_robot(robot, previous=None, *, mode='capture', store=None, work_dir=Path
                 'source_keys': sorted({s['source_key'] for s in approved.get(url, [])}),
                 'archived_sha256': old.get('archived_sha256'), 'capture_ids': old.get('capture_ids', []),
                 'capture_history': history}
-            should_archive = temporal_capture or item['archived_sha256'] != sha
+            # Keep the existing discovery catalogue and temporal records
+            # untouched. A matching pin gets a separate fresh receipt.
+            if 'reviewed_capture_history' in old:
+                item['reviewed_capture_history'] = list(old['reviewed_capture_history'])
+            pin = pins.get(url)
+            matched = capture_bindings.eligible(
+                pin, previous, response, sha, linked, url in robot['landing_pages'])
+            should_archive = matched or temporal_capture or item['archived_sha256'] != sha
             if should_archive:
                 stage = 'archive'
                 # Unbound discovery captures are explicitly quarantined, never bound
                 # to an applicant/listed SourceSeries by a filename heuristic.
                 capture_keys = item['source_keys'] or [robot['authority_key'] + '-robot-discovery']
+                if matched:
+                    capture_keys = [*capture_keys, pin['source_key']]
                 for key in capture_keys:
                     result = archive_payload(data=body, source_key=key, resource_url=url,
                         reference_date=None, content_type=response['content_type'], store=store,
@@ -369,7 +385,7 @@ def run_robot(robot, previous=None, *, mode='capture', store=None, work_dir=Path
                         origin_type='official_current', authority_rank_code='primary_official',
                         resource_type_code='html' if mime in ('text/html', 'application/xhtml+xml') else 'other')
                     receipts.append(result.manifest['capture_id'])
-                    item['capture_history'].append({
+                    event = {
                         'capture_id': result.manifest['capture_id'],
                         'source_key': result.manifest['source_key'],
                         'sha256': result.manifest['sha256'],
@@ -378,15 +394,20 @@ def run_robot(robot, previous=None, *, mode='capture', store=None, work_dir=Path
                         'captured_at': result.manifest['captured_at'],
                         'reference_date': result.manifest['reference_date'],
                         'http_status': result.manifest['http_status'],
-                    })
-                    # Record each verified success immediately. A later binding or
-                    # response-validation failure must retain its catalogue identity
-                    # without replacing the last accepted resource state.
-                    resources[url] = {**old, 'capture_history': history}
+                    }
+                    if matched and key == pin['source_key']:
+                        separate = item.setdefault('reviewed_capture_history', [])
+                        separate.append(dict(event, checked_at=at, population_scope=pin['population_scope']))
+                        resources[url] = {**old, 'capture_history': history, 'reviewed_capture_history': separate}
+                        bound.add(url)
+                    else:
+                        history.append(event)
+                        resources[url] = {**old, 'capture_history': history}
                     if url not in captures:
                         captures.append(url)
                     result.path.unlink(missing_ok=True)
-                item['archived_sha256'] = sha; item['capture_ids'] = receipts
+                item['archived_sha256'] = sha
+                item['capture_ids'] = receipts[:-1] if matched else receipts
             stage = 'response_validation'
             if (role == 'candidate' or DOCUMENT.search(url)) and mime in ('text/html', 'application/xhtml+xml'):
                 raise ValueError('Document endpoint returned HTML; source access requires review')
@@ -400,6 +421,8 @@ def run_robot(robot, previous=None, *, mode='capture', store=None, work_dir=Path
                 stage = 'discovery'
                 docs, pages, elsewhere = discover_links(
                     body, response['resolved_url'], robot['allowed_hosts'], robot['authority_key'])
+                if pins and response['resolved_url'] == url and response['status'] == 200:
+                    linked.update(capture_bindings.linked_documents(robot, body, url, docs))
                 external.update(elsewhere); discovered.update(docs)
                 # Link discovery is independent of document download and parsing.
                 for document_url in docs:
@@ -434,7 +457,8 @@ def run_robot(robot, previous=None, *, mode='capture', store=None, work_dir=Path
         'discovered_documents': sorted(discovered), 'external_links_for_review': sorted(external),
         'pending_urls': pending, 'pending_queue': [frontier[url] for url in pending],
         'cycle_started_at': cycle_started_at, 'errors': errors, 'resources': resources,
-        'population_mapping_reviewed': robot['population_mapping_reviewed'],
+        'population_mapping_reviewed': (bool(pins) and bound == set(pins) and status != 'partial')
+            if pins else robot['population_mapping_reviewed'],
         'publication_approved': False}
 
 
@@ -456,6 +480,7 @@ def main():
     catalog = json.loads(args.catalog.read_text())
     with open('data/source_registry/territorial_authorities.csv') as handle:
         validate_catalog(catalog, [r['authority_key'] for r in csv.DictReader(handle)])
+    catalog = capture_bindings.enrol(catalog)
     if args.shards < 1 or not 0 <= args.shard < args.shards:
         parser.error('invalid shard')
     robots = [r for i, r in enumerate(catalog['robots']) if (args.authority == 'all' or r['authority_key'] == args.authority) and i % args.shards == args.shard]

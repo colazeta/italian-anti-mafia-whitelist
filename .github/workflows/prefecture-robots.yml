@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'data/source_registry/prefecture_robots.json'
+      - 'data/source_registry/reviewed_capture_bindings.json'
+      - 'src/white_list_archive/acquisition/capture_bindings.py'
       - 'src/white_list_archive/acquisition/prefecture_robots.py'
       - '.github/workflows/prefecture-robots.yml'
   schedule:
@@ -40,21 +42,42 @@ jobs:
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
       count: ${{ steps.plan.outputs.count }}
+      intake: ${{ steps.plan.outputs.intake }}
     steps:
       - uses: actions/checkout@v4
       - id: plan
         env:
+          BEFORE: ${{ github.event.before }}
           AUTHORITY: ${{ inputs.authority || 'all' }}
         run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]]
+            git fetch --no-tags --depth=1 origin "$BEFORE"
+          fi
           python - <<'PY'
-          import json, os
+          import json, os, subprocess
           robots = json.load(open('data/source_registry/prefecture_robots.json'))['robots']
           key = os.environ['AUTHORITY']
           if key != 'all' and key not in {r['authority_key'] for r in robots}:
               raise SystemExit('Unknown authority key')
           count = 12 if key == 'all' else 1
+          shards = list(range(count))
+          intake = False
+          if os.environ['GITHUB_EVENT_NAME'] == 'push':
+              changed = set(subprocess.check_output(
+                  ['git','diff','--name-only',os.environ['BEFORE'],'HEAD','--','data/source_registry'],
+                  text=True).splitlines())
+              pins = 'data/source_registry/reviewed_capture_bindings.json'
+              if pins in changed and 'data/source_registry/prefecture_robots.json' not in changed:
+                  with open(pins) as src:
+                      targets={p['authority_key'] for p in json.load(src)['bindings']}
+                  targets -= {r['authority_key'] for r in robots if r['sources']}
+                  if targets and targets <= {r['authority_key'] for r in robots}:
+                      intake, shards, count = True, sorted(targets), 1
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
-              print('shards=' + json.dumps(list(range(count))), file=out)
+              print('intake=' + json.dumps(intake), file=out)
+              print('shards=' + json.dumps(shards), file=out)
               print('count=' + str(count), file=out)
           PY
   robots:
@@ -99,10 +122,15 @@ jobs:
           AUTHORITY: ${{ inputs.authority || 'all' }}
           MODE: ${{ inputs.mode || 'capture' }}
           FORCE: ${{ inputs.force || false }}
+          INTAKE: ${{ needs.plan.outputs.intake }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.plan.outputs.count }}
         run: |
           set -euo pipefail
+          if [ "$INTAKE" = true ]; then
+            AUTHORITY="$SHARD"
+            SHARD=0
+          fi
           args=(--authority "$AUTHORITY" --mode "$MODE" --shard "$SHARD" --shards "$SHARDS"
                 --state /tmp/robot-previous.json --output /tmp/public-actions/robot-report/report.json)
           # Weekly full-byte verification supplements conditional HTTP requests.
@@ -159,9 +187,15 @@ jobs:
                   state['robots'][key] = report
           Path('/tmp/robot-state.json').write_text(json.dumps(state, ensure_ascii=False, indent=2)+'\n')
           counts = Counter(state['robots'][k]['status'] for k in seen)
+          checked = [state['robots'][k] for k in seen]
+          verified = sum(1 for r in checked if r['population_mapping_reviewed']
+                         and any(item.get('reviewed_capture_history') and
+                             item['reviewed_capture_history'][-1].get('checked_at') == r['checked_at']
+                             for item in r['resources'].values()))
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
               print('## Prefecture robot results\n', file=out)
               print(f'{len(seen)} authorities checked. Status: {dict(counts)}.\n', file=out)
+              print(f'{verified} authorities acquired complete reviewed pairs outside the selector.', file=out)
               print('Partial checks and access errors remain explicit. New captures await source/parser review; the public company register is not changed.', file=out)
           PY
           if git show-ref --verify --quiet refs/remotes/origin/robot-state; then

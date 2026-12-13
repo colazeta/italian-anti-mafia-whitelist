@@ -129,3 +129,14 @@
   .company-grid td:nth-child(5)>div{grid-column:2}
   .company-grid td:nth-child(6)>div{grid-column:2}
 }
+
+#pref-coverage{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px}
+#pref-coverage progress{flex:1 1 124px;height:15px;min-width:78px;max-width:100%;accent-color:#00ac91}
+#pref-coverage span{white-space:nowrap;font-variant-numeric:tabular-nums}
+.pref-gaps{background:var(--paper);padding:0 12px;margin-bottom:10px;border:1px solid var(--line)}
+.pref-gaps summary{cursor:pointer;font-weight:bold;color:var(--blue);padding:10px 0}
+.pref-gaps p{margin:0 0 10px;color:var(--muted)}
+.pref-gap-group h3{margin:0;font-size:1em}
+.pref-gap-group ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(158px,100%),1fr));gap:4px 14px;padding:0;list-style:none;margin:4px 0 12px}
+.pref-gap-group a{display:block;padding:5px 0;overflow-wrap:anywhere}
+@media(max-width:600px){#pref-coverage progress{flex-basis:100%}.pref-gap-group a{padding:9px 0}}
