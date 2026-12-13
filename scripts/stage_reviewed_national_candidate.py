@@ -8,8 +8,7 @@ import tempfile
 import subprocess
 from collections import Counter, defaultdict
 
-from white_list_archive.acquisition.auto_transform import private_connection
-from white_list_archive.acquisition.recover_reviewed_manifest import recover
+from white_list_archive.acquisition.archive_delivery import TRIAL, complete_trial, recover_archive
 from white_list_archive.publishing import public_national_build, publication_handoff, public_snapshot
 from white_list_archive.publishing.frozen_release import configuration_sha256
 from white_list_archive.publishing.public_candidate_gate import validate_public_candidate
@@ -189,8 +188,12 @@ def propose_review_inputs(output, intent, national, preserved):
         staging.rename(proposal)
 
 
-def stage(request_path, output):
+def stage(request_path, output, *, trial_only=False):
     request = json.loads(request_path.read_text())
+    if trial_only:
+        if output is not None or not TRIAL.fullmatch(str(request_path)) or 'publication' in request:
+            raise ValueError('Private trials cannot authorise distribution')
+        request = {**request, 'publication': request['trial']}
     intent = {**request['publication'], 'changes': request['changes']}
     selected = json.loads(Path(publication_handoff.SELECTOR).read_text())
     if not Path(intent['review_document']).is_file():
@@ -198,6 +201,8 @@ def stage(request_path, output):
     national = json.loads(Path('data/publication/multi_prefecture_pilot.json').read_text())
     monitoring = json.loads(Path(publication_handoff.MONITORING).read_text())
     national, updates = reviewed_config(national, request, monitoring)
+    if trial_only and intent['baseline_manifest_sha256'] != configuration_sha256(selected):
+        raise ValueError('Review the trial against the latest selection')
     intent = reconcile(request, selected, national, updates)
     if intent is None:
         return
@@ -214,8 +219,7 @@ def stage(request_path, output):
         private.mkdir()
         cfg = StoreConfig.from_env()
         store = EvidenceStore(client_for(cfg), cfg)
-        with private_connection(os.environ['EVIDENCE_DATABASE_URL']) as connection:
-            receipt = recover(request_path, private, connection, store)
+        receipt = recover_archive(request_path, private, store, trial_only=trial_only)
         # Consume the durable private handoff, independent of the producer's local file.
         digest = receipt['private_manifest_sha256']
         stream = store.client.get_object(Bucket=cfg.bucket,
@@ -257,6 +261,17 @@ def stage(request_path, output):
             diagnostics[key] = {k: diagnostic[k] for k in ('public_records', 'dropped_date_rows') if k in diagnostic}
             if diagnostics[key]['public_records'] != intent['changes'][key]['count'] or diagnostics[key].get('dropped_date_rows', 0):
                 raise ValueError('Incomplete source diagnostics')
+        if trial_only:
+            # The bundle exists only in this temporary directory. Re-read the
+            # committed private result and emit a small, closed review summary.
+            complete_trial(store, receipt['completion'])
+            print(json.dumps(dict(private_trial_verified=True, private_readback=True,
+                approved=False, publications=0, hosted_database_used=False,
+                sources=receipt['sources_verified'], records=receipt['records_verified'],
+                trial_sha256=receipt['completion']['trial_sha256'],
+                code_revision=receipt['code_revision'], national_records=registry['meta']['record_count'],
+                unchanged_sources=len(preserved), comparison=receipt['evidence']), sort_keys=True), flush=True)
+            return
         (bundle/'source-qa.json').write_text(json.dumps(diagnostics))
         output.mkdir(parents=True, exist_ok=True)
         import shutil
@@ -285,12 +300,59 @@ def stage_requests(requests, output):
     return blocked
 
 
+def changed_trials(previous, head):
+    import re
+    if not all(re.fullmatch('[a-f0-9]{40}', ref) for ref in (previous, head)):
+        raise ValueError('Missing revision for archive trial')
+    names = subprocess.check_output(['git', 'diff', '--name-only', '--no-renames',
+        '--diff-filter=AM', '-z', previous, head, '--', 'data/publication/archive_trials/'])
+    paths = [name.decode() for name in names.split(b'\x00') if name]
+    if not all(TRIAL.fullmatch(name) for name in paths):
+        raise ValueError('Invalid private trial filename')
+    return [Path(name) for name in paths]
+
+
+def requested_trial(name):
+    path = f'data/publication/archive_trials/{name}.json'
+    if not TRIAL.fullmatch(path) or not Path(path).is_file() or Path(path).is_symlink():
+        raise ValueError('Expected exactly one tracked private trial')
+    return Path(path)
+
+
+def run_private_trials(paths):
+    import contextlib
+    import io
+    blocked = []
+    for path in paths:
+        try:
+            # Only the final aggregate may leave the private comparison.
+            with contextlib.redirect_stdout(io.StringIO()) as capture:
+                stage(path, None, trial_only=True)
+            summary = json.loads(capture.getvalue().splitlines()[-1])
+            if summary.get('private_trial_verified') is not True:
+                raise ValueError('Missing private trial proof')
+            print(json.dumps(summary, sort_keys=True), flush=True)
+        except Exception as error:
+            import traceback
+            frames = [(Path(f.filename).name, f.lineno) for f in traceback.extract_tb(error.__traceback__)
+                      if f.filename.endswith('.py') and 'site-packages' not in f.filename]
+            print(f'::warning::Private trial blocked ({type(error).__name__}) {frames[-4:]}', flush=True)
+            blocked.append(path.name)
+    return blocked
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
     from white_list_archive.acquisition.replay_queue import pending
+    if any(os.getenv(name) for name in ('EVIDENCE_DATABASE_URL', 'DATABASE_URL', 'PGHOST', 'PGSERVICE')):
+        raise SystemExit('Remove hosted database configuration from publication staging')
     blocked = stage_requests(pending(), args.output)
+    if os.getenv('GITHUB_EVENT_NAME') == 'push':
+        blocked += run_private_trials(changed_trials(os.environ['PREVIOUS_REVISION'], os.environ['GITHUB_SHA']))
+    elif os.getenv('GITHUB_EVENT_NAME') == 'workflow_dispatch' and os.getenv('ARCHIVE_TRIAL'):
+        blocked += run_private_trials([requested_trial(os.environ['ARCHIVE_TRIAL'])])
     if 'GITHUB_OUTPUT' in os.environ:
         with open(os.environ['GITHUB_OUTPUT'], 'a') as target:
             target.write(f'blocked={len(blocked)}\n')

@@ -41,7 +41,7 @@ def completion(request, manifest, live, registry_bytes, job):
                 release_tag=manifest['release_tag'], verification_job=job)
 
 
-def pending(root=ROOT):
+def fulfilled(root=ROOT):
     """Do not repeat full national downloads or private SQL for completed work."""
     paths = {p.name: p for p in (root/'archive_replay_requests').glob('*.json')}
     completed = json.loads((root/LEDGER).read_bytes())
@@ -52,7 +52,12 @@ def pending(root=ROOT):
                 or not re.fullmatch('public-data-[0-9]+-[0-9]+', receipt['release_tag'])
                 or type(receipt['verification_job']) is not int or receipt['verification_job'] <= 0):
             raise ValueError('Missing or inconsistent delivery receipt')
-    return [paths[name] for name in sorted(paths.keys() - completed.keys())]
+    return completed
+
+
+def pending(root=ROOT):
+    completed = fulfilled(root)
+    return sorted(p for p in (root/'archive_replay_requests').glob('*.json') if p.name not in completed)
 
 
 def main():
