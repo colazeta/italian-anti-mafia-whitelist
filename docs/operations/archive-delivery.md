@@ -105,3 +105,30 @@ recomputes the field profile from the actual replay before exporting rows. Missi
 decisions invalidate automatic requests and cached candidate checks. Withdraw by removing the active
 policy through review and assess any already public copies separately. This does not recall past downloads.
 No match leaves the draft and the original selection intact. Missing evidence is never a positive answer.
+
+## Company-only review for each authority
+
+The national company index is rebuilt from the selected public release on every Pages build.
+For an earlier update to an individual pair, use the same successful protected main run and
+single JSON result as the factual reuse sheet. Verify the actual job, revision, receipt and source
+scope. Save the aggregate result only. With the full Git history available, generate both files
+in a new temporary directory outside the site and active decisions.
+
+```sh
+python scripts/company_review.py "$TRIAL" --summary "$SUMMARY" --run-url "$RUN_URL" --output "$NEW_TEMP_DIR"
+```
+
+Use the main run URL ending in its numeric run ID. For an older trial without
+`corporate_projection`, follow the [recheck procedure](../publication/societa/README.md).
+The command compares source and filter Git blobs with that revision, verifies the trial and
+counts, then renders the sources, edition dates, retained fields, exclusions, digest and a
+machine-readable draft. The local command cannot authenticate a run URL. It never writes
+a distribution decision. In particular `pending_company_review` will fail the publisher.
+
+After verifying eligibility under the controller’s instructions, document the actual source
+terms, necessity, role of the identifiers, name ambiguity, date anomalies, corrections and
+retention. For a qualified company-only decision, set the review SHA-256 to the final Markdown
+bytes and the scope to `company_index_only` in the review PR. Store both files in
+`docs/publication/societa/editions/`. Keep the full-register decision separate. A publication
+counts only after Pages verifies the interface and both datasets online. Compare each edition
+to its own previous version and report the two changes separately.
