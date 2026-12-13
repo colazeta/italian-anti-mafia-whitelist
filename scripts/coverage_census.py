@@ -134,12 +134,16 @@ def census(state, store, ledger, selector, catalog, revision, *, root=Path("."))
             item = inspect(state['robots'][key], robots[key], store, proofs[key])
         except Exception:
             item = {'authority':key,'status':'archive_or_page_unverified'}
-        item['intake'] = intake_evidence.readback(robots[key], state['robots'][key], store, proofs[key])
+        item['intake'] = intake_evidence.readback(robots[key], state['robots'][key], store, proofs[key], measure=True)
         if key in worksheet_titles.ORIGINALS:
             item['workbooks'] = worksheet_titles.inspect_titles(robots[key], state['robots'][key], store, proofs[key])
         results.append(item)
+    physical = [row['intake']['physical'] for row in results if 'physical' in row['intake']]
     workbooks = [r['workbooks'] for r in results if 'workbooks' in r]
     return proofs, dict(scope='coverage_census',revision=revision,roster=len(robots),gaps=len(gaps),
+                        pairs_profiled=sum(x['state'] == 'diagnostic_only' for x in physical),
+                        partial_profiles=sum(x['state'] == 'partial' for x in physical),
+                        unresolved_profiles=sum(x['state'] in ('unverified', 'no_reader') for x in physical),
                         workbook_checks=len(workbooks),
                         workbook_checks_unverified=sum(w['status'] != 'diagnostic_only' for w in workbooks),
                         pairs_read_back=sum(x['intake']['status'] == 'receipts_verified' for x in results),

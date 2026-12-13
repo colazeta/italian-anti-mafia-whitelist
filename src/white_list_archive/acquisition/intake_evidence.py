@@ -95,7 +95,7 @@ def _drift(robot, report, store, proofs):
     return differences
 
 
-def readback(robot, report, store, proofs):
+def readback(robot, report, store, proofs, *, measure=False):
     """Private receipt proof, with a closed summary. No payload, identifier or URL in logs."""
     if not robot.get("capture_bindings"):
         return {"status": "not_enrolled"}
@@ -104,11 +104,17 @@ def readback(robot, report, store, proofs):
             changes = _drift(robot, report, store, proofs)
             return {"status": "html_changed", "comparison": changes} if changes else {"status": "review_pins"}
         pair = indexed_pair(robot, report)
+        originals = {}
         for scope, (discovery, reviewed) in pair.items():
             first, proofs[scope+"_discovery"] = rotation._verify(store, discovery)
             second, proofs[scope+"_receipt"] = rotation._verify(store, reviewed)
             if first != second:
                 raise ValueError("Discovery and new series capture disagree")
-        return {"status": "receipts_verified"}
+            originals[scope] = second
+        result = {"status": "receipts_verified"}
+        if measure:
+            from .first_edition import inspect
+            result["physical"] = inspect(robot, report, store, proofs, originals)
+        return result
     except Exception:
         return {"status": "readback_unverified"}

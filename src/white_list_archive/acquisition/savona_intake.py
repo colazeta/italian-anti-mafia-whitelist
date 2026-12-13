@@ -1,0 +1,354 @@
+"""Private reconciliation of Savona's two exact December PDFs.
+
+An observation is one document row. Never merge by identifier, infer a live
+status from a date, or interpret a footer as approval of an edition.
+"""
+from __future__ import annotations
+
+from collections import Counter, defaultdict
+from contextlib import closing
+from dataclasses import dataclass
+from datetime import date
+from hashlib import sha256
+from io import BytesIO
+from itertools import groupby
+import re
+import unicodedata
+
+import pdfplumber
+import pypdfium2
+
+from . import late_november_pdf_preflight as qa
+from .reuse_profile import _CONTACT, _SHAPE
+from ..publishing.companies import corporate_name, valid_number
+
+_DAY = date(2026, 12, 3)
+# Independent physical profile, run 47976135424 / job 147173921381.
+# pages, width, ordinal rows, exact eleven-digit fields, extra occurrences
+_PROFILE = {"listed": (110, 10, 438, 424, 1), "applicant": (7, 7, 27, 26, 0)}
+_OUTCOMES = {"nulla_osta": 36, "rinnovo": 131, "nulla_osta_scaduto": 128,
+             "rinnovo_scaduto": 76, "in_fase_di_rinnovo": 67}
+_STATUS = {"nulla_osta": "listed", "rinnovo": "listed",
+           "nulla_osta_scaduto": "expired_observed", "rinnovo_scaduto": "expired_observed",
+           "in_fase_di_rinnovo": "renewal_update_in_progress"}
+_OUTCOME_HEADERS = {"esito", "statopratica", "statodellapratica"}
+
+
+@dataclass(frozen=True, repr=False)
+class _Observation:
+    """Preserve all original cells, including nulls, line breaks and unassigned fields."""
+    role: str
+    page: int
+    row: int
+    header: tuple
+    cells: tuple
+    bounds: tuple
+    wording: str
+    status_candidate: str
+    dates: tuple
+
+
+@dataclass(frozen=True, repr=False)
+class _PrivatePair:
+    observations: dict[str, tuple[_Observation, ...]]
+    diagnostics: dict
+
+
+def _text(cell):
+    return " ".join((cell or "").split())
+
+
+def _label(cell):
+    return re.sub("[^a-z0-9]", "", _text(cell).casefold())
+
+
+def _date_columns(header, role, slots):
+    """Match only explicit local labels. Unmapped columns keep their raw cells."""
+    labels = [_label(cell) for cell in header]
+    columns = {}
+    if role == "listed":
+        if qa._savona_expiry_slots(header, slots).get("renewal_expiry") == 8:
+            columns["renewal_expiry"] = 8
+        period = labels[5] + labels[6]
+        if (re.search(r"(?:1a?|prima)iscrizione", period)
+                and re.search(r"(?:inizio|iniziale|dal)$", labels[5])
+                and re.fullmatch(r"(?:data)?(?:fine|finale|al)", labels[6])):
+            columns.update(first_start=5, first_end=6)
+    else:
+        matches = [i for i in (5, 6) if re.fullmatch(
+            r"data(?:di)?(?:presentazione|ricezione)?(?:della)?(?:istanza|domanda|richiesta)(?:diiscrizione)?",
+            labels[i])]
+        if len(matches) == 1:
+            columns["application"] = matches[0]
+    return columns
+
+
+def _classify(cells, header, role):
+    if role == "listed":
+        value = _text(cells[7]).casefold()
+        code = qa._SAVONA_OUTCOMES.get(value, "other" if value else "blank")
+        return code, _STATUS.get(code, "other_or_unknown")
+    # Mere presence on the applicant list does not prove a pending procedure.
+    indices = [i for i in (5, 6) if _label(header[i]) in _OUTCOME_HEADERS]
+    if len(indices) != 1:
+        return "unbound", "other_or_unknown"
+    value = _text(cells[indices[0]]).casefold()
+    if value == "in istruttoria":
+        return "in_istruttoria", "pending"
+    return ("other" if value else "blank"), "other_or_unknown"
+
+
+def _authority(prefix):
+    """Separate an exact authority string from a clue in letter-spaced type."""
+    normal = " ".join(unicodedata.normalize("NFKC", prefix).casefold().split())
+    compact = re.sub(r"\s+", "", normal)
+    return {"literal_authority": bool(qa._SAVONA_OPTICAL_AUTHORITY.search(normal)),
+            "other_authority_clue": bool(re.search(
+                r"\bprefettura (?:[-–—]? ?ufficio territoriale del governo )?di (?!savona\b)\w", normal)),
+            "spaced_authority_clue": bool(re.search(
+                r"prefettura(?:[-–—]?ufficioterritorialedelgoverno)?disavona", compact)),
+            "territory_clue": "savona" in compact}
+
+
+def _second_reading(raw, page, boundary):
+    """Independent text layer, cropped above the first column heading only."""
+    with pypdfium2.PdfDocument(raw) as document, closing(document[0]) as first:
+        w, h = first.get_size()
+        if (first.get_rotation() != 0 or abs(w - page.width) > .25 or abs(h - page.height) > .25
+                or not 0 < boundary <= h * .45):
+            return {"available": False}
+        with closing(first.get_textpage()) as layer:
+            prefix = layer.get_text_bounded(0, h - boundary, w, h, errors="strict")
+    if len(prefix) > 4000:
+        return {"available": False}
+    return dict(available=True, **_authority(prefix))
+
+
+def _cross_check(raw, records):
+    """Re-read each bounded cell with PDFium. Report drift, never replace grid values."""
+    counts = Counter()
+    with pypdfium2.PdfDocument(raw) as document:
+        for number, rows in groupby(records, key=lambda r: r.page):
+            with closing(document[number - 1]) as page, closing(page.get_textpage()) as layer:
+                w, h = page.get_size()
+                if page.get_rotation() != 0:
+                    raise ValueError
+                for record in rows:
+                    same = []
+                    for box, cell in zip(record.bounds, record.cells, strict=True):
+                        if box is None:
+                            counts["absent_boxes"] += 1
+                            same.append(False)
+                            continue
+                        x0, top, x1, bottom = box
+                        if not (0 <= x0 < x1 <= w and 0 <= top < bottom <= h):
+                            raise ValueError
+                        value = layer.get_text_bounded(x0, h - bottom, x1, h - top, errors="strict")
+                        same.append(_text(value) == _text(cell))
+                    counts["rows"] += 1
+                    counts["all_cells_match"] += all(same)
+                    counts["ordinal_matches"] += same[0]
+                    counts["name_matches"] += same[1]
+                    counts["identifier_matches"] += same[4]
+                    if record.role == "listed":
+                        counts["outcome_matches"] += same[7]
+    return dict(available=True, **counts)
+
+
+def _footer(page, number, total):
+    text = page.crop((0, page.height * .84, page.width, page.height)).extract_text() or ""
+    if len(text) > qa.MAX_TEXT:
+        raise ValueError
+    lines = [_text(line).casefold() for line in text.splitlines()]
+    labels = [line for line in lines if line.startswith("aggiornato")]
+    if len(labels) != 1 or qa._savona_update_date(labels[0], latest_date=_DAY) != _DAY.isoformat():
+        raise ValueError
+    pagination = re.search(r" pagina ([0-9]+) di ([0-9]+)$", labels[0])
+    if pagination and tuple(map(int, pagination.groups())) != (number, total):
+        raise ValueError
+    return pagination is not None
+
+
+def _rows(page, role, number, offset, counts):
+    tables = page.find_tables()
+    if len(tables) != 1:
+        raise ValueError
+    table = tables[0]
+    # Check geometrically independent footer evidence as well as the fixed
+    # margin used in the original profile. Do not treat table dates as labels.
+    bottom = table.bbox[3]
+    if not 0 < bottom < page.height:
+        raise ValueError
+    outside = page.filter(lambda obj: obj["top"] > bottom).extract_text() or ""
+    counts["footers_outside_table"] += any(
+        qa._savona_update_date(line, latest_date=_DAY) == _DAY.isoformat() for line in outside.splitlines())
+    rows = table.extract()
+    width = _PROFILE[role][1]
+    if (not 3 <= len(rows) <= 24 or len(table.rows) != len(rows)
+            or any(len(row) != width for row in rows)
+            or any(cell is not None and (not isinstance(cell, str) or len(cell) > 8000)
+                   for row in rows for cell in row)):
+        raise ValueError
+    headers = [qa._savona_header_slots([_text(cell) for cell in row], role) for row in rows]
+    expected = {"ordinal": 0, "name": 1, "identifier": 4}
+    if role == "listed":
+        expected["outcome"] = 7
+    if headers[1] != expected or sum(h is not None for h in headers) != 1:
+        raise ValueError
+    title = _text(" ".join(cell or "" for cell in rows[0])).casefold()
+    opposite = "applicant" if role == "listed" else "listed"
+    if (not title or qa._SAVONA_TITLES[opposite].search(title)
+            or re.fullmatch(r"[0-9]+", _text(rows[0][0]))):
+        raise ValueError
+    counts["role_in_title_rows"] += bool(qa._SAVONA_TITLES[role].search(title))
+    header = tuple(rows[1])
+    columns = _date_columns([_text(c) for c in header], role, expected)
+    labels = [_label(cell) for cell in header]
+    counts["office_heading"] += "sedelegale" in labels[2]
+    counts["activity_heading"] += "attivit" in labels[3]
+    if role == "applicant":
+        counts["application_heading"] += "application" in columns
+        counts["outcome_heading"] += sum(label in _OUTCOME_HEADERS for label in labels[5:]) == 1
+        counts["note_heading"] += labels[6] in {"note", "annotazioni"}
+    else:
+        counts["first_period_heading"] += "first_start" in columns
+        counts["renewal_expiry_heading"] += "renewal_expiry" in columns
+        counts["governance_heading"] += "organisocietari" in labels[9]
+    counts["physical_rows"] += len(rows)
+    counts["physical_cells"] += len(rows) * width
+    counts["header_rows"] += 1
+    counts["preheader_rows"] += 1
+    result = []
+    for index, row in enumerate(rows[2:], 3):
+        if _text(row[0]) != str(offset + index - 2) or not _text(row[1]):
+            raise ValueError
+        wording, status = _classify(row, header, role)
+        dates = tuple((key, slot, qa._savona_expiry_date(_text(row[slot])))
+                      for key, slot in columns.items())
+        bounds = tuple(table.rows[index - 1].cells)
+        result.append(_Observation(role, number, index, header, tuple(row), bounds, wording, status, dates))
+    return result
+
+
+def _read(raw, role):
+    total, width, expected, _, _ = _PROFILE[role]
+    counts, records = Counter(), []
+    signals = {}
+    opposite = "applicant" if role == "listed" else "listed"
+    with pdfplumber.open(BytesIO(raw)) as document:
+        if len(document.pages) != total:
+            raise ValueError
+        for number, page in enumerate(document.pages, 1):
+            if not (0 < page.width <= 5000 and 0 < page.height <= 5000):
+                raise ValueError
+            if number == 1:
+                top = qa._savona_first_preheader_bottom(page, role)
+                if top is None:
+                    raise ValueError
+                prefix = qa._savona_first_preheader(page, role)
+                if not qa._SAVONA_TITLES[role].search(prefix) or qa._SAVONA_TITLES[opposite].search(prefix):
+                    raise ValueError
+                signals["text"] = _authority(prefix)
+                try:
+                    signals["pdfium"] = _second_reading(raw, page, top)
+                except Exception:
+                    signals["pdfium"] = {"available": False}
+            counts["numbered_footers"] += _footer(page, number, total)
+            counts["footers_2026_12_03"] += 1
+            records.extend(_rows(page, role, number, len(records), counts))
+            page.close()
+    if (len(records) != expected or counts["physical_rows"] != expected + 2 * total
+            or counts["physical_cells"] != width * counts["physical_rows"]):
+        raise ValueError
+    signals.update(first_title_matches=True, counts=dict(counts))
+    try:
+        signals["pdfium_comparison"] = _cross_check(raw, records)
+    except Exception:
+        signals["pdfium_comparison"] = {"available": False}
+    return records, signals
+
+
+def _summarise(records, role):
+    identifiers = defaultdict(list)
+    shapes, outcomes, statuses, review = Counter(), Counter(), Counter(), Counter()
+    calendars = defaultdict(Counter)
+    for record in records:
+        name, identifier = _text(record.cells[1]), _text(record.cells[4]).upper()
+        if identifier:
+            identifiers[identifier].append(record)
+        shape = qa._savona_identifier_shape(identifier)
+        shapes[shape] += 1
+        if shape == "unclassified":
+            review["unclassified_numeric"] += bool(re.fullmatch(r"[0-9]+", identifier))
+            review["unclassified_line_break"] += "\n" in record.cells[4]
+        outcomes[record.wording] += 1
+        statuses[record.status_candidate] += 1
+        review["invalid_eleven_digit_check"] += bool(re.fullmatch("[0-9]{11}", identifier)
+                                                      and not valid_number(identifier))
+        review["identifier_code_clue"] += bool(_SHAPE.search(identifier))
+        review["other_field_code_clue"] += any(_SHAPE.search(c or "") for i, c in enumerate(record.cells) if i != 4)
+        review["contact_clue"] += any(_CONTACT.search(c or "") for c in record.cells)
+        form = corporate_name(name)
+        review["corporate_form_clue"] += form is not None
+        review["corporate_name_hold"] += bool(form and not form[1])
+        review["last_column_nonblank"] += bool(_text(record.cells[-1]))
+        review["third_column_blank"] += not _text(record.cells[2])
+        review["fourth_column_blank"] += not _text(record.cells[3])
+        bound, calendar = set(), {}
+        for key, index, day in record.dates:
+            bound.add(index)
+            calendar[key] = day
+            relation = ("before" if day < _DAY else "after" if day > _DAY else "same_day") if day else (
+                "unparsed" if _text(record.cells[index]) else "blank")
+            calendars[key][relation] += 1
+        if calendar.get("first_start") and calendar.get("first_end"):
+            review["inverted_first_period"] += calendar["first_start"] > calendar["first_end"]
+        if record.status_candidate == "expired_observed":
+            expiry = calendar.get("first_end" if record.wording == "nulla_osta_scaduto" else "renewal_expiry")
+            review["expiry_date_unresolved"] += expiry is None
+            review["expiry_on_or_after_footer"] += bool(expiry and expiry >= _DAY)
+        for slot in ((5, 6, 8) if role == "listed" else (5, 6)):
+            if slot not in bound and qa._savona_expiry_date(_text(record.cells[slot])):
+                review["calendar_cells_without_role"] += 1
+    repeated = [group for group in identifiers.values() if len(group) > 1]
+    excess = sum(len(group) - 1 for group in repeated)
+    if ((shapes["eleven_digits"], excess) != _PROFILE[role][3:]
+            or (role == "listed" and outcomes != _OUTCOMES)):
+        raise ValueError
+    review["extra_identifier_occurrences"] = excess
+    review["repeated_different_names"] = sum(
+        len({_text(r.cells[1]).casefold() for r in group}) > 1 for group in repeated)
+    review["repeated_different_outcomes"] = sum(len({r.wording for r in group}) > 1 for group in repeated)
+    return set(identifiers), dict(observations=len(records), identifier_shapes=dict(shapes),
+                                  outcome_wording=dict(outcomes), status_candidates=dict(statuses),
+                                  date_relations={k: dict(v) for k, v in calendars.items()}, review=dict(review))
+
+
+def _reconcile(originals):
+    """Keep the reconciled pair in memory. Return no observations on a partial failure."""
+    stage = "originals"
+    try:
+        if type(originals) is not dict or set(originals) != set(_PROFILE):
+            raise ValueError
+        for role, _, digest, size in qa.SAVONA_DECEMBER_SOURCES:
+            raw = originals[role]
+            if (type(raw) is not bytes or len(raw) != size or not raw.startswith(b"%PDF-")
+                    or sha256(raw).hexdigest() != digest):
+                raise ValueError
+        result, keys, observations = {}, {}, {}
+        for role in _PROFILE:
+            stage = role + "_document"
+            records, signals = _read(originals[role], role)
+            stage = role + "_reconciliation"
+            keys[role], summary = _summarise(records, role)
+            observations[role] = tuple(records)
+            result[role] = dict(signals, **summary)
+        return _PrivatePair(observations, dict(status="diagnostic_only",
+                             shared_identifiers=len(keys["listed"] & keys["applicant"]), **result))
+    except Exception:
+        return _PrivatePair({}, {"status": "unverified", "stage": stage})
+
+
+def inspect_pair(originals: dict[str, bytes]) -> dict:
+    """Validate both byte identities before opening either PDF. Return closed aggregates only."""
+    return _reconcile(originals).diagnostics

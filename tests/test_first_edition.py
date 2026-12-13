@@ -1,0 +1,63 @@
+from types import SimpleNamespace
+import pytest
+from white_list_archive.acquisition import first_edition as f, intake_evidence as i
+
+
+def run(monkeypatch, fn, authority="vicenza"):
+    monkeypatch.setattr(f, "import_module", lambda *args: SimpleNamespace(inspect_pair=fn))
+    return f.inspect({"authority_key":authority},{},None,{},dict(listed=b"a",applicant=b"b"))
+
+
+def test_restrict_columns(monkeypatch):
+    item = dict(header_date="2026-12-01", pages=4, counts=dict(observed_rows=10, raw="private"),
+                documents=["private"], publication_approved=True)
+    row = run(monkeypatch, lambda _: dict(listed=item,applicant=item,secret="private"))
+    assert row == dict(state="diagnostic_only", **{role:dict(header_date="2026-12-01",
+        pages=4,counts=dict(observed_rows=10)) for role in f.ROLES})
+
+
+@pytest.mark.parametrize("bad",["private",-1,10**11,3.8,[],None])
+def test_bad_count_isolated(monkeypatch,bad):
+    assert run(monkeypatch,lambda _:dict(listed=dict(observations=bad),
+        applicant=dict(observations=5))) == {"state":"unverified"}
+
+
+def test_never_return_a_trace_or_unknown_stage(monkeypatch):
+    def fail(_):
+        raise ValueError("private")
+    assert run(monkeypatch,fail) == {"state":"unverified"}
+    assert run(monkeypatch,lambda _:dict(status="unverified",stage="private")) == {"state":"unverified"}
+    assert run(monkeypatch,fail,'elsewhere') == {"state":"no_reader"}
+
+
+def test_both_receipts_for_each_body(monkeypatch):
+    monkeypatch.setattr(i, 'indexed_pair',lambda *args:{k:(k,k) for k in f.ROLES})
+    monkeypatch.setattr(f.rotation,'_verify',lambda store,key:(key.encode(),{}))
+    def reader(bodies):
+        assert bodies == dict(listed=b'listed', applicant=b'applicant')
+        return dict(listed=dict(native=dict(candidate_rows=52),docbook_unresolved=True),
+                    applicant=dict(docbook=dict(candidate_rows=0),native_unresolved=True))
+    monkeypatch.setattr(f, "import_module",lambda *a:SimpleNamespace(inspect_pair=reader))
+    args = (dict(authority_key='rovigo',capture_bindings=True),dict(population_mapping_reviewed=True),None,{})
+    result = i.readback(*args,measure=True)
+    assert result['physical']['state']=='partial' and len(args[3]) == 4
+    monkeypatch.setattr(i, 'indexed_pair',lambda *args:dict(listed=('l','l'),applicant=('a','x')))
+    assert i.readback(*args,measure=True)==dict(status='readback_unverified')
+
+
+def test_oristano_role_pages_require_exact_pins(monkeypatch):
+    robot = dict(landing_pages=['https://prefettura.interno.gov.it/it/prefetture/oristano/'
+        'white-list-elenco-imprese-'+suffix for suffix,_,_ in f.ORISTANO_PAGES.values()])
+    _,digest,size = f.ORISTANO_PAGES['listed']
+    monkeypatch.setattr(f.rotation,'_entry',lambda *args:dict(state=dict(sha256=digest,byte_size=size)))
+    monkeypatch.setattr(f.rotation,'_verify',lambda *args:(b'body',dict(private=True)))
+    reader = SimpleNamespace(inspect_landing=lambda text,role:dict(exact_attachment_links=1,secret='private'))
+    proofs={}
+    out=f._pages(reader,robot,dict(checked_at="2026-12-13T00:00:00Z"),None,proofs)
+    assert out==dict(listed=dict(exact_attachment_links=1),applicant=dict(unverified=True))
+    assert set(proofs)=={'role_page_listed'}
+
+
+@pytest.mark.parametrize('key',f.READERS)
+def test_all_readers_reject_changed_bytes(key):
+    assert f.inspect(dict(authority_key=key),{},None,{},dict(listed=b'x',applicant=b'y')) == dict(state='unverified', **({'at':'originals'} if key == 'savona' else {}))
