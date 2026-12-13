@@ -117,6 +117,20 @@ async function checkCsv(page,series){
       await page.locator('#company-title:focus').waitFor();
       assert.equal(await authority.inputValue(),other.authority);
       assert.equal(await query.inputValue(),name.toLocaleLowerCase('it'));
+      stage='observation dates for mutable sources';
+      for(const key of ['potenza','milano','lodi']){
+        await page.goto(baseURL+'#societa/'+key);
+        await page.locator(`#company-authority option[value="${key}"]:checked`).waitFor({state:'attached'});
+        const observed=series.filter(s=>s.authority===key);
+        assert.equal(observed.length,key==='lodi'?2:1);
+        const info=await page.locator('#company-coverage').textContent();
+        assert.match(info,/Data di osservazione|Osservazioni dal/);
+        for(const s of observed)assert.ok(info.includes('Osservata il '+displayDate(s.date)));
+        assert.equal(await total(),observed.reduce((sum,s)=>sum+s.rows.length,0));
+        assert.match(await table.first().locator('td').last().textContent(),/Osservata il/);
+        assert.ok(await fits());
+        if(width===1440&&key==='potenza')await checkCsv(page,observed);
+      }
       stage='local editions and direct links';
       for(const key of ['biella','como']){
         await page.goto(baseURL+'#societa/'+key);
