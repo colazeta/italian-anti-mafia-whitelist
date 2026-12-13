@@ -58,33 +58,25 @@ def download(url: str, limit: int) -> bytes:
     return body
 
 
-def release_asset(manifest: dict, name: str) -> bytes:
-    """Read one pinned public derivative, verifying its decoded length and hash."""
-    import io
-    validate_manifest(manifest)
-    item = manifest["files"][name]
-    url = f"https://github.com/{REPOSITORY}/releases/download/{manifest['release_tag']}/{name}.gz"
-    compressed = download(url, item["bytes"] + 65536)
-    with gzip.GzipFile(fileobj=io.BytesIO(compressed)) as handle:
-        body = handle.read(item["bytes"] + 1)
-    verify(body, item, name)
-    return body
-
-
 def restore(manifest: dict, destination: Path) -> None:
     validate_manifest(manifest)
     destination.mkdir(parents=True, exist_ok=True)
     # Stage the entire set before replacing any existing public data.
     with tempfile.TemporaryDirectory(prefix="snapshot-", dir=destination.parent) as directory:
         staging = Path(directory)
-        for name in manifest["files"]:
-            (staging / name).write_bytes(release_asset(manifest, name))
+        for name, item in manifest["files"].items():
+            url = f"https://github.com/{REPOSITORY}/releases/download/{manifest['release_tag']}/{name}.gz"
+            compressed = download(url, item["bytes"] + 65536)
+            import io
+            with gzip.GzipFile(fileobj=io.BytesIO(compressed)) as handle:
+                body = handle.read(item["bytes"] + 1)
+            verify(body, item, name)
+            (staging / name).write_bytes(body)
         for name in FILES:
             (staging / name).replace(destination / name)
 
 
-def verify_live(manifest: dict, base_url: str = PAGES_URL, *, attempts: int = 4, sleep=time.sleep,
-                verified_json: dict[str, bytes] | None = None) -> dict:
+def verify_live(manifest: dict, base_url: str = PAGES_URL, *, attempts: int = 4, sleep=time.sleep) -> dict:
     """Verify the actual deployed bytes, allowing bounded CDN propagation time.
 
     Only the existing public Pages origin and the closed five-file derivative
@@ -93,7 +85,7 @@ def verify_live(manifest: dict, base_url: str = PAGES_URL, *, attempts: int = 4,
     validate_manifest(manifest)
     if base_url.rstrip("/") + "/" != PAGES_URL or attempts < 1:
         raise ValueError("Unapproved live publication origin or retry bound")
-    checked, bodies = {}, {}
+    checked = {}
     for name, item in sorted(manifest["files"].items()):
         for attempt in range(1, attempts + 1):
             url = (f"{PAGES_URL}data/{name}?snapshot={manifest['release_tag']}"
@@ -107,11 +99,7 @@ def verify_live(manifest: dict, base_url: str = PAGES_URL, *, attempts: int = 4,
                 sleep(5 * attempt)
             else:
                 checked[name] = {"bytes": len(body), "sha256": hashlib.sha256(body).hexdigest()}
-                if verified_json is not None and name in {"registry.json", "prefectures.json"}:
-                    bodies[name] = body
                 break
-    if verified_json is not None:
-        verified_json.update(bodies)  # Only after all five checks, never in the receipt.
     return {"release_tag": manifest["release_tag"], "live_files_verified": checked}
 
 

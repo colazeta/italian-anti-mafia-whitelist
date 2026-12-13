@@ -13,10 +13,10 @@ import json
 from pathlib import Path
 import re
 
-from . import public_snapshot
-from .public_history import aggregate_registry, scope
+from white_list_archive.publishing import public_snapshot
+from white_list_archive.publishing.public_history import aggregate_registry, scope
 
-ALIASES = Path(__file__).resolve().parents[3] / "data/source_registry/national_index_authority_aliases.csv"
+ALIASES = Path(__file__).resolve().parents[1] / "data/source_registry/national_index_authority_aliases.csv"
 
 
 def _key(value):
@@ -90,23 +90,41 @@ def _delta(old, new):
     return changes, regressions
 
 
-def verified_outcome(previous, selected, base_url=public_snapshot.PAGES_URL):
+def release_asset(manifest: dict, name: str) -> bytes:
+    """Read one pinned public derivative, verifying its decoded length and hash."""
+    import io
+    import gzip
+    public_snapshot.validate_manifest(manifest)
+    item = manifest["files"][name]
+    url = f"https://github.com/{public_snapshot.REPOSITORY}/releases/download/{manifest['release_tag']}/{name}.gz"
+    compressed = public_snapshot.download(url, item["bytes"] + 65536)
+    with gzip.GzipFile(fileobj=io.BytesIO(compressed)) as handle:
+        body = handle.read(item["bytes"] + 1)
+    public_snapshot.verify(body, item, name)
+    return body
+
+
+def compare(previous, selected, root):
+    """Compare the exact restored files before upload. This grants no delivery credit."""
     public_snapshot.validate_manifest(previous)
-    live = {}
-    receipt = public_snapshot.verify_live(selected, base_url, verified_json=live)
-    if receipt["live_files_verified"] != selected["files"]:
-        raise ValueError("Incomplete live verification")
+    public_snapshot.validate_manifest(selected)
+    bodies = {}
+    for name, spec in selected["files"].items():
+        body = (root / name).read_bytes()
+        public_snapshot.verify(body, spec, name)
+        if name in {"registry.json", "prefectures.json"}:
+            bodies[name] = body
     if previous["release_tag"] == selected["release_tag"] and previous != selected:
         raise ValueError("Conflicting manifests for one release tag")
 
     def unchanged(name):
         return previous["files"][name] == selected["files"][name]
 
-    new = _editions(live.pop("registry.json"))
-    old = new if unchanged("registry.json") else _editions(public_snapshot.release_asset(previous, "registry.json"))
-    directory = live.pop("prefectures.json")
+    new = _editions(bodies.pop("registry.json"))
+    old = new if unchanged("registry.json") else _editions(release_asset(previous, "registry.json"))
+    directory = bodies.pop("prefectures.json")
     before, universe, mapped, published = _directory(
-        directory if unchanged("prefectures.json") else public_snapshot.release_asset(previous, "prefectures.json"), old)
+        directory if unchanged("prefectures.json") else release_asset(previous, "prefectures.json"), old)
     after, current, now_mapped, now_published = _directory(directory, new)
     changes, regressions = _delta(old, new)
     if regressions or universe != current or mapped - now_mapped or published - now_published:
@@ -117,21 +135,55 @@ def verified_outcome(previous, selected, base_url=public_snapshot.PAGES_URL):
         state = "directory_only"
     else:
         state = "no_publication_delta"
-    return dict(**receipt, previous_release_tag=previous["release_tag"], state=state,
-                registry_publication=state == "registry_updated", before=before, after=after,
+    return dict(compared_selector=selected, previous_release_tag=previous["release_tag"], state=state,
+                before=before, after=after,
                 mapped_added=sorted(now_mapped - mapped), mapped_lost=sorted(mapped - now_mapped),
                 published_added=sorted(now_published - published), published_lost=sorted(published - now_published),
                 roster_changed=universe != current, source_changes=changes, source_regressions=regressions)
 
 
+def confirm(comparison, selected, base_url=public_snapshot.PAGES_URL):
+    """Only the deployed matching selector can confirm the pre-upload result."""
+    if comparison["compared_selector"] != selected:
+        raise ValueError("Mismatched pre-deploy comparison")
+    receipt = public_snapshot.verify_live(selected, base_url)
+    if (receipt.get("release_tag") != selected["release_tag"]
+            or receipt.get("live_files_verified") != selected["files"]):
+        raise ValueError("Incomplete live verification")
+    result = {k: v for k, v in comparison.items() if k != "compared_selector"}
+    return {**result, **receipt, "registry_publication": result["state"] == "registry_updated"}
+
+
 def main(argv=None):
+    import os
+    import tempfile
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--previous", required=True, type=Path)
+    mode = parser.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--previous", type=Path)
+    mode.add_argument("--confirm-prepared", action="store_true")
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--base-url", default=public_snapshot.PAGES_URL)
+    parser.add_argument("--prepare-from", type=Path)
     parser.add_argument("--output", type=Path)
     args = parser.parse_args(argv)
-    result = verified_outcome(json.loads(args.previous.read_bytes()), json.loads(args.manifest.read_bytes()), args.base_url)
+    selected = json.loads(args.manifest.read_bytes())
+    if args.confirm_prepared:
+        if args.prepare_from:
+            parser.error("Cannot combine preparation and confirmation")
+        result = confirm(json.loads(os.environ["PREPARED_COMPARISON"]), selected, args.base_url)
+    else:
+        previous = json.loads(args.previous.read_bytes())
+        if args.prepare_from:
+            comparison = compare(previous, selected, args.prepare_from)
+            if comparison["state"] == "regression":
+                raise SystemExit("Public selection regressed before upload")
+            with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
+                output.write("comparison=" + json.dumps(comparison, sort_keys=True) + "\n")
+            return
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            public_snapshot.restore(selected, root)
+            result = confirm(compare(previous, selected, root), selected, args.base_url)
     message = json.dumps(result, sort_keys=True)
     if args.output:
         args.output.write_text(message + "\n", encoding="utf-8")

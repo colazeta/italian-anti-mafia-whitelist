@@ -11,7 +11,7 @@ on:
       - 'src/white_list_archive/publishing/public_robots.py'
       - 'data/publication/public_snapshot.json'
       - 'src/white_list_archive/publishing/public_snapshot.py'
-      - 'src/white_list_archive/publishing/verified_outcome.py'
+      - 'scripts/verified_outcome.py'
       - 'src/white_list_archive/publishing/public_artifact.py'
       - 'tests/public_snapshot_browser.cjs'
       - 'tests/test_public_presentation.py'
@@ -25,7 +25,7 @@ on:
       - 'src/white_list_archive/publishing/public_robots.py'
       - 'data/publication/public_snapshot.json'
       - 'src/white_list_archive/publishing/public_snapshot.py'
-      - 'src/white_list_archive/publishing/verified_outcome.py'
+      - 'scripts/verified_outcome.py'
       - 'src/white_list_archive/publishing/public_artifact.py'
       - 'tests/public_snapshot_browser.cjs'
       - 'tests/test_public_presentation.py'
@@ -41,6 +41,8 @@ concurrency:
 
 jobs:
   build:
+    outputs:
+      comparison: ${{ steps.compare.outputs.comparison }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -61,6 +63,23 @@ jobs:
           node --check public-site/robots.js
           python -m white_list_archive.publishing.public_artifact public-site
           python -m pytest -q tests/test_electoral_public.py tests/test_public_snapshot.py tests/test_public_presentation.py
+      - name: Compare verified public assets and block regressions before upload
+        id: compare
+        env:
+          PREVIOUS_REVISION: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          manifest=data/publication/public_snapshot.json
+          previous="$RUNNER_TEMP/previous-public-snapshot.json"
+          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+            [[ "$PREVIOUS_REVISION" =~ ^[0-9a-f]{40}$ ]]
+            git fetch --no-tags --depth=1 origin "$PREVIOUS_REVISION"
+            git show "$PREVIOUS_REVISION:$manifest" > "$previous"
+          else
+            cp "$manifest" "$previous"
+          fi
+          python scripts/verified_outcome.py --previous "$previous" --manifest "$manifest" \
+            --prepare-from public-site/data
       - name: Install browser acceptance runtime
         run: |
           while IFS= read -r source_file; do
@@ -105,23 +124,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Verify all five deployed public files and measure the selector change
+      - name: Verify all five deployed public files and confirm the selector change
         env:
           PYTHONPATH: src
           PAGES_URL: ${{ steps.deployment.outputs.page_url }}
-          PREVIOUS_REVISION: ${{ github.event.before }}
+          PREPARED_COMPARISON: ${{ needs.build.outputs.comparison }}
         run: |
           set -euo pipefail
-          manifest=data/publication/public_snapshot.json
-          previous="$RUNNER_TEMP/previous-public-snapshot.json"
-          if [ "$GITHUB_EVENT_NAME" = push ]; then
-            [[ "$PREVIOUS_REVISION" =~ ^[0-9a-f]{40}$ ]]
-            git fetch --no-tags --depth=1 origin "$PREVIOUS_REVISION"
-            git show "$PREVIOUS_REVISION:$manifest" > "$previous"
-          else
-            cp "$manifest" "$previous"
-          fi
-          python -m white_list_archive.publishing.verified_outcome \
-            --previous "$previous" --manifest "$manifest" --base-url "$PAGES_URL" \
+          python scripts/verified_outcome.py --confirm-prepared \
+            --manifest data/publication/public_snapshot.json --base-url "$PAGES_URL" \
             --output "$RUNNER_TEMP/verified-outcome.json"
           cat "$RUNNER_TEMP/verified-outcome.json" >> "$GITHUB_STEP_SUMMARY"
