@@ -28,7 +28,7 @@ docbook_unresolved native_unresolved same_geometry exact_rows_same_position inte
 header_within_capture pagination_matches grid_reconciled first_title_matches
 xml_reconciled empty_worksheets effective_cells formula_cells error_cells declared_rows
 declared_columns encoded_row_elements encoded_cell_elements explicit_tail_rows_format_only
-row_partition_reconciled duplicate_identifier_occurrences distinct_caption_date_candidates hidden_rows
+row_partition_reconciled duplicate_identifier_occurrences distinct_caption_date_candidates hidden_rows caption_role_conflicts
 """
 GROUPS = {
     "counts": """nonempty formula_cells repeated_cells headerless_sheets unresolved no_layout leading_context
@@ -47,9 +47,12 @@ GROUPS = {
         date_conflict""",
     "review": """extra_identifier_occurrences repeated_different_names repeated_different_outcomes
         corporate_form_clue corporate_name_hold contact_clue other_field_code_clue identifier_code_clue
-        expiry_date_unresolved calendar_cells_without_role""",
+        expiry_date_unresolved calendar_cells_without_role unclassified_numeric unclassified_line_break
+        invalid_eleven_digit_check inverted_first_period expiry_on_or_after_footer""",
     "text": "literal_authority",
     "pdfium": "available literal_authority",
+    "pdfium_comparison": """available rows absent_boxes all_cells_match ordinal_matches
+        name_matches identifier_matches outcome_matches""",
     "row_partition": "record_candidate header blank caption_candidate unresolved_single unresolved_multi",
     "field_counts": "missing_or_ambiguous_name missing_identifier multiple_identifiers conflicting_headers",
     "date_page_counts": "dec02_with_pagination " + " ".join(
@@ -137,6 +140,13 @@ def inspect(robot, report, store, proofs, originals):
         partial = any(result[role].get(flag) for role in ROLES
                       for flag in ("unverified", "native_unresolved", "docbook_unresolved"))
         partial |= any(page.get("unverified", False) for page in result.get("pages", {}).values())
+        if key == "savona":
+            for role in ROLES:
+                comparison = result[role].get("pdfium_comparison", {})
+                partial |= (comparison.get("available") is not True
+                            or comparison.get("rows") != result[role].get("observations")
+                            or comparison.get("all_cells_match") != comparison.get("rows")
+                            or not comparison.get("rows"))
         return dict(state="partial" if partial else "diagnostic_only", **result)
     except Exception:
         return {"state": "unverified"}

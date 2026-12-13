@@ -61,3 +61,15 @@ def test_oristano_role_pages_require_exact_pins(monkeypatch):
 @pytest.mark.parametrize('key',f.READERS)
 def test_all_readers_reject_changed_bytes(key):
     assert f.inspect(dict(authority_key=key),{},None,{},dict(listed=b'x',applicant=b'y')) == dict(state='unverified', **({'at':'originals'} if key == 'savona' else {}))
+
+
+@pytest.mark.parametrize('available,matched,state',[
+    (False,0,'partial'), (True,1,'partial'), (True,2,'diagnostic_only')])
+def test_savona_parallel_extraction_must_agree(monkeypatch,available,matched,state):
+    item=dict(observations=2,pdfium=dict(available=True,literal_authority=True),
+              pdfium_comparison=dict(available=available,rows=2,all_cells_match=matched,
+                                     identifier_matches=2,secret='private'))
+    row=run(monkeypatch,lambda _:dict(listed=item,applicant=item),'savona')
+    assert row['state']==state
+    assert row['listed']['pdfium_comparison']==dict(
+        available=available,rows=2,all_cells_match=matched,identifier_matches=2)

@@ -388,7 +388,7 @@ def _docbook(raw):
         path = Path(sandbox)/'source.doc'
         path.write_bytes(raw)
         proc = subprocess.run([binary,'-x','db',str(path)],stdout=output,stderr=subprocess.DEVNULL,
-                              timeout=30,check=False)
+                              timeout=30,check=False,env={"HOME":sandbox,"LANG":"C.UTF-8"})
         if proc.returncode or output.tell()>MAX_DOCBOOK_BYTES:
             raise ValueError('Conversion failed')
         output.seek(0)
