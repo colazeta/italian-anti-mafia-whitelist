@@ -1,5 +1,4 @@
 """Finite expansion and refresh staging with synthetic observations and fake private I/O."""
-from contextlib import nullcontext
 from copy import deepcopy
 import hashlib
 from io import BytesIO
@@ -67,14 +66,14 @@ def test_reviewed_change_reaches_verified_bundle_without_changing_selector(tmp_p
     write_json(request['publication']['review_document'], {})
     write_json('request.json', request)
     monkeypatch.setenv('GITHUB_RUN_ID', '123')
-    monkeypatch.setenv('EVIDENCE_DATABASE_URL', 'fixture')
-    monkeypatch.setattr(stage, 'private_connection', lambda url: nullcontext(None))
+    monkeypatch.delenv('EVIDENCE_DATABASE_URL', raising=False)
+    assert not hasattr(stage, 'private_connection')
     monkeypatch.setattr(stage, 'StoreConfig', SimpleNamespace(from_env=lambda: SimpleNamespace(bucket='fixture')))
     monkeypatch.setattr(stage, 'client_for', lambda cfg: None)
     payload = b'{"test":true}'
     client = SimpleNamespace(get_object=lambda **kw: {'Body': BytesIO(payload)})
     monkeypatch.setattr(stage, 'EvidenceStore', lambda *args: SimpleNamespace(client=client))
-    monkeypatch.setattr(stage, 'recover', lambda *a: {
+    monkeypatch.setattr(stage, 'recover_archive', lambda *a, **kw: {
         'private_manifest_sha256': hashlib.sha256(payload).hexdigest(), 'code_revision': 'a'*40})
 
     def restore(manifest, dest):

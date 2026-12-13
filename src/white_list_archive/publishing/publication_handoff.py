@@ -27,6 +27,14 @@ INTENT = "data/publication/incremental_release_intent.json"
 PROPOSAL_PATHS = (SELECTOR, MONITORING)
 APPROVAL_PATHS = (
     "src/white_list_archive/publishing", "src/white_list_archive/parsers",
+    "src/white_list_archive/acquisition/archive_delivery.py",
+    "src/white_list_archive/acquisition/archive_selection.py",
+    "src/white_list_archive/acquisition/archive_commit.py",
+    "src/white_list_archive/acquisition/replay_queue.py",
+    "src/white_list_archive/acquisition/recover_reviewed_manifest.py",
+    "src/white_list_archive/acquisition/taranto_private_check.py",
+    "src/white_list_archive/acquisition/taranto_field_review.py",
+    "src/white_list_archive/storage", "src/white_list_archive/acquisition/auto_transform.py",
     "src/white_list_archive/acquisition/published_monitoring.py",
     "src/white_list_archive/acquisition/national_index.py",
     "src/white_list_archive/acquisition/release_readiness.py", "scripts", "data/source_registry",

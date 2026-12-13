@@ -1,0 +1,52 @@
+# Publication from the private archive
+
+A hosted SQL lookup formerly decided whether original captures could enter national staging.
+It could halt publication even when the archive already contained the originals, catalogue receipts
+and sufficient evidence for a complete independent comparison. The protected stage now needs only
+the existing evidence archive. Analytics may lag without changing the public selection.
+
+## One bounded delivery
+
+1. Choose a complete set of populations. Pin a reachable robot-state revision, URLs, source and member hashes,
+   parser versions, dates, status totals and complete observation fingerprints. Use the
+   [Taranto trial](../../data/publication/archive_trials/taranto-2026-12-11.json) as the schema.
+   Review the national baseline and target configuration. For new authorities include the exact
+   expansion_authorities list under trial. Submit only metadata and aggregate evidence through review.
+2. On trusted main a new or changed trial file causes the existing candidate job to verify the private
+   capture graph, original bytes and catalogue, replay the frozen sources, commit a temporary SQLite
+   snapshot with foreign keys and re-open it independently. Immutable digest receipts and the private
+   manifest remain in the archive. Temporary rows and the national trial bundle are destroyed.
+   The worker checks the full national comparison before writing and re-reading its final trial receipt.
+   A changed baseline, missing member or inconsistent proof requires review. A failed trial produces no bundle.
+   To repeat a trial on a later revision, review and update its evidence or baseline in the same file.
+3. For public rows, document the specific reuse decision separately under docs/sources. Include the
+   canonical trial SHA-256, main trial commit and every records_sha256. Explain the controller and purpose,
+   lawful basis, field necessity, reuse conditions, retention, rights and transparency arrangements.
+   Record the following lines only for substantiated decisions. The markers bind the reviewed decision
+   to the request. They convey no independent legal assurance.
+
+```text
+review.purpose=yes
+review.legal_basis=yes
+review.identifier_necessity=yes
+review.retention=yes
+review.transparency_and_rights=yes
+review.distribution_approved=yes
+```
+
+4. In a separate reviewed request copy config, changes and parser_versions exactly. Use publication
+   in place of trial with the new review_document. Include archive_delivery with schema_version 1,
+   robot_revision, trial_revision and trial_file. Re-run every archive check and independently
+   require the matching final receipt before generating a review bundle. Archived legacy requests
+   remain immutable. A pending legacy request must be explicitly re-reviewed for this route.
+5. Follow the [candidate and selector handoff](validated-candidate-publication-handoff.md).
+   Only the five online file hashes and exact population checks close a row request.
+   An aggregate update has its own verification and must never increment the registry or coverage counters.
+   A deployment failure leaves delivery open. Restore an earlier reviewed selector through the same checks.
+6. Only completed requests enter optional SQL reconciliation on the existing protected shard.
+   Process at most two per run, use immutable completion evidence and verify capture links.
+   Keep the existing free-budget guard and TLS checks. Changed interpretation code permits only
+   verification of an equivalent committed interpretation. No SQL state can promote a publication.
+
+No additional scheduler, service, external database credentials or paid tier is required.
+For local longitudinal analysis of published editions see [offline history](../../research/offline_history/README.md).

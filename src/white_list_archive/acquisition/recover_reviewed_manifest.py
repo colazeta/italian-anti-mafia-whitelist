@@ -64,7 +64,7 @@ def retain_manifest(store, manifest):
         store.client.put_object(Bucket=store.config.bucket, Key=key, Body=body,
                                 ContentType='application/json', IfNoneMatch='*')
     except Exception as exc:
-        if getattr(exc, 'response', {}).get('Error', {}).get('Code') not in {'PreconditionFailed', '412'}:
+        if getattr(exc, 'response', {}).get('Error', {}).get('Code') not in {'PreconditionFailed', '412', 'ObjectLockedByBucketPolicy', '10069'}:
             raise
     stream = store.client.get_object(Bucket=store.config.bucket, Key=key)['Body']
     try:
@@ -136,7 +136,10 @@ def recover(request_path, directory, connection, store):
 
 def main():
     from .replay_queue import pending
-    requests = pending()
+    from .archive_sync import main as sync_analytics
+    if sync_analytics():
+        raise SystemExit('Deferred archive reconciliation blocked')
+    requests = [p for p in pending() if 'archive_delivery' not in json.loads(p.read_bytes())]
     if not requests:
         print('No pending reviewed archive replay')
         return
