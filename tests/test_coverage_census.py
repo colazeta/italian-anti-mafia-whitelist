@@ -7,9 +7,9 @@ c = script('coverage_census')
 
 
 @pytest.mark.parametrize('split', [True,False])
-def test_review_does_not_promote_a_pair_or_leak_data(monkeypatch, split):
+def test_review_does_not_promote_a_pair_or_leak_data(tmp_path, monkeypatch, split):
     args, reads = _fixture(monkeypatch,second_page=split)
-    proofs, result = c.census(*args)
+    proofs, result = c.census(*args,root=tmp_path)
     assert result['gaps'] == 1 and result['publications'] == result['approvals'] == 0
     assert result['results'][0]['status'] == 'distinct_labelled_pair'
     assert len(proofs['prova']) == len(reads) == 3+split
@@ -17,7 +17,7 @@ def test_review_does_not_promote_a_pair_or_leak_data(monkeypatch, split):
 
 
 @pytest.mark.parametrize('case',['incomplete','unbound','same','filename','unavailable'])
-def test_unqualified_evidence_is_never_a_pair(monkeypatch,case):
+def test_unqualified_evidence_is_never_a_pair(tmp_path,monkeypatch,case):
     args, reads = _fixture(monkeypatch,applicant='richiedenti.pdf' if case=='filename' else 'Elenco richiedenti')
     report = args[0]['robots']['prova']
     if case=='incomplete':
@@ -30,6 +30,49 @@ def test_unqualified_evidence_is_never_a_pair(monkeypatch,case):
         new['sha256']=new['archived_sha256']=new['capture_history'][0]['sha256']=old['sha256']
     if case=='unavailable':
         monkeypatch.setattr(c.rotation,'_verify',lambda *a: (_ for _ in ()).throw(ValueError('secret')))
-    _, result = c.census(*args)
+    _, result = c.census(*args,root=tmp_path)
     assert result['results'][0]['status']!='distinct_labelled_pair'
     assert 'secret' not in json.dumps(result)
+
+
+@pytest.mark.parametrize('bad', ['none', 'orphan', 'reused', 'stale', 'missing', 'changed_page', 'store'])
+def test_private_intake_requires_both_current_independent_receipts(tmp_path, monkeypatch, bad):
+    from test_capture_bindings import case, run, store, bindings
+    from white_list_archive.acquisition import intake_evidence
+
+    catalog, pins, payload = case(tmp_path, 'html' if bad == 'changed_page' else 'pdf')
+    if bad == 'changed_page':
+        from hashlib import sha256
+        for pin in pins:
+            key = pin['url']
+            payload[key] = payload[key].replace(b'<table>', b'<table><tr><td>test</td></tr>')
+            pin.update(byte_size=len(payload[key]), sha256=sha256(payload[key]).hexdigest())
+        (tmp_path / bindings.BINDINGS).write_text(json.dumps(dict(schema_version=1, bindings=pins)))
+    robot = bindings.enrol(catalog, tmp_path)['robots'][0]
+    evidence = store()
+    old = run(tmp_path, evidence, robot, payload)
+    url = pins[0]['url']
+    if bad == 'changed_page':
+        payload[url] = payload[url].replace(b'<table>', b'<!-- fresh token --><table>')
+    report = run(tmp_path, evidence, robot, payload, old)
+    res = report['resources'][url]
+    if bad == 'orphan':
+        res.pop('reviewed_capture_history')
+    if bad == 'stale':
+        res['reviewed_capture_history'][0]['checked_at'] = old['checked_at']
+    if bad == 'reused':
+        res['reviewed_capture_history'][0]['capture_id'] = res['capture_ids'][0]
+    if bad == 'missing':
+        res['capture_ids'] = []
+    if bad == 'store':
+        evidence = None
+    private = {}
+    out = intake_evidence.readback(robot, report, evidence, private)
+    if bad == 'none':
+        assert out == {'status': 'receipts_verified'}
+        assert len({p['capture_id'] for p in private.values()}) == 4
+    elif bad == 'changed_page':
+        assert out['status'] == 'html_changed' and out['comparison']['listed']['tables_equal']
+    else:
+        assert out == {'status': 'readback_unverified'}
+    assert not any(word in json.dumps(out) for word in ('capture_id','sha256','http','token','Imprese'))
