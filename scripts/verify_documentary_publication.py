@@ -51,8 +51,47 @@ def expected():
     return dict(schema_version=1, checks=[row])
 
 
+RESEARCH = re.compile(rb"^const TARANTO_RESEARCH = (.+); // evidence-bound research$", re.M)
+ASSESSMENT = ROOT/'docs/publication/riuso/taranto-2026-12-11'
+ROMAN = 'I II III IV V VI VII VIII IX X'.split()
+
+
+def research():
+    """Only these one-dimensional counts are approved for the public download."""
+    proof = json.loads((ASSESSMENT/'verifica.json').read_bytes())
+    row = expected()['checks'][0]
+    trial = json.loads((ROOT/'data/publication/archive_trials/taranto-2026-12-11.json').read_bytes())
+    data = proof['reuse_evidence']
+    counts = data['sections']
+    total = row['listed_source'] + row['applicants']
+    if (proof['trial_sha256'] != digest(canonical(trial))
+            or proof['reuse_sha256'] != digest(canonical(data))
+            or not JOB.fullmatch(proof['verification_url'])
+            or data['profile']['rows'] != total or set(counts) != set(ROMAN)
+            or any(v is not None and (type(v) is not int or not 10 <= v <= total-10)
+                   for v in counts.values())):
+        raise ValueError('Unverified research summary')
+    return dict(sections=[counts[k] for k in ROMAN], job=proof['verification_url'])
+
+
+def research_csv():
+    r = expected()['checks'][0]
+    total = r['listed_source'] + r['applicants']
+    groups = [('stato', key, r[key]) for key in ('listed','renewal_update_in_progress','applicants')]
+    groups += [('sezione', key, value) for key,value in zip(ROMAN, research()['sections'])]
+    lines = ['prefettura,data_fonte,dimensione,categoria,osservazioni,totale_righe,dato_oscurato']
+    for group,key,n in groups:
+        lines.append(f"Taranto,{r['reference_date']},{group},{key},{n if n is not None else ''},{total},{int(n is None)}")
+    return ('\n'.join(lines)+'\n').encode()
+
+
 def validate(shell):
     approved = expected()
+    if (RESEARCH.findall(shell['robots.js']) != [canonical(research())]
+            or (ASSESSMENT/'dati.csv').read_bytes() != research_csv()
+            or b'download="taranto-2026-12-11.csv"' not in shell['robots.js']
+            or b'riuso/taranto-2026-12-11/scheda.md' not in shell['robots.js']):
+        raise ValueError('Invalid downloadable research material')
     if COMPARISON.findall(shell['robots.js']) != [canonical(approved)]:
         raise ValueError('Missing, duplicate or unreviewed documentary comparison')
     if not all(token in shell['index.html'] for token in (b'id="view-privacy"', b'data-view="privacy"',
@@ -84,7 +123,7 @@ def confirm(base_url, shell, *, fetch=download, sleep=time.sleep):
         raise ValueError('Online comparison identity changed')
     return dict(documentary_comparison_verified=identity, authority_key='taranto',
                 reference_date=expected()['checks'][0]['reference_date'], registry_publications_attributed=0,
-                privacy_note_verified=True, public_assets={k: digest(v) for k, v in live.items()})
+                research_csv_sha256=digest(research_csv()), privacy_note_verified=True, public_assets={k: digest(v) for k, v in live.items()})
 
 
 if __name__ == '__main__':

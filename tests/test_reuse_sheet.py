@@ -1,0 +1,79 @@
+from copy import deepcopy
+import json
+from pathlib import Path
+
+import pytest
+
+from test_archive_commit import pair
+from test_reuse_decision import case, DAY, REV
+from white_list_archive.acquisition import archive_delivery as delivery
+from white_list_archive.acquisition import reuse_sheet as sheets
+from white_list_archive.acquisition.reuse_evidence import PURPOSE
+
+
+def make_summary(trial, profile):
+    evidence = dict(schema_version=1,purpose=PURPOSE,profile=profile,sections=None)
+    return dict(private_trial_verified=True,private_readback=True,approved=False,hosted_database_used=False,
+                publications=0,trial_sha256=sheets.digest(trial),code_revision=REV,
+                records=profile['rows'], sources=profile['series'], reuse_evidence=evidence,
+                reuse_sha256=sheets.digest(evidence), private_test_value='sample@example.test')
+
+
+def test_only_facts_without_prior_decision(case, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    trial, profile, _ = case
+    receipt = sheets.receipt(trial, make_summary(trial,profile), sheets.RUN+'123/job/456')
+    doc, template = sheets.draft(trial, receipt)
+    assert 'sample@example.test' not in doc+json.dumps(receipt)
+    assert 'review.' not in doc and 'monitoraggio civico' in doc
+    assert template['decision']=='pending' and not any(template['evidence_sha256'].values())
+    assert sheets.proposal('sample',trial,receipt,today=DAY) is None
+
+
+@pytest.mark.parametrize('bad', ['private_readback','code_revision','records','publications','trial_sha256',
+                                 'reuse_sha256','approved','private_trial_verified','url','unexpected','profile'])
+def test_forged_and_expanded_proof(case,bad):
+    trial, profile, _ = case
+    s = make_summary(trial,profile)
+    url = sheets.RUN+'123/job/456'
+    if bad == 'url':
+        url='https://invalid.example'
+    if bad in ('unexpected','profile'):
+        s['reuse_evidence']['unexpected'] = 1
+        if bad=='profile':
+            del s['reuse_evidence']['unexpected']
+            s['reuse_evidence']['profile']['publication_approved']=True
+        s['reuse_sha256']=sheets.digest(s['reuse_evidence'])
+    elif bad in s:
+        s[bad] = {'records':986,'publications':1,'approved':True}.get(bad,False)
+    with pytest.raises(ValueError):
+        sheets.draft(trial,sheets.receipt(trial,s,url))
+
+
+def test_recompute_before_export_and_revoke(case,pair,monkeypatch,tmp_path):
+    trial, profile, policy = case
+    monkeypatch.chdir(tmp_path)
+    proof = sheets.receipt(trial,make_summary(trial,profile),sheets.RUN+'123/job/456')
+    sheets.POLICIES.mkdir(parents=True)
+    file = sheets.POLICIES/(policy['source_scope_sha256']+'.json')
+    file.write_text(sheets.encoded(policy))
+    doc,req = sheets.proposal('sample',trial,proof,today=DAY)
+    raw = doc.encode()
+    marker = req['archive_delivery']
+    sheets.recheck(trial,marker,raw,registry=pair[2],today=DAY)
+    path=Path(req['publication']['review_document'])
+    path.parent.mkdir(parents=True)
+    path.write_bytes(raw)
+    mock = deepcopy(pair[2])
+    mock['records'][0]['name']='Changed'
+    with pytest.raises(ValueError):
+        sheets.recheck(trial,marker,raw,registry=mock,today=DAY)
+    with pytest.raises(ValueError):
+        sheets.recheck(trial,marker,raw+b' ',today=DAY)
+    with pytest.raises(ValueError):
+        sheets.recheck(trial,marker,raw,today='2026-10-01')
+    with pytest.raises(ValueError,match='Missing or ambiguous'):
+        delivery.check_active_review({**req['publication'],'changes':trial['changes']})
+    file.unlink()
+    with pytest.raises(ValueError):
+        sheets.recheck(trial,marker,raw,today=DAY)
