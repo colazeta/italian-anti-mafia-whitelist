@@ -92,3 +92,40 @@
 .privacy-text summary{cursor:pointer;padding:12px 0;font-weight:bold;color:var(--blue)}
 .privacy-text summary:focus-visible,#privacy-contact:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .research-credit{border-left:3px solid var(--blue);padding-left:12px;font-size:14px}
+
+/* The corporate projection is independent of the historical registry. */
+#company-title,#company-results{margin:0;color:var(--blue)}
+.toolbar.company-filters{display:grid;grid-template-columns:1fr 1fr 1.4fr auto;align-items:end;gap:8px}
+.company-filters label{display:grid;gap:4px;min-width:0}
+.company-filters input,.company-filters select{min-width:0;width:100%}
+.company-actions{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+.company-coverage{padding:4px 0;font-variant-numeric:tabular-nums}
+.company-grid .grid{min-width:940px}
+.company-grid td{overflow-wrap:anywhere}
+.company-grid td:first-child{width:24%;max-width:380px}
+.company-grid td:nth-child(2){min-width:120px}
+.company-grid td:nth-child(4){max-width:140px}
+.company-grid td:nth-child(5){min-width:175px}
+.company-grid td:nth-child(6){max-width:230px}
+.company-grid td[colspan]{width:100%;max-width:none}
+@media(max-width:900px){
+  .toolbar.company-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .company-filters label:nth-child(3){grid-column:1/-1}
+}
+@media(max-width:600px){
+  .menubar{grid-template-columns:repeat(3,minmax(0,1fr))}
+  html{scroll-padding-top:152px}
+  .toolbar.company-filters{grid-template-columns:minmax(0,1fr)}
+  .company-grid{border:0;background:transparent}
+  .company-grid .grid{min-width:0;display:block}
+  .company-grid thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .company-grid tbody{display:block}
+  .company-grid tr{display:block;border:2px solid #808080;margin-bottom:10px}
+  .company-grid .grid td:nth-child(n){display:grid;grid-template-columns:92px minmax(0,1fr);gap:8px;width:auto;min-width:0;max-width:none;border-right:0;background:#fff}
+  .company-grid td::before{content:attr(data-label);font-size:12px;color:#444;font-weight:bold}
+  .company-grid .grid td:first-child{display:block;position:static;background:var(--blue);color:#fff;font-size:16px}
+  .company-grid .grid td:first-child::before{display:none}
+  .company-grid .grid td[colspan]{background:#fff;color:var(--ink)}
+  .company-grid td:nth-child(5)>div{grid-column:2}
+  .company-grid td:nth-child(6)>div{grid-column:2}
+}

@@ -1,0 +1,276 @@
+"""Publish corporate observations independently of the five-file national selector."""
+from __future__ import annotations
+
+import argparse
+from collections import defaultdict
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import time
+from urllib.error import HTTPError, URLError
+
+from white_list_archive.publishing import public_snapshot as snapshot
+from white_list_archive.publishing.companies import digest, encode, project, summary, validate
+
+ROOT = Path('docs/publication/societa')
+TRIALS = Path('data/publication/archive_trials')
+SITE = Path('public-site')
+FILTER = Path('src/white_list_archive/publishing/companies.py')
+SELECTOR = Path('data/publication/public_snapshot.json')
+REPO = 'https://github.com/' + snapshot.REPOSITORY
+SHA = re.compile('[a-f0-9]{64}')
+COUNT = {'bytes','series','authorities','observations','corporate','identifiers','names'}
+
+
+def output(key, value):
+    if os.getenv('GITHUB_OUTPUT'):
+        with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+            print(key+'='+encode(value).decode(), file=f)
+
+
+def reviews():
+    pins = {}
+    seen = set()
+    for path in sorted((ROOT/'editions').glob('*.json')):
+        if path.is_symlink() or not re.fullmatch('[a-z0-9][a-z0-9_-]{0,100}', path.stem):
+            raise ValueError('Unsafe company review')
+        trial_path = TRIALS/path.name
+        trial = json.loads(trial_path.read_bytes())
+        pin = json.loads(path.read_bytes())
+        review = path.with_suffix('.md').read_bytes()
+        if (set(pin) != {'schema_version','trial_sha256','trial_revision','filter_sha256',
+                         'review_sha256','decision','corporate_projection','verification_url'}
+                or type(pin['schema_version']) is not int or pin['schema_version'] != 1
+                or pin['decision'] != 'company_index_only'
+                or not re.fullmatch(re.escape(REPO) + '/actions/runs/[0-9]+', pin['verification_url'])
+                or not re.fullmatch('[0-9a-f]{40}', pin['trial_revision'])
+                or pin['trial_sha256'] != digest(encode(trial))
+                or pin['filter_sha256'] != digest(FILTER.read_bytes())
+                or pin['review_sha256'] != digest(review) or pin['verification_url'].encode() not in review
+                or not trial['changes'] or set(trial['changes']) & seen):
+            raise ValueError('Unbound corporate decision or duplicate series')
+        seen.update(trial['changes'])
+        p = pin['corporate_projection']
+        if (set(p) != COUNT | {'schema_version','sha256'} or not SHA.fullmatch(p['sha256'])
+                or type(p['schema_version']) is not int or p['schema_version'] != 1
+                or not all(type(p[k]) is int and p[k]>=0 for k in COUNT)
+                or p['series'] != len(trial['changes']) or p['sha256'] in pins
+                or p['observations'] != sum(c['count'] for c in trial['changes'].values())
+                or not 1 <= p['identifiers'] <= p['corporate'] <= p['observations']
+                or p['names'] > p['corporate'] or not 1 <= p['authorities'] <= p['series']
+                or not 0 < p['bytes'] <= 100_000_000 or p['sha256'].encode() not in review):
+            raise ValueError('Invalid corporate proof')
+        pins[p['sha256']] = (trial_path, pin)
+    return pins
+
+
+def checked(body, path, pin):
+    p = pin['corporate_projection']
+    snapshot.verify(body, p, 'company edition')
+    data = json.loads(body)
+    if encode(data) != body or encode(summary(data)) != encode(p):
+        raise ValueError('Unverified corporate release')
+    trial = json.loads(path.read_bytes())
+    sources = {s['source_key']:s for s in trial['config']['sources']}
+    if {s['key'] for s in data['series']} != set(trial['changes']):
+        raise ValueError('Incomplete series')
+    for s in data['series']:
+        src = sources[s['key']]
+        ch = trial['changes'][s['key']]
+        if (s['total'] != ch['count'] or s['date'] != ch['reference_date']
+                or [s[k] for k in ('authority','label','register','date','url','population')] !=
+                [src[k] for k in ('authority_key','authority_name','register_key','reference_date',
+                                  'source_page_url','population_scope')]):
+            raise ValueError('Company source mismatch')
+    return data
+
+
+def fetch(sha, entry):
+    url = f'{REPO}/releases/download/companies-{sha}/{sha}.json'
+    body = snapshot.download(url, entry[1]['corporate_projection']['bytes'])
+    return checked(body, *entry)
+
+
+def probe():
+    missing = False
+    for sha, entry in reviews().items():
+        try:
+            fetch(sha, entry)
+        except HTTPError as exc:
+            if exc.code != 404:
+                raise
+            missing = True
+    output('missing', missing)
+
+
+def prepare(directory):
+    generated = 0
+    for sha, entry in reviews().items():
+        try:
+            fetch(sha, entry)
+            continue
+        except HTTPError as exc:
+            if exc.code != 404:
+                raise
+        # Only the protected main-branch step imports the archive adapter.
+        from replay_companies import replay
+        body = replay(*entry)
+        checked(body, *entry)
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with (directory/(sha+'.json')).open('xb') as f:
+            f.write(body)
+        generated += 1
+    output('generated', generated)
+    print('New verified corporate files', generated)
+
+
+def retain(directory):
+    pins = reviews()
+    paths = sorted(directory.iterdir())
+    if not paths:
+        raise ValueError('No verified corporate assets')
+    for path in paths:
+        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or path.stem not in pins:
+            raise ValueError('Unexpected corporate asset')
+        checked(path.read_bytes(), *pins[path.stem])
+    for path in paths:
+        sha = path.stem
+        trial, pin = pins[sha]
+        notes = (f"Indice parziale delle società. {pin['corporate_projection']['corporate']} presenze societarie. "
+                 f"Fonti, limiti e verifica {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/editions/{trial.stem}.md")
+        subprocess.run(['gh','release','create','companies-'+sha,str(path),'--prerelease',
+                        '--target',os.environ['GITHUB_SHA'],'--title','Indice delle società · '+trial.stem,
+                        '--notes',notes],check=True)
+        for attempt in range(5):
+            try:
+                fetch(sha, pins[sha])
+                break
+            except HTTPError as exc:
+                if exc.code != 404 or attempt == 4:
+                    raise
+                time.sleep(3*(attempt+1))
+
+
+def combine(base, supplements):
+    """Replace a whole reviewed batch. Never roll a newer series back."""
+    from white_list_archive.publishing.companies import corporate_name
+    validate(base)
+    series = {s['key']: s for s in base['series']}
+    changed = set()
+    for data in supplements:
+        validate(data)
+        upgrades = []
+        for new in data['series']:
+            k = new['key']
+            if k in changed:
+                raise ValueError('Repeated corporate series')
+            changed.add(k)
+            prior = series.get(k)
+            if prior and any(prior[f] != new[f] for f in ('authority','register','population')):
+                raise ValueError('A corporate series changed its scope')
+            upgrades.append(not prior or new['date'] > prior['date'])
+        if all(upgrades):
+            series.update({s['key']:s for s in data['series']})
+        elif any(upgrades):
+            raise ValueError('Partial company batch requires reconciliation')
+    # A previously withheld field must not reappear through another series.
+    identities = defaultdict(set)
+    for s in series.values():
+        for r in s['rows']:
+            ident = corporate_name(r['name'])[2] if r['name'] else (r['form'], '')
+            identities[r['identifier']].add(ident)
+    clean = []
+    for _, s in sorted(series.items()):
+        accepted = []
+        for r in s['rows']:
+            variants = identities[r['identifier']]
+            if len(variants) > 1:
+                if len({v[0] for v in variants}) > 1 or len({v[1] for v in variants if v[1]}) > 1:
+                    continue
+                # A suppressed name is not evidence of a conflicting identity.
+                # Preserve all consistent corporate columns and suppress it everywhere.
+                r = dict(r, name='')
+            accepted.append(r)
+        clean.append(dict(s, rows=sorted(accepted, key=encode)))
+    return dict(schema_version=1,series=clean)
+
+
+def report(data):
+    result = summary(data)
+    local = [s for s in data['series'] if s['authority'] == 'taranto']
+    if local:
+        result['taranto'] = summary(dict(schema_version=1, series=local))
+        result['taranto']['editions'] = {s['key']:[s['date'], s['total'], len(s['rows']),
+            sum(bool(row['name']) for row in s['rows'])] for s in local}
+    return result
+
+
+def build(preview=False, site=SITE):
+    manifest = json.loads(SELECTOR.read_bytes())
+    snapshot.validate_manifest(manifest)
+    body = (site/'data/registry.json').read_bytes()
+    snapshot.verify(body, manifest['files']['registry.json'], 'registry.json')
+    base = project(json.loads(body))
+    supplements = []
+    for sha, entry in reviews().items():
+        try:
+            supplements.append(fetch(sha, entry))
+        except HTTPError as exc:
+            if not preview or exc.code != 404:
+                raise
+            print('Preview only. The new corporate release is pending protected replay.')
+    data = combine(base, supplements)
+    result = report(data)
+    dest = site/'data/companies.json'
+    if dest.is_symlink():
+        raise ValueError('Unexpected index path')
+    dest.write_bytes(encode(data))
+    snapshot.verify(dest.read_bytes(),result,dest.name)
+    output('companies', result)
+    print(encode(result).decode())
+
+
+def confirm(expected, attempts=6):
+    if os.environ.get('PAGES_URL','').rstrip('/')+'/' != snapshot.PAGES_URL:
+        raise ValueError('Untrusted deployment')
+    if not SHA.fullmatch(expected['sha256']) or not 1 <= expected['bytes'] <= 200_000_000:
+        raise ValueError('Invalid corporate comparison')
+    for attempt in range(attempts):
+        try:
+            def read(name, size):
+                return snapshot.download(snapshot.PAGES_URL+name+'?companies='+expected['sha256']+
+                                         '&attempt='+str(attempt), size)
+            body = read('data/companies.json',expected['bytes'])
+            snapshot.verify(body, expected, 'live company index')
+            if encode(report(json.loads(body))) != encode(expected):
+                raise ValueError('Unexpected corporate metrics')
+            for name in ('index.html','app.js','companies.js','styles.css'):
+                target = (SITE/name).read_bytes()
+                if read(name,len(target)) != target:
+                    raise ValueError('Corporate interface is not live')
+            print(encode(dict(verified_online=True,companies=expected)).decode())
+            return
+        except (URLError, OSError, ValueError):
+            if attempt+1 == attempts:
+                raise
+            time.sleep(5*(attempt+1))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('action',choices=['probe','prepare','retain','build','verify'])
+    parser.add_argument('--preview', action='store_true')
+    args = parser.parse_args()
+    if args.action == 'probe':
+        probe()
+    elif args.action == 'build':
+        build(args.preview)
+    elif args.action == 'verify':
+        confirm(json.loads(os.environ['COMPANIES']))
+    else:
+        if os.environ.get('GITHUB_REF') != 'refs/heads/main' or os.environ.get('GITHUB_EVENT_NAME') not in ('push','workflow_dispatch'):
+            raise SystemExit('Protected main release only')
+        directory = Path(os.environ['RUNNER_TEMP'])/'approved-companies'
+        (prepare if args.action=='prepare' else retain)(directory)

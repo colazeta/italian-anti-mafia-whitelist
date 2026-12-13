@@ -27,6 +27,7 @@ POST_INTERPRETATION_PATHS = frozenset({
     "src/white_list_archive/publishing/publication_handoff.py",
     "src/white_list_archive/publishing/como_review.py",
     "src/white_list_archive/publishing/companies.py",
+    "src/white_list_archive/publishing/public_artifact.py",
 })
 
 

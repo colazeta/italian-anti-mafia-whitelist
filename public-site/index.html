@@ -20,6 +20,7 @@
 
       <nav class="menubar" aria-label="Sezioni del portale">
         <button class="tab active" data-view="registry">Registro</button>
+        <button class="tab" data-view="societa">Società</button>
         <button class="tab" data-view="prefectures">Prefetture</button>
         <button class="tab" data-view="robots">Robot</button>
         <button class="tab" data-view="statistics">Statistiche</button>
@@ -32,6 +33,7 @@
       <div class="content" id="main-content" tabindex="-1">
         <noscript><div class="note bad">Questo portale richiede JavaScript per caricare il dataset pubblico.</div></noscript>
         <section class="view active" id="view-registry"></section>
+        <section class="view" id="view-societa" aria-label="Indice delle società"></section>
         <section class="view" id="view-prefectures"></section>
         <section class="view" id="view-taranto"></section>
         <section class="view" id="view-robots"></section>
@@ -63,6 +65,7 @@
                 <summary>Quali dati sono pubblici e come citarli</summary>
                 <p>Le Prefetture pubblicano elenchi di imprese e domande. Il registro nazionale consente consultazione e download di versioni che possono contenere denominazioni, sedi, identificativi, attività, date, stati e annotazioni, anche riferibili a persone fisiche. Chiunque può salvare copie e confrontarle. Le copie di terzi possono sopravvivere alle rettifiche del portale.</p>
                 <p>Per <a href="#taranto">Taranto, 11 dicembre 2026</a>, il CSV di ricerca riporta conteggi. La <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/blob/main/docs/publication/riuso/taranto-2026-12-11/scheda.md">scheda di riuso</a> documenta il metodo. Il registro nominativo ha una propria data di riferimento.</p>
+                <p>L’<a href="#societa">indice delle società</a> offre ricerca, CSV filtrato e JSON nazionale. La selezione è parziale. Un nome usato come marchio può restare nella denominazione. Se il testo suggerisce un legame con una persona, omettiamo la denominazione o escludiamo la riga. L’identificativo societario può consentire collegamenti con altre fonti. Segnala possibili errori al recapito sopra indicato. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/tree/main/docs/publication/societa">Metodo e verifiche</a></p>
                 <p>Indica la Prefettura, il collegamento alla fonte, la data dell’edizione e le elaborazioni effettuate. Distingui sempre le domande dalle iscrizioni. Un’assenza o una domanda in istruttoria non dimostrano illeciti. Per verificare la situazione attuale consulta la Prefettura competente.</p>
                 <p>La disponibilità di un download non equivale a una licenza generale. Prima di redistribuire dati verifica i diritti sulle fonti e la base giuridica del tuo utilizzo. <a id="privacy-reuse" href="https://github.com/colazeta/italian-anti-mafia-whitelist/blob/main/docs/publication/criteri-riuso.md">Criteri proposti e modello di citazione</a></p>
               </details>
