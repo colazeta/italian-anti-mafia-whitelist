@@ -524,3 +524,11 @@ def test_oristano_successor_html_response_preserves_rejection_evidence(run):
     assert report['errors'][0]['stage'] == 'response_validation'
     assert 'sha256' not in report['resources'][target]
     assert len(report['resources'][target]['capture_history']) == 1
+
+
+def test_oristano_successor_explicit_applicant_label_does_not_depend_on_filename():
+    host = 'prefettura.interno.gov.it'
+    page = f'https://{host}/it/prefetture/oristano/white-list-elenco-imprese-richiedenti-iscrizione'
+    target = f'https://{host}/sites/default/files/69/2026-12/new.ods'
+    raw = f'<a href="{target}">Richieste di iscrizione</a>'.encode()
+    assert discover_links(raw, page, [host], 'oristano')[0] == [target]

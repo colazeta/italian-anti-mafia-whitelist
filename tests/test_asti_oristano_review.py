@@ -68,3 +68,17 @@ def test_asti_applicant_header_requires_all_seven_roles():
     assert not review._applicant_header(header[:-1])
     assert not review._applicant_header(header[:5]+["Data scadenza", "Esito"])
     assert not review._applicant_header([""]*7)
+
+
+def test_census_has_existing_protected_push_trigger_and_distinct_marker(monkeypatch):
+    from pathlib import Path
+    root = Path(__file__).resolve().parents[1]
+    workflow = (root / ".github/workflows/transform-reviewed-captures.yml").read_text()
+    push = workflow.split("  workflow_run:", 1)[0].split("  push:", 1)[1]
+    assert "'src/white_list_archive/acquisition/asti_oristano_review.py'" in push
+    monkeypatch.setenv("GITHUB_JOB", "transform")
+    bad = review.run_if_selected({}, None, {}, "0"*40, "push",
+                                 lambda marker: marker == review.CENSUS_MARKER)
+    assert bad["report_verified"] is False
+    assert review.run_if_selected({}, None, {}, review.REVISION, "workflow_run",
+                                  lambda marker: marker == review.CENSUS_MARKER) is None

@@ -181,7 +181,7 @@ def discover_links(data, page_url, hosts, authority_key=None):
     for href, label in parser.links:
         url = urldefrag(urljoin(page_url, href))[0]
         text = label + ' ' + urlsplit(url).path
-        if not RELEVANT.search(text) or EXCLUDE.search(text):
+        if (url != successor and not RELEVANT.search(text)) or EXCLUDE.search(text):
             continue
         if not allowed(url, hosts):
             if urlsplit(url).scheme in ('http', 'https'):
