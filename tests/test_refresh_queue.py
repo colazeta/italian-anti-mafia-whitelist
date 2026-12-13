@@ -111,3 +111,43 @@ def test_pinned_refresh_rechecks_bytes_and_retains_only_private_receipts(monkeyp
     monkeypatch.setattr(paired_discovery,'_verify',lambda *a:(RAW+b'!',dict(sha256=SHA)))
     private,out=q.inspect_refresh(args[0],state,None)
     assert private=={} and out['profiles'][SOURCE]==dict(state='unverified')
+
+
+def test_potenza_signatures_are_bound_to_counts_dates_and_entire_response(monkeypatch):
+    from test_potenza_refresh import row
+    statuses = dict(listed=272,pending=376,renewal_update_in_progress=410)
+    rows = [row(i+1, stato_richiesta="1" if i<376 else "2",agg_incorso="1" if i>=648 else "0")
+            for i in range(1058)]
+    raw = q.json.dumps(dict(Result="OK",Records=rows,TotalRecordCount=1058)).encode()
+    digest = sha256(raw).hexdigest()
+    monkeypatch.setitem(q.PROFILES,'potenza-combined',('potenza',digest))
+    counts = q.profile(SOURCE,raw)
+    assert counts['complete'] and all(counts[k]==v for k,v in statuses.items())
+    source=next(s for s in q.json.loads(q.Path('data/publication/multi_prefecture_pilot.json').read_bytes())['sources']
+                if s['source_key']==SOURCE)
+    meta=dict(sha256=digest,captured_at=WHEN)
+    out=q._potenza_signatures(source,meta,raw,counts)
+    assert len(out['public_records_sha256']) == len(out['semantic_sha256']) == 64
+    assert b'PRIVATE' not in str(out).encode() and not out['publication_approved']
+    for changed, body, totals in [(meta,raw+b' ',counts),(meta,raw,dict(counts,listed=270)),
+                                 (dict(meta,captured_at='2026-12-12T12:00:00Z'),raw,counts)]:
+        with pytest.raises(ValueError):
+            q._potenza_signatures(source,changed,body,totals)
+
+
+def test_potenza_requires_prior_independent_body(monkeypatch):
+    from white_list_archive.acquisition import paired_discovery
+    args=example()
+    src=args[1][0]
+    robot=args[2]['potenza']
+    previous=robot['resources'][URL]['capture_history'][0]
+    previous['captured_at']='2026-12-12T12:00:00Z'
+    other=dict(previous,captured_at=WHEN,capture_id=str(UUID(int=100)))
+    monkeypatch.setattr(paired_discovery,'_verify',lambda *a:(RAW,{'receipt':True}))
+    private={}
+    q._potenza_repeat(robot,src,other,RAW,None,private)
+    assert private['potenza_previous']=={'receipt':True}
+    with pytest.raises(ValueError):
+        q._potenza_repeat(robot,src,previous,RAW,None,{})
+    with pytest.raises(ValueError):
+        q._potenza_repeat(robot,src,other,RAW+b'!',None,{})
