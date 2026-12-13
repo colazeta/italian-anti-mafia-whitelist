@@ -8,6 +8,9 @@ on:
       - 'data/publication/archive_replay_requests/**'
       - 'scripts/stage_reviewed_national_candidate.py'
       - 'scripts/coverage_census.py'
+      - 'scripts/refresh_queue.py'
+      - 'src/white_list_archive/acquisition/milano_refresh.py'
+      - 'src/white_list_archive/acquisition/potenza_refresh.py'
       - 'src/white_list_archive/acquisition/first_edition.py'
       - 'src/white_list_archive/acquisition/intake_evidence.py'
       - 'src/white_list_archive/acquisition/*_intake.py'
@@ -124,6 +127,9 @@ on:
       - 'scripts/qualify_como_candidate.py'
       - 'scripts/stage_reviewed_national_candidate.py'
       - 'scripts/coverage_census.py'
+      - 'scripts/refresh_queue.py'
+      - 'src/white_list_archive/acquisition/milano_refresh.py'
+      - 'src/white_list_archive/acquisition/potenza_refresh.py'
       - 'src/white_list_archive/acquisition/first_edition.py'
       - 'src/white_list_archive/acquisition/intake_evidence.py'
       - 'src/white_list_archive/acquisition/*_intake.py'
@@ -210,8 +216,9 @@ jobs:
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             [[ "$PREVIOUS_REVISION" =~ ^[0-9a-f]{40}$ ]]
-            if git diff --quiet "$PREVIOUS_REVISION" HEAD -- scripts/coverage_census.py \
+            if git diff --quiet "$PREVIOUS_REVISION" HEAD -- scripts/{coverage_census,refresh_queue}.py \
                 src/white_list_archive/acquisition/{first_edition,intake_evidence}.py \
+                src/white_list_archive/acquisition/{milano,potenza}_refresh.py \
                 'src/white_list_archive/acquisition/*_intake.py'; then exit 0; fi
           fi
           if ! command -v antiword >/dev/null; then

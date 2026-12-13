@@ -160,6 +160,13 @@ def run():
     proofs, result = census(state, store, read('data/monitoring/national_coverage.json'),
                             read('data/publication/public_snapshot.json'),
                             read('data/source_registry/prefecture_robots.json'), revision)
+    # Keep the refresh review independent of the territorial census.
+    try:
+        from refresh_queue import inspect_refresh
+        proofs['selected_refresh'], result['selected_refresh'] = inspect_refresh(
+            read('data/monitoring/national_coverage.json'), state, store)
+    except Exception:
+        result['selected_refresh'] = dict(state='unverified', approvals=0, publications=0)
     rotation.transform.persist_operational_report(store, {'summary':result, 'proofs':proofs})
     return result
 
