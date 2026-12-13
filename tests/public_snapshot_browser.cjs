@@ -270,6 +270,14 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.deepEqual(errors,[]);
       await page.close();
     }
+    const plain=await browser.newPage({javaScriptEnabled:false,viewport:{width:320,height:900}});
+    const background=[];
+    plain.on('request',req=>{if(/\/data\/|\/robot-state\//.test(req.url()))background.push(req.url())});
+    await plain.goto(baseURL+'#privacy');
+    assert.equal(await plain.locator('#privacy-contact').isVisible(),true);
+    assert.equal(await plain.locator('#privacy-objection').isVisible(),true);
+    assert.deepEqual(background,[]);
+    await plain.close();
   }finally{await browser.close()}
   console.log('Public snapshot browser acceptance passed: desktop/tablet/320/390px, robots, electoral ranking, independent loading, recovery, registry, temporal distributions, history.');
 })().catch(error=>{console.error(error);process.exit(1)});

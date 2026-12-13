@@ -56,3 +56,16 @@ def test_rights_links_do_not_carry_record_parameters():
         before = b'id="' + element + b'" href="#privacy"'
         with pytest.raises(ValueError,match='privacy'):
             audit.validate({**files, 'app.js':files['app.js'].replace(before,b'href="#privacy?record=123"')})
+
+
+def test_historical_assessments_link_to_current_contact_without_rewriting_proof():
+    root = audit.ROOT / 'docs/publication'
+    hub = (root / 'valutazione-riuso.md').read_text(encoding='utf-8')
+    assert audit.PAGES_URL + '#privacy' in hub
+    assert '(criteri-riuso.md)' in hub and (root / 'criteri-riuso.md').is_file()
+    sheets = list((root / 'riuso').glob('*/scheda.md'))
+    assert sheets
+    for sheet in sheets:
+        data = sheet.read_bytes()
+        assert b'/docs/publication/valutazione-riuso.md)' in data
+        assert audit.INBOX not in data

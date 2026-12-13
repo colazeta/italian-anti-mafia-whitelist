@@ -103,10 +103,8 @@ def draft(trial, proof):
         'Una combinazione unica segnala un possibile rischio, senza dimostrare la reidentificazione.','',
         '## Decisioni che richiedono evidenza','',
         'Questa compilazione automatica non autorizza la pubblicazione di dati individuali. '
-        'Il curatore del progetto si è dichiarato titolare. '
-        '[Contatto diretto e diritti](https://colazeta.github.io/italian-anti-mafia-whitelist/#privacy) · '
-        '[Proposta di riuso](https://github.com/colazeta/italian-anti-mafia-whitelist/blob/main/docs/publication/criteri-riuso.md)','',
-        'Restano da verificare per ogni serie le condizioni delle fonti, la base giuridica per ogni uso, la necessità dei singoli '
+        'Il titolare deve documentare chi decide il trattamento e come contattarlo in via riservata, '
+        'le condizioni di riuso delle fonti, la base giuridica per ogni uso, la necessità dei singoli '
         'campi, le garanzie, l’informativa, i diritti e i criteri di conservazione. '
         'Per un progetto privato occorre valutare, se applicabile, interesse legittimo, necessità e bilanciamento. '
         'L’utilità civica da sola non attribuisce un compito pubblico.','',

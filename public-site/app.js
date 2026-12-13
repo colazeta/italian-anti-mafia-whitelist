@@ -66,7 +66,7 @@ async function activate(name,{replace=false}={}){
     $('#status').textContent='Privacy, rettifiche e riuso';
     const title=$('#privacy-title');
     title.focus({preventScroll:true});
-    title.scrollIntoView({block:'start'});
+    window.scrollTo(0,0);
     $('#asof').textContent='';
     return;
   }

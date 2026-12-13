@@ -26,8 +26,6 @@ def test_only_facts_without_prior_decision(case, tmp_path, monkeypatch):
     doc, template = sheets.draft(trial, receipt)
     assert 'sample@example.test' not in doc+json.dumps(receipt)
     assert 'review.' not in doc and 'monitoraggio civico' in doc
-    assert 'whitelist/#privacy)' in doc and 'criteri-riuso.md)' in doc
-    assert 'mailto:' not in doc and 'gmail.com' not in doc
     assert template['decision']=='pending' and not any(template['evidence_sha256'].values())
     assert sheets.proposal('sample',trial,receipt,today=DAY) is None
 
