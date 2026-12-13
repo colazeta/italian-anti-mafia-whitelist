@@ -1050,6 +1050,9 @@ jobs:
           name: public-link-audit-attempt-${{ github.run_attempt }}
           path: /tmp/public-link-audit.json
           retention-days: 14
+      - name: Confirm no public history delta
+        if: success() && steps.intent.outputs.decision == 'no_release_delta'
+        run: echo 'Verified no release delta; no new public history to retain.'
       - name: Save reviewable public build
         if: success() && steps.intent.outputs.decision == 'selector_proposal_ready'
         uses: actions/upload-artifact@v4
