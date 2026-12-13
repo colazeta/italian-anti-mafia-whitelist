@@ -45,8 +45,8 @@
 .robot-grid td:nth-child(5){min-width:175px}
 
 /* Dated source checks, independent of the live registration and robot counters. */
-#documentary-title{margin:0;color:var(--blue)}
-#documentary-taranto .section-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px 24px}
+.documentary-panel .section-title{margin:0;color:var(--blue)}
+.documentary-panel .section-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:12px 24px}
 .documentary-table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 .documentary-table caption{text-align:left;padding-bottom:5px;font-weight:bold}
 .documentary-table th,.documentary-table td{text-align:right;border-bottom:1px solid #ccc;padding:6px 5px}
@@ -60,7 +60,7 @@
 .documentary-links{display:flex;flex-wrap:wrap;gap:0 16px}
 .documentary-links a{display:inline-flex;align-items:center;min-height:32px}
 @media(max-width:850px){
-  #documentary-taranto .section-body{grid-template-columns:minmax(0,1fr)}
+  .documentary-panel .section-body{grid-template-columns:minmax(0,1fr)}
   .documentary-links a{min-height:40px}
 }
 @media(max-width:380px){
@@ -74,3 +74,5 @@
 #privacy-title{margin:0}
 .titlebar-meta{margin-left:auto}
 .titlebar .tab{font-size:14px;color:#001a45;padding:5px 10px}
+
+.comparison-nav a{display:inline-flex;min-height:44px;align-items:center}

@@ -228,7 +228,7 @@ function robotHistoryPanel(report){
 // Published aggregates have their own closed contract. Never derive them from
 // discovery data or incorporate them in the registry, rankings or gap counts.
 const DOCUMENTARY_CHECKS = {"checks":[{"applicants":220,"applicants_url":"https://prefettura.interno.gov.it/it/prefetture/taranto/elenco-imprese-richiedenti-liscrizione-nella-white-list","authority_key":"taranto","authority_name":"Taranto","listed":223,"listed_source":401,"listed_url":"https://prefettura.interno.gov.it/it/prefetture/taranto/white-list-elenco-imprese-iscritte","malformed_date_cells":8,"previous_applicants":226,"previous_date":"2026-11-06","previous_listed_source":383,"reference_date":"2026-12-11","renewal_update_in_progress":178,"verification_url":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49097433401/job/151027572057"}],"schema_version":1}; // reviewed aggregate only
-function robotDocumentaryPanel(data){
+function robotDocumentaryPanel(data,standalone=false){
   const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&
     Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
   if(!exact(data,['schema_version','checks'])||data.schema_version!==1||
@@ -256,8 +256,9 @@ function robotDocumentaryPanel(data){
   const cell=n=>`<td>${number(n)}<span aria-hidden="true"><i style="width:${100*n/scale}%"></i></span></td>`;
   const line=(name,old,current)=>`<tr><th scope="row">${name}</th>${cell(old)}${cell(current)}<td>${current>old?'+':''}${number(current-old)}</td></tr>`;
   const link=(url,label)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
-  return `<section class="section" id="documentary-taranto" aria-labelledby="documentary-title">
-    <h2 class="section-title" id="documentary-title" tabindex="-1">${row.authority_name} · verifica documentale</h2>
+  const title=standalone?'taranto-title':'documentary-title';
+  return `<section class="section documentary-panel" id="${standalone?'taranto-summary':'documentary-taranto'}" aria-labelledby="${title}">
+    <h2 class="section-title" id="${title}" tabindex="-1">${row.authority_name} · verifica documentale</h2>
     <div class="section-body">
       <table class="documentary-table">
         <caption>Righe nei documenti della Prefettura</caption>
