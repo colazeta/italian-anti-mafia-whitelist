@@ -248,6 +248,7 @@ function tarantoResearch(row){
       <div><p>Quante righe indicano ciascuna attività? Il confronto comprende tutte le <b>${total} osservazioni</b> dei due elenchi. Una riga può indicare più sezioni, quindi le percentuali non si sommano.</p>
         <p>Il CSV separa i conteggi per stato da quelli per sezione. Le categorie di attività seguono la numerazione della Prefettura.</p>
         <p>Se una sezione o il gruppo delle altre righe ha meno di 10 osservazioni, il valore è oscurato. Una cella vuota non significa zero.</p>
+        <p class="research-credit"><b>Come citare i dati</b><br>Prefettura di Taranto, White List, elenchi delle iscritte e delle richiedenti, 11 dicembre 2026. Conteggi elaborati da Italian Anti-Mafia White List Archive. <a href="#privacy">Riuso e diritti</a></p>
         <p class="research-links"><a class="btn linkbtn" download="taranto-2026-12-11.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}">Scarica i conteggi CSV</a>
         <a href="${sheet}" target="_blank" rel="noopener noreferrer">Scheda di riuso</a>
         <a href="${job}" target="_blank" rel="noopener noreferrer">Controlli sui dati</a></p>

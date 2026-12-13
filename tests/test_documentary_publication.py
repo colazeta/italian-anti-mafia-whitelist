@@ -19,7 +19,7 @@ def test_only_verified_documentary_edition_has_a_stable_identity():
     result = audit.confirm(audit.PAGES_URL, files, fetch=fetch, sleep=lambda n: None)
     assert seen == [audit.SHELL[0], *audit.SHELL]
     assert result['documentary_comparison_verified'] == audit.validate(files)
-    assert result['registry_publications_attributed'] == 0 and result['privacy_note_verified']
+    assert result['registry_publications_attributed'] == 0 and result['privacy_note_verified'] and result['rights_contact_verified']
 
 
 def test_stale_assets_and_unreviewed_fields_block_confirmation():
@@ -33,3 +33,26 @@ def test_stale_assets_and_unreviewed_fields_block_confirmation():
             audit.validate({**files, 'robots.js': files['robots.js'].replace(b'"listed":223', extra+b'"listed":223')})
     with pytest.raises(ValueError, match='privacy'):
         audit.validate({**files, 'index.html': b''})
+
+@pytest.mark.parametrize('before,after', [
+    (b'mailto:' + audit.INBOX, b'mailto:invalid@example.test'),
+    (b'>' + audit.INBOX + b'</a>', b'>invalid@example.test</a>'),
+    (b'mailto:' + audit.INBOX, b'mailto:' + audit.INBOX + b'?body=record'),
+    (b'id="privacy-controller"', b''),
+    (b'id="privacy-objection"', b''),
+    (audit.GUIDANCE, b'#'),
+    (b'id="privacy-contact"', b'id="privacy-contact" id="privacy-contact"'),
+])
+def test_rights_notice_cannot_lose_contact_or_prefill_personal_details(before, after):
+    files = shell()
+    changed = files['index.html'].replace(before,after)
+    with pytest.raises(ValueError,match='privacy'):
+        audit.validate({**files,'index.html':changed})
+
+
+def test_rights_links_do_not_carry_record_parameters():
+    files = shell()
+    for element in (b'detail-rights', b'registry-reuse'):
+        before = b'id="' + element + b'" href="#privacy"'
+        with pytest.raises(ValueError,match='privacy'):
+            audit.validate({**files, 'app.js':files['app.js'].replace(before,b'href="#privacy?record=123"')})

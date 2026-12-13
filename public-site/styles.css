@@ -85,3 +85,10 @@
 .research-table td:last-child{width:42%;font-variant-numeric:tabular-nums}
 .research-table td span{background:#e2e8ee;margin-bottom:3px}
 @media(max-width:850px){.research-grid{grid-template-columns:minmax(0,1fr)}}
+.privacy-text .rights-contact{background:#fff;border:1px solid #728198;border-left:4px solid var(--blue);padding:12px 16px}
+.privacy-text .rights-contact h2,.privacy-text .rights-contact p:last-child{margin:0}
+#privacy-contact{display:inline-block;padding:8px 0;font-weight:bold;max-width:100%}
+.privacy-text details{border-top:1px solid #9aa8b7;padding:0 4px}
+.privacy-text summary{cursor:pointer;padding:12px 0;font-weight:bold;color:var(--blue)}
+.privacy-text summary:focus-visible,#privacy-contact:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.research-credit{border-left:3px solid var(--blue);padding-left:12px;font-size:14px}

@@ -1,13 +1,13 @@
 # Riuso dei dati delle White List
 
-La [nota generale](https://colazeta.github.io/italian-anti-mafia-whitelist/#privacy) descrive i principi applicabili.
+Il curatore del progetto si è dichiarato titolare del trattamento. Il [recapito diretto e le istruzioni per le richieste](https://colazeta.github.io/italian-anti-mafia-whitelist/#privacy) sono pubblici. La [proposta di riuso](criteri-riuso.md) documenta il bilanciamento preliminare per ciascun uso, la citazione delle fonti, i tempi suggeriti e le verifiche ancora aperte.
 Questa scheda aiuta il titolare a documentarne l’applicazione. Non attesta la conformità del progetto.
 
 ## Decisioni da documentare prima della diffusione
 
 | Oggetto | Verifica e prova da conservare |
 | --- | --- |
-| Responsabilità | Identificare chi decide finalità e mezzi, un recapito riservato e gli eventuali responsabili. Verificare il ruolo dei fornitori, i destinatari, le copie pubbliche e gli eventuali trasferimenti internazionali. |
+| Responsabilità | Verificare i dati identificativi pubblicati e la ricezione delle richieste. Documentare eventuali responsabili. Verificare il ruolo dei fornitori, i destinatari, le copie pubbliche e gli eventuali trasferimenti internazionali. |
 | Finalità e base giuridica | Distinguere acquisizione, ricerca storica, consultazione, indice, download e riuso da terzi. Per ciascun uso documentare necessità, base ai sensi dell’art. 6 e condizioni della fonte. Se si invoca il legittimo interesse, documentare interesse, necessità e bilanciamento, comprese ragionevoli aspettative e alternative meno invasive. Una finalità di ricerca da sola non risolve il quesito. |
 | Campi e rischi | Separare i dati delle persone giuridiche dai dati che possono identificare persone fisiche. Verificare ditte individuali, identificativi, sedi e testo libero. Confrontare conteggi, omissione dei campi, limitazione della ricerca e assenza di export massivo. Valutare il rischio di reidentificazione, anche per piccoli gruppi. |
 | Trasparenza | Per dati ottenuti indirettamente, verificare informazioni, modalità e termini dell’art. 14, compresa la prima comunicazione. Motivare l’eventuale eccezione e le relative garanzie. Definire il canale per le richieste e il processo di riscontro, rettifica e opposizione. |
