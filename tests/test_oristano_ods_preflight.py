@@ -269,3 +269,34 @@ def test_multi_identifier_probe_distinguishes_distinct_pair_labels_from_repeats_
         "two_numeric": 2,
     }
     assert not any(token in repr(report) for token in ("00000000002", "RSSMRA80A01H501U", "private cell name"))
+
+
+def test_successor_date_is_independent_of_old_layout():
+    raw = _two_sheets([["Elenco imprese iscritte aggiornato al 09/12/2026"],
+                       ["Denominazione", "Codice fiscale"], ["PRIVATE", "PRIVATE"]])
+    report = profile_ods(raw, population="listed", candidate_date="2026-12-09", legacy_exception=False)
+    assert report["sheet_profiles"][1]["leading_clues"]["candidate_edition_date_qualified_in_title"]
+    assert not report["sheet_profiles"][1]["leading_clues"]["different_edition_date_qualified_in_title"]
+    assert "bounded_layout_diagnostic" not in repr(report)
+    assert "peer_identity_layout_diagnostic" not in repr(report)
+    assert "PRIVATE" not in repr(report)
+
+
+def test_successor_requires_exact_revision_and_role_links(monkeypatch):
+    from white_list_archive.acquisition import oristano_ods_preflight as module
+    from white_list_archive.acquisition import asti_oristano_review as roles
+    from white_list_archive.acquisition import auto_transform
+    called = []
+    def read(*args):
+        called.append(args[3])
+        return b"page", {"verified": True}
+    monkeypatch.setattr(roles, "read_current", read)
+    monkeypatch.setattr(roles, "oristano_links", lambda *args: ([], {}))
+    monkeypatch.setattr(auto_transform, "persist_operational_report", lambda *args: None)
+    assert module.audit_successor({"schema_version": 1}, object(), "0"*40)["report_verified"] is False
+    assert not called
+    report = module.audit_successor({"schema_version": 1}, object(), module.SUCCESSOR_REVISION)
+    assert report["report_verified"] is True
+    assert called == ["landing", "landing"]
+    assert report["originals_sha_verified"] == report["physical_profiles_completed"] == 0
+    assert report["publication_eligible"] is False

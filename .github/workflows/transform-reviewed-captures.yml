@@ -270,10 +270,6 @@ jobs:
         timeout-minutes: 2
         run: python -m white_list_archive.acquisition.roma_december_field_qa --candidate-exceptions
       # Exact archived ODS only, under the same evidence-archive boundary.
-      - name: Verify the two pinned Oristano ODS originals (source only)
-        if: ${{ matrix.shard == 2 && !cancelled() }}
-        continue-on-error: true
-        run: python -m white_list_archive.acquisition.oristano_ods_preflight
       - name: Reconcile Oristano headerless slots without emitting identifiers
         if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify Oristano list titles against headed peer sheets') }}
         continue-on-error: true
@@ -424,6 +420,14 @@ jobs:
           git fetch --no-tags origin robot-state
           git show "$ROBOT_STATE_REVISION:state.json" > "${RUNNER_TEMP}/robot-state.json"
           test -s "${RUNNER_TEMP}/robot-state.json"
+      - name: Verify Oristano December ODS successors (source only)
+        if: ${{ always() && matrix.shard == 2 && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify Oristano December ODS successors') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: >-
+          python -m white_list_archive.acquisition.oristano_ods_preflight
+          --successor-state "${RUNNER_TEMP}/robot-state.json"
+          --robot-revision "$ROBOT_STATE_REVISION"
       # Candidate triage has its own outcome. A quarantined source or population
       # cannot prevent another complete authority from reaching source review.
       - name: Prepare bounded archived release-readiness metadata (no approval)
