@@ -13,6 +13,7 @@ from copy import deepcopy
 from datetime import datetime, timezone
 from functools import lru_cache
 import hashlib
+from itertools import cycle
 import json
 import os
 from pathlib import Path
@@ -33,6 +34,8 @@ EXCLUDE = re.compile(r"modul|modell|fac.?simil|informativ|privacy|autocertific|"
                      r"dichiaraz|comunicaz|sequestrat|domanda-di-iscrizione", re.I)
 MAX_RECORD_BYTES = 40_000_000
 MAX_NEW_PER_SHARD = 6
+CURRENT_SLOTS = 4
+HISTORICAL_SLOTS = MAX_NEW_PER_SHARD - CURRENT_SLOTS
 
 
 def _scope_hint(url: str) -> str | None:
@@ -58,6 +61,23 @@ def _resource_urls(config: dict) -> list[str]:
     if config.get("resources") is None:
         return [config["resource_url"]]
     return [part["resource_url"] for part in config["resources"].values()]
+
+
+def _checked_this_run(report: dict, resource: dict, capture: dict) -> bool:
+    """Scheduling hint only. The robot's check time never dates a publication."""
+    receipts = resource.get("capture_ids")
+    try:
+        checked = _capture_timestamp_utc(report.get("checked_at"))
+        return (checked is not None
+                and checked == _capture_timestamp_utc(resource.get("last_checked_at"))
+                and isinstance(receipts, list) and bool(capture["capture_id"])
+                and capture["capture_id"] in receipts
+                and resource.get("sha256") == resource.get("archived_sha256") == capture["sha256"]
+                and type(resource.get("byte_size")) is int
+                and resource["byte_size"] == capture["byte_size"])
+    except OverflowError:
+        # A timestamp outside the UTC range cannot establish recency.
+        return False
 
 
 def select_candidate_jobs(state: dict, config: dict, catalog: dict, *,
@@ -129,6 +149,8 @@ def select_candidate_jobs(state: dict, config: dict, catalog: dict, *,
             latest = max(valid, key=lambda h: (_capture_timestamp_utc(h["captured_at"]),
                                                h["capture_id"]))
             jobs.append({"authority_key": authority, "url": url,
+                         "queue": "current_check" if _checked_this_run(report, resource, latest)
+                         else "historical",
                          "source_key_hypothesis": routes[0]["source_key"],
                          "config": routes[0], "capture": latest})
     # The scheduler consumes this recency order from both ends per authority.
@@ -148,7 +170,7 @@ def _parser_hypothesis(job: dict) -> str:
     return job["config"]["parser"]
 
 
-def _fair_queue(jobs, day):
+def _fair_queue(jobs, day, slots=MAX_NEW_PER_SHARD):
     """Round-robin by authority. Two recent documents, then an older one.
 
     Start in a different place each UTC day, including after relevant code
@@ -160,8 +182,8 @@ def _fair_queue(jobs, day):
     if not groups:
         return
     order = deque(sorted(groups))
-    order.rotate(-(day * MAX_NEW_PER_SHARD % len(order)))
-    tour_days = (len(order) + MAX_NEW_PER_SHARD - 1) // MAX_NEW_PER_SHARD
+    order.rotate(-(day * slots % len(order)))
+    tour_days = (len(order) + slots - 1) // slots
     index = (day // tour_days) % 3
     while order:
         authority = order.popleft()
@@ -170,6 +192,32 @@ def _fair_queue(jobs, day):
         index += 1
         if group:
             order.append(authority)
+
+
+def _scheduled_jobs(jobs, day, attempts):
+    """Reserve four current and two historical attempts per shard.
+
+    The caller increments attempts after each uncached outcome, including
+    errors. Interleave lookups too, so cache hits in one queue cannot delay
+    the other's first attempt. On exhaustion transfer every unused slot.
+    Always yield the tail for explicit deferral when the shared budget closes.
+    """
+    slots = {"current_check": CURRENT_SLOTS, "historical": HISTORICAL_SLOTS}
+    queues = {
+        name: _fair_queue([job for job in jobs if job["queue"] == name], day, limit)
+        for name, limit in slots.items()
+    }
+    for name in cycle(("current_check", "current_check", "historical")):
+        if attempts.total() >= MAX_NEW_PER_SHARD:
+            break
+        if attempts[name] >= slots[name]:
+            continue
+        job = next(queues[name], None)
+        if job is None:
+            break
+        yield job
+    for queue in queues.values():
+        yield from queue
 
 
 # Include the reader, extraction and provenance contract in addition to
@@ -408,6 +456,8 @@ def _public(report: dict) -> dict:
         "private_readback_verified", "source_quality_flags", "publications"
     )}
     for field in ("new_attempts", "attempted_authorities", "fresh_quarantines",
+                  "current_check_files", "current_check_attempts",
+                  "historical_files", "historical_attempts",
                   "reused_quarantines", "unverified_attempts"):
         if field in report:
             result[field] = report[field]
@@ -442,14 +492,15 @@ def main(argv: list[str] | None = None) -> int:
         except (ValueError, RuntimeError):
             blocked = True
     outcomes = []
-    new_attempts = 0
+    files = Counter(job["queue"] for job in jobs)
+    attempts = Counter()
     attempted = set()
-    for job in _fair_queue(jobs, datetime.now(timezone.utc).date().toordinal()):
+    for job in _scheduled_jobs(jobs, datetime.now(timezone.utc).date().toordinal(), attempts):
         if blocked:
             outcomes.append({"status": "blocked", "reason": "private_archive_unavailable",
                              "candidate_url": job["url"], "source_series_hypothesis": job["source_key_hypothesis"]})
             continue
-        if new_attempts >= MAX_NEW_PER_SHARD:
+        if attempts.total() >= MAX_NEW_PER_SHARD:
             deferred.append({"authority_key": job["authority_key"], "candidate_url": job["url"],
                              "reason": "bounded_parsing_backlog"})
             continue
@@ -458,7 +509,7 @@ def main(argv: list[str] | None = None) -> int:
             outcomes.append({**outcome, "candidate_url": job["url"],
                              "source_series_hypothesis": job["source_key_hypothesis"]})
             if outcome["status"] not in {"reused_candidate_extraction", "reused_candidate_quarantine"}:
-                new_attempts += 1
+                attempts[job["queue"]] += 1
                 attempted.add(job["authority_key"])
         except Exception as exc:
             # Safe diagnostic classes only; no provider messages, original rows,
@@ -466,11 +517,15 @@ def main(argv: list[str] | None = None) -> int:
             outcomes.append({"status": "quarantined", "error_type": type(exc).__name__,
                              "candidate_url": job["url"],
                              "source_series_hypothesis": job["source_key_hypothesis"]})
-            new_attempts += 1
+            attempts[job["queue"]] += 1
             attempted.add(job["authority_key"])
     report = {
         "code_revision": args.code_revision,
-        "new_attempts": new_attempts,
+        "new_attempts": attempts.total(),
+        "current_check_files": files["current_check"],
+        "current_check_attempts": attempts["current_check"],
+        "historical_files": files["historical"],
+        "historical_attempts": attempts["historical"],
         "attempted_authorities": len(attempted),
         "fresh_quarantines": sum(r["status"] == "quarantined" and bool(r.get("private_readback"))
                                  for r in outcomes),

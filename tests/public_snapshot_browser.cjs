@@ -75,6 +75,20 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await panel.locator('a').count(),3);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await page.getByRole('button',{name:'Prefetture',exact:true}).click();
+      const totals=page.locator('#source-totals');
+      await totals.locator('summary').click();
+      assert.equal(await totals.locator('article').count(),4);
+      assert.match(await totals.locator('[data-authority=potenza]').innerText(),/13\/12\/2026 · osservazione/);
+      assert.deepEqual(await totals.locator('[data-authority=biella] dd').allTextContents(),['211','17','16']);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      const [countsFile]=await Promise.all([page.waitForEvent('download'),totals.locator('a[download]').click()]);
+      assert.equal(countsFile.suggestedFilename(),'stati-documentali.csv');
+      const csv=fs.readFileSync(await countsFile.path(),'utf8').trim().split('\n');
+      assert.deepEqual(csv.slice(1).map(s=>s.split(',').slice(0,7).join(',')),[
+        'Biella,2026-12-04,edizione,211,17,16,244','Como,2026-12-01,edizione,357,43,14,414',
+        'Potenza,2026-12-13,osservazione,272,410,376,1058','Taranto,2026-12-11,edizione,223,178,220,621']);
+      assert.ok(csv.every(line=>line.split(',').length===8));
+      await totals.locator('summary').click();
       await page.locator('#pref-q').fill('Taranto');
       const beforeComparison=background.length;
       await page.locator('#taranto-verifica').click();

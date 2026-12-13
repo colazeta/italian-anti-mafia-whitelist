@@ -8,6 +8,10 @@ on:
       - 'data/publication/archive_replay_requests/**'
       - 'scripts/stage_reviewed_national_candidate.py'
       - 'scripts/coverage_census.py'
+      - 'scripts/public_check_receipt.py'
+      - 'src/white_list_archive/publishing/public_links.py'
+      - 'src/white_list_archive/acquisition/first_delivery.py'
+      - 'src/white_list_archive/parsers/oristano_ods.py'
       - 'scripts/refresh_queue.py'
       - 'src/white_list_archive/acquisition/milano_refresh.py'
       - 'src/white_list_archive/acquisition/potenza_refresh.py'
@@ -127,6 +131,10 @@ on:
       - 'scripts/qualify_como_candidate.py'
       - 'scripts/stage_reviewed_national_candidate.py'
       - 'scripts/coverage_census.py'
+      - 'scripts/public_check_receipt.py'
+      - 'src/white_list_archive/publishing/public_links.py'
+      - 'src/white_list_archive/acquisition/first_delivery.py'
+      - 'src/white_list_archive/parsers/oristano_ods.py'
       - 'scripts/refresh_queue.py'
       - 'src/white_list_archive/acquisition/milano_refresh.py'
       - 'src/white_list_archive/acquisition/potenza_refresh.py'
@@ -217,7 +225,8 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             [[ "$PREVIOUS_REVISION" =~ ^[0-9a-f]{40}$ ]]
             if git diff --quiet "$PREVIOUS_REVISION" HEAD -- scripts/{coverage_census,refresh_queue}.py \
-                src/white_list_archive/acquisition/{first_edition,intake_evidence}.py \
+                src/white_list_archive/parsers/oristano_ods.py \
+                src/white_list_archive/acquisition/{first_edition,first_delivery,intake_evidence}.py \
                 src/white_list_archive/acquisition/{milano,potenza}_refresh.py \
                 'src/white_list_archive/acquisition/*_intake.py'; then exit 0; fi
           fi
@@ -1102,24 +1111,47 @@ jobs:
             selector_proposal_ready|no_release_delta) ;;
             *) echo "Finite release review required before distributing derivatives"; exit 1 ;;
           esac
+      - name: Look for matching main evidence on an unchanged selection
+        id: proof
+        if: steps.intent.outputs.decision == 'no_release_delta'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DECISION: ${{ steps.intent.outputs.decision }}
+        run: python scripts/public_check_receipt.py prepare
       - name: Install browser acceptance test runtime
+        if: steps.proof.outputs.reuse != 'true'
         run: |
           npm install --no-save --package-lock=false playwright@1.55.0
           npx playwright install --with-deps chromium
       - name: Test public registry at desktop and mobile widths
+        if: steps.proof.outputs.reuse != 'true'
         run: |
           python -m http.server 8765 --directory public-site > /tmp/public-preview-server.log 2>&1 &
           node tests/public_portal_browser.cjs
+      - name: Verify official-source links
+        if: ${{ !cancelled() && steps.validate_public.outcome == 'success' }}
+        env:
+          REUSE: ${{ steps.proof.outputs.reuse }}
+        run: |
+          if [ "$REUSE" = true ]; then
+            python scripts/public_check_receipt.py refresh
+          else
+            python -m white_list_archive.publishing.public_links public-site /tmp/public-link-audit.json
+          fi
+      - name: Record fresh public checks alongside the rendered evidence
+        if: >-
+          success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+          && steps.proof.outputs.reuse != 'true' && steps.proof.outputs.fingerprint != ''
+        env:
+          FINGERPRINT: ${{ steps.proof.outputs.fingerprint }}
+        run: python scripts/public_check_receipt.py record
       - name: Save rendered acceptance evidence
-        if: always()
+        if: always() && steps.proof.outputs.reuse != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: public-rendered-evidence-attempt-${{ github.run_attempt }}
           path: test-results/
           retention-days: 14
-      - name: Verify official-source links
-        if: ${{ !cancelled() && steps.validate_public.outcome == 'success' }}
-        run: python -m white_list_archive.publishing.public_links public-site /tmp/public-link-audit.json
       - name: Save link verification report
         if: ${{ !cancelled() && steps.validate_public.outcome == 'success' }}
         uses: actions/upload-artifact@v4

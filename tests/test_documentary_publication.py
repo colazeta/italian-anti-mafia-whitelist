@@ -69,3 +69,47 @@ def test_historical_assessments_link_to_current_contact_without_rewriting_proof(
         data = sheet.read_bytes()
         assert b'/docs/publication/valutazione-riuso.md)' in data
         assert audit.INBOX not in data
+
+
+def test_status_counts_are_independent_from_registry_and_company_coverage():
+    files = shell()
+    result = audit.confirm(audit.PAGES_URL, files, fetch=lambda url,n: files[url.split('?')[0].split('/')[-1]])
+    assert set(result['status_totals_verified']) == {'biella','como','potenza','taranto'}
+    assert result['registry_publications_attributed'] == 0
+    rows = audit.status_totals()
+    assert [r['total'] for r in rows] == [244, 414, 1058, 621]
+    assert [r['authority'] for r in rows if r['basis']=='osservazione'] == ['potenza']
+    assert all(r['total']==sum(r[k] for k in audit.CATEGORIES) for r in rows)
+    # Biella's second document includes outcomes, not only pending applications.
+    assert rows[0]['pending'] == 16 and rows[0]['listed'] == 211
+    for new in (b'"listed":212', b'"listed":211,"unexpected":1'):
+        with pytest.raises(ValueError,match='aggregate'):
+            audit.validate({**files,'app.js':files['app.js'].replace(b'"listed":211', new)})
+
+
+@pytest.mark.parametrize('case', ['unbound','unknown','small','missing','date','role','inconsistent'])
+def test_unqualified_evidence_cannot_enter_aggregate_comparison(case):
+    import json
+    stem = 'como-2026-12-01'
+    trial = json.loads((audit.ROOT/'data/publication/archive_trials'/(stem+'.json')).read_bytes())
+    proof = audit.STATUS_TRIALS[stem]
+    applicants = trial['changes']['como-applicants']
+    if case == 'unbound':
+        trial['robot_revision'] = '0'*40
+    if case == 'unknown':
+        applicants['statuses'] = {'unknown': 14}
+    if case == 'small':
+        applicants.update(count=9, statuses={'pending': 9})
+        trial['config']['sources'][1]['expected_source_rows'] = 9
+    if case == 'missing':
+        trial['config']['sources'].pop()
+    if case == 'date':
+        applicants['reference_date'] = '2026-12-02'
+    if case == 'role':
+        trial['config']['sources'][1]['population_scope'] = 'listed'
+    if case == 'inconsistent':
+        applicants['statuses']['pending'] = 15
+    if case != 'unbound':
+        proof = (audit.digest(audit.canonical(trial)), *proof[1:])
+    with pytest.raises(ValueError):
+        audit.status_row(stem, trial, proof)

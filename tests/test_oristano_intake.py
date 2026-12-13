@@ -254,3 +254,146 @@ def test_calendar_corroboration_requires_all_headed_peers(heading_dates, peer_da
     peer, = [rec for rec in book.records if not rec.header_bound]
     assert not peer.dates and peer.status == 'not_stated'
     assert NAME not in json.dumps(inspection) and IDENT not in json.dumps(inspection)
+
+
+def _trial(monkeypatch, context="Confezionamento, fornitura e trasporto di calcestruzzo e di bitume"):
+    from white_list_archive.parsers import oristano_ods as parser
+
+    header = row('Denominazione', 'Partita IVA', 'Data iscrizione', 'Data scadenza')
+    sample = row('PRIVATE SRL', IDENT, '01/09/2026', '01/09/2027')
+    matching = merged('Prefettura di Oristano')
+    listed = ods(
+        sheet(matching, merged('Sezione I'), header, sample),
+        sheet(matching, merged('Sezione II'), merged(context), sample),
+        sheet(matching, merged('Sezione III'), header, sample))
+    applicant = ods(sheet(merged('Sezione I'), row('Impresa', 'C.F.', 'Data domanda'),
+                          row('SYNTHETIC SRL', '01234567897', '09/12/2026')))
+    monkeypatch.setitem(parser._EXPECTED, 'listed', dict(
+        nonempty=12, direct_candidates=2, peer_candidates=1, header_rows=2, section_headings=3,
+        leading_context=2, unresolved=2, headers_with_listing=2, headers_with_expiry=2))
+    monkeypatch.setitem(parser._EXPECTED, 'applicant', dict(
+        nonempty=3, direct_candidates=1, peer_candidates=0, header_rows=1, section_headings=1,
+        leading_context=0, unresolved=0, headers_with_application=1))
+    return pin(monkeypatch, listed, applicant)
+
+
+def test_pinned_trial_fingerprints_match_dispatch_and_protect_peer(monkeypatch, tmp_path):
+    from white_list_archive.parsers.oristano_ods import config
+    from white_list_archive.publishing.public_national_registry import _parse_source, _validate_batch
+    from white_list_archive.publishing.publication_handoff import records_digest
+
+    docs = _trial(monkeypatch)
+    summaries = intake.inspect_pair(docs)
+    for role, body in docs.items():
+        path = tmp_path / (role + '.ods')
+        path.write_bytes(body)
+        cfg = config(role)
+        batch = _parse_source(path, cfg)
+        _validate_batch(cfg, batch)
+        item = summaries[role]
+        assert item['trial_reconciled'] is True
+        assert item['trial_records_sha256'] == records_digest(batch.records)
+        assert item['trial_corporate_rows'] == (2 if role == 'listed' else 1)
+        if role == 'listed':
+            assert item['trial_records'] == 3 and item['trial_context_confirmed'] == 2
+            assert item['trial_unknown_status'] == item['trial_peer_holds'] == 1
+            first, peer, last = batch.records
+            assert first['source_status'] == last['source_status'] == 'listed'
+            assert first['record_locator'] != last['record_locator']
+            assert peer['source_status'] == 'other_or_unknown'
+            assert not any(peer[k] for k in ('identifiers','identifier_field_raw','name',
+                                              'observed_listing_date','observed_expiry_date'))
+        else:
+            assert batch.records[0]['source_status'] == 'pending'
+        for change in (dict(source_key='other'),dict(reference_date='2026-12-10'),
+                       dict(sha256='a'*64),dict(resource_url=cfg['resource_url']+'?again')):
+            with pytest.raises(ValueError):
+                _parse_source(path, dict(cfg, **change))
+        path.write_bytes(body[:-1] + bytes([body[-1] ^ 1]))
+        with pytest.raises(ValueError):
+            _parse_source(path, cfg)
+    assert 'PRIVATE' not in json.dumps(summaries) and IDENT not in json.dumps(summaries)
+    assert not summaries['publication_eligible']
+
+
+@pytest.mark.parametrize('context', ['PRIVATE AUTOTRASPORTO SRL', 'Nota 01/01/2026', 'Elenco '+IDENT])
+def test_unconfirmed_merged_slot_prevents_trial(monkeypatch, context, tmp_path):
+    from white_list_archive.parsers.oristano_ods import config, parse
+
+    docs = _trial(monkeypatch, context)
+    summary = intake.inspect_pair(docs)['listed']
+    assert summary['trial_context_unresolved'] == 1
+    assert summary['trial_reconciled'] is False
+    assert 'trial_records_sha256' not in summary and 'trial_corporate_rows' not in summary
+    path = tmp_path / 'listed.ods'
+    path.write_bytes(docs['listed'])
+    with pytest.raises(ValueError, match='census'):
+        parse(path, config('listed'))
+
+
+def test_private_replay_holds_conflicts_expired_and_unusable_ids():
+    from white_list_archive.parsers.oristano_ods import _project
+
+    header = row('Denominazione', 'Partita IVA', 'Data iscrizione', 'Data scadenza')
+    def item(name, identifier=IDENT, d='01/09/2026', expiry='01/09/2027'):
+        return row(name, identifier, d, expiry)
+    docs = ods(sheet(header, item(NAME), item('PRIVATE-A', '01234567897'),
+                     item('PRIVATE-B', '01234567897'), item('PRIVATE-C', '01234567890'),
+                     item('PRIVATE-D', IDENT+' / 01234567897'), label='Sezione I'),
+               sheet(header, item(NAME, d='02/09/2026'), item('PRIVATE-E', '', expiry='08/12/2026'),
+                     item('PRIVATE-F', '', d='31/11/2026'), label='Sezione II'))
+    rows, counts = _project(intake._read_book(docs, 'listed'), 'listed')
+    assert counts['trial_unknown_status'] == 4 and counts['trial_identity_holds'] == 6
+    for i in (0, 5, 6, 7):
+        assert rows[i]['source_status'] == 'other_or_unknown' and not rows[i]['observed_listing_date']
+    for i in (1, 2, 3, 4, 6, 7):
+        assert not rows[i]['identifiers'] and not rows[i]['identifier_field_raw']
+
+
+def test_edition_rechecks_both_page_pins_and_role_notices(monkeypatch):
+    from white_list_archive.parsers.oristano_ods import config
+
+    robot = dict(authority_key='oristano', checked_at='2026-12-13T04:30:00+00:00',
+                 population_mapping_reviewed=True, status='unchanged')
+    robot['last_successful_check_at'] = robot['checked_at']
+    sources = [config(role) for role in intake.ROLES]
+    entries = {}
+    for cfg in sources:
+        role = cfg['population_scope']
+        title = 'Elenco imprese iscritte' if role == 'listed' else 'Elenco richiedenti iscrizione'
+        label = title + ' aggiornato al 9 dicembre 2026'
+        body = ('<main><a href="'+cfg['resource_url']+'">'+label+'</a><p>'+label+'</p></main>').encode()
+        digest = sha256(body).hexdigest()
+        monkeypatch.setitem(first_edition.ORISTANO_PAGES, role, ('', digest, len(body)))
+        entries[cfg['source_page_url']] = dict(body=body, state=dict(sha256=digest, byte_size=len(body)))
+    monkeypatch.setattr(first_edition.rotation, '_entry', lambda report,url,*args: entries[url])
+    monkeypatch.setattr(first_edition.rotation, '_verify',
+                        lambda store,e: (e['body'],dict(capture_id=e['state']['sha256'])))
+    intake.verify_edition(sources[::-1], robot, None)
+    for bad in (sources[:1], sources * 2, [sources[0],sources[0]]):
+        with pytest.raises(ValueError):
+            intake.verify_edition(bad, robot, None)
+    entries[sources[1]['source_page_url']]['body'] = b'changed'
+    with pytest.raises(ValueError, match='evidence'):
+        intake.verify_edition(sources, robot, None)
+
+
+def test_wrapped_caption_is_not_a_name_and_single_peer_is_insufficient():
+    xml = "Confezionamento, fornitura e trasporto di calcestruzzo e di bitume"
+    wrapped = cell(xml, 'table:number-columns-spanned="3"').replace(
+        "trasporto di", "trasporto<text:line-break/>di")
+    pack = ods(sheet(HEADER, PAIR), sheet(merged('Sezione II'), row(wrapped), PAIR), sheet(HEADER, PAIR))
+    from white_list_archive.parsers.oristano_ods import _leading_context
+
+    book = intake._read_book(pack, 'listed')
+    assert _leading_context(book, book.held[0])
+    title = merged("PRIVATE TEXT")
+    pack = ods(sheet(title, HEADER, PAIR), sheet(title, PAIR), sheet(HEADER, PAIR))
+    book = intake._read_book(pack, 'listed')
+    assert not _leading_context(book, book.held[0])
+    # Appending a free-text status cue to a column never implies list membership.
+    pack = ods(sheet(HEADER, row(NAME, IDENT, '01/09/2026', '01/09/2027', '', 'In aggiornamento')))
+    from white_list_archive.parsers.oristano_ods import _project
+
+    rows, _ = _project(intake._read_book(pack, 'listed'), 'listed')
+    assert rows[0]['source_status'] == 'other_or_unknown'

@@ -1,7 +1,8 @@
 """Reconcile every gap against one immutable sweep. No live traffic or SQL."""
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stdout, redirect_stderr
 from html.parser import HTMLParser
 import json
@@ -11,7 +12,7 @@ from pathlib import Path
 import re
 import subprocess
 
-from white_list_archive.acquisition import capture_bindings, intake_evidence, worksheet_titles
+from white_list_archive.acquisition import capture_bindings, intake_evidence, worksheet_titles, first_delivery
 from white_list_archive.acquisition import rotating_coverage as rotation
 from white_list_archive.acquisition.archive_delivery import frozen_state
 from white_list_archive.acquisition.dec03_landing_review import _Anchors, _population_label
@@ -127,20 +128,44 @@ def census(state, store, ledger, selector, catalog, revision, *, root=Path("."))
     if (set(state['robots']) != set(robots) or state['schema_version'] != 1
             or not re.fullmatch('[a-f0-9]{40}',revision)):
         raise ValueError('Missing territorial evidence')
-    proofs, results = {}, []
-    for key in gaps:
-        proofs[key] = {}
+    national = root/'data/publication/multi_prefecture_pilot.json'
+    config = json.loads(national.read_bytes()) if national.is_file() else None
+
+    def prepare(key):
+        proof = {}
+        robot, report = robots[key], state['robots'][key]
         try:
-            item = inspect(state['robots'][key], robots[key], store, proofs[key])
+            item = inspect(report, robot, store, proof)
         except Exception:
             item = {'authority':key,'status':'archive_or_page_unverified'}
-        item['intake'] = intake_evidence.readback(robots[key], state['robots'][key], store, proofs[key], measure=True)
+        try:
+            item['intake'] = intake_evidence.readback(robot, report, store, proof, measure=True)
+            action, packet = first_delivery.route(item, robot, revision, selector, config)
+            if packet:
+                proof['first_delivery'] = packet
+            item['delivery'] = action
+        except Exception:
+            item.setdefault('intake', {'status':'readback_unverified'})
+            item['delivery'] = {'next_action':'routing_unverified'}
         if key in worksheet_titles.ORIGINALS:
-            item['workbooks'] = worksheet_titles.inspect_titles(robots[key], state['robots'][key], store, proofs[key])
-        results.append(item)
+            try:
+                item['workbooks'] = worksheet_titles.inspect_titles(robot, report, store, proof)
+            except Exception:
+                item['workbooks'] = {'status':'unverified'}
+        return key, proof, item
+
+    # No writes or shared mutable ledgers in workers. Retain the deterministic order.
+    proofs, results = {}, []
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for key, proof, item in pool.map(prepare, gaps):
+            proofs[key] = proof
+            results.append(item)
     physical = [row['intake']['physical'] for row in results if 'physical' in row['intake']]
     workbooks = [r['workbooks'] for r in results if 'workbooks' in r]
+    actions = Counter(r['delivery']['next_action'] for r in results)
     return proofs, dict(scope='coverage_census',revision=revision,roster=len(robots),gaps=len(gaps),
+                        selector=selector['release_tag'], next_actions=dict(actions),
+                        private_packets=sum('first_delivery' in proof for proof in proofs.values()),
                         pairs_profiled=sum(x['state'] == 'diagnostic_only' for x in physical),
                         partial_profiles=sum(x['state'] == 'partial' for x in physical),
                         unresolved_profiles=sum(x['state'] in ('unverified', 'no_reader') for x in physical),
@@ -153,7 +178,10 @@ def census(state, store, ledger, selector, catalog, revision, *, root=Path("."))
 def run():
     def read(path):
         return json.loads(Path(path).read_bytes())
-    revision = subprocess.check_output(['git','rev-parse','refs/remotes/origin/robot-state'],text=True).strip()
+    if os.environ.get('GITHUB_EVENT_NAME') == 'workflow_run':
+        revision = os.environ['ROBOT_STATE_REVISION']
+    else:
+        revision = subprocess.check_output(['git','rev-parse','refs/remotes/origin/robot-state'],text=True).strip()
     state = frozen_state(revision)
     cfg = StoreConfig.from_env()
     store = EvidenceStore(client_for(cfg),cfg)
@@ -168,18 +196,39 @@ def run():
     except Exception:
         result['selected_refresh'] = dict(state='unverified', approvals=0, publications=0)
     rotation.transform.persist_operational_report(store, {'summary':result, 'proofs':proofs})
-    return result
+    # No trial may start from a failed report or unverified packet.
+    return result, [p['first_delivery']['request'] for p in proofs.values()
+                    if 'request' in p.get('first_delivery', {})]
+
+
+def trusted(env):
+    if env.get('GITHUB_REF') != 'refs/heads/main':
+        return False
+    if env.get('GITHUB_EVENT_NAME') == 'workflow_run':
+        return (env.get('GITHUB_JOB') == 'transform' and
+                bool(re.fullmatch('[a-f0-9]{40}', env.get('ROBOT_STATE_REVISION',''))))
+    return env.get('GITHUB_EVENT_NAME') in ('push', 'workflow_dispatch')
 
 
 if __name__ == '__main__':
-    if os.environ.get('GITHUB_REF') != 'refs/heads/main' or os.environ.get('GITHUB_EVENT_NAME') not in ('push','workflow_dispatch'):
+    if not trusted(os.environ):
         raise SystemExit('Protected main only')
     logging.disable(logging.CRITICAL)
     try:
         with open(os.devnull,'w') as stream,redirect_stdout(stream),redirect_stderr(stream):
-            summary = run()
+            summary, requests = run()
     except Exception:
         raise SystemExit('Protected census unavailable') from None
     for row in summary.pop('results'):
         print(json.dumps({'coverage_result':row},sort_keys=True))
-    print(json.dumps(dict(summary, report_verified=True),sort_keys=True))
+    print(json.dumps(dict(summary, report_verified=True),sort_keys=True), flush=True)
+    from stage_reviewed_national_candidate import run_private_trials
+    for request in requests:
+        try:
+            action = first_delivery.rehearse(request, run_private_trials)
+        except Exception:
+            action = 'national_replay_blocked'
+        print(json.dumps(dict(provisional_trial=first_delivery.digest(request),
+                              next_action=action, publications=0, approvals=0),sort_keys=True))
+    if summary['next_actions'].get('routing_unverified'):
+        raise SystemExit('One or more delivery routes could not be verified')

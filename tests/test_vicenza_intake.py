@@ -258,3 +258,69 @@ def test_conflicting_headings_and_unsafe_rows_retain_their_occurrences():
     assert report["header_review"]["conflicting_repeats"] == 1
     assert report["applicant_review"]["address_candidates"] == 0
     assert report["row_partition"]["unresolved_multi"] == 2
+
+
+def test_six_institutional_headings_without_an_identifier_column():
+    # Bound by heading, not position. Standard labels recur in Prato and Biella.
+    heading = ("Attività per cui è richiesta l’iscrizione", "Ragione sociale", "Esito",
+               "Sede secondaria con rappresentanza stabile in Italia",
+               "Sede legale", "Data di presentazione dell'istanza")
+    row = ("I, II", "PRIVATE NAME", None, None, "PRIVATE ADDRESS", date(2026, 12, 1))
+    title = ("Elenco delle imprese che hanno presentato domanda di iscrizione",)
+    result, private, _, _ = intake._census([title, heading] + [row]*90, set(), "applicant")
+    assert result["row_partition_reconciled"] and len(private) == 92
+    assert result["header_review"]["unknown_columns"] == 0
+    assert result["header_review"]["sector"] == result["vicenza_review"]["secondary_office_columns"] == 1
+    assert result["applicant_review"]["no_identifier_column"] == 90
+    assert result["applicant_review"]["dated_candidates"] == 90
+    assert result["row_partition"] == {"caption_candidate": 1, "header": 1,
+                                       "application_without_identifier_candidate": 90}
+    assert result["caption_date_candidate"] is None
+    assert not any("PRIVATE" in repr(report) for report in (result, private))
+
+
+def test_secondary_office_does_not_replace_registered_address():
+    heading = ("Ragione sociale", "Sede secondaria con rappresentanza in Italia")
+    result, private, _, _ = intake._census([heading, ("PRIVATE", "PRIVATE SECONDARY")], set(), "applicant")
+    assert result["header_review"]["unknown_columns"] == 0
+    assert result["applicant_review"]["rows_with_address"] == 0
+    assert private[-1].kind == "unresolved_multi"
+
+
+def test_repeated_headers_and_record_dates_remain_separate_from_edition():
+    header = ("Ragione sociale", "Sede legale", "Sede secondaria con rappresentanza stabile in Italia",
+              "Codice fiscale/Partita IVA", "Data d’iscrizione", "Data scadenza iscrizione",
+              "Aggiornamento in corso")
+    rows = [header, ("PRIVATE", None, None, "00000000001", "10/12/2026", "01/12/2026", "PRIVATE"),
+            header, ("PRIVATE", None, None, None, "31/11/2026", None, None)]
+    result, _, _, _ = intake._census(rows, set(), "listed")
+    assert result["header_review"]["unknown_columns"] == 0
+    assert result["header_review"]["exact_repeats"] == 1
+    assert result["header_review"]["status"] == 2
+    for field in ("secondary_office_columns", "listing_date_columns", "expiry_date_columns",
+                  "inverted_dates", "invalid_dates", "missing_dates"):
+        assert result["vicenza_review"][field] == 1
+    assert result["caption_date_candidate"] is None
+
+
+def test_unclassified_headings_never_authorise_extraction_even_when_cells_look_plausible():
+    from white_list_archive.acquisition.first_edition import _population
+    header = ("Ragione sociale", "Sede legale", "Data istanza", "Attività PRIVATE", "Sede PRIVATE")
+    rows = [header, ("PRIVATE", "PRIVATE", "01/12/2026", 1, None),
+            ("PRIVATE", "PRIVATE", "01/12/2026", 2, None)]
+    result, _, _, _ = intake._census(rows, set(), "applicant")
+    assert result["applicant_review"]["unresolved_without_identifier"] == 2
+    result["vicenza_review"]["private"] = "PRIVATE"
+    public = _population(result)
+    assert "PRIVATE" not in repr(public)
+    for k in ("unbound_address_hint", "unbound_activity_hint", "unbound_sequence", "unbound_empty"):
+        assert public["vicenza_review"][k] == 1
+
+
+def test_caption_with_explicit_date_and_role_must_be_visible_and_consistent():
+    title = ("Elenco delle imprese che hanno presentato domanda di iscrizione, edizione del 10 dicembre 2026",)
+    result = intake._census([title], set(), "applicant")[0]
+    assert result["caption_date_candidate"] == "2026-12-10"
+    assert intake._census([title], {1}, "applicant")[0]["caption_date_candidate"] is None
+    assert intake._census([title], set(), "listed")[0]["caption_date_candidate"] is None
+    assert intake._census([title, ("aggiornamento: 11/12/2026",)], set(), "applicant")[0]["caption_date_candidate"] is None

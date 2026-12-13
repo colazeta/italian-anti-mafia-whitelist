@@ -325,6 +325,31 @@ function nationalCoverage(directory){
         ${group(pending,'pending','Elenchi da verificare')}
       </details>`:'');
 }
+// Generated with scripts/verify_documentary_publication.py --refresh-totals.
+const STATUS_TOTALS = [{"authority":"biella","basis":"edizione","day":"2026-12-04","listed":211,"pending":16,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49115487936/job/151084703717","renewal_update_in_progress":17,"total":244},{"authority":"como","basis":"edizione","day":"2026-12-01","listed":357,"pending":14,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49115487936/job/151084703717","renewal_update_in_progress":43,"total":414},{"authority":"potenza","basis":"osservazione","day":"2026-12-13","listed":272,"pending":376,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49120304516/job/151099850375","renewal_update_in_progress":410,"total":1058},{"authority":"taranto","basis":"edizione","day":"2026-12-11","listed":223,"pending":220,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49097433401/job/151027572057","renewal_update_in_progress":178,"total":621}]; // documentary counts
+function sourceTotals(){
+  const lines=['prefettura,data,tipo_data,iscritte,rinnovo_o_aggiornamento,domande_pendenti,osservazioni,verifica'];
+  const cards=STATUS_TOTALS.map(row=>{
+    const name=row.authority[0].toUpperCase()+row.authority.slice(1);
+    const groups=[['Iscritte',row.listed],['Rinnovo o aggiornamento',row.renewal_update_in_progress],['Domande pendenti',row.pending]];
+    lines.push([name,row.day,row.basis,...groups.map(g=>g[1]),row.total,row.proof].join(','));
+    return `<article data-authority="${esc(row.authority)}">
+      <h3>${esc(name)} <span>${fmt(row.total)}</span></h3>
+      <div class="small">${esc(displayDate(row.day))} · ${esc(row.basis)}</div>
+      <div aria-hidden="true">${groups.map(([,n])=>`<i style="width:${100*n/row.total}%"></i>`).join('')}</div>
+      <dl>${groups.map(([label,n])=>`<div><dt>${label}</dt><dd>${fmt(n)}</dd></div>`).join('')}</dl>
+      <a href="${esc(row.proof)}" aria-label="Verifica dei conteggi di ${esc(name)}" target="_blank" rel="noopener noreferrer">Verifica dei conteggi</a>
+    </article>`;
+  });
+  return `<details class="pref-gaps" id="source-totals">
+    <summary>Osservazioni per stato · ${fmt(cards.length)} Prefetture · CSV</summary>
+    <p>Conteggi delle fonti complete. La stessa impresa può comparire più volte, anche fra le domande con esito a Biella. A Potenza la data indica il giorno della rilevazione.</p>
+    <div class="source-cards">${cards.join('')}</div>
+    <p>Le date del registro e il perimetro dell’indice societario possono differire. Una domanda non attesta un’iscrizione.</p>
+    <p><a class="btn linkbtn" download="stati-documentali.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(lines.join('\n')+'\n')}">Scarica i conteggi CSV</a></p>
+  </details>`;
+}
+
 function drawPrefectures(){
   if(!PREFECTURES){$('#view-prefectures').innerHTML='<div class="note bad">Indice Prefetture non disponibile.</div>';return}
   const all=prefectureRows();
@@ -339,7 +364,7 @@ function drawPrefectures(){
     return `<tr><td><b>${esc(r.jurisdiction_name)}</b>${companies}${hasCheck&&r.authority_key==='taranto'?'<div class="small"><a id="taranto-verifica" href="#taranto">Verifica documentale</a></div>':''}</td><td>${mapBadge(r.mapping_status)}</td><td>${esc((r.published_registers||[]).join(' · ')||'—')}</td><td class="nowrap">${esc(displayDate(r.last_source_update,'Non disponibile'))}</td><td class="nowrap">${esc(displayDate(r.last_project_check,'Non registrata'))}</td><td>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Consulta la fonte ufficiale</a>`:'—'}</td></tr>`;
   }).join('');
   const counts=PREFECTURES.prefectures.reduce((a,r)=>(a[r.mapping_status]=(a[r.mapping_status]||0)+1,a),{});
-  $('#view-prefectures').innerHTML=nationalCoverage(PREFECTURES.prefectures)+
+  $('#view-prefectures').innerHTML=nationalCoverage(PREFECTURES.prefectures)+sourceTotals()+
     section('CERCA UNA PREFETTURA',`<div class="toolbar"><label for="pref-q">Cerca</label><input id="pref-q" type="search" value="${esc(prefectureState.query)}" placeholder="Prefettura / provincia…"><label for="pref-status">Disponibilità</label><select id="pref-status">${option('all',`Tutte (${fmt(PREFECTURES.prefectures.length)})`,prefectureState.status)}${option('missing',`Senza dati pubblicati (${fmt(PREFECTURES.prefectures.length-(counts.published||0))})`,prefectureState.status)}${Object.entries(MAP_STATUS).map(([k,v])=>option(k,`${v} (${fmt(counts[k])})`,prefectureState.status)).join('')}</select><a class="btn linkbtn" href="data/prefectures.csv" download>CSV</a><a class="btn linkbtn" href="data/prefectures.json" download>JSON</a></div><div class="note">Una fonte individuata non significa che i dati siano già consultabili nell’archivio. La data dell’edizione è quella registrata in questa release, non necessariamente la più recente pubblicata dalla Prefettura. La verifica della pagina indica quando il progetto ne ha controllato il percorso ufficiale, non quando ha approvato una nuova edizione. Nessuna di queste date certifica lo stato attuale di un’impresa.</div>`)+
     section(`PREFETTURE — ${fmt(all.length)} RISULTATI`,`${pagination('pref-',prefectureState,pages,'top')}<div class="gridwrap"><table class="grid prefecture-grid"><thead><tr><th>Prefettura / territorio</th><th>Disponibilità</th><th>Registri consultabili</th><th>Edizione nota nel dataset</th><th>Pagina verificata il</th><th>Fonte</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Nessuna Prefettura corrisponde ai filtri selezionati.</td></tr>'}</tbody></table></div>${pagination('pref-',prefectureState,pages,'bottom')}`,'prefecture-results');
   $('#pref-q').addEventListener('input',e=>{prefectureState.query=e.target.value;prefectureState.page=1;redrawSearch('#pref-q',drawPrefectures,e.target)});

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+import re
 from importlib import import_module
 
 from . import rotating_coverage as rotation
@@ -19,6 +20,8 @@ ORISTANO_PAGES = {
 # The programmes all return different data structures. Project only named totals
 # and document signals. Never copy a reader-provided dictionary or arbitrary label.
 SCALARS = """
+trial_records trial_unknown_status trial_reconciled trial_context_confirmed trial_context_unresolved
+trial_peer_holds trial_identity_holds trial_date_holds trial_corporate_rows
 pages observations physical_rows header_rows blank_rows number_only_rows complete_ordinals
 physical_profile_verified candidate_digest_verified primary_after_dec02 expiry_before_listing
 candidates nonempty_accounted repeated_pair_occurrences repeated_display_occurrences
@@ -84,6 +87,12 @@ GROUPS = {
     "pdfium_comparison": """available rows absent_boxes all_cells_match ordinal_matches
         name_matches identifier_matches outcome_matches identifier_spacing_only
         identifier_missing_extraction identifier_text_difference""",
+    "vicenza_review": """unbound_empty unbound_numeric unbound_sequence unbound_alpha_pair unbound_calendar
+        unbound_other unbound_identifier unbound_activity_hint unbound_address_hint unbound_number_hint
+        unbound_date_hint unbound_status_hint unbound_protocol_hint unbound_tax_hint unbound_other_hint
+        secondary_office_columns listing_date_columns expiry_date_columns missing_dates invalid_dates
+        inverted_dates title_role_matches
+        title_update_labels title_date_conflicts""",
     "header_review": """headers exact_repeats conflicting_repeats name identifier identifier_hint address
         application_date sector ordinal status unknown_columns unlabelled_populated_columns""",
     "applicant_review": """no_identifier_column empty_identifier_cell rows_with_name rows_with_address
@@ -138,6 +147,11 @@ def _population(item):
     if "failure" in item:
         return {"unverified": True}
     result = _restricted(item, SCALARS)
+    if result.get("trial_reconciled") is True:
+        digest = item.get("trial_records_sha256")
+        if not isinstance(digest, str) or not re.fullmatch("[0-9a-f]{64}", digest):
+            raise ValueError("Missing complete trial fingerprint")
+        result["trial_records_sha256"] = digest
     for group, fields in GROUPS.items():
         if group in item:
             subset = _restricted(item[group], fields)

@@ -27,17 +27,23 @@ _DATE_FIELDS = ("application_date", "listing_date", "expiry_date")
 _MONTHS = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
            "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre")
 _CAPTION = re.compile(
-    r"\b(?:aggiornat[oaie]|aggiornamento)\s+al\s+"
+    r"\b(?:aggiornat[oaie]\s+(?:al\b|all['’])|aggiornamento\s*(?:al\b|del\b|:)|"
+    r"edizione\s*(?:del\b|:))\s*"
     r"(\d{1,2}(?:[/.-]\d{1,2}[/.-]|\s+[a-z]+\s+)\d{4})\b", re.I)
 _EXTRA = {
     "name": r"(?:denominazione|ragione sociale)(?: (?:della |dell )?(?:impresa|ditta|societa|società|ragione sociale))?|ditta|azienda|denominazione sociale",
     "identifier": r"(?:c f|cf|cod fisc|codice fiscale|partita iva|p iva|piva)(?: (?:e |o )?(?:c f|cf|cod fisc|codice fiscale|partita iva|p iva|piva))?",
     "address": r"(?:comune|provincia|indirizzo)(?: (?:della )?sede legale)?|sede legale(?: e operativa| comune(?: e provincia)?| indirizzo)?",
-    "sector": r"(?:sezion[ei]|settor[ei]|attività)(?: di (?:attività|iscrizione))?",
+    # Institutional headings also used in the published Biella and Prato schemas.
+    # A secondary office is never substituted for the registered address.
+    "secondary_office": r"sede secondaria(?: con rappresentanza(?: stabile)? in italia)?",
+    "sector": (r"(?:sezion[ei]|settor[ei]|attivit[àa])(?: di (?:attivit[àa]|iscrizione))?"
+               r"|(?:attivit[àa]|sezion[ei]|settor[ei]) per (?:cui|(?:la|il|le|i) qual[ei]) "
+               r"(?:(?:è|e) richiesta|si richiede) l iscrizione(?: sezioni)?"),
     "application_date": r"data (?:di )?(?:(?:presentazione|ricezione|inoltro) (?:dell |della )?)?(?:domanda|richiesta|istanza)(?: (?:di |d )?iscrizione(?: (?:in |alla |nella )?white list)?)?",
-    "listing_date": r"data (?:di )?(?:prima )?iscrizione(?: in white list)?",
+    "listing_date": r"data (?:di? )?(?:prima )?iscrizione(?: in white list)?",
     "expiry_date": r"(?:data )?(?:di )?scadenza(?: (?:dell )?iscrizione)?|valida fino al",
-    "status": r"stato(?: (?:della )?(?:pratica|domanda|richiesta|iscrizione))?|note|annotazioni|aggiornamento|rinnovo",
+    "status": r"stato(?: (?:della )?(?:pratica|domanda|richiesta|iscrizione))?|note|annotazioni|aggiornamento|rinnovo|aggiornamento in corso",
     "ordinal": r"(?:n|nr|numero)(?: (?:ord|ordine|d ordine|prog|progressivo))?|progressivo",
 }
 _TAX_HINT = re.compile(r"\b(?:fiscal[ei]|iva|piva|c f|cf|cod fisc|p i)\b")
@@ -209,6 +215,46 @@ def _status(value):
     return "other"
 
 
+_CLUES = {
+    "tax": _TAX_HINT,
+    "activity": re.compile(r"\b(?:sez|settor[ei]|sezion[ei]|attivit[àa])\b"),
+    "address": re.compile(r"\b(?:sede|prov|provincia|indirizzo|comune|rappresentanza|località)\b"),
+    "number": re.compile(r"\b(?:ord|ordine|prog|progressivo|numero|nr)\b"),
+    "protocol": re.compile(r"\b(?:prot|protocollo)\b"),
+    "date": re.compile(r"\b(?:data|scadenza|fino|decorrenza|validità)\b"),
+    "status": re.compile(r"\b(?:stato|esito|aggiornamento|istruttoria|rinnovo)\b"),
+}
+
+
+def _unbound_review(private, head, bound):
+    """Report unknown headings and shapes without binding by order or resemblance."""
+    result = Counter()
+    rows = [r for r in private if r.number > head.number
+            and r.kind in {"record_candidate", "unresolved_multi"}]
+    for i, label in enumerate(head.values):
+        if i in bound or _shape(label) == "blank":
+            continue
+        clue = next((name for name, pattern in _CLUES.items()
+                     if pattern.search(_token(label))), "other")
+        result["unbound_" + clue + "_hint"] += 1
+        values = [r.values[i] for r in rows if i < len(r.values) and _shape(r.values[i]) != "blank"]
+        if not values:
+            shape = "empty"
+        elif any(_TAX_TOKEN.search(str(v)) for v in values):
+            shape = "identifier"
+        elif all(_date(v) for v in values):
+            shape = "calendar"
+        elif all(re.fullmatch(r"[A-Za-z]{2}", str(v).strip()) for v in values):
+            shape = "alpha_pair"
+        elif all(re.fullmatch(r"[0-9]+", str(v).strip()) for v in values):
+            shape = ("sequence" if len(values) == len(rows) and all(
+                str(v).strip() == str(n) for n, v in enumerate(values, 1)) else "numeric")
+        else:
+            shape = "other"
+        result["unbound_" + shape] += 1
+    return dict(result)
+
+
 def _review_rows(private, role, merged, unsafe):
     """Reconcile the header, one-cell residuals and no-ID observations separately.
 
@@ -259,6 +305,10 @@ def _review_rows(private, role, merged, unsafe):
     no_id = (stable and not header["identifier_hint"] and not header["identifier"]
              and not header["unknown_columns"] and not unknown_populated
              and len(bound) == sum(map(len, columns.values())))
+    extra = _unbound_review(private, heads[0], bound) if stable else {}
+    extra.update(secondary_office_columns=len(columns.get("secondary_office", ())),
+                 listing_date_columns=len(columns.get("listing_date", ())),
+                 expiry_date_columns=len(columns.get("expiry_date", ())))
     for idx, row in enumerate(private):
         cells = {i: v for i, v in enumerate(row.values) if _shape(v) != "blank"}
         if len(cells) == 1:
@@ -269,8 +319,9 @@ def _review_rows(private, role, merged, unsafe):
             singles[position] += 1
             singles["merged"] += int(row.number in merged)
             field_name = bound.get(col) if stable and row.number > first else None
-            singles["date" if field_name in _DATE_FIELDS else field_name or "unknown"] += 1
-            singles["title_hint"] += int(_hint(value) == role)
+            tag = "date" if field_name in _DATE_FIELDS else field_name
+            singles[tag if tag in singles else "unknown"] += 1
+            singles["title_hint"] += int(_caption_role(value) == role)
             singles["section_hint"] += int(bool(re.match(r"^(?:sezione|settore)\b", _token(value))))
             singles["number_only"] += int(bool(re.fullmatch(r"[0-9]+", str(value).strip())))
             singles["identifier_shape"] += int(bool(_TAX_TOKEN.search(str(value))))
@@ -325,8 +376,23 @@ def _review_rows(private, role, merged, unsafe):
             or sum(singles[k] for k in ("before_header", "between_headers", "after_header", "trailing"))
             != sum(r.kind in {"caption_candidate", "unresolved_single"} for r in private)):
         raise ValueError
-    return {"header_review": header, "single_review": singles,
+    return {"header_review": header, "single_review": singles, "vicenza_review": extra,
             **({"applicant_review": applications} if role == "applicant" else {})}
+
+
+def _caption_role(value):
+    """Distinguish a titled list of applicants from guidance on how to apply."""
+    hint = _hint(value)
+    if (hint is not None or not isinstance(value, str) or len(value) > 1024
+            or value.strip().startswith("=") or re.search(r"\.(?:xlsx?|pdf|docx?)\b", value, re.I)):
+        return hint
+    token = _token(value)
+    if (re.match(r"^elenco (?:delle )?(?:imprese|ditte) che hanno (?:presentato "
+                 r"(?:l |la )?(?:domanda|istanza|richiesta) di iscrizione|"
+                 r"richiesto (?:l |la )?iscrizione)\b", token)
+            and not re.search(r"\biscritt[ei]\b", token)):
+        return "applicant"
+    return None
 
 
 def _census(rows, hidden, role, merged=frozenset(), unsafe=frozenset()):
@@ -364,9 +430,13 @@ def _census(rows, hidden, role, merged=frozenset(), unsafe=frozenset()):
                 bindings = {}  # never reuse an obsolete mapping
         elif bindings is None and len(populated) == 1:
             value = values[populated[0]]
-            hint = _hint(value)
+            hint = _caption_role(value)
+            counts["title_role_matches"] += int(hint == role)
             matches = (_CAPTION.findall(value) if isinstance(value, str)
                        and len(value) <= 1024 and not value.startswith("=") else [])
+            counts["title_update_labels"] += len(matches)
+            if matches and (n in unsafe or n in hidden or str(value).strip().startswith("=")):
+                counts["invalid_caption_dates"] += 1
             for candidate in matches:
                 if parsed := _date(candidate):
                     captions.add(parsed)
@@ -426,6 +496,13 @@ def _census(rows, hidden, role, merged=frozenset(), unsafe=frozenset()):
                 statuses[_status(value)] += 1
         private.append(_PrivateRow(n, values, kind, n in hidden))
     reviews = _review_rows(private, role, merged, unsafe)
+    reviews["vicenza_review"].update(
+        invalid_dates=sum(dates[k + "_unparsed"] + dates[k + "_ambiguous"] for k in _DATE_FIELDS),
+        missing_dates=sum(dates[k + "_missing"] for k in _DATE_FIELDS),
+        inverted_dates=dates["out_of_order"], title_role_matches=counts["title_role_matches"],
+        title_update_labels=counts["title_update_labels"],
+        title_date_conflicts=counts["invalid_caption_dates"] + int(len(captions) > 1),
+    )
     partition = Counter(row.kind for row in private)
     summary = {
         **reviews,

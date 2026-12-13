@@ -40,6 +40,8 @@ APPROVAL_PATHS = (
     "src/white_list_archive/acquisition/taranto_field_review.py",
     "src/white_list_archive/storage", "src/white_list_archive/acquisition/auto_transform.py",
     "src/white_list_archive/acquisition/published_monitoring.py",
+    "src/white_list_archive/acquisition/oristano_intake.py",
+    "src/white_list_archive/acquisition/oristano_ods_preflight.py",
     "src/white_list_archive/acquisition/national_index.py",
     "src/white_list_archive/acquisition/release_readiness.py", "scripts", "data/source_registry",
     "data/publication", "docs/sources", "public-site", "pyproject.toml",

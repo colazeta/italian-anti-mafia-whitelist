@@ -119,6 +119,10 @@ def select_archive_inputs(request, state, store):
             or not isinstance(state.get("robots"), dict)):
         raise ValueError("Inconsistent reviewed source scopes or invalid robot index")
 
+    oristano = [s for s in sources if s['authority_key'] == 'oristano']
+    if any(s['parser'].startswith('oristano_ods_') for s in oristano):
+        from .oristano_intake import verify_edition
+        verify_edition(oristano, state['robots']['oristano'], store)
     inventory = _reviewed_series()
     plan, capture_ids = [], set()
     for source in sources:
