@@ -1,5 +1,6 @@
 """Private reconciliation of delivered archive reviews, without external services."""
 from copy import deepcopy
+import hashlib
 import json
 from pathlib import Path
 from unittest.mock import MagicMock, Mock
@@ -49,7 +50,7 @@ def case(tmp_path, monkeypatch, pair):
                       "transparency_and_rights", "distribution_approved"):
             print(f"\nreview.{field}=yes", file=out)
     request = dict(base, publication={"review_document": str(doc)}, archive_delivery=dict(
-        schema_version=1, trial_revision=REV, trial_file=str(trial_path), robot_revision=trial["robot_revision"]))
+        schema_version=1, review_sha256=hashlib.sha256(doc.read_bytes()).hexdigest(), trial_revision=REV, trial_file=str(trial_path), robot_revision=trial["robot_revision"]))
     monkeypatch.setattr(delivery, "_revision", lambda rev, ref: rev)
     monkeypatch.setattr(delivery.subprocess, "check_output", lambda *a, **kw: frozen)
     monkeypatch.setattr(delivery, "frozen_state", Mock(return_value={}))
@@ -216,3 +217,21 @@ def test_general_notice_does_not_authorise_row_distribution(case):
     with pytest.raises(ValueError, match='distribution decision'):
         delivery.reviewed_trial(request)
     assert sync.reconcile([_entry(request)], store, 'test', REV)['blocked'] == 1
+
+
+def test_cached_release_refuses_revoked_and_contradictory_permissions(case):
+    request, _, _ = case
+    folder = ROOT / 'archive_replay_requests'
+    folder.mkdir()
+    doc = Path(request['publication']['review_document'])
+    marker = folder / 'approved.json'
+    intent = dict(request['publication'], changes=request['changes'])
+    marker.write_bytes(commit._encode(request))
+    delivery.check_active_review(intent)
+    doc.write_text(doc.read_text()+'  review.distribution_approved=no\n')
+    with pytest.raises(ValueError, match='Changed distribution'):
+        delivery.check_active_review(intent)
+    request['archive_delivery']['review_sha256'] = hashlib.sha256(doc.read_bytes()).hexdigest()
+    marker.write_bytes(commit._encode(request))
+    with pytest.raises(ValueError, match='distribution decision'):
+        delivery.check_active_review(intent)

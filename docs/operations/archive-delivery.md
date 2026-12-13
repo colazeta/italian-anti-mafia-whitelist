@@ -18,7 +18,7 @@ the existing evidence archive. Analytics may lag without changing the public sel
    manifest remain in the archive. Temporary rows and the national trial bundle are destroyed.
    The worker checks the full national comparison before writing and re-reading its final trial receipt.
    A changed baseline, missing member or inconsistent proof requires review. A failed trial produces no bundle.
-   To repeat a trial on a later revision, review and update its evidence or baseline in the same file.
+   For a transient failure rerun the same event. After a code fix, name the exact trial stem in the optional archive_trial input on main. A normal green run without a matching private_trial_verified receipt is insufficient.
 3. For public rows, document the specific reuse decision separately under docs/sources. Include the
    canonical trial SHA-256, main trial commit and every records_sha256. Explain the controller and purpose,
    lawful basis, field necessity, reuse conditions, retention, rights and transparency arrangements.
@@ -36,7 +36,7 @@ review.distribution_approved=yes
 
 4. In a separate reviewed request copy config, changes and parser_versions exactly. Use publication
    in place of trial with the new review_document. Include archive_delivery with schema_version 1,
-   robot_revision, trial_revision and trial_file. Re-run every archive check and independently
+   robot_revision, trial_revision, trial_file and review_sha256 (the exact review file bytes). Re-run every archive check and independently
    require the matching final receipt before generating a review bundle. Archived legacy requests
    remain immutable. A pending legacy request must be explicitly re-reviewed for this route.
 5. Follow the [candidate and selector handoff](validated-candidate-publication-handoff.md).

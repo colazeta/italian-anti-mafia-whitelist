@@ -79,3 +79,11 @@ def test_no_sql_in_private_staging():
         '\n  stage-reviewed:')[1].split('\n  report-blocked:')[0]
     assert 'DATABASE' not in job and 'database' not in job
     assert 'evidence-archive' in job and 'fetch-depth: 0' in job
+
+
+def test_explicit_trial_retry_is_finite():
+    stage = script('stage_reviewed_national_candidate')
+    assert stage.requested_trial('taranto-2026-12-11').name == 'taranto-2026-12-11.json'
+    for name in ('', '../taranto-2026-12-11', 'unknown', '*', 'one,two'):
+        with pytest.raises(ValueError):
+            stage.requested_trial(name)

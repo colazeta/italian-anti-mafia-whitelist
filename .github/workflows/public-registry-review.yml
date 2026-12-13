@@ -135,6 +135,11 @@ on:
       - 'tests/public_portal_browser.cjs'
       - '.github/workflows/public-registry-review.yml'
   workflow_dispatch:
+    inputs:
+      archive_trial:
+        description: Optional tracked private trial name without directory or extension
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -171,6 +176,7 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
           AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
           PREVIOUS_REVISION: ${{ github.event.before }}
+          ARCHIVE_TRIAL: ${{ inputs.archive_trial }}
           AWS_EC2_METADATA_DISABLED: 'true'
         run: python scripts/stage_reviewed_national_candidate.py /tmp/reviewed-national
       - uses: actions/upload-artifact@v4

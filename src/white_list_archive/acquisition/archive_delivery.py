@@ -37,7 +37,7 @@ def frozen_state(revision):
 def reviewed_trial(request):
     """A later reviewed request may refer only to a successful exact trial."""
     delivery = request['archive_delivery']
-    if (set(delivery) != {'schema_version', 'robot_revision', 'trial_revision', 'trial_file'}
+    if (set(delivery) != {'schema_version', 'robot_revision', 'trial_revision', 'trial_file', 'review_sha256'}
             or type(delivery['schema_version']) is not int or delivery['schema_version'] != 1
             or not TRIAL.fullmatch(delivery['trial_file'])):
         raise ValueError('Invalid trial reference')
@@ -49,21 +49,48 @@ def reviewed_trial(request):
             or trial['robot_revision'] != delivery['robot_revision']
             or any(configuration_sha256(trial[k]) != configuration_sha256(request[k]) for k in BASE_FIELDS)):
         raise ValueError('Reviewed request differs from the private trial')
+    validate_distribution(request, trial)
+    return trial
+
+
+def validate_distribution(request, trial):
+    revision = request['archive_delivery']['trial_revision']
     # The reviewed document, unlike a successful build, records the decision.
     doc = request['publication']['review_document']
     if (not re.fullmatch(r'docs/sources/[A-Za-z0-9_-]+\.md', doc)
             or doc == trial['trial']['review_document']):
         raise ValueError('Separate finite distribution assessment required')
-    approval = Path(doc).read_text(encoding='utf-8')
+    raw = Path(doc).read_bytes()
+    if hashlib.sha256(raw).hexdigest() != request['archive_delivery']['review_sha256']:
+        raise ValueError('Changed distribution decision')
+    approval = raw.decode('utf-8')
     # A general privacy statement cannot affirm an assessment of this release.
     reviews = ('purpose', 'legal_basis', 'identifier_necessity', 'retention',
                'transparency_and_rights', 'distribution_approved')
-    if not all('review.' + field + '=yes' in approval.splitlines() for field in reviews):
+    decisions = [line.strip() for line in approval.splitlines() if line.strip().lower().startswith('review.')]
+    if sorted(decisions) != sorted('review.' + field + '=yes' for field in reviews):
         raise ValueError('Document each distribution decision before staging rows')
     if not all(pin in approval for pin in (configuration_sha256(trial), revision,
             *(row['records_sha256'] for row in request['changes'].values()))):
         raise ValueError('Missing reviewed trial and exact record pins')
-    return trial
+
+
+def check_active_review(intent):
+    # A cached bundle is only a transport. Recheck the current decision before
+    # consuming it, including on shallow checkouts without archive credentials.
+    for path in Path('data/publication/archive_replay_requests').glob('*.json'):
+        request = json.loads(path.read_bytes())
+        if 'archive_delivery' not in request or request['changes'] != intent['changes']:
+            continue
+        if request['publication']['review_document'] != intent['review_document']:
+            raise ValueError('Distribution review not bound to this intent')
+        file = request['archive_delivery']['trial_file']
+        if not TRIAL.fullmatch(file):
+            raise ValueError('Invalid private rehearsal file')
+        trial = json.loads(Path(file).read_bytes())
+        if any(configuration_sha256(trial[k]) != configuration_sha256(request[k]) for k in BASE_FIELDS):
+            raise ValueError('Changed trial')
+        validate_distribution(request, trial)
 
 
 def _check_trial_receipt(request, trial, manifest, store):

@@ -312,6 +312,13 @@ def changed_trials(previous, head):
     return [Path(name) for name in paths]
 
 
+def requested_trial(name):
+    path = f'data/publication/archive_trials/{name}.json'
+    if not TRIAL.fullmatch(path) or not Path(path).is_file() or Path(path).is_symlink():
+        raise ValueError('Expected exactly one tracked private trial')
+    return Path(path)
+
+
 def run_private_trials(paths):
     import contextlib
     import io
@@ -344,6 +351,8 @@ if __name__ == '__main__':
     blocked = stage_requests(pending(), args.output)
     if os.getenv('GITHUB_EVENT_NAME') == 'push':
         blocked += run_private_trials(changed_trials(os.environ['PREVIOUS_REVISION'], os.environ['GITHUB_SHA']))
+    elif os.getenv('GITHUB_EVENT_NAME') == 'workflow_dispatch' and os.getenv('ARCHIVE_TRIAL'):
+        blocked += run_private_trials([requested_trial(os.environ['ARCHIVE_TRIAL'])])
     if 'GITHUB_OUTPUT' in os.environ:
         with open(os.environ['GITHUB_OUTPUT'], 'a') as target:
             target.write(f'blocked={len(blocked)}\n')
