@@ -57,3 +57,49 @@ def test_read_fails_closed_on_wrong_digest(monkeypatch):
     with pytest.raises(ValueError):
         review._read({"resources": {"url": {"resolved_url": "url"}}}, None, None,
                      "url", "candidate", digest, len(raw))
+
+
+def test_later_sweep_rechecks_pinned_originals_and_current_landing(monkeypatch):
+    from datetime import datetime
+    old = "2026-12-13T02:35:25+00:00"
+    now = "2026-12-13T19:12:38+00:00"
+    page = b'<a href="/a.pdf">Elenco imprese iscritte</a><a href="/b.pdf">Elenco richiedenti</a>'
+    new_page = page + b"<!-- changed wrapper -->"
+    a, b = b"%PDF-a", b"%PDF-b"
+    def pin(role, path, raw):
+        return role, "/page", sha256(page).hexdigest(), len(page), path, sha256(raw).hexdigest(), len(raw)
+    monkeypatch.setattr(review, "PINS", {"test": (old, "2026-12-04", "expansion",
+                                              (pin("listed", "/a.pdf", a), pin("applicant", "/b.pdf", b)))})
+    payloads = {"/page": new_page, "/a.pdf": a, "/b.pdf": b}
+    reads = []
+    def read(report, store, start, url, role, digest, size):
+        assert start == datetime.fromisoformat(now)
+        path = url.removeprefix(review.HOST)
+        body = payloads[path]
+        if sha256(body).hexdigest() != digest or len(body) != size:
+            raise ValueError("Original differs")
+        reads.append(path)
+        return body, {"sha256": digest}
+    monkeypatch.setattr(review, "_read", read)
+    monkeypatch.setattr(review, "document_clues", lambda *args: {"pdf_pages": 1})
+    ledger = {"prefectures": [{"authority_key": "test", "selected_public_sources": []}]}
+    report = {"authority_key": "test", "checked_at": now, "last_successful_check_at": now,
+              "status": "changed", "resources": {review.HOST+"/page":
+                  {"sha256": sha256(new_page).hexdigest(), "byte_size": len(new_page)}}}
+    state = {"robots": {"test": report}}
+    _, result = review.inspect(ledger, state, None)
+    row, = result["results"]
+    assert row["state"] == "linked_originals_for_review"
+    assert row["pin_checked_at"] == old and row["checked_at"] == now
+    assert all(not p["pinned_landing_matches"] and p["original_verified"] for p in row["populations"])
+    assert reads.count("/page") == 1
+    assert result["approvals"] == result["publications"] == 0
+    payloads["/a.pdf"] = a + b"new"
+    assert review.inspect(ledger, state, None)[1]["results"][0]["state"] == "incomplete_review"
+    payloads["/a.pdf"] = a
+    payloads["/page"] = b'<a href="/different.pdf">Elenco iscritte</a><a href="/b.pdf">Elenco richiedenti</a>'
+    report["resources"][review.HOST+"/page"].update(
+        sha256=sha256(payloads["/page"]).hexdigest(), byte_size=len(payloads["/page"]))
+    assert review.inspect(ledger, state, None)[1]["results"][0]["state"] == "incomplete_review"
+    report["last_successful_check_at"] = old
+    assert review.inspect(ledger, state, None)[1]["results"][0]["state"] == "not_current"

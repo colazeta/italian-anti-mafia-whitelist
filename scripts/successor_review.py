@@ -107,13 +107,17 @@ def inspect(ledger, state, store):
                       state="not_current", populations=[])
         results.append(result)
         report = state["robots"].get(key, {})
-        start = rotation.transform._capture_timestamp_utc(when)
+        pinned_start = rotation.transform._capture_timestamp_utc(when)
+        checked = report.get("checked_at")
+        start = rotation.transform._capture_timestamp_utc(checked)
         selected = rows.get(key, [])
         if (key not in rows or bool(selected) != (purpose == "refresh")
-                or report.get("authority_key") != key or report.get("checked_at") != when
-                or report.get("last_successful_check_at") != when
+                or report.get("authority_key") != key or start is None or pinned_start is None
+                or start < pinned_start or report.get("last_successful_check_at") != checked
                 or report.get("status") not in ("baseline", "changed", "unchanged")):
             continue
+        result["checked_at"] = checked
+        result["pin_checked_at"] = when
         if selected and (any(s["sha256"] in {p[5] for p in pins} for s in selected)
                          or any(date.fromisoformat(s["reference_date"]) >= date.fromisoformat(day)
                                 for s in selected)):
@@ -127,11 +131,23 @@ def inspect(ledger, state, store):
                         original_verified=False, landing_verified=False)
             result["populations"].append(item)
             try:
-                if page not in cache:
-                    cache[page] = _read(report, store, start, HOST+page, "landing", page_hash, page_size)
-                raw, proof = cache[page]
+                # The original document pin never changes. A later successful
+                # sweep may carry a new HTML wrapper. Verify that exact current
+                # page and its link independently; never transfer old approval.
+                current_hash, current_size = page_hash, page_size
+                if start > pinned_start:
+                    entry = report.get("resources", {}).get(HOST+page, {})
+                    current_hash, current_size = entry.get("sha256"), entry.get("byte_size")
+                    if not isinstance(current_hash, str) or type(current_size) is not int:
+                        raise ValueError("Current landing identity unavailable")
+                page_identity = (page, current_hash, current_size)
+                if page_identity not in cache:
+                    cache[page_identity] = _read(report, store, start, HOST+page, "landing",
+                                                 current_hash, current_size)
+                raw, proof = cache[page_identity]
                 proofs[role+"_landing"] = proof
                 item["landing_verified"] = True
+                item["pinned_landing_matches"] = (current_hash, current_size) == (page_hash, page_size)
                 item["links"] = link_clues(raw, HOST+page, HOST+path, role, day)
                 raw, proof = _read(report, store, start, HOST+path, "candidate", digest, size)
                 proofs[role+"_original"] = proof
