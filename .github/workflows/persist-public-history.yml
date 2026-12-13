@@ -29,7 +29,39 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Resolve verified no-op for the exact upstream attempt
+        id: history-mode
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_RUN_ID: ${{ github.event.workflow_run.id }}
+          UPSTREAM_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$UPSTREAM_RUN_ID/attempts/$UPSTREAM_ATTEMPT/jobs?per_page=100" > "$RUNNER_TEMP/public-history-jobs.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          report = json.loads(Path(os.environ["RUNNER_TEMP"], "public-history-jobs.json").read_text())
+          jobs = report["jobs"]
+          builds = [job for job in jobs if job.get("name") == "build"]
+          no_delta = False
+          if report["total_count"] == len(jobs) and len(builds) == 1 and builds[0].get("conclusion") == "success":
+              steps = builds[0]["steps"]
+              def exact_result(name, result):
+                  return [step.get("conclusion") for step in steps if step.get("name") == name] == [result]
+              no_delta = (
+                  exact_result("Confirm no public history delta", "success")
+                  and exact_result("Save reviewable public build", "skipped")
+              )
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"no_delta={str(no_delta).lower()}", file=output)
+          if no_delta:
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                  print("Upstream confirmed no release delta; no public history artifact expected.", file=summary)
+          PY
       - name: Download the successful main release
+        if: steps.history-mode.outputs.no_delta != 'true'
         uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
@@ -37,6 +69,7 @@ jobs:
           name: public-portal-review-attempt-${{ github.event.workflow_run.run_attempt }}
           path: ${{ runner.temp }}/public-history-release
       - name: Reconcile and append aggregate history
+        if: steps.history-mode.outputs.no_delta != 'true'
         env:
           PYTHONPATH: src
           INCOMING_HISTORY: ${{ runner.temp }}/public-history-release/data/history.json
