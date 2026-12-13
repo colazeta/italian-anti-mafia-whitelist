@@ -275,12 +275,19 @@ def stage(request_path, output, *, trial_only=False):
                 'verification_url': RUN+run_id, 'code_revision': receipt['code_revision'],
                 'trial_sha256': receipt['completion']['trial_sha256'],
                 'reuse_evidence': evidence, 'reuse_sha256': configuration_sha256(evidence)})
+            # The evidence describes a projection, never its individual rows.
+            # An unsupported corporate layout must not break other trials.
+            from white_list_archive.publishing.companies import project, summary as corporate_summary
+            try:
+                companies = corporate_summary(project(registry, request['changes']))
+            except (TypeError, KeyError, ValueError):
+                companies = None
             complete_trial(store, receipt['completion'])
             if os.environ.get('GITHUB_STEP_SUMMARY'):
                 with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
                     summary.write(factual+'\n')
             print(json.dumps(dict(private_trial_verified=True, private_readback=True,
-                approved=False, publications=0, hosted_database_used=False,
+                approved=False, publications=0, hosted_database_used=False, corporate_projection=companies,
                 reuse_evidence=evidence, reuse_sha256=configuration_sha256(evidence),
                 sources=receipt['sources_verified'], records=receipt['records_verified'],
                 trial_sha256=receipt['completion']['trial_sha256'],
@@ -327,6 +334,28 @@ def changed_trials(previous, head):
     return [Path(name) for name in paths]
 
 
+def corporate_rechecks(previous, head):
+    import re
+    if not all(re.fullmatch('[a-f0-9]{40}', ref) for ref in (previous, head)):
+        raise ValueError('Missing revision for corporate review')
+    folder = Path('docs/publication/societa/checks')
+    names = subprocess.check_output(['git', 'diff', '--name-only', '--no-renames',
+        '--diff-filter=AM', '-z', previous, head, '--', str(folder)+'/'])
+    paths = []
+    for name in names.split(b'\x00'):
+        if not name:
+            continue
+        pin = Path(name.decode())
+        trial = requested_trial(pin.stem)
+        expected = dict(schema_version=1, trial_sha256=configuration_sha256(json.loads(trial.read_bytes())),
+                        filter_sha256=hashlib.sha256(Path('src/white_list_archive/publishing/companies.py').read_bytes()).hexdigest())
+        if (pin.parent != folder or pin.suffix != '.json' or pin.is_symlink()
+                or configuration_sha256(json.loads(pin.read_bytes())) != configuration_sha256(expected)):
+            raise ValueError('Corporate check does not match the evidence or filter')
+        paths.append(trial)
+    return paths
+
+
 def requested_trial(name):
     path = f'data/publication/archive_trials/{name}.json'
     if not TRIAL.fullmatch(path) or not Path(path).is_file() or Path(path).is_symlink():
@@ -367,7 +396,7 @@ if __name__ == '__main__':
     if os.getenv('GITHUB_EVENT_NAME') == 'push':
         from white_list_archive.acquisition.reuse_evidence import requested_rechecks
         revisions = os.environ['PREVIOUS_REVISION'], os.environ['GITHUB_SHA']
-        trials = set(changed_trials(*revisions)) | set(requested_rechecks(*revisions))
+        trials = set(changed_trials(*revisions)) | set(requested_rechecks(*revisions)) | set(corporate_rechecks(*revisions))
         blocked += run_private_trials(sorted(trials))
     elif os.getenv('GITHUB_EVENT_NAME') == 'workflow_dispatch' and os.getenv('ARCHIVE_TRIAL'):
         blocked += run_private_trials([requested_trial(os.environ['ARCHIVE_TRIAL'])])
