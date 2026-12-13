@@ -206,9 +206,11 @@ Il portale pubblico include una [scheda sui tempi di aggiornamento degli scrutin
 
 ## Updating the public portal
 
+- [Publication from the private archive](docs/operations/archive-delivery.md) verifies a bounded source set and the national comparison without a Neon connection. Only confirmed row deliveries enter the optional analytics queue.
+- [Taranto documentary comparison](https://colazeta.github.io/italian-anti-mafia-whitelist/#robots) · [Privacy principles](https://colazeta.github.io/italian-anti-mafia-whitelist/#privacy) · [Reuse assessment](docs/publication/valutazione-riuso.md). Aggregate updates and coverage are measured separately.
 - `Public retro portal` is the sole Pages publisher. It restores five approved public derivatives from the exact GitHub release selected by `data/publication/public_snapshot.json`, then validates data and desktop/mobile behaviour. UI changes do not reacquire the national register.
 - `Public registry candidate` composes explicitly preserved editions from `data/publication/preserved_public_sources.json` with separately checked source updates. To update a preserved scope, remove its key from that reviewed list and review its source configuration/parser/acceptance evidence together. Old reference/check times remain unchanged for preserved editions.
-- A successful main candidate is saved in a new immutable public-data release. Review its `manifest.json` in a separate PR before selecting it for Pages; never overwrite a selected release asset.
+- A validated main candidate with a release delta is saved in a new immutable public-data release. Review its `manifest.json` in a separate PR before selecting it for Pages; never overwrite a selected release asset.
 - Original bytes, immutable capture provenance, full internal observations and independent recovery remain distinct from public derivative preservation. The protected archive workflow reports object readback and relational persistence separately.
 
 See the [27 September audit and evidence](docs/architecture/project-audit-2026-09-27.md) for fixes, verified operation and remaining dependencies.

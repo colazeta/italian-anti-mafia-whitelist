@@ -2,6 +2,8 @@
 
 **13 December 2026 · [Verified outcome and operating order](publication-outcomes.md)**. The [live directory](https://colazeta.github.io/italian-anti-mafia-whitelist/#prefectures) now has 79 mapped authorities. Published observations remain at 74 authorities. The [five-file readback](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49084568726/job/150987512032) supersedes the earlier directory count below.
 
+The [first archive-only rehearsal](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49097433401/job/151027572057) successfully committed and re-read both Taranto populations and compared 621 observations against the national selection with 140 unchanged series. No hosted database or publication approval was involved. Check the [aggregate comparison](../publication/taranto-2026-12-11.json) separately from the row selection. Continue other eligible cases using the [archive delivery procedure](archive-delivery.md) while private SQL recovery remains pending.
+
 ## Earlier audit checkpoint
 
 **11 December 2026** · [Operations #225](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225) · [Coverage #380](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/380) · [Preservation #163](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/163)
