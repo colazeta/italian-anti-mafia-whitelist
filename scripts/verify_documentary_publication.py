@@ -85,6 +85,26 @@ def research_csv():
     return ('\n'.join(lines)+'\n').encode()
 
 
+# Public project inbox supplied by the controller. No personal data from the
+# selected record may be copied into a link, a mail subject or a request body.
+INBOX = b'colazeta.research@gmail.com'
+GUIDANCE = b'https://github.com/colazeta/italian-anti-mafia-whitelist/blob/main/docs/publication/criteri-riuso.md'
+
+
+def check_rights(shell):
+    page = shell['index.html']
+    start = b'<section class="view" id="view-privacy"'
+    notice = page.partition(start)[2].partition(b'</section>')[0]
+    link = b'<a id="privacy-contact" href="mailto:' + INBOX + b'">' + INBOX + b'</a>'
+    if (page.count(start) != 1 or page.lower().count(b'mailto:') != 1
+            or page.count(b'id="privacy-contact"') != 1 or notice.count(link) != 1
+            or not all(item in notice for item in (b'id="privacy-controller"', b'id="privacy-objection"',
+                b'<a id="privacy-reuse" href="' + GUIDANCE + b'">'))
+            or not all(item in shell['app.js'] for item in (b'id="detail-rights" href="#privacy"',
+                                                            b'id="registry-reuse" href="#privacy"'))):
+        raise ValueError('Missing or changed privacy contact and rights information')
+
+
 def validate(shell):
     approved = expected()
     if (RESEARCH.findall(shell['robots.js']) != [canonical(research())]
@@ -97,6 +117,7 @@ def validate(shell):
     if not all(token in shell['index.html'] for token in (b'id="view-privacy"', b'data-view="privacy"',
                                                           b'2016/679/oj/ita', b'3134436')):
         raise ValueError('Missing public privacy note')
+    check_rights(shell)
     # A different source URL for the same counts is not another update.
     row = {k: v for k, v in approved['checks'][0].items() if not k.endswith('_url')}
     return digest(canonical(row))
@@ -123,7 +144,7 @@ def confirm(base_url, shell, *, fetch=download, sleep=time.sleep):
         raise ValueError('Online comparison identity changed')
     return dict(documentary_comparison_verified=identity, authority_key='taranto',
                 reference_date=expected()['checks'][0]['reference_date'], registry_publications_attributed=0,
-                research_csv_sha256=digest(research_csv()), privacy_note_verified=True, public_assets={k: digest(v) for k, v in live.items()})
+                research_csv_sha256=digest(research_csv()), privacy_note_verified=True, rights_contact_verified=True, public_assets={k: digest(v) for k, v in live.items()})
 
 
 if __name__ == '__main__':
