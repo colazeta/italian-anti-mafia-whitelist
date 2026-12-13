@@ -12,7 +12,8 @@ ROW = ("Settore", "PROVA RISERVATA", "LUOGO", "00000000000", "123/WL/2024", "01-
 REQUEST = ROW[:3] + ("XXXXXX00X00X000X", "123/WL/2024", "30/11/2026")
 
 
-def _pdf(role="listed", rows=None, dates=("03/12/2026",), grid=True, page_number=None, title=None, header=None):
+def _pdf(role="listed", rows=None, dates=("03/12/2026",), grid=True, page_number=None, title=None, header=None,
+         repeat_header=True, page_offsets=None, per_page=None, pagination=True):
     """Emit a vector grid and extractable text using only the PDF core font."""
     if rows is None:
         rows = [ROW] if role == "listed" else [REQUEST]
@@ -27,12 +28,15 @@ def _pdf(role="listed", rows=None, dates=("03/12/2026",), grid=True, page_number
             content.append(f"BT /F1 8 Tf {x} {y} Td ({value}) Tj ET")
         write(12, 554, "WHITE LIST - Elenco " + title)
         write(470, 554, "Data: " + stamp if stamp else "")
-        write(700, 554, f"Pagina: {page_number or n} di {len(dates)}")
-        for r, row in enumerate([header] + rows):
+        if pagination:
+            write(700, 554, f"Pagina: {page_number or n} di {len(dates)}")
+        head = [header] if n == 1 or repeat_header else []
+        offset = (page_offsets or {}).get(n, 0)
+        for r, row in enumerate(head + (per_page or {}).get(n, rows)):
             for col, value in enumerate(row):
-                write(12 + col * 100, 513 - r * 25, value)
+                write(offset + 12 + col * 100, 513 - r * 25, value)
                 if grid:
-                    content.append(f"{10 + col*100} {505 - r*25} 100 25 re S")
+                    content.append(f"{offset + 10 + col*100} {505 - r*25} 100 25 re S")
         stream = "\n".join(content) + "\n"
         objects += [
             f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 840 580] /Contents {3+n*2} 0 R "
@@ -142,3 +146,72 @@ def test_no_automatic_deduplication_across_roles(monkeypatch):
     applicant = REQUEST[:3] + (ROW[3],) + REQUEST[4:]
     result = _run(monkeypatch, _pdf(), _pdf("applicant", [applicant]))
     assert all(result[key]["counts"]["observed_rows"] == 1 for key in ("applicant", "listed"))
+
+
+def _continuation(role="listed", **kw):
+    return _pdf(role, dates=("04/12/2026",) * 3, repeat_header=False, pagination=False, **kw)
+
+
+def test_one_header_across_unnumbered_pages_requires_matching_columns(monkeypatch):
+    result = _run(monkeypatch, _continuation(), _continuation("applicant"))
+    for role in ("listed", "applicant"):
+        item = result[role]
+        assert item["grid_reconciled"] and not item["pagination_matches"]
+        c = item["counts"]
+        assert c["column_headers"] == 1 and c["grid_tables"] == 3
+        assert c["inherited_header_rows"] == c["headerless_grid_rows"] == 2
+        assert c["inherited_reconciled_rows"] == 2 and c["reconciled_rows"] == 3
+        assert c["repeated_identifier_rows"] == 2 and c["unresolved_rows"] == 0
+
+
+def test_displaced_columns_block_continuation_even_after_recovery(monkeypatch):
+    item = _run(monkeypatch, _continuation(page_offsets={2: 2}))["listed"]
+    c = item["counts"]
+    assert c["geometry_mismatch_rows"] == 1
+    assert c["continuation_blocked_rows"] == c["failed_header"] == 2
+    assert c["inherited_header_rows"] == 0 and not item["grid_reconciled"]
+
+
+def test_identical_dimensions_cannot_override_reordered_fields(monkeypatch):
+    reordered = ROW[:2] + (ROW[3], ROW[2]) + ROW[4:]
+    c = _run(monkeypatch, _continuation(per_page={2: [reordered]}))["listed"]["counts"]
+    assert c["geometry_mismatch_rows"] == 0
+    assert c["continuation_blocked_rows"] == c["failed_header"] == 2
+
+
+def test_bad_row_cannot_borrow_validity_from_neighbours(monkeypatch):
+    malformed = ROW[:3] + ("INVALID",) + ROW[4:]
+    blank = ROW[:1] + ("",) + ROW[2:]
+    bad_day = ROW[:5] + ("31-feb-26",) + ROW[6:]
+    extra = ROW[:-1] + ("dal 01/01/2026",)
+    c = _run(monkeypatch, _continuation(per_page={2: [ROW, malformed, blank, bad_day, extra]}))["listed"]["counts"]
+    assert c["invalid_date_field_rows"] == c["incidental_date_rows"] == 1
+    assert c["failed_identifier"] == c["failed_name"] == 1
+    assert c["failed_dates"] == 2 and c["unresolved_rows"] == 4
+    assert sum(v for k, v in c.items() if k.startswith("failed_")) == c["unresolved_rows"]
+    assert c["inherited_reconciled_rows"] == 2 and c["observed_rows"] == 7
+
+
+@pytest.mark.parametrize("second, number", [("04/12/2026", 1), ("03/12/2026", None)])
+def test_bad_number_or_date_prevents_inheritance(monkeypatch, second, number):
+    raw = _pdf(dates=("04/12/2026", second), repeat_header=False, page_number=number)
+    c = _run(monkeypatch, raw)["listed"]["counts"]
+    assert c["failed_header"] == c["continuation_blocked_rows"] == 1
+    assert c["inherited_reconciled_rows"] == 0
+
+
+def test_repeated_values_are_not_reclassified_or_removed(monkeypatch):
+    another_sector = ("Settore B",) + ROW[1:]
+    another_name = ROW[:1] + ("CAMBIATO",) + ROW[2:]
+    item = _run(monkeypatch, _pdf(rows=[ROW, another_sector, another_name, ROW]))["listed"]
+    c = item["counts"]
+    assert c["reconciled_rows"] == 4 and c["repeated_identifier_rows"] == 3
+    assert c["exact_repetitions"] == c["repeated_changed_name_rows"] == c["repeated_other_activity_rows"] == 1
+    assert "CAMBIATO" not in json.dumps(item)
+
+
+def test_date_like_reference_remains_held(monkeypatch):
+    ambiguous = ROW[:4] + ("12/ABC/2026",) + ROW[5:]
+    c = _run(monkeypatch, _pdf(rows=[ROW, ambiguous]))["listed"]["counts"]
+    assert c["protocol_like_date_rows"] == c["invalid_date_field_rows"] == 1
+    assert c["failed_dates"] == 1 and c["reconciled_rows"] == 1

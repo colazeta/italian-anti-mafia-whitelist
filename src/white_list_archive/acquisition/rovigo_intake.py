@@ -179,14 +179,37 @@ def _read_streams(word, table, data=b""):
     return rows, outside
 
 
-def _native(raw):
+def _streams(raw):
     from xlrd.compdoc import CompDoc
     if not raw.startswith(bytes.fromhex('d0cf11e0a1b11ae1')) or len(raw)>1000000:
         raise ValueError('Unsupported source')
     doc = CompDoc(raw,logfile=StringIO())
     word = doc.get_named_stream('WordDocument')
     table = doc.get_named_stream('1Table' if _word(word,10) & 0x200 else '0Table')
-    return _read_streams(word,table,doc.get_named_stream('Data') or b'')
+    return word, table, doc.get_named_stream('Data') or b''
+
+
+def _native(raw):
+    return _read_streams(*_streams(raw))
+
+
+def _header_footer(word, table):
+    # FIB ccpText, ccpFtn, ccpHdd describe contiguous parts of the logical
+    # story. Header/footer text includes possible separators and fields,
+    # never merge its dates with the body or infer a visible page heading.
+    long_index = 34+2*_word(word,32)
+    if _word(word,long_index)<6:
+        raise ValueError('Missing story lengths')
+    index = long_index+2+4*_word(word,long_index)
+    body, footnotes, length = unpack_from('<III',word,long_index+2+3*4)
+    if not length:
+        return []
+    start = body+footnotes
+    text = ''.join(t for _,_,t in _pieces(word,table,*unpack_from('<II',word,index+2+8*33),start+length))
+    if len(text)!=start+length:
+        raise ValueError('Incomplete header story')
+    return [v for v in re.split(r'[\r\x07]',text[start:]) if _normal(v)]
+
 
 
 _MONTHS = 'gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre'.split()
@@ -224,6 +247,93 @@ def _dates(value):
         yield stamp, bool(_EDITION.search(value[:m.start()]))
 
 
+_UPDATE = re.compile(r'\b(?:aggiornat[oaie]|aggiornamento|situazione|versione|alla data del)\b',re.I)
+_SHORT = re.compile(r'(?<!\d)[0-3]?\d\s*[/.-]\s*[01]?\d\s*[/.-]\s*\d{2}(?!\d)')
+_DATE_FIELD = re.compile(r'\x13\s*(?:date|savedate|printdate|createdate)\b',re.I)
+
+
+def _date_signals(paragraphs,prefix):
+    # Date hypothesis counts only. No raw text, dynamic field value, company
+    # date, abbreviated year or unlabelled date becomes a proposed edition.
+    normal = [_normal(p) for p in paragraphs]
+    days = [d for p in normal for d,_ in _dates(p)]
+    signals = {
+        'dates':sum(d is not None for d in days),
+        'date_fields':sum(len(_DATE_FIELD.findall(p)) for p in normal),
+        'update_labels':sum(bool(_UPDATE.search(p)) for p in normal),
+        'dec07':days.count('2026-12-07'), 'dec11':days.count('2026-12-11'),
+    }
+    if prefix=='outside':
+        signals.update(invalid_dates=days.count(None),date_short=sum(len(_SHORT.findall(p)) for p in normal),
+                       place_date=sum(bool(re.match(r'^rovigo\s*,?\s*(?:l[iì]\s*)?\d',p,re.I))
+                                      and any(_dates(p)) for p in normal))
+    else:
+        signals['paragraphs']=len(normal)
+    return {prefix+'_'+key:value for key,value in signals.items()}
+
+
+def _residual_signals(rows,candidates,indices,headers):
+    signals = Counter()
+    for width, columns in headers:
+        signals['header_cells'] += width
+        signals['header_unmapped'] += width-len({pos for positions in columns.values() for pos in positions})
+        for key, positions in columns.items():
+            if key in _LABELS:
+                signals['header_'+key] += len(positions)
+    first = candidates[0][0] if candidates else len(rows)
+    last = candidates[-1][0] if candidates else len(rows)
+    last_number_index=last
+    for i, cells, active, width in indices:
+        signals['residual_'+('before' if i<first else 'after' if i>last else 'inside')] += 1
+        filled = [x for x in cells if x]
+        text = ' '.join(filled)
+        signals['residual_single'] += int(len(filled)==1)
+        signals['residual_width_change'] += int(width is not None and len(cells)!=width)
+        # Keep dates in separate cells separate, so ordinal numbers cannot
+        # complete a truncated date across a column boundary.
+        days = [d for cell in filled for d,_ in _dates(cell)]
+        signals['residual_date'] += int(bool(days))
+        signals['residual_dec07'] += days.count('2026-12-07')
+        signals['residual_dec11'] += days.count('2026-12-11')
+        signals['residual_update_labels'] += int(bool(_UPDATE.search(text)))
+        signals['residual_date_fields'] += len(_DATE_FIELD.findall(text))
+        signals['residual_identifier'] += int(bool(_IDS.search(text)))
+        has_name = has_id = False
+        if active and width==len(cells):
+            has_name = bool(cells[active['name'][0]])
+            has_id = bool(active.get('identifier') and cells[active['identifier'][0]])
+            signals['residual_name'] += int(has_name)
+        # One primary class per residual row, plus overlapping signals above.
+        if len(filled)==1 and re.fullmatch(r'\d{1,4}[.)]?',text):
+            kind='number_only'
+            if (i==last_number_index+1 and len(active.get('number',[]))==1
+                    and len(rows[i-1])==len(cells)==width and active==candidates[-1][2]):
+                col=active['number'][0]
+                previous=_normal(rows[i-1][col])
+                if (cells[col]==text and re.fullmatch(r'\d{1,4}[.)]?',previous)
+                        and int(previous.rstrip('.)'))+1==int(text.rstrip('.)'))):
+                    signals['residual_trailing_next_number'] += 1
+                    last_number_index=i
+        elif len(filled)==1 and re.fullmatch(r'sezione\s+[ivx0-9]+[.:]?',text,re.I):
+            kind='section'
+        elif len(_columns(cells))>=2:
+            kind='header'
+        elif _IDS.search(text) or has_name or has_id:
+            kind='filled_identity'
+        elif active and width==len(cells):
+            kind='missing_identity'
+        elif len(filled)==1 and (_UPDATE.search(text) or _ZERO.search(text.casefold())):
+            kind='structural'
+        else:
+            kind='other'
+        signals['residual_'+kind] += 1
+    primary=('number_only','section','header','filled_identity','missing_identity','structural','other')
+    if sum(signals['residual_'+k] for k in primary)!=len(indices):
+        raise ValueError('Unreconciled residual classifications')
+    signals['header_rows']=len(headers)
+    return dict(signals)
+
+
 def _columns(row):
     columns = {}
     for i, cell in enumerate(row):
@@ -242,7 +352,7 @@ def _reconcile(rows, paras, population):
     single_shapes = Counter()
     outside = [_normal(x).casefold() for x in paras if _normal(x)]
     margin = list(outside)
-    residual = []
+    residual, indices, headers = [], [], []
     for index, raw in enumerate(rows):
         cells = tuple(map(_normal,raw))
         widths[str(len(cells))] += 1
@@ -257,6 +367,7 @@ def _reconcile(rows, paras, population):
         if 'name' in columns and ('identifier' in columns or request_header) and len(columns)>=3:
             counts['header'] += 1
             active, width = columns,len(cells)
+            headers.append((width,columns))
             headings.append({role:pos for role,pos in sorted(columns.items())})
             if len(active['name'])!=1 or len(active.get('identifier',[]))>1 or (
                     'identifier' not in active and (len(active['address'])!=1 or len(active['application_date'])!=1)):
@@ -282,10 +393,12 @@ def _reconcile(rows, paras, population):
             if index in (0,len(rows)-1) and label != 'identifier_review':
                 margin.append(text)
             residual.append(cells)
+            indices.append((index,cells,active,width))
             continue
         if not active or width!=len(cells):
             counts['unbound'] += 1
             residual.append(cells)
+            indices.append((index,cells,active,width))
             continue
         name = cells[active['name'][0]]
         if 'identifier' not in active:
@@ -297,11 +410,13 @@ def _reconcile(rows, paras, population):
             else:
                 counts['incomplete_application'] += 1
                 residual.append(cells)
+                indices.append((index,cells,active,width))
             continue
         identifier = cells[active['identifier'][0]]
         if not name or not identifier:
             counts['continuation_review' if not (name or identifier) else 'incomplete_identity'] += 1
             residual.append(cells)
+            indices.append((index,cells,active,width))
             continue
         counts['candidate'] += 1
         candidates.append((index, tuple(raw), dict(active)))
@@ -328,6 +443,8 @@ def _reconcile(rows, paras, population):
     # No dates from company fields or transport metadata. Recognise only
     # a labelled update, or a separately flagged standalone place/date.
     for text in margin:
+        if _DATE_FIELD.search(text):
+            continue
         for day,labelled in _dates(text):
             if labelled and day:
                 clues.append(day)
@@ -346,51 +463,65 @@ def _reconcile(rows, paras, population):
                   authority_cue=bool(re.search(r'\brovigo\b',titles)),
                   role_cue=bool(re.search(role,titles)),explicit_empty_cue=bool(_ZERO.search(titles)),
                   labelled_document_dates=sorted(set(clues))[:3],date_conflict=len(set(clues))>1)
+    result.update(_residual_signals(rows,candidates,indices,headers))
+    result.update(_date_signals(outside,'outside'))
     return result, candidates, residual
+
+
+class _DocbookFailure(ValueError):
+    def __init__(self,phase):
+        super().__init__('DocBook check incomplete')
+        self.phase=phase
 
 
 def _docbook_rows(xml):
     # Accept only the standard antiword declaration, without resolving it.
     if not 0 < len(xml) <= MAX_DOCBOOK_BYTES or b'\x00' in xml:
-        raise ValueError('DocBook bounds')
+        raise _DocbookFailure('bounds')
     xml = re.sub(
         rb'<!DOCTYPE book PUBLIC\s+"-//OASIS//DTD DocBook XML V4\.1\.2//EN"\s+"http://www\.oasis-open\.org/docbook/xml/4\.1\.2/docbookx\.dtd"\s*>',
         b'', xml, count=1)
     if re.search(rb'<!\s*(?:DOCTYPE|ENTITY)\b',xml,re.I):
-        raise ValueError('Unsupported declaration')
-    root = ET.fromstring(xml)
+        raise _DocbookFailure('declaration')
+    try:
+        root = ET.fromstring(xml)
+    except (ET.ParseError,LookupError,ValueError):
+        raise _DocbookFailure('xml') from None
     rows, paragraphs = [], []
     def visit(node,depth=0):
         if depth > 80:
-            raise ValueError('DocBook nesting')
+            raise _DocbookFailure('shape')
         kind = node.tag.rsplit('}',1)[-1]
         if kind == 'row':
             cells = tuple(' '.join(cell.itertext()) for cell in node if cell.tag.rsplit('}',1)[-1]=='entry')
             if not 1<=len(cells)<=63 or len(rows)>=20000:
-                raise ValueError('DocBook shape')
+                raise _DocbookFailure('shape')
             rows.append(cells)
-        elif kind in ('para','title','literallayout','screen'):
+        elif kind in ('para','title','literallayout','screen') and not any(
+                n.tag.rsplit('}',1)[-1]=='row' for n in node.iter()):
             paragraphs.append(' '.join(node.itertext()))
         else:
             for child in node:
                 visit(child,depth+1)
     visit(root)
     if len(rows) != sum(e.tag.rsplit('}',1)[-1]=='row' for e in root.iter()):
-        raise ValueError('Unaccounted DocBook row')
+        raise _DocbookFailure('shape')
     return rows,paragraphs
 
 
 def _docbook(raw):
     binary = shutil.which('antiword')
     if not binary:
-        raise ValueError('No comparison available')
+        raise _DocbookFailure('missing')
     with TemporaryDirectory() as sandbox, TemporaryFile() as output:
         path = Path(sandbox)/'source.doc'
         path.write_bytes(raw)
         proc = subprocess.run([binary,'-x','db',str(path)],stdout=output,stderr=subprocess.DEVNULL,
                               timeout=30,check=False,env={"HOME":sandbox,"LANG":"C.UTF-8"})
-        if proc.returncode or output.tell()>MAX_DOCBOOK_BYTES:
-            raise ValueError('Conversion failed')
+        if proc.returncode:
+            raise _DocbookFailure('conversion')
+        if not 0 < output.tell() <= MAX_DOCBOOK_BYTES:
+            raise _DocbookFailure('bounds')
         output.seek(0)
         return _docbook_rows(output.read(MAX_DOCBOOK_BYTES+1))
 
@@ -399,13 +530,28 @@ def _inspect(raw, population):
     report, physical = {}, {}
     # Converters are independent. Failure of either never confirms absence.
     for key, reader in (('native',_native),('docbook',_docbook)):
+        stage='io'
         try:
             rows, paragraphs = reader(raw)
+            stage='reconciliation'
             census, _, _ = _reconcile(rows,paragraphs,population)
+            if key=='native':
+                try:
+                    word, table, _ = _streams(raw)
+                    census.update(_date_signals(_header_footer(word,table),'header_footer'))
+                except Exception:
+                    census['header_footer_unresolved']=True
             report[key] = census
             physical[key] = [tuple(map(_normal,row)) for row in rows]
-        except Exception:
+        except Exception as exc:
             report[key+'_unresolved'] = True
+            if key=='docbook':
+                if isinstance(exc,_DocbookFailure) and exc.phase in {
+                        'missing','conversion','bounds','declaration','xml','shape'}:
+                    stage=exc.phase
+                elif isinstance(exc,subprocess.TimeoutExpired):
+                    stage='timeout'
+                report['docbook_'+stage]=True
     if len(physical)==2:
         left, right = physical['native'], physical['docbook']
         report['same_geometry'] = bool(left) and list(map(len,left))==list(map(len,right))

@@ -73,3 +73,20 @@ def test_savona_parallel_extraction_must_agree(monkeypatch,available,matched,sta
     assert row['state']==state
     assert row['listed']['pdfium_comparison']==dict(
         available=available,rows=2,all_cells_match=matched,identifier_matches=2)
+
+
+def test_diagnostics_keep_disagreements_separate_from_private_values():
+    item = f._population(dict(
+        counts=dict(inherited_reconciled_rows=100,failed_dates=7,failed_identifier=1),
+        pdfium_comparison=dict(identifier_text_difference=1,identifier_text="private"),
+        native=dict(residual_single=3,header_footer_dates=1,header_footer_text="private"),
+        worksheet_review=dict(peer_same_name=4,peer_name="private"),
+        applicant_review=dict(no_identifier_column=1,unknown_columns_with_values=2,unknown="private"),
+        row_partition=dict(application_without_identifier_candidate=90)))
+    assert item["counts"]["inherited_reconciled_rows"] == 100
+    assert item["pdfium_comparison"] == dict(identifier_text_difference=1)
+    assert item["native"]["header_footer_dates"] == 1
+    assert item["worksheet_review"] == dict(peer_same_name=4)
+    assert item["applicant_review"]["no_identifier_column"] == 1
+    assert item["row_partition"]["application_without_identifier_candidate"] == 90
+    assert "private" not in repr(item)

@@ -24,6 +24,8 @@ physical_profile_verified candidate_digest_verified primary_after_dec02 expiry_b
 candidates nonempty_accounted repeated_pair_occurrences repeated_display_occurrences
 literal_pairs_in_multiple_sections identifier_shapes_with_multiple_names
 names_with_multiple_identifier_shapes peer_exact_pair_hits
+docbook_missing docbook_timeout docbook_conversion docbook_bounds docbook_declaration
+docbook_xml docbook_shape docbook_reconciliation docbook_io
 docbook_unresolved native_unresolved same_geometry exact_rows_same_position intersection_rows
 header_within_capture pagination_matches grid_reconciled first_title_matches
 xml_reconciled empty_worksheets effective_cells formula_cells error_cells declared_rows
@@ -40,10 +42,36 @@ GROUPS = {
         conflicting_header_pages other_margin_dates invalid_header_dates grid_pages provisional_pages
         empty_grid_rows outside_grid_identifiers column_headers identifier_words observed_rows
         reconciled_rows unresolved_rows distinct_identifiers invalid_cell_dates unexpected_date_rows
+        grid_tables continuation_seed_blocked continuation_disagreement_rows protocol_like_date_rows
+        exact_repetitions repeated_other_activity_rows repeated_changed_name_rows
+        headerless_grid_rows inherited_header_rows inherited_reconciled_rows geometry_mismatch_rows
+        continuation_blocked_rows failed_header failed_structure failed_identifier failed_name failed_dates
+        failed_overlap invalid_date_field_rows incidental_date_rows labelled_date_rows start_after_header
+        expiry_after_header merged_cell_rows numeric_check_failures missing_or_malformed_identifier_rows
+        headers_with_listing headers_with_application headers_with_expiry headers_with_status
+        headers_with_note unclassified_merged missing_identity_context
+        both_tokens_have_distinct_explicit_cf_and_vat_labels identity_layouts labelled_peer_sheets
         dates_after_header inverted_dates repeated_identifier_rows""",
+    "worksheet_review": """held_second_sheet held_headerless held_before_candidates held_after_candidates
+        held_between_candidates held_no_candidates held_merged_only held_section_label held_note_label
+        held_header_terms held_identifier_token held_role_title held_matches_context held_date peer_unmatched
+        peer_absent_identifier peer_same_id_and_name_separately peer_same_id peer_same_name peer_format_only
+        peer_new_pair peer_single_shape peer_multiple_tokens peer_has_ordinal peer_has_date peer_has_section
+        peer_distinct_unmatched_pairs repeats_same_section repeats_across_sections repeats_section_unknown
+        repeated_pairs_with_differing_dates repeated_pairs_with_differing_status peer_exact_same_dates""",
     "status_counts": "listed pending renewal_update_in_progress other_or_unknown",
     "native": """physical_rows physical_cells unresolved_rows candidate_rows outside_paragraphs
         outside_identifier_paragraphs outside_tabular_paragraphs authority_cue role_cue explicit_empty_cue
+        header_rows header_cells header_unmapped header_name header_identifier header_address
+        header_sector header_status header_number header_listing_date header_application_date header_expiry_date
+        residual_before residual_inside residual_after residual_single residual_number_only residual_section
+        residual_identifier residual_name residual_date residual_header residual_width_change
+        residual_filled_identity residual_missing_identity residual_structural residual_other
+        residual_dec07 residual_dec11 residual_update_labels residual_date_fields residual_trailing_next_number
+        header_footer_date_fields
+        outside_dates outside_invalid_dates outside_date_short outside_update_labels outside_place_date
+        outside_date_fields outside_dec07 outside_dec11 header_footer_paragraphs header_footer_dates
+        header_footer_update_labels header_footer_dec07 header_footer_dec11 header_footer_unresolved
         date_conflict""",
     "review": """extra_identifier_occurrences repeated_different_names repeated_different_outcomes
         corporate_form_clue corporate_name_hold contact_clue other_field_code_clue identifier_code_clue
@@ -52,8 +80,16 @@ GROUPS = {
     "text": "literal_authority",
     "pdfium": "available literal_authority",
     "pdfium_comparison": """available rows absent_boxes all_cells_match ordinal_matches
-        name_matches identifier_matches outcome_matches""",
-    "row_partition": "record_candidate header blank caption_candidate unresolved_single unresolved_multi",
+        name_matches identifier_matches outcome_matches identifier_spacing_only
+        identifier_missing_extraction identifier_text_difference""",
+    "header_review": """headers exact_repeats conflicting_repeats name identifier identifier_hint address
+        application_date sector ordinal status unknown_columns unlabelled_populated_columns""",
+    "applicant_review": """no_identifier_column empty_identifier_cell rows_with_name rows_with_address
+        rows_with_application_date rows_with_unbound_date rows_with_identifier_shape unknown_columns_with_values
+        unsafe_rows dated_candidates address_candidates unresolved_without_identifier repeated_candidate_rows""",
+    "single_review": """before_header after_header between_headers trailing merged name identifier address
+        date sector status ordinal unknown title_hint section_hint number_only identifier_shape""",
+    "row_partition": "application_without_identifier_candidate record_candidate header blank caption_candidate unresolved_single unresolved_multi",
     "field_counts": "missing_or_ambiguous_name missing_identifier multiple_identifiers conflicting_headers",
     "date_page_counts": "dec02_with_pagination " + " ".join(
         prefix+"_"+key for prefix in ("above","below","table_header")

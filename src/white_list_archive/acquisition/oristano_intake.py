@@ -125,6 +125,7 @@ class _Workbook:
     counts: Counter
     sheets: list
     sections: Counter
+    context: list
 
 
 def _text(cell):
@@ -302,7 +303,7 @@ def _read_book(raw, role):
     if len(votes) == 1 and sum(votes.values()) >= 2:
         name, ident = next(iter(votes))
         peer = {"name":name, "id":ident}
-    book = _Workbook([], [], Counter(), [], Counter())
+    book = _Workbook([], [], Counter(), [], Counter(), [])
     counts = book.counts
     counts.update(identity_layouts=len(votes), labelled_peer_sheets=sum(votes.values()))
     for rows, headers, sheet_code in groups:
@@ -335,6 +336,7 @@ def _read_book(raw, role):
                 ref = header_map[first]
                 if not (plain.get(ref["name"]) and plain.get(ref["id"])):
                     stats["leading_context"] += 1
+                    book.context.append(row)
                     for cell in row.cells.values():
                         if cell.formula or cell.repeated or cell.covered:
                             continue
@@ -396,6 +398,125 @@ def _pairs(book):
     return Counter((r.name,r.raw_identifier) for r in book.records if r.raw_identifier)
 
 
+def _calendar_cells(slot):
+    """Unassigned, non-conflicting calendar cells at the same physical columns."""
+    calendar = []
+    for col, cell in slot.cells.items():
+        if not cell.usable:
+            continue
+        shown, stored = _date(cell.text), _date(cell.iso)
+        if (cell.text and not shown) or (cell.iso and not stored) or (shown and stored and shown != stored):
+            continue
+        if shown or stored:
+            calendar.append((col, shown or stored))
+    return tuple(calendar)
+
+
+def _worksheet_review(book):
+    """Disjoint partitions plus overlapping evidence. No row changes its treatment."""
+    positions = ("before_candidates", "after_candidates", "between_candidates", "no_candidates")
+    reasons = ("absent_identifier", "same_id_and_name_separately", "same_id",
+               "same_name", "format_only", "new_pair")
+    counts = Counter(dict.fromkeys("""
+        held_second_sheet held_headerless held_merged_only held_section_label held_note_label
+        held_header_terms held_identifier_token held_role_title held_matches_context held_date
+        peer_unmatched peer_single_shape peer_multiple_tokens peer_has_ordinal peer_has_date
+        peer_has_section peer_distinct_unmatched_pairs peer_exact_same_dates
+        repeats_same_section repeats_across_sections repeats_section_unknown
+        repeated_pairs_with_differing_dates repeated_pairs_with_differing_status
+    """.split(), 0))
+    for suffix in positions:
+        counts["held_" + suffix] = 0
+    for suffix in reasons:
+        counts["peer_" + suffix] = 0
+    bounds = defaultdict(list)
+    direct = defaultdict(set)
+    groups = defaultdict(list)
+    for record in book.records:
+        bounds[record.slot.sheet].append(record.slot.row)
+        if record.raw_identifier:
+            pair = (record.name, record.raw_identifier)
+            groups[pair].append(record)
+            if record.header_bound:
+                direct[pair].add(_calendar_cells(record.slot))
+    # Compare only visible cells and column positions with leading context on
+    # labelled worksheets. A repeated display is a clue, never a title approval.
+    context = defaultdict(set)
+    for row in book.context:
+        context[tuple(row.cells.items())].add(row.sheet)
+    for row in book.held:
+        peers = bounds[row.sheet]
+        position = ("no_candidates" if not peers else "before_candidates" if row.row < min(peers)
+                    else "after_candidates" if row.row > max(peers) else "between_candidates")
+        counts["held_" + position] += 1
+        counts["held_second_sheet"] += row.sheet == ods.EXCEPTION_SHEET_INDEX + 1
+        counts["held_headerless"] += book.sheets[row.sheet - 1]["header_rows"] == 0
+        counts["held_matches_context"] += bool(context[tuple(row.cells.items())] - {row.sheet})
+        counts["held_merged_only"] += len(row.cells) == 1 and next(iter(row.cells.values())).merged
+        labels = [c.text.casefold() for c in row.cells.values() if c.text]
+        counts["held_section_label"] += any(ods.SECTION_LABEL.match(s) for s in labels)
+        counts["held_note_label"] += any(re.match(r"^(?:not[ae]|n\.?\s*b\.?|avvertenz[ae]|legenda)\b", s) for s in labels)
+        counts["held_header_terms"] += any(ods._header_key(s) in ods.NAME_HEADERS | ods.ID_HEADERS for s in labels)
+        counts["held_identifier_token"] += any(ods.IDENTIFIER_TOKEN.search(s.upper()) for s in labels)
+        counts["held_role_title"] += any(_population_label(s) in ROLES for s in labels)
+        counts["held_date"] += any(DAY.search(s) for s in labels) or bool(_calendar_cells(row))
+    names = {name for name, _ in direct}
+    ids = {identifier for _, identifier in direct}
+    # A weaker comparison only diagnoses spelling/spacing. Preserve punctuation,
+    # role labels, token order and the full original pair.
+    folded = {(name.casefold(), identifier.casefold()) for name, identifier in direct}
+    unmatched = set()
+    for record in book.records:
+        if record.header_bound:
+            continue
+        name, identifier = pair = (record.name, record.raw_identifier)
+        calendar = _calendar_cells(record.slot)
+        if pair in direct:
+            counts["peer_exact_same_dates"] += bool(calendar and calendar in direct[pair])
+            continue
+        counts["peer_unmatched"] += 1
+        if identifier:
+            unmatched.add(pair)
+        if not identifier:
+            reason = "absent_identifier"
+        elif (name.casefold(), identifier.casefold()) in folded:
+            reason = "format_only"
+        elif identifier in ids and name in names:
+            reason = "same_id_and_name_separately"
+        elif identifier in ids:
+            reason = "same_id"
+        elif name in names:
+            reason = "same_name"
+        else:
+            reason = "new_pair"
+        counts["peer_" + reason] += 1
+        counts["peer_single_shape"] += bool(ods.LITERAL_ID_SHAPE.fullmatch(identifier.upper()))
+        counts["peer_multiple_tokens"] += bool(ods._multi_identifier_clues(identifier))
+        counts["peer_has_ordinal"] += bool(ods.ASCII_ORDINAL.fullmatch(record.slot.plain().get(1, "")))
+        counts["peer_has_date"] += bool(calendar)
+        counts["peer_has_section"] += bool(record.section)
+    counts["peer_distinct_unmatched_pairs"] = len(unmatched)
+    for records in groups.values():
+        if len(records) < 2:
+            continue
+        sections = [r.section for r in records if r.section]
+        # One first occurrence per evidenced section. Without any section
+        # reserve one unassigned occurrence as the baseline, independent of order.
+        counts["repeats_same_section"] += len(sections) - len(set(sections))
+        counts["repeats_across_sections"] += max(0, len(set(sections)) - 1)
+        counts["repeats_section_unknown"] += len(records) - max(1, len(sections))
+        calendars = {_calendar_cells(r.slot) for r in records} - {()}
+        states = {r.status for r in records} - {"not_stated", "unclassified"}
+        counts["repeated_pairs_with_differing_dates"] += len(calendars) > 1
+        counts["repeated_pairs_with_differing_status"] += len(states) > 1
+    if (sum(counts["held_" + k] for k in positions) != len(book.held)
+            or sum(counts["peer_" + k] for k in reasons) != counts["peer_unmatched"]
+            or sum(counts[k] for k in ("repeats_same_section", "repeats_across_sections",
+                                       "repeats_section_unknown")) != sum(len(v) - 1 for v in groups.values())):
+        raise ValueError("Worksheet evidence partition mismatch")
+    return dict(counts)
+
+
 def _inventory(book):
     pairs = _pairs(book)
     explicit = {(r.name,r.raw_identifier) for r in book.records if r.header_bound and r.raw_identifier}
@@ -414,6 +535,7 @@ def _inventory(book):
         # Compare all displayed cells and the explicit section, retaining every occurrence.
         exact[r.section, tuple(r.slot.cells.items())] += 1
     return dict(counts=dict(book.counts), sheets=book.sheets, section_memberships=dict(book.sections),
+                worksheet_review=_worksheet_review(book),
                 candidates=len(book.records), nonempty_accounted=True,
                 repeated_pair_occurrences=sum(n-1 for n in pairs.values()),
                 repeated_display_occurrences=sum(n-1 for n in exact.values()),
