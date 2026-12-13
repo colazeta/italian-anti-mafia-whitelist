@@ -17,6 +17,8 @@ _REVISION = re.compile(r"[0-9a-f]{40}")
 INTERPRETATION_PATHS = (
     "src/white_list_archive/parsers",
     "src/white_list_archive/publishing",
+    "src/white_list_archive/acquisition/oristano_intake.py",
+    "src/white_list_archive/acquisition/oristano_ods_preflight.py",
     "src/white_list_archive/acquisition/national_index.py",
     "pyproject.toml",
 )

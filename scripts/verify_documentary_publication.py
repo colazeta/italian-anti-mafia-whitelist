@@ -51,6 +51,89 @@ def expected():
     return dict(schema_version=1, checks=[row])
 
 
+# Finite clearance for one-dimensional counts only, separate from the company
+# derivative. The three values cover all documentary observations in one register,
+# including outcomes of applications. Never publish the cross-tabulation by series.
+STATUS_TRIALS = {
+    # stem: (canonical SHA-256 in the private readback, run, job, date basis)
+    'biella-2026-12-04-national': ('57785534507d8297f3e4fa1e263448a1a377e89bcf9571afd3cbe231bfb6c0f4',
+                                  49115487936, 151084703717, 'edizione'),
+    'como-2026-12-01': ('6ca32c3128677c8566ff9620d0800b0b246fd71f0f56f6da28a53731afaa64a4',
+                        49115487936, 151084703717, 'edizione'),
+    'potenza-2026-12-13': ('c64ba7bd3914d7b6d62d0b54367243a52fb64297f6f149ccb7850cec2b2bd039',
+                           49120304516, 151099850375, 'osservazione'),
+}
+STATUS_DATA = re.compile(rb"^const STATUS_TOTALS = (.+); // documentary counts$", re.M)
+CATEGORIES = ('listed', 'renewal_update_in_progress', 'pending')
+
+
+def status_row(stem, trial, pin):
+    from datetime import date
+    sha, run, job, basis = pin
+    if digest(canonical(trial)) != sha or basis not in ('edizione', 'osservazione'):
+        raise ValueError('Unverified aggregate trial')
+    sources = trial['config']['sources']
+    changes = trial['changes']
+    keys = {src['source_key'] for src in sources}
+    roles = sorted(src['population_scope'] for src in sources)
+    if (len(keys) != len(sources) or keys != changes.keys() or keys != trial['parser_versions'].keys()
+            or roles not in (['applicant', 'listed'], ['listed_and_applicant'])):
+        raise ValueError('Incomplete aggregate populations')
+    authority = sources[0]['authority_key']
+    day = date.fromisoformat(sources[0]['reference_date']).isoformat()
+    if not re.fullmatch('[a-z][a-z-]*', authority) or not stem.startswith(authority+'-'+day):
+        raise ValueError('Unrecognised aggregate authority or day')
+    counts = dict.fromkeys(CATEGORIES, 0)
+    for src in sources:
+        change = changes[src['source_key']]
+        values = change['statuses']
+        if (src['authority_key'] != authority or src['register_key'] != authority+'-ordinary'
+                or src['reference_date'] != day or change['reference_date'] != day
+                or src['sha256'] != change['sha256'] or src['parser'] != change['parser']
+                or not values or values.keys() - counts.keys()
+                or any(type(n) is not int or n < 0 for n in values.values())
+                or type(change['count']) is not int or not 0 < change['count'] == sum(values.values())
+                or src['expected_source_rows'] != change['count']):
+            raise ValueError('Inconsistent aggregate series')
+        for category, n in values.items():
+            counts[category] += n
+    # Hold the whole comparison, including the total, if subtraction could reveal a small cell.
+    if min(counts.values()) < 10:
+        raise ValueError('Small or missing aggregate category')
+    url = f'https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/{run}/job/{job}'
+    if not JOB.fullmatch(url):
+        raise ValueError('Invalid aggregate proof')
+    return dict(authority=authority, day=day, basis=basis, total=sum(counts.values()), **counts, proof=url)
+
+
+def status_totals():
+    folder = ROOT/'data/publication/archive_trials'
+    rows = [status_row(stem, json.loads((folder/(stem+'.json')).read_bytes()), pin)
+            for stem, pin in STATUS_TRIALS.items()]
+    # The previously checked Taranto comparison remains a single result.
+    t = expected()['checks'][0]
+    rows.append(dict(authority='taranto', day=t['reference_date'], basis='edizione',
+                     listed=t['listed'], renewal_update_in_progress=t['renewal_update_in_progress'],
+                     pending=t['applicants'], total=t['listed_source']+t['applicants'], proof=t['verification_url']))
+    if len({r['authority'] for r in rows}) != len(rows):
+        raise ValueError('Duplicate aggregate authority')
+    return sorted(rows, key=lambda row: row['authority'])
+
+
+def status_identities():
+    return {row['authority']: digest(canonical({k: v for k, v in row.items() if k != 'proof'}))
+            for row in status_totals()}
+
+
+def refresh_status_totals():
+    path = ROOT/'public-site/app.js'
+    original = path.read_bytes()
+    if len(STATUS_DATA.findall(original)) != 1:
+        raise ValueError('Expected exactly one aggregate declaration')
+    path.write_bytes(STATUS_DATA.sub(lambda _: b'const STATUS_TOTALS = '+canonical(status_totals())
+                                     +b'; // documentary counts', original))
+
+
 RESEARCH = re.compile(rb"^const TARANTO_RESEARCH = (.+); // evidence-bound research$", re.M)
 ASSESSMENT = ROOT/'docs/publication/riuso/taranto-2026-12-11'
 ROMAN = 'I II III IV V VI VII VIII IX X'.split()
@@ -118,6 +201,10 @@ def validate(shell):
                                                           b'2016/679/oj/ita', b'3134436')):
         raise ValueError('Missing public privacy note')
     check_rights(shell)
+    if (STATUS_DATA.findall(shell['app.js']) != [canonical(status_totals())]
+            or b'download="stati-documentali.csv"' not in shell['app.js']
+            or b'id="source-totals"' not in shell['app.js']):
+        raise ValueError('Unverified aggregate comparison or missing export')
     # A different source URL for the same counts is not another update.
     row = {k: v for k, v in approved['checks'][0].items() if not k.endswith('_url')}
     return digest(canonical(row))
@@ -142,15 +229,19 @@ def confirm(base_url, shell, *, fetch=download, sleep=time.sleep):
                 sleep(5*attempt)
     if validate(live) != identity:
         raise ValueError('Online comparison identity changed')
-    return dict(documentary_comparison_verified=identity, authority_key='taranto',
+    return dict(status_totals_verified=status_identities(), documentary_comparison_verified=identity, authority_key='taranto',
                 reference_date=expected()['checks'][0]['reference_date'], registry_publications_attributed=0,
                 research_csv_sha256=digest(research_csv()), privacy_note_verified=True, rights_contact_verified=True, public_assets={k: digest(v) for k, v in live.items()})
 
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--base-url')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--base-url')
+    mode.add_argument('--refresh-totals', action='store_true', help='Regenerate only the reviewed status counts')
     args = parser.parse_args()
+    if args.refresh_totals:
+        refresh_status_totals()
     shell = {k: (ROOT/'public-site'/k).read_bytes() for k in SHELL}
     if args.base_url:
         print(json.dumps(confirm(args.base_url, shell), sort_keys=True))

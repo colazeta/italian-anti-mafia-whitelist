@@ -71,6 +71,7 @@ from white_list_archive.parsers.milano_webapp import PARSERS as MILANO_PARSERS
 from white_list_archive.parsers.modena_tables import PARSERS as MODENA_PARSERS
 from white_list_archive.parsers.como_html import PARSERS as COMO_PARSERS
 from white_list_archive.parsers.firenze_sources import parse_firenze_applicants, parse_firenze_listed
+from white_list_archive.parsers.oristano_ods import PARSERS as ORISTANO_PARSERS
 from white_list_archive.parsers.taranto_html import PARSERS as TARANTO_PARSERS
 from white_list_archive.parsers.lecce_tables import PARSERS as LECCE_PARSERS
 from white_list_archive.parsers.messina_tables import PARSERS as MESSINA_PARSERS
@@ -1223,6 +1224,7 @@ def _parse_source(path: Path | dict[str, Path], cfg: dict[str, Any]) -> ParsedBa
         or MODENA_PARSERS.get(cfg["parser"])
         or COMO_PARSERS.get(cfg["parser"])
         or FIRENZE_PARSERS.get(cfg["parser"])
+        or ORISTANO_PARSERS.get(cfg["parser"])
         or TARANTO_PARSERS.get(cfg["parser"])
         or LECCE_PARSERS.get(cfg["parser"])
         or MESSINA_PARSERS.get(cfg["parser"])

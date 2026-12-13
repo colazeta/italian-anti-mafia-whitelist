@@ -1,6 +1,6 @@
 # Prima edizione delle serie mancanti
 
-Il censimento su main rilegge due ricevute indipendenti per ogni popolazione e confronta i byte. Il lettore opera soltanto sugli originali riconosciuti per entrambe le popolazioni. I valori individuali restano in memoria nel processo protetto. Nei log escono solo conteggi, indicatori e date documentali ammesse. Il confronto non assegna alcuna data a una serie, non modifica il selettore e non autorizza pubblicazioni.
+Il censimento su main rilegge due ricevute indipendenti per ogni popolazione e confronta i byte. Il lettore opera soltanto sugli originali riconosciuti per entrambe le popolazioni. I valori individuali restano in memoria nel processo protetto. Nei log escono solo conteggi, indicatori e date documentali ammesse. Il confronto diagnostico lascia invariate le date e la selezione. Soltanto i casi espressamente riesaminati possono proseguire con una prova privata.
 
 | Autorità | Riscontro richiesto | Punto che rimane da risolvere |
 | --- | --- | --- |
@@ -36,3 +36,14 @@ La [verifica successiva](https://github.com/colazeta/italian-anti-mafia-whitelis
 4. **Rovigo**. Il secondo lettore funziona ma non conferma la geometria. Le 288 righe comuni nella prima serie non risolvono lo scarto fra 288 e 287 candidate. Nella seconda serie la conversione perde la struttura delle 46 candidate. Le cinque righe residue precedono i dati in ciascuna serie. La divergenza richiede una verifica indipendente e produce uno stato parziale.
 5. **Savona**. La differenza fra le due letture riguarda il testo dell’identificativo, non i soli spazi. Conservare entrambe le rappresentazioni nell’originale e sospendere l’interpretazione della cella dubbia.
 6. **Reggio Calabria**. I conteggi e le impronte si ripetono. La data dell’elenco delle domande resta da provare separatamente.
+
+## Ripresa automatica dopo le acquisizioni
+
+Alla conclusione positiva dei robot, il primo gruppo del trasformatore verifica sullo stesso stato congelato tutti i territori senza osservazioni. Il lavoro precede il controllo SQL. Tre letture indipendenti possono procedere in parallelo. Le scritture e le verifiche nazionali restano seriali. Le modifiche ai lettori attivano lo stesso censimento sul ramo principale nel percorso di revisione. Nessun avvio si basa sul testo del commit per questa procedura.
+
+1. Cercare nel job la sintesi `coverage_census` con `report_verified=true`. Controllare revisione dei robot e selettore. Per ogni territorio consultare `coverage_result.delivery.next_action`. Le coppie con quattro ricevute distinte hanno anche un fascicolo privato con le impronte delle due fonti e il riferimento alla verifica. I dati personali non escono dal processo.
+2. Una coppia riconciliata con lettore e date già riesaminati genera una proposta di prova. Il primo caso è [Oristano](../sources/oristano-private-trial-2026-12-09.md). Il worker rilegge l'archivio e confronta l'intera proposta con la versione pubblica. Il file di prova provvisorio viene rimosso anche in caso di errore. Un esito `national_replay_blocked` impone la verifica della causa prima della distribuzione. Una proposta già versionata passa al controllo della ricevuta senza ripetere la prova a ogni giro.
+3. Per `review_trial_for_tracking`, salvare localmente il log del solo job verificato. Eseguire `python scripts/prepare_first_trial.py JOB.log oristano /tmp/trial.json`. Confrontare l'impronta con la ricevuta nazionale e la revisione con il codice in esame. Il comando produce soltanto metadati per la revisione. Dopo il riesame, inserire la prova e il riferimento nel catalogo mediante PR. Confermare la nuova ricevuta sul commit esatto prima di usare la scheda di riuso o la proiezione societaria. Non attribuire alcuna approvazione alla prova provvisoria.
+4. Per le altre coppie risolvere la causa specifica. Una nuova versione del lettore richiede una verifica delle fonti e dei conteggi. Un ruolo mancante o un diverso regime non si possono completare per analogia. Il blocco #219 resta in vigore.
+
+Misurare separatamente le date di controllo, la prima edizione pubblicata, i riepiloghi e le serie societarie. I conteggi per stato su [Prefetture](https://colazeta.github.io/italian-anti-mafia-whitelist/#prefectures) hanno un identificativo stabile per autorità, data e valori riletti. La sola aggiunta del collegamento a una verifica non cambia questo identificativo.

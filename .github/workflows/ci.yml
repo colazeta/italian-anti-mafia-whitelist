@@ -1,8 +1,20 @@
 name: CI
 
 on:
+  # Test the proposed merge on each PR and the integrated tree on main.
+  # A topic branch push would otherwise run the entire database suite twice.
   push:
+    branches: [main]
+    tags: ['**']
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   static-and-db:

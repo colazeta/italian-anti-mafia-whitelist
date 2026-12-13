@@ -70,11 +70,12 @@ Each successful extraction carries `review_status=unapproved_candidate_extractio
 The original unbound discovery capture remains unbound. No source
 administrative date, canonical entity decision or publication event is inferred.
 
-Each shard attempts up to six new candidates per execution. The worker visits
-different authorities in turn, rotating its starting position by UTC day. Two
-slots in each group of six draw from the oldest end of an authority’s queue.
-The other four draw from the newest end. All selected jobs remain accounted
-for even when the budget closes. A deferred job has no processing credit.
+Each shard budgets six new attempts per execution, four for documents verified
+on the robot's latest check and two for history. Both queues rotate across
+authorities by UTC day. When one queue is exhausted the other uses its spare
+capacity. A reused receipt consumes no attempt. See `current_check_attempts`
+and `historical_attempts`. A recent check alone cannot establish an edition
+date. Deferred work receives no processing credit.
 
 ### Progress across commits
 

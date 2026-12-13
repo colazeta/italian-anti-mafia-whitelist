@@ -463,6 +463,19 @@ def _build_with_preserved_public_sources(
     return registry
 
 
+def _retain_directory_timestamp(directory: dict, selected_bytes: bytes) -> dict:
+    """An identical, fully preserved directory is not a new edition.
+
+    Only reuse the selected generation time if doing so reconstructs *all*
+    verified bytes, including mapping status, dates, links and row order.
+    """
+    selected_time = json.loads(selected_bytes)["meta"]["generated_at"]
+    prior = {**directory, "meta": {**directory["meta"], "generated_at": selected_time}}
+    if json.dumps(prior, ensure_ascii=False, separators=(",", ":")).encode() == selected_bytes:
+        return prior
+    return directory
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Build public national registry and Prefecture index with explicit source/canonical authority aliases"
@@ -534,6 +547,9 @@ def main(argv: list[str] | None = None) -> int:
             prefectures,
             args.authority_aliases,
         )
+
+        if selected_directory is not None and len(preserved_keys) == len(config["sources"]):
+            prefectures = _retain_directory_timestamp(prefectures, selected_directory.read_bytes())
 
     args.registry_json.parent.mkdir(parents=True, exist_ok=True)
     args.registry_json.write_text(

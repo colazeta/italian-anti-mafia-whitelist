@@ -160,6 +160,15 @@ jobs:
             sleep $((attempt * 3))
           done
           python -m pip install -e '.[publication,storage,database]' pytest
+      # One archive-only pass per successful territorial sweep. Never consume a PR artifact.
+      - name: Prepare first editions independently of analytical storage
+        id: first-editions
+        if: github.event_name == 'workflow_run' && matrix.shard == 0
+        timeout-minutes: 12
+        continue-on-error: true
+        env:
+          EVIDENCE_DATABASE_URL: ''
+        run: python scripts/coverage_census.py
       # One bounded TLS/SELECT probe per existing protected shard. Keep
       # archive-only work independent; an unavailable DB is a final failure.
       - name: Check private database availability without exposing provider details
@@ -535,6 +544,10 @@ jobs:
           path: /tmp/public-actions/white-list-auto-transform/summary.json
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Surface incomplete territorial evidence after independent work
+        if: always() && steps.first-editions.outcome == 'failure'
+        run: exit 1
 
       - name: Surface blocked private database stages after independent work
         if: ${{ always() && !cancelled() && (steps.db-preflight.outcome != 'success' || steps.db-preflight.outputs.available != 'true' || steps.ascoli-write.outcome == 'failure' || steps.historical-write.outcome == 'failure') }}

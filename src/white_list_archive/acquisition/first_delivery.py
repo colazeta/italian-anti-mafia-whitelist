@@ -1,0 +1,145 @@
+"""Route unselected pairs without granting release authority or inventing a parser."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+import re
+
+from . import first_edition
+from ..publishing.frozen_release import configuration_sha256 as digest
+
+# These are actions on the known pairs, never an exception to the release gates.
+REVIEW = {
+    'reggio-calabria': 'hold_219_prove_applicant_edition',
+    'rovigo': 'reconcile_native_and_converted_grids',
+    'savona': 'resolve_authority_date_and_identifier_conflict',
+    'venezia': 'reconcile_groups_and_activity_repeats',
+    'vicenza': 'verify_workbook_fields_and_edition',
+}
+ROLES = first_edition.ROLES
+TRIALS = Path('data/publication/archive_trials')
+
+
+def _route(row):
+    intake = row['intake']
+    if intake['status'] != 'receipts_verified':
+        if intake['status'] == 'not_enrolled':
+            return {
+                'distinct_labelled_pair': 'review_scope_and_bind_both_sources',
+                'partial_or_multiple': 'resolve_population_links',
+                'html_table_review': 'check_table_headers_and_roles',
+                'incomplete_check': 'recover_check',
+                'incomplete_page_evidence': 'recover_landing_evidence',
+                'archive_or_page_unverified': 'verify_archived_page',
+            }.get(row['status'], 'review_documentary_roles')
+        return {'html_changed': 'review_changed_page_and_rebind',
+                'review_pins': 'review_changed_inputs'}.get(intake['status'], 'recover_receipts')
+    key = row['authority']
+    physical = intake['physical']
+    if physical['state'] == 'unverified':
+        return 'repeat_physical_verification'
+    if physical['state'] == 'no_reader':
+        return 'bind_reviewed_reader'
+    if row['status'] != 'distinct_labelled_pair':
+        return 'reconcile_landing_and_receipts'
+    if key in REVIEW:
+        return REVIEW[key]
+    if physical['state'] != 'diagnostic_only':
+        return 'resolve_partial_evidence'
+    if key == 'oristano':
+        if not all(physical.get('pages', {}).get(role, {}).get('dec09_notice_and_anchor_agree') is True
+                   for role in ROLES):
+            return 'verify_both_dated_notices'
+        if not all(physical[role].get('trial_reconciled') is True for role in ROLES):
+            return 'reconcile_ods_context_and_sections'
+        return 'prepare_private_trial'
+    return 'review_edition_and_parser'
+
+
+def _oristano_trial(row, pins, revision, selector, national):
+    """Only this version of this pair is qualified for private comparison."""
+    from ..parsers import oristano_ods as parser
+
+    sources, changes = [], {}
+    for role in ROLES:
+        cfg = parser.config(role)
+        spec, pin = row['intake']['physical'][role], pins[role]
+        count, unknown = spec['trial_records'], spec['trial_unknown_status']
+        fp = spec['trial_records_sha256']
+        if (cfg['authority_key'] != row['authority'] or cfg['population_scope'] != role
+                or cfg['source_key'] != pin['source_key'] or cfg['sha256'] != pin['sha256']
+                or cfg['resource_url'] != pin['url'] or row['verified'][role] != [cfg['sha256']]
+                or type(count) is not int or count != cfg['expected_source_rows'] or count <= 0
+                or type(unknown) is not int or not 0 <= unknown <= count
+                or spec['nonempty_accounted'] is not True or spec['trial_context_unresolved'] != 0
+                or not re.fullmatch('[0-9a-f]{64}', fp)):
+            raise ValueError('Unbound physical comparison')
+        known = 'listed' if role == 'listed' else 'pending'
+        statuses = {known: count - unknown, 'other_or_unknown': unknown}
+        changes[cfg['source_key']] = dict(count=count, records_sha256=fp,
+            statuses={k:v for k,v in statuses.items() if v},
+            **{k:cfg[k] for k in ('reference_date','parser','sha256')})
+        sources.append(cfg)
+    if any(s['authority_key'] == row['authority'] or s['source_key'] in changes for s in national['sources']):
+        raise ValueError('Already published or colliding series')
+    target = dict(national, sources=national['sources'] + sources)
+    return dict(config=dict(national, sources=sources), changes=changes, robot_revision=revision,
+                parser_versions={k: parser.PARSER_VERSION for k in changes},
+                trial=dict(schema_version=1, baseline_manifest_sha256=digest(selector),
+                           source_config_sha256=digest(target), expansion_authorities=[row['authority']],
+                           review_document='docs/sources/oristano-private-trial-2026-12-09.md'))
+
+
+def route(row, robot, revision, selector, national):
+    """Public closed action plus private work order. Never return source metadata in the action."""
+    key = row['authority']
+    if robot['authority_key'] != key or not re.fullmatch('[a-f0-9]{40}', revision):
+        raise ValueError('Unbound routing identity')
+    action = _route(row)
+    result = dict(next_action=action)
+    if row['intake']['status'] != 'receipts_verified':
+        return result, None
+    # enrol() has already established the ordinary L190 scope and unique mappings.
+    bindings = robot['capture_bindings']
+    pins = {p['population_scope']:p for p in bindings}
+    if (len(bindings) != 2 or set(pins) != set(ROLES) or any(p['authority_key'] != key for p in bindings)
+            or len({p['source_key'] for p in bindings}) != 2 or len({p['sha256'] for p in bindings}) != 2):
+        raise ValueError('Inconsistent population scope')
+    packet = dict(schema_version=1, authority=key, regime='WL-REGIME-L190-2012',
+                  robot_revision=revision, baseline_manifest_sha256=digest(selector),
+                  inputs=pins, physical_reader=first_edition.READERS.get(key), next_action=action,
+                  publication_approved=False)
+    if action == 'prepare_private_trial':
+        trial = _oristano_trial(row, pins, revision, selector, national)
+        packet['request'] = trial
+        result['trial_sha256'] = digest(trial)
+    result['packet_sha256'] = digest(packet)
+    return result, packet
+
+
+def trial_path(request):
+    source = request['config']['sources'][0]
+    name = source['authority_key'] + '-' + source['reference_date']
+    if not re.fullmatch('[a-z0-9-]+-[0-9]{4}-[0-9]{2}-[0-9]{2}', name):
+        raise ValueError('Invalid private trial name')
+    return TRIALS / (name + '.json')
+
+
+def rehearse(request, runner):
+    """One provisional trial only. A durable distribution decision still needs a tracked replay."""
+    path = trial_path(request)
+    if path.is_symlink() or path.parent.is_symlink():
+        raise ValueError('Unexpected trial path')
+    if path.exists():
+        prior = json.loads(path.read_bytes())
+        return ('check_tracked_receipt' if all(prior.get(k) == request[k]
+                for k in ('trial', 'config', 'changes', 'parser_versions')) else 'review_trial_conflict')
+    # Never overwrite a tracked trial. Keep the existing protected stage and its
+    # exact path contract. Only metadata is transiently on disk outside the stage.
+    with path.open('x', encoding='utf-8') as stream:
+        try:
+            json.dump(request, stream, sort_keys=True, ensure_ascii=False, allow_nan=False)
+            stream.flush()
+            return 'national_replay_blocked' if runner([path]) else 'review_trial_for_tracking'
+        finally:
+            path.unlink()

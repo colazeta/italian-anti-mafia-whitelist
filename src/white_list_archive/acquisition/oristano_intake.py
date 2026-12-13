@@ -573,10 +573,65 @@ def read_private_pair(originals):
     return {role:_read_book(originals[role], role) for role in ROLES}
 
 
+def verify_edition(sources, robot, store):
+    """Recheck the two dated notices alongside the frozen ODS capture receipts."""
+    from . import first_edition, rotating_coverage as rotation
+    from ..parsers.oristano_ods import config
+
+    expected = [config(role) for role in ROLES]
+    if (len(sources) != 2 or not all(item in sources for item in expected)
+            or robot.get("authority_key") != "oristano" or robot.get("population_mapping_reviewed") is not True
+            or robot.get("status") not in {"unchanged", "changed", "baseline"}
+            or not robot.get("checked_at") or robot["checked_at"] != robot.get("last_successful_check_at")):
+        raise ValueError("Both Oristano sources and one successful check required")
+    start = rotation.transform._capture_timestamp_utc(robot["checked_at"])
+    ids = set()
+    for cfg in expected:
+        role = cfg["population_scope"]
+        _, digest, size = first_edition.ORISTANO_PAGES[role]
+        entry = rotation._entry(robot, cfg["source_page_url"], "landing", start)
+        if not entry or entry["state"]["sha256"] != digest or entry["state"]["byte_size"] != size:
+            raise ValueError("Oristano edition page changed")
+        page, proof = rotation._verify(store, entry)
+        if (len(page) != size or sha256(page).hexdigest() != digest
+                or not inspect_landing(page, role)["dec09_notice_and_anchor_agree"]):
+            raise ValueError("Oristano edition evidence missing or conflicting")
+        ids.add(proof["capture_id"])
+    if len(ids) != 2:
+        raise ValueError("Oristano notices require separate captures")
+
+
+def _trial_summary(books):
+    """Exercise the exact company filter over both populations, without exporting any row."""
+    from ..parsers.oristano_ods import _project, config
+    from ..publishing.companies import project
+    from ..publishing.publication_handoff import records_digest
+
+    summaries, records, sources = {}, [], []
+    for role in ROLES:
+        rows, summaries[role] = _project(books[role], role)
+        if summaries[role]["trial_reconciled"]:
+            summaries[role]["trial_records_sha256"] = records_digest(rows)
+        records.extend(rows)
+        cfg = config(role)
+        sources.append({k: cfg[k] for k in ("source_key", "authority_key", "register_key",
+                                           "population_scope", "reference_date", "sha256", "parser")})
+    if all(v["trial_reconciled"] for v in summaries.values()):
+        meta = dict(record_count=len(records), source_count=2, sources=sources,
+                    authority_count=1, authority_counts={"oristano": len(records)},
+                    register_count=1, register_counts={"oristano-ordinary": len(records)},
+                    status_counts=dict(Counter(r["source_status"] for r in records)))
+        for series in project(dict(meta=meta, records=records))["series"]:
+            summaries[series["population"]]["trial_corporate_rows"] = len(series["rows"])
+    return summaries
+
+
 def inspect_pair(originals):
     """Release counts only. Coverage of physical slots is not a logical row approval."""
     books = read_private_pair(originals)
-    return dict(listed=_inventory(books["listed"]), applicant=_inventory(books["applicant"]),
+    trial = _trial_summary(books)
+    return dict(listed={**_inventory(books["listed"]), **trial["listed"]},
+                applicant={**_inventory(books["applicant"]), **trial["applicant"]},
                 cross_population_literal_pairs=len(_pairs(books["listed"]).keys() & _pairs(books["applicant"]).keys()),
                 approvals=0, publications=0, rows_released=0, edition_approved=False,
                 logical_record_census_approved=False, privacy_approved=False, publication_eligible=False)

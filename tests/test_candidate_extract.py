@@ -1,6 +1,7 @@
 """Safety and regression tests for automatic private extraction of new source URLs."""
 from __future__ import annotations
 
+from collections import Counter
 from io import BytesIO
 import json
 from pathlib import Path
@@ -314,6 +315,112 @@ def test_priority_rotates_across_authorities_and_retains_all_ages():
         visits.update(j["authority_key"] for j in first)
     assert len(visits) == 13
     assert list(c._fair_queue([], 0)) == []
+
+
+def _at_latest_check():
+    return {
+        "role": "candidate", "capture_history": [_capture()],
+        "last_checked_at": "2026-11-13T12:59:00+01:00",
+        "capture_ids": ["synthetic-capture-01"],
+        "sha256": HASH_NEW, "archived_sha256": HASH_NEW, "byte_size": 200,
+    }
+
+
+@pytest.mark.parametrize("mismatch", [
+    {"last_checked_at": "2026-11-13T11:58:00Z"},
+    {"last_checked_at": "2026-11-13T11:59:00"},
+    {"capture_ids": []}, {"capture_ids": None}, {"capture_ids": ["different"]},
+    {"sha256": HASH_OLD}, {"archived_sha256": HASH_OLD}, {"byte_size": 199},
+])
+def test_current_queue_needs_matching_check_and_capture_but_never_changes_identity(mismatch):
+    state, cfg, robots = _fixture()
+    robot = state["robots"]["catania"]
+    robot["checked_at"] = "2026-11-13T11:59:00Z"
+    item = robot["resources"][NEW_LIST] = _at_latest_check()
+
+    def candidate():
+        jobs, deferred = c.select_candidate_jobs(state, cfg, robots)
+        assert not deferred
+        assert next(job for job in jobs if job["url"] == NEW_APPLICANTS)["queue"] == "historical"
+        return next(job for job in jobs if job["url"] == NEW_LIST)
+
+    current = candidate()
+    assert current["queue"] == "current_check"
+    item.update(mismatch)
+    historical = candidate()
+    assert historical["queue"] == "historical"
+    assert c._identity(historical, SHA_CODE) == c._identity(current, SHA_CODE)
+    assert c._identity(current, SHA_CODE)["source_reference_date"] is None
+
+
+def test_both_queues_rotate_all_authorities_within_their_reserved_tours():
+    jobs = [{"authority_key": str(i), "queue": queue}
+            for queue in ("current_check", "historical") for i in range(12)]
+    seen = {key: set() for key in ("current_check", "historical")}
+    for day in range(6):
+        used = Counter()
+        all_jobs = []
+        for job in c._scheduled_jobs(jobs, day, used):
+            all_jobs.append(job)
+            if used.total() < 6:
+                used[job["queue"]] += 1
+                seen[job["queue"]].add(job["authority_key"])
+        assert used == {"current_check": 4, "historical": 2}
+        assert sorted(map(id, jobs)) == sorted(map(id, all_jobs))
+        assert len(seen["current_check"]) == min(12, 4 * (day + 1))
+        assert len(seen["historical"]) == 2 * (day + 1)
+
+
+@pytest.mark.parametrize("current,history,cached_current,cached_history,expected", [
+    (8, 8, 1, 0, (4, 2)), (0, 9, 0, 0, (0, 6)), (1, 8, 0, 0, (1, 5)),
+    (8, 0, 0, 0, (6, 0)), (8, 1, 0, 0, (5, 1)), (2, 1, 0, 0, (2, 1)),
+    (8, 8, 8, 0, (0, 6)), (8, 8, 0, 8, (6, 0)), (8, 8, 6, 7, (2, 1)),
+])
+def test_cli_budgets_attempts_after_reuse_and_transfers_unused_slots(
+        tmp_path, monkeypatch, current, history, cached_current, cached_history, expected):
+    from white_list_archive.storage import evidence
+
+    state, cfg, robots = _fixture()
+    robot = state["robots"]["catania"]
+    robot["checked_at"] = "2026-11-13T11:59:00Z"
+    robot["resources"] = {
+        NEW_LIST.replace("13-novembre", f"serie-{i:02}"): (
+            _at_latest_check() if i < current else
+            {"role": "candidate", "capture_history": [_capture()]}
+        ) for i in range(current + history)
+    }
+    args = []
+    for option, content in (("state", state), ("source-config", cfg), ("robot-catalog", robots),
+                            ("report", {}), ("public-report", {})):
+        file = tmp_path / option
+        file.write_text(json.dumps(content))
+        args += ["--" + option, str(file)]
+
+    store = _store()
+    monkeypatch.setattr(evidence.StoreConfig, "from_env", lambda: store.config)
+    monkeypatch.setattr(evidence, "client_for", lambda settings: store.client)
+    monkeypatch.setattr(evidence, "EvidenceStore", lambda *args: store)
+    hits = Counter()
+
+    def simulate(job, **kwargs):
+        queue = job["queue"]
+        hits[queue] += 1
+        if queue == "current_check" and hits[queue] <= cached_current:
+            return {"status": "reused_candidate_quarantine", "private_readback": True}
+        if queue == "historical" and hits[queue] <= cached_history:
+            return {"status": "reused_candidate_extraction", "private_readback": True}
+        raise OSError("private infrastructure failure")
+
+    monkeypatch.setattr(c, "extract_one", simulate)
+    assert c.main(args + ["--code-revision", SHA_CODE]) == 1
+    raw = (tmp_path / "public-report").read_text()
+    out = json.loads(raw)
+    assert (out["current_check_files"], out["historical_files"]) == (current, history)
+    assert (out["current_check_attempts"], out["historical_attempts"]) == expected
+    assert out["new_attempts"] == out["unverified_attempts"] == sum(expected)
+    assert out["deferred"] + hits.total() == out["candidate_files"] == current + history
+    assert out["publications"] == 0
+    assert "https" not in raw and "private infrastructure" not in raw and "catania" not in raw
 
 
 def test_private_candidate_fingerprint_covers_code_and_keeps_producing_revision(tmp_path, monkeypatch):
