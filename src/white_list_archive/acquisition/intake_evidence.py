@@ -43,6 +43,32 @@ def indexed_pair(robot, report):
     return pair
 
 
+def _table_review(raw, population, captured_at, expected):
+    """Distinguish identical markup from a reconciled physical and dated population."""
+    from .la_spezia_archive_preflight import review_source_content
+    from .release_readiness import explicit_update_date
+
+    try:
+        table = review_source_content(raw, population)
+        if table["physical_rows"] != expected:
+            return {"status": "inconsistent_row_count"}
+        counts = table["counts"]
+        residual = table["residual_table_review"]
+        try:
+            page_marker = explicit_update_date(raw, captured_at)
+        except ValueError:
+            page_marker = None
+        return dict(status="diagnostic_only", page_update_marker=page_marker, edition_approved=False,
+                    header_rows=counts.get("exact_header_rows", 0), blank_rows=counts.get("blank_rows", 0),
+                    attributable=counts.get("data_shaped_rows_under_exact_header", 0),
+                    unresolved=residual["unresolved_nonblank_rows"],
+                    overlap=residual["unresolved_shape_counts"].get("exact_tuple_overlap_with_attributed_rows", 0),
+                    other_notes=counts.get("note_other_review_required", 0),
+                    outcomes=counts.get("outcome_nonblank_review_required", 0))
+    except Exception:
+        return {"status": "unverified"}
+
+
 def _drift(robot, report, store, proofs):
     differences = {}
     for pin in robot["capture_bindings"]:
@@ -63,6 +89,9 @@ def _drift(robot, report, store, proofs):
         before, proofs[scope+"_before"] = rotation._verify(store, {"url": url, "state": old})
         after, proofs[scope+"_after"] = rotation._verify(store, entry)
         differences[scope] = compare(before, after, scope)
+        if robot["authority_key"] == "la-spezia":
+            differences[scope]["physical_review"] = _table_review(
+                after, scope, entry["state"]["captured_at"], differences[scope]["after_rows"])
     return differences
 
 

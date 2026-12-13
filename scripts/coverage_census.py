@@ -138,7 +138,10 @@ def census(state, store, ledger, selector, catalog, revision, *, root=Path("."))
         if key in worksheet_titles.ORIGINALS:
             item['workbooks'] = worksheet_titles.inspect_titles(robots[key], state['robots'][key], store, proofs[key])
         results.append(item)
+    workbooks = [r['workbooks'] for r in results if 'workbooks' in r]
     return proofs, dict(scope='coverage_census',revision=revision,roster=len(robots),gaps=len(gaps),
+                        workbook_checks=len(workbooks),
+                        workbook_checks_unverified=sum(w['status'] != 'diagnostic_only' for w in workbooks),
                         pairs_read_back=sum(x['intake']['status'] == 'receipts_verified' for x in results),
                         results=results,approvals=0,publications=0)
 
