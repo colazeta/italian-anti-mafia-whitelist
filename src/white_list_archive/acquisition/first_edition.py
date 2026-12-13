@@ -58,7 +58,9 @@ GROUPS = {
         peer_absent_identifier peer_same_id_and_name_separately peer_same_id peer_same_name peer_format_only
         peer_new_pair peer_single_shape peer_multiple_tokens peer_has_ordinal peer_has_date peer_has_section
         peer_distinct_unmatched_pairs repeats_same_section repeats_across_sections repeats_section_unknown
-        repeated_pairs_with_differing_dates repeated_pairs_with_differing_status peer_exact_same_dates""",
+        repeated_pairs_with_differing_dates repeated_pairs_with_differing_status peer_exact_same_dates
+        peer_for_review_agreed_calendar peer_for_review_calendar_conflict
+        peer_for_review_calendar_unconfirmed""",
     "status_counts": "listed pending renewal_update_in_progress other_or_unknown",
     "native": """physical_rows physical_cells unresolved_rows candidate_rows outside_paragraphs
         outside_identifier_paragraphs outside_tabular_paragraphs authority_cue role_cue explicit_empty_cue
