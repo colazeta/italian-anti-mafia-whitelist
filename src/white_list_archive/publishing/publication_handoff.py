@@ -28,6 +28,9 @@ PROPOSAL_PATHS = (SELECTOR, MONITORING)
 APPROVAL_PATHS = (
     "src/white_list_archive/publishing", "src/white_list_archive/parsers",
     "src/white_list_archive/acquisition/archive_delivery.py",
+    "src/white_list_archive/acquisition/reuse_profile.py",
+    "src/white_list_archive/acquisition/reuse_evidence.py",
+    "src/white_list_archive/acquisition/reuse_decision.py",
     "src/white_list_archive/acquisition/archive_selection.py",
     "src/white_list_archive/acquisition/archive_commit.py",
     "src/white_list_archive/acquisition/replay_queue.py",

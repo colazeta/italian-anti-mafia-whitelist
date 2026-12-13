@@ -264,9 +264,13 @@ def stage(request_path, output, *, trial_only=False):
         if trial_only:
             # The bundle exists only in this temporary directory. Re-read the
             # committed private result and emit a small, closed review summary.
+            from white_list_archive.acquisition.reuse_evidence import build_evidence, validate_evidence
+            evidence = build_evidence(registry, request)
+            validate_evidence(evidence, request['changes'])
             complete_trial(store, receipt['completion'])
             print(json.dumps(dict(private_trial_verified=True, private_readback=True,
                 approved=False, publications=0, hosted_database_used=False,
+                reuse_evidence=evidence, reuse_sha256=configuration_sha256(evidence),
                 sources=receipt['sources_verified'], records=receipt['records_verified'],
                 trial_sha256=receipt['completion']['trial_sha256'],
                 code_revision=receipt['code_revision'], national_records=registry['meta']['record_count'],
@@ -350,7 +354,10 @@ if __name__ == '__main__':
         raise SystemExit('Remove hosted database configuration from publication staging')
     blocked = stage_requests(pending(), args.output)
     if os.getenv('GITHUB_EVENT_NAME') == 'push':
-        blocked += run_private_trials(changed_trials(os.environ['PREVIOUS_REVISION'], os.environ['GITHUB_SHA']))
+        from white_list_archive.acquisition.reuse_evidence import requested_rechecks
+        revisions = os.environ['PREVIOUS_REVISION'], os.environ['GITHUB_SHA']
+        trials = set(changed_trials(*revisions)) | set(requested_rechecks(*revisions))
+        blocked += run_private_trials(sorted(trials))
     elif os.getenv('GITHUB_EVENT_NAME') == 'workflow_dispatch' and os.getenv('ARCHIVE_TRIAL'):
         blocked += run_private_trials([requested_trial(os.environ['ARCHIVE_TRIAL'])])
     if 'GITHUB_OUTPUT' in os.environ:

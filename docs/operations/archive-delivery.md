@@ -50,3 +50,24 @@ review.distribution_approved=yes
 
 No additional scheduler, service, external database credentials or paid tier is required.
 For local longitudinal analysis of published editions see [offline history](../../research/offline_history/README.md).
+
+## Automatic reuse evidence
+
+A protected full rehearsal now produces a closed field inventory, a digest of that inventory
+and measures of the distinctiveness of selected field combinations within each source.
+The two tests group by documentary status and available listing, expiry and application dates,
+then add the ordered activity list. An observation distinguished by this combination is not
+necessarily identifiable. Low counts cannot establish anonymity either.
+No source value, locator, individual fingerprint, signatory or contact enters the summary.
+
+A new trial includes this step automatically. For a previously completed trial, add a matching
+file under `data/publication/reuse_requests/` with the same basename. The [Taranto request](../../data/publication/reuse_requests/taranto-2026-12-11.json)
+binds the earlier trial to its canonical digest and purpose. A simultaneous trial and request
+produce one comparison. No database access, new worker, release, selector or row-level upload
+is required for this step.
+
+The first Taranto trial also supports one marginal by White List section across both pages.
+A row can have several sections. The job withholds a count if either the group or its complement
+has fewer than ten observations. This is a conservative reporting choice for the pilot.
+Review the result for linkage and differencing before publishing any aggregate.
+A request or a successful rehearsal cannot grant distribution authority.
