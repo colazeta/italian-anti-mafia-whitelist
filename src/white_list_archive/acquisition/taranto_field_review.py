@@ -159,6 +159,42 @@ def compare(current, previous):
     }
 
 
+def prior_request(job, root=Path('data')):
+    """Use a fulfilled request only while this exact source is selected."""
+    from .replay_queue import pending
+    cfg = job['config']
+    publication = root/'publication'
+    selector = json.loads((publication/'public_snapshot.json').read_bytes())
+    ledger = json.loads((root/'monitoring/national_coverage.json').read_bytes())
+    selected = ledger['selected_publication']
+    sources = [s for row in ledger['prefectures'] if row['authority_key'] == 'taranto'
+               for s in row['selected_public_sources'] if s['source_key'] == job['source_key']]
+    if (selected['release_tag'] != selector['release_tag']
+            or selected['registry_sha256'] != selector['files']['registry.json']['sha256']
+            or len(sources) != 1
+            or any(sources[0][field] != cfg[field] for field in
+                   ('source_key', 'register_key', 'population_scope', 'parser', 'sha256', 'reference_date'))):
+        raise ValueError('Taranto comparison requires the selected source')
+    active = set(pending(publication))
+    prior = []
+    for path in (publication/'archive_replay_requests').glob('*.json'):
+        if path not in active:
+            request = json.loads(path.read_bytes())
+            if cfg in request['config']['sources']:
+                prior.append(request)
+    if len(prior) != 1:
+        raise ValueError('Missing or ambiguous completed source review')
+    return prior[0]
+
+
+def changed_pair(jobs):
+    """The ordinary robot successor already has the two latest archived inputs."""
+    pair = [j for j in jobs if j['config']['authority_key'] == 'taranto']
+    return (len(pair) == 2 and {j['source_key'] for j in pair} == {'taranto-listed', 'taranto-applicants'}
+            and all(set(j['captures']) == {'primary'} for j in pair)
+            and any(j['captures']['primary']['state']['sha256'] != j['config']['sha256'] for j in pair))
+
+
 def prior_evidence(store, cfg, request, captured_at):
     """Rebuild the previous approved source only for a designated comparison."""
     from .release_readiness import explicit_update_date, taranto_evidence_rows

@@ -20,13 +20,27 @@ def synchronise(state, manifest, registry_bytes):
     authorities = {row['authority_key'] for row in records}
     sources = meta['sources']
     if (len(records) != meta['record_count'] or len(authorities) != meta['authority_count']
+            or len({row['register_key'] for row in records}) != meta['register_count']
             or len(sources) != meta['source_count']):
         raise ValueError('Selected public registry aggregate contract drift')
     keys = [source['source_key'] for source in sources]
     counts = Counter(row['source_key'] for row in records)
     if len(keys) != len(set(keys)) or set(counts) != set(keys):
         raise ValueError('Public source identities are missing or duplicated')
+    reports = {source['source_key']: source for source in sources}
+    for record in records:
+        source = reports[record['source_key']]
+        # The Cosenza v2 adapter emits its fully qualified module identity.
+        parser = record.get('parser_name')
+        if parser == 'white_list_archive.parsers.cosenza_combined_v2':
+            parser = 'cosenza_combined_v2'
+        if (any(record.get(field) != source[field] for field in
+                ('authority_key', 'register_key', 'population_scope', 'reference_date'))
+                or record.get('capture_sha256') != source['sha256'] or parser != source['parser']):
+            raise ValueError('Public observations disagree with their source report')
     known = {row['authority_key'] for row in state['prefectures']}
+    if len(known) != len(state['prefectures']):
+        raise ValueError('Duplicate authority in monitoring universe')
     if not authorities <= known:
         raise ValueError('Public authority lies outside monitoring universe')
     scopes = defaultdict(list)
@@ -48,6 +62,10 @@ def synchronise(state, manifest, registry_bytes):
     }
     for row in result['prefectures']:
         source_rows = sorted(scopes.get(row['authority_key'], []), key=lambda s: s['source_key'])
+        # A prospective config can contain unselected expansion sources. Only
+        # this pinned registry controls the export flag in a full ledger.
+        if 'public_export_enabled' in row:
+            row['public_export_enabled'] = bool(source_rows)
         row['selected_public_sources'] = source_rows
         row['selected_public_source_presences'] = sum(counts[s['source_key']] for s in source_rows)
         dates = [s['reference_date'] for s in source_rows if s['reference_date']]

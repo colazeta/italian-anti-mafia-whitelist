@@ -72,14 +72,16 @@ section numbers, short identifiers, 16-character token shapes and possible
 email addresses remain aggregate review flags. A shape cannot establish
 identity, legal form, or permission to republish.
 
-A designated trusted main push with the exact title
-`Reconcile Taranto archived fields and exception continuity` also reads the
-two prior originals from the private store. It checks the November request
-against the source descriptors, explicit original dates, semantic digests,
-record counts and complete public observation digests. The extra reads do
-not occur on scheduled runs. The comparison fails if either prior source or
-current population is unavailable. The main release selector is checked
-separately. Never use an old request to approve its successor.
+After a successful robot run the protected worker compares both Taranto populations
+when the complete pair is present and at least one original differs from the selected
+configuration. The exact trusted main title
+`Reconcile Taranto archived fields and exception continuity` also triggers this
+bounded check. The earlier review must be marked fulfilled and match the selected
+monitor, manifest, scope, parser, date and original bytes. The worker verifies both
+prior originals in private storage, checks their semantic and complete public
+observation digests and keeps the detailed comparison private. A missing or
+inconsistent baseline prevents comparison credit. This comparison never approves
+a successor. A changed HTML wrapper alone is not a new edition.
 
 Compare complete documentary observations as multisets, excluding only capture
 hash, reference date, ordinal and locator. For exception counts, compare the

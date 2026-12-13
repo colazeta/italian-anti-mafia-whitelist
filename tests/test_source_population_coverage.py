@@ -1,3 +1,4 @@
+from collections import Counter
 from pathlib import Path
 
 from white_list_archive.acquisition.source_population_coverage import (
@@ -18,18 +19,48 @@ def _report():
 
 def test_every_verified_scope_accounts_for_both_logical_populations():
     report = _report()
-    assert report["verified_authority_count"] == 79
-    assert report["register_scope_count"] == 82
-    assert report["complete_register_scope_count"] == 82
+    registry = ROOT / "data/source_registry"
+    verified = {row["authority_key"] for row in _read_csv(registry / "verified_primary_pages.csv")}
+    inventory = _read_csv(registry / "source_series_inventory.csv")
+    scopes = {(row["authority_key"], row["regime_code"]) for row in inventory}
+    assert {(key, "WL-REGIME-L190-2012") for key in verified} <= scopes
+    assert {key for key, _ in scopes} == verified
+    assert report["verified_authority_count"] == len(verified)
+    assert report["register_scope_count"] == report["complete_register_scope_count"] == len(scopes)
     assert report["incomplete_register_scope_count"] == 0
+    assert Counter((r["authority_key"], r["regime_code"]) for r in report["scopes"]) == Counter(scopes)
+    assert all(r["source_population_complete"] for r in report["scopes"])
 
-    by_scope = {}
+    assert set(TARGET_POPULATIONS) == {"listed", "applicant"}
+    expected = Counter((key, regime, target) for key, regime in scopes for target in TARGET_POPULATIONS)
+    assert Counter((r["authority_key"], r["regime_code"], r["population_target"])
+                   for r in report["rows"]) == expected
+    sources = {r["source_series_key"]: r for r in inventory}
     for row in report["rows"]:
-        by_scope.setdefault((row["authority_key"], row["regime_code"]), set()).add(
-            row["population_target"]
-        )
-    assert by_scope
-    assert all(targets == set(TARGET_POPULATIONS) for targets in by_scope.values())
+        assert row["covering_series_keys"]
+        for key in row["covering_series_keys"]:
+            source = sources[key]
+            assert source["authority_key"] == row["authority_key"]
+            assert source["regime_code"] == row["regime_code"]
+            assert source["population_scope"] in {row["population_target"], "listed_and_applicant"}
+
+
+def test_new_regime_cannot_borrow_applicants_from_the_ordinary_register():
+    pages = [{"authority_key": "fixture"}]
+    ordinary = dict(authority_key="fixture", regime_code="WL-REGIME-L190-2012",
+                    population_scope="listed_and_applicant", source_series_key="ordinary")
+    listed = dict(authority_key="fixture", regime_code="WL-REGIME-ER-SISMA-2012",
+                  population_scope="listed", source_series_key="extra-listed")
+    partial = build_coverage(pages, [ordinary, listed])
+    assert partial["complete_register_scope_count"] == partial["incomplete_register_scope_count"] == 1
+    missing = [row for row in partial["rows"] if row["coverage_status"] == "UNRESOLVED_REQUIRES_REVIEW"]
+    assert [(r["regime_code"], r["population_target"], r["covering_series_keys"]) for r in missing] == [
+        (listed["regime_code"], "applicant", [])
+    ]
+    applicant = dict(listed, population_scope="applicant", source_series_key="extra-applicant")
+    complete = build_coverage(pages, [ordinary, listed, applicant])
+    assert complete["complete_register_scope_count"] == 2
+    assert complete["incomplete_register_scope_count"] == 0
 
 
 def test_combined_series_satisfies_both_targets_without_duplication():

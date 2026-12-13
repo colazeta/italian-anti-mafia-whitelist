@@ -318,13 +318,22 @@ def test_salerno_mapping_alone_does_not_publish_an_authority(monkeypatch):
         for row in registry
     ]
     monkeypatch.setattr(publishing, "discover_national_index", lambda **kw: entries)
-    config = json.loads((root / "data/publication/multi_prefecture_pilot.json").read_text())
-    assert all(row["authority_key"] != "salerno" for row in config["sources"])
+    # Keep Salerno mapping-only in this fixture even once its rows are released.
+    ledger = json.loads((root / "data/monitoring/national_coverage.json").read_text())
+    selected = {row["authority_key"] for row in ledger["prefectures"] if row["selected_public_sources"]}
+    assert len(selected) == ledger["selected_publication"]["authority_count"]
+    config = {"sources": [
+        dict(source, authority_key=row["authority_key"], register_name=source["register_key"])
+        for row in ledger["prefectures"] if row["authority_key"] != "salerno"
+        for source in row["selected_public_sources"]
+    ]}
     result = publishing.build_prefecture_index(
         config, data / "verified_primary_pages.csv", data / "source_series_inventory.csv",
     )
     row = next(item for item in result["prefectures"] if item["authority_key"] == "salerno")
-    assert result["meta"]["published_count"] == 74
+    expected = selected - {"salerno"}
+    assert result["meta"]["published_count"] == len(expected)
+    assert {r["authority_key"] for r in result["prefectures"] if r["published"]} == expected
     assert row["mapped"] and not row["published"]
     assert row["mapping_status"] == "source_mapped"
     assert row["series_count"] == 2

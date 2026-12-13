@@ -103,6 +103,63 @@ def reconcile(request, selected, national, updates):
             'source_config_sha256': configuration_sha256(national)}
 
 
+def companion_files(national, intent, preserved, root=Path('.')):
+    """Prepare reviewed bindings in isolation. Never edit the robot branch or selector."""
+    import csv
+    import io
+    import shutil
+    from white_list_archive.acquisition.prefecture_robots import generate_catalog
+
+    def csv_text(rows, columns):
+        stream = io.StringIO(newline='')
+        writer = csv.DictWriter(stream, fieldnames=columns, lineterminator='\n')
+        writer.writeheader()
+        writer.writerows(rows)
+        return stream.getvalue()
+
+    expansion = set(intent.get('expansion_authorities', []))
+    data = root/'data'
+    sources = data/'source_registry'
+    result = {}
+    with tempfile.TemporaryDirectory() as folder:
+        scratch = Path(folder)
+        for name in ('source_registry', 'monitoring', 'publication'):
+            (scratch/'data'/name).mkdir(parents=True)
+        for name in ('territorial_authorities.csv', 'source_series_inventory.csv', 'verified_primary_pages.csv'):
+            shutil.copyfile(sources/name, scratch/'data/source_registry'/name)
+        shutil.copyfile(root/publication_handoff.MONITORING, scratch/publication_handoff.MONITORING)
+        (scratch/'data/publication/multi_prefecture_pilot.json').write_text(json.dumps(national))
+        hints_name = 'unreviewed_official_pages.csv'
+        with (sources/hints_name).open(encoding='utf-8', newline='') as stream:
+            reader = csv.DictReader(stream)
+            original = list(reader)
+            hints = [row for row in original if row['authority_key'] not in expansion]
+            text = csv_text(hints, reader.fieldnames)
+            if hints != original:
+                result[hints_name] = text
+        (scratch/'data/source_registry'/hints_name).write_text(text)
+        result['prefecture_robots.json'] = json.dumps(generate_catalog(scratch), ensure_ascii=False, indent=2)+'\n'
+
+    updates = {'multi-prefecture-publication-pilot': len(national['sources']),
+               'preserved-public-source-selection': len(preserved),
+               'incremental-release-intent': len(intent['changes'])}
+    if hints != original:
+        updates['unreviewed-official-pages'] = len(hints)
+    with (data/'catalog.csv').open(encoding='utf-8', newline='') as stream:
+        reader = csv.DictReader(stream)
+        catalog = list(reader)
+        for row in catalog:
+            key = row['dataset_id']
+            if key in updates:
+                row['record_count'] = str(updates.pop(key))
+                if key in ('incremental-release-intent', 'unreviewed-official-pages'):
+                    row['scope'] = 'national'
+        if updates:
+            raise ValueError('Missing catalogue entry for proposal')
+        result['catalog.csv'] = csv_text(catalog, reader.fieldnames)
+    return result
+
+
 def propose_review_inputs(output, intent, national, preserved):
     """Offer exactly the inputs missing from main, never write the checkout."""
     inputs = {
@@ -114,11 +171,13 @@ def propose_review_inputs(output, intent, national, preserved):
     if all((current/name).is_file() and json.loads((current/name).read_bytes()) == value
            for name, value in inputs.items()):
         return
+    inputs = {name: json.dumps(value, ensure_ascii=False, indent=2) + '\n' for name, value in inputs.items()}
+    inputs.update(companion_files(national, intent, preserved))
     directory = output.with_name(output.name + '-proposals')
     proposal = directory / configuration_sha256(intent)
     if proposal.exists():
         if (set(p.name for p in proposal.iterdir()) != set(inputs)
-                or any(json.loads((proposal/name).read_bytes()) != value for name, value in inputs.items())):
+                or any((proposal/name).read_bytes() != value.encode() for name, value in inputs.items())):
             raise ValueError('Conflicting review inputs for the same intent')
         return
     directory.mkdir(parents=True, exist_ok=True)
@@ -126,7 +185,7 @@ def propose_review_inputs(output, intent, national, preserved):
         staging = Path(temporary)/'inputs'
         staging.mkdir()
         for name, value in inputs.items():
-            (staging/name).write_text(json.dumps(value, ensure_ascii=False, indent=2) + '\n')
+            (staging/name).write_text(value, encoding='utf-8')
         staging.rename(proposal)
 
 
@@ -230,7 +289,8 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('output', type=Path)
     args = parser.parse_args()
-    blocked = stage_requests(Path('data/publication/archive_replay_requests').glob('*.json'), args.output)
+    from white_list_archive.acquisition.replay_queue import pending
+    blocked = stage_requests(pending(), args.output)
     if 'GITHUB_OUTPUT' in os.environ:
         with open(os.environ['GITHUB_OUTPUT'], 'a') as target:
             target.write(f'blocked={len(blocked)}\n')

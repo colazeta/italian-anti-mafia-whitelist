@@ -859,14 +859,18 @@ def main(argv=None):
         compare_taranto = (bool(re.fullmatch(r"[a-f0-9]{40}", robot_revision))
                            and selected_from_environment(marker=taranto_field_review.MARKER))
 
+        routine_delta = (os.environ.get("GITHUB_EVENT_NAME") == "workflow_run"
+                         and bool(re.fullmatch(r"[a-f0-9]{40}", robot_revision))
+                         and taranto_field_review.changed_pair(jobs))
+
         def inspect(job):
-            if compare_taranto and job["config"]["authority_key"] == "taranto":
-                prior = Path("data/publication/archive_replay_requests/taranto-2026-11-06.json")
-                return inspect_job(job, store, prior_request=json.loads(prior.read_text()))
+            if (routine_delta or compare_taranto) and job["config"]["authority_key"] == "taranto":
+                prior = taranto_field_review.prior_request(job)
+                return inspect_job(job, store, prior_request=prior)
             return inspect_job(job, store)
 
         report = triage(jobs, inspect)
-        if compare_taranto:
+        if routine_delta or compare_taranto:
             report["taranto_comparison_revision"] = robot_revision
         frozen = frozen_biella_jobs(state, source_config)
         if frozen:
@@ -930,7 +934,7 @@ def main(argv=None):
         print(json.dumps(finite, sort_keys=True))
         if not asti_oristano_review.complete(finite):
             return 1
-    if compare_taranto:
+    if routine_delta or compare_taranto:
         group = next(r for r in report["results"] if r["authority_key"] == "taranto")
         return int(group["status"] != "review_metadata_ready" or len(group["sources"]) != 2
                    or any("prior_rows" not in row.get("taranto_field_counts", {})

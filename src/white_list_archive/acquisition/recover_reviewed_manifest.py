@@ -135,12 +135,17 @@ def recover(request_path, directory, connection, store):
 
 
 def main():
+    from .replay_queue import pending
+    requests = pending()
+    if not requests:
+        print('No pending reviewed archive replay')
+        return
     config = StoreConfig.from_env()
     store = EvidenceStore(client_for(config), config)
     failures = []
     with private_connection(os.environ['EVIDENCE_DATABASE_URL']) as connection:
         connection.autocommit = True
-        for request in sorted(Path('data/publication/archive_replay_requests').glob('*.json')):
+        for request in requests:
             try:
                 with tempfile.TemporaryDirectory() as directory:
                     print(json.dumps(recover(request, Path(directory), connection, store)), flush=True)
