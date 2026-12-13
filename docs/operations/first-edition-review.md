@@ -25,3 +25,14 @@ Il [primo confronto integrale](https://github.com/colazeta/italian-anti-mafia-wh
 | Savona | Le estrazioni concordano su 437 righe su 438 e su 27 su 27. | Verificare il singolo identificativo discordante. Rimangono un codice ripetuto con denominazioni diverse e l’attribuzione del documento. |
 | Venezia | Le intestazioni delle 20 e 4 pagine riportano il 4 dicembre. Si osservano 1.613 e 287 gruppi, una sola intestazione di colonna in ciascun PDF. | Verificare la continuità fra pagine. In prima lettura risultano attribuibili 102 e 76 gruppi. |
 | Vicenza | Da 1.048.576 righe dichiarate nel secondo file si arriva a 92 posizioni effettive. La lettura coincide con l’XML originale. | Accertare se le 90 richieste apparenti abbiano davvero una colonna fiscale. Riesaminare le righe singole e le date. |
+
+## Seconda lettura sugli stessi originali
+
+La [verifica successiva](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49117587904/job/151091319704) conserva gli stessi limiti di pubblicazione. Le seguenti informazioni precisano le priorità della prima lettura.
+
+1. **Venezia**. Il controllo della continuità delle intestazioni ha portato i gruppi riconciliati da 102 a 1.503 per le iscritte e da 76 a 251 per le richieste. Restano 146 gruppi su 1.900. Sono 82 casi di date, 27 di identificativi e 37 di struttura. Riesaminare anche le 699 e 80 ripetizioni associate ad altre attività, senza deduplicare per solo identificativo.
+2. **Oristano**. Le due righe non attribuite hanno solo celle unite e precedono le candidate sul secondo foglio. Una coincide con il contesto già riconosciuto. Delle sei coppie senza corrispondenza esatta, cinque appaiono nuove e una condivide il codice. Riesaminare una coppia ripetuta con date differenti. Tutte le 231 e 6 ripetizioni rilevate attraversano sezioni diverse.
+3. **Vicenza**. Le 90 righe delle richieste contengono denominazione, indirizzo e data di istanza. Restano due colonne non classificate e ognuna delle 90 righe presenta valori fuori dallo schema riconosciuto. Determinare il significato delle intestazioni prima di attestare che non esista la colonna fiscale.
+4. **Rovigo**. Il secondo lettore funziona ma non conferma la geometria. Le 288 righe comuni nella prima serie non risolvono lo scarto fra 288 e 287 candidate. Nella seconda serie la conversione perde la struttura delle 46 candidate. Le cinque righe residue precedono i dati in ciascuna serie. La divergenza richiede una verifica indipendente e produce uno stato parziale.
+5. **Savona**. La differenza fra le due letture riguarda il testo dell’identificativo, non i soli spazi. Conservare entrambe le rappresentazioni nell’originale e sospendere l’interpretazione della cella dubbia.
+6. **Reggio Calabria**. I conteggi e le impronte si ripetono. La data dell’elenco delle domande resta da provare separatamente.

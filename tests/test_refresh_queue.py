@@ -1,0 +1,113 @@
+from hashlib import sha256
+from copy import deepcopy
+from uuid import UUID
+
+import pytest
+
+from test_reviewed_publication_isolation import script
+
+q=script('refresh_queue')
+BEFORE='2026-09-27'
+WHEN='2026-12-13T04:30:45+00:00'
+URL='https://agency.it/list'
+SOURCE='potenza-combined'
+RAW=b'private original'
+SHA=sha256(RAW).hexdigest()
+
+
+def example():
+    s=dict(source_key=SOURCE,sha256='a'*64,reference_date=BEFORE)
+    old=dict(prefectures=[dict(authority_key='potenza',selected_public_sources=[s])])
+    cfg=dict(s,authority_key='potenza',resource_url=URL)
+    body=dict(capture_id=str(UUID(int=4)),sha256=SHA,byte_size=len(RAW),captured_at=WHEN,
+              source_key=SOURCE,reference_date=None,content_type='application/json',http_status=200)
+    entry=dict(role='source',resolved_url=URL,source_keys=[SOURCE],sha256=SHA,archived_sha256=SHA,
+               byte_size=len(RAW),content_type=body['content_type'],last_checked_at=WHEN,
+               capture_ids=[body['capture_id']],capture_history=[body])
+    robot=dict(authority_key='potenza',status='unchanged',checked_at=WHEN,last_successful_check_at=WHEN,
+               resources={URL:entry},captured_urls=[URL])
+    return old,[cfg],dict(potenza=robot),{}
+
+
+def test_current_unchanged_check_can_still_differ_from_selected_registry():
+    args=example()
+    result=q.plan(*args)
+    assert result['inspect'][0]['authority']=='potenza' and result['updates_verified']==0
+    assert URL not in str(result) and SHA not in str(result) and 'capture_id' not in str(result)
+    args[3][SOURCE]=('2026-12-01',SHA)
+    assert q.plan(*args)['checks']==dict(company_decision_exists=1)
+    args[3][SOURCE]=('2026-12-01','b'*64)
+    assert q.plan(*args)==result
+    args[1][0]['reference_date']='2026-11-03'
+    with pytest.raises(ValueError):
+        q.plan(*args)
+
+
+@pytest.mark.parametrize('bad,status',[
+    ('redirect','check_redirect'),('partial','incomplete_check'),('archive','check_archive'),
+    ('another_key','check_archive'),('old','check_archive'),('missing','check_current_route'),
+    ('duplicate','check_archive'),('stale','check_archive')])
+def test_unqualified_check_never_enters_inspection(bad,status):
+    args=example()
+    robot=args[2]['potenza']
+    r=robot['resources'][URL]
+    if bad=='redirect':r['resolved_url']=URL+'?new'
+    if bad=='partial':robot['status']='partial'
+    if bad=='archive':r['archived_sha256']='a'*64
+    if bad=='another_key':r['capture_history'][0]['source_key']='another'
+    if bad=='old':r['capture_history'][0]['captured_at']='2026-10-12T00:00:00Z'
+    if bad=='missing':robot['resources'].clear()
+    if bad=='duplicate':r['capture_history']*=2
+    if bad=='stale':r['capture_ids']=[]
+    result=q.plan(*args)
+    assert not result['inspect'] and result['checks']=={status:1}
+
+
+def test_route_related_populations_together_without_claiming_an_update():
+    args=example()
+    other=deepcopy(args[1][0])
+    other.update(resource_url=URL+'-old',source_key='paired')
+    args[1].append(other)
+    args[0]['prefectures'][0]['selected_public_sources'].append(other)
+    row,=q.plan(*args)['inspect']
+    assert {s['check'] for s in row['series']}=={'inspect_changed_original','check_current_route'}
+
+
+def test_profile_never_leaks_extra_fields_or_approves_a_probe(monkeypatch):
+    from white_list_archive.acquisition import potenza_refresh
+    monkeypatch.setattr(potenza_refresh,'inspect',lambda _:dict(listed=2,unknown="secret",publication_approved=True))
+    assert q.profile(SOURCE,RAW)==dict(listed=2)
+    monkeypatch.setattr(potenza_refresh,'inspect',lambda _:dict(listed='secret'))
+    with pytest.raises(ValueError,match='Invalid profile'):
+        q.profile(SOURCE,RAW)
+
+
+def test_mime_parameters_and_two_source_keys_do_not_hide_an_edition():
+    args=example()
+    r=args[2]['potenza']['resources'][URL]
+    r['source_keys'].append('another')
+    r['capture_ids'].append(str(UUID(int=5)))
+    body=r['capture_history'][0]
+    body['content_type']='application/json; charset=UTF-8'
+    r['capture_history'].append(dict(body,capture_id=str(UUID(int=5)),source_key='another'))
+    assert q.plan(*args)['checks']==dict(inspect_changed_original=1)
+    r['content_type']='text/html'
+    assert q.plan(*args)['checks']==dict(check_archive=1)
+
+
+def test_pinned_refresh_rechecks_bytes_and_retains_only_private_receipts(monkeypatch):
+    from white_list_archive.acquisition import paired_discovery
+    args=example()
+    monkeypatch.setattr(q,'current',lambda *_:q.plan(*args))
+    monkeypatch.setattr(q,'PROFILES',{SOURCE:('potenza',SHA)})
+    monkeypatch.setattr(q.Path,'read_bytes',lambda _:q.json.dumps(dict(sources=args[1])).encode())
+    monkeypatch.setattr(q,'profile',lambda key,raw:dict(observations=5))
+    monkeypatch.setattr(paired_discovery,'_verify',lambda *a:(RAW,dict(sha256=SHA,secret='private')))
+    state=dict(robots=args[2])
+    private,out=q.inspect_refresh(args[0],state,None)
+    assert private[SOURCE]['secret']=='private' and 'private' not in str(out)
+    assert out['profiles'][SOURCE]==dict(state='diagnostic_only',counts=dict(observations=5))
+    assert out['approvals']==out['publications']==0
+    monkeypatch.setattr(paired_discovery,'_verify',lambda *a:(RAW+b'!',dict(sha256=SHA)))
+    private,out=q.inspect_refresh(args[0],state,None)
+    assert private=={} and out['profiles'][SOURCE]==dict(state='unverified')

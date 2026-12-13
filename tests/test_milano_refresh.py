@@ -1,0 +1,67 @@
+"""Synthetic source geometry only. No private HTML in the test suite."""
+from hashlib import sha256
+
+import pytest
+
+from white_list_archive.acquisition import milano_refresh as audit
+
+
+def _inspect(monkeypatch, raw):
+    monkeypatch.setattr(audit, '_PIN', (len(raw), sha256(raw).hexdigest()))
+    result = audit.inspect(raw)
+    assert tuple(result) == audit.FIELDS
+    assert all(type(value) in {int, bool} for value in result.values())
+    assert not result['source_edition_approved'] and not result['publication_approved']
+    return result
+
+
+def _row(number, state):
+    return (f'<tr><td>SECRET</td><td>TEST</td><td>{number:011}</td>'
+            f'{state}<td>PRIVATE</td></tr>')
+
+
+def _source(extra=''):
+    header = ''.join(f'<th>{value}</th>' for value in audit.web._HEADER)
+    rows = [_row(1, '<td>01/11/2026</td><td>01/11/2027</td>'),
+            _row(2, '<td colspan="2">RICHIESTA ISCRIZIONE (02/12/2026)</td>'),
+            _row(3, '<td colspan="2">IN AGGIORNAMENTO</td>')]
+    page = '<p>03/12/2026</p><script>04/12/2026</script>'
+    for i, heading in enumerate(audit.web._EXPECTED_SECTION_PREFIXES):
+        page += (f'<table><tr><th colspan="9">{heading}</th></tr><tr>{header}</tr>'
+                 + rows[i % 3] + (extra if i == 0 else '') + '</table>')
+    return page.encode('cp1252')
+
+
+def test_milano_exact_identity_and_event_dates(monkeypatch):
+    raw = _source('<tr><td></td></tr>')
+    assert not audit.inspect(raw)['identity_verified']
+    result = _inspect(monkeypatch, raw)
+    assert result['read_ok'] and result['census_reconciled'] and result['structure_verified']
+    assert (result['tables'], result['physical_rows'], result['blank_rows']) == (10, 31, 1)
+    assert result['sector_rows'] == 10 and result['sector_repetitions'] == 7
+    assert result['observations'] == result['distinct_identifiers'] == result['nonblank_notes'] == 3
+    assert result['listed'] == result['renewal_update_in_progress'] == result['pending'] == 1
+    assert result['latest_listing_yyyymmdd'] == 20261101
+    assert result['latest_application_yyyymmdd'] == 20261202
+    assert result['caption_date_candidates'] == 1
+    assert not audit.inspect(raw[:-1] + b'x')['identity_verified']
+
+
+def test_milano_anomalies_are_counted_without_private_data(monkeypatch, capsys):
+    raw = _source(_row(1, '<td>01/11/2026</td><td>01/11/2027</td>')
+                  + _row(1, '<td>02/11/2026</td><td>01/11/2026</td>')
+                  + _row(4, '<td colspan="2">SECRET</td>')
+                  + _row(5, '<td></td><td></td>').replace('00000000005', 'SECRET')
+                  + '<tr><td>SECRET</td></tr>')
+    result = _inspect(monkeypatch, raw)
+    assert result['read_ok'] and not result['census_reconciled']
+    assert result['duplicate_sections'] == result['conflicting_identifiers'] == 1
+    assert result['reversed_dates'] == result['status_date_errors'] == result['width_errors'] == result['identity_errors'] == 1
+    assert 'SECRET' not in str(result) and capsys.readouterr() == ('', '')
+
+
+@pytest.mark.parametrize('raw', [b'<table><tr><td colspan="SECRET">', b'\x81', b'<table>'])
+def test_private_failure_is_opaque(monkeypatch, capsys, raw):
+    result = _inspect(monkeypatch, raw)
+    assert result['identity_verified'] and not result['read_ok']
+    assert not result['census_reconciled'] and capsys.readouterr() == ('', '')

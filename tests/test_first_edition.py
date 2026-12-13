@@ -90,3 +90,14 @@ def test_diagnostics_keep_disagreements_separate_from_private_values():
     assert item["applicant_review"]["no_identifier_column"] == 1
     assert item["row_partition"]["application_without_identifier_candidate"] == 90
     assert "private" not in repr(item)
+
+
+def test_rovigo_readable_but_disagreeing_tables_are_partial(monkeypatch):
+    native = dict(physical_rows=52, candidate_rows=46, unresolved_rows=5)
+    item = dict(native=native,docbook=native.copy(),exact_rows_same_position=52,same_geometry=True)
+    read = lambda _:dict(listed=item,applicant=item)
+    assert run(monkeypatch, read, 'rovigo')['state']=='diagnostic_only'
+    item['docbook']['candidate_rows']=0
+    assert run(monkeypatch, read, 'rovigo')['state']=='partial'
+    item.update(docbook=native, same_geometry=False)
+    assert run(monkeypatch, read, 'rovigo')['state']=='partial'

@@ -99,7 +99,10 @@ if __name__ == "__main__":
         url = f"{public_snapshot.PAGES_URL}data/{name}?snapshot={selector['release_tag']}"
         return public_snapshot.download(url, selector["files"][name]["bytes"])
 
-    result = reconcile(json.loads(Path("data/monitoring/national_coverage.json").read_bytes()), selector,
-                       json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes()),
-                       frozen_state(revision), body("registry.json"), body("prefectures.csv"))
+    from refresh_queue import current
+    ledger = json.loads(Path("data/monitoring/national_coverage.json").read_bytes())
+    state = frozen_state(revision)
+    result = reconcile(ledger, selector, json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes()),
+                       state, body("registry.json"), body("prefectures.csv"))
+    result["selected_url_checks"] = current(ledger,state)
     print(json.dumps(dict(result, robot_revision=revision), indent=2))
