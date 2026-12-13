@@ -73,13 +73,21 @@ def test_workflow_gates_only_database_dependent_stages_and_retains_failure():
         assert "steps.db-preflight.outputs.available == 'true'" in step(name)
     for name in (
         "Audit archived Cagliari November pairs (source only)",
-        "Verify the two pinned Oristano ODS originals (source only)",
+        "Verify Oristano December ODS successors (source only)",
         "Check exact Catania 13 November candidate originals (read-only)",
         "Stage immutable private Catania tail review packet",
         "Prepare bounded archived release-readiness metadata (no approval)",
         "Extract unbound archived candidates for private review",
     ):
         assert "db-preflight" not in step(name)
+    successor = step("Verify Oristano December ODS successors (source only)")
+    assert "steps.load-capture-index.outcome == 'success'" in successor
+    assert "steps.transform-contracts.outcome == 'success'" in successor
+    assert 'pin=00bc2f89347b9c59c87f027a4b02838af1281fe0' in successor
+    assert 'git merge-base --is-ancestor "$pin" "$ROBOT_STATE_REVISION"' in successor
+    assert 'git show "$pin:state.json"' in successor
+    assert '--robot-revision "$pin"' in successor
+    assert '--successor-state "${RUNNER_TEMP}/oristano-successor-state.json"' in successor
     preflight = step("Check private database availability without exposing provider details")
     assert "timeout --kill-after=5s 45s python -m " in preflight
     assert "timeout-minutes: 2" in preflight
