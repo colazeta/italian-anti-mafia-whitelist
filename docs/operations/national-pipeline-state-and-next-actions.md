@@ -1,5 +1,7 @@
 # National pipeline and research roadmap
 
+[13 December delivery audit and operating order](publication-outcomes.md)
+
 **11 December 2026** · [Operations #225](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225) · [Coverage #380](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/380) · [Preservation #163](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/163)
 
 ## What is available
