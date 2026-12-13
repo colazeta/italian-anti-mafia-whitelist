@@ -103,3 +103,84 @@ def test_applications_without_identifier_column_need_three_explicit_labels_and_a
     assert report['single_cell_shapes']=={'negative_statement_review':1}
     assert not report['labelled_document_dates']
     assert ri._reconcile(rows,[],'listed')[1]==[]
+
+
+def test_diagnostics_partition_the_residual_without_relabelling_the_rows():
+    header = ('n.','denominazione','sede','codice fiscale','data iscrizione','note','?')
+    record = ('1','PRIVATE','ADDRESS','12345678901','07/12/2026','','')
+    rows = [('sezione IV',),header,record,('2','','','','','',''),('','UNKNOWN','','','','',''),
+            record,('','', '', '', '09/12/2026', 'continued', ''),('other',)]
+    report,candidates,residual = ri._reconcile(rows, ['Rovigo, lì 11/12/2026',
+        'Aggiornamento','07/12/26','31/02/2026','\x13 SAVEDATE \x14 Aggiornato al 07/12/2026\x15'], 'listed')
+    assert len(candidates)==2 and len(residual)==report['unresolved_rows']==5
+    assert [report['residual_'+k] for k in ('before','inside','after')]==[1,2,2]
+    assert [report['residual_'+k] for k in ('section','number_only','filled_identity','missing_identity','other')]==[1]*5
+    assert report['header_rows']==1 and report['header_cells']==7 and report['header_unmapped']==1
+    assert report['header_name']==report['header_identifier']==report['header_status']==report['header_listing_date']==1
+    assert report['outside_dec07']==1 and report['outside_dec11']==1 and report['outside_dates']==2
+    assert report['outside_date_short']==report['outside_invalid_dates']==report['outside_place_date']==1
+    assert report['outside_date_fields']==1 and report['outside_update_labels']==2
+    assert report['labelled_document_dates']==[]
+    assert all(x not in json.dumps(report) for x in ('PRIVATE','UNKNOWN','12345678901','continued'))
+
+
+def test_header_story_uses_logical_offsets_excludes_footnotes_and_trailing_text():
+    word,table=bytearray(1024),bytearray(21)
+    body='body'
+    footnotes='07/12/2026'
+    footer='Aggiornato al 11 dicembre 2026\r'
+    text=body+footnotes+footer+'07/12/2026'
+    pack_into('<H',word,32,14)
+    pack_into('<H',word,62,22)
+    pack_into('<III',word,76,len(body),len(footnotes),len(footer))
+    pack_into('<II',word,154+33*8,0,len(table))
+    pack_into('<BIII',table,0,2,16,0,len(text))
+    pack_into('<I',table,15,0x40000000+512*2)
+    word[512:512+len(text)]=text.encode()
+    paragraphs=ri._header_footer(word,table)
+    assert paragraphs==[footer.strip()]
+    signals=ri._date_signals(paragraphs,'header_footer')
+    assert signals['header_footer_dec11']==signals['header_footer_update_labels']==1
+    assert signals['header_footer_dec07']==0 and 'labelled_document_dates' not in signals
+
+
+def test_docbook_nested_in_paragraph_is_not_counted_as_margin():
+    xml=b'<book><para><informaltable><row><entry>07/12/2026</entry></row></informaltable></para></book>'
+    assert ri._docbook_rows(xml)==([('07/12/2026',)],[])
+
+
+@pytest.mark.parametrize('xml,phase',[(b'', 'bounds'),(b'<book>PRIVATE', 'xml'),
+    (b'<!DOCTYPE x><book/>','declaration'), (b'<book><row/></book>', 'shape')])
+def test_docbook_failure_stages_are_closed(monkeypatch,xml,phase):
+    monkeypatch.setattr(ri,'_native',lambda raw: ([],[]))
+    monkeypatch.setattr(ri,'_docbook',lambda raw: ri._docbook_rows(xml))
+    result=ri._inspect(b'unavailable','listed')
+    assert result['docbook_unresolved'] and result['docbook_'+phase]
+    assert 'PRIVATE' not in json.dumps(result) and 'docbook' not in result
+    assert result['native']['header_footer_unresolved']
+
+
+def test_converter_failures_never_contain_paths_stderr_or_diagnostics(monkeypatch):
+    monkeypatch.setattr(ri.shutil,'which',lambda _:None)
+    assert ri._inspect(b'','listed')['docbook_missing']
+    monkeypatch.setattr(ri.shutil,'which',lambda _:'/PRIVATE')
+    def timeout(*args,**kwargs):
+        raise ri.subprocess.TimeoutExpired('/PRIVATE',30)
+    monkeypatch.setattr(ri.subprocess,'run',timeout)
+    report=ri._inspect(b'','listed')
+    assert report['docbook_timeout'] and 'PRIVATE' not in json.dumps(report)
+    monkeypatch.setattr(ri.subprocess,'run',lambda *a,**k:ri.subprocess.CompletedProcess(['/PRIVATE'],1))
+    report=ri._inspect(b'','listed')
+    assert report['docbook_conversion'] and 'PRIVATE' not in json.dumps(report)
+
+
+def test_trailing_unused_ordinals_are_only_counted_in_the_bound_column():
+    header = ('n.','denominazione','codice fiscale','note')
+    rows = [header,('4','PRIVATE','12345678901',''),('5','','',''),('6','','',''),
+            ('8','','',''),('9','','',''),('','','','07/12/2026')]
+    report,candidates,residual = ri._reconcile(rows,[],'listed')
+    assert report['residual_number_only']==4 and report['residual_trailing_next_number']==2
+    assert report['residual_dec07']==1 and report['labelled_document_dates']==[]
+    assert len(candidates)==1 and len(residual)==report['unresolved_rows']==5
+    rows[2]=('','','','5')
+    assert not ri._reconcile(rows,[],'listed')[0].get('residual_trailing_next_number',0)

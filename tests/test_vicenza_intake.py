@@ -174,3 +174,87 @@ def test_auxiliary_payload_is_not_permitted():
             dst.writestr(path, src.read("xl/worksheets/sheet1.xml" if path.endswith("sheet2.xml") else path))
     with pytest.raises(ValueError):
         intake._read(target.getvalue(), "listed")
+
+
+def test_synthetic_ninety_applications_without_tax_heading_reconcile_and_retain_single():
+    # The role is fixed by the frozen original. Never reconstruct a tax code
+    # or transfer dates/identity from another worksheet.
+    book = Workbook()
+    sheet = book.active
+    sheet.append(["PRIVATE FOOTNOTE"])
+    sheet.merge_cells("A1:F1")
+    sheet.append(["N. d'ordine", "Denominazione", "Sede legale",
+                  "Data presentazione domanda d'iscrizione alla white list"])
+    for i in range(90):
+        sheet.append([i + 1, "PRIVATE NAME", "PRIVATE SEAT", date(2026, 12, 1)])
+    book.create_sheet()
+    buffer = BytesIO()
+    book.save(buffer)
+    raw = _rewrite(buffer.getvalue(), lambda xml: xml.replace(b"A1:F92", b"A1:F1048576")
+                   .replace(b"</sheetData>", b'<row r="1048576" ht="15"/></sheetData>'))
+    report, private, identities, captions = intake._read(raw, "applicant")
+    assert report["row_partition"] == {"unresolved_single": 1, "header": 1,
+                                       "application_without_identifier_candidate": 90}
+    assert report["applicant_review"]["no_identifier_column"] == 90
+    assert report["applicant_review"]["dated_candidates"] == 90
+    assert report["applicant_review"]["rows_with_address"] == 90
+    assert report["applicant_review"]["unresolved_without_identifier"] == 0
+    assert report["field_counts"]["missing_identifier"] == 90
+    assert report["single_review"]["before_header"] == report["single_review"]["merged"] == 1
+    assert report["header_review"]["identifier"] == 0
+    assert report["header_review"]["application_date"] == 1
+    assert report["unresolved_rows"] == 1 and len(private) == 92
+    assert not identities and not captions and not report["caption_date_candidate"]
+    assert "PRIVATE" not in json.dumps(report)
+
+
+def test_separate_population_no_deduplication_or_cross_sheet_identity():
+    header = ("Azienda", "Sede legale")
+    row = ("PRIVATE NAME", "PRIVATE SEAT")
+    rows = [header, row, row, ("Sezione I",), header, row, (17,)]
+    result, private, _, _ = intake._census(rows, set(), "applicant")
+    assert result["applicant_review"]["address_candidates"] == 3
+    assert result["applicant_review"]["repeated_candidate_rows"] == 2
+    assert result["header_review"]["exact_repeats"] == 1
+    assert result["single_review"]["between_headers"] == 1
+    assert result["single_review"]["section_hint"] == 1
+    assert result["single_review"]["number_only"] == result["single_review"]["trailing"] == 1
+    assert len(private) == 7
+    listed = intake._census(rows, set(), "listed")[0]
+    assert listed["row_partition"]["unresolved_multi"] == 3
+    assert "applicant_review" not in listed
+
+
+@pytest.mark.parametrize("heading, value, metric", [
+    ("Codice fiscale", None, "empty_identifier_cell"),
+    ("Codice fiscale", " ", "empty_identifier_cell"),
+    ("Data istanza", "31/02/2026", "unresolved_without_identifier"),
+    ("Data istanza", None, "unresolved_without_identifier"),
+    ("Data", "01/12/2026", "rows_with_unbound_date"),
+    ("Altro", "PRIVATE", "unknown_columns_with_values"),
+    ("N.", "00000000001", "rows_with_identifier_shape"),
+    ("Stato", "iscritta", "unsafe_rows"),
+    ("Note", "=10+1", "unsafe_rows"),
+    ("Note", "ABCDEF00A00B000C", "rows_with_identifier_shape"),
+    (None, "PRIVATE", "unknown_columns_with_values"),
+])
+def test_no_identifier_path_stays_closed_on_uncertain_context(heading, value, metric):
+    rows = [("Impresa", "Sede", heading), ("PRIVATE", "PRIVATE SEAT", value)]
+    result, private, _, _ = intake._census(rows, set(), "applicant")
+    assert result["applicant_review"][metric] == 1
+    assert result["applicant_review"]["unresolved_without_identifier"] == 1
+    assert private[-1].kind == "unresolved_multi"
+
+
+def test_conflicting_headings_and_unsafe_rows_retain_their_occurrences():
+    header = ("Impresa", "Sede")
+    row = ("PRIVATE", "PRIVATE SEAT")
+    report, private, _, _ = intake._census(
+        [header, row, row, row], {2}, "applicant", merged={3}, unsafe={4})
+    assert report["applicant_review"]["unsafe_rows"] == 3
+    assert report["applicant_review"]["unresolved_without_identifier"] == 3
+    assert all(r.kind == "unresolved_multi" for r in private[1:])
+    report, private, _, _ = intake._census([header, row, ("Sede", "Impresa"), row], set(), "applicant")
+    assert report["header_review"]["conflicting_repeats"] == 1
+    assert report["applicant_review"]["address_candidates"] == 0
+    assert report["row_partition"]["unresolved_multi"] == 2

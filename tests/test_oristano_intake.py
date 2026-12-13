@@ -160,3 +160,73 @@ def test_dates_never_inferred_from_url_or_wrong_label(label):
     url = intake.ods.SUCCESSOR_PINS['listed'][0]
     item = intake.inspect_landing(('<a href="'+url+'">'+label+'</a>').encode(),'listed')
     assert not item['dec09_anchor_corroborated'] and not item['date_approved']
+
+
+def test_headerless_leftovers_and_disjoint_peer_evidence(monkeypatch):
+    header = row('N.', 'Denominazione', 'Codice fiscale', 'Data iscrizione', 'Stato')
+    title = merged("Elenco delle imprese iscritte")
+    code = "01234567897"
+    sample = row('1', NAME, IDENT, '09/12/2026', 'Iscritta')
+    docs = pin(monkeypatch, ods(
+        sheet(title, header, sample, label='Sezione I'),
+        sheet(title, merged('Sezione II'), sample,
+              row('2', NAME, code, '2026-03-01'),             # both independently known
+              row('3', 'PRIVATE-DIFFERENT', IDENT, '2026-03-01'),
+              row('4', NAME, 'PRIVATE-UNKNOWN', '2026-03-01'),
+              row('5', NAME.lower(), IDENT, '2026-03-01'),
+              row('6', 'PRIVATE-NOVEL', IDENT+' / '+code, '2026-03-01'),
+              row('7', 'PRIVATE-BLANK', '', '2026-03-01'),
+              merged('Nota: PRIVATE without a date')),
+        sheet(header, row('1', 'PRIVATE-OTHER', code), label='Sezione III')))
+    result = intake.inspect_pair(docs)
+    item = result['listed']
+    review = item['worksheet_review']
+    assert item['counts']['unresolved'] == review['held_second_sheet'] == 2
+    assert review['held_headerless'] == review['held_merged_only'] == 2
+    assert review['held_before_candidates'] == review['held_after_candidates'] == 1
+    assert review['held_note_label'] == review['held_role_title'] == review['held_matches_context'] == 1
+    assert review['held_header_terms'] == review['held_identifier_token'] == 0
+    assert item['counts']['peer_candidates'] == 7
+    assert item['peer_exact_pair_hits'] == review['peer_exact_same_dates'] == 1
+    assert review['peer_unmatched'] == review['peer_has_ordinal'] == review['peer_has_date'] == 6
+    assert review['peer_has_section'] == 6 and review['peer_distinct_unmatched_pairs'] == 5
+    assert review['peer_single_shape'] == 3 and review['peer_multiple_tokens'] == 1
+    for reason in ('absent_identifier', 'same_id_and_name_separately', 'same_id',
+                   'same_name', 'format_only', 'new_pair'):
+        assert review['peer_' + reason] == 1
+    assert review['repeats_across_sections'] == 1
+    assert all(type(count) is int for count in review.values())
+    assert 'PRIVATE' not in json.dumps(result) and code not in json.dumps(result)
+    assert not result['publication_eligible'] and not result['logical_record_census_approved']
+    # Neither a matching identity nor matching calendar cells impart legal status.
+    assert all(not r.dates and r.status == 'not_stated'
+               for r in intake.read_private_pair(docs)['listed'].records if not r.header_bound)
+
+
+def test_repetition_partition_uses_only_explicit_sections_and_comparable_evidence():
+    changed = row(NAME, IDENT, '02/09/2026', '01/09/2027', 'Rinnovo in corso')
+    unknown = row('PRIVATE-OTHER', '01234567897')
+    groups = [sheet(HEADER, PAIR, PAIR, label='Sezione I'),
+              sheet(HEADER, changed, label='Sezione II'),
+              sheet(HEADER, PAIR, unknown, unknown)]
+    for tables in (groups, groups[::-1]):
+        item = intake._inventory(intake._read_book(ods(*tables), 'listed'))
+        review = item['worksheet_review']
+        assert item['repeated_pair_occurrences'] == 4
+        assert review['repeats_same_section'] == review['repeats_across_sections'] == 1
+        assert review['repeats_section_unknown'] == 2
+        assert review['repeated_pairs_with_differing_dates'] == 1
+        assert review['repeated_pairs_with_differing_status'] == 1
+
+
+def test_held_header_or_identifier_clues_do_not_discard_observations():
+    doc = ods(sheet(HEADER, PAIR),
+              sheet(PAIR, merged('Codice fiscale'), merged('Sezione XI 09/12/2026 '+IDENT), PAIR),
+              sheet(HEADER, PAIR), sheet(merged('PRIVATE-UNASSIGNED')))
+    item = intake._inventory(intake._read_book(doc, 'listed'))
+    review = item['worksheet_review']
+    assert review['held_between_candidates'] == 2 and review['held_no_candidates'] == 1
+    assert review['held_section_label'] == review['held_identifier_token'] == 1
+    assert review['held_header_terms'] == review['held_date'] == 1
+    assert item['counts']['unresolved'] == 3
+    assert review['peer_exact_same_dates'] == 2 and review['peer_unmatched'] == 0

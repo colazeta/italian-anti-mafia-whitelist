@@ -145,6 +145,15 @@ def _cross_check(raw, records):
                             raise ValueError
                         value = layer.get_text_bounded(x0, h - bottom, x1, h - top, errors="strict")
                         same.append(_text(value) == _text(cell))
+                        if len(same) == 5 and not same[-1]:
+                            # Independent diagnostics only. Never repair, reorder or release a value.
+                            a, b = "".join(value.split()), "".join((cell or "").split())
+                            if a and a == b:
+                                counts["identifier_spacing_only"] += 1
+                            elif not a or not b:
+                                counts["identifier_missing_extraction"] += 1
+                            else:
+                                counts["identifier_text_difference"] += 1
                     counts["rows"] += 1
                     counts["all_cells_match"] += all(same)
                     counts["ordinal_matches"] += same[0]

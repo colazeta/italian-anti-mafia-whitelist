@@ -4,7 +4,7 @@ Physical grid cells take precedence. Unruled pages retain aligned word bands
 as provisional rows only. No row, row digest or free text leaves inspect_pair.
 """
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from hashlib import sha256
 from io import BytesIO
@@ -32,6 +32,9 @@ class _Row:
     cells: tuple[str | None, ...]
     ruled: bool
     header: tuple[str | None, ...] = ()
+    layout: tuple[float, ...] = ()
+    inherited: bool = False
+    expected_dates: tuple[int, ...] = ()
 
 
 def _parse(m):
@@ -120,6 +123,9 @@ def _grid(page, number, counts):
         if len(table.columns) < 4:
             continue
         boxes.append(table.bbox)
+        # Compare absolute vertical rulings (both outside edges and every
+        # interior boundary), including page geometry. Never infer by width.
+        layout = (page.width, page.height, *(c.bbox[0] for c in table.columns), table.bbox[2])
         header = ()
         for raw in table.extract(x_tolerance=2, y_tolerance=2):
             cells = tuple((v or "").strip() for v in raw)
@@ -133,7 +139,7 @@ def _grid(page, number, counts):
                 counts["column_headers"] += 1
                 header = tuple(raw)
             else:
-                rows.append(_Row(number, len(rows) + 1, tuple(raw), True, header))
+                rows.append(_Row(number, len(rows) + 1, tuple(raw), True, header, layout))
     return rows, boxes
 
 
@@ -151,6 +157,84 @@ def _bands(words, number, anchors):
         cells = ("\n".join(left), anchor["text"], "\n".join(right))
         rows.append(_Row(number, index + 1, cells, False))
     return rows
+
+
+def _field_slots(header):
+    labels = _labels(header)
+    names = [i for i, label in enumerate(labels)
+             if re.match("impresa|azienda|denominazione|ragionesociale", label)]
+    identifiers = [i for i, label in enumerate(labels)
+                   if re.search("codicefiscale|partitaiva|piva|^cf$", label)]
+    return names, identifiers
+
+
+def _witness(row, role):
+    """Independent structural witness for a page, before transferring any field."""
+    cells = tuple((c or "").strip() for c in row.cells)
+    ids = tuple(i for i, value in enumerate(cells) if _ID.fullmatch(_compact(value)))
+    slots = tuple(i for i, value in enumerate(cells) if _DATE.fullmatch(value))
+    if (None in row.cells or len(ids) != 1 or len(slots) != (2 if role == "listed" else 1)
+            or sum(len(_DATE.findall(c)) for c in cells) != len(slots)):
+        return None
+    dates = [_parse(_DATE.fullmatch(cells[i])) for i in slots]
+    if not all(dates) or sorted(dates) != dates:
+        return None
+    return ids[0], slots
+
+
+def _continue_grid(rows, counts, candidate, role, total):
+    """Bind the sole first-page heading to one uninterrupted physical grid.
+
+    Printed numbering is measured separately. An absent printed sequence is
+    never manufactured from PDF order. Even with identical column geometry
+    every page must independently corroborate the identifier and date slots.
+    """
+    by_page = {}
+    for row in rows:
+        by_page.setdefault(row.page, []).append(row)
+    first = by_page.get(1, [])
+    counts["headerless_grid_rows"] = sum(r.ruled and not r.header for r in rows)
+    seed = first[0] if first else None
+    eligible = (candidate and seed and seed.header and counts["column_headers"] == 1
+                and counts["grid_pages"] == total and counts["title_pages"] == total
+                and not counts["opposite_title_pages"] and not counts["conflicting_page_numbers"]
+                and counts["matching_page_numbers"] in (0, total)
+                and counts["grid_tables"] == total)
+    witnesses = set()
+    if eligible:
+        names, ids = _field_slots(seed.header)
+        eligible = (len(names) == len(ids) == 1 and names != ids
+                    and all(r.header == seed.header for r in first))
+        if eligible:
+            witnesses = {value for r in first if (value := _witness(r, role)) is not None}
+            eligible = len(witnesses) == 1 and next(iter(witnesses))[0] == ids[0]
+    counts["continuation_seed_blocked"] = int(bool(counts["headerless_grid_rows"] and not eligible))
+    if not eligible:
+        counts["continuation_blocked_rows"] = counts["headerless_grid_rows"]
+        return rows
+    signature, = witnesses
+    result = list(first)
+    contiguous = True
+    for page in range(2, total + 1):
+        block = by_page[page]
+        # A quarter of a PDF point accommodates coordinate rounding only.
+        geometry = all(len(r.layout) == len(seed.layout)
+                       and all(abs(x-y) <= .25 for x, y in zip(r.layout, seed.layout))
+                       for r in block)
+        if not geometry:
+            counts["geometry_mismatch_rows"] += len(block)
+        observed = {value for r in block if (value := _witness(r, role)) is not None}
+        if observed != witnesses:
+            counts["continuation_disagreement_rows"] += len(block)
+        contiguous = contiguous and geometry and observed == witnesses and not any(r.header for r in block)
+        if contiguous:
+            result.extend(replace(r, header=seed.header, inherited=True, expected_dates=signature[1])
+                          for r in block)
+            counts["inherited_header_rows"] += len(block)
+        else:
+            counts["continuation_blocked_rows"] += len(block)
+            result.extend(block)
+    return result
 
 
 def _read_pages(pages, role):
@@ -180,6 +264,7 @@ def _read_pages(pages, role):
                 margin.append(line)
             dates.append(_header(margin, role, number, len(pages), counts))
             physical, boxes = _grid(page, number, counts)
+            counts["grid_tables"] += len(boxes)
             if physical:
                 counts["grid_pages"] += 1
                 counts["outside_grid_identifiers"] += sum(
@@ -198,12 +283,13 @@ def _read_pages(pages, role):
     counts["dated_pages"] = sum(d is not None for d in dates)
     counts["distinct_header_dates"] = len(set(dates) - {None})
     candidate = dates[0] if len(set(dates)) == 1 and not counts["invalid_header_dates"] else None
-    return rows, counts, candidate
+    return _continue_grid(rows, counts, candidate, role, len(pages)), counts, candidate
 
 
 def _profile(pages, role, bound):
     rows, counts, candidate = _read_pages(pages, role)
     seen, seen_ids = set(), set()
+    observed_names, observed_activities = {}, {}
     earliest = date(2000, 1, 1)
     for row in rows:
         counts["grid_rows" if row.ruled else "provisional_rows"] += 1
@@ -230,6 +316,14 @@ def _profile(pages, role, bound):
         counts["labelled_date_rows"] += bound_dates
         events = [_parse(m) for cell in cells for m in _DATE.finditer(cell)]
         counts["invalid_cell_dates"] += events.count(None)
+        counts["invalid_date_field_rows"] += any(
+            _parse(_DATE.fullmatch(cells[i])) is None for i in date_slots)
+        counts["incidental_date_rows"] += len(date_slots) != len(events)
+        # A short protocol number can lexically resemble dd/mmm/yyyy. An
+        # unrecognised month remains a failure, even in a protocol-shaped cell.
+        counts["protocol_like_date_rows"] += any(
+            _REF.fullmatch(cells[i]) and _DATE.fullmatch(cells[i])[2].lower() not in _MONTH
+            for i in date_slots)
         counts["cell_dates"] += len(events)
         counts["dates_after_header"] += sum(bool(candidate and e and e > candidate) for e in events)
         ordered = len(events) == (2 if role == "listed" else 1) and all(events)
@@ -246,25 +340,54 @@ def _profile(pages, role, bound):
             counts["protocol_rows"] += 1
         # A complete ruled row requires a name, an unambiguous identifier
         # and the role-specific date cells. Keep every failure in accounting.
-        names = [i for i, label in enumerate(_labels(row.header))
-                 if re.match("impresa|azienda|denominazione|ragionesociale", label)]
-        identifiers = [i for i, label in enumerate(_labels(row.header))
-                       if re.search("codicefiscale|partitaiva|piva|^cf$", label)]
+        names, identifiers = _field_slots(row.header)
         note_slots = [i for i, label in enumerate(_labels(row.header))
                       if label in {"note", "annotazioni", "stato", "esito"}]
         if len(note_slots) == 1:
             wording = " ".join(cells[note_slots[0]].lower().split())
             counts["update_wording_rows"] += wording == "in aggiornamento"
             counts["other_wording_rows"] += wording not in {"", "in aggiornamento"}
-        valid = (row.ruled and len(ids) == 1 and id_slots == identifiers
-                 and len(names) == 1 and bool(cells[names[0]]) and None not in row.cells
-                 and ordered and all(earliest <= e for e in events) and len(date_slots) == len(events)
-                 and not (set(date_slots) & set(names + identifiers))
-                 and not (set(names) & set(identifiers)))
+        # First failed invariant gives a disjoint partition of unresolved
+        # observations. The separate anomaly counts above may overlap.
+        failure = None
+        if not row.ruled or None in row.cells:
+            failure = "failed_structure"
+        elif len(names) != 1 or len(identifiers) != 1:
+            failure = "failed_header"
+        elif len(ids) != 1 or id_slots != identifiers:
+            failure = "failed_identifier"
+        elif not cells[names[0]]:
+            failure = "failed_name"
+        elif (not ordered or any(e < earliest for e in events) or len(date_slots) != len(events)
+              or (row.inherited and tuple(date_slots) != row.expected_dates)):
+            failure = "failed_dates"
+        elif (set(date_slots) & set(names + identifiers)) or (set(names) & set(identifiers)):
+            failure = "failed_overlap"
+        valid = failure is None
+        if failure:
+            counts[failure] += 1
+        counts["inherited_reconciled_rows"] += valid and row.inherited
+        if valid:
+            # Compare literal occurrences privately. Grouping by field value
+            # never erases a row or establishes the identity of a business.
+            name = cells[names[0]]
+            prior = observed_names.setdefault(ids[0], set())
+            counts["repeated_changed_name_rows"] += bool(prior and name not in prior)
+            prior.add(name)
+            activity = [i for i, label in enumerate(_labels(row.header))
+                        if label.startswith(("attivit", "categoria", "settore", "sezione"))]
+            if len(activity) == 1 and cells[activity[0]]:
+                previous = observed_activities.setdefault((ids[0], name), set())
+                value = cells[activity[0]]
+                counts["repeated_other_activity_rows"] += bool(previous and value not in previous)
+                previous.add(value)
         counts["aligned_rows"] += bool(len(ids) == 1 and ordered)
         counts["unmapped_header_rows"] += not (len(names) == 1 and len(identifiers) == 1)
         counts["reconciled_rows" if valid else "unresolved_rows"] += 1
-    for key in ("grid_rows", "provisional_rows", "reconciled_rows", "unresolved_rows",
+    for key in ("continuation_disagreement_rows", "repeated_other_activity_rows",
+                "repeated_changed_name_rows", "protocol_like_date_rows", "inherited_header_rows", "inherited_reconciled_rows", "geometry_mismatch_rows",
+                "continuation_blocked_rows", "failed_header", "failed_structure", "failed_identifier",
+                "failed_name", "failed_dates", "failed_overlap", "grid_rows", "provisional_rows", "reconciled_rows", "unresolved_rows",
                 "grid_pages", "provisional_pages", "unresolved_pages", "outside_grid_identifiers"):
         counts.setdefault(key, 0)
     counts["observed_rows"] = len(rows)

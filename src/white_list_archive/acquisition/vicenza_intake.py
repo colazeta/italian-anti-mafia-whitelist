@@ -4,7 +4,7 @@ Only inspect_pair crosses the worker boundary. No edition, person, status
 change, publication or binding is inferred from position or the capture date.
 """
 from collections import Counter
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime
 from hashlib import sha256
 from io import BytesIO
@@ -32,13 +32,17 @@ _CAPTION = re.compile(
 _EXTRA = {
     "name": r"(?:denominazione|ragione sociale)(?: (?:della |dell )?(?:impresa|ditta|societa|società|ragione sociale))?|ditta|azienda|denominazione sociale",
     "identifier": r"(?:c f|cf|cod fisc|codice fiscale|partita iva|p iva|piva)(?: (?:e |o )?(?:c f|cf|cod fisc|codice fiscale|partita iva|p iva|piva))?",
-    "address": r"(?:comune|provincia|indirizzo)(?: (?:della )?sede legale)?|sede legale(?: e operativa)?",
+    "address": r"(?:comune|provincia|indirizzo)(?: (?:della )?sede legale)?|sede legale(?: e operativa| comune(?: e provincia)?| indirizzo)?",
     "sector": r"(?:sezion[ei]|settor[ei]|attività)(?: di (?:attività|iscrizione))?",
-    "application_date": r"data (?:di )?(?:(?:presentazione|ricezione|inoltro) (?:dell |della )?)?(?:domanda|richiesta|istanza)(?: di iscrizione)?",
+    "application_date": r"data (?:di )?(?:(?:presentazione|ricezione|inoltro) (?:dell |della )?)?(?:domanda|richiesta|istanza)(?: (?:di |d )?iscrizione(?: (?:in |alla |nella )?white list)?)?",
     "listing_date": r"data (?:di )?(?:prima )?iscrizione(?: in white list)?",
     "expiry_date": r"(?:data )?(?:di )?scadenza(?: (?:dell )?iscrizione)?|valida fino al",
     "status": r"stato(?: (?:della )?(?:pratica|domanda|richiesta|iscrizione))?|note|annotazioni|aggiornamento|rinnovo",
+    "ordinal": r"(?:n|nr|numero)(?: (?:ord|ordine|d ordine|prog|progressivo))?|progressivo",
 }
+_TAX_HINT = re.compile(r"\b(?:fiscal[ei]|iva|piva|c f|cf|cod fisc|p i)\b")
+_TAX_TOKEN = re.compile(r"\b(?:[0-9]{11}|[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{2}"
+                        r"[A-Z][0-9LMNPQRSTUV]{3}[A-Z])\b", re.I)
 
 
 @dataclass(frozen=True, repr=False)
@@ -136,7 +140,20 @@ def _physical(raw, role):
         if (cell_count != part["encoded_cell_elements"]
                 or len(markers) != part["encoded_cells_with_payload_marker"]):
             raise ValueError
-    return path, paths, part, markers, populated, hidden
+        merged = set()
+        for node in root.findall(f"./{_NS}mergeCells/{_NS}mergeCell"):
+            start, end = [probe._coordinate_numbers(ref) for ref in node.attrib["ref"].split(":")]
+            if start[0] > end[0] or start[1] > end[1]:
+                raise ValueError
+            # Only intersecting rows matter here. The XML pass independently
+            # counts ranges beyond the physical extent, without expanding them.
+            if start[1] <= width:
+                merged.update(range(start[0], min(height, end[0]) + 1))
+    return path, paths, part, markers, populated, hidden, merged
+
+
+def _token(value):
+    return re.sub(r"[\W_]+", " ", value.casefold()).strip() if isinstance(value, str) else ""
 
 
 def _headers(values):
@@ -144,7 +161,7 @@ def _headers(values):
     for i, v in enumerate(values):
         if not isinstance(v, str) or v.startswith("=") or len(v) > 200:
             continue
-        token = re.sub(r"[\W_]+", " ", v.casefold()).strip()
+        token = _token(v)
         for key, pattern in _EXTRA.items():
             if re.fullmatch(pattern, token) and i not in result.get(key, ()):
                 result.setdefault(key, []).append(i)
@@ -192,7 +209,127 @@ def _status(value):
     return "other"
 
 
-def _census(rows, hidden, role):
+def _review_rows(private, role, merged, unsafe):
+    """Reconcile the header, one-cell residuals and no-ID observations separately.
+
+    An unrecognised heading does not establish that identifiers are absent.
+    No inferred tax number, inferred date, row collapse or entity matching.
+    """
+    header = dict.fromkeys(("headers exact_repeats conflicting_repeats name identifier identifier_hint "
+                            "address application_date sector ordinal status unknown_columns "
+                            "unlabelled_populated_columns").split(), 0)
+    singles = dict.fromkeys(("before_header after_header between_headers trailing merged name identifier "
+                             "address date sector status ordinal unknown title_hint section_hint "
+                             "number_only identifier_shape").split(), 0)
+    applications = dict.fromkeys(("no_identifier_column empty_identifier_cell rows_with_name rows_with_address "
+                                  "rows_with_application_date rows_with_unbound_date rows_with_identifier_shape "
+                                  "unknown_columns_with_values unsafe_rows dated_candidates address_candidates "
+                                  "unresolved_without_identifier repeated_candidate_rows").split(), 0)
+    heads = [r for r in private if r.kind == "header"]
+    header["headers"] = len(heads)
+    first = heads[0].number if heads else len(private)+1
+    last = heads[-1].number if heads else first
+    last_multi = max((row.number for row in private if row.kind in
+                      {"record_candidate", "unresolved_multi", "header"}), default=0)
+    columns = _headers(heads[0].values) if heads else {}
+    labelled = set()
+    bound = {col: key for key, indices in columns.items() for col in indices}
+    for i, head in enumerate(heads):
+        labels = _headers(head.values)
+        if i:
+            same = tuple(map(_token, head.values)) == tuple(map(_token, heads[0].values))
+            header["exact_repeats" if same else "conflicting_repeats"] += 1
+        for key, indices in labels.items():
+            if key in header:
+                header[key] += len(indices)
+        for col, value in enumerate(head.values):
+            if _shape(value) != "blank":
+                labelled.add(col)
+                header["identifier_hint"] += int(bool(_TAX_HINT.search(_token(value))))
+                if not any(col in indices for indices in labels.values()):
+                    header["unknown_columns"] += 1
+
+    candidates = Counter()
+    unknown_populated = {i for row in private if row.number > first and row.kind in
+                         {"record_candidate", "unresolved_multi"} for i, v in enumerate(row.values)
+                         if i not in labelled and _shape(v) != "blank"}
+    header["unlabelled_populated_columns"] = len(unknown_populated)
+    stable = bool(heads and not header["conflicting_repeats"] and
+                  not any(h.hidden or h.number in unsafe for h in heads))
+    no_id = (stable and not header["identifier_hint"] and not header["identifier"]
+             and not header["unknown_columns"] and not unknown_populated
+             and len(bound) == sum(map(len, columns.values())))
+    for idx, row in enumerate(private):
+        cells = {i: v for i, v in enumerate(row.values) if _shape(v) != "blank"}
+        if len(cells) == 1:
+            col, value = next(iter(cells.items()))
+            position = ("before_header" if row.number < first else
+                        "between_headers" if row.number < last else
+                        "trailing" if row.number > last_multi else "after_header")
+            singles[position] += 1
+            singles["merged"] += int(row.number in merged)
+            field_name = bound.get(col) if stable and row.number > first else None
+            singles["date" if field_name in _DATE_FIELDS else field_name or "unknown"] += 1
+            singles["title_hint"] += int(_hint(value) == role)
+            singles["section_hint"] += int(bool(re.match(r"^(?:sezione|settore)\b", _token(value))))
+            singles["number_only"] += int(bool(re.fullmatch(r"[0-9]+", str(value).strip())))
+            singles["identifier_shape"] += int(bool(_TAX_TOKEN.search(str(value))))
+        if (role != "applicant" or row.kind != "unresolved_multi" or row.number <= first
+                or any(i in cells for i in columns.get("identifier", ()))):
+            continue
+        if "identifier" in columns:
+            applications["empty_identifier_cell"] += 1
+        elif no_id:
+            applications["no_identifier_column"] += 1
+        unknown = set(cells) - set(bound)
+        applications["unknown_columns_with_values"] += int(bool(unknown))
+        date_values = [v for i, v in cells.items() if bound.get(i) == "application_date"]
+        valid_date = len(date_values) == 1 and _date(date_values[0]) is not None
+        applications["rows_with_application_date"] += int(valid_date)
+        unbound_date = any(_date(v) for i, v in cells.items() if bound.get(i) not in _DATE_FIELDS)
+        applications["rows_with_unbound_date"] += int(unbound_date)
+        tax_shape = any(_TAX_TOKEN.search(str(v)) for v in cells.values())
+        applications["rows_with_identifier_shape"] += int(tax_shape)
+
+        def has_text(index):
+            value = cells.get(index)
+            return (isinstance(value, str) and any(c.isalpha() for c in value)
+                    and not value.strip().startswith(("=", "#")) and not _date(value)
+                    and not re.fullmatch(r"(?:totale|subtotale|n d|nd|non disponibile|omissis|nessun[ao]?)",
+                                         _token(value)))
+
+        name = len(columns.get("name", [])) == 1 and has_text(columns["name"][0])
+        address = any(has_text(i) and _token(heads[0].values[i]) != "provincia"
+                      for i in columns.get("address", ()))
+        applications["rows_with_name"] += int(name)
+        applications["rows_with_address"] += int(address)
+        bad = (row.hidden or row.number in unsafe or row.number in merged or unbound_date or tax_shape
+               or any(_shape(v) == "formula" for v in cells.values())
+               or any(i in cells and not re.fullmatch(r"[0-9]+", str(cells[i]).strip())
+                      for i in columns.get("ordinal", ()))
+               or any(_status(cells.get(i)) == "listed" for i in columns.get("status", ())))
+        applications["unsafe_rows"] += int(bad)
+        eligible = (no_id and name and not bad and not unknown
+                    and len(columns.get("application_date", [])) <= 1
+                    and not {"listing_date", "expiry_date"} & set(columns)
+                    and (valid_date or ("application_date" not in columns and address)))
+        if not eligible:
+            applications["unresolved_without_identifier"] += 1
+            continue
+        # A document occurrence, never an entity. Exact repetitions stay distinct.
+        private[idx] = replace(row, kind="application_without_identifier_candidate")
+        applications["dated_candidates" if valid_date else "address_candidates"] += 1
+        candidates[row.values] += 1
+    applications["repeated_candidate_rows"] = sum(n-1 for n in candidates.values())
+    if (sum(candidates.values()) != applications["dated_candidates"] + applications["address_candidates"]
+            or sum(singles[k] for k in ("before_header", "between_headers", "after_header", "trailing"))
+            != sum(r.kind in {"caption_candidate", "unresolved_single"} for r in private)):
+        raise ValueError
+    return {"header_review": header, "single_review": singles,
+            **({"applicant_review": applications} if role == "applicant" else {})}
+
+
+def _census(rows, hidden, role, merged=frozenset(), unsafe=frozenset()):
     private, identifiers, captions = [], Counter(), set()
     shape_counts = [Counter() for _ in range(_LAYOUT[role][1])]
     counts, dates, statuses, hints = Counter(), Counter(), Counter(), Counter()
@@ -288,8 +425,10 @@ def _census(rows, hidden, role):
             for value in fields.get("status", []):
                 statuses[_status(value)] += 1
         private.append(_PrivateRow(n, values, kind, n in hidden))
+    reviews = _review_rows(private, role, merged, unsafe)
     partition = Counter(row.kind for row in private)
     summary = {
+        **reviews,
         "row_partition": dict(partition), "physical_rows": len(private),
         "header_role_signals": dict(header_signals),
         "multicell_signals": dict(signals), "single_cell_shapes": dict(singles),
@@ -312,7 +451,7 @@ def _census(rows, hidden, role):
 
 
 def _read(raw, role):
-    path, paths, part, markers, populated, hidden = _physical(raw, role)
+    path, paths, part, markers, populated, hidden, merged = _physical(raw, role)
     height, width, _ = _LAYOUT[role]
     book = load_workbook(BytesIO(raw), read_only=True, data_only=False, keep_links=False)
     try:
@@ -320,7 +459,7 @@ def _read(raw, role):
         if len(book.worksheets) != len(paths) or set(by_path) != set(paths):
             raise ValueError
         ws = by_path[path]
-        matrix, seen = [], set()
+        matrix, seen, unsafe = [], set(), set()
         kinds = Counter()
         for n, row in enumerate(ws.iter_rows(min_row=1, max_row=height, min_col=1, max_col=width), 1):
             if len(row) != width:
@@ -331,11 +470,12 @@ def _read(raw, role):
                         raise ValueError
                     seen.add((n, c))
                     if cell.data_type in {"f", "e"}:
+                        unsafe.add(n)
                         kinds["formula" if cell.data_type == "f" else "error"] += 1
             matrix.append(tuple(cell.value for cell in row))
         if len(matrix) != height or not populated.issubset(seen):
             raise ValueError
-        summary, private, identifiers, captions = _census(matrix, hidden, role)
+        summary, private, identifiers, captions = _census(matrix, hidden, role, merged, unsafe)
         summary.update({
             "xml_reconciled": True, "empty_worksheets": len(paths)-1,
             "active_sheet_visible": ws.sheet_state == "visible",
