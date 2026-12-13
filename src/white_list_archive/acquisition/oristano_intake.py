@@ -424,6 +424,8 @@ def _worksheet_review(book):
         peer_has_section peer_distinct_unmatched_pairs peer_exact_same_dates
         repeats_same_section repeats_across_sections repeats_section_unknown
         repeated_pairs_with_differing_dates repeated_pairs_with_differing_status
+        peer_for_review_agreed_calendar peer_for_review_calendar_conflict
+        peer_for_review_calendar_unconfirmed
     """.split(), 0))
     for suffix in positions:
         counts["held_" + suffix] = 0
@@ -472,7 +474,18 @@ def _worksheet_review(book):
         name, identifier = pair = (record.name, record.raw_identifier)
         calendar = _calendar_cells(record.slot)
         if pair in direct:
-            counts["peer_exact_same_dates"] += bool(calendar and calendar in direct[pair])
+            original_calendars = direct[pair]
+            observed_calendars = original_calendars - {()}
+            # The older "any match" is retained for comparable receipts. Require
+            # unanimity across all headed copies for the separate review count.
+            counts["peer_exact_same_dates"] += bool(calendar and calendar in observed_calendars)
+            if len(observed_calendars) > 1 or (calendar and observed_calendars
+                                              and calendar not in observed_calendars):
+                counts["peer_for_review_calendar_conflict"] += 1
+            elif calendar and original_calendars == {calendar}:
+                counts["peer_for_review_agreed_calendar"] += 1
+            else:
+                counts["peer_for_review_calendar_unconfirmed"] += 1
             continue
         counts["peer_unmatched"] += 1
         if identifier:
@@ -511,6 +524,9 @@ def _worksheet_review(book):
         counts["repeated_pairs_with_differing_status"] += len(states) > 1
     if (sum(counts["held_" + k] for k in positions) != len(book.held)
             or sum(counts["peer_" + k] for k in reasons) != counts["peer_unmatched"]
+            or sum(counts["peer_for_review_" + k] for k in
+                   ("agreed_calendar", "calendar_conflict", "calendar_unconfirmed"))
+            != sum(not r.header_bound for r in book.records) - counts["peer_unmatched"]
             or sum(counts[k] for k in ("repeats_same_section", "repeats_across_sections",
                                        "repeats_section_unknown")) != sum(len(v) - 1 for v in groups.values())):
         raise ValueError("Worksheet evidence partition mismatch")

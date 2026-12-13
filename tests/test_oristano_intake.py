@@ -7,7 +7,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from white_list_archive.acquisition import oristano_intake as intake
+from white_list_archive.acquisition import first_edition, oristano_intake as intake
 
 
 def cell(value, attrs=""):
@@ -230,3 +230,27 @@ def test_held_header_or_identifier_clues_do_not_discard_observations():
     assert review['held_header_terms'] == review['held_date'] == 1
     assert item['counts']['unresolved'] == 3
     assert review['peer_exact_same_dates'] == 2 and review['peer_unmatched'] == 0
+
+
+@pytest.mark.parametrize("heading_dates, peer_date, bucket, legacy_match", [
+    (("09/12/2026", "09/12/2026"), "09/12/2026", "agreed_calendar", 1),
+    (("09/12/2026", "10/12/2026"), "09/12/2026", "calendar_conflict", 1),
+    (("09/12/2026", ""), "09/12/2026", "calendar_unconfirmed", 1),
+    (("09/12/2026", "09/12/2026"), "10/12/2026", "calendar_conflict", 0),
+    (("09/12/2026", "09/12/2026"), "", "calendar_unconfirmed", 0),
+])
+def test_calendar_corroboration_requires_all_headed_peers(heading_dates, peer_date, bucket, legacy_match):
+    header = row('Denominazione', 'Codice fiscale', 'Data iscrizione')
+    doc = ods(sheet(header, row(NAME, IDENT, heading_dates[0]), label='Sezione I'),
+              sheet(row(NAME, IDENT, peer_date), label='Sezione II'),
+              sheet(header, row(NAME, IDENT, heading_dates[1]), label='Sezione III'))
+    book = intake._read_book(doc, 'listed')
+    inspection = intake._inventory(book)
+    review = inspection['worksheet_review']
+    assert review['peer_exact_same_dates'] == legacy_match
+    assert {key.removeprefix('peer_for_review_'): value for key, value in review.items()
+            if key.startswith('peer_for_review_') and value} == {bucket: 1}
+    assert first_edition._population(inspection)['worksheet_review']['peer_for_review_' + bucket] == 1
+    peer, = [rec for rec in book.records if not rec.header_bound]
+    assert not peer.dates and peer.status == 'not_stated'
+    assert NAME not in json.dumps(inspection) and IDENT not in json.dumps(inspection)
