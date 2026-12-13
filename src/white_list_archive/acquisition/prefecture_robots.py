@@ -134,18 +134,59 @@ class Links(HTMLParser):
             self.links.append(self.current); self.current = None
 
 
-def discover_links(data, page_url, hosts):
+_ORISTANO_ROLE_PAGES = {
+    'https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-iscritte': 'listed',
+    'https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-richiedenti-iscrizione': 'applicant',
+}
+_ORISTANO_ODS_PATH = re.compile(
+    r'/sites/default/files/69/20[0-9]{2}-(?:0[1-9]|1[0-2])/[A-Za-z0-9][A-Za-z0-9_.-]*\.ods', re.I)
+
+
+def oristano_role_document(links, page_url, hosts, authority_key):
+    """Bound a successor to its exact official role-specific landing.
+
+    The December archive review (#509) established a separate human-readable
+    ODS link on each of these pages. An arbitrary ODS suffix, filename role or
+    cross-authority path is not a discovery rule. No population binding follows.
+    """
+    expected = _ORISTANO_ROLE_PAGES.get(page_url)
+    if authority_key != 'oristano' or not expected or not allowed(page_url, hosts):
+        return None
+    candidates = set()
+    for href, text in links:
+        url = urljoin(page_url, href)
+        p = urlsplit(url)
+        if (p.netloc != 'prefettura.interno.gov.it'
+                or not p.path.startswith('/sites/default/files/69/')
+                or not p.path.lower().endswith('.ods')):
+            continue
+        if (not allowed(url, hosts) or p.query or p.fragment
+                or not _ORISTANO_ODS_PATH.fullmatch(p.path)):
+            return None
+        label = ' '.join(text.casefold().split())
+        applicant = bool(re.search(r'\brichiedent[ie]\b|\brichieste?\s+(?:di\s+)?iscrizion[ei]\b', label))
+        listed = bool(re.search(r'\biscritt[ei]\b|\belench[io]\s+dei\s+fornitori\b', label))
+        role = ('applicant' if applicant else 'listed') if applicant != listed else None
+        if (EXCLUDE.search(label) or re.search(r'\.(?:pdf|xlsx?|docx?|ods)\s*$', label)
+                or role != expected):
+            return None
+        candidates.add(url)
+    return next(iter(candidates)) if len(candidates) == 1 else None
+
+
+def discover_links(data, page_url, hosts, authority_key=None):
     parser = Links(); parser.feed(data.decode('utf-8', errors='replace'))
     documents, pages, external = set(), set(), set()
+    successor = oristano_role_document(parser.links, page_url, hosts, authority_key)
     for href, label in parser.links:
         url = urldefrag(urljoin(page_url, href))[0]
         text = label + ' ' + urlsplit(url).path
-        if not RELEVANT.search(text) or EXCLUDE.search(text):
+        if (url != successor and not RELEVANT.search(text)) or EXCLUDE.search(text):
             continue
         if not allowed(url, hosts):
             if urlsplit(url).scheme in ('http', 'https'):
                 external.add(url)
-        elif DOCUMENT.search(url):
+        elif DOCUMENT.search(url) or url == successor:
             documents.add(url)
         elif url != page_url:
             # The Ministry shares an origin across all authorities. Do not let
@@ -347,7 +388,7 @@ def run_robot(robot, previous=None, *, mode='capture', store=None, work_dir=Path
                     result.path.unlink(missing_ok=True)
                 item['archived_sha256'] = sha; item['capture_ids'] = receipts
             stage = 'response_validation'
-            if DOCUMENT.search(url) and mime in ('text/html', 'application/xhtml+xml'):
+            if (role == 'candidate' or DOCUMENT.search(url)) and mime in ('text/html', 'application/xhtml+xml'):
                 raise ValueError('Document endpoint returned HTML; source access requires review')
             baseline = old.get('sha256') or next((s['approved_sha256'] for s in approved.get(url, [])), None)
             if baseline is None:
@@ -357,7 +398,8 @@ def run_robot(robot, previous=None, *, mode='capture', store=None, work_dir=Path
             resources[url] = item
             if mime in ('text/html', 'application/xhtml+xml'):
                 stage = 'discovery'
-                docs, pages, elsewhere = discover_links(body, response['resolved_url'], robot['allowed_hosts'])
+                docs, pages, elsewhere = discover_links(
+                    body, response['resolved_url'], robot['allowed_hosts'], robot['authority_key'])
                 external.update(elsewhere); discovered.update(docs)
                 # Link discovery is independent of document download and parsing.
                 for document_url in docs:

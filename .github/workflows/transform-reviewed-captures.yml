@@ -15,6 +15,7 @@ on:
       - 'src/white_list_archive/acquisition/auto_transform.py'
       - 'src/white_list_archive/acquisition/interpretation_code.py'
       - 'src/white_list_archive/acquisition/release_readiness.py'
+      - 'src/white_list_archive/acquisition/asti_oristano_review.py'
       - 'src/white_list_archive/acquisition/approved_snapshot_backfill.py'
       - 'src/white_list_archive/acquisition/ascoli_private_source_qa.py'
       - 'src/white_list_archive/acquisition/ascoli_private_snapshot_backfill.py'
