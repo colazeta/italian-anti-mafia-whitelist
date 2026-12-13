@@ -1,24 +1,12 @@
 {
   "schema_version": 1,
-  "baseline_manifest_sha256": "16a0e083912ca6cfb044778c9c877c241fe43f484fcd83c1f6968aee3842fd71",
+  "baseline_manifest_sha256": "6b1134ce0a57bcc45cd16fadde6d71180c12aab81f3a78c3cb86036773e81223",
   "source_config_sha256": "d36860ead30810f7b02c40653d6707c43b872fe5d6794acb9c650a73401fa282",
-  "review_document": "docs/sources/coverage-pairs-2026-12-13.md",
+  "review_document": "docs/sources/novara-rieti-directory-2026-12-13.md",
   "mapped_authorities": [
-    "la-spezia",
-    "latina",
-    "oristano",
-    "ragusa",
-    "reggio-emilia",
-    "siena",
-    "sondrio",
-    "teramo",
-    "treviso",
-    "trieste",
-    "venezia",
-    "verbano-cusio-ossola",
-    "verona",
-    "vibo-valentia"
+    "novara",
+    "rieti"
   ],
-  "directory_rows_sha256": "078b97c2fa24592c98acde3813ca774aed39fb281ae746b13dea847bb912eaed",
-  "csv_sha256": "25ae691f35f67cab2421008e8740b11f31bc184a36f112b4033b75d6d1303ad1"
+  "directory_rows_sha256": "7de371a2a7a9e43711ecd69bcb6029780ed9cd3788369490e57dea19b30b5ddc",
+  "csv_sha256": "021a453ba015e502fe1d569ad1137fc8a00442c85525e9c8610f4d0875edbcf1"
 }
