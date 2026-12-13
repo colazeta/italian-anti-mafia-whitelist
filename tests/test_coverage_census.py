@@ -76,3 +76,17 @@ def test_private_intake_requires_both_current_independent_receipts(tmp_path, mon
     else:
         assert out == {'status': 'readback_unverified'}
     assert not any(word in json.dumps(out) for word in ('capture_id','sha256','http','token','Imprese'))
+
+
+def test_html_equality_is_separate_from_a_physical_review():
+    from white_list_archive.acquisition.intake_evidence import _table_review
+    from white_list_archive.acquisition.la_spezia_archive_preflight import _HEADER_CONTRACTS
+    head = ''.join(f'<td>{x}</td>' for x in _HEADER_CONTRACTS['applicant'])
+    body = ('<html>Ultimo aggiornamento 3 dicembre 2026<table><tr>' +head+
+            '</tr><tr><td>private text</td><td>address</td><td></td><td>00000000000</td>'
+            '<td>Sez. 1</td><td>08/11/2026</td><td>unknown</td></tr></table></html>').encode()
+    report = _table_review(body, 'applicant', '2026-12-13T00:00:00Z', 2)
+    assert report['page_update_marker'] == '2026-12-03' and not report['edition_approved']
+    assert report['attributable'] == report['outcomes'] == 1
+    assert 'private' not in str(report) and 'unknown' not in str(report)
+    assert _table_review(body, 'applicant', '2026-12-13T00:00:00Z', 3) == {'status': 'inconsistent_row_count'}
