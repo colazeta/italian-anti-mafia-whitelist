@@ -453,3 +453,74 @@ def test_exact_oristano_ods_rejects_html_as_document_response(run):
     assert report['errors'][0]['stage'] == 'response_validation'
     assert 'sha256' not in report['resources'][url]
     assert report['resources'][url]['capture_history']
+
+
+@pytest.mark.parametrize('suffix,label,page_tail', [
+    ('listed-dec13.ods', 'Elenco imprese iscritte', 'iscritte'),
+    ('applicants-dec13.ods', 'Elenco imprese richiedenti iscrizione', 'richiedenti-iscrizione'),
+])
+def test_oristano_role_scoped_successor_archives_unbound_and_preserves_history(run, suffix, label, page_tail):
+    host = 'prefettura.interno.gov.it'
+    page = f'https://{host}/it/prefetture/oristano/white-list-elenco-imprese-{page_tail}'
+    target = f'https://{host}/sites/default/files/69/2026-12/{suffix}'
+    r = robot()
+    r.update(authority_key='oristano', landing_pages=[page], allowed_hosts=[host],
+             sources=[], population_mapping_reviewed=False)
+    def get(body):
+        def fetch_one(url, *args, **kwargs):
+            assert url in (page, target)
+            return {**response(url, f'<a href="{target}">{label}</a>'.encode() if url == page else body),
+                    'content_type': 'text/html' if url == page else
+                    'application/vnd.oasis.opendocument.spreadsheet'}
+        return fetch_one
+    first = run(r, fetch=get(b'ods-first'), pause=0)
+    second = run(r, first, fetch=get(b'ods-second'), pause=0)
+    assert first['discovered_documents'] == second['discovered_documents'] == [target]
+    item = second['resources'][target]
+    assert item['role'] == 'candidate' and item['source_keys'] == []
+    assert [c['sha256'] for c in item['capture_history']] == [digest(b'ods-first'), digest(b'ods-second')]
+    assert all(c['reference_date'] is None for c in item['capture_history'])
+    assert not second['publication_approved']
+    assert not second['population_mapping_reviewed']
+
+
+def test_oristano_successor_is_role_origin_and_uniqueness_bounded():
+    host = 'prefettura.interno.gov.it'
+    page = f'https://{host}/it/prefetture/oristano/white-list-elenco-imprese-iscritte'
+    new = f'https://{host}/sites/default/files/69/2026-12/new.ods'
+    def anchor(url, label='Elenco imprese iscritte'):
+        return f'<a href="{url}">{label}</a>'
+    def docs(raw, source=page, authority='oristano'):
+        return discover_links(raw.encode(), source, [host], authority)[0]
+    assert docs(anchor(new)) == [new]
+    assert docs(anchor(new) + anchor(new)) == [new]
+    assert docs(anchor(new), authority='asti') == []
+    assert docs(anchor(new), source=page.replace('/oristano/', '/asti/')) == []
+    assert docs(anchor(new), source=page.replace('white-list-elenco-imprese-iscritte', 'evidenza/white-list')) == []
+    for bad in (new + '?token=unexpected', new + '#fragment', new.replace('/69/', '/70/'),
+                new.replace(host, 'outside.example'), new.replace('https://', 'http://'),
+                new.replace('2026-12', '2026-99'), new.replace('/new.ods', '/nested/new.ods')):
+        assert docs(anchor(bad)) == []
+    for label in ('Elenco imprese richiedenti', 'Elenco iscritte e richiedenti', 'white-list-iscritti.ods',
+                  'Modello imprese iscritte', 'Documento'):
+        assert docs(anchor(new, label)) == []
+    assert docs(anchor(new) + anchor(new.replace('new.ods', 'second.ods'))) == []
+    assert docs(anchor(new) + anchor(new, 'Imprese richiedenti')) == []
+
+
+def test_oristano_successor_html_response_preserves_rejection_evidence(run):
+    host = 'prefettura.interno.gov.it'
+    page = f'https://{host}/it/prefetture/oristano/white-list-elenco-imprese-iscritte'
+    target = f'https://{host}/sites/default/files/69/2026-12/new.ods'
+    r = robot()
+    r.update(authority_key='oristano', landing_pages=[page], allowed_hosts=[host],
+             sources=[], population_mapping_reviewed=False)
+    def get(url, *args, **kwargs):
+        assert url in (page, target)
+        body = f'<a href="{target}">Elenco imprese iscritte</a>'.encode() if url == page else b'<html>Access denied</html>'
+        return {**response(url, body), 'content_type': 'text/html'}
+    report = run(r, fetch=get, pause=0)
+    assert report['status'] == 'partial'
+    assert report['errors'][0]['stage'] == 'response_validation'
+    assert 'sha256' not in report['resources'][target]
+    assert len(report['resources'][target]['capture_history']) == 1

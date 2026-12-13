@@ -12,6 +12,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urljoin, urlsplit
 import os
+import re
 
 import pdfplumber
 
@@ -20,6 +21,8 @@ from .dec03_landing_review import HOST, MAX_HTML, MAX_ATTACHMENT, review_html, _
 from .paired_discovery import _verify
 
 MARKER = "Resolve Asti date syntax and review Oristano current document routes"
+CENSUS_MARKER = "Qualify Oristano successor acquisition and Asti table census"
+CENSUS_SCOPE = "asti_oristano_successor_table_census"
 REVISION = "3b90ba0accc7f3b8b7df27ab64bf37c974644d7a"
 SCOPE = "asti_oristano_finite_source_review"
 ASTI_LANDING = (HOST + "/it/prefetture/asti/white-list-provinciali",
@@ -96,6 +99,90 @@ def physical_pdf(raw):
                             counts["nonblank_rows"] += 1
                             counts["seven_cell_rows"] += len(cells) == 7
                             counts["first_two_cells_nonblank"] += len(cells) >= 2 and bool(cells[0] and cells[1])
+            finally:
+                page.close()
+    return dict(counts)
+
+
+def _applicant_header(cells):
+    """Seven explicit column roles, not a row-count subtraction."""
+    if len(cells) != 7:
+        return False
+    markers = (r"ragione sociale|denominazione|impresa", r"sede legale",
+               r"sede secondaria|rappresentanza", r"codice fiscale|partita iva",
+               r"attivit|sezion", r"data.*(?:istanza|domanda|presentazione)", r"esito|stato")
+    return all(re.search(marker, cell.casefold()) for marker, cell in zip(markers, cells))
+
+
+def _listed_row_class(cells, boxes):
+    """Use physical cell geometry rather than the parser's word-date anchors."""
+    if not any(cells):
+        return "empty"
+    folded = " ".join(cells).casefold()
+    if re.search(r"\bsezione\s+[ivx]+\b", folded) and not re.search(r"\d{1,2}[./-]\d{1,2}[./-]\d{4}", folded):
+        return "section_label"
+    if sum(marker in folded for marker in ("ragione sociale", "sede legale", "codice fiscale",
+                                           "data di iscrizione", "data scadenza")) >= 2:
+        return "header"
+    bands = ((20,145), (145,240), (380,510), (510,610), (685,825))
+    values = [[] for _ in bands]
+    for cell, box in zip(cells, boxes):
+        if not cell or box is None:
+            continue
+        for i, (low, high) in enumerate(bands):
+            # A merged cell spanning several roles must not count as a
+            # confirmed field, even when its centre lies inside a band.
+            if low <= float(box[0]) and float(box[2]) <= high:
+                values[i].append(cell)
+                break
+    identity = all(values[i] for i in range(3))
+    dated = len(values[3]) == 1 and bool(re.fullmatch(r"\d{1,2}[./-]\d{1,2}[./-]\d{4}", values[3][0]))
+    if dated:
+        return "dated_complete" if identity else "dated_incomplete"
+    if "in istruttoria" in " ".join(values[4]).casefold() and not values[3]:
+        return "pending_complete" if identity else "pending_incomplete"
+    return "unclassified_nonblank"
+
+
+def asti_table_census(raw, role):
+    """Bounded, independent physical census. Never emit cell values or approve records."""
+    if role not in ("listed", "applicant") or len(raw) > MAX_ATTACHMENT or not raw.startswith(b"%PDF-"):
+        raise ValueError("Invalid bounded census input")
+    counts = Counter()
+    with pdfplumber.open(BytesIO(raw)) as pdf:
+        if not 0 < len(pdf.pages) <= MAX_PAGES:
+            raise ValueError("PDF page bound")
+        counts["pages"] = len(pdf.pages)
+        for page in pdf.pages:
+            try:
+                tables = page.find_tables()
+                if len(tables) > 20:
+                    raise ValueError("PDF table bound")
+                counts["tables"] += len(tables)
+                for table in tables:
+                    extracted = table.extract() or []
+                    if len(extracted) != len(table.rows):
+                        raise ValueError("Table row geometry mismatch")
+                    for i, (physical, raw_row) in enumerate(zip(table.rows, extracted)):
+                        cells = [" ".join(str(c or "").split()) for c in raw_row]
+                        if len(cells) != len(physical.cells):
+                            raise ValueError("Table cell geometry mismatch")
+                        counts["physical_rows"] += 1
+                        counts["physical_cells"] += len(cells)
+                        if (counts["physical_rows"] > MAX_ROWS or counts["physical_cells"] > MAX_CELLS
+                                or len(cells) > 30 or sum(map(len, cells)) > 250000):
+                            raise ValueError("PDF row bound")
+                        if role == "listed":
+                            kind = _listed_row_class(cells, physical.cells)
+                        elif not any(cells):
+                            kind = "empty"
+                        elif i == 0:
+                            kind = "header_confirmed" if _applicant_header(cells) else "header_unresolved"
+                        elif len(cells) == 7 and cells[0] and cells[1]:
+                            kind = "applicant_row_candidate"
+                        else:
+                            kind = "unclassified_nonblank"
+                        counts[kind] += 1
             finally:
                 page.close()
     return dict(counts)
@@ -198,11 +285,11 @@ def oristano_links(raw, base):
     return evidence, summary
 
 
-def audit(state, store, source_config):
+def audit(state, store, source_config, *, census=False):
     if state.get("schema_version") != 1:
         raise ValueError("Invalid frozen state")
     proofs = {}
-    result = {"scope": SCOPE, **flags(), "asti": {"landing_verified": False, "results": []},
+    result = {"scope": CENSUS_SCOPE if census else SCOPE, **flags(), "asti": {"landing_verified": False, "results": []},
               "oristano": {"pages_expected": len(ORISTANO_LANDINGS), "pages_verified": 0, "pages": []}}
     asti = result["asti"]
     anchors = {}
@@ -226,6 +313,8 @@ def audit(state, store, source_config):
                           "conflicting_population_labels", "explicit_candidate_date_label_matches"):
                 row[field] = anchor.get(field, 0)
             row["physical_profile"] = physical_pdf(raw)
+            if census:
+                row["table_census"] = asti_table_census(raw, role)
             if (row["matched_exact_attachment_anchors"] == row["population_label_matches"]
                     == row["explicit_candidate_date_label_matches"] == 1
                     and row["conflicting_population_labels"] == 0):
@@ -243,6 +332,13 @@ def audit(state, store, source_config):
         try:
             raw, proof = read_current(state, store, "oristano", "landing", pin)
             evidence, summary = oristano_links(raw, pin[0])
+            if census:
+                from .prefecture_robots import discover_links
+                docs, _, _ = discover_links(raw, pin[0], ["prefettura.interno.gov.it"], "oristano")
+                expected = {item["official_url"] for item in evidence
+                            if item["roles"] == (["listed"] if i == 1 else ["applicant"])} if i else set()
+                summary["successor_routes_matched"] = sum(url in docs for url in expected)
+                summary["expected_role_routes"] = len(expected)
             proofs["oristano_page_" + str(i)] = {"capture": proof, "official_links": evidence}
             row.update(summary, verified=True)
             oristano["pages_verified"] += 1
@@ -260,13 +356,16 @@ def complete(report):
 
 
 def run_if_selected(state, store, source_config, revision, event, selected_push):
-    if (os.environ.get("GITHUB_JOB") != "transform" or event != "push"
-            or not selected_push(marker=MARKER)):
+    if os.environ.get("GITHUB_JOB") != "transform" or event != "push":
+        return None
+    old_selected = selected_push(marker=MARKER)
+    census = not old_selected and selected_push(marker=CENSUS_MARKER)
+    if not old_selected and not census:
         return None
     if revision != REVISION:
         return {"scope": SCOPE, "report_verified": False, "status": "frozen_revision_mismatch", **flags()}
     try:
-        proofs, result = audit(state, store, source_config)
+        proofs, result = audit(state, store, source_config, census=census)
         result["robot_revision"] = revision
         transform.persist_operational_report(store, {"summary": result, "proofs": proofs})
         return {**result, "report_verified": True}
