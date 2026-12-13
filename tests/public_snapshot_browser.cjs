@@ -157,6 +157,28 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#pref-q').waitFor();
       const directory=JSON.parse(fs.readFileSync('public-site/data/prefectures.json')).prefectures;
       const onlyMapped=directory.filter(p=>p.mapping_status==='source_mapped');
+      const missing=directory.filter(p=>!p.published);
+      const n=directory.length-missing.length;
+      const share=(100*n/directory.length).toLocaleString('it-IT',{maximumFractionDigits:1});
+      assert.equal(await page.locator('#pref-ratio').innerText(),`${n}/${directory.length} (${share}%)`);
+      const linked=directory.filter(p=>p.verified_primary_page||p.official_white_list_urls.length);
+      assert.equal(await page.locator('#pref-linked').innerText(),`${linked.length}/${directory.length}`);
+      const priorRequests=background.length;
+      if(missing.length){
+        await page.locator('#pref-gaps summary').click();
+        for(const [key,group] of [['mapped',onlyMapped],['pending',missing.filter(p=>!p.mapped)]]){
+          const links=page.locator(`#pref-gaps [data-group="${key}"] a`);
+          assert.deepEqual(await links.allTextContents(),group.map(p=>p.jurisdiction_name));
+          assert.deepEqual(await links.evaluateAll(xs=>xs.map(a=>a.getAttribute('href'))),group.map(p=>p.verified_primary_page||p.official_white_list_urls[0]));
+        }
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+        await page.locator('#pref-gaps summary').click();
+        await page.locator('#pref-q').fill('');
+        await page.locator('#pref-status').selectOption('missing');
+        assert.deepEqual(await page.locator('.prefecture-grid tbody td:first-child b').allTextContents(),missing.slice(0,50).map(p=>p.jurisdiction_name));
+        await page.locator('#pref-status').selectOption('all');
+      }else assert.equal(await page.locator('#pref-gaps').count(),0);
+      assert.equal(background.length,priorRequests);
       if(onlyMapped.length){
         await page.locator('#pref-status').selectOption('source_mapped');
         for(const row of onlyMapped){

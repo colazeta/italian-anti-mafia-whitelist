@@ -1,15 +1,24 @@
 {
   "schema_version": 1,
-  "baseline_manifest_sha256": "0a68128a622d14fd351ac6794c4340e61de3ef4484daaf21e491102c4c430377",
+  "baseline_manifest_sha256": "16a0e083912ca6cfb044778c9c877c241fe43f484fcd83c1f6968aee3842fd71",
   "source_config_sha256": "d36860ead30810f7b02c40653d6707c43b872fe5d6794acb9c650a73401fa282",
-  "review_document": "docs/sources/directory-2026-12-13.md",
+  "review_document": "docs/sources/coverage-pairs-2026-12-13.md",
   "mapped_authorities": [
-    "reggio-calabria",
-    "rovigo",
-    "salerno",
-    "savona",
-    "vicenza"
+    "la-spezia",
+    "latina",
+    "oristano",
+    "ragusa",
+    "reggio-emilia",
+    "siena",
+    "sondrio",
+    "teramo",
+    "treviso",
+    "trieste",
+    "venezia",
+    "verbano-cusio-ossola",
+    "verona",
+    "vibo-valentia"
   ],
-  "directory_rows_sha256": "05dd5a0e1864ead0cab55e8f5a84b2806e525c6b20f6caf884df435af1214735",
-  "csv_sha256": "74c17201a1584b3decf1dfa9cbdc98cdf67594275e1e713d9b1659cbf1af4911"
+  "directory_rows_sha256": "078b97c2fa24592c98acde3813ca774aed39fb281ae746b13dea847bb912eaed",
+  "csv_sha256": "25ae691f35f67cab2421008e8740b11f31bc184a36f112b4033b75d6d1303ad1"
 }

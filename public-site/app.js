@@ -15,7 +15,7 @@ const STATUS={
   cancellation_related:'Cancellazione / cessazione',
   other_or_unknown:'Altro / non classificato'
 };
-const MAP_STATUS={published:'Dati pubblicati',source_mapped:'Fonte individuata',discovered:'Dati non ancora disponibili'};
+const MAP_STATUS={published:'Dati pubblicati',source_mapped:'Fonte individuata',discovered:'Elenchi da verificare'};
 let statisticsAuthority='all';
 let statisticsPeriod=null;
 const registryState={query:'',status:'listed',authority:'all',register:'all',page:1,size:50,latestOnly:false};
@@ -283,10 +283,47 @@ function prefectureRows(){
   if(!PREFECTURES)return [];
   const q=prefectureState.query.trim().toLocaleLowerCase('it');
   return PREFECTURES.prefectures.filter(r=>{
-    if(prefectureState.status!=='all'&&r.mapping_status!==prefectureState.status)return false;
+    if(prefectureState.status==='missing'){
+      if(r.mapping_status==='published')return false;
+    }else if(prefectureState.status!=='all'&&r.mapping_status!==prefectureState.status)return false;
     if(!q)return true;
     return [r.jurisdiction_name,r.authority_key,(r.publication_models||[]).join(' '),(r.published_registers||[]).join(' ')].join(' ').toLocaleLowerCase('it').includes(q);
   });
+}
+function prefecturePage(row){
+  return [row.verified_primary_page,...(row.official_white_list_urls||[])].find(value=>{
+    try{
+      const url=new URL(value);
+      return url.protocol==='https:'&&!url.username&&!url.password&&!url.port&&
+        ['prefettura.interno.gov.it','www.regione.vda.it'].includes(url.hostname);
+    }catch{return false}
+  })||'';
+}
+function nationalCoverage(directory){
+  const total=directory.length;
+  const missing=directory.filter(r=>r.mapping_status!=='published');
+  const published=total-missing.length;
+  const mapped=missing.filter(r=>r.mapping_status==='source_mapped');
+  const pending=missing.filter(r=>r.mapping_status!=='source_mapped');
+  const linked=directory.filter(prefecturePage).length;
+  const percent=total?new Intl.NumberFormat('it-IT',{maximumFractionDigits:1}).format(100*published/total)+'%':'—';
+  function group(rows,key,title){
+    if(!rows.length)return '';
+    return `<section class="pref-gap-group" data-group="${key}"><h3>${title} · ${fmt(rows.length)}</h3><ul>${rows.map(row=>{
+      const url=prefecturePage(row);
+      return `<li>${url?`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(row.jurisdiction_name)}</a>`:esc(row.jurisdiction_name)}</li>`;
+    }).join('')}</ul></section>`;
+  }
+  return `<div class="public-banner" id="pref-coverage">
+      <div>Copertura del registro nazionale · <span id="pref-ratio">${fmt(published)}/${fmt(total)} (${percent})</span></div>
+      <progress aria-label="Autorità con dati pubblicati" value="${published}" max="${total||1}"></progress>
+      <div>Autorità con collegamento ufficiale · <span id="pref-linked">${fmt(linked)}/${fmt(total)}</span></div>
+    </div>`+(missing.length?`<details class="pref-gaps" id="pref-gaps">
+        <summary>${fmt(missing.length)} autorità senza dati nel registro · ${fmt(mapped.length)} con fonte individuata · ${fmt(pending.length)} in verifica</summary>
+        <p>Apri la pagina ufficiale di ciascuna autorità. La disponibilità degli elenchi può variare.</p>
+        ${group(mapped,'mapped','Fonti individuate, dati da pubblicare')}
+        ${group(pending,'pending','Elenchi da verificare')}
+      </details>`:'');
 }
 function drawPrefectures(){
   if(!PREFECTURES){$('#view-prefectures').innerHTML='<div class="note bad">Indice Prefetture non disponibile.</div>';return}
@@ -297,13 +334,13 @@ function drawPrefectures(){
   const hasCheck=typeof robotDocumentaryPanel==='function'&&Boolean(robotDocumentaryPanel(DOCUMENTARY_CHECKS));
   $('#rowstatus').textContent=`${fmt(all.length)} autorità nell’indice`;
   const rows=shown.map(r=>{
-    const url=r.verified_primary_page||(r.official_white_list_urls||[])[0]||'';
+    const url=prefecturePage(r);
     const companies=r.mapping_status==='published'?`<div class="small"><a href="#societa" data-company-authority="${esc(r.authority_key)}">Società</a></div>`:'';
     return `<tr><td><b>${esc(r.jurisdiction_name)}</b>${companies}${hasCheck&&r.authority_key==='taranto'?'<div class="small"><a id="taranto-verifica" href="#taranto">Verifica documentale</a></div>':''}</td><td>${mapBadge(r.mapping_status)}</td><td>${esc((r.published_registers||[]).join(' · ')||'—')}</td><td class="nowrap">${esc(displayDate(r.last_source_update,'Non disponibile'))}</td><td class="nowrap">${esc(displayDate(r.last_project_check,'Non registrata'))}</td><td>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Consulta la fonte ufficiale</a>`:'—'}</td></tr>`;
   }).join('');
   const counts=PREFECTURES.prefectures.reduce((a,r)=>(a[r.mapping_status]=(a[r.mapping_status]||0)+1,a),{});
-  $('#view-prefectures').innerHTML=`<div class="public-banner">${fmt(counts.published)} Prefetture con dati pubblicati · ${fmt(PREFECTURES.prefectures.length)} autorità nell’indice del Ministero</div>`+
-    section('CERCA UNA PREFETTURA',`<div class="toolbar"><label for="pref-q">Cerca</label><input id="pref-q" type="search" value="${esc(prefectureState.query)}" placeholder="Prefettura / provincia…"><label for="pref-status">Disponibilità</label><select id="pref-status">${option('all',`Tutte (${fmt(PREFECTURES.prefectures.length)})`,prefectureState.status)}${Object.entries(MAP_STATUS).map(([k,v])=>option(k,`${v} (${fmt(counts[k])})`,prefectureState.status)).join('')}</select><a class="btn linkbtn" href="data/prefectures.csv" download>CSV</a><a class="btn linkbtn" href="data/prefectures.json" download>JSON</a></div><div class="note">Una fonte individuata non significa che i dati siano già consultabili nell’archivio. La data dell’edizione è quella registrata in questa release, non necessariamente la più recente pubblicata dalla Prefettura. La verifica della pagina indica quando il progetto ne ha controllato il percorso ufficiale, non quando ha approvato una nuova edizione. Nessuna di queste date certifica lo stato attuale di un’impresa.</div>`)+
+  $('#view-prefectures').innerHTML=nationalCoverage(PREFECTURES.prefectures)+
+    section('CERCA UNA PREFETTURA',`<div class="toolbar"><label for="pref-q">Cerca</label><input id="pref-q" type="search" value="${esc(prefectureState.query)}" placeholder="Prefettura / provincia…"><label for="pref-status">Disponibilità</label><select id="pref-status">${option('all',`Tutte (${fmt(PREFECTURES.prefectures.length)})`,prefectureState.status)}${option('missing',`Senza dati pubblicati (${fmt(PREFECTURES.prefectures.length-(counts.published||0))})`,prefectureState.status)}${Object.entries(MAP_STATUS).map(([k,v])=>option(k,`${v} (${fmt(counts[k])})`,prefectureState.status)).join('')}</select><a class="btn linkbtn" href="data/prefectures.csv" download>CSV</a><a class="btn linkbtn" href="data/prefectures.json" download>JSON</a></div><div class="note">Una fonte individuata non significa che i dati siano già consultabili nell’archivio. La data dell’edizione è quella registrata in questa release, non necessariamente la più recente pubblicata dalla Prefettura. La verifica della pagina indica quando il progetto ne ha controllato il percorso ufficiale, non quando ha approvato una nuova edizione. Nessuna di queste date certifica lo stato attuale di un’impresa.</div>`)+
     section(`PREFETTURE — ${fmt(all.length)} RISULTATI`,`${pagination('pref-',prefectureState,pages,'top')}<div class="gridwrap"><table class="grid prefecture-grid"><thead><tr><th>Prefettura / territorio</th><th>Disponibilità</th><th>Registri consultabili</th><th>Edizione nota nel dataset</th><th>Pagina verificata il</th><th>Fonte</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Nessuna Prefettura corrisponde ai filtri selezionati.</td></tr>'}</tbody></table></div>${pagination('pref-',prefectureState,pages,'bottom')}`,'prefecture-results');
   $('#pref-q').addEventListener('input',e=>{prefectureState.query=e.target.value;prefectureState.page=1;redrawSearch('#pref-q',drawPrefectures,e.target)});
   $('#pref-status').addEventListener('change',e=>{prefectureState.status=e.target.value;prefectureState.page=1;redrawFilter(drawPrefectures,e.target)});
