@@ -1,0 +1,444 @@
+"""Private, bounded Oristano intake. Public return values are closed aggregate counts.
+
+One observation is a source row within an explicit population, never an entity.
+Preserve repeated section occurrences and the entire raw identifier cell.
+An unlabelled layout, missing status or unresolved identifier cannot be repaired
+by borrowing another worksheet's field, even when the visible names coincide.
+"""
+from collections import Counter, defaultdict
+from dataclasses import dataclass
+from datetime import date
+from hashlib import sha256
+from io import BytesIO
+import re
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
+
+from . import oristano_ods_preflight as ods
+from .dec03_landing_review import MAX_HTML, _Anchors, _population_label
+from .dec04_chieti_oristano_review import _OristanoParagraphDates
+
+ROLES = ("listed", "applicant")
+SECTIONS = "I II III IV V VI VII VIII IX X".split()
+SECTION = re.compile(r"^(?:SEZ(?:IONE|\.)|CATEGORIA)\s*[-:.]?\s*(X|IX|IV|V?I{1,3}|VI{0,3}|10|[1-9])(?=$|[\s\-–:.)])", re.I)
+MONTHS = "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split()
+DAY = re.compile(r"(?<!\d)(?:(\d{1,2})\s*[./-]\s*(\d{1,2})\s*[./-]\s*(\d{4})|"
+                 r"(\d{4})-(\d{2})-(\d{2})|(\d{1,2})\s+(" + "|".join(MONTHS)
+                 + r")\s+(\d{4}))(?!\w)", re.I)
+CUE = re.compile(r"\b(?:aggiornat[oaie]|aggiornamento|situazione|elenco|iscritt[ei]|"
+                 r"richiedent[ie](?:\s+(?:l['’]\s*)?iscrizion[ei])?|(?:alle|nelle|in) white[- ]list|"
+                 r"white[- ]list)\s+(?:al|alla data del)\s+", re.I)
+LIMIT = 1500
+OFFICE, TABLE, TEXT = ods.OFFICE, ods.TABLE, ods.TEXT
+
+
+def _date(value):
+    match = DAY.fullmatch(value.strip())
+    if not match:
+        return None
+    d, m, y, year, month, day, nd, month_name, ny = match.groups()
+    try:
+        number = MONTHS.index(month_name.casefold()) + 1 if month_name else int(m or month)
+        return date(int(y or year or ny), number, int(d or day or nd)).isoformat()
+    except ValueError:
+        return None
+
+
+def _date_signal(label):
+    """Only immediate labelled dates. Multiple dates cannot certify an edition."""
+    cues = list(CUE.finditer(label))
+    matches = list(DAY.finditer(label))
+    if not cues:
+        return "absent"
+    if len(matches) != 1 or len(cues) != 1 or matches[0].start() != cues[0].end():
+        return "inconclusive"
+    return "matched" if _date(matches[0][0]) == ods.SUCCESSOR_DATE_CLUE else "conflict"
+
+
+def inspect_landing(raw, population):
+    """Caller must validate the pinned page digest, URL and receipt before calling."""
+    if population not in ROLES or not isinstance(raw, bytes) or len(raw) > MAX_HTML:
+        raise ValueError("Invalid Oristano landing input")
+    suffix = "iscritte" if population == "listed" else "richiedenti-iscrizione"
+    base = "https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-" + suffix
+    url = ods.SUCCESSOR_PINS[population][0]
+    anchors, notice = _Anchors(base, [url]), _OristanoParagraphDates()
+    for parser in (anchors, notice):
+        parser.feed(raw.decode("utf-8"))
+        parser.close()
+    if anchors.current is not None:
+        raise ValueError("Unclosed source anchor")
+    labels = anchors.labels[url]
+    dates = Counter()
+    for label in labels:
+        if _population_label(label) != population or re.search(r"\.ods\b", label):
+            dates["unbound"] += 1
+        else:
+            dates[_date_signal(label)] += 1
+    paragraphs = Counter(_date_signal(t) for t in notice.paragraphs if _population_label(t) == population)
+    conflicts = sum(t["inconclusive"] + t["conflict"] for t in (dates, paragraphs))
+    return dict(exact_attachment_links=len(labels), unbound_labels=dates["unbound"],
+                exact_label_date_matches=dates["matched"], notice_date_matches=paragraphs["matched"],
+                conflicting_or_inconclusive_dates=conflicts,
+                dec09_anchor_corroborated=len(labels) == dates["matched"] == 1 and not conflicts,
+                dec09_notice_and_anchor_agree=len(labels) == dates["matched"] == 1
+                and paragraphs["matched"] > 0 and not conflicts, date_approved=False)
+
+
+@dataclass(frozen=True, repr=False)
+class _Cell:
+    text: str
+    iso: str
+    usable: bool
+    merged: bool
+    formula: bool
+    repeated: bool
+    covered: bool
+
+
+@dataclass(frozen=True, repr=False)
+class _Slot:
+    # Private locator in the expanded grid, including blank runs before the row.
+    sheet: int
+    row: int
+    cells: dict
+    def plain(self):
+        return {k:c.text for k,c in self.cells.items() if c.usable and c.text}
+
+
+@dataclass(frozen=True, repr=False)
+class _Observation:
+    population: str
+    slot: _Slot
+    header_bound: bool
+    name: str
+    raw_identifier: str
+    section: str | None
+    dates: dict
+    status: str
+
+
+@dataclass(repr=False)
+class _Workbook:
+    records: list
+    held: list
+    counts: Counter
+    sheets: list
+    sections: Counter
+
+
+def _text(cell):
+    """Respect explicit ODF whitespace and skip annotations."""
+    def tokens(node):
+        yield node.text or ""
+        for part in node:
+            if part.tag == TEXT+"s":
+                count = int(part.get(TEXT+"c", "1"))
+                if not 1 <= count <= 4096:
+                    raise ValueError("Unsafe space count")
+                yield " "
+            elif part.tag in (TEXT+"line-break", TEXT+"tab"):
+                yield " "
+            else:
+                yield from tokens(part)
+            yield part.tail or ""
+    return " ".join(" ".join("".join(tokens(p)) for p in cell.findall(TEXT+"p")).split())
+
+
+def _slots(sheet, index):
+    slots, pos = [], 0
+    for row in ods._rows(sheet):
+        times = ods._repeat(row, "number-rows-repeated", ods.MAX_ROWS)
+        pos += times
+        cols, cells = 0, {}
+        for element in row:
+            if element.tag not in (TABLE+"table-cell", TABLE+"covered-table-cell"):
+                continue
+            n = ods._repeat(element, "number-columns-repeated", ods.MAX_COLS)
+            col = cols + 1
+            cols += n
+            literal = _text(element)
+            formula = TABLE+"formula" in element.attrib
+            if not (literal or formula or any(element.get(a, "").strip() for a in ods.VALUE_ATTRS)):
+                continue
+            merged = any(ods._repeat(element, "number-"+dim+"-spanned", bound) > 1
+                         for dim,bound in (("columns",ods.MAX_COLS), ("rows",ods.MAX_ROWS)))
+            covered = element.tag == TABLE+"covered-table-cell"
+            if cols > ods.REFERENCE_COLUMN_LIMIT:
+                raise ValueError("Unreviewed occupied columns")
+            usable = n == 1 and not (merged or formula or covered)
+            cells[col] = _Cell(literal, element.get(OFFICE+"date-value", ""),
+                               usable, merged, formula, n != 1, covered)
+        if cells:
+            if times != 1 or len(slots) >= LIMIT:
+                raise ValueError("Nonempty repetition or row bound")
+            slots.append(_Slot(index, pos, cells))
+    return slots
+
+
+def _section(label):
+    match = SECTION.match(label.strip())
+    if not match:
+        return None
+    code = match[1].upper()
+    return SECTIONS[int(code)-1] if code.isdigit() else code
+
+
+def _header(slot):
+    fields = defaultdict(list)
+    for col, value in slot.plain().items():
+        key = ods._header_key(value)
+        if key in ods.NAME_HEADERS:
+            fields["name"].append(col)
+        elif key in ods.ID_HEADERS:
+            fields["id"].append(col)
+        elif re.search(r"\b(?:scadenz[ae]|fine validit[aà])\b", key):
+            fields["expiry"].append(col)
+        elif re.search(r"\b(?:data|decorrenza)\b", key):
+            if re.search(r"\b(?:richiesta|istanza|domanda|presentazione|ricevimento)\b", key):
+                fields["application"].append(col)
+            elif re.search(r"\biscrizion[ei]\b", key):
+                fields["listing"].append(col)
+        elif re.search(r"\b(?:stato|esito)\b", key):
+            fields["status"].append(col)
+        elif key in {"note", "annotazioni"}:
+            fields["note"].append(col)
+    if len(fields["name"]) == len(fields["id"]) == 1:
+        return {k:v[0] for k,v in fields.items() if len(v) == 1}
+    return None
+
+
+def _heading(slot):
+    if len(slot.cells) != 1:
+        return ""
+    cell = next(iter(slot.cells.values()))
+    if cell.formula or cell.repeated or cell.covered:
+        return ""
+    return cell.text
+
+
+def _status(value):
+    """No administrative outcome can be derived from an absent or novel value."""
+    label = ods._header_key(value)
+    if label in {"iscritta","iscritto","iscrizione"}:
+        return "listed"
+    if label in {"in istruttoria","in attesa di iscrizione","pendente","richiesta di iscrizione"}:
+        return "pending"
+    if re.fullmatch(r"(?:rinnovo|aggiornamento|rinnovo o aggiornamento) in corso", label):
+        return "renewal_in_progress"
+    return "unclassified" if value else "not_stated"
+
+
+def _dates(slot, layout, counts):
+    result = {}
+    for kind in ("listing", "expiry", "application"):
+        col = layout.get(kind)
+        if not col:
+            continue
+        cell = slot.cells.get(col)
+        if not cell:
+            counts[kind+"_blank"] += 1
+            continue
+        shown = _date(cell.text) if cell.text else None
+        stored = _date(cell.iso) if cell.iso else None
+        if not cell.usable or (cell.iso and not stored) or (cell.text and not shown):
+            counts[kind+"_unresolved"] += 1
+        elif shown and stored and shown != stored:
+            counts[kind+"_conflict"] += 1
+        elif shown or stored:
+            result[kind] = shown or stored
+            counts[kind+"_read"] += 1
+            if kind != "expiry" and result[kind] > ods.SUCCESSOR_DATE_CLUE:
+                counts[kind+"_after_candidate_day"] += 1
+        else:
+            counts[kind+"_unresolved"] += 1
+    if "listing" in result and "expiry" in result and result["listing"] > result["expiry"]:
+        counts["expiry_before_listing"] += 1
+    return result
+
+
+def _identity(identifier, counts):
+    text = identifier.upper()
+    if not text:
+        counts["identifier_absent_or_nonliteral"] += 1
+    elif ods.LITERAL_ID_SHAPE.fullmatch(text):
+        counts["numeric_shape" if text.isdigit() else "personal_shape"] += 1
+    elif clues := ods._multi_identifier_clues(text):
+        counts["multiple_identifier_tokens"] += 1
+        counts.update(clues)
+    elif ods.IDENTIFIER_TOKEN.search(text):
+        counts["one_embedded_identifier"] += 1
+    else:
+        counts["identifier_unresolved"] += 1
+
+
+def _sheets(raw, role):
+    # Reuse the package, exact part, XML, sheet, repeat and grid bounds of #522.
+    physical = ods.profile_ods(raw, population=role, candidate_date=ods.SUCCESSOR_DATE_CLUE,
+                               legacy_exception=False)
+    with ZipFile(BytesIO(raw)) as z:
+        doc = ET.fromstring(ods._entry(z, "content.xml", ods.MAX_CONTENT).decode("utf-8-sig"))
+    sheets = doc.findall(f"./{OFFICE}body/{OFFICE}spreadsheet/{TABLE}table")
+    groups = []
+    for i, (sheet, ref) in enumerate(zip(sheets, physical["sheet_profiles"], strict=True)):
+        rows = _slots(sheet, i+1)
+        if len(rows) != ref["nonempty_row_slots"]:
+            raise ValueError("Nonempty denominator mismatch")
+        headers = [(idx, layout) for idx, row in enumerate(rows) if (layout := _header(row))]
+        groups.append((rows, headers, _section(sheet.get(TABLE+"name", ""))))
+    return groups
+
+
+def _read_book(raw, role):
+    groups = _sheets(raw, role)
+    # Only the locations of the identity columns may be compared across worksheets.
+    # An exception sheet never inherits dates, outcomes or an administrative status.
+    votes = Counter()
+    for _, headers, _ in groups:
+        if len(headers) == 1 and headers[0][0] < ods.LEADING_NONEMPTY_ROWS:
+            layout = headers[0][1]
+            votes[layout["name"], layout["id"]] += 1
+    peer = None
+    if len(votes) == 1 and sum(votes.values()) >= 2:
+        name, ident = next(iter(votes))
+        peer = {"name":name, "id":ident}
+    book = _Workbook([], [], Counter(), [], Counter())
+    counts = book.counts
+    counts.update(identity_layouts=len(votes), labelled_peer_sheets=sum(votes.values()))
+    for rows, headers, sheet_code in groups:
+        stats = Counter(nonempty=len(rows), header_rows=len(headers))
+        counts["nonempty"] += len(rows)
+        counts["formula_cells"] += sum(c.formula for row in rows for c in row.cells.values())
+        counts["repeated_cells"] += sum(c.repeated for row in rows for c in row.cells.values())
+        header_map = dict(headers)
+        first = headers[0][0] if headers else None
+        current = None
+        explicit = None
+        if not headers:
+            counts["headerless_sheets"] += 1
+        for offset, row in enumerate(rows):
+            plain = row.plain()
+            heading = _heading(row)
+            before = first is not None and offset < first
+            if offset in header_map:
+                current = header_map[offset]
+                for field in ("listing", "application", "expiry", "status", "note"):
+                    counts["headers_with_"+field] += int(field in current)
+                continue
+            if heading and _section(heading) and not ods.IDENTIFIER_TOKEN.search(heading.upper()):
+                if before or (len(heading) <= 180 and next(iter(row.cells.values())).merged):
+                    explicit = _section(heading)
+                    stats["section_headings"] += 1
+                    continue
+            if before and first < ods.LEADING_NONEMPTY_ROWS:
+                # A nonempty identity-like pair before a header is an exception.
+                ref = header_map[first]
+                if not (plain.get(ref["name"]) and plain.get(ref["id"])):
+                    stats["leading_context"] += 1
+                    for cell in row.cells.values():
+                        if cell.formula or cell.repeated or cell.covered:
+                            continue
+                        label = cell.text.casefold()
+                        binding = _population_label(label)
+                        if binding == role or (binding is None and ods.POPULATION_TITLE[role].search(label)):
+                            counts["leading_role_"+_date_signal(label)] += 1
+                    continue
+            layout = current or (peer if not headers else None)
+            if not layout:
+                stats["unresolved"] += 1
+                counts["no_layout"] += 1
+                book.held.append(row)
+                continue
+            name, identifier = plain.get(layout["name"], ""), plain.get(layout["id"], "")
+            if not name or (not identifier and len(plain) < 2):
+                stats["unresolved"] += 1
+                counts["unclassified_merged" if any(c.merged for c in row.cells.values())
+                       else "missing_identity_context"] += 1
+                book.held.append(row)
+                continue
+            stats["direct_candidates" if current else "peer_candidates"] += 1
+            _identity(identifier, counts)
+            section = explicit or sheet_code
+            if explicit and sheet_code and explicit != sheet_code:
+                section = None
+                counts["section_conflicts"] += 1
+            if section:
+                book.sections[section] += 1
+            else:
+                counts["no_section_evidence"] += 1
+            dates = _dates(row, layout, counts)
+            status = _status(plain.get(layout.get("status"), ""))
+            counts["status_"+status] += 1
+            if status != "not_stated" and ((role == "applicant" and status in {"listed","renewal_in_progress"})
+                                           or (role == "listed" and status == "pending")):
+                counts["cross_role_status"] += 1
+            if plain.get(layout.get("note")):
+                counts["nonempty_note"] += 1
+            if any(cell.formula or cell.repeated or cell.covered or cell.merged for cell in row.cells.values()):
+                counts["complex_candidate_rows"] += 1
+            book.records.append(_Observation(role,row,bool(current),name,identifier,section,dates,status))
+        if sum(stats[k] for k in ("header_rows", "section_headings", "leading_context",
+                                  "direct_candidates", "peer_candidates", "unresolved")) != len(rows):
+            raise ValueError("Worksheet reconciliation failed")
+        for key in ("header_rows", "section_headings", "leading_context", "direct_candidates",
+                    "peer_candidates", "unresolved"):
+            counts[key] += stats[key]
+        book.sheets.append(dict(stats))
+    if (len(book.records) != counts["direct_candidates"]+counts["peer_candidates"]
+            or len(book.held) != counts["unresolved"]
+            or len(book.records) != counts["no_section_evidence"]+sum(book.sections.values())):
+        raise ValueError("Workbook reconciliation failed")
+    return book
+
+
+def _pairs(book):
+    # Literal co-occurrence only, including unresolved multi-token cells.
+    return Counter((r.name,r.raw_identifier) for r in book.records if r.raw_identifier)
+
+
+def _inventory(book):
+    pairs = _pairs(book)
+    explicit = {(r.name,r.raw_identifier) for r in book.records if r.header_bound and r.raw_identifier}
+    peer = [(r.name,r.raw_identifier) for r in book.records if not r.header_bound and r.raw_identifier]
+    by_identifier = defaultdict(set)
+    by_name = defaultdict(set)
+    membership = defaultdict(set)
+    exact = Counter()
+    for r in book.records:
+        if r.raw_identifier:
+            if ods.LITERAL_ID_SHAPE.fullmatch(r.raw_identifier.upper()):
+                by_identifier[r.raw_identifier].add(r.name)
+                by_name[r.name].add(r.raw_identifier)
+            if r.section:
+                membership[r.name,r.raw_identifier].add(r.section)
+        # Compare all displayed cells and the explicit section, retaining every occurrence.
+        exact[r.section, tuple(r.slot.cells.items())] += 1
+    return dict(counts=dict(book.counts), sheets=book.sheets, section_memberships=dict(book.sections),
+                candidates=len(book.records), nonempty_accounted=True,
+                repeated_pair_occurrences=sum(n-1 for n in pairs.values()),
+                repeated_display_occurrences=sum(n-1 for n in exact.values()),
+                literal_pairs_in_multiple_sections=sum(len(v)>1 for v in membership.values()),
+                identifier_shapes_with_multiple_names=sum(len(v)>1 for v in by_identifier.values()),
+                names_with_multiple_identifier_shapes=sum(len(v)>1 for v in by_name.values()),
+                peer_exact_pair_hits=sum(k in explicit for k in peer))
+
+
+def read_private_pair(originals):
+    """In-memory only. All candidate rows and unresolved slots retain physical coordinates."""
+    if type(originals) is not dict or set(originals) != set(ROLES):
+        raise ValueError("Exact Oristano pair required")
+    for role in ROLES:
+        _, digest, size = ods.SUCCESSOR_PINS[role]
+        raw = originals[role]
+        if type(raw) is not bytes or len(raw) != size or sha256(raw).hexdigest() != digest:
+            raise ValueError("Unexpected Oristano original")
+    return {role:_read_book(originals[role], role) for role in ROLES}
+
+
+def inspect_pair(originals):
+    """Release counts only. Coverage of physical slots is not a logical row approval."""
+    books = read_private_pair(originals)
+    return dict(listed=_inventory(books["listed"]), applicant=_inventory(books["applicant"]),
+                cross_population_literal_pairs=len(_pairs(books["listed"]).keys() & _pairs(books["applicant"]).keys()),
+                approvals=0, publications=0, rows_released=0, edition_approved=False,
+                logical_record_census_approved=False, privacy_approved=False, publication_eligible=False)

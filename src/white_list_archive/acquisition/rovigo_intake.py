@@ -1,0 +1,425 @@
+"""Private structural cross-check of the reviewed DOC pair, never a public parser.
+
+The physical reader follows MS-DOC §2.4.1 (FIB, CLX and text pieces) and
+the paragraph properties on each 0x07 mark (sprmPFTtp). An empty last
+cell is not a row delimiter. Ignore deleted stream content, metadata,
+headers, footnotes and document caches when reconstructing the main story.
+"""
+from __future__ import annotations
+
+from bisect import bisect_right
+from collections import Counter
+from datetime import date
+from hashlib import sha256
+from io import StringIO
+import re
+import shutil
+import subprocess
+from pathlib import Path
+from struct import unpack_from
+from tempfile import TemporaryDirectory, TemporaryFile
+import xml.etree.ElementTree as ET
+
+from .new_authority_archive_probe import MAX_DOCBOOK_BYTES, header_clues
+from .rovigo_current_preflight import PINS
+
+
+def _span(data, offset, size):
+    if offset < 0 or size < 0 or offset + size > len(data):
+        raise ValueError('Truncated DOC structure')
+    return data[offset:offset+size]
+
+
+def _word(data, offset):
+    return unpack_from('<H', data, offset)[0]
+
+
+def _long(data, offset):
+    return unpack_from('<I', data, offset)[0]
+
+
+def _pieces(word, table, offset, length, count):
+    clx = _span(table, offset, length)
+    p = 0
+    while clx[p] == 1:  # Skip bounded Prc property records.
+        p += 3 + _word(clx, p+1)
+    size = _long(clx, p+1)
+    if clx[p] != 2 or size != len(clx)-p-5 or size % 12 != 4 or size < 16:
+        raise ValueError('Invalid CLX')
+    plc = clx[p+5:]
+    n = (size-4)//12
+    if n > 20000 or _long(plc,0) != 0 or _long(plc,4*n) < count or not 1 <= count <= 1000000:
+        raise ValueError('Invalid main story')
+    for i in range(n):
+        start, stop = unpack_from('<II', plc, 4*i)
+        if stop <= start:
+            raise ValueError('Non-monotone piece table')
+        if start >= count:
+            break
+        fc = _long(plc,4*(n+1)+8*i+2)
+        compressed = bool(fc & 0x40000000)
+        if fc & 0x80000000 or (compressed and fc % 2):
+            raise ValueError('Invalid character position')
+        offset = (fc & 0x3fffffff)//(2 if compressed else 1)
+        stride = 1 if compressed else 2
+        data = _span(word, offset, (min(count,stop)-start)*stride)
+        # Keep UTF-16 code unit offsets aligned with binary paragraph positions.
+        text = data.decode('cp1252' if compressed else 'utf-16le',errors='replace')
+        if len(text)*stride != len(data):
+            raise ValueError('Non-BMP text requires independent reconciliation')
+        yield offset, stride, text
+
+
+def _row_flag(properties, data=b"", trail=()):
+    """Parse SPRMs by length. A marker inside another operand is not a flag."""
+    i, flag = 2, False  # Skip istd.
+    while i < len(properties):
+        op = _word(properties,i)
+        i += 2
+        length = (1,1,2,4,2,2,None,3)[op >> 13]
+        if length is None:
+            if op in (0xD608,0xD606):  # sprmTDefTable and legacy TDefTable10
+                length = _word(properties,i)-1
+                i += 2
+            else:
+                length = properties[i]
+                i += 1
+        operand = _span(properties,i,length)
+        if op == 0x2417:
+            if operand[0] not in (0,1):
+                raise ValueError('Invalid table terminator')
+            flag = bool(operand[0])
+        if op in (0x6645,0x6646,0x646B):
+            addr = _long(operand,0)
+            if addr in trail or len(trail) >= 4:
+                raise ValueError('Repeated PAPX reference')
+            prl = _span(data,addr+2,_word(data,addr))
+            # The table-properties list supplements the paragraph, while
+            # HugePapx substitutes its out-of-line paragraph properties.
+            indirect = _row_flag(b'\x00\x00'+prl,data,trail+(addr,))
+            flag = (flag or indirect) if op == 0x646B else indirect
+        i += length
+    return flag
+
+
+def _paragraphs(word, table, offset, length):
+    """Collect ordered WordDocument FC runs from the paragraph BTE and FKPs."""
+    bte = _span(table,offset,length)
+    if length < 12 or length % 8 != 4 or length > 4+8*4096:
+        raise ValueError('Invalid paragraph table')
+    n = (length-4)//8
+    runs = []
+    for i in range(n):
+        page = _long(bte,4*(n+1+i)) & 0x3fffff
+        fkp = _span(word,page*512,512)
+        count = fkp[511]
+        if not 1 <= count <= 29:
+            raise ValueError('Invalid paragraph run count')
+        for j in range(count):
+            start, end = unpack_from('<II',fkp,4*j)
+            if start >= end or (runs and start < runs[-1][1]):
+                raise ValueError('Paragraph runs overlap')
+            addr = 2*fkp[4*(count+1)+13*j]
+            properties = b''
+            if addr:
+                if addr < 4*(count+1)+13*count:
+                    raise ValueError('Invalid paragraph offset')
+                if fkp[addr]:
+                    properties = _span(fkp[:511],addr+1,2*fkp[addr]-1)
+                else:
+                    properties = _span(fkp[:511],addr+2,2*fkp[addr+1])
+            runs.append((start,end,properties))
+    return runs
+
+
+def _read_streams(word, table, data=b""):
+    """Private return value contains table rows and out-of-table paragraphs."""
+    if _word(word,0) != 0xa5ec or _word(word,2) < 0xc1 or _word(word,10) & 0x8100:
+        raise ValueError('Unsupported DOC')
+    long_index = 34+2*_word(word,32)
+    count = _long(word,long_index+2+3*4)
+    index = long_index+2+4*_word(word,long_index)
+    if _word(word,index) < 34:
+        raise ValueError('Missing FIB offsets')
+    def pair(k):
+        return unpack_from('<II',word,index+2+8*k)
+    runs = _paragraphs(word,table,*pair(13))
+    starts = [run[0] for run in runs]
+    rows, outside, cells, fragment = [], [], [], []
+    marks = 0
+    for start, stride, text in _pieces(word,table,*pair(33),count):
+        for i, char in enumerate(text):
+            if char != '\x07':
+                fragment.append(char)
+                continue
+            marks += 1
+            fc = start + stride*i
+            idx = bisect_right(starts,fc)-1
+            if idx < 0 or fc >= runs[idx][1]:
+                raise ValueError('Unattributed cell mark')
+            value = ''.join(fragment)
+            fragment = []
+            if _row_flag(runs[idx][2], data):
+                if value or not cells or len(cells)>63:
+                    raise ValueError('Unresolved row boundary')
+                rows.append(tuple(cells))
+                cells = []
+            else:
+                if not cells and '\r' in value:
+                    pre, _, value = value.rpartition('\r')
+                    outside.extend(pre.split('\r'))
+                cells.append(value)
+            if marks > 100000 or len(cells)>63:
+                raise ValueError('DOC cell limit')
+    if cells:
+        raise ValueError('Unclosed row')
+    outside.extend(''.join(fragment).split('\r'))
+    if marks != sum(len(row)+1 for row in rows):
+        raise ValueError('Unaccounted cell marks')
+    return rows, outside
+
+
+def _native(raw):
+    from xlrd.compdoc import CompDoc
+    if not raw.startswith(bytes.fromhex('d0cf11e0a1b11ae1')) or len(raw)>1000000:
+        raise ValueError('Unsupported source')
+    doc = CompDoc(raw,logfile=StringIO())
+    word = doc.get_named_stream('WordDocument')
+    table = doc.get_named_stream('1Table' if _word(word,10) & 0x200 else '0Table')
+    return _read_streams(word,table,doc.get_named_stream('Data') or b'')
+
+
+_MONTHS = 'gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre'.split()
+_DATE = re.compile(r'(?<!\d)([0-3]?\d)(?:\s*[/.-]\s*([01]?\d)\s*[/.-]\s*|\s+(' +
+                   '|'.join(_MONTHS) + r')\s+)((?:19|20)\d\d)(?!\d)', re.I)
+_EDITION = re.compile(r'\b(?:aggiornat[oaie]|aggiornamento|situazione|elenchi|elenco|versione|'
+                      r'iscritt[ei]|richiedent[ei])\s*(?:al|del|alla data del|in data)?\s*[:\-]?\s*$', re.I)
+_IDS = re.compile(r'(?<![A-Z0-9])(?:[0-9]{11}|[A-Z0-9]{16})(?![A-Z0-9])',re.I)
+_ZERO = re.compile(r'\b(?:nessuna (?:impresa|ditta|domanda|richiesta|istanza)|'
+                   r'non (?:risultano|vi sono|sono presenti) (?:imprese|ditte|domande|richieste|istanze))\b')
+_LABELS = {
+    'name': r'(?:denominazione|ragione sociale)(?: (?:sociale|ditta|impresa|azienda))?|ditta',
+    'identifier': r'(?:codice fiscale|c f|p iva|partita iva)(?: (?:e )?(?:partita iva|codice fiscale|p iva|c f))?',
+    'address': r'sede(?: legale)?|indirizzo',
+    'number': r'n(?: ord| prog| ordine)?|numero|progressivo',
+    'sector': r'(?:sezion[ei]|settor[ei]|attività)(?: di (?:iscrizione|attività))?',
+    'expiry_date': r'(?:data )?(?:di )?scadenza(?: (?:dell )?iscrizione)?',
+    'listing_date': r'data (?:di |prima )?iscrizione',
+    'application_date': r'data (?:di )?(?:presentazione )?(?:della |dell )?(?:domanda|istanza|richiesta)(?: di iscrizione)?',
+    'status': r'note|annotazioni|esito|stato(?: (?:della )?domanda)?',
+}
+
+
+def _normal(value):
+    return ' '.join(value.replace('\x0b',' ').replace('\r',' ').split())
+
+
+def _dates(value):
+    for m in _DATE.finditer(value):
+        try:
+            month = int(m[2]) if m[2] else 1+_MONTHS.index(m[3].lower())
+            stamp = date(int(m[4]),month,int(m[1])).isoformat()
+        except ValueError:
+            stamp = None
+        yield stamp, bool(_EDITION.search(value[:m.start()]))
+
+
+def _columns(row):
+    columns = {}
+    for i, cell in enumerate(row):
+        normalized = ' '.join(re.findall(r'\w+',cell.casefold()))
+        clues = header_clues([cell]) | {k for k,p in _LABELS.items() if re.fullmatch(p,normalized)}
+        for key in clues:
+            columns.setdefault(key,[]).append(i)
+    return columns
+
+
+def _reconcile(rows, paras, population):
+    """Return bounded counts plus private replayable row tuples to the local caller only."""
+    active, width, candidates = {}, None, []
+    counts, widths, anomalies = Counter(), Counter(), Counter()
+    clues, headings, seen = [], [], set()
+    single_shapes = Counter()
+    outside = [_normal(x).casefold() for x in paras if _normal(x)]
+    margin = list(outside)
+    residual = []
+    for index, raw in enumerate(rows):
+        cells = tuple(map(_normal,raw))
+        widths[str(len(cells))] += 1
+        filled = [x for x in cells if x]
+        columns = _columns(cells)
+        if not filled:
+            counts['blank'] += 1
+            continue
+        # A request table may omit a fiscal identifier altogether. Require
+        # three independent role labels before considering that layout.
+        request_header = population=='applicant' and {'name','address','application_date'} <= set(columns)
+        if 'name' in columns and ('identifier' in columns or request_header) and len(columns)>=3:
+            counts['header'] += 1
+            active, width = columns,len(cells)
+            headings.append({role:pos for role,pos in sorted(columns.items())})
+            if len(active['name'])!=1 or len(active.get('identifier',[]))>1 or (
+                    'identifier' not in active and (len(active['address'])!=1 or len(active['application_date'])!=1)):
+                active = {}
+                anomalies['ambiguous_header'] += 1
+            continue
+        if len(filled) == 1:
+            counts['single_cell'] += 1
+            text = filled[0].casefold()
+            if _IDS.search(text):
+                label = 'identifier_review'
+            elif _ZERO.search(text):
+                label = 'negative_statement_review'
+            elif any(labelled for _,labelled in _dates(text)):
+                label = 'labelled_date_review'
+            elif re.match(r'^sezione\s+[ivx0-9]+\b',text):
+                label = 'section_review'
+            elif 'iscritt' in text or 'richiedent' in text:
+                label = 'role_review'
+            else:
+                label = 'other_review'
+            single_shapes[label] += 1
+            if index in (0,len(rows)-1) and label != 'identifier_review':
+                margin.append(text)
+            residual.append(cells)
+            continue
+        if not active or width!=len(cells):
+            counts['unbound'] += 1
+            residual.append(cells)
+            continue
+        name = cells[active['name'][0]]
+        if 'identifier' not in active:
+            dates = list(_dates(cells[active['application_date'][0]]))
+            if name and cells[active['address'][0]] and len(dates)==1 and dates[0][0]:
+                counts['candidate'] += 1
+                anomalies['no_identifier_column'] += 1
+                candidates.append((index, tuple(raw), dict(active)))
+            else:
+                counts['incomplete_application'] += 1
+                residual.append(cells)
+            continue
+        identifier = cells[active['identifier'][0]]
+        if not name or not identifier:
+            counts['continuation_review' if not (name or identifier) else 'incomplete_identity'] += 1
+            residual.append(cells)
+            continue
+        counts['candidate'] += 1
+        candidates.append((index, tuple(raw), dict(active)))
+        values = _IDS.findall(identifier)
+        if len(values)!=1:
+            anomalies['multiple_identifiers' if values else 'irregular_identifier'] += 1
+        if any(len(x)==16 for x in values):
+            anomalies['possible_personal_identifier'] += 1
+        if identifier in seen:
+            anomalies['repeated_identifier'] += 1
+        seen.add(identifier)
+        for key in ('listing_date','application_date','expiry_date'):
+            for col in active.get(key,[]):
+                dates = list(_dates(cells[col]))
+                if not cells[col]:
+                    anomalies['blank_'+key] += 1
+                elif len(dates)!=1 or not dates[0][0]:
+                    anomalies['review_'+key] += 1
+        for col in active.get('status',[]):
+            if cells[col]:
+                anomalies['nonempty_status_or_note'] += 1
+    if sum(counts.values()) != len(rows) or len(residual)+counts['candidate']+counts['header']+counts['blank'] != len(rows):
+        raise ValueError('Unreconciled physical rows')
+    # No dates from company fields or transport metadata. Recognise only
+    # a labelled update, or a separately flagged standalone place/date.
+    for text in margin:
+        for day,labelled in _dates(text):
+            if labelled and day:
+                clues.append(day)
+            elif labelled:
+                anomalies['invalid_document_date'] += 1
+            elif re.match(r'^rovigo\s*,?\s*(?:l[iì]\s*)?\d',text):
+                anomalies['place_date_only'] += 1
+    titles = ' '.join(margin)
+    role = r'\biscritt[ei]\b' if population=='listed' else r'\brichiedent[ei]\b|richiesto (?:la |l[’\x27])?iscrizione|in attesa di iscrizione'
+    result = dict(physical_rows=len(rows),physical_cells=sum(map(len,rows)),widths=dict(widths),
+                  rows_by_kind=dict(counts),unresolved_rows=len(residual),candidate_rows=len(candidates),
+                  header_columns=headings[:3],anomalies=dict(anomalies),single_cell_shapes=dict(single_shapes),
+                  outside_paragraphs=len(outside),
+                  outside_identifier_paragraphs=sum(bool(_IDS.search(x)) for x in outside),
+                  outside_tabular_paragraphs=sum('\t' in x for x in paras),
+                  authority_cue=bool(re.search(r'\brovigo\b',titles)),
+                  role_cue=bool(re.search(role,titles)),explicit_empty_cue=bool(_ZERO.search(titles)),
+                  labelled_document_dates=sorted(set(clues))[:3],date_conflict=len(set(clues))>1)
+    return result, candidates, residual
+
+
+def _docbook_rows(xml):
+    # Accept only the standard antiword declaration, without resolving it.
+    if not 0 < len(xml) <= MAX_DOCBOOK_BYTES or b'\x00' in xml:
+        raise ValueError('DocBook bounds')
+    xml = re.sub(
+        rb'<!DOCTYPE book PUBLIC\s+"-//OASIS//DTD DocBook XML V4\.1\.2//EN"\s+"http://www\.oasis-open\.org/docbook/xml/4\.1\.2/docbookx\.dtd"\s*>',
+        b'', xml, count=1)
+    if re.search(rb'<!\s*(?:DOCTYPE|ENTITY)\b',xml,re.I):
+        raise ValueError('Unsupported declaration')
+    root = ET.fromstring(xml)
+    rows, paragraphs = [], []
+    def visit(node,depth=0):
+        if depth > 80:
+            raise ValueError('DocBook nesting')
+        kind = node.tag.rsplit('}',1)[-1]
+        if kind == 'row':
+            cells = tuple(' '.join(cell.itertext()) for cell in node if cell.tag.rsplit('}',1)[-1]=='entry')
+            if not 1<=len(cells)<=63 or len(rows)>=20000:
+                raise ValueError('DocBook shape')
+            rows.append(cells)
+        elif kind in ('para','title','literallayout','screen'):
+            paragraphs.append(' '.join(node.itertext()))
+        else:
+            for child in node:
+                visit(child,depth+1)
+    visit(root)
+    if len(rows) != sum(e.tag.rsplit('}',1)[-1]=='row' for e in root.iter()):
+        raise ValueError('Unaccounted DocBook row')
+    return rows,paragraphs
+
+
+def _docbook(raw):
+    binary = shutil.which('antiword')
+    if not binary:
+        raise ValueError('No comparison available')
+    with TemporaryDirectory() as sandbox, TemporaryFile() as output:
+        path = Path(sandbox)/'source.doc'
+        path.write_bytes(raw)
+        proc = subprocess.run([binary,'-x','db',str(path)],stdout=output,stderr=subprocess.DEVNULL,
+                              timeout=30,check=False,env={"HOME":sandbox,"LANG":"C.UTF-8"})
+        if proc.returncode or output.tell()>MAX_DOCBOOK_BYTES:
+            raise ValueError('Conversion failed')
+        output.seek(0)
+        return _docbook_rows(output.read(MAX_DOCBOOK_BYTES+1))
+
+
+def _inspect(raw, population):
+    report, physical = {}, {}
+    # Converters are independent. Failure of either never confirms absence.
+    for key, reader in (('native',_native),('docbook',_docbook)):
+        try:
+            rows, paragraphs = reader(raw)
+            census, _, _ = _reconcile(rows,paragraphs,population)
+            report[key] = census
+            physical[key] = [tuple(map(_normal,row)) for row in rows]
+        except Exception:
+            report[key+'_unresolved'] = True
+    if len(physical)==2:
+        left, right = physical['native'], physical['docbook']
+        report['same_geometry'] = bool(left) and list(map(len,left))==list(map(len,right))
+        report['exact_rows_same_position'] = sum(a==b for a,b in zip(left,right))
+        report['intersection_rows'] = sum((Counter(left)&Counter(right)).values())
+    return report
+
+
+def inspect_pair(originals):
+    """Both receipts are mandatory. Never echo values, converter diagnostics or paths."""
+    if set(originals) != {'listed','applicant'}:
+        raise ValueError('Missing population')
+    for role, _, checksum, size, _ in PINS:
+        raw = originals[role]
+        if not isinstance(raw,bytes) or len(raw)!=size or sha256(raw).hexdigest()!=checksum:
+            raise ValueError('Unexpected Rovigo original')
+    return {role:_inspect(originals[role],role) for role in ('listed','applicant')}
