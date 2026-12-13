@@ -3,12 +3,17 @@ from copy import deepcopy
 import gzip
 import hashlib
 import json
+from pathlib import Path
+import tempfile
 from urllib.parse import urlparse
 
 import pytest
 
 from test_public_history import fixture_registry, reconcile
-from white_list_archive.publishing import public_snapshot, verified_outcome
+from white_list_archive.publishing import public_snapshot
+from test_reviewed_publication_isolation import script
+
+verified_outcome = script("verified_outcome")
 
 
 def snapshot(registry, *, tag="old", mapped=False, alias="spezia"):
@@ -37,7 +42,13 @@ def measure(monkeypatch, old, new, *, corrupt_previous=False):
         return gzip.compress(b"tampered" if corrupt_previous else old[1][name[:-3]])
 
     monkeypatch.setattr(public_snapshot, "download", download)
-    result = verified_outcome.verified_outcome(old[0], new[0])
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        for name, body in new[1].items():
+            (root/name).write_bytes(body)
+        comparison = verified_outcome.compare(old[0], new[0], root)
+    assert "registry_publication" not in comparison and "live_files_verified" not in comparison
+    result = verified_outcome.confirm(comparison, new[0])
     assert result["live_files_verified"] == new[0]["files"]
     assert sum(url.startswith(public_snapshot.PAGES_URL) for url in calls) == 5
     assert "Synthetic company" not in json.dumps(result) and "example.test" not in json.dumps(result)
@@ -58,7 +69,7 @@ def test_directory_change_and_aliases_do_not_inflate_coverage(monkeypatch):
     assert result["state"] == "directory_only" and not result["registry_publication"]
     assert result["mapped_added"] == ["la-spezia"] and not result["roster_changed"]
     assert result["published_added"] == [] and result["after"]["published"] == 1
-    assert len(calls) == 6 and calls[-1].endswith("prefectures.json.gz")
+    assert len(calls) == 6 and calls[0].endswith("prefectures.json.gz")
 
 
 def test_parser_order_check_time_and_wrapper_changes_do_not_count(monkeypatch):
@@ -106,3 +117,43 @@ def test_corrupt_previous_asset_or_incomplete_live_receipt_never_counts(monkeypa
     monkeypatch.setattr(public_snapshot, "verify_live", lambda *a, **k: {"live_files_verified": {}})
     with pytest.raises(ValueError, match="Incomplete"):
         measure(monkeypatch, old, new)
+
+
+def test_prepared_comparison_must_match_every_selected_byte_and_deploy_job(tmp_path, monkeypatch, capsys):
+    selected, bodies = snapshot(fixture_registry())
+    manifest = tmp_path / "manifest.json"
+    manifest.write_text(json.dumps(selected))
+    args = ["--manifest", str(manifest), "--previous", str(manifest), "--prepare-from", str(tmp_path)]
+    target = tmp_path / "githuboutput"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(target))
+    for name, body in bodies.items():
+        (tmp_path/name).write_bytes(body)
+    (tmp_path/"registry.csv").write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="integrity"):
+        verified_outcome.main(args)
+    assert not target.exists()
+    (tmp_path/"registry.csv").write_bytes(bodies["registry.csv"])
+    verified_outcome.main(args)
+    assert not capsys.readouterr().out
+    prepared = target.read_text().removeprefix("comparison=")
+    monkeypatch.setenv("PREPARED_COMPARISON", prepared)
+    with pytest.raises(ValueError, match="Mismatched"):
+        verified_outcome.confirm(json.loads(prepared), {**selected, "release_tag": "public-data-other"})
+    monkeypatch.setattr(public_snapshot, "download", lambda url, limit: bodies[urlparse(url).path.split("/")[-1]])
+    verified_outcome.main(["--confirm-prepared", "--manifest", str(manifest)])
+    receipt = json.loads(capsys.readouterr().out)
+    assert receipt["state"] == "no_publication_delta"
+    assert receipt["live_files_verified"] == selected["files"]
+
+
+def test_regressive_comparison_stops_before_upload(tmp_path, monkeypatch):
+    before, previous_files = snapshot(fixture_registry(), mapped=True)
+    after, files = snapshot(fixture_registry(), tag="second")
+    for name, body in files.items():
+        (tmp_path/name).write_bytes(body)
+    for name, selector in (("before", before), ("after", after)):
+        (tmp_path/name).write_text(json.dumps(selector))
+    monkeypatch.setattr(public_snapshot, "download", lambda url, limit: gzip.compress(previous_files["prefectures.json"]))
+    with pytest.raises(SystemExit, match="regressed before upload"):
+        verified_outcome.main(["--previous", str(tmp_path/"before"), "--manifest", str(tmp_path/"after"),
+                               "--prepare-from", str(tmp_path)])

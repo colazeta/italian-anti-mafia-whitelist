@@ -46,9 +46,15 @@ The immediate row target is Taranto, from 6 November to a possible 11 December. 
 5. On a mismatch stop promotion, preserve prior release assets and inspect the failed step. If reverting a bad selection is necessary, restore the previous selector and synchronised monitor together through a reviewed PR. Treat that regression as an incident, never new coverage.
 
 ```sh
-python -m white_list_archive.publishing.verified_outcome \
+PYTHONPATH=src python scripts/verified_outcome.py \
   --previous /tmp/last-verified-public_snapshot.json \
   --manifest data/publication/public_snapshot.json
 ```
 
 The comparison emits only aggregate data and source identities. Historical releases remain immutable. Administrative effects cannot be inferred from appearance, absence or expiry.
+
+## Separate deployment changes from parser changes
+
+The [first post-selection transform](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49085285528) exposed a cache invalidation. The first verification implementation modified two files in the conservative physical interpretation footprint. Revisions 7607664 and 8306b6a therefore produced different implementation keys despite identical parsers. Moving the result calculation into the [delivery script](../../scripts/verified_outcome.py) restores the original Git objects. No key is forged and no reuse check is weakened. Receipts for other implementations remain intact.
+
+The build checks all restored bytes, compares against the previous selector and rejects losses before upload. Only changed prior derivatives are downloaded. The comparison carries the exact selected manifest to the deployment job. It carries no publication credit. The deployment job confirms that selection against every file served by Pages. A missing comparison or a different manifest fails. The stand-alone command above restores the selected release and performs the same live readback.
