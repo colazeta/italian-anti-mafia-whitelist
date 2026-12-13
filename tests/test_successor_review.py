@@ -1,8 +1,17 @@
 from hashlib import sha256
+from pathlib import Path
+
+import pytest
 
 from test_reviewed_publication_isolation import script
 
 review = script("successor_review")
+
+
+@pytest.fixture(autouse=True)
+def script_import_path(monkeypatch):
+    # Match the import path of `python scripts/coverage_census.py`.
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
 
 
 def test_filename_and_heading_are_separate_signals():
