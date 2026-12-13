@@ -176,6 +176,16 @@ def inspect(robot, report, store, proofs, originals):
         partial = any(result[role].get(flag) for role in ROLES
                       for flag in ("unverified", "native_unresolved", "docbook_unresolved"))
         partial |= any(page.get("unverified", False) for page in result.get("pages", {}).values())
+        if key == "rovigo":
+            for role in ROLES:
+                item = result[role]
+                native = item.get("native", {})
+                converted = item.get("docbook", {})
+                partial |= (item.get("same_geometry") is not True
+                            or not native.get("physical_rows")
+                            or native.get("physical_rows") != item.get("exact_rows_same_position")
+                            or native.get("candidate_rows") != converted.get("candidate_rows")
+                            or native.get("unresolved_rows") != converted.get("unresolved_rows"))
         if key == "savona":
             for role in ROLES:
                 comparison = result[role].get("pdfium_comparison", {})
