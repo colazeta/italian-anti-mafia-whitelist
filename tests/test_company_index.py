@@ -1,0 +1,118 @@
+"""Public deployment of closed company editions without touching individual rows."""
+from copy import deepcopy
+from pathlib import Path
+from urllib.error import HTTPError
+
+import pytest
+
+from test_archive_commit import pair
+from test_company_projection import example
+from test_reviewed_publication_isolation import script
+from white_list_archive.publishing.companies import encode, project, summary
+
+ci = script('company_index')
+
+
+@pytest.fixture
+def batch(pair):
+    registry,changes = example(pair)
+    return project(registry,changes)
+
+
+def test_coherent_replacement_and_no_date_regression(batch):
+    prior = deepcopy(batch)
+    for s in prior['series']:
+        s['date'] = '2000-01-01'
+    assert ci.combine(prior,[batch]) == batch
+    assert ci.combine(batch,[prior]) == batch
+    prior['series'][0]['date'] = '2099-01-01'
+    with pytest.raises(ValueError,match='Partial'):
+        ci.combine(prior,[batch])
+    with pytest.raises(ValueError,match='Repeated'):
+        ci.combine(batch,[batch,batch])
+    prior['series'][0]['authority'] = 'another'
+    with pytest.raises(ValueError,match='scope'):
+        ci.combine(batch,[prior])
+
+
+def test_suppressed_name_stays_suppressed_and_conflicting_identity_excluded(batch):
+    x,y = [s['rows'][0] for s in batch['series']]
+    x['identifier'] = y['identifier']
+    x['name'] = ''
+    result = summary(ci.combine(batch,[]))
+    assert result['corporate'] == 2 and result['names'] == 0 and result['identifiers'] == 1
+    assert y['name']
+    x['name'] = 'ECOLOGIA SRL'
+    assert summary(ci.combine(batch,[]))['corporate'] == 0
+
+
+def test_artifact_is_bound_to_trial_and_metadata(batch,pair,tmp_path):
+    trial = pair[0]
+    path = tmp_path/'trial.json'
+    path.write_bytes(encode(trial))
+    pin = dict(corporate_projection=summary(batch))
+    assert ci.checked(encode(batch),path,pin) == batch
+    with pytest.raises(ValueError):
+        ci.checked(encode(batch)+b' ',path,pin)
+    batch['series'][0]['population'] = 'operational_mixed'
+    with pytest.raises(ValueError,match='source mismatch'):
+        ci.checked(encode(batch),path,dict(corporate_projection=summary(batch)))
+
+
+def test_review_changes_are_detected(monkeypatch, tmp_path):
+    from shutil import copytree
+    assert ci.reviews()
+    copytree(ci.ROOT,tmp_path/'reviews')
+    monkeypatch.setattr(ci,'ROOT',tmp_path/'reviews')
+    path = next((ci.ROOT/'editions').glob('*.md'))
+    path.write_bytes(path.read_bytes()+b'changed')
+    with pytest.raises(ValueError,match='decision'):
+        ci.reviews()
+
+
+def test_reuse_public_release_before_opening_archive(monkeypatch,tmp_path):
+    monkeypatch.setattr(ci,'fetch',lambda *args: {})
+    ci.prepare(tmp_path/'new')
+    assert not (tmp_path/'new').exists()
+    def fail(*args):
+        raise HTTPError('x',403,'forbidden',{},None)
+    monkeypatch.setattr(ci,'fetch',fail)
+    with pytest.raises(HTTPError):
+        ci.prepare(tmp_path/'new')
+
+
+def test_online_readback_checks_entire_download_and_interface(monkeypatch, batch):
+    expected = ci.report(batch)
+    base = ci.snapshot.PAGES_URL
+    monkeypatch.setenv('PAGES_URL',base)
+    seen = []
+    def fetch(url, size):
+        assert url.startswith(base)
+        name = url[len(base):].split('?')[0]
+        seen.append(name)
+        return encode(batch) if name.endswith('.json') else (ci.SITE/name).read_bytes()
+    monkeypatch.setattr(ci.snapshot,'download',fetch)
+    ci.confirm(expected,attempts=1)
+    assert seen == ['data/companies.json','index.html','app.js','companies.js','styles.css']
+    with pytest.raises(ValueError):
+        ci.confirm(dict(expected,names=999),attempts=1)
+    monkeypatch.setattr(ci.snapshot,'download',lambda *a: b'{}')
+    with pytest.raises(ValueError):
+        ci.confirm(expected,attempts=1)
+    monkeypatch.setenv('PAGES_URL','https://example.invalid/')
+    with pytest.raises(ValueError):
+        ci.confirm(expected,attempts=1)
+
+
+def test_main_only_replay_and_privilege_separation():
+    text = Path('.github/workflows/public-pages.yml').read_text()
+    locate, rest = text.split('  prepare-companies:\n')
+    prepare,rest = rest.split('  retain-companies:\n')
+    retain,public = rest.split('  build:\n')
+    for section in (prepare,retain):
+        assert "github.ref == 'refs/heads/main'" in section and "github.event_name != 'pull_request'" in section
+    assert 'contents: write' not in prepare and 'GH_TOKEN' not in prepare
+    assert 'EVIDENCE_SECRET_ACCESS_KEY' in prepare and 'EVIDENCE_' not in locate+retain+public
+    assert 'approved-companies/*.json' in prepare and 'DATABASE_URL' not in text
+    assert 'contents: write' in retain and 'artifact-ids:' in retain
+    assert 'company_index.py verify' in public and text.count('actions/deploy-pages@') == 1

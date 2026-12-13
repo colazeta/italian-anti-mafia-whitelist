@@ -152,6 +152,12 @@
       "name": "rebased-review-proposals-${{ github.run_id }}-${{ github.run_attempt }}",
       "path": "/tmp/reviewed-national-proposals/",
       "classification": "deliberately_public_publication"
+    },
+    {
+      "workflow": ".github/workflows/public-pages.yml",
+      "name": "approved-companies-${{ github.run_id }}-${{ github.run_attempt }}",
+      "path": "${{ runner.temp }}/approved-companies/*.json",
+      "classification": "deliberately_public_publication"
     }
   ],
   "pages_artifacts": [
@@ -166,6 +172,12 @@
       "workflow": ".github/workflows/public-registry-review.yml",
       "tag": "public-data-${{ github.run_id }}-${{ github.run_attempt }}",
       "path": "/tmp/public-registry-release/",
+      "classification": "deliberately_public_publication"
+    },
+    {
+      "workflow": ".github/workflows/public-pages.yml",
+      "tag": "companies-<approved SHA-256>",
+      "path": "${{ runner.temp }}/approved-companies/*.json",
       "classification": "deliberately_public_publication"
     }
   ]

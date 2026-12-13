@@ -27,6 +27,8 @@ let HISTORY=null;
 let HISTORY_UI=null;
 const loadingData=new Map();
 let navigationVersion=0;
+let companyIndex=null;
+let companySelection=null;
 
 function loadData(key){
   if(!loadingData.has(key))loadingData.set(key,fetchJson(`./data/${key}.json`).then(data=>{
@@ -54,7 +56,7 @@ async function activate(name,{replace=false}={}){
   if(name==='taranto'){
     const panel=robotDocumentaryPanel(DOCUMENTARY_CHECKS,true);
     view.innerHTML=(panel||'<p class="note bad">Confronto non disponibile.</p>')+
-      '<p class="comparison-nav"><a href="#prefectures">Indice delle Prefetture</a> · <a href="#privacy">Privacy</a> · <a href="#robots">Monitoraggio nazionale</a></p>';
+      '<p class="comparison-nav"><a id="taranto-companies" href="#societa" data-company-authority="taranto">Società di Taranto</a> · <a href="#prefectures">Indice delle Prefetture</a> · <a href="#privacy">Privacy</a> · <a href="#robots">Monitoraggio nazionale</a></p>';
     $('#status').textContent=panel?'Taranto · confronto delle fonti':'Confronto non disponibile';
     $('#asof').textContent='';
     const title=$('#taranto-title')||$('#main-content');
@@ -72,6 +74,22 @@ async function activate(name,{replace=false}={}){
   }
   view.innerHTML='<div class="note" role="status">Caricamento dei dati della sezione… Puoi già usare il menu.</div>';
   try{
+    if(name==='societa'){
+      const selection=companySelection;
+      companySelection=null;
+      if(!companyIndex){
+        await import('./companies.js');
+        if(version!==navigationVersion)return;
+        const data=await loadData('companies');
+        if(version!==navigationVersion)return;
+        try{companyIndex=window.createCompanyIndex(data)}
+        catch{loadingData.delete('companies');throw new Error('Dati societari non verificabili')}
+      }
+      companyIndex.show(view,selection);
+      $('#status').textContent='Indice delle società';
+      $('#asof').textContent='';
+      return;
+    }
     if(name==='electoral')await renderElectoral();
     else if(name==='robots')await renderRobots();
     else{
@@ -213,7 +231,7 @@ function drawRegistry(){
       <div class="filter-field"><label for="reg-register">Registro</label><select id="reg-register">${option('all','Tutti',registryState.register)}${availableRegisters.map(([k,v])=>option(k,v,registryState.register)).join('')}</select></div>
       <div class="filter-field"><label for="reg-size">Righe per pagina</label><select id="reg-size">${[25,50,100].map(n=>option(String(n),String(n),String(registryState.size))).join('')}</select></div>
       <label class="filter-latest" for="reg-latest"><input id="reg-latest" type="checkbox" ${registryState.latestOnly?'checked':''}> Solo ultime edizioni nel dataset</label>
-      <div class="filter-actions"><button class="btn" id="reg-reset">Azzera filtri</button><a id="registry-reuse" href="#privacy">Condizioni di riuso e privacy</a><span>Scarica l’intero registro: <a class="btn linkbtn" href="data/registry.csv" download>CSV</a> <a class="btn linkbtn" href="data/registry.json" download>JSON</a></span></div>
+      <div class="filter-actions"><button class="btn" id="reg-reset">Azzera filtri</button><a id="registry-companies" href="#societa" data-company-authority="${esc(registryState.authority)}">Consulta le società</a><a id="registry-reuse" href="#privacy">Condizioni di riuso e privacy</a><span>Scarica l’intero registro: <a class="btn linkbtn" href="data/registry.csv" download>CSV</a> <a class="btn linkbtn" href="data/registry.json" download>JSON</a></span></div>
     </div><details class="note"><summary>Come leggere i risultati</summary><p><b>Vista predefinita:</b> presenze classificate come iscritte negli elenchi consultati. Usa il filtro Stato per vedere anche le domande e gli altri esiti. La stessa impresa può comparire in più registri: il totale non indica imprese distinte in Italia. Le date di riferimento sono nella scheda; il portale non certifica lo stato attuale dell’impresa.</p></details>`)+
     section(`REGISTRO — ${fmt(all.length)} RISULTATI`,`${pagination('',registryState,pages,'top')}<div class="gridwrap registry-grid"><table class="grid"><thead><tr><th>Ragione sociale</th><th>CF / P.IVA</th><th>Stato</th><th>Prefettura</th><th>Registro</th><th>Attività / settori</th><th>Sede pubblicata</th><th>Data riportata per l’impresa</th><th>Scadenza osservata</th></tr></thead><tbody>${rows||'<tr><td colspan="9">Nessun risultato.</td></tr>'}</tbody></table></div>${!all.length?'<p class="note">Nessuna presenza corrisponde ai filtri selezionati. Prova un altro stato o usa “Azzera filtri”. Questo risultato non dimostra l’assenza dell’impresa dagli elenchi ufficiali.</p>':''}${pagination('',registryState,pages,'bottom')}`,'registry-results');
   $('#reg-q').addEventListener('input',e=>{registryState.query=e.target.value;registryState.page=1;redrawSearch('#reg-q',drawRegistry,e.target)});
@@ -280,7 +298,8 @@ function drawPrefectures(){
   $('#rowstatus').textContent=`${fmt(all.length)} autorità nell’indice`;
   const rows=shown.map(r=>{
     const url=r.verified_primary_page||(r.official_white_list_urls||[])[0]||'';
-    return `<tr><td><b>${esc(r.jurisdiction_name)}</b>${hasCheck&&r.authority_key==='taranto'?'<div class="small"><a id="taranto-verifica" href="#taranto">Verifica documentale</a></div>':''}</td><td>${mapBadge(r.mapping_status)}</td><td>${esc((r.published_registers||[]).join(' · ')||'—')}</td><td class="nowrap">${esc(displayDate(r.last_source_update,'Non disponibile'))}</td><td class="nowrap">${esc(displayDate(r.last_project_check,'Non registrata'))}</td><td>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Consulta la fonte ufficiale</a>`:'—'}</td></tr>`;
+    const companies=r.mapping_status==='published'?`<div class="small"><a href="#societa" data-company-authority="${esc(r.authority_key)}">Società</a></div>`:'';
+    return `<tr><td><b>${esc(r.jurisdiction_name)}</b>${companies}${hasCheck&&r.authority_key==='taranto'?'<div class="small"><a id="taranto-verifica" href="#taranto">Verifica documentale</a></div>':''}</td><td>${mapBadge(r.mapping_status)}</td><td>${esc((r.published_registers||[]).join(' · ')||'—')}</td><td class="nowrap">${esc(displayDate(r.last_source_update,'Non disponibile'))}</td><td class="nowrap">${esc(displayDate(r.last_project_check,'Non registrata'))}</td><td>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Consulta la fonte ufficiale</a>`:'—'}</td></tr>`;
   }).join('');
   const counts=PREFECTURES.prefectures.reduce((a,r)=>(a[r.mapping_status]=(a[r.mapping_status]||0)+1,a),{});
   $('#view-prefectures').innerHTML=`<div class="public-banner">${fmt(counts.published)} Prefetture con dati pubblicati · ${fmt(PREFECTURES.prefectures.length)} autorità nell’indice del Ministero</div>`+
@@ -334,6 +353,13 @@ async function fetchJson(path){
 async function main(){
   new MutationObserver(()=>enhanceTables()).observe($('.content'),{childList:true,subtree:true});
   $$('.tab').forEach(t=>t.addEventListener('click',()=>activate(t.dataset.view)));
+  $('.content').addEventListener('click',event=>{
+    const link=event.target.closest('a[data-company-authority]');
+    if(!link||event.defaultPrevented||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;
+    event.preventDefault();
+    companySelection=link.dataset.companyAuthority;
+    activate('societa');
+  });
   $('#detail-close').addEventListener('click',closeDetail);
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDetail()});
   window.addEventListener('hashchange',()=>{if(location.hash==='#main-content'){$('#main-content').focus();return}activate(location.hash.slice(1),{replace:true})});

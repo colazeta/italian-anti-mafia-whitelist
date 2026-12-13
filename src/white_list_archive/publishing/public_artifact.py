@@ -15,7 +15,7 @@ from white_list_archive.publishing.public_robots import validate_public_robots
 from white_list_archive.publishing.public_contract import validate_registry
 from white_list_archive.publishing.public_national_registry import write_registry_csv, write_prefecture_csv
 
-PUBLIC_FILES = {"index.html", "styles.css", "app.js", "summary.js", "history.js", "electoral.js", "robots.js", "data/robots.json", "data/electoral.json", "data/history.json", "data/site.json", "data/registry.json", "data/registry.csv", "data/prefectures.json", "data/prefectures.csv"}
+PUBLIC_FILES = {"index.html", "styles.css", "app.js", "summary.js", "history.js", "electoral.js", "robots.js", "companies.js", "data/robots.json", "data/electoral.json", "data/history.json", "data/site.json", "data/registry.json", "data/registry.csv", "data/prefectures.json", "data/prefectures.csv"}
 
 
 def validate_electoral(data: dict) -> None:
@@ -111,10 +111,11 @@ def validate_electoral(data: dict) -> None:
                 raise ValueError("Overall score mismatch")
 
 
-def validate_artifact(root: Path) -> None:
+def validate_artifact(root: Path, *, companies: bool = False) -> None:
+    expected_files = PUBLIC_FILES | ({"data/companies.json"} if companies else set())
     files = {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
-    if files != PUBLIC_FILES or any(p.is_symlink() for p in root.rglob("*")):
-        raise ValueError(f"Public artifact file allow-list mismatch: {files ^ PUBLIC_FILES}")
+    if files != expected_files or any(p.is_symlink() for p in root.rglob("*")):
+        raise ValueError(f"Public artifact file allow-list mismatch: {files ^ expected_files}")
     site = json.loads((root / "data/site.json").read_text())
     if set(site) != {"meta", "publication", "history", "audit"}:
         raise ValueError("Unapproved site metadata")
@@ -163,8 +164,12 @@ def validate_artifact(root: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path)
+    parser.add_argument("--companies", action="store_true")
     args = parser.parse_args()
-    validate_artifact(args.root)
+    validate_artifact(args.root, companies=args.companies)
+    if args.companies:
+        from .companies import validate
+        validate(json.loads((args.root / "data/companies.json").read_bytes()))
     print("Complete public artifact allow-list and aggregates verified.")
 
 
