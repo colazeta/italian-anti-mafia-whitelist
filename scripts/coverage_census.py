@@ -11,6 +11,7 @@ from pathlib import Path
 import re
 import subprocess
 
+from white_list_archive.acquisition import capture_bindings, intake_evidence, worksheet_titles
 from white_list_archive.acquisition import rotating_coverage as rotation
 from white_list_archive.acquisition.archive_delivery import frozen_state
 from white_list_archive.acquisition.dec03_landing_review import _Anchors, _population_label
@@ -119,9 +120,10 @@ def inspect(report, robot, store, private):
     return item
 
 
-def census(state, store, ledger, selector, catalog, revision):
+def census(state, store, ledger, selector, catalog, revision, *, root=Path(".")):
     gaps = rotation._scope(ledger, selector, catalog)
-    robots = {r['authority_key']:r for r in catalog['robots']}
+    scoped = capture_bindings.enrol(catalog, root)
+    robots = {r['authority_key']:r for r in scoped['robots']}
     if (set(state['robots']) != set(robots) or state['schema_version'] != 1
             or not re.fullmatch('[a-f0-9]{40}',revision)):
         raise ValueError('Missing territorial evidence')
@@ -132,8 +134,12 @@ def census(state, store, ledger, selector, catalog, revision):
             item = inspect(state['robots'][key], robots[key], store, proofs[key])
         except Exception:
             item = {'authority':key,'status':'archive_or_page_unverified'}
+        item['intake'] = intake_evidence.readback(robots[key], state['robots'][key], store, proofs[key])
+        if key in worksheet_titles.ORIGINALS:
+            item['workbooks'] = worksheet_titles.inspect_titles(robots[key], state['robots'][key], store, proofs[key])
         results.append(item)
     return proofs, dict(scope='coverage_census',revision=revision,roster=len(robots),gaps=len(gaps),
+                        pairs_read_back=sum(x['intake']['status'] == 'receipts_verified' for x in results),
                         results=results,approvals=0,publications=0)
 
 
