@@ -1,0 +1,31 @@
+# Indice delle società
+
+Lo scopo è rendere verificabili le presenze delle società negli elenchi delle Prefetture per ricerca e monitoraggio civico. Ogni riga rappresenta un’osservazione della fonte. Una domanda non equivale a un’iscrizione. Un’assenza non consente deduzioni sullo stato di un’impresa.
+
+## Controlli di ammissione
+
+1. Partire soltanto da versioni del registro approvate e verificate o da un riesame privato integrale con versioni, fonti, impronte, conteggi e controlli nazionali vincolati. Conservare entrambe le popolazioni anche se una produce zero righe ammissibili.
+2. Richiedere forma societaria esplicita e univoca in coda alla denominazione, fra SRL, SRLS, SPA, SCARL e cooperative riconosciute. Escludere forme personali, titolarità esplicite, contesti contrastanti e campi misti. Accettare un solo identificativo numerico di undici cifre coerente con la colonna originale, salvo etichette note, con cifra di controllo valida e senza conflitti di identità nel perimetro esaminato. Questo controllo non certifica l’esistenza dell’impresa o la titolarità fiscale.
+3. Separare denominazione e altri campi societari. Un singolo marchio, anche simile a un nome, può essere parte integrante della denominazione. Collegamenti a persone, iniziali associate a parole non riconosciute e combinazioni ambigue comportano l’omissione dell’intero campo, senza inventare abbreviazioni. L’euristica può eccedere o mancare singoli casi. Gli identificativi di società rimangono informazioni collegabili. Riesaminare segnalazioni e sospendere i casi dubbi.
+4. Limitare i campi agli stati documentali ammessi, alle date normalizzabili, alle sezioni numerate esplicite e ai riferimenti di edizione e fonte. Nessuna sede puntuale, nota, recapito, identificativo personale, riferimento interno, testo grezzo o fingerprint individuale. Nessuna deduplicazione per nome. La selezione è parziale e va confrontata con il totale della fonte.
+
+## Prova protetta
+
+Ogni nuova prova calcola in memoria la proiezione delle sole serie esaminate. Il riepilogo è limitato a numerosità, dimensione e impronta SHA-256 del documento complessivo. Una proiezione non disponibile lascia aperta la revisione societaria senza interrompere gli altri esiti della prova. Per ricalcolare una prova preesistente, aggiungere una richiesta in `checks/` con il nome del trial, la sua impronta canonica e l’impronta del programma. Il controllo non pubblica righe e non modifica il selettore del registro. Qualsiasi distribuzione successiva richiede una decisione distinta per il derivato.
+
+[Privacy e rettifiche](https://colazeta.github.io/italian-anti-mafia-whitelist/#privacy) · [Criteri di riuso](../criteri-riuso.md) · [Procedura di verifica](../../operations/archive-delivery.md)
+
+## Pubblicazione nazionale
+
+L’[indice](https://colazeta.github.io/italian-anti-mafia-whitelist/#societa) è una vista separata. Il [JSON nazionale](https://colazeta.github.io/italian-anti-mafia-whitelist/data/companies.json) contiene tutte le serie ammesse. Il CSV comprende i risultati filtrati anche oltre la pagina visibile. Leggere gli identificativi come testo. Le date riportano le edizioni delle fonti. I codici distinti non costituiscono un censimento delle imprese. Il [registro nazionale](https://colazeta.github.io/italian-anti-mafia-whitelist/#registry) e i suoi cinque file conservano le proprie date e condizioni. Le versioni storiche possono contenere dati personali.
+
+Il portale ricalcola tutte le serie del registro ad ogni pubblicazione. Verifica prima il file di partenza contro il selettore approvato. Può sostituire insieme più serie con una versione societaria verificata, anche quando il registro completo è ancora in esame. Una combinazione di serie più vecchie e più nuove nello stesso gruppo richiede riconciliazione. Quando il registro raggiunge o supera tutte le date della coppia, prevale il registro. Se uno stesso codice appare con denominazione omessa in una serie si omette il campo nelle altre occorrenze. In caso di forme o identità incompatibili si escludono le osservazioni interessate.
+
+### Edizioni successive
+
+1. Usare il percorso di [verifica protetta](../../operations/archive-delivery.md). Leggere la ricevuta del job riuscito sulla revisione esatta di main. Verificare anche la provenienza delle serie, le condizioni proprie della fonte, la copertura di tutte le popolazioni e le eventuali eccezioni. Il solo esito tecnico non autorizza distribuzioni.
+2. Per i casi coperti dalle indicazioni del titolare, documentare i risultati in `editions/<prova>.md` con URL della verifica, SHA-256 del derivato, fonti, limiti, motivazione e riesame. Vincolare in `editions/<prova>.json` la scheda, il filtro e la prova, riportando esattamente il riepilogo prodotto dal job. Esempio [Taranto, 11 dicembre](editions/taranto-2026-12-11.md). Tenere una sola decisione attiva per ciascuna serie e conservare la storia in Git. Cambiamenti ai criteri richiedono un nuovo confronto. Non copiare autorizzazioni per altre categorie di dati.
+3. Il solo workflow Pages esistente verifica prima le copie pubbliche di distribuzione. Solo in loro assenza e solo su main, ripete la lettura protetta. Separare le credenziali dell’archivio dalla pubblicazione su GitHub. Anche il file intermedio è pubblico, limitato ai byte societari esatti autorizzati. Nelle richieste di modifica la simulazione può usare le precedenti date pubbliche quando manca il nuovo file. Nessuna deroga in produzione.
+4. Contare un aggiornamento dell’indice solo se il controllo HTTP sul sito conferma i byte previsti, le dimensioni, le coperture e l’interfaccia. Confrontare risultati sostanziali con l’ultima versione verificata. Una ricompilazione senza cambiamenti vale zero. Riportare a parte i progressi dell’indice e quelli del registro. Un problema lascia la pubblicazione precedente come ultimo esito valido. Se un dato risulta errato o identificativo, intervenire anche sulle copie pubbliche controllate e documentare il riesame.
+
+Per le verifiche di riuso e le richieste di rettifica si applicano i [criteri del progetto](../criteri-riuso.md). Nessun automatismo conferisce una licenza generale sulle fonti o autorizza la pubblicazione dei dati personali esclusi.

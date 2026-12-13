@@ -1,0 +1,130 @@
+// Test the served projection, whether built from the approved snapshot alone
+// or with newer releases. Never emit queries, individual rows or screenshots.
+const {chromium}=require('playwright');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
+const projectionURL=new URL('data/companies.json',baseURL).href;
+const displayDate=iso=>iso.split('-').reverse().join('/');
+let stage='launch',width;
+
+async function checkCsv(page,series){
+  const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#company-csv').click()]);
+  assert.equal(file.suggestedFilename(),'societa-white-list.csv');
+  const lines=fs.readFileSync(await file.path(),'utf8').trimEnd().split('\r\n');
+  assert.equal(lines.shift(),'prefettura,registro,serie,data_fonte,denominazione,forma,identificativo,stato,data_iscrizione,scadenza,data_domanda,sezioni,fonte');
+  const actual=lines.map(line=>{
+    const fields=line.match(/"(?:[^"]|"")*"/g);
+    assert.equal(fields.length,13);
+    assert.equal(fields.join(','),line);
+    const cells=fields.map(field=>field.slice(1,-1).replaceAll('""','"'));
+    for(const cell of cells)assert.doesNotMatch(cell.normalize('NFKC'),/^[\s\p{Cf}]*[=+@-]|[\x00-\x1f\x7f]/u);
+    return [cells[2],cells[3],cells[6],cells[7],cells[12]];
+  });
+  const expected=series.flatMap(s=>s.rows.map(r=>[s.key,s.date,r.identifier,r.status,s.url]));
+  assert.deepEqual(actual.sort(),expected.sort());
+  await file.delete();
+}
+
+(async()=>{
+  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||undefined});
+  try{
+    for(width of [1440,768,390,320]){
+      stage='Taranto';
+      const page=await browser.newPage({viewport:{width,height:900}});
+      let errors=0,requests=0;
+      const background=[];
+      page.on('pageerror',()=>errors++);
+      page.on('request',req=>{
+        requests++;
+        if(/\/data\/|\/robot-state\//.test(req.url()))background.push(req.url());
+      });
+      await page.route('**/data/registry.json*',route=>route.abort());
+      await page.goto(baseURL+'#taranto');
+      await page.locator('#taranto-title:focus').waitFor();
+      assert.deepEqual(background,[]);
+      stage='company projection';
+      const [response]=await Promise.all([page.waitForResponse(projectionURL),page.locator('#taranto-companies').click()]);
+      assert.ok(response.ok());
+      const {series}=await response.json();
+      const local=series.filter(s=>s.authority==='taranto');
+      const rows=local.flatMap(s=>s.rows);
+      const national=series.reduce((n,s)=>n+s.rows.length,0);
+      assert.equal(local.length,2);
+      assert.ok(rows.length>25&&national>rows.length);
+      await page.locator('#company-title:focus').waitFor();
+      assert.equal(page.url(),baseURL+'#societa');
+      assert.deepEqual(background,[projectionURL]);
+      const loaded=requests;
+      const authority=page.locator('#company-authority');
+      const status=page.locator('#company-status');
+      const query=page.locator('#company-q');
+      const total=async()=>Number((await page.locator('#company-total').textContent()).replaceAll('.',''));
+      const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
+      const table=page.locator('#company-table tbody tr');
+      assert.equal(await authority.inputValue(),'taranto');
+      assert.equal(await total(),rows.length);
+      assert.equal(await table.count(),25);
+      const coverage=await page.locator('#company-coverage').textContent();
+      assert.ok(coverage.includes(local.reduce((n,s)=>n+s.total,0).toLocaleString('it-IT')));
+      for(const s of local)assert.ok(coverage.includes(displayDate(s.date)));
+      const link=page.locator('#company-json[download]');
+      assert.equal(await link.evaluate(a=>a.href),projectionURL);
+      assert.ok(await fits());
+      stage='pagination and CSV';
+      await page.locator('#company-next').click();
+      await page.locator('#company-results:focus').waitFor();
+      assert.ok(await page.locator('#company-prev').isEnabled());
+      await checkCsv(page,local);
+      stage='status and local search';
+      const pending=rows.filter(r=>r.status==='pending');
+      await status.selectOption('pending');
+      assert.equal(await total(),pending.length);
+      assert.ok(await page.locator('#company-prev').isDisabled());
+      const item=pending.find(r=>!r.name)||pending[0];
+      await query.fill(item.identifier);
+      assert.equal(await total(),pending.filter(r=>r.identifier===item.identifier).length);
+      const first=table.first();
+      assert.equal(await first.locator('td:nth-child(2)').textContent(),item.identifier);
+      assert.equal(await first.locator('strong').textContent(),item.name||'Denominazione omessa');
+      const source=local.find(s=>s.rows.includes(item));
+      assert.equal(await first.locator('a').getAttribute('href'),source.url);
+      assert.ok((await first.locator('td:last-child').textContent()).includes(displayDate(source.date)));
+      assert.ok(await fits());
+      await query.fill('nessun-risultato-12345678901234567890');
+      assert.equal(await total(),0);
+      assert.ok(await page.locator('#company-csv').isDisabled());
+      stage='national index';
+      await page.locator('#company-reset').click();
+      assert.equal(await authority.inputValue(),'all');
+      assert.equal(await status.inputValue(),'all');
+      assert.equal(await query.inputValue(),'');
+      assert.equal(await total(),national);
+      assert.ok(await fits());
+      const other=series.find(s=>s.authority!=='taranto'&&s.rows.some(r=>r.name));
+      await authority.selectOption(other.authority);
+      const otherRows=series.filter(s=>s.authority===other.authority).flatMap(s=>s.rows);
+      assert.equal(await total(),otherRows.length);
+      const name=otherRows.find(r=>r.name).name;
+      await query.fill(name.toLocaleLowerCase('it'));
+      assert.ok(await total()>0);
+      assert.ok((await table.locator('strong').allTextContents()).includes(name));
+      assert.equal(page.url(),baseURL+'#societa');
+      stage='privacy and back navigation';
+      await page.locator('#view-societa a[href="#privacy"]').click();
+      await page.locator('#privacy-title:focus').waitFor();
+      await page.goBack();
+      await page.locator('#company-title:focus').waitFor();
+      assert.equal(await authority.inputValue(),other.authority);
+      assert.equal(await query.inputValue(),name.toLocaleLowerCase('it'));
+      assert.equal(requests,loaded);
+      assert.deepEqual(background,[projectionURL]);
+      assert.equal(errors,0);
+      await page.close();
+    }
+  }finally{await browser.close()}
+})().catch(()=>{
+  // Playwright diagnostics and assertion diffs can contain row values.
+  console.error(`Company index check failed at ${stage} (${width||0}px)`);
+  process.exitCode=1;
+});

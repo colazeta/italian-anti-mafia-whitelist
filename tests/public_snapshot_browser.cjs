@@ -32,9 +32,16 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await page.route('**/data/registry.json',route=>{registryRequests++;return route.abort()});
       await page.route('**/robot-state/state.json',route=>route.fulfill({json:{schema_version:1,robots:{cosenza:{status:'unchanged',checked_at:'2026-09-27T20:00:00Z',last_successful_check_at:'2026-09-27T20:00:00Z',requests:2,captured_urls:[],errors:[],pending_urls:[]}}}}));
-      await page.goto(baseURL+'#privacy');
+      await page.locator('.research-credit a').click();
       await page.locator('#view-privacy.active').waitFor();
       assert.match(await page.locator('#view-privacy').innerText(),/Finalità e minimizzazione/);
+      const inbox=page.locator('#privacy-contact');
+      assert.equal(await inbox.getAttribute('href'),'mailto:'+await inbox.textContent());
+      assert.equal(await page.locator('#privacy-title').evaluate(el=>el===document.activeElement),true);
+      assert.equal(await page.locator('#privacy-objection').isVisible(),true);
+      assert.equal(await page.locator('#privacy-reuse').isVisible(),true);
+      assert.equal(await page.locator('#view-privacy a[href^="mailto:"]').count(),1);
+      assert.deepEqual(background,[]);
       assert.equal(registryRequests,0);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await page.goto(baseURL+'#electoral');
@@ -150,6 +157,28 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#pref-q').waitFor();
       const directory=JSON.parse(fs.readFileSync('public-site/data/prefectures.json')).prefectures;
       const onlyMapped=directory.filter(p=>p.mapping_status==='source_mapped');
+      const missing=directory.filter(p=>!p.published);
+      const n=directory.length-missing.length;
+      const share=(100*n/directory.length).toLocaleString('it-IT',{maximumFractionDigits:1});
+      assert.equal(await page.locator('#pref-ratio').innerText(),`${n}/${directory.length} (${share}%)`);
+      const linked=directory.filter(p=>p.verified_primary_page||p.official_white_list_urls.length);
+      assert.equal(await page.locator('#pref-linked').innerText(),`${linked.length}/${directory.length}`);
+      const priorRequests=background.length;
+      if(missing.length){
+        await page.locator('#pref-gaps summary').click();
+        for(const [key,group] of [['mapped',onlyMapped],['pending',missing.filter(p=>!p.mapped)]]){
+          const links=page.locator(`#pref-gaps [data-group="${key}"] a`);
+          assert.deepEqual(await links.allTextContents(),group.map(p=>p.jurisdiction_name));
+          assert.deepEqual(await links.evaluateAll(xs=>xs.map(a=>a.getAttribute('href'))),group.map(p=>p.verified_primary_page||p.official_white_list_urls[0]));
+        }
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+        await page.locator('#pref-gaps summary').click();
+        await page.locator('#pref-q').fill('');
+        await page.locator('#pref-status').selectOption('missing');
+        assert.deepEqual(await page.locator('.prefecture-grid tbody td:first-child b').allTextContents(),missing.slice(0,50).map(p=>p.jurisdiction_name));
+        await page.locator('#pref-status').selectOption('all');
+      }else assert.equal(await page.locator('#pref-gaps').count(),0);
+      assert.equal(background.length,priorRequests);
       if(onlyMapped.length){
         await page.locator('#pref-status').selectOption('source_mapped');
         for(const row of onlyMapped){
@@ -190,6 +219,13 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#reg-q').focus();
       await page.keyboard.press('Escape');
       assert.equal(await page.evaluate(()=>document.activeElement.id),'reg-q','Escape outside a dialog must not restore stale row focus');
+      assert.equal(await page.locator('#registry-reuse').getAttribute('href'),'#privacy');
+      await page.locator('#view-registry .clickrow').first().press('Enter');
+      await page.locator('#detail-rights').click();
+      await page.locator('#view-privacy.active').waitFor();
+      assert.equal(page.url(),baseURL+'#privacy');
+      assert.equal(await page.locator('#detail').getAttribute('aria-hidden'),'true');
+      assert.equal(await page.locator('.window').evaluate(el=>el.inert),false);
       await page.getByRole('button',{name:'Statistiche',exact:true}).click();
       await page.locator('#stats-authority').waitFor();
       const stats=publicStatistics(registry.records),initialPeriod=defaultStatisticsPeriod(stats.latest);
@@ -256,6 +292,14 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.deepEqual(errors,[]);
       await page.close();
     }
+    const plain=await browser.newPage({javaScriptEnabled:false,viewport:{width:320,height:900}});
+    const background=[];
+    plain.on('request',req=>{if(/\/data\/|\/robot-state\//.test(req.url()))background.push(req.url())});
+    await plain.goto(baseURL+'#privacy');
+    assert.equal(await plain.locator('#privacy-contact').isVisible(),true);
+    assert.equal(await plain.locator('#privacy-objection').isVisible(),true);
+    assert.deepEqual(background,[]);
+    await plain.close();
   }finally{await browser.close()}
   console.log('Public snapshot browser acceptance passed: desktop/tablet/320/390px, robots, electoral ranking, independent loading, recovery, registry, temporal distributions, history.');
 })().catch(error=>{console.error(error);process.exit(1)});

@@ -6,6 +6,7 @@
   <meta name="description" content="Consulta gli elenchi White List delle Prefetture disponibili nell’archivio, cerca un’impresa e verifica le fonti ufficiali.">
   <title>Archivio delle White List antimafia</title>
   <link rel="stylesheet" href="styles.css">
+  <noscript><style>#view-privacy{display:block}</style></noscript>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Vai al contenuto</a>
@@ -19,6 +20,7 @@
 
       <nav class="menubar" aria-label="Sezioni del portale">
         <button class="tab active" data-view="registry">Registro</button>
+        <button class="tab" data-view="societa">Società</button>
         <button class="tab" data-view="prefectures">Prefetture</button>
         <button class="tab" data-view="robots">Robot</button>
         <button class="tab" data-view="statistics">Statistiche</button>
@@ -31,6 +33,7 @@
       <div class="content" id="main-content" tabindex="-1">
         <noscript><div class="note bad">Questo portale richiede JavaScript per caricare il dataset pubblico.</div></noscript>
         <section class="view active" id="view-registry"></section>
+        <section class="view" id="view-societa" aria-label="Indice delle società"></section>
         <section class="view" id="view-prefectures"></section>
         <section class="view" id="view-taranto"></section>
         <section class="view" id="view-robots"></section>
@@ -42,24 +45,43 @@
         <section class="view" id="view-method"></section>
         <section class="view" id="view-privacy" aria-labelledby="privacy-title">
           <div class="section">
-            <h1 class="section-title" id="privacy-title">Privacy e trattamento dei dati</h1>
+            <h1 class="section-title" id="privacy-title" tabindex="-1">Privacy, rettifiche e riuso</h1>
             <div class="section-body privacy-text">
-              <p><b>Nota generale del 13 dicembre 2026.</b> L’archivio è un progetto indipendente di ricerca storica e monitoraggio civico delle White List. Cittadini, ricercatori e associazioni possono confrontare nel tempo copertura, aggiornamenti e attività dichiarate. La data di una fonte indica a quale edizione si riferisce l’osservazione. Per verificare la situazione attuale consulta la Prefettura competente.</p>
-              <p>Per <a href="#taranto">Taranto</a> puoi scaricare i conteggi per stato e attività e leggere la <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/blob/main/docs/publication/riuso/taranto-2026-12-11/scheda.md">scheda di riuso dell’11 dicembre</a>. La scheda distingue i dati utili per confrontare gli elenchi da quelli che consentono di riconoscere una persona.</p>
-              <h2>Quali dati possono riguardare persone</h2>
-              <p>Gli elenchi ufficiali contengono denominazioni, sedi, identificativi, attività, date e stato della pratica. Anche dati relativi a un’impresa possono identificare una persona fisica, per esempio il titolare di una ditta individuale. Una domanda in istruttoria o l’assenza da un elenco non consentono di dedurre condotte illecite.</p>
-              <h2>Principi per la raccolta e il riuso</h2>
-              <ul>
-                <li><b>Liceità, correttezza e trasparenza.</b> La provenienza pubblica va indicata. Ogni trattamento di dati personali richiede una base giuridica applicabile e informazioni comprensibili per chi è interessato.</li>
-                <li><b>Finalità e minimizzazione.</b> La ricerca storica, la consultazione e il download in blocco comportano rischi diversi. Per ciascun uso occorre motivare i campi necessari e preferire conteggi aggregati quando bastano.</li>
-                <li><b>Esattezza.</b> Distinguere le edizioni, verificare gli errori rispetto alla fonte e rendere visibili le rettifiche. Le date illeggibili non vanno ricostruite per ipotesi.</li>
-                <li><b>Conservazione, integrità e riservatezza.</b> Limitare gli accessi agli originali, verificare le copie e riesaminare per quanto tempo servono i dati identificativi. La conservazione documentale e la permanenza online richiedono valutazioni distinte.</li>
-                <li><b>Responsabilizzazione.</b> Chi decide finalità e mezzi del trattamento deve poter documentare le scelte, le garanzie e le verifiche di proporzionalità. Anche chi scarica i dati per riutilizzarli deve valutare gli obblighi che gli competono.</li>
-              </ul>
-              <h2>Diritti e segnalazioni</h2>
-              <p>Nei casi previsti dal GDPR puoi chiedere al titolare accesso, rettifica, cancellazione o limitazione, opporti al trattamento e ottenere la portabilità dei dati quando applicabile. Puoi presentare reclamo al <a href="https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/2007811">Garante per la protezione dei dati personali</a>. Evita di inserire dati personali nelle segnalazioni pubbliche su GitHub.</p>
-              <p class="note">Questa nota espone i principi generali. Restano da precisare nell’informativa del progetto il titolare e il recapito riservato, le basi giuridiche per ciascun uso, i destinatari, gli eventuali trasferimenti e i tempi o criteri di conservazione.</p>
-              <p><a href="https://eur-lex.europa.eu/eli/reg/2016/679/oj/ita">Regolamento (UE) 2016/679</a> · articoli 5, 6, 12–22, 25, 32, 77 e 89 · <a href="https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/3134436">Indicazioni del Garante sul riuso dei dati pubblici</a></p>
+              <p><b>13 dicembre 2026.</b> L’archivio è un progetto indipendente di ricerca storica e monitoraggio civico. Cittadini, ricercatori e associazioni possono confrontare la copertura territoriale, gli aggiornamenti delle White List e le attività dichiarate.</p>
+              <div class="rights-contact">
+                <h2>Contatta il titolare del trattamento</h2>
+                <p id="privacy-controller">Il curatore del progetto ha dichiarato di essere il titolare del trattamento. Il nominativo completo è in attesa di conferma per la pubblicazione.</p>
+                <a id="privacy-contact" href="mailto:colazeta.research@gmail.com">colazeta.research@gmail.com</a>
+                <p>Per segnalare un errore o esercitare i tuoi diritti, indica la Prefettura, la data dell’elenco e, se disponibile, il riferimento della scheda. Descrivi brevemente la richiesta. Evita segnalazioni pubbliche su GitHub e allegati con documenti d’identità o codici fiscali nel primo messaggio.</p>
+              </div>
+              <h2 id="privacy-objection">Diritto di opposizione</h2>
+              <p>Per i trattamenti fondati sul legittimo interesse puoi opporti in qualsiasi momento per motivi legati alla tua situazione particolare. Scrivi all’indirizzo indicato sopra. Il trattamento oggetto di opposizione deve cessare salvo motivi legittimi cogenti prevalenti o esigenze di accertamento, esercizio o difesa di un diritto in giudizio.</p>
+              <details open>
+                <summary>Rettifica e altri diritti</summary>
+                <p>Puoi chiedere accesso, rettifica e, nei casi previsti, cancellazione, limitazione e portabilità. Se la fonte ufficiale contiene un errore, puoi rivolgerti anche alla Prefettura. Il titolare dell’archivio resta responsabile delle proprie copie.</p>
+                <p>Il termine ordinario per rispondere è un mese dal ricevimento. Per complessità o numero di richieste sono possibili altri due mesi, con avviso motivato entro il primo mese. Puoi presentare reclamo all’autorità di controllo competente, anche nel luogo di residenza abituale, di lavoro o della presunta violazione. In Italia puoi rivolgerti al <a href="https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/2007811">Garante per la protezione dei dati personali</a>.</p>
+              </details>
+              <details open>
+                <summary>Quali dati sono pubblici e come citarli</summary>
+                <p>Le Prefetture pubblicano elenchi di imprese e domande. Il registro nazionale consente consultazione e download di versioni che possono contenere denominazioni, sedi, identificativi, attività, date, stati e annotazioni, anche riferibili a persone fisiche. Chiunque può salvare copie e confrontarle. Le copie di terzi possono sopravvivere alle rettifiche del portale.</p>
+                <p>Per <a href="#taranto">Taranto, 11 dicembre 2026</a>, il CSV di ricerca riporta conteggi. La <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/blob/main/docs/publication/riuso/taranto-2026-12-11/scheda.md">scheda di riuso</a> documenta il metodo. Il registro nominativo ha una propria data di riferimento.</p>
+                <p>L’<a href="#societa">indice delle società</a> offre ricerca, CSV filtrato e JSON nazionale. La selezione è parziale. Un nome usato come marchio può restare nella denominazione. Se il testo suggerisce un legame con una persona, omettiamo la denominazione o escludiamo la riga. L’identificativo societario può consentire collegamenti con altre fonti. Segnala possibili errori al recapito sopra indicato. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/tree/main/docs/publication/societa">Metodo e verifiche</a></p>
+                <p>Indica la Prefettura, il collegamento alla fonte, la data dell’edizione e le elaborazioni effettuate. Distingui sempre le domande dalle iscrizioni. Un’assenza o una domanda in istruttoria non dimostrano illeciti. Per verificare la situazione attuale consulta la Prefettura competente.</p>
+                <p>La disponibilità di un download non equivale a una licenza generale. Prima di redistribuire dati verifica i diritti sulle fonti e la base giuridica del tuo utilizzo. <a id="privacy-reuse" href="https://github.com/colazeta/italian-anti-mafia-whitelist/blob/main/docs/publication/criteri-riuso.md">Criteri proposti e modello di citazione</a></p>
+              </details>
+              <details>
+                <summary>Finalità e minimizzazione</summary>
+                <p>Il progetto acquisisce gli elenchi pubblici delle Prefetture, verifica le trascrizioni e confronta le edizioni. Per controllare le fonti e produrre statistiche è in valutazione il legittimo interesse del titolare e dei lettori alla verificabilità dei dati pubblici (art. 6, par. 1, lett. f GDPR). La necessità dei singoli campi e il bilanciamento con i diritti delle persone vanno verificati separatamente per ricerca, consultazione ed esportazione.</p>
+                <p>I messaggi per l’esercizio dei diritti servono a gestire la richiesta e a documentarne l’esito secondo gli obblighi del GDPR (artt. 6, par. 1, lett. c e 12–22). Per il primo contatto basta una descrizione essenziale. Se non fornisci elementi sufficienti per individuare la scheda, potrebbero servire chiarimenti.</p>
+              </details>
+              <details>
+                <summary>Servizi, destinatari e conservazione</summary>
+                <p>GitHub ospita il sito e i file pubblici. GitHub Pages registra gli indirizzi IP per la sicurezza. Il browser esegue le ricerche sul registro scaricato. Le richieste via e-mail arrivano al titolare tramite Gmail. Il normale invio di posta non garantisce la cifratura da mittente a destinatario.</p>
+                <p>I fornitori possono trattare dati fuori dallo Spazio economico europeo. Consulta le informazioni di <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub</a> e <a href="https://policies.google.com/privacy?hl=it">Google</a>. Sono da confermare i ruoli e le garanzie per i servizi utilizzati.</p>
+                <p>Gli originali servono alla verifica delle fonti. I file pubblicati documentano le versioni nel tempo. I termini di conservazione per originali, copie online, backup e corrispondenza sono in corso di definizione. I criteri proposti sono distinti per ciascun uso.</p>
+              </details>
+              <p class="note"><b>Stato della verifica.</b> Questa nota descrive il servizio e come esercitare i diritti. La valutazione delle basi giuridiche e delle garanzie è aperta anche per le edizioni già scaricabili. La nota non certifica la conformità dell’archivio.</p>
+              <p><a href="https://eur-lex.europa.eu/eli/reg/2016/679/oj/ita">Regolamento (UE) 2016/679</a> · <a href="https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/3134436">Indicazioni del Garante sul riuso dei dati pubblici</a></p>
             </div>
           </div>
         </section>
