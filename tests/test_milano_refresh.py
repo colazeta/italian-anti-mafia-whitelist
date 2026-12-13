@@ -65,3 +65,27 @@ def test_private_failure_is_opaque(monkeypatch, capsys, raw):
     result = _inspect(monkeypatch, raw)
     assert result['identity_verified'] and not result['read_ok']
     assert not result['census_reconciled'] and capsys.readouterr() == ('', '')
+
+
+def test_milano_recovery_only_recognises_structure(monkeypatch, capsys):
+    raw = _source().replace(b'SECRET', b'\x81', 1)
+    result = _inspect(monkeypatch, raw)
+    assert result['strict_decode_error'] and result['undefined_cp1252_bytes'] == 1
+    assert result['recovery_read_ok'] and not result['read_ok']
+    assert result['recovery_tables'] == result['recovery_titles'] == result['recovery_headers'] == 10
+    assert result['recovery_physical_rows'] == 30 and result['recovery_sector_rows'] == 10
+    assert not result['structure_verified'] and not result['census_reconciled']
+    assert result['observations'] == result['latest_listing_yyyymmdd'] == 0
+    assert capsys.readouterr() == ('', '')
+
+
+def test_milano_private_errors_separated(monkeypatch):
+    assert _inspect(monkeypatch, b'<table>')['strict_closure_error']
+    assert _inspect(monkeypatch, b'<table><table>')['strict_html_error']
+
+    def fail(*args):
+        raise RuntimeError('SECRET')
+
+    monkeypatch.setattr(audit, '_census', fail)
+    result = _inspect(monkeypatch, _source())
+    assert result['strict_census_error'] and not result['read_ok'] and result['recovery_read_ok']

@@ -14,13 +14,17 @@ from white_list_archive.parsers import milano_webapp as web
 # milano-combined, https://whitelist.prefmi.it/elenco/elenco.php, robot-state aee077d
 _PIN = (994496, '15538e78c56d9f79de96cc5eb76b3c9cd19b8b06a65cc69bc0b6dd9844c6a35e')
 _FLAGS = ('identity_verified', 'read_ok', 'structure_verified', 'census_reconciled',
-          'source_edition_approved', 'publication_approved')
+          'source_edition_approved', 'publication_approved', 'strict_decode_error',
+          'strict_html_error', 'strict_closure_error', 'strict_census_error', 'recovery_read_ok')
 _COUNTS = ('tables', 'physical_rows', 'sector_rows', 'blank_rows', 'header_errors',
            'width_errors', 'identity_errors', 'status_date_errors', 'reversed_dates',
            'observations', 'listed', 'renewal_update_in_progress', 'pending',
            'distinct_identifiers', 'duplicate_sections', 'conflicting_identifiers',
            'sector_repetitions', 'nonblank_notes', 'latest_listing_yyyymmdd',
-           'latest_application_yyyymmdd', 'caption_date_candidates')
+           'latest_application_yyyymmdd', 'caption_date_candidates',
+           'undefined_cp1252_bytes', 'recovery_tables', 'recovery_titles',
+           'recovery_headers', 'recovery_physical_rows', 'recovery_sector_rows',
+           'recovery_html_errors')
 FIELDS = _FLAGS + _COUNTS
 
 
@@ -30,24 +34,27 @@ class _Reader(web._TableParser):
     def __init__(self):
         super().__init__()
         self.captions = []
+        self.hidden = False
 
     def handle_starttag(self, tag, attrs):
+        if tag in ('script', 'style'):
+            self.hidden = True
         super().handle_starttag(tag, attrs)
         if self._colspan > 32:
             raise ValueError
 
+    def handle_endtag(self, tag):
+        if tag in ('script', 'style'):
+            self.hidden = False
+        super().handle_endtag(tag)
+
     def handle_data(self, data):
-        if self._row is None and not self.cdata_elem:
+        if self._row is None and not self.hidden:
             self.captions.append(data)
         super().handle_data(data)
 
 
-def _read(raw, result):
-    reader = _Reader()
-    reader.feed(raw.decode('cp1252'))
-    reader.close()
-    if any(v is not None for v in (reader._table, reader._row, reader._cell)):
-        raise ValueError
+def _census(reader, result):
     dates = re.findall(r'(?<!\d)\d{2}/\d{2}/\d{4}(?!\d)', ' '.join(reader.captions))
     result['caption_date_candidates'] = len({d for d in dates if web._source_date(d)})
     result['tables'] = len(reader.tables)
@@ -104,16 +111,67 @@ def _read(raw, result):
     result['read_ok'] = True
 
 
+def _recover(raw):
+    """Report only the geometry inferred by libxml2, never recovered observations."""
+    from lxml import etree
+
+    parser = etree.HTMLParser(encoding='UTF-8', no_network=True,
+                              recover=True, huge_tree=False, remove_comments=True)
+    # Undefined bytes are marked only in this geometry probe.
+    tree = etree.fromstring(raw.decode('cp1252', errors='replace').encode('utf-8'), parser)
+    tables = tree.findall('.//table')
+    if len(tables) > 40:
+        raise ValueError
+    physical = sectors = titles = headers = 0
+    for index, table in enumerate(tables):
+        rows = [row for child in table for row in
+                ([child] if child.tag == 'tr' else child.findall('tr')
+                 if child.tag in ('thead', 'tbody', 'tfoot') else [])]
+        physical += len(rows)
+        if physical > 20000:
+            raise ValueError
+        if len(rows) < 2:
+            continue
+        title = web._clean(' '.join(rows[0].itertext()))
+        header = tuple(web._clean(' '.join(cell.itertext())) for cell in rows[1]
+                       if cell.tag in ('th', 'td'))
+        title_matches = (index < len(web._EXPECTED_SECTION_PREFIXES)
+                         and title == web._EXPECTED_SECTION_PREFIXES[index])
+        titles += int(title_matches)
+        headers += int(header == web._HEADER)
+        if title_matches and header == web._HEADER:
+            sectors += sum(any(t.strip() for t in row.itertext()) for row in rows[2:])
+    return dict(recovery_read_ok=True, recovery_tables=len(tables), recovery_titles=titles,
+                recovery_headers=headers, recovery_physical_rows=physical,
+                recovery_sector_rows=sectors, recovery_html_errors=len(parser.error_log))
+
+
 def inspect(raw: bytes) -> dict[str, int | bool]:
     """Return only closed aggregate fields, including on malformed private input."""
     result = dict.fromkeys(_FLAGS, False) | dict.fromkeys(_COUNTS, 0)
     if type(raw) is not bytes or len(raw) != _PIN[0] or sha256(raw).hexdigest() != _PIN[1]:
         return result
     result['identity_verified'] = True
+    result['undefined_cp1252_bytes'] = sum(raw.count(b) for b in (129, 141, 143, 144, 157))
+    stage = 'strict_decode_error'
     try:
+        text = raw.decode('cp1252')
+        stage = 'strict_html_error'
+        reader = _Reader()
+        reader.feed(text)
+        reader.close()
+        stage = 'strict_closure_error'
+        if any(v is not None for v in (reader._table, reader._row, reader._cell)):
+            raise ValueError
+        stage = 'strict_census_error'
         counts = result.copy()
-        _read(raw, counts)
+        _census(reader, counts)
         return counts
     except Exception:
         # Legacy exceptions may contain a private cell. Discard partial results.
-        return result
+        result[stage] = True
+    try:
+        result.update(_recover(raw))
+    except Exception:
+        pass
+    return result

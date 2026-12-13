@@ -106,7 +106,10 @@ observations listed renewal_update_in_progress pending distinct_identifiers dupl
 conflicting_identifiers sector_repetitions nonblank_notes caption_date_candidates well_formed_json
 result_ok declared_total total_available total_matches page_limit_reached distinct_source_ids
 duplicate_source_ids invalid_source_ids schema_drift_rows blank_names blank_identifiers
-malformed_date_cells unclassified_rows complete""".split())
+malformed_date_cells unclassified_rows complete
+strict_decode_error strict_html_error strict_closure_error strict_census_error recovery_read_ok
+undefined_cp1252_bytes recovery_tables recovery_titles recovery_headers recovery_physical_rows
+recovery_sector_rows recovery_html_errors""".split())
 
 
 def profile(key, raw):
@@ -121,6 +124,59 @@ def profile(key, raw):
     if not out or any(type(v) not in (int,bool) or not 0 <= v <= 2_000_000 for v in out.values()):
         raise ValueError('Invalid profile')
     return out
+
+
+def _potenza_signatures(source, metadata, raw, counts):
+    """Only whole-edition comparisons. Use the existing observation-day convention."""
+    from hashlib import sha256
+    from tempfile import TemporaryDirectory
+    from white_list_archive.publishing import public_national_registry as registry
+    from white_list_archive.publishing.public_contract import public_record
+    from white_list_archive.publishing.publication_handoff import records_digest
+    from white_list_archive.acquisition.auto_transform import _parser_revision
+    digest = PROFILES['potenza-combined'][1]
+    day = '2026-12-13'
+    expected = dict(listed=272, pending=376, renewal_update_in_progress=410)
+    if (source['source_key']!='potenza-combined' or source['authority_key']!='potenza'
+            or source['population_scope']!='listed_and_applicant' or source['parser']!='potenza_combined'
+            or metadata['sha256']!=digest or sha256(raw).hexdigest()!=digest
+            or _capture_timestamp_utc(metadata['captured_at']).date().isoformat()!=day
+            or not counts.get('complete') or counts.get('physical_rows')!=1058
+            or any(counts.get(k)!=v for k,v in expected.items())):
+        raise ValueError('Different observation boundary')
+    cfg = dict(source,reference_date=day,sha256=digest,expected_source_rows=1058)
+    with TemporaryDirectory(prefix='verified-observation-') as tmp:
+        path = Path(tmp)/'snapshot.json'
+        path.write_bytes(raw)
+        batch = registry._parse_source(path,cfg)
+    # The semantic pin covers the parser output before the approved public adapter.
+    semantic = registry._semantic_digest(batch.records)
+    projected = registry._adapt_potenza_public_fields(batch,source['parser'])
+    records = [public_record(row) for row in projected.records]
+    if (len(records)!=1058 or len({r['record_locator'] for r in records})!=1058
+            or any(r['source_key']!=source['source_key'] or r['reference_date']!=day
+                   or r['capture_sha256']!=digest or not r['name'] for r in records)
+            or Counter(r['source_status'] for r in records)!=expected
+            or _parser_revision(batch,cfg['parser'])!='potenza_combined@2'):
+        raise ValueError('Potenza parser census differs')
+    return dict(observed_on=day, parser_revision='potenza_combined@2', source_sha256=digest,
+                semantic_sha256=semantic,
+                public_records_sha256=records_digest(records), publication_approved=False)
+
+
+def _potenza_repeat(robot, source, metadata, raw, store, private):
+    from white_list_archive.acquisition import paired_discovery
+    url = source['resource_url']
+    previous, = [e for e in robot['resources'][url]['capture_history']
+                 if e['source_key']==source['source_key'] and e['sha256']==metadata['sha256']
+                 and e['http_status']==200 and e['byte_size']==len(raw)
+                 and _capture_timestamp_utc(e['captured_at']).date().isoformat()=='2026-12-12']
+    if previous['capture_id']==metadata['capture_id']:
+        raise ValueError('Duplicate receipt')
+    earlier, proof = paired_discovery._verify(store,dict(url=url,state=previous))
+    if earlier!=raw:
+        raise ValueError('Changed original')
+    private['potenza_previous'] = proof
 
 
 def inspect_refresh(ledger, state, store):
@@ -150,7 +206,16 @@ def inspect_refresh(ledger, state, store):
                 if sha256(raw).hexdigest() != digest or proof['sha256'] != digest:
                     raise ValueError('Unexpected archive response')
                 private[key] = proof
-                checks[key] = dict(state='diagnostic_only',counts=profile(key, raw))
+                counts = profile(key,raw)
+                checks[key] = dict(state='diagnostic_only', counts=counts)
+                if counts.get('read_ok') is False:
+                    checks[key]['state'] = 'strict_read_failed'
+                if key == 'potenza-combined' and counts.get('complete') is True:
+                    try:
+                        _potenza_repeat(robot,source,metadata,raw,store,private)
+                        checks[key]['comparison'] = _potenza_signatures(source,metadata,raw,counts)
+                    except Exception:
+                        checks[key]['comparison'] = dict(state='unverified')
             except Exception:
                 checks[key] = dict(state='unverified')
     return private, dict(checked_series=queue['series'], routing=queue['checks'], profiles=checks,
