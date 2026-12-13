@@ -76,3 +76,12 @@
 .titlebar .tab{font-size:14px;color:#001a45;padding:5px 10px}
 
 .comparison-nav a{display:inline-flex;min-height:44px;align-items:center}
+
+#research-title{margin:0;color:var(--blue)}
+.research-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 28px;align-items:start}
+.research-grid p:first-child{margin-top:0}
+.research-links{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center}
+.research-links a{display:inline-flex;align-items:center;min-height:44px}
+.research-table td:last-child{width:42%;font-variant-numeric:tabular-nums}
+.research-table td span{background:#e2e8ee;margin-bottom:3px}
+@media(max-width:850px){.research-grid{grid-template-columns:minmax(0,1fr)}}

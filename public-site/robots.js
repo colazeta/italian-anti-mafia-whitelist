@@ -228,6 +228,36 @@ function robotHistoryPanel(report){
 // Published aggregates have their own closed contract. Never derive them from
 // discovery data or incorporate them in the registry, rankings or gap counts.
 const DOCUMENTARY_CHECKS = {"checks":[{"applicants":220,"applicants_url":"https://prefettura.interno.gov.it/it/prefetture/taranto/elenco-imprese-richiedenti-liscrizione-nella-white-list","authority_key":"taranto","authority_name":"Taranto","listed":223,"listed_source":401,"listed_url":"https://prefettura.interno.gov.it/it/prefetture/taranto/white-list-elenco-imprese-iscritte","malformed_date_cells":8,"previous_applicants":226,"previous_date":"2026-11-06","previous_listed_source":383,"reference_date":"2026-12-11","renewal_update_in_progress":178,"verification_url":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49097433401/job/151027572057"}],"schema_version":1}; // reviewed aggregate only
+const TARANTO_RESEARCH = {"job":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49100908957/job/151038568038","sections":[169,77,238,86,242,207,null,16,68,178]}; // evidence-bound research
+function tarantoResearch(row){
+  const total=row.listed_source+row.applicants;
+  const {sections,job}=TARANTO_RESEARCH;
+  const roman=['I','II','III','IV','V','VI','VII','VIII','IX','X'];
+  if(row.reference_date!=='2026-12-11'||!Array.isArray(sections)||sections.length!==roman.length||
+     !sections.every(n=>n===null||(Number.isSafeInteger(n)&&n>=10&&n<=total-10))||
+     !/^https:\/\/github\.com\/colazeta\/italian-anti-mafia-whitelist\/actions\/runs\/[1-9]\d*\/job\/[1-9]\d*$/.test(job))return '';
+  const groups=['listed','renewal_update_in_progress','applicants'].map(key=>['stato',key,row[key]]);
+  groups.push(...roman.map((code,i)=>['sezione',code,sections[i]]));
+  const csv=['prefettura,data_fonte,dimensione,categoria,osservazioni,totale_righe,dato_oscurato',
+    ...groups.map(([group,key,n])=>['Taranto',row.reference_date,group,key,n??'',total,Number(n===null)].join(','))].join('\n')+'\n';
+  const sheet='https://github.com/colazeta/italian-anti-mafia-whitelist/blob/main/docs/publication/riuso/taranto-2026-12-11/scheda.md';
+  const bars=sections.map((n,i)=>`<tr><th scope="row">Sezione ${roman[i]}</th>
+    <td>${n===null?'Oscurato':n}</td><td>${n===null?'—':`<span aria-hidden="true"><i style="width:${100*n/total}%"></i></span>${(100*n/total).toLocaleString('it-IT',{maximumFractionDigits:1})}%`}</td></tr>`).join('');
+  return `<section class="section" aria-labelledby="research-title"><h2 class="section-title" id="research-title">Ricerca e monitoraggio civico</h2>
+    <div class="section-body research-grid">
+      <div><p>Quante righe indicano ciascuna attività? Il confronto comprende tutte le <b>${total} osservazioni</b> dei due elenchi. Una riga può indicare più sezioni, quindi le percentuali non si sommano.</p>
+        <p>Il CSV separa i conteggi per stato da quelli per sezione. Le categorie di attività seguono la numerazione della Prefettura.</p>
+        <p>Se una sezione o il gruppo delle altre righe ha meno di 10 osservazioni, il valore è oscurato. Una cella vuota non significa zero.</p>
+        <p class="research-links"><a class="btn linkbtn" download="taranto-2026-12-11.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}">Scarica i conteggi CSV</a>
+        <a href="${sheet}" target="_blank" rel="noopener noreferrer">Scheda di riuso</a>
+        <a href="${job}" target="_blank" rel="noopener noreferrer">Controlli sui dati</a></p>
+      </div>
+      <table class="documentary-table research-table"><caption>Attività indicate l’11 dicembre 2026</caption>
+        <thead><tr><th scope="col">Attività</th><th scope="col">Righe</th><th scope="col">Quota</th></tr></thead>
+        <tbody>${bars}</tbody></table>
+    </div></section>`;
+}
+
 function robotDocumentaryPanel(data,standalone=false){
   const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&
     Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
@@ -273,7 +303,7 @@ function robotDocumentaryPanel(data,standalone=false){
         <div class="documentary-links">${link(row.listed_url,'Elenco ufficiale')}${link(row.applicants_url,'Domande di iscrizione')}${link(row.verification_url,'Esito della verifica')}</div>
       </div>
     </div>
-  </section>`;
+  </section>${standalone?tarantoResearch(row):''}`;
 }
 
 async function renderRobots(){

@@ -1,0 +1,52 @@
+{
+  "allowed_statuses": {
+    "taranto-applicants": [
+      "pending"
+    ],
+    "taranto-listed": [
+      "listed",
+      "renewal_update_in_progress"
+    ]
+  },
+  "approved_on": null,
+  "channels": [
+    "consultation",
+    "bulk_csv",
+    "bulk_json",
+    "release_history"
+  ],
+  "decision": "pending",
+  "evidence_sha256": {
+    "controller": null,
+    "distribution_approved": null,
+    "identifier_necessity": null,
+    "legal_basis": null,
+    "private_contact": null,
+    "purpose": null,
+    "retention": null,
+    "safeguards": null,
+    "source_reuse": null,
+    "transparency_and_rights": null
+  },
+  "field_contract_sha256": "9715ccebcbffa20dc13a323bb545a61142a34f15ddb006242f4c97476b803bcb",
+  "max_counts": {
+    "additional_review_rows": 254,
+    "contact_clue_rows": 0,
+    "identifier_rows": 621,
+    "identifier_shape_rows": 84,
+    "malformed_date_rows": 8,
+    "name_rows": 621,
+    "notes_rows": 178,
+    "office_rows": 621,
+    "other_field_shape_rows": 3,
+    "raw_only_rows": 8,
+    "rows": 621,
+    "status_review_rows": 0,
+    "unique_status_dates_activities_rows": 568,
+    "unique_status_dates_rows": 319
+  },
+  "schema_version": 1,
+  "source_scope_sha256": "7550825f157c9677ffa8440ed3b2a888c6f4e90e2b634ac8df78fb039011afdf",
+  "valid_from": "2026-12-11",
+  "valid_until": null
+}

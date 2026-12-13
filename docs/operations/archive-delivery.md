@@ -71,3 +71,37 @@ A row can have several sections. The job withholds a count if either the group o
 has fewer than ten observations. This is a conservative reporting choice for the pilot.
 Review the result for linkage and differencing before publishing any aggregate.
 A request or a successful rehearsal cannot grant distribution authority.
+
+## Rendering the reuse sheet and applying a standing decision
+
+After a verified trial, the protected job writes a factual assessment to its summary. The coordinator
+checks the trusted main job and its commit, then saves only the single JSON result containing
+`private_trial_verified` to a temporary file. The job URL and JSON must be checked together.
+The local importer validates the shape and hashes. It cannot authenticate an arbitrary job URL.
+
+```sh
+python -m white_list_archive.acquisition.reuse_sheet "$TRIAL" --summary "$SUMMARY" --job-url "$JOB_URL"
+python -m white_list_archive.acquisition.reuse_sheet "$TRIAL" --check --propose-in "$NEW_TEMP_DIR"
+```
+
+TRIAL is the filename without extension. Preserve the generated assessment, evidence and inactive
+template under docs/publication/riuso in the review PR. Conflicting files stop generation.
+An aggregate release requires review of small counts, linkage and overlapping editions.
+Never commit individual lines, private contact strings or the full worker logs.
+
+A controller may authorise a stable set of series, channels, fields and time limits. An independent
+reviewer must verify authority, dates, source terms, the documented assessment for every processing
+operation and any withdrawals. Only after explicit approval, in a separate reviewed change, put the
+corresponding decision at `data/publication/reuse_policies/<source_scope_sha256>.json`.
+Start from a copy of proposta.json. Complete the dates, status allowlist, thresholds and evidence
+references. Every reference is a SHA-256 of a complete supporting document kept privately.
+Never hash just a contact or name. Do not copy the evidence into Git. A digest cannot authenticate
+its author or substantiate an unsupported decision. No active decision is shipped for Taranto.
+
+For an applicable decision, the second command prepares a reviewed request and its exact Markdown
+in the new temporary directory. Inspect these before proposing them together under
+data/publication/archive_replay_requests and docs/sources. The worker rechecks the decision and
+recomputes the field profile from the actual replay before exporting rows. Missing, changed or expired
+decisions invalidate automatic requests and cached candidate checks. Withdraw by removing the active
+policy through review and assess any already public copies separately. This does not recall past downloads.
+No match leaves the draft and the original selection intact. Missing evidence is never a positive answer.

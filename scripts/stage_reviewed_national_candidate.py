@@ -267,7 +267,18 @@ def stage(request_path, output, *, trial_only=False):
             from white_list_archive.acquisition.reuse_evidence import build_evidence, validate_evidence
             evidence = build_evidence(registry, request)
             validate_evidence(evidence, request['changes'])
+            from white_list_archive.acquisition.reuse_sheet import RUN, draft
+            run_id = os.environ['GITHUB_RUN_ID']
+            if not run_id.isascii() or not run_id.isdigit():
+                raise ValueError('Missing bounded run identity')
+            factual, _ = draft(json.loads(request_path.read_bytes()), {
+                'verification_url': RUN+run_id, 'code_revision': receipt['code_revision'],
+                'trial_sha256': receipt['completion']['trial_sha256'],
+                'reuse_evidence': evidence, 'reuse_sha256': configuration_sha256(evidence)})
             complete_trial(store, receipt['completion'])
+            if os.environ.get('GITHUB_STEP_SUMMARY'):
+                with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as summary:
+                    summary.write(factual+'\n')
             print(json.dumps(dict(private_trial_verified=True, private_readback=True,
                 approved=False, publications=0, hosted_database_used=False,
                 reuse_evidence=evidence, reuse_sha256=configuration_sha256(evidence),

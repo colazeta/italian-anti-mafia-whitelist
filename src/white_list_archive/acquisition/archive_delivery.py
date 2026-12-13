@@ -37,7 +37,8 @@ def frozen_state(revision):
 def reviewed_trial(request):
     """A later reviewed request may refer only to a successful exact trial."""
     delivery = request['archive_delivery']
-    if (set(delivery) != {'schema_version', 'robot_revision', 'trial_revision', 'trial_file', 'review_sha256'}
+    required = {'schema_version', 'robot_revision', 'trial_revision', 'trial_file', 'review_sha256'}
+    if (set(delivery) not in (required, required | {'reuse_profile'})
             or type(delivery['schema_version']) is not int or delivery['schema_version'] != 1
             or not TRIAL.fullmatch(delivery['trial_file'])):
         raise ValueError('Invalid trial reference')
@@ -64,6 +65,13 @@ def validate_distribution(request, trial):
     if hashlib.sha256(raw).hexdigest() != request['archive_delivery']['review_sha256']:
         raise ValueError('Changed distribution decision')
     approval = raw.decode('utf-8')
+    marker = request['archive_delivery']
+    if ('reuse_profile' in marker or doc.startswith('docs/sources/auto-reuse-')
+            or any(line.strip().startswith('auto.review_') for line in approval.splitlines())):
+        from .reuse_sheet import recheck
+        if 'reuse_profile' not in marker or not doc.startswith('docs/sources/auto-reuse-'):
+            raise ValueError('Missing automatic reuse binding')
+        recheck(trial, marker, raw)
     # A general privacy statement cannot affirm an assessment of this release.
     reviews = ('purpose', 'legal_basis', 'identifier_necessity', 'retention',
                'transparency_and_rights', 'distribution_approved')
@@ -78,10 +86,12 @@ def validate_distribution(request, trial):
 def check_active_review(intent):
     # A cached bundle is only a transport. Recheck the current decision before
     # consuming it, including on shallow checkouts without archive credentials.
+    matched = 0
     for path in Path('data/publication/archive_replay_requests').glob('*.json'):
         request = json.loads(path.read_bytes())
         if 'archive_delivery' not in request or request['changes'] != intent['changes']:
             continue
+        matched += 1
         if request['publication']['review_document'] != intent['review_document']:
             raise ValueError('Distribution review not bound to this intent')
         file = request['archive_delivery']['trial_file']
@@ -91,6 +101,8 @@ def check_active_review(intent):
         if any(configuration_sha256(trial[k]) != configuration_sha256(request[k]) for k in BASE_FIELDS):
             raise ValueError('Changed trial')
         validate_distribution(request, trial)
+    if matched > 1 or (intent['review_document'].startswith('docs/sources/auto-reuse-') and not matched):
+        raise ValueError('Missing or ambiguous active review')
 
 
 def _check_trial_receipt(request, trial, manifest, store):
@@ -162,6 +174,10 @@ def recover_archive(request_path, directory, store, *, trial_only=False):
     write_new_release(path, manifest)
     registry = _build_registry_from_selected_inputs(
         request['config'], directory, path, runtime_code_revision=revision, require_archived_changes=True)
+    if not trial_only and 'reuse_profile' in request['archive_delivery']:
+        from .reuse_sheet import recheck
+        recheck(trial, request['archive_delivery'], Path(request['publication']['review_document']).read_bytes(),
+                registry=registry)
     evidence = {}
     if any(s['authority_key'] == 'taranto' and s['reference_date'] == '2026-12-11'
            for s in request['config']['sources']):
