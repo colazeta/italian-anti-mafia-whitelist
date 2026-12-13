@@ -1,0 +1,80 @@
+{
+  "config": {
+    "schema_version": 1,
+    "verified_at": "2026-09-11",
+    "sources": [
+      {
+        "source_key": "como-listed",
+        "parser": "como_html_listed",
+        "authority_key": "como",
+        "authority_name": "Prefettura di Como",
+        "register_key": "como-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "listed",
+        "reference_date": "2026-12-01",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/como/elenco-ditte-iscritte-white-list",
+        "resource_url": "https://prefettura.interno.gov.it/it/prefetture/como/elenco-ditte-iscritte-white-list",
+        "sha256": "fb008017706e2f84fc1518e4d182cd9d6a733271760986437eca74f94d5a4818",
+        "semantic_sha256": "2dcf2aa2be278f690833313ead5c816c2eb49acfca47e16d25466b905021bf92",
+        "approval_mode": "raw_sha256",
+        "expected_source_rows": 400,
+        "last_source_update": "2026-12-01",
+        "last_source_update_basis": "Explicit official page update verified against the archived HTML, independent of administrative events.",
+        "notes": "Private trial only. Preserve the differences between printed counters and complete physical table counts. See docs/sources/como-private-trial-2026-12-01.md."
+      },
+      {
+        "source_key": "como-applicants",
+        "parser": "como_html_applicants",
+        "authority_key": "como",
+        "authority_name": "Prefettura di Como",
+        "register_key": "como-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "applicant",
+        "reference_date": "2026-12-01",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/como/elenco-ditte-fase-iscrizione-white-list",
+        "resource_url": "https://prefettura.interno.gov.it/it/prefetture/como/elenco-ditte-fase-iscrizione-white-list",
+        "sha256": "b11d97145c15858fce5f330cd8fce70e9c13df101c604edabe74d3076de45ee6",
+        "semantic_sha256": "f3d4127337f51f2f4ae12528797840d22ecdbb16e78ef562e626b7536b638375",
+        "approval_mode": "raw_sha256",
+        "expected_source_rows": 14,
+        "last_source_update": "2026-12-01",
+        "last_source_update_basis": "Explicit official page update verified against the archived HTML, independent of administrative events.",
+        "notes": "Private trial only. Preserve the differences between printed counters and complete physical table counts. See docs/sources/como-private-trial-2026-12-01.md."
+      }
+    ]
+  },
+  "changes": {
+    "como-listed": {
+      "count": 400,
+      "statuses": {
+        "listed": 357,
+        "renewal_update_in_progress": 43
+      },
+      "parser": "como_html_listed",
+      "sha256": "fb008017706e2f84fc1518e4d182cd9d6a733271760986437eca74f94d5a4818",
+      "reference_date": "2026-12-01",
+      "records_sha256": "e021673a16824d9efaac179074e70572c8ab81d95f3e977ad4e3f4b62ad76acc"
+    },
+    "como-applicants": {
+      "count": 14,
+      "statuses": {
+        "pending": 14
+      },
+      "parser": "como_html_applicants",
+      "sha256": "b11d97145c15858fce5f330cd8fce70e9c13df101c604edabe74d3076de45ee6",
+      "reference_date": "2026-12-01",
+      "records_sha256": "83731e9608dcca674fa34f37edc036cdd0647ff78830dcbfb9a632dca1b26f31"
+    }
+  },
+  "parser_versions": {
+    "como-listed": "2",
+    "como-applicants": "2"
+  },
+  "robot_revision": "aee077d1344103b8f1a1055776e2c85ebe4b6cc2",
+  "trial": {
+    "schema_version": 1,
+    "baseline_manifest_sha256": "6b1134ce0a57bcc45cd16fadde6d71180c12aab81f3a78c3cb86036773e81223",
+    "source_config_sha256": "e384d2b1df569b1399d1d4a553fdbf381972657441ee73cfa397b44313207004",
+    "review_document": "docs/sources/como-private-trial-2026-12-01.md"
+  }
+}
