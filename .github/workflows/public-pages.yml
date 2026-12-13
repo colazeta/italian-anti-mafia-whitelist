@@ -12,6 +12,9 @@ on:
       - 'data/publication/public_snapshot.json'
       - 'src/white_list_archive/publishing/public_snapshot.py'
       - 'scripts/verified_outcome.py'
+      - 'scripts/verify_documentary_publication.py'
+      - 'docs/publication/taranto-2026-12-11.json'
+      - 'tests/test_documentary_publication.py'
       - 'src/white_list_archive/publishing/public_artifact.py'
       - 'tests/public_snapshot_browser.cjs'
       - 'tests/test_public_presentation.py'
@@ -26,6 +29,9 @@ on:
       - 'data/publication/public_snapshot.json'
       - 'src/white_list_archive/publishing/public_snapshot.py'
       - 'scripts/verified_outcome.py'
+      - 'scripts/verify_documentary_publication.py'
+      - 'docs/publication/taranto-2026-12-11.json'
+      - 'tests/test_documentary_publication.py'
       - 'src/white_list_archive/publishing/public_artifact.py'
       - 'tests/public_snapshot_browser.cjs'
       - 'tests/test_public_presentation.py'
@@ -62,7 +68,8 @@ jobs:
           node --check public-site/electoral.js
           node --check public-site/robots.js
           python -m white_list_archive.publishing.public_artifact public-site
-          python -m pytest -q tests/test_electoral_public.py tests/test_public_snapshot.py tests/test_public_presentation.py
+          python scripts/verify_documentary_publication.py
+          python -m pytest -q tests/test_documentary_publication.py tests/test_electoral_public.py tests/test_public_snapshot.py tests/test_public_presentation.py
       - name: Compare verified public assets and block regressions before upload
         id: compare
         env:
@@ -135,3 +142,10 @@ jobs:
             --manifest data/publication/public_snapshot.json --base-url "$PAGES_URL" \
             --output "$RUNNER_TEMP/verified-outcome.json"
           cat "$RUNNER_TEMP/verified-outcome.json" >> "$GITHUB_STEP_SUMMARY"
+      - name: Confirm documentary comparison and public privacy note independently
+        env:
+          PYTHONPATH: src
+          PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          python scripts/verify_documentary_publication.py --base-url "$PAGES_URL" | tee -a "$GITHUB_STEP_SUMMARY"
