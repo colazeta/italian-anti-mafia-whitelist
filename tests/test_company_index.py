@@ -116,3 +116,35 @@ def test_main_only_replay_and_privilege_separation():
     assert 'approved-companies/*.json' in prepare and 'DATABASE_URL' not in text
     assert 'contents: write' in retain and 'artifact-ids:' in retain
     assert 'company_index.py verify' in public and text.count('actions/deploy-pages@') == 1
+
+
+def test_per_authority_live_receipt_includes_zero_yield_and_rejects_drift(batch,monkeypatch):
+    first,second = batch['series']
+    second['rows'] = []
+    before = ci.report(batch)
+    editions = before['editions']
+    assert editions[first['authority']][first['key']] == [
+        first['date'],first['total'],len(first['rows']),sum(bool(r['name']) for r in first['rows'])]
+    assert editions[second['authority']][second['key']] == [second['date'],second['total'],0,0]
+    assert not any(row['identifier'].encode() in encode(editions) for row in first['rows'])
+    monkeypatch.setenv('PAGES_URL',ci.snapshot.PAGES_URL)
+    monkeypatch.setattr(ci.snapshot,'download',lambda *args: encode(batch))
+    for pos,value in enumerate(['2001-01-01',9385,18,4]):
+        wrong=deepcopy(before)
+        wrong['editions'][second['authority']][second['key']][pos] = value
+        with pytest.raises(ValueError,match='Unexpected corporate metrics'):
+            ci.confirm(wrong,attempts=1)
+
+
+def test_two_independent_batches_must_work_in_either_order(batch):
+    prior=deepcopy(batch)
+    other=deepcopy(batch)
+    for s in prior['series']:
+        s['date']='2000-01-01'
+    for s in other['series']:
+        for k in ('authority','register','key'):
+            s[k]='next-'+s[k]
+    result=ci.combine(prior,[batch,other])
+    assert result==ci.combine(prior,[other,batch])
+    assert len(ci.report(result)['editions']) == 2
+    assert len(result['series']) == 4

@@ -28,7 +28,6 @@ let HISTORY_UI=null;
 const loadingData=new Map();
 let navigationVersion=0;
 let companyIndex=null;
-let companySelection=null;
 
 function loadData(key){
   if(!loadingData.has(key))loadingData.set(key,fetchJson(`./data/${key}.json`).then(data=>{
@@ -41,11 +40,14 @@ function loadData(key){
   return loadingData.get(key);
 }
 
-async function activate(name,{replace=false}={}){
+async function activate(name,{replace=false,selection=null}={}){
+  const companyRoute=/^societa\/([a-z0-9-]+)$/.exec(name);
+  if(companyRoute){name='societa';selection=companyRoute[1]}
   if(name!=='taranto'&&!$$('.tab').some(tab=>tab.dataset.view===name)){name='registry';replace=true}
+  const route=companyRoute?companyRoute[0]:name;
   const sectionName=name==='taranto'?'prefectures':name;
   const version=++navigationVersion;
-  if(location.hash!==`#${name}`)history[replace||!location.hash?'replaceState':'pushState'](null,'',`#${name}`);
+  if(location.hash!==`#${route}`)history[replace||!location.hash?'replaceState':'pushState'](null,'',`#${route}`);
   closeDetail();
   $$('.tab').forEach(x=>x.classList.toggle('active',x.dataset.view===sectionName));
   $$('.tab').forEach(x=>x.setAttribute('aria-current',x.dataset.view===sectionName?'page':'false'));
@@ -75,8 +77,6 @@ async function activate(name,{replace=false}={}){
   view.innerHTML='<div class="note" role="status">Caricamento dei dati della sezione… Puoi già usare il menu.</div>';
   try{
     if(name==='societa'){
-      const selection=companySelection;
-      companySelection=null;
       if(!companyIndex){
         await import('./companies.js');
         if(version!==navigationVersion)return;
@@ -105,7 +105,7 @@ async function activate(name,{replace=false}={}){
     if(version!==navigationVersion)return;
     $('#status').textContent='Sezione non disponibile';
     view.innerHTML=`<div class="note bad" role="alert">Sezione non disponibile: ${esc(error.message)}. Le altre sezioni restano accessibili. <button class="btn" data-retry>Riprova</button></div>`;
-    view.querySelector('[data-retry]').addEventListener('click',()=>activate(name));
+    view.querySelector('[data-retry]').addEventListener('click',()=>activate(route,{selection}));
   }
 }
 function listText(values){
@@ -335,7 +335,7 @@ function drawPrefectures(){
   $('#rowstatus').textContent=`${fmt(all.length)} autorità nell’indice`;
   const rows=shown.map(r=>{
     const url=prefecturePage(r);
-    const companies=r.mapping_status==='published'?`<div class="small"><a href="#societa" data-company-authority="${esc(r.authority_key)}">Società</a></div>`:'';
+    const companies=r.mapping_status==='published'?`<div class="small"><a href="#societa/${esc(r.authority_key)}">Società</a></div>`:'';
     return `<tr><td><b>${esc(r.jurisdiction_name)}</b>${companies}${hasCheck&&r.authority_key==='taranto'?'<div class="small"><a id="taranto-verifica" href="#taranto">Verifica documentale</a></div>':''}</td><td>${mapBadge(r.mapping_status)}</td><td>${esc((r.published_registers||[]).join(' · ')||'—')}</td><td class="nowrap">${esc(displayDate(r.last_source_update,'Non disponibile'))}</td><td class="nowrap">${esc(displayDate(r.last_project_check,'Non registrata'))}</td><td>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Consulta la fonte ufficiale</a>`:'—'}</td></tr>`;
   }).join('');
   const counts=PREFECTURES.prefectures.reduce((a,r)=>(a[r.mapping_status]=(a[r.mapping_status]||0)+1,a),{});
@@ -394,8 +394,7 @@ async function main(){
     const link=event.target.closest('a[data-company-authority]');
     if(!link||event.defaultPrevented||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;
     event.preventDefault();
-    companySelection=link.dataset.companyAuthority;
-    activate('societa');
+    activate('societa',{selection:link.dataset.companyAuthority});
   });
   $('#detail-close').addEventListener('click',closeDetail);
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDetail()});

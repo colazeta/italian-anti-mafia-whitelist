@@ -199,11 +199,18 @@ def combine(base, supplements):
 
 def report(data):
     result = summary(data)
-    local = [s for s in data['series'] if s['authority'] == 'taranto']
-    if local:
+    # Recompute the same compact, non-identifying breakdown from the live bytes.
+    # This includes zero-yield series and is independent of the national selector.
+    by_authority = defaultdict(dict)
+    for s in data['series']:
+        by_authority[s['authority']][s['key']] = [
+            s['date'], s['total'], len(s['rows']), sum(bool(row['name']) for row in s['rows'])]
+    result['editions'] = dict(by_authority)
+    # Retain the original receipt for consumers comparing the Taranto baseline.
+    if 'taranto' in by_authority:
+        local = [s for s in data['series'] if s['authority'] == 'taranto']
         result['taranto'] = summary(dict(schema_version=1, series=local))
-        result['taranto']['editions'] = {s['key']:[s['date'], s['total'], len(s['rows']),
-            sum(bool(row['name']) for row in s['rows'])] for s in local}
+        result['taranto']['editions'] = by_authority['taranto']
     return result
 
 

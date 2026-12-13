@@ -36,7 +36,7 @@ window.createCompanyIndex=function(data){
     compare(a.series.label,b.series.label)||compare(a.row.identifier,b.row.identifier));
   const represented=new Set(data.series.filter(s=>s.rows.length).map(s=>s.authority)).size;
   const authorities=[...labels].sort((a,b)=>compare(a[1],b[1]));
-  const state={authority:labels.has('taranto')?'taranto':'all',status:'all',query:'',page:1};
+  const state={authority:labels.has('taranto')?'taranto':'all',series:'all',status:'all',query:'',page:1};
   const source=(series,label)=>`<a href="${esc(series.url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
 
   // Use quoted CSV fields and disarm spreadsheet formula initiators,
@@ -81,8 +81,13 @@ window.createCompanyIndex=function(data){
     ];
     return '<tr>'+cells.map((html,i)=>`<td data-label="${headers[i]}">${html}</td>`).join('')+'</tr>';
   }
+  const populations=new Map([
+    ['listed','Iscritte'],['applicant','Richiedenti'],
+    ['listed_and_applicant','Iscritte e richiedenti'],['operational_mixed','Elenco misto']
+  ]);
+  const seriesLabel=s=>`${populations.get(s.population)||s.population} · ${registerLabel(s.register)}`;
   function show(view,selection){
-    if(selection)Object.assign(state,{authority:selection,status:'all',query:'',page:1});
+    if(selection)Object.assign(state,{authority:selection,series:'all',status:'all',query:'',page:1});
     const options=authorities.map(([key,label])=>option(key,label,state.authority)).join('');
     const unknown=labels.has(state.authority)||state.authority==='all'?'':option(state.authority,'Fonte non disponibile',state.authority);
     const filters=Object.entries(statuses).map(([key,label])=>option(key,label,state.status)).join('');
@@ -103,6 +108,7 @@ window.createCompanyIndex=function(data){
             <button class="btn" id="company-reset">Azzera filtri</button>
           </div>
           <div id="company-coverage" class="company-coverage"></div>
+          <label id="company-series-filter" hidden>Serie <select id="company-series"></select></label>
           <details class="coverage"><summary>Quali società compaiono nell’indice?</summary>
             <p>La selezione è parziale. Contiamo le presenze negli elenchi, anche ripetute. Una domanda non equivale a un’iscrizione. Un risultato mancante non dimostra l’assenza di un’impresa.</p>
             <p>Il filtro è progettato per escludere i dati personali dall’indice societario. Se la denominazione richiede ulteriori verifiche, la riga conserva gli altri dati pubblicabili. L’identificativo supera un controllo formale. Il filtro non certifica l’identità della società né la validità fiscale del codice.</p>
@@ -128,9 +134,13 @@ window.createCompanyIndex=function(data){
         </div>
       </section>`;
     let matches=[];
-    function draw(){
-      const selected=s=>state.authority==='all'||s.authority===state.authority;
-      const series=data.series.filter(selected);
+    const selected=s=>(state.authority==='all'||s.authority===state.authority)&&(state.series==='all'||s.key===state.series);
+    function drawCoverage(){
+      const local=data.series.filter(s=>s.authority===state.authority);
+      $('#company-series-filter').hidden=local.length<2;
+      $('#company-series').innerHTML=option('all','Tutte le serie',state.series)+
+        local.map(s=>option(s.key,seriesLabel(s),state.series)).join('');
+      const series=state.authority==='all'?data.series:local;
       const n=series.reduce((sum,s)=>sum+s.rows.length,0);
       const total=series.reduce((sum,s)=>sum+s.total,0);
       const dates=[...new Set(series.map(s=>s.date))].sort();
@@ -139,8 +149,13 @@ window.createCompanyIndex=function(data){
       $('#company-coverage').innerHTML=series.length?
         `<b>${fmt(n)} presenze societarie</b> su ${fmt(total)} righe delle fonti · ${esc(when)}`+
         (state.authority==='all'?` · ${fmt(represented)} autorità con righe societarie su ${fmt(labels.size)} esaminate`:'')+
-        (state.authority==='taranto'?' · <a href="#taranto">Confronta le edizioni</a>':''):
+        (state.authority==='taranto'?' · <a href="#taranto">Confronta le edizioni</a>':'')+
+        (local.length?` · <a id="company-permalink" href="#societa/${esc(state.authority)}">Link a questa vista per Prefettura</a>
+          <div class="company-editions"><b>Ultime edizioni nell’indice societario</b> · Il registro nazionale può avere date diverse.
+          <ul>${local.map(s=>`<li>${source(s,seriesLabel(s))} · <time datetime="${esc(s.date)}">${esc(displayDate(s.date))}</time> · ${fmt(s.rows.length)} presenze su ${fmt(s.total)} righe</li>`).join('')}</ul></div>`:''):
         'Nessuna serie societaria disponibile per questa Prefettura.';
+    }
+    function draw(){
       const terms=fold(state.query).trim().split(/\s+/).filter(Boolean);
       matches=entries.filter(e=>selected(e.series)&&(state.status==='all'||state.status===e.row.status)&&terms.every(t=>e.query.includes(t)));
       const pages=Math.max(1,Math.ceil(matches.length/pageSize));
@@ -156,18 +171,25 @@ window.createCompanyIndex=function(data){
       view.querySelectorAll('[data-page]').forEach(p=>p.textContent=`Pagina ${state.page} / ${pages}`);
     }
     $('#company-q').value=state.query;
-    for(const [id,key] of [['q','query'],['authority','authority'],['status','status']]){
+    for(const [id,key] of [['q','query'],['authority','authority'],['status','status'],['series','series']]){
       $('#company-'+id).addEventListener(id==='q'?'input':'change',event=>{
         state[key]=event.target.value;
+        if(key==='authority'){
+          state.series='all';
+          drawCoverage();
+          if(location.hash.startsWith('#societa/'))history.replaceState(null,'',state.authority==='all'?'#societa':'#societa/'+state.authority);
+        }
         state.page=1;
         draw();
       });
     }
     $('#company-reset').addEventListener('click',()=>{
-      Object.assign(state,{authority:'all',status:'all',query:'',page:1});
+      Object.assign(state,{authority:'all',series:'all',status:'all',query:'',page:1});
+      if(location.hash.startsWith('#societa/'))history.replaceState(null,'','#societa');
       $('#company-authority').value='all';
       $('#company-status').value='all';
       $('#company-q').value='';
+      drawCoverage();
       draw();
       $('#company-q').focus();
     });
@@ -178,6 +200,7 @@ window.createCompanyIndex=function(data){
       $('#company-results').focus({preventScroll:true});
       $('#company-results').scrollIntoView({block:'start'});
     }));
+    drawCoverage();
     draw();
     $('#company-title').focus({preventScroll:true});
     window.scrollTo(0,0);
