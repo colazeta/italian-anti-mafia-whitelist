@@ -15,7 +15,8 @@ from white_list_archive.parsers import milano_webapp as web
 _PIN = (994496, '15538e78c56d9f79de96cc5eb76b3c9cd19b8b06a65cc69bc0b6dd9844c6a35e')
 _FLAGS = ('identity_verified', 'read_ok', 'structure_verified', 'census_reconciled',
           'source_edition_approved', 'publication_approved', 'strict_decode_error',
-          'strict_html_error', 'strict_closure_error', 'strict_census_error', 'recovery_read_ok')
+          'strict_html_error', 'strict_closure_error', 'strict_census_error', 'recovery_read_ok',
+          'localization_ok')
 _COUNTS = ('tables', 'physical_rows', 'sector_rows', 'blank_rows', 'header_errors',
            'width_errors', 'identity_errors', 'status_date_errors', 'reversed_dates',
            'observations', 'listed', 'renewal_update_in_progress', 'pending',
@@ -25,6 +26,13 @@ _COUNTS = ('tables', 'physical_rows', 'sector_rows', 'blank_rows', 'header_error
            'undefined_cp1252_bytes', 'recovery_tables', 'recovery_titles',
            'recovery_headers', 'recovery_physical_rows', 'recovery_sector_rows',
            'recovery_html_errors')
+_COLUMNS = ('name', 'office', 'identifier', 'status_or_start', 'expiry', 'note')
+_INTACT = ('sector_rows', 'observations', 'width_errors', 'identity_errors',
+           'status_date_errors', 'duplicate_sections', 'reversed_dates',
+           'conflicting_identifiers', 'sector_repetitions')
+_COUNTS += (tuple('affected_' + field for field in _COLUMNS)
+            + ('quarantined_rows', 'unlocated_bytes')
+            + tuple('intact_' + field for field in _INTACT))
 FIELDS = _FLAGS + _COUNTS
 
 
@@ -146,6 +154,47 @@ def _recover(raw):
                 recovery_sector_rows=sectors, recovery_html_errors=len(parser.error_log))
 
 
+def _locate(raw, recovery):
+    """Trace undecodable bytes without guessing text or accepting any records."""
+    text = raw.decode('cp1252', errors='surrogateescape')
+    if text.encode('cp1252', errors='surrogateescape') != raw:
+        raise ValueError
+    reader = _Reader()
+    reader.feed(text)
+    reader.close()
+    if (any(v is not None for v in (reader._table, reader._row, reader._cell))
+            or len(reader.tables) != web._EXPECTED_TABLES
+            or recovery['recovery_tables'] != len(reader.tables)
+            or recovery['recovery_titles'] != len(reader.tables)
+            or recovery['recovery_headers'] != len(reader.tables)
+            or recovery['recovery_physical_rows'] != sum(map(len, reader.tables))):
+        raise ValueError
+    hits = Counter()
+    held = 0
+    for index, table in enumerate(reader.tables):
+        if (len(table) < 3 or not table[0] or table[0][0] != web._EXPECTED_SECTION_PREFIXES[index]
+                or tuple(table[1]) != web._HEADER):
+            raise ValueError
+        intact = table[:2]
+        for row in table[2:]:
+            bad = [len(re.findall(r'[\udc80-\udcff]', cell)) for cell in row]
+            if not any(bad):
+                intact.append(row)
+                continue
+            held += 1
+            if len(row) == len(_COLUMNS):
+                hits.update(dict(zip(_COLUMNS, bad)))
+        table[:] = intact
+    counts = dict.fromkeys(FIELDS, 0)
+    _census(reader, counts)
+    if (counts['sector_rows'] + held != recovery['recovery_sector_rows']
+            or sum(hits.values()) > recovery['undefined_cp1252_bytes']):
+        raise ValueError
+    return (dict(quarantined_rows=held, unlocated_bytes=recovery['undefined_cp1252_bytes']-sum(hits.values()))
+            | {'affected_' + field: hits[field] for field in _COLUMNS}
+            | {'intact_' + field: counts[field] for field in _INTACT})
+
+
 def inspect(raw: bytes) -> dict[str, int | bool]:
     """Return only closed aggregate fields, including on malformed private input."""
     result = dict.fromkeys(_FLAGS, False) | dict.fromkeys(_COUNTS, 0)
@@ -153,6 +202,7 @@ def inspect(raw: bytes) -> dict[str, int | bool]:
         return result
     result['identity_verified'] = True
     result['undefined_cp1252_bytes'] = sum(raw.count(b) for b in (129, 141, 143, 144, 157))
+    result['unlocated_bytes'] = result['undefined_cp1252_bytes']
     stage = 'strict_decode_error'
     try:
         text = raw.decode('cp1252')
@@ -172,6 +222,9 @@ def inspect(raw: bytes) -> dict[str, int | bool]:
         result[stage] = True
     try:
         result.update(_recover(raw))
+        if result['strict_decode_error']:
+            result.update(_locate(raw, result))
+            result['localization_ok'] = True
     except Exception:
         pass
     return result

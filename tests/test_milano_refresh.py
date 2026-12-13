@@ -74,6 +74,7 @@ def test_milano_recovery_only_recognises_structure(monkeypatch, capsys):
     assert result['recovery_read_ok'] and not result['read_ok']
     assert result['recovery_tables'] == result['recovery_titles'] == result['recovery_headers'] == 10
     assert result['recovery_physical_rows'] == 30 and result['recovery_sector_rows'] == 10
+    assert result['affected_name'] == 1 and result['intact_sector_rows'] == 9
     assert not result['structure_verified'] and not result['census_reconciled']
     assert result['observations'] == result['latest_listing_yyyymmdd'] == 0
     assert capsys.readouterr() == ('', '')
@@ -89,3 +90,35 @@ def test_milano_private_errors_separated(monkeypatch):
     monkeypatch.setattr(audit, '_census', fail)
     result = _inspect(monkeypatch, _source())
     assert result['strict_census_error'] and not result['read_ok'] and result['recovery_read_ok']
+
+
+@pytest.mark.parametrize('field,needle', [
+    ('name', b'SECRET'), ('office', b'TEST'), ('identifier', b'00000000001'),
+    ('status_or_start', b'01/11/2026'), ('expiry', b'01/11/2027'), ('note', b'PRIVATE')])
+def test_bad_byte_quarantines_the_whole_row(monkeypatch, capsys, field, needle):
+    extra = _row(8, '<td>01/11/2026</td><td>01/11/2027</td>')
+    result = _inspect(monkeypatch, _source(extra).replace(needle, b'\x81\x8d', 1))
+    assert result['strict_decode_error'] and not result['read_ok']
+    assert result['localization_ok']
+    assert result['affected_' + field] == 2 and result['quarantined_rows'] == 1
+    assert result['unlocated_bytes'] == 0 and result['intact_sector_rows'] == 10
+    assert result['intact_observations'] == 4 and result['observations'] == 0
+    assert not result['census_reconciled'] and capsys.readouterr() == ('', '')
+
+
+def test_bytes_in_markup_are_not_assigned_to_a_cell(monkeypatch):
+    result = _inspect(monkeypatch, b'<!--\x81-->' + _source())
+    assert result['unlocated_bytes'] == 1 and not result['quarantined_rows']
+    assert result['intact_sector_rows'] == 10 and not result['observations']
+    assert not result['read_ok'] and not result['census_reconciled']
+
+
+def test_geometry_recovery_does_not_confirm_localization(monkeypatch, capsys):
+    def fail(*args):
+        raise ValueError('PRIVATE')
+
+    monkeypatch.setattr(audit, '_locate', fail)
+    result = _inspect(monkeypatch, _source().replace(b'SECRET', b'\x81', 1))
+    assert result['recovery_read_ok'] and not result['localization_ok']
+    assert result['unlocated_bytes'] == 1 and not result['read_ok']
+    assert not result['observations'] and capsys.readouterr() == ('', '')

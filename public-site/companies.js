@@ -61,7 +61,10 @@ window.createCompanyIndex=function(data){
     a.click();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
-  const headers=['Denominazione','Identificativo','Stato nella fonte','Sezioni','Date riportate','Fonte ed edizione'];
+  // Mutable sources for which the reviewed date is the observation day.
+  const observed=new Set(['potenza-combined','milano-combined','lodi-listed','lodi-applicants']);
+  const datePrefix=s=>observed.has(s.key)?'Osservata il ':'';
+  const headers=['Denominazione','Identificativo','Stato nella fonte','Sezioni','Date riportate','Fonte e data'];
   const registerLabel=key=>{
     const names={'ordinary':'Ordinaria','provincial':'Provinciale','post-sisma':'Post-sisma','reconstruction':'Ricostruzione','white-list':'White List'};
     const suffix=Object.keys(names).find(s=>key.endsWith('-'+s));
@@ -77,7 +80,7 @@ window.createCompanyIndex=function(data){
       `<span class="badge ${tone}">${statuses[r.status]}</span>`,
       esc(r.sections.join(' · ')||'—'),
       dates||'—',
-      `${source(s,s.label)}<div class="small">${esc(displayDate(s.date))} · ${esc(registerLabel(s.register))}</div>`
+      `${source(s,s.label)}<div class="small">${datePrefix(s)}${esc(displayDate(s.date))} · ${esc(registerLabel(s.register))}</div>`
     ];
     return '<tr>'+cells.map((html,i)=>`<td data-label="${headers[i]}">${html}</td>`).join('')+'</tr>';
   }
@@ -114,7 +117,7 @@ window.createCompanyIndex=function(data){
             <p>Il filtro è progettato per escludere i dati personali dall’indice societario. Se la denominazione richiede ulteriori verifiche, la riga conserva gli altri dati pubblicabili. L’identificativo supera un controllo formale. Il filtro non certifica l’identità della società né la validità fiscale del codice.</p>
             <p>Un trattino indica un dato non disponibile in questa vista. Le sezioni seguono la numerazione della fonte. Le ricerche si svolgono nel browser.</p>
             <p>Il <a href="#registry">registro nazionale</a> e lo <a href="#history">storico</a> restano consultabili separatamente, con campi e date che possono differire. Per la posizione attuale verifica sempre la pagina della Prefettura.</p>
-            <p>Il CSV contiene tutti i risultati dei filtri, anche nelle pagine successive. Importa l’identificativo come testo per conservare gli zeri iniziali. Il JSON comprende tutte le serie societarie pubblicate.</p>
+            <p>Il CSV contiene tutti i risultati dei filtri, anche nelle pagine successive. Per Lodi, Milano e Potenza <code>data_fonte</code> indica quando l’archivio ha osservato la pagina. La data di pubblicazione ufficiale è sconosciuta. Importa l’identificativo come testo per conservare gli zeri iniziali. Il JSON comprende tutte le serie societarie pubblicate.</p>
           </details>
           <div class="company-actions">
             <button class="btn" id="company-csv">Scarica risultati CSV</button>
@@ -144,15 +147,17 @@ window.createCompanyIndex=function(data){
       const n=series.reduce((sum,s)=>sum+s.rows.length,0);
       const total=series.reduce((sum,s)=>sum+s.total,0);
       const dates=[...new Set(series.map(s=>s.date))].sort();
-      const when=!dates.length?'':dates.length===1?'Edizione del '+displayDate(dates[0]):
-        'Edizioni dal '+displayDate(dates[0])+' al '+displayDate(dates.at(-1));
+      const captured=series.every(s=>observed.has(s.key));
+      const when=!dates.length?'':dates.length===1?
+        (captured?'Data di osservazione ':'Data di riferimento ')+displayDate(dates[0]):
+        (captured?'Osservazioni dal ':'Date dal ')+displayDate(dates[0])+' al '+displayDate(dates.at(-1));
       $('#company-coverage').innerHTML=series.length?
         `<b>${fmt(n)} presenze societarie</b> su ${fmt(total)} righe delle fonti · ${esc(when)}`+
         (state.authority==='all'?` · ${fmt(represented)} autorità con righe societarie su ${fmt(labels.size)} esaminate`:'')+
         (state.authority==='taranto'?' · <a href="#taranto">Confronta le edizioni</a>':'')+
         (local.length?` · <a id="company-permalink" href="#societa/${esc(state.authority)}">Link a questa vista per Prefettura</a>
-          <div class="company-editions"><b>Ultime edizioni nell’indice societario</b> · Il registro nazionale può avere date diverse.
-          <ul>${local.map(s=>`<li>${source(s,seriesLabel(s))} · <time datetime="${esc(s.date)}">${esc(displayDate(s.date))}</time> · ${fmt(s.rows.length)} presenze su ${fmt(s.total)} righe</li>`).join('')}</ul></div>`:''):
+          <div class="company-editions"><b>Fonti dell’indice societario</b> · Il registro nazionale può avere date diverse.
+          <ul>${local.map(s=>`<li>${source(s,seriesLabel(s))} · ${datePrefix(s)}<time datetime="${esc(s.date)}">${esc(displayDate(s.date))}</time> · ${fmt(s.rows.length)} presenze su ${fmt(s.total)} righe</li>`).join('')}</ul></div>`:''):
         'Nessuna serie societaria disponibile per questa Prefettura.';
     }
     function draw(){
