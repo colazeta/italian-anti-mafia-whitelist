@@ -7,6 +7,7 @@ on:
     paths:
       - 'data/publication/archive_replay_requests/**'
       - 'scripts/stage_reviewed_national_candidate.py'
+      - 'scripts/coverage_census.py'
       - 'data/publication/archive_trials/**'
       - 'data/publication/reuse_requests/**'
       - 'docs/publication/societa/checks/**'
@@ -119,6 +120,7 @@ on:
       - 'src/white_list_archive/publishing/como_review.py'
       - 'scripts/qualify_como_candidate.py'
       - 'scripts/stage_reviewed_national_candidate.py'
+      - 'scripts/coverage_census.py'
       - 'data/publication/archive_trials/**'
       - 'data/publication/reuse_requests/**'
       - 'docs/publication/societa/checks/**'
@@ -146,6 +148,10 @@ on:
       - '.github/workflows/public-registry-review.yml'
   workflow_dispatch:
     inputs:
+      coverage_census:
+        description: Check archived role evidence for every uncovered authority
+        type: boolean
+        default: false
       archive_trial:
         description: Optional tracked private trial name without directory or extension
         type: string
@@ -189,6 +195,26 @@ jobs:
           ARCHIVE_TRIAL: ${{ inputs.archive_trial }}
           AWS_EC2_METADATA_DISABLED: 'true'
         run: python scripts/stage_reviewed_national_candidate.py /tmp/reviewed-national
+      - name: Verify the territorial evidence for unselected sources
+        if: github.event_name == 'push' || inputs.coverage_census
+        env:
+          EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+          EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
+          EVIDENCE_REGION: ${{ vars.EVIDENCE_REGION }}
+          EVIDENCE_POLICY_EVIDENCE: ${{ vars.EVIDENCE_POLICY_EVIDENCE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.EVIDENCE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
+          PREVIOUS_REVISION: ${{ github.event.before }}
+          ARCHIVE_TRIAL: ${{ inputs.archive_trial }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            [[ "$PREVIOUS_REVISION" =~ ^[0-9a-f]{40}$ ]]
+            if git diff --quiet "$PREVIOUS_REVISION" HEAD -- scripts/coverage_census.py; then exit 0; fi
+          fi
+          python scripts/coverage_census.py
       - uses: actions/upload-artifact@v4
         id: upload
         with:
