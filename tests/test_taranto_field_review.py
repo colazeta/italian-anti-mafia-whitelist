@@ -107,7 +107,8 @@ def test_archive_baseline_replay_and_comparison_fail_closed(tmp_path, population
         review.prior_evidence(SimpleNamespace(read_digest_verified=lambda _: new), cfg, request, captured_at)
 
 
-def test_designated_comparison_requires_both_populations_and_private_readback(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("event", ["push", "workflow_run"])
+def test_comparison_requires_both_populations_and_private_readback(tmp_path, monkeypatch, capsys, event):
     from white_list_archive.acquisition import dec10_candidate_readback as trigger
     from white_list_archive.storage import evidence
 
@@ -117,11 +118,14 @@ def test_designated_comparison_requires_both_populations_and_private_readback(tm
     monkeypatch.setattr(evidence, "client_for", lambda _: object())
     monkeypatch.setattr(evidence, "EvidenceStore", lambda *_: object())
     monkeypatch.setattr(ready, "frozen_biella_jobs", lambda *_: [])
-    monkeypatch.setattr(trigger, "selected_from_environment", lambda *, marker: marker == review.MARKER)
+    monkeypatch.setattr(trigger, "selected_from_environment", lambda *, marker: event == "push" and marker == review.MARKER)
+    monkeypatch.setenv("GITHUB_EVENT_NAME", event)
     monkeypatch.setenv("ROBOT_STATE_REVISION", "a" * 40)
-    jobs = [{"source_key": "taranto-" + key,
-             "config": {"population_scope": scope, "authority_key": "taranto"}}
-            for key, scope in (("applicants", "applicant"), ("listed", "listed"))]
+    from pathlib import Path
+    old = json.loads(Path("data/publication/archive_replay_requests/taranto-2026-11-06.json").read_bytes())
+    jobs = [{"source_key": cfg["source_key"], "config": cfg,
+             "captures": {"primary": {"state": {"sha256": "e"*64}}}} for cfg in old["config"]["sources"]]
+    monkeypatch.setattr(review, "prior_request", lambda job: old)
     monkeypatch.setattr(ready.transform, "select_reviewed_jobs", lambda *a, **k: (jobs, []))
     saved = []
     monkeypatch.setattr(ready.transform, "persist_operational_report", lambda _, r: saved.append(r))
@@ -136,6 +140,11 @@ def test_designated_comparison_requires_both_populations_and_private_readback(tm
     assert ready.main(args) == 0
     assert saved[-1]["taranto_comparison_revision"] == "a" * 40
     assert json.loads(capsys.readouterr().out)["approvals"] == 0
+    if event == "workflow_run":
+        monkeypatch.setattr(ready, "inspect_job", lambda *a, **k: {
+            "status": "source_candidate_requires_review", "publication_approved": False})
+        assert ready.main(args) == 1
+        return
     jobs.pop()
     assert ready.main(args) == 1
     assert saved[-1]["results"][2]["status"] == "incomplete_population_inputs"
@@ -157,3 +166,34 @@ def test_correcting_one_malformed_date_leaves_the_other_context_unchanged(tmp_pa
         assert review.compare(both, one)["new_malformed_contexts"] == 1
     swapped = occurrences(lambda x: edit(x).replace("31/02/2026", "31/02/2027"))
     assert review.compare(swapped, both)["new_malformed_contexts"] == 1
+
+
+def test_changed_pair_requires_both_roles_and_ignores_checks_without_new_bytes():
+    jobs = [{'source_key': 'taranto-'+role, 'config': {'authority_key': 'taranto', 'sha256': 'a'*64},
+             'captures': {'primary': {'state': {'sha256': 'a'*64}}}} for role in ['listed', 'applicants']]
+    assert not review.changed_pair(jobs)
+    jobs[0]['captures']['primary']['state']['sha256'] = 'b'*64
+    assert not review.changed_pair(jobs[:1])
+    assert review.changed_pair(jobs)
+    assert not review.changed_pair(jobs+[jobs[0]])
+
+
+def test_comparison_resolves_selected_fulfilled_inputs_only():
+    from pathlib import Path
+    from white_list_archive.acquisition.replay_queue import pending
+    root = Path('data/publication')
+    monitor = json.loads(Path('data/monitoring/national_coverage.json').read_bytes())
+    rows = next(r for r in monitor['prefectures'] if r['authority_key'] == 'taranto')['selected_public_sources']
+    active = pending(root)
+    for path in (root/'archive_replay_requests').glob('*.json'):
+        if path in active:
+            continue
+        req = json.loads(path.read_bytes())
+        for cfg in req['config']['sources']:
+            if cfg['authority_key'] != 'taranto' or not any(
+                    r['source_key'] == cfg['source_key'] and r['sha256'] == cfg['sha256'] for r in rows):
+                continue
+            job = {'source_key': cfg['source_key'], 'config': cfg}
+            assert review.prior_request(job) == req
+            with pytest.raises(ValueError):
+                review.prior_request({**job, 'config': {**cfg, 'sha256': 'f'*64}})

@@ -1,6 +1,8 @@
 # National pipeline and research roadmap
 
-[13 December delivery audit and operating order](publication-outcomes.md)
+**13 December 2026 · [Verified outcome and operating order](publication-outcomes.md)**. The [live directory](https://colazeta.github.io/italian-anti-mafia-whitelist/#prefectures) now has 79 mapped authorities. Published observations remain at 74 authorities. The [five-file readback](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49084568726/job/150987512032) supersedes the earlier directory count below.
+
+## Earlier audit checkpoint
 
 **11 December 2026** · [Operations #225](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225) · [Coverage #380](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/380) · [Preservation #163](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/163)
 

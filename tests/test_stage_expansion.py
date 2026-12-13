@@ -50,6 +50,9 @@ def write_json(path, value):
 @pytest.mark.parametrize('case', [example, refresh_example], ids=['expansion', 'same-baseline-refresh'])
 def test_reviewed_change_reaches_verified_bundle_without_changing_selector(tmp_path, monkeypatch, case):
     stage = script('stage_reviewed_national_candidate')
+    # The tiny fixture has no national CSV inventory. Exercise that boundary
+    # separately below against the actual 106-key roster.
+    monkeypatch.setattr(stage, 'companion_files', lambda *args: {})
     consumer = script('restore_protected_candidate')
     args, base, request = case()
     key, change = next(iter(request['changes'].items()))
@@ -254,3 +257,24 @@ def test_repeated_expansion_requires_exact_previous_review(bad):
     stage = script('stage_reviewed_national_candidate')
     with pytest.raises(ValueError):
         stage.publication_handoff.prepare_proposal(**args)
+
+
+def test_configuration_proposal_includes_matching_robot_and_catalogue_without_touching_checkout():
+    import csv
+    from io import StringIO
+    stage = script('stage_reviewed_national_candidate')
+    root = Path(__file__).resolve().parents[1]
+    config = json.loads((root/'data/publication/multi_prefecture_pilot.json').read_bytes())
+    original = (root/'data/source_registry/prefecture_robots.json').read_bytes()
+    preserved = [s['source_key'] for s in config['sources']]
+    source = next(s for s in config['sources'] if s['source_key'] == 'taranto-listed')
+    source['sha256'] = 'e'*64
+    preserved.remove(source['source_key'])
+    result = stage.companion_files(config, {'changes': {source['source_key']: {}}}, preserved, root)
+    robots = json.loads(result['prefecture_robots.json'])['robots']
+    binding, = [s for row in robots for s in row['sources'] if s['source_key'] == source['source_key']]
+    assert binding['approved_sha256'] == 'e'*64
+    entries = {row['dataset_id']: row for row in csv.DictReader(StringIO(result['catalog.csv']))}
+    assert int(entries['preserved-public-source-selection']['record_count']) == len(preserved)
+    assert 'unreviewed_official_pages.csv' not in result
+    assert (root/'data/source_registry/prefecture_robots.json').read_bytes() == original

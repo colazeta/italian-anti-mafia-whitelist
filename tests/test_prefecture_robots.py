@@ -1,4 +1,5 @@
 import csv
+from collections import Counter
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -14,6 +15,10 @@ from test_archive_first_replay import store
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = 'https://prefettura.example/white-list'
 PDF = 'https://prefettura.example/elenco.pdf'
+
+
+def _configured_sources():
+    return json.loads((ROOT / 'data/publication/multi_prefecture_pilot.json').read_bytes())['sources']
 
 
 def robot():
@@ -50,7 +55,25 @@ def test_every_authority_has_a_reproducible_dedicated_robot():
     validate_catalog(catalog, keys)
     assert len(catalog['robots']) == 106
     assert catalog == generate_catalog(ROOT)
-    assert len({r['authority_key'] for r in catalog['robots'] if r['sources']}) == 74
+    # A configuration may contain a reviewed expansion before the selector moves.
+    # Check every binding, including multipart sources and shared resource URLs.
+    configured = _configured_sources()
+    expected = Counter(
+        (s['authority_key'], s['source_key'], part, item['resource_url'], item['sha256'])
+        for s in configured
+        for part, item in (s.get('resources') or {'main': s}).items()
+    )
+    bound = Counter(
+        (r['authority_key'], s['source_key'], s['part'], s['url'], s['approved_sha256'])
+        for r in catalog['robots'] for s in r['sources']
+    )
+    assert bound == expected
+    assert len({s['source_key'] for s in configured}) == len(configured)
+    assert all(r['population_mapping_reviewed'] is bool(r['sources']) for r in catalog['robots'])
+    ledger = json.loads((ROOT / 'data/monitoring/national_coverage.json').read_bytes())
+    selected = {(r['authority_key'], s['source_key'])
+                for r in ledger['prefectures'] for s in r['selected_public_sources']}
+    assert selected <= {(s['authority_key'], s['source_key']) for s in configured}
 
 
 def test_deduplicate_pages_and_resources_and_detect_same_url_change(run):
@@ -368,10 +391,16 @@ def test_published_sheet_export_redirect_is_narrowly_scoped():
         assert not published_sheet_redirect(source, bad, ['docs.google.com'])
 
 def test_candidate_official_pages_are_landing_hints_not_approved_sources():
-    hints = list(csv.DictReader(
-        (ROOT/'data/source_registry/unreviewed_official_pages.csv').open(encoding='utf-8')))
-    assert len(hints) == 16
-    assert {h['authority_key'] for h in hints} == {'la-spezia', 'oristano', 'verona', 'nuoro', 'reggio-emilia', 'pavia', 'livorno', 'venezia', 'trieste'}
+    with (ROOT/'data/source_registry/unreviewed_official_pages.csv').open(encoding='utf-8') as f:
+        hints = list(csv.DictReader(f))
+    # Preserve the 30 November discovery baseline until the respective authority
+    # is configured. A configured authority must have no unreviewed hints.
+    original = {'la-spezia': 2, 'oristano': 2, 'verona': 2, 'nuoro': 1,
+                'reggio-emilia': 4, 'pavia': 1, 'livorno': 1, 'venezia': 2, 'trieste': 1}
+    configured = {s['authority_key'] for s in _configured_sources()}
+    counts = Counter(h['authority_key'] for h in hints)
+    assert configured.isdisjoint(counts)
+    assert all(counts[key] >= minimum for key, minimum in original.items() if key not in configured)
     assert all(h['evidence_state'] == 'indexed_official_page_unverified_bytes' for h in hints)
     by_key = {r['authority_key']: r for r in generate_catalog(ROOT)['robots']}
     for hint in hints:
@@ -379,7 +408,7 @@ def test_candidate_official_pages_are_landing_hints_not_approved_sources():
         assert hint['page_url'] in candidate['landing_pages']
         assert candidate['sources'] == []
         assert candidate['population_mapping_reviewed'] is False
-    assert len({r['authority_key'] for r in by_key.values() if r['sources']}) == 74
+    assert {r['authority_key'] for r in by_key.values() if r['sources']} == configured
 
 
 @pytest.mark.parametrize('bad_url', [
@@ -399,10 +428,16 @@ def test_unreviewed_discovery_hints_fail_closed_on_bad_origins(tmp_path, bad_url
         dest = tmp_path/file
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT/file, dest)
+    # Keep the original negative case executable after La Spezia is configured.
+    config = tmp_path/'data'/'publication'/'multi_prefecture_pilot.json'
+    config.write_text(json.dumps({'sources': [
+        s for s in _configured_sources() if s['authority_key'] != 'la-spezia'
+    ]}), encoding='utf-8')
     candidate_file = tmp_path/'data'/'source_registry'/'unreviewed_official_pages.csv'
-    candidate_file.write_text(candidate_file.read_text().replace(
-        'https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-iscritte-alla-white-list',
-        bad_url), encoding='utf-8')
+    candidate_file.write_text(
+        'authority_key,page_url,observed_on,evidence_state\n'
+        f'la-spezia,{bad_url},2026-11-22,indexed_official_page_unverified_bytes\n',
+        encoding='utf-8')
     with pytest.raises(ValueError, match='official origin'):
         generate_catalog(tmp_path)
 
