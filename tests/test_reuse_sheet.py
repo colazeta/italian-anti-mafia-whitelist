@@ -79,7 +79,7 @@ def test_recompute_before_export_and_revoke(case,pair,monkeypatch,tmp_path):
         sheets.recheck(trial,marker,raw,today=DAY)
 
 
-def test_tracked_biella_assessment_matches_verified_trial():
+def test_tracked_biella_assessment_matches_verified_trial(monkeypatch, tmp_path):
     # The committed products must be byte-identical to the actual renderer.
     stem = "biella-2026-12-04"
     trial = json.loads(sheets.trial_path(stem).read_bytes())
@@ -90,4 +90,6 @@ def test_tracked_biella_assessment_matches_verified_trial():
     assert (folder / "proposta.json").read_bytes() == sheets.encoded(template).encode()
     assert template["decision"] == "pending"
     assert not any(template["evidence_sha256"].values())
+    # Exercise an absent policy without preventing a future valid controller decision.
+    monkeypatch.setattr(sheets, "POLICIES", tmp_path)
     assert sheets.proposal(stem, trial, proof, today="2026-12-13") is None
