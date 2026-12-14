@@ -2724,7 +2724,9 @@
       "name": "Siena",
       "region": "Toscana",
       "landing_pages": [
-        "https://prefettura.interno.gov.it/it/prefetture/siena/evidenza/white-list"
+        "https://prefettura.interno.gov.it/it/prefetture/siena/elenco-ditte-white-list",
+        "https://prefettura.interno.gov.it/it/prefetture/siena/evidenza/white-list",
+        "https://prefettura.interno.gov.it/it/prefetture/siena/imprese-richiedenti-iscrizione-white-list-0"
       ],
       "allowed_hosts": [
         "prefettura.interno.gov.it"
