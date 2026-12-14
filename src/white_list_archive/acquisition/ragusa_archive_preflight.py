@@ -7,29 +7,28 @@ from white_list_archive.acquisition.dec03_landing_review import (
     HOST, MAX_ATTACHMENT, MAX_HTML, MAX_LABEL, _Anchors, _population_label, _read,
 )
 
-STATE_REVISION = "fe60f6317d10a29722459a1a541702230d7b421b"
+STATE_REVISION = "0c06cd670ae7748062eb3937b9fec6113bf3143e"
 SCOPE = "ragusa_exact_two_landings_eleven_attachments"
 _BASE = HOST + "/it/prefetture/ragusa/"
 _FILES = HOST + "/sites/default/files/59/"
 LANDINGS = {
     "listed": (_BASE + "white-list-elenco-imprese-iscritte",
-               "a8ef886e13b47355edcaa30f8168554f3b6a73afe9d0bfee41a8da626f75e325", 87902),
+        "8ab26e8031c8121e1964d365bad494b383ea3e15b6a90ca139ab3de363793760", 87922),
     "applicant": (_BASE + "elenco-imprese-hanno-chiesto-liscrizione-white-list",
-                  "1be3b25b33dc052fe6253ad5677d9b2f9e9bdb3d8229953778ac755d1acfbf32", 78671),
+        "6031fa6215aa0c244241301fabe4ab6111ea7f441ecc9229cb2d26d1203f08bf", 78675),
 }
 PINS = (
-    ("i", "2026-12/sezione-i.pdf", "2d513ce870d4411e2276479842258a6093c80960a756a73052f99ee2a9ae7edb", 265608),
-    ("ii", "2026-11/sezione-ii_2.pdf", "084702ee21db617d2f4f411b68e5c79e646f71a7613c5f220cf0e7ec1adecaf4", 263799),
-    ("iii", "2026-12/sezione-iii.pdf", "9f04bfc66b96d3713d44ff44df4071aeeddd2472e29ae53a94ed003bec5e5afb", 384989),
-    ("iv", "2026-11/sezione-iv_4.pdf", "898684edf3cc2671d503f2a4af9448612c1fab9070e855eeb7568b25955802a8", 287655),
-    ("v", "2026-12/sezione-v.pdf", "25552633d1090a460bf2cdf0204db6afc6e20feeb08dc4548ada8b7b2955a14d", 543598),
-    ("vi", "2026-12/sezione-vi.pdf", "c46981ad0dff025f44257fd42aaf42b676c207090454d4267ca9070ffaa163fc", 318115),
-    ("vii", "2026-09/sezione-vii.pdf", "727b7b8480b023f7776b985bb2a29ce9ba84a591bb685609e44ce674dced05e9", 247317),
-    ("viii", "2026-09/sezione-viii.pdf", "35506d942ba34c77befa9d54acbcd67615bcdcd324ca3a4b385c1d61416b4a35", 246938),
-    ("ix", "2026-10/sezione-ix.pdf", "948cd04f6e7df8071ce1181912b4e994b6b0b6d45fd9951baa9b6995fe85a138", 249643),
-    ("x", "2026-12/sezione-x.pdf", "921362ceae4f19509e549b1cc1175b71206fc10c59cd94b0768a229d4b237b28", 303317),
-    ("applicant", "2026-12/elenco-imprese-richiedenti.pdf",
-     "5fc3f712b7760480310021610358f4352fb0967b13249075671f2ce9fe538b33", 478366),
+    ( "i", "2026-12/sezione-i_0.pdf", "f26fb36ddc5c936450e2035a01443e9df0e3b9bbfa570d3737299536ac76f76a", 265703),
+    ( "ii", "2026-11/sezione-ii_2.pdf", "084702ee21db617d2f4f411b68e5c79e646f71a7613c5f220cf0e7ec1adecaf4", 263799),
+    ( "iii", "2026-12/sezione-iii_0.pdf", "f63a8ce36532ffdf3bf75561e219a4dd148848a1a4d5e60ed0f042688f58a443", 385788),
+    ( "iv", "2026-11/sezione-iv_4.pdf", "898684edf3cc2671d503f2a4af9448612c1fab9070e855eeb7568b25955802a8", 287655),
+    ( "v", "2026-12/sezione-v_0.pdf", "90dd54417f747af4006ede0c63cd16bdfe8c0201b321f8e95f4080dccc38584e", 543959),
+    ( "vi", "2026-12/sezione-vi_0.pdf", "503e7070cd73fab96db4c40eb7479a9aec28617a506f038d52c8e2133baf35a4", 318124),
+    ( "vii", "2026-09/sezione-vii.pdf", "727b7b8480b023f7776b985bb2a29ce9ba84a591bb685609e44ce674dced05e9", 247317),
+    ( "viii", "2026-12/sezione-viii.pdf", "cff4f842c23d013be2eaa9386b2d3f01b5c07bc48014fa2c69a75bd565707075", 250634),
+    ( "ix", "2026-12/sezione-ix.pdf", "81a096f67fc4513d2ac14240f505770d2f8ad906fffe632ca614f0f0357a9b18", 249977),
+    ( "x", "2026-12/sezione-x_0.pdf", "8cb7d4175ab845be859a3964f4a8e19e82e5cccac38439cf80c9665d2d095262", 303399),
+    ( "applicant", "2026-12/elenco-imprese-richiedenti_0.pdf", "f51cb53be28188402e66bb7c8e6a4a71679af32e2e4e70f83e1ef65057cfe8e5", 478133),
 )
 _MONTHS = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
            "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre")
