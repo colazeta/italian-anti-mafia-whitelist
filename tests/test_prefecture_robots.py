@@ -393,10 +393,10 @@ def test_published_sheet_export_redirect_is_narrowly_scoped():
 def test_candidate_official_pages_are_landing_hints_not_approved_sources():
     with (ROOT/'data/source_registry/unreviewed_official_pages.csv').open(encoding='utf-8') as f:
         hints = list(csv.DictReader(f))
-    # Preserve the 30 November discovery baseline until the respective authority
+    # Preserve the dated discovery baseline until the respective authority
     # is configured. A configured authority must have no unreviewed hints.
     original = {'la-spezia': 2, 'oristano': 2, 'verona': 2, 'nuoro': 1,
-                'reggio-emilia': 4, 'pavia': 1, 'livorno': 1, 'venezia': 2, 'trieste': 1}
+                'reggio-emilia': 4, 'pavia': 1, 'livorno': 1, 'venezia': 2, 'trieste': 1, 'siena': 2}
     configured = {s['authority_key'] for s in _configured_sources()}
     counts = Counter(h['authority_key'] for h in hints)
     assert configured.isdisjoint(counts)
@@ -409,6 +409,13 @@ def test_candidate_official_pages_are_landing_hints_not_approved_sources():
         assert candidate['sources'] == []
         assert candidate['population_mapping_reviewed'] is False
     assert {r['authority_key'] for r in by_key.values() if r['sources']} == configured
+    if 'siena' not in configured:
+        assert {
+            'https://prefettura.interno.gov.it/it/prefetture/siena/evidenza/white-list',
+            'https://prefettura.interno.gov.it/it/prefetture/siena/elenco-ditte-white-list',
+            'https://prefettura.interno.gov.it/it/prefetture/siena/imprese-richiedenti-iscrizione-white-list-0',
+        } <= set(by_key['siena']['landing_pages'])
+        assert by_key['siena']['allowed_hosts'] == ['prefettura.interno.gov.it']
 
 
 @pytest.mark.parametrize('bad_url', [
