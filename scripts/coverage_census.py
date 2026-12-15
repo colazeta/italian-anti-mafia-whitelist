@@ -195,6 +195,13 @@ def run():
             read('data/monitoring/national_coverage.json'), state, store)
     except Exception:
         result['selected_refresh'] = dict(state='unverified', approvals=0, publications=0)
+    # Replacement URLs and role-specific hubs need a separate bounded review.
+    try:
+        from successor_review import inspect as inspect_successors
+        proofs['successors'], result['successors'] = inspect_successors(
+            read('data/monitoring/national_coverage.json'), state, store)
+    except Exception:
+        result['successors'] = dict(state='unverified', approvals=0, publications=0)
     rotation.transform.persist_operational_report(store, {'summary':result, 'proofs':proofs})
     # No trial may start from a failed report or unverified packet.
     return result, [p['first_delivery']['request'] for p in proofs.values()

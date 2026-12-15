@@ -47,3 +47,19 @@ Alla conclusione positiva dei robot, il primo gruppo del trasformatore verifica 
 4. Per le altre coppie risolvere la causa specifica. Una nuova versione del lettore richiede una verifica delle fonti e dei conteggi. Un ruolo mancante o un diverso regime non si possono completare per analogia. Il blocco #219 resta in vigore.
 
 Misurare separatamente le date di controllo, la prima edizione pubblicata, i riepiloghi e le serie societarie. I conteggi per stato su [Prefetture](https://colazeta.github.io/italian-anti-mafia-whitelist/#prefectures) hanno un identificativo stabile per autorità, data e valori riletti. La sola aggiunta del collegamento a una verifica non cambia questo identificativo.
+
+## Replacement URL and role-hub review (13 December 2026)
+
+The fixed-URL selected-series check cannot detect a new attachment at a different URL. The frozen robot index `aee077d1344103b8f1a1055776e2c85ebe4b6cc2` contains current pairs for Fermo (9 October filename clue), Genova (10 December clue) and Verona (4 December clue). Fermo and Genova are refresh candidates; Verona is an uncovered authority with role-specific landing pages. The bounded successor review runs inside the existing protected census, verifies the exact current discovery receipts and original bytes, reports exact anchor, title and date clues separately and never assigns a capture to a selected series. The dates remain clues until documentary review. Changed pins or partial checks require a fresh review; no raw values, approvals, or release changes are produced. `linked_originals_for_review` is an intake milestone, not a qualified edition. For each linked pair the next gate is a reconciled physical and logical census with independent population, date and privacy decisions, then the existing private trial.
+
+
+The 13 December evening sweep advanced robot-state beyond the frozen discovery
+index. Requiring the old check timestamp to equal the next successful sweep
+would make all three intake cases inert before the protected main worker could
+read them. A later complete check may therefore reverify the **same pinned
+originals** from its own current receipts. If the landing HTML has changed,
+verify the current landing bytes and extract the exact link and role/date clues
+again; report whether the original landing pin matched. A changed document,
+missing exact link, partial check or unverifiable receipt remains a hold. The
+original pin, its discovery time and earlier evidence remain unchanged. This
+is a fresh diagnostic readback only, not a population binding or edition approval.

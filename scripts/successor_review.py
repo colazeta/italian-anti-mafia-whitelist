@@ -1,0 +1,164 @@
+"""Finite archive-only intake for replacement URLs and role-specific hubs.
+
+The selected URL may still return the old edition. Discovery captures remain
+discovery captures; link/title clues are not population bindings or approval.
+"""
+from datetime import date
+from hashlib import sha256
+from io import BytesIO
+
+from white_list_archive.acquisition import rotating_coverage as rotation, worksheet_titles
+from white_list_archive.acquisition.dec03_landing_review import (
+    _Anchors, _population_label, _date_label,
+)
+
+HOST = "https://prefettura.interno.gov.it"
+PINS = {
+    "fermo": ("2026-12-13T02:35:25.888629+00:00", "2026-10-09", "refresh", (
+        ("listed", "/it/prefetture/fermo/white-list-elenco-imprese-richiedenti-e-iscritte",
+         "2cfde616da0e7b81be678773b5446bcdf3d184409bd15e5b5f4832c7a1f972be", 97874,
+         "/sites/default/files/103/2026-10/elenco-imprese-iscritte-wl-aggiornato-al-09.10.26.xlsx",
+         "47045bdf0257af3a8dd03019d951b7f4744e7a97cc63e8e88d0e9720cb5db952", 81656),
+        ("applicant", "/it/prefetture/fermo/white-list-elenco-imprese-richiedenti-e-iscritte",
+         "2cfde616da0e7b81be678773b5446bcdf3d184409bd15e5b5f4832c7a1f972be", 97874,
+         "/sites/default/files/103/2026-10/elenco-imprese-richiedenti-iscrizione-wl-aggiornato-al-09.10.26.xlsx",
+         "b30dc4e8bd6ff8c8559196009751d09b64c0f9bec566ea6a18049251fd0bf640", 76612),
+    )),
+    "genova": ("2026-12-13T02:29:51.103461+00:00", "2026-12-10", "refresh", (
+        ("listed", "/it/prefetture/genova/elenco-imprese-iscritte-white-list",
+         "34579ceebe714017ff869c1725861919d0e17e05d4c7287ef591c3a16f3c045b", 87709,
+         "/sites/default/files/0/2026-12/wl-10-12-26.pdf",
+         "0c3a9c060245340f859a0f6e44c47ce0ea09c82478f99ef5e6ae84c91fc99a15", 1036654),
+        ("applicant", "/it/prefetture/genova/elenco-imprese-iscritte-white-list",
+         "34579ceebe714017ff869c1725861919d0e17e05d4c7287ef591c3a16f3c045b", 87709,
+         "/sites/default/files/0/2026-12/sez-richiedenti-10-12-26.pdf",
+         "55c52155feef4bcb1057ef455f6cfd69b05caa93a96452cc1da25bd9449f12fb", 336576),
+    )),
+    "verona": ("2026-12-13T02:37:42.830188+00:00", "2026-12-04", "expansion", (
+        ("listed", "/it/prefetture/verona/white-list-elenco-imprese-iscritte",
+         "452466b61ce4fb1d662ed746ca1f017a03a4303961e48559d989642daae676a1", 78633,
+         "/sites/default/files/89/2026-12/iscritte-4-12-2026.pdf",
+         "75db8555f5c7a18f14f79448eac1fa9926cb1927ae21123cf393950bc612b315", 1052111),
+        ("applicant", "/it/prefetture/verona/white-list-elenco-imprese-richiedenti-iscrizione",
+         "72eafd0e0283cb2abd06ca6614b4545b9e7360b09912380c3f4ca25fbc1c2379", 78263,
+         "/sites/default/files/89/2026-12/richiedenti-4-12-2026.xls_.pdf",
+         "58553572741d3ba6b5f8e0183fabdb0a5c8232c47b27edbd055067dcf2992bd0", 333514),
+    )),
+}
+
+
+def link_clues(raw, page, target, role, day):
+    from coverage_census import Headings, classify
+    parser, headings = _Anchors(page, [target]), Headings()
+    for reader in (parser, headings):
+        reader.feed(raw.decode("utf-8", errors="strict"))
+        reader.close()
+    if parser.current is not None:
+        raise ValueError("Unclosed anchor")
+    labels = parser.labels[target]
+    roles = [_population_label(label) for label in labels]
+    return dict(exact_links=len(labels), matching_role_labels=roles.count(role),
+                conflicting_role_labels=sum(r not in (None, role) for r in roles),
+                explicit_date_labels=sum(r == role and _date_label(label, day)
+                                         for r, label in zip(roles, labels, strict=True)),
+                role_specific_heading=len(headings.titles) == 1
+                and classify(headings.titles[0]) == role)
+
+
+def document_clues(raw, path, role, day):
+    if path.endswith(".xlsx"):
+        profile = worksheet_titles.titles(raw)
+        return dict(workbook_headers=profile["headers"],
+                    matching_caption_role=role in profile["caption_hints"],
+                    conflicting_caption_role=any(r != role for r in profile["caption_hints"]),
+                    matching_tab_role=role in profile["sheet_hints"])
+    if not path.endswith(".pdf") or not raw.startswith(b"%PDF-"):
+        raise ValueError("Unexpected document type")
+    import pdfplumber
+    with pdfplumber.open(BytesIO(raw)) as pdf:
+        if not 1 <= len(pdf.pages) <= 300:
+            raise ValueError("Unexpected page count")
+        # Only a heading-region clue, not a document-wide role or date.
+        first = pdf.pages[0]
+        heading = " ".join((first.crop((0, 0, first.width, first.height / 4))
+                            .extract_text() or "").casefold().split())
+        hint = _population_label(heading)
+        return dict(pdf_pages=len(pdf.pages), matching_heading_role=hint == role,
+                    conflicting_heading_role=hint not in (None, role),
+                    explicit_heading_date=_date_label(heading, day))
+
+
+def _read(report, store, start, url, role, digest, size):
+    entry = rotation._entry(report, url, role, start)
+    if (not entry or report["resources"][url].get("resolved_url") != url
+            or entry["state"]["sha256"] != digest or entry["state"]["byte_size"] != size):
+        raise ValueError("Pinned check differs")
+    raw, proof = rotation._verify(store, entry)
+    if len(raw) != size or sha256(raw).hexdigest() != digest or proof["sha256"] != digest:
+        raise ValueError("Pinned original differs")
+    return raw, proof
+
+
+def inspect(ledger, state, store):
+    rows = {r["authority_key"]: r["selected_public_sources"] for r in ledger["prefectures"]}
+    private, results = {}, []
+    for key, (when, day, purpose, pins) in PINS.items():
+        result = dict(authority=key, purpose=purpose, candidate_date_clue=day,
+                      state="not_current", populations=[])
+        results.append(result)
+        report = state["robots"].get(key, {})
+        pinned_start = rotation.transform._capture_timestamp_utc(when)
+        checked = report.get("checked_at")
+        start = rotation.transform._capture_timestamp_utc(checked)
+        selected = rows.get(key, [])
+        if (key not in rows or bool(selected) != (purpose == "refresh")
+                or report.get("authority_key") != key or start is None or pinned_start is None
+                or start < pinned_start or report.get("last_successful_check_at") != checked
+                or report.get("status") not in ("baseline", "changed", "unchanged")):
+            continue
+        result["checked_at"] = checked
+        result["pin_checked_at"] = when
+        if selected and (any(s["sha256"] in {p[5] for p in pins} for s in selected)
+                         or any(date.fromisoformat(s["reference_date"]) >= date.fromisoformat(day)
+                                for s in selected)):
+            result["state"] = "already_selected_or_superseded"
+            continue
+        proofs, cache = {}, {}
+        private[key] = proofs
+        result["state"] = "incomplete_review"
+        for role, page, page_hash, page_size, path, digest, size in pins:
+            item = dict(population=role, sha256=digest, bytes=size,
+                        original_verified=False, landing_verified=False)
+            result["populations"].append(item)
+            try:
+                # The original document pin never changes. A later successful
+                # sweep may carry a new HTML wrapper. Verify that exact current
+                # page and its link independently; never transfer old approval.
+                current_hash, current_size = page_hash, page_size
+                if start > pinned_start:
+                    entry = report.get("resources", {}).get(HOST+page, {})
+                    current_hash, current_size = entry.get("sha256"), entry.get("byte_size")
+                    if not isinstance(current_hash, str) or type(current_size) is not int:
+                        raise ValueError("Current landing identity unavailable")
+                page_identity = (page, current_hash, current_size)
+                if page_identity not in cache:
+                    cache[page_identity] = _read(report, store, start, HOST+page, "landing",
+                                                 current_hash, current_size)
+                raw, proof = cache[page_identity]
+                proofs[role+"_landing"] = proof
+                item["landing_verified"] = True
+                item["pinned_landing_matches"] = (current_hash, current_size) == (page_hash, page_size)
+                item["links"] = link_clues(raw, HOST+page, HOST+path, role, day)
+                raw, proof = _read(report, store, start, HOST+path, "candidate", digest, size)
+                proofs[role+"_original"] = proof
+                item["original_verified"] = True
+                item["document"] = document_clues(raw, path, role, day)
+            except Exception:
+                # Do not log exceptions that might contain source values.
+                continue
+        if all(i.get("original_verified") and i.get("landing_verified")
+               and i.get("links", {}).get("exact_links", 0) > 0
+               and not i["links"]["conflicting_role_labels"] and "document" in i
+               for i in result["populations"]):
+            result["state"] = "linked_originals_for_review"
+    return private, dict(results=results, approvals=0, publications=0)
