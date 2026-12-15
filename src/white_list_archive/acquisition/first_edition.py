@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from datetime import date
+from hashlib import sha256
 import re
 from importlib import import_module
 
@@ -130,14 +131,29 @@ def _pages(reader, robot, report, store, proofs):
         url = ("https://prefettura.interno.gov.it/it/prefetture/oristano/"
                "white-list-elenco-imprese-" + suffix)
         try:
-            entry = rotation._entry(report, url, "landing", rotation.transform._capture_timestamp_utc(report["checked_at"]))
-            if (not entry or url not in robot["landing_pages"]
-                    or entry["state"]["sha256"] != digest or entry["state"]["byte_size"] != size):
-                raise ValueError("Changed page")
-            raw, proofs["role_page_"+role] = rotation._verify(store, entry)
+            checked = report["checked_at"]
+            start = rotation.transform._capture_timestamp_utc(checked)
+            if (start is None or report.get("last_successful_check_at") != checked
+                    or report.get("status") not in ("baseline", "changed", "unchanged")
+                    or url not in robot["landing_pages"]):
+                raise ValueError("No current successful check")
+            entry = rotation._entry(report, url, "landing", start)
+            if not entry:
+                raise ValueError("No bound landing receipt")
+            current_digest, current_size = entry["state"]["sha256"], entry["state"]["byte_size"]
+            raw, proof = rotation._verify(store, entry)
+            if (len(raw) != current_size or sha256(raw).hexdigest() != current_digest
+                    or proof.get("sha256") != current_digest):
+                raise ValueError("Landing readback mismatch")
+            # Wrapper bytes may change. The reader still requires the exact
+            # pinned ODS link and independently checks the role/date notices.
             result[role] = _restricted(reader.inspect_landing(raw, role),
                 "exact_attachment_links unbound_labels exact_label_date_matches notice_date_matches "
                 "conflicting_or_inconclusive_dates dec09_anchor_corroborated dec09_notice_and_anchor_agree")
+            result[role]["pinned_landing_matches"] = (current_digest, current_size) == (digest, size)
+            if result[role].get("dec09_notice_and_anchor_agree") is not True:
+                result[role]["unverified"] = True
+            proofs["role_page_"+role] = proof
         except Exception:
             result[role] = {"unverified": True}
     return result

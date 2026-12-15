@@ -9,6 +9,97 @@ from white_list_archive.parsers import fermo_openxml as old
 
 MAX_ROWS, MAX_COLS = 2000, 64
 
+def _row_class(values, width_expected):
+    padded = values + [None] * max(0, width_expected - len(values))
+    ordinal, name = (old._clean(padded[i]) for i in (0, 1))
+    tail = any(old._clean(value) for value in padded[2:width_expected])
+    outside = any(old._clean(value) for value in padded[width_expected:])
+    if outside:
+        return "outside_contract"
+    if not ordinal and not name and not tail:
+        return "blank"
+    if ordinal.isdigit() and name:
+        return "candidate"
+    if ordinal.isdigit() and not name and not tail:
+        return "ordinal_only"
+    return "unresolved"
+
+
+def _cached_profile(stream, rows, formula_positions, height, width, role):
+    """Read stored values independently; do not evaluate or trust formula caches."""
+    stream.seek(0)
+    workbook = load_workbook(stream, read_only=True, data_only=True, keep_links=False)
+    try:
+        if workbook.sheetnames != ["Foglio1"]:
+            return {"state": "sheet_contract_changed"}
+        ws = workbook["Foglio1"]
+        if ws.sheet_state != "visible" or (ws.max_row, ws.max_column) != (height, width):
+            return {"state": "dimension_unverified"}
+        expected = 8 if role == "listed" else 7
+        physical, formula_counts = Counter(), Counter()
+        cached_rows = []
+        literal_mismatches = 0
+        for number, cells in enumerate(ws.iter_rows(min_row=1, max_row=height,
+                                                      max_col=width), 1):
+            values = [cell.value for cell in cells]
+            cached_rows.append((number, values))
+            for col, cell in enumerate(cells, 1):
+                if (number, col) in formula_positions:
+                    scope = ("heading" if number < 10 else
+                             "body_contract" if col <= expected else "body_outside_contract")
+                    formula_counts[scope] += 1
+                    if cell.data_type == "e":
+                        formula_counts["cached_errors"] += 1
+                    elif cell.value is None or cell.value == "":
+                        formula_counts["cached_missing"] += 1
+                    else:
+                        formula_counts["cached_present"] += 1
+                elif cell.value != rows[number - 1][1][col - 1]:
+                    literal_mismatches += 1
+            if number >= 10:
+                physical[_row_class(values, expected)] += 1
+        if len(cached_rows) != len(rows):
+            return {"state": "row_count_unverified"}
+        out = {"state": "stored_values_diagnostic_only",
+               "formula_counts": {k: formula_counts[k] for k in (
+                   "heading", "body_contract", "body_outside_contract",
+                   "cached_present", "cached_missing", "cached_errors")},
+               "literal_mismatches": literal_mismatches,
+               "physical": {k: physical[k] for k in (
+                   "blank", "candidate", "ordinal_only", "outside_contract", "unresolved")},
+               "cached_title_header_match": False,
+               "cached_extraction_count_agrees": False,
+               "formula_results_authenticated": False}
+        try:
+            old._validate_title_and_header(cached_rows, population=role)
+            out["cached_title_header_match"] = True
+        except Exception:
+            return out
+        if (literal_mismatches or formula_counts["cached_missing"]
+                or formula_counts["cached_errors"] or physical["outside_contract"]
+                or physical["unresolved"]):
+            return out
+        try:
+            records = old._extract(cached_rows, population=role)
+            statuses = Counter(old._listed_status(r["note"]) if role == "listed" else "pending"
+                               for r in records)
+        except Exception:
+            return out
+        out.update(cached_extracted=len(records), cached_status_counts=dict(statuses),
+                   cached_extraction_count_agrees=len(records) == physical["candidate"],
+                   cached_duplicate_ordinals=len(records)-len({r["source_ordinal"] for r in records}),
+                   cached_unstructured_identifiers=sum(
+                       not old._structured_identifier(r["identifier_raw"]) for r in records),
+                   cached_malformed_primary_dates=sum(
+                       not r["listing_date" if role == "listed" else "application_date"]
+                       for r in records))
+        if role == "listed":
+            out["cached_malformed_expiry_dates"] = sum(not r["expiry_date"] for r in records)
+        return out
+    finally:
+        workbook.close()
+
+
 
 def profile(raw, role):
     """Compare physical row classes with the old extraction contract.
@@ -43,34 +134,29 @@ def profile(raw, role):
         rows = []
         physical = Counter()
         width_expected = 8 if role == "listed" else 7
-        formulas = 0
+        formula_positions = set()
         for number, cells in enumerate(ws.iter_rows(min_row=1, max_row=height,
                                                       max_col=width), 1):
             values = [cell.value for cell in cells]
-            formulas += sum(cell.data_type == "f" for cell in cells)
+            formula_positions.update((number, col) for col, cell in enumerate(cells, 1)
+                                     if cell.data_type == "f")
             rows.append((number, values))
             if number < 10:
                 continue
-            padded = values + [None] * max(0, width_expected - len(values))
-            ordinal, name = (old._clean(padded[i]) for i in (0, 1))
-            tail = any(old._clean(value) for value in padded[2:width_expected])
-            outside = any(old._clean(value) for value in padded[width_expected:])
-            if outside:
-                physical["outside_contract"] += 1
-            elif not ordinal and not name and not tail:
-                physical["blank"] += 1
-            elif ordinal.isdigit() and name:
-                physical["candidate"] += 1
-            elif ordinal.isdigit() and not name and not tail:
-                physical["ordinal_only"] += 1
-            else:
-                physical["unresolved"] += 1
+            physical[_row_class(values, width_expected)] += 1
+        formulas = len(formula_positions)
         result = {"state": "diagnostic_only", "declared_rows": height,
                   "declared_columns": width, "body_slots": max(0, height - 9),
                   "physical": {k: physical[k] for k in ("blank", "candidate", "ordinal_only",
                                                         "outside_contract", "unresolved")},
                   "formula_cells": formulas, "production_approved": False,
                   "title_header_match": False, "extraction_reconciled": False}
+        # A cache is a source artefact, not independent evidence of correctness.
+        try:
+            result["cached_readback"] = _cached_profile(
+                stream, rows, formula_positions, height, width, role)
+        except Exception:
+            result["cached_readback"] = {"state": "unverified"}
         try:
             old._validate_title_and_header(rows, population=role)
             result["title_header_match"] = True
