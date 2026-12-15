@@ -58,3 +58,21 @@ The comparison emits only aggregate data and source identities. Historical relea
 The [first post-selection transform](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49085285528) exposed a cache invalidation. The first verification implementation modified two files in the conservative physical interpretation footprint. Revisions 7607664 and 8306b6a therefore produced different implementation keys despite identical parsers. Moving the result calculation into the [delivery script](../../scripts/verified_outcome.py) restores the original Git objects. No key is forged and no reuse check is weakened. Receipts for other implementations remain intact.
 
 The build checks all restored bytes, compares against the previous selector and rejects losses before upload. Only changed prior derivatives are downloaded. The comparison carries the exact selected manifest to the deployment job. It carries no publication credit. The deployment job confirms that selection against every file served by Pages. A missing comparison or a different manifest fails. The stand-alone command above restores the selected release and performs the same live readback.
+
+
+## Bounded coordinator readback
+
+The complete historical robot state is evidence, not a practical remote work queue.
+The protected `coverage_census` job already reads the frozen state locally and
+persists/re-reads its operational report before printing `report_verified=true`.
+Use `selected_refresh.series_checks` in that receipt for one row per selected
+source, including its selected edition date, check route, authority attempt and
+last-success times, and the recorded exact-resource check time (null when not
+attributable, including bundles). `selected_refresh.review_targets` gives the
+ordered authorities with changed originals, not approved editions. Read the
+paired `coverage_result` records for missing territories and
+`delivery.next_action` on the same selector and robot revision. No separate
+download of the historical state is needed to prioritise these two queues.
+The old history remains immutable and available to the existing workers.
+Neither a resource timestamp nor this bounded report replaces the five-file
+live verification, source-specific evidence, or publication approval.

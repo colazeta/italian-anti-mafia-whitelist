@@ -63,12 +63,46 @@ def classify(source, robot, approved):
     return 'inspect_changed_original'
 
 
+def _check_times(source, robot):
+    """Expose check metadata, never an inferred edition or a verified original."""
+    def stamp(value):
+        return _capture_timestamp_utc(value)
+
+    def format_stamp(value):
+        return value.isoformat() if value is not None else None
+
+    matches = robot.get('authority_key') == source['authority_key']
+    attempt = stamp(robot.get('checked_at')) if matches else None
+    successful = stamp(robot.get('last_successful_check_at')) if matches else None
+    # A successful time cannot be later than the attempt on this frozen state.
+    if attempt is None or (successful is not None and successful > attempt):
+        successful = None
+    resource = None
+    # A bundle needs its own component-wise review. Do not copy the authority
+    # timestamp onto a source that was not actually checked.
+    if attempt is not None and not source.get('resources') and len(source['sha256']) == 64:
+        url = source.get('resource_url')
+        entry = robot.get('resources', {}).get(url, {})
+        keys = entry.get('source_keys')
+        if (entry.get('role') == 'source' and entry.get('resolved_url') == url
+                and isinstance(keys, list) and keys.count(source['source_key']) == 1):
+            resource = stamp(entry.get('last_checked_at'))
+            if resource is not None and resource > attempt:
+                resource = None
+    status = robot.get('status') if matches else None
+    return dict(authority_status=status if status in ('baseline', 'changed', 'unchanged', 'partial') else None,
+                authority_checked_at=format_stamp(attempt),
+                authority_last_successful_check_at=format_stamp(successful),
+                resource_last_checked_at=format_stamp(resource))
+
+
 def plan(ledger, sources, robots, decisions):
     selected = {s['source_key']:(row['authority_key'],s) for row in ledger['prefectures']
                 for s in row['selected_public_sources']}
     if len(sources) != len(selected) or set(selected) != {s['source_key'] for s in sources}:
         raise ValueError('Selected series changed')
     counts, groups = Counter(), defaultdict(list)
+    series_checks = []
     for source in sources:
         key = source['source_key']
         authority, prior = selected[key]
@@ -79,6 +113,8 @@ def plan(ledger, sources, robots, decisions):
         counts[status] += 1
         day = date.fromisoformat(prior['reference_date']).isoformat()
         groups[authority].append(dict(source=key, selected_date=day, check=status))
+        series_checks.append(dict(authority=authority, source=key, selected_date=day, check=status,
+                                  **_check_times(source, robots[authority])))
     # Keep every related population and register together even for a one-sided change.
     targets = [dict(authority=k, series=sorted(v,key=lambda row:row['source']))
                for k,v in groups.items() if any(s['check']=='inspect_changed_original' for s in v)]
@@ -87,7 +123,9 @@ def plan(ledger, sources, robots, decisions):
     exceptions = {key:sorted(row['source'] for rows in groups.values() for row in rows if row['check']==key)
                   for key in sorted(counts) if key not in ('inspect_changed_original','same_bytes_at_selected_url')}
     return dict(authorities=len(groups),series=len(sources),checks=dict(sorted(counts.items())),
-                inspect=targets, other_checks=exceptions, updates_verified=0)
+                inspect=targets, other_checks=exceptions,
+                series_checks=sorted(series_checks, key=lambda row: (row['authority'], row['source'])),
+                updates_verified=0)
 
 
 def current(ledger,state):
@@ -223,4 +261,6 @@ def inspect_refresh(ledger, state, store):
             except Exception:
                 checks[key] = dict(state='unverified')
     return private, dict(checked_series=queue['series'], routing=queue['checks'], profiles=checks,
+                         series_checks=queue['series_checks'],
+                         review_targets=[group['authority'] for group in queue['inspect']],
                          approvals=0, publications=0)

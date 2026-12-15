@@ -151,3 +151,64 @@ def test_potenza_requires_prior_independent_body(monkeypatch):
         q._potenza_repeat(robot,src,previous,RAW,None,{})
     with pytest.raises(ValueError):
         q._potenza_repeat(robot,src,other,RAW+b'!',None,{})
+
+
+def test_series_check_queue_distinguishes_check_time_from_edition():
+    args = example()
+    row, = q.plan(*args)['series_checks']
+    assert row == dict(authority='potenza', source=SOURCE, selected_date=BEFORE,
+                       check='inspect_changed_original', authority_status='unchanged',
+                       authority_checked_at=WHEN, authority_last_successful_check_at=WHEN,
+                       resource_last_checked_at=WHEN)
+    assert URL not in str(row) and SHA not in str(row) and 'capture_id' not in str(row)
+
+
+def test_partial_authority_does_not_refresh_a_stale_resource():
+    args = example()
+    robot = args[2]['potenza']
+    earlier = '2026-12-12T04:30:45+00:00'
+    robot.update(status='partial', last_successful_check_at=earlier)
+    robot['resources'][URL]['last_checked_at'] = earlier
+    row, = q.plan(*args)['series_checks']
+    assert row['check'] == 'incomplete_check'
+    assert row['authority_checked_at'] == WHEN
+    assert row['authority_last_successful_check_at'] == earlier
+    assert row['resource_last_checked_at'] == earlier
+    assert row['selected_date'] == BEFORE
+
+
+@pytest.mark.parametrize('bad', ['redirect', 'wrong_key', 'bundle', 'future', 'naive', 'unknown_authority'])
+def test_resource_check_time_is_never_imputed(bad):
+    args = example()
+    robot = args[2]['potenza']
+    entry = robot['resources'][URL]
+    if bad == 'redirect':
+        entry['resolved_url'] = URL + '?new'
+    if bad == 'wrong_key':
+        entry['source_keys'] = ['unrelated']
+    if bad == 'bundle':
+        args[1][0]['resources'] = {'component': {}}
+    if bad == 'future':
+        entry['last_checked_at'] = '2026-12-14T04:30:45+00:00'
+    if bad == 'naive':
+        entry['last_checked_at'] = '2026-12-13T04:30:45'
+    if bad == 'unknown_authority':
+        robot['authority_key'] = 'other'
+    row, = q.plan(*args)['series_checks']
+    assert row['resource_last_checked_at'] is None
+    assert row['selected_date'] == BEFORE
+    assert URL not in str(row)
+
+
+def test_protected_refresh_summary_exposes_queue_without_originals(monkeypatch):
+    args = example()
+    monkeypatch.setattr(q, 'current', lambda *_: q.plan(*args))
+    monkeypatch.setattr(q, 'PROFILES', {})
+    monkeypatch.setattr(q.Path, 'read_bytes', lambda _: q.json.dumps(dict(sources=args[1])).encode())
+    private, out = q.inspect_refresh(args[0], dict(robots=args[2]), None)
+    assert private == {}
+    assert out['review_targets'] == ['potenza']
+    assert len(out['series_checks']) == out['checked_series'] == 1
+    assert out['series_checks'] == q.plan(*args)['series_checks']
+    assert out['approvals'] == out['publications'] == 0
+    assert URL not in str(out) and SHA not in str(out) and 'capture_id' not in str(out)
