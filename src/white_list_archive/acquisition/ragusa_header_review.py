@@ -72,6 +72,27 @@ def scan_pdf(raw, section):
         return scan_first_page(pdf.pages[0], section)
 
 
+def geometry_profile(raw):
+    """Count physical table row slots only, without extracting cell values."""
+    if not raw.startswith(b"%PDF-"):
+        raise ValueError("Not a PDF")
+    with pdfplumber.open(BytesIO(raw)) as pdf:
+        if not 0 < len(pdf.pages) <= 150:
+            raise ValueError("Page count out of bounds")
+        pages_with_tables, table_count, slots = 0, 0, 0
+        for page in pdf.pages:
+            if not (0 < page.width <= 5000 and 0 < page.height <= 5000):
+                raise ValueError("Page dimensions out of bounds")
+            tables = page.find_tables()
+            pages_with_tables += bool(tables)
+            table_count += len(tables)
+            slots += sum(len(table.rows) for table in tables)
+            page.close()
+        return {"state": "geometry_only", "pages": len(pdf.pages),
+                "pages_with_tables": pages_with_tables, "tables": table_count,
+                "physical_table_row_slots": slots}
+
+
 def audit(store, *, pins=PINS, scanner=scan_pdf):
     results = []
     for section, _, digest, size in pins:
@@ -85,8 +106,14 @@ def audit(store, *, pins=PINS, scanner=scan_pdf):
             except Exception:
                 findings = ("bounded_pdf_heading_scan_failed", None)
         code, observed_date = findings
-        results.append({"section": section, "attachment_sha256": digest,
-                        "finding": code, "explicit_header_date": observed_date})
+        result = {"section": section, "attachment_sha256": digest,
+                  "finding": code, "explicit_header_date": observed_date}
+        if code != "source_readback_failed" and scanner is scan_pdf:
+            try:
+                result["geometry"] = geometry_profile(raw)
+            except Exception:
+                result["geometry"] = {"state": "unverified"}
+        results.append(result)
     return {"scope": SCOPE, "robot_state_pin_origin": STATE_REVISION, "review_only": True,
             "originals_expected": len(pins), "results": results,
             "originals_with_explicit_date": sum(x["explicit_header_date"] is not None for x in results),

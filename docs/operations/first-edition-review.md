@@ -63,3 +63,10 @@ again; report whether the original landing pin matched. A changed document,
 missing exact link, partial check or unverifiable receipt remains a hold. The
 original pin, its discovery time and earlier evidence remain unchanged. This
 is a fresh diagnostic readback only, not a population binding or edition approval.
+
+
+## Fermo e Ragusa — prossimo controllo fisico circoscritto (15 dicembre)
+
+Il [censimento del 15 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49495787558/job/152373327368) ha riletto i due successori Fermo. Il parser di produzione del 22 maggio resta vincolato a forme, denominatori, ordinali ed eccezioni della vecchia edizione. Il nuovo profilo diagnostico confronta le classi di righe fisiche (incluse quelle con solo ordinale), il titolo e le intestazioni, e riutilizza le funzioni di estrazione senza rilassare quei vincoli. Formule, celle fuori contratto e righe irrisolte impediscono una quadratura positiva. Escono soltanto conteggi, non valori o messaggi di eccezione. Data ufficiale, confronto indipendente delle osservazioni, nuova versione parser e approvazioni restano da determinare prima di qualsiasi trial.
+
+Per Ragusa gli undici originali e i collegamenti sono stati [verificati](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49469805491/job/152287142008). Il controllo già previsto delle intestazioni PDF rilegge gli stessi SHA e aggiunge il numero di pagine, tabelle e posizioni fisiche delle righe, senza estrarre le celle. Una posizione può essere un'intestazione, una riga di continuazione o una ripetizione intersettoriale; non è una presenza documentale né un'impresa. Non attribuire una data a un membro sulla base di un altro e non dedurre completezza, privacy o ammissibilità dal profilo.

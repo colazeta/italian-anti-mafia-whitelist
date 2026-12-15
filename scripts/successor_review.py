@@ -153,6 +153,12 @@ def inspect(ledger, state, store):
                 proofs[role+"_original"] = proof
                 item["original_verified"] = True
                 item["document"] = document_clues(raw, path, role, day)
+                if key == "fermo":
+                    from white_list_archive.acquisition.fermo_successor_profile import profile
+                    try:
+                        item["physical_profile"] = profile(raw, role)
+                    except Exception:
+                        item["physical_profile"] = {"state": "unverified"}
             except Exception:
                 # Do not log exceptions that might contain source values.
                 continue
