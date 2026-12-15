@@ -89,3 +89,21 @@ def test_real_pdf_geometry_ignores_a_conflicting_table_row_date():
         pdf += f"{off:010d} 00000 n \n".encode()
     pdf += f"trailer << /Root 1 0 R /Size 6 >>\nstartxref\n{xref}\n%%EOF\n".encode()
     assert rh.scan_pdf(bytes(pdf), "i") == ("explicit_header_edition_date_observed", "2026-12-04")
+
+
+def test_geometry_counts_slots_not_companies(monkeypatch):
+    class PDF:
+        pages = [SimpleNamespace(width=500, height=800,
+                                 find_tables=lambda: [SimpleNamespace(rows=[1, 2, 3])],
+                                 close=lambda: None),
+                 SimpleNamespace(width=500, height=800, find_tables=lambda: [],
+                                 close=lambda: None)]
+        def __enter__(self):
+            return self
+        def __exit__(self, *_):
+            pass
+    monkeypatch.setattr(rh.pdfplumber, "open", lambda *_: PDF())
+    assert rh.geometry_profile(b"%PDF-synthetic") == {
+        "state": "geometry_only", "pages": 2, "pages_with_tables": 1,
+        "tables": 1, "physical_table_row_slots": 3,
+    }
