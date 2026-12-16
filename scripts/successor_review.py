@@ -14,6 +14,17 @@ from white_list_archive.acquisition.dec03_landing_review import (
 
 HOST = "https://prefettura.interno.gov.it"
 PINS = {
+    # No edition day is established for this pair; neither filename nor check time is a date.
+    "siena": ("2026-12-16T00:35:01.921340+00:00", None, "expansion", (
+        ("listed", "/it/prefetture/siena/elenco-ditte-white-list",
+         "5c4f45431e7125c1ca8a7246f1d15a431e5c4c003dc6407af05212888fdd0921", 78466,
+         "/sites/default/files/94/2026-12/white-nuova-26.pdf",
+         "965138d162c221a56ff49029bdaf8b38e0de23747e840e0057e6893a385d7646", 947174),
+        ("applicant", "/it/prefetture/siena/imprese-richiedenti-iscrizione-white-list-0",
+         "1e924e23898071ee96d4215c9cf0eda59d8092b013720f3ccd1dc599f15645fc", 78529,
+         "/sites/default/files/94/2026-12/white-list-iscrizione-19.doc",
+         "1c98fc568e1d2b6b3b84956814ac5e8f2ad0f9198dd64eedceb23159cf578e52", 356864),
+    )),
     "fermo": ("2026-12-13T02:35:25.888629+00:00", "2026-10-09", "refresh", (
         ("listed", "/it/prefetture/fermo/white-list-elenco-imprese-richiedenti-e-iscritte",
          "2cfde616da0e7b81be678773b5446bcdf3d184409bd15e5b5f4832c7a1f972be", 97874,
@@ -59,7 +70,7 @@ def link_clues(raw, page, target, role, day):
     roles = [_population_label(label) for label in labels]
     return dict(exact_links=len(labels), matching_role_labels=roles.count(role),
                 conflicting_role_labels=sum(r not in (None, role) for r in roles),
-                explicit_date_labels=sum(r == role and _date_label(label, day)
+                explicit_date_labels=sum(day is not None and r == role and _date_label(label, day)
                                          for r, label in zip(roles, labels, strict=True)),
                 role_specific_heading=len(headings.titles) == 1
                 and classify(headings.titles[0]) == role)
@@ -72,6 +83,32 @@ def document_clues(raw, path, role, day):
                     matching_caption_role=role in profile["caption_hints"],
                     conflicting_caption_role=any(r != role for r in profile["caption_hints"]),
                     matching_tab_role=role in profile["sheet_hints"])
+    if path.endswith(".doc"):
+        # Reuse the bounded binary Word main-story reader, not Rovigo's authority
+        # or edition-specific gates. The cross-reader census is diagnostic only.
+        from white_list_archive.acquisition import rovigo_intake as doc
+        rows, paras = doc._native(raw)
+        census, _, _ = doc._reconcile(rows, paras, role)
+        titles = [doc._normal(p).casefold() for p in paras if doc._normal(p)][:10]
+        hints = [_population_label(p) for p in titles]
+        result = dict(doc_physical_rows=census["physical_rows"],
+                      doc_candidate_rows=census["candidate_rows"],
+                      doc_unresolved_rows=census["unresolved_rows"],
+                      doc_header_rows=census["header_rows"],
+                      matching_heading_role=role in hints,
+                      conflicting_heading_role=any(h not in (None, role) for h in hints),
+                      explicit_heading_date=False,
+                      doc_independent_reader_verified=False)
+        try:
+            other, _ = doc._docbook(raw)
+            left = [tuple(map(doc._normal, row)) for row in rows]
+            right = [tuple(map(doc._normal, row)) for row in other]
+            result["doc_independent_reader_verified"] = True
+            result["doc_independent_rows"] = len(right)
+            result["doc_exact_geometry_and_values"] = bool(left) and left == right
+        except Exception:
+            pass
+        return result
     if not path.endswith(".pdf") or not raw.startswith(b"%PDF-"):
         raise ValueError("Unexpected document type")
     import pdfplumber
@@ -85,7 +122,7 @@ def document_clues(raw, path, role, day):
         hint = _population_label(heading)
         return dict(pdf_pages=len(pdf.pages), matching_heading_role=hint == role,
                     conflicting_heading_role=hint not in (None, role),
-                    explicit_heading_date=_date_label(heading, day))
+                    explicit_heading_date=day is not None and _date_label(heading, day))
 
 
 def _read(report, store, start, url, role, digest, size):
@@ -119,8 +156,8 @@ def inspect(ledger, state, store):
         result["checked_at"] = checked
         result["pin_checked_at"] = when
         if selected and (any(s["sha256"] in {p[5] for p in pins} for s in selected)
-                         or any(date.fromisoformat(s["reference_date"]) >= date.fromisoformat(day)
-                                for s in selected)):
+                         or (day is not None and any(date.fromisoformat(s["reference_date"]) >= date.fromisoformat(day)
+                                for s in selected))):
             result["state"] = "already_selected_or_superseded"
             continue
         proofs, cache = {}, {}

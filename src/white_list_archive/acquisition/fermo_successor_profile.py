@@ -75,6 +75,31 @@ def _cached_profile(stream, rows, formula_positions, height, width, role):
             out["cached_title_header_match"] = True
         except Exception:
             return out
+        # A separate, non-promotable diagnostic: a blank cached formula strictly
+        # outside the field contract need not prevent counting the literal fields.
+        # Do not change the ordinary gate, trust its cache, or discard the formula.
+        if (not literal_mismatches and not formula_counts["heading"]
+                and not formula_counts["body_contract"]
+                and formula_counts["body_outside_contract"] == 1
+                and formula_counts["cached_missing"] == 1
+                and not formula_counts["cached_errors"]
+                and not physical["outside_contract"] and not physical["unresolved"]):
+            try:
+                literal_records = old._extract(cached_rows, population=role)
+                literal_status = Counter(old._listed_status(r["note"]) if role == "listed" else "pending"
+                                         for r in literal_records)
+                out["conditional_literal_contract"] = {
+                    "records": len(literal_records), "status_counts": dict(literal_status),
+                    "count_agrees": len(literal_records) == physical["candidate"],
+                    "duplicate_ordinals": len(literal_records)-len({r["source_ordinal"] for r in literal_records}),
+                    "unstructured_identifiers": sum(not old._structured_identifier(r["identifier_raw"])
+                                                    for r in literal_records),
+                    "malformed_primary_dates": sum(not r["listing_date" if role == "listed" else "application_date"]
+                                                   for r in literal_records),
+                    "production_approved": False,
+                }
+            except Exception:
+                out["conditional_literal_contract"] = {"state": "unresolved", "production_approved": False}
         if (literal_mismatches or formula_counts["cached_missing"]
                 or formula_counts["cached_errors"] or physical["outside_contract"]
                 or physical["unresolved"]):

@@ -77,3 +77,23 @@ def test_dual_read_never_authenticates_formula_results():
     assert not cache["cached_extraction_count_agrees"]
     assert not cache["formula_results_authenticated"] and not out["production_approved"]
     assert "SYNTHETIC PRIVATE" not in repr(out)
+
+
+def test_outside_uncached_formula_literal_count_is_diagnostic_only():
+    from openpyxl import load_workbook
+    wb = load_workbook(BytesIO(workbook()))
+    wb.active.cell(10, 8, "=1+1")
+    stream = BytesIO()
+    wb.save(stream)
+    wb.close()
+    out = profile(stream.getvalue(), "applicant")
+    cache = out["cached_readback"]
+    assert cache["formula_counts"]["body_outside_contract"] == 1
+    assert cache["formula_counts"]["cached_missing"] == 1
+    assert cache["conditional_literal_contract"]["records"] == 1
+    assert cache["conditional_literal_contract"]["count_agrees"]
+    assert not cache["conditional_literal_contract"]["production_approved"]
+    assert not cache["cached_extraction_count_agrees"]
+    assert not out["extraction_reconciled"] and not out["production_approved"]
+    assert "conditional_literal_contract" not in profile(workbook("=1+1"), "applicant")["cached_readback"]
+    assert "SYNTHETIC PRIVATE" not in repr(out)
