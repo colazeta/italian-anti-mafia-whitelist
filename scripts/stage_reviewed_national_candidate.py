@@ -194,6 +194,8 @@ def stage(request_path, output, *, trial_only=False):
         if output is not None or not TRIAL.fullmatch(str(request_path)) or 'publication' in request:
             raise ValueError('Private trials cannot authorise distribution')
         request = {**request, 'publication': request['trial']}
+    if not trial_only and any(s['parser'].startswith('selective_') for s in request['config']['sources']):
+        raise ValueError('Quarantine ledgers cannot be distributed as registry data')
     intent = {**request['publication'], 'changes': request['changes']}
     selected = json.loads(Path(publication_handoff.SELECTOR).read_text())
     if not Path(intent['review_document']).is_file():

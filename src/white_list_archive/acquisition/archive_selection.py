@@ -123,6 +123,16 @@ def select_archive_inputs(request, state, store):
     if any(s['parser'].startswith('oristano_ods_') for s in oristano):
         from .oristano_intake import verify_edition
         verify_edition(oristano, state['robots']['oristano'], store)
+    selective = [s for s in sources if s['parser'].startswith('selective_')]
+    if selective:
+        from ..parsers.selective import config, ROLES
+        key = selective[0]['authority_key']
+        if len(sources) != 2 or not all(config(key, role) in selective for role in ROLES):
+            raise ValueError("Both pinned populations required")
+        if key == 'oristano':
+            from .oristano_intake import verify_edition
+            from ..parsers.oristano_ods import config as original
+            verify_edition([original(role) for role in ROLES], state['robots'][key], store)
     inventory = _reviewed_series()
     plan, capture_ids = [], set()
     for source in sources:
