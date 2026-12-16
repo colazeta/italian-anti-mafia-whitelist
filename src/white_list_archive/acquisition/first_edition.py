@@ -8,7 +8,7 @@ from importlib import import_module
 
 from . import rotating_coverage as rotation
 
-READERS = {"oristano": "oristano", "reggio-calabria": "reggio", "rovigo": "rovigo",
+READERS = {"la-spezia": "la_spezia", "oristano": "oristano", "reggio-calabria": "reggio", "rovigo": "rovigo",
            "savona": "savona", "venezia": "venezia", "vicenza": "vicenza"}
 ROLES = ("listed", "applicant")
 
@@ -22,7 +22,9 @@ ORISTANO_PAGES = {
 # and document signals. Never copy a reader-provided dictionary or arbitrary label.
 SCALARS = """
 trial_records trial_unknown_status trial_reconciled trial_context_confirmed trial_context_unresolved
-trial_peer_holds trial_identity_holds trial_date_holds trial_corporate_rows
+trial_context_activity trial_context_institution trial_context_column trial_context_numeric
+trial_context_empty trial_context_date trial_context_merged trial_peer_holds trial_identity_holds trial_date_holds trial_corporate_rows
+residual_rows exact_overlap unheaded_tables missing_section_tables
 pages observations physical_rows header_rows blank_rows number_only_rows complete_ordinals
 physical_profile_verified candidate_digest_verified primary_after_dec02 expiry_before_listing
 candidates nonempty_accounted repeated_pair_occurrences repeated_display_occurrences
@@ -208,6 +210,8 @@ def inspect(robot, report, store, proofs, originals):
         partial = any(result[role].get(flag) for role in ROLES
                       for flag in ("unverified", "native_unresolved", "docbook_unresolved"))
         partial |= any(page.get("unverified", False) for page in result.get("pages", {}).values())
+        if key == "la-spezia":
+            partial |= any(result[role].get("residual_rows") != 0 for role in ROLES)
         if key == "rovigo":
             for role in ROLES:
                 item = result[role]

@@ -397,3 +397,16 @@ def test_wrapped_caption_is_not_a_name_and_single_peer_is_insufficient():
 
     rows, _ = _project(intake._read_book(pack, 'listed'), 'listed')
     assert rows[0]['source_status'] == 'other_or_unknown'
+
+
+def test_institution_heading_is_exact_and_never_licenses_a_suffix(monkeypatch):
+    from white_list_archive.parsers.oristano_ods import _project
+    title = 'Prefettura di Oristano – Ufficio territoriale del Governo'
+    for suffix in ('', ' PRIVATE SRL'):
+        docs = _trial(monkeypatch, title + suffix)
+        book = intake.read_private_pair(docs)['listed']
+        _, result = _project(book, 'listed')
+        assert result['trial_reconciled'] == (not suffix)
+        if suffix:
+            assert result['trial_context_institution'] == 1
+            assert 'PRIVATE' not in str(result)

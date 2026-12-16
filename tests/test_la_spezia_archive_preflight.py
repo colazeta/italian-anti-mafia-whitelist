@@ -311,3 +311,22 @@ def test_residual_table_overlap_is_not_deduplication_or_scope_approval():
     assert report["unresolved_shape_counts"]["expected_width_calendar_date"] == 2
     assert not report["residual_scope_approved"] and not report["deduplication_approved"]
     assert "PRIVATE" not in json.dumps(report) and "12345678901" not in json.dumps(report)
+
+
+def test_pair_counts_residuals_without_exporting_cells(monkeypatch):
+    from white_list_archive.acquisition import la_spezia_intake as reader
+    docs = dict(listed=b'one', applicant=b'two')
+    for role, raw in docs.items():
+        monkeypatch.setitem(reader.PINS, role, (sha256(raw).hexdigest(), len(raw), 3))
+    def review(raw, role):
+        return dict(physical_rows=3, counts=dict(exact_header_rows=1),
+                    tables=[dict(exact_first_row_header=True, single_section_label_candidate='I')],
+                    residual_table_review=dict(attributed_physical_rows=1,
+                        unresolved_nonblank_rows=1, unresolved_shape_counts=dict(secret='PRIVATE')))
+    monkeypatch.setattr(reader, 'review_source_content', review)
+    pair = reader.inspect_pair(docs)
+    assert pair['listed']['residual_rows'] == 1 and 'PRIVATE' not in str(pair)
+    with pytest.raises(ValueError):
+        reader.inspect_pair(dict(docs, listed=b'two'))
+    with pytest.raises(ValueError):
+        reader.inspect_pair(dict(listed=b'one'))

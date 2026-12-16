@@ -83,6 +83,13 @@ def _leading_context(book, slot):
                        if p.sheet != slot.sheet and p.cells.keys() == slot.cells.keys()
                        and intake._heading(p).casefold() == text.casefold()
                        and next(iter(p.cells.values())).merged}
+    # Handle a separate activity heading with an explicit article, or an
+    # institutional title split across paragraphs. Never use a substring hit.
+    if re.fullmatch(r"prefettura (?:di )?oristano ufficio territoriale del governo(?: di oristano)?", title):
+        return True
+    if re.fullmatch(r"(?:attività di |attivita di )?confezionamento fornitura e trasporto "
+                    r"(?:di |del )?calcestruzzo e (?:di |del )?bitume", title):
+        return True
     return bool(len(matching_sheets) >= 2 or _ACTIVITY.fullmatch(title) or _TITLE.fullmatch(title))
 
 
@@ -143,7 +150,22 @@ def _project(book, role):
         record.update(parser_name=cfg["parser"], parser_version=PARSER_VERSION)
         records.append(public_record(record))
 
-    confirmed = sum(_leading_context(book, slot) for slot in book.held)
+    confirmed = 0
+    for slot in book.held:
+        if _leading_context(book, slot):
+            confirmed += 1
+            continue
+        # Closed evidence only. No raw captions or per-cell hashes.
+        title = intake.ods._header_key(intake._heading(slot))
+        tokens = set(title.split())
+        counts["trial_context_empty"] += not title
+        counts["trial_context_numeric"] += any(c.isdigit() for c in title)
+        counts["trial_context_date"] += bool(intake.DAY.search(title))
+        counts["trial_context_merged"] += any(c.merged for c in slot.cells.values())
+        counts["trial_context_activity"] += bool(tokens & set(
+            "calcestruzzo bitume inerti macchinari ferro autotrasporto noli mense rifiuti ambientali".split()))
+        counts["trial_context_institution"] += bool(tokens & {"prefettura", "governo", "white", "elenco"})
+        counts["trial_context_column"] += bool(tokens & {"denominazione", "fiscale", "iva", "scadenza"})
     expected = _EXPECTED[role]
     reconciled = (
         len(records) == cfg["expected_source_rows"] and len(records) > 0
