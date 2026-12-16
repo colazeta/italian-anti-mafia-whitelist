@@ -320,6 +320,19 @@ def _read(raw, role):
     return records, signals
 
 
+def _confirmed_wording(records, comparison):
+    """Independent documentary counts only. No identifier or company attribution."""
+    n = _PROFILE["listed"][2]
+    if (len(records) != n or comparison.get("available") is not True
+            or any(comparison.get(k) != n for k in ("rows", "ordinal_matches", "outcome_matches"))
+            or any(r.role != "listed" or _text(r.cells[0]) != str(i)
+                   or _classify(r.cells, r.header, r.role)[0] != r.wording
+                   for i, r in enumerate(records, 1))):
+        return {}
+    totals = Counter(r.wording for r in records)
+    return dict(totals) if totals == _OUTCOMES else {}
+
+
 def _summarise(records, role):
     identifiers = defaultdict(list)
     shapes, outcomes, statuses, review = Counter(), Counter(), Counter(), Counter()
@@ -393,6 +406,10 @@ def _reconcile(originals):
             records, signals = _read(originals[role], role)
             stage = role + "_reconciliation"
             keys[role], summary = _summarise(records, role)
+            if role == "listed":
+                wording = _confirmed_wording(records, signals.get("pdfium_comparison", {}))
+                if wording:
+                    summary["confirmed_wording"] = wording
             observations[role] = tuple(records)
             result[role] = dict(signals, **summary)
         return _PrivatePair(observations, dict(status="diagnostic_only",

@@ -80,6 +80,23 @@ def _context_witnesses(book, slot):
             and p.cells.keys() == slot.cells.keys() and _context_key(p) == key}
 
 
+def _split_caption(book, slot):
+    """Only join adjacent merged fragments of one exact, closed caption."""
+    parts = sorted((p for p in book.held if p.sheet == slot.sheet), key=lambda p:p.row)
+    if (len(parts) != 2 or parts[1].row != parts[0].row + 1
+            or parts[0].cells.keys() != parts[1].cells.keys()
+            or any(c.iso for p in parts for c in p.cells.values())
+            or any(r.slot.sheet == slot.sheet and r.slot.row <= parts[1].row for r in book.records)):
+        return False
+    keys = [_context_key(p) for p in parts]
+    if not all(keys):
+        return False
+    joined = " ".join(keys)
+    return bool(_TITLE.fullmatch(joined) or _ACTIVITY.fullmatch(joined)
+                or re.fullmatch(r"prefettura (?:di )?oristano ufficio territoriale del governo"
+                                r"(?: di oristano)?", joined))
+
+
 def _leading_context(book, slot):
     """Prove an exception by content and position, never by position alone."""
     text = intake._heading(slot)
@@ -98,6 +115,8 @@ def _leading_context(book, slot):
     # elevate repeated contacts or a fiscal header into a non-record exception.
     if not title or title in intake.ods.NAME_HEADERS | intake.ods.ID_HEADERS or "@" in text:
         return False
+    if _split_caption(book, slot):
+        return True
     matching_sheets = {p.sheet for p in book.context
                        if p.sheet != slot.sheet and p.cells.keys() == slot.cells.keys()
                        and intake._heading(p).casefold() == text.casefold()
