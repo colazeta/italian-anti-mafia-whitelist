@@ -89,6 +89,16 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         'Potenza,2026-12-13,osservazione,272,410,376,1058','Taranto,2026-12-16,edizione,222,178,222,622']);
       assert.ok(csv.every(line=>line.split(',').length===8));
       await totals.locator('summary').click();
+      const docs=page.locator('#document-counts');
+      await docs.locator('summary').click();
+      assert.deepEqual(await docs.locator('dd').allTextContents(),['353','19','438','27']);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      const [exported]=await Promise.all([page.waitForEvent('download'),docs.locator('a[download]').click()]);
+      const rows=fs.readFileSync(await exported.path(),'utf8').trim().split('\n');
+      assert.ok(rows.every(line=>line.split(',').length===8));
+      assert.deepEqual(rows.slice(1).map(s=>s.split(',').slice(0,4).join(',')),[
+        'Oristano,2026-12-09,353,19','Savona,2026-12-03,438,27']);
+      await docs.locator('summary').click();
       await page.locator('#pref-q').fill('Taranto');
       const beforeComparison=background.length;
       await page.locator('#taranto-verifica').click();
