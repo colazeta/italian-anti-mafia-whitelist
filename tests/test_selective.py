@@ -44,3 +44,22 @@ def test_pinned_trials_only(tmp_path,key):
     review["listed"]["held"] -= 1
     with pytest.raises(ValueError):
         d.selective_trial(*args)
+
+
+@pytest.mark.parametrize("key", list(s.TOTALS))
+def test_partition_reaches_corporate_review_for_both_populations(monkeypatch, key):
+    from white_list_archive.acquisition.first_edition import selective_review
+    def synthetic(body, cfg):
+        n = cfg["expected_source_rows"]
+        reasons = ["reader"] * n
+        if cfg["population_scope"] == "listed":
+            reasons[0] = ""
+        return s.partition(cfg, [(str(i), "TEST SRL", "12345678903", "listed", reason, "")
+                                 for i, reason in enumerate(reasons)])
+    monkeypatch.setattr(s, "read", synthetic)
+    report = selective_review(key, dict.fromkeys(s.ROLES, b""))
+    assert report["listed"]["corporate"] == 1
+    assert report["applicant"]["corporate"] == 0
+    assert "TEST" not in repr(report) and "12345678903" not in repr(report)
+    trial = d.selective_trial(key, report, "a"*40, {}, {"sources":[]})
+    assert sum(v["count"] for v in trial["changes"].values()) == sum(s.TOTALS[key])
