@@ -212,3 +212,48 @@ def test_protected_refresh_summary_exposes_queue_without_originals(monkeypatch):
     assert out['series_checks'] == q.plan(*args)['series_checks']
     assert out['approvals'] == out['publications'] == 0
     assert URL not in str(out) and SHA not in str(out) and 'capture_id' not in str(out)
+
+
+def test_current_trial_bindings_and_siena_pair():
+    sources = q.json.loads(q.Path('data/publication/multi_prefecture_pilot.json').read_bytes())['sources']
+    matched = [q._trial_source(s) for s in sources if s['authority_key'] in q.BASELINES]
+    assert len(matched) == 7
+    with pytest.raises(ValueError):
+        q._trial_source(dict(matched[0], resource_url='https://invalid.example'))
+    when, day, purpose, pins = script('successor_review').PINS['siena']
+    assert day is None and purpose == 'expansion'
+    assert pins[0][4].endswith('white-nuova-27.pdf') and pins[0][6] == 947909
+    assert pins[1][4].endswith('white-list-iscrizione-19.doc')
+
+
+def test_archive_only_comparison_without_sql(monkeypatch):
+    from test_potenza_refresh import row
+    from white_list_archive.acquisition import paired_discovery
+    from white_list_archive.publishing import public_national_registry as registry
+    monkeypatch.delenv('EVIDENCE_DATABASE_URL', raising=False)
+    args = example()
+    source, robot = args[1][0], args[2]['potenza']
+    baseline = q.json.loads(q.Path('data/publication/archive_trials/potenza-2026-12-13.json')
+                            .read_bytes())['config']['sources'][0]
+    monkeypatch.setattr(q, '_trial_source', lambda _: baseline)
+    raw = q.json.dumps(dict(Result='OK', Records=[row(1)], TotalRecordCount='1')).encode()
+    entry = robot['resources'][URL]
+    digest = sha256(raw).hexdigest()
+    entry.update(sha256=digest, archived_sha256=digest, byte_size=len(raw))
+    entry['capture_history'][0].update(sha256=digest, byte_size=len(raw))
+    monkeypatch.setattr(paired_discovery, '_verify', lambda *_: (raw, dict(sha256=digest)))
+    assert q.plan(*args)['checks'] == {'inspect_changed_original': 1}
+    _, result = q._compare_trial(source, robot, None)
+    assert result['state'] == 'review_changed_records' and result['observations'] == 1
+    assert 'PRIVATE' not in str(result) and not result['publication_approved']
+    baseline.update(expected_source_rows=1)
+    monkeypatch.setattr(registry, '_semantic_digest', lambda _: baseline['semantic_sha256'])
+    assert q._compare_trial(source, robot, None)[1]['state'] == 'same_trial_records'
+    def fail(*args):
+        raise ValueError('PRIVATE')
+    monkeypatch.setattr(registry, '_parse_source', fail)
+    result = q._compare_trial(source, robot, None)[1]
+    assert result['state'] == 'parser_review_required' and 'PRIVATE' not in str(result)
+    monkeypatch.setattr(paired_discovery, '_verify', lambda *_: (raw+b'!', dict(sha256=digest)))
+    with pytest.raises(ValueError):
+        q._compare_trial(source, robot, None)
