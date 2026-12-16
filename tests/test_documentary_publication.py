@@ -120,3 +120,9 @@ def test_document_counts_reject_changed_observations():
     altered = files['app.js'].replace(b'"listed":438', b'"listed":437')
     with pytest.raises(ValueError, match='document occurrences'):
         audit.validate({**files, 'app.js': altered})
+
+
+def test_document_group_totals_must_reconcile(monkeypatch):
+    monkeypatch.setitem(audit.DOCUMENT_COUNTS['rows'][0], 'groups', [['Sezione I', 73]])
+    with pytest.raises(ValueError, match='Inconsistent document groups'):
+        audit.validate(shell())

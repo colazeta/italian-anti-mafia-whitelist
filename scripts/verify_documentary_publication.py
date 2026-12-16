@@ -190,12 +190,19 @@ def check_rights(shell):
 
 DOCUMENT_DATA = re.compile(rb"^const DOCUMENT_COUNTS = (.+); // document occurrences$", re.M)
 DOCUMENT_COUNTS = dict(
-    proof='https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49899820086/job/153783343832',
+    proof='https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49903268847/job/153795992333',
     rows=[
         dict(name='Oristano', day='2026-12-09', listed=353, applicant=19,
+             basis='sezione', groups=[
+                 ['Sezione I', 73], ['Sezione II', 36], ['Sezione III', 57], ['Sezione IV', 22],
+                 ['Sezione V', 68], ['Sezione VI', 32], ['Sezione VII', 5], ['Sezione VIII', 5],
+                 ['Sezione IX', 10], ['Sezione X', 45]],
              note='La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare.'),
         dict(name='Savona', day='2026-12-03', listed=438, applicant=27,
-             note='Sono incluse posizioni scadute e domande con esito. Un identificativo resta incerto.'),
+             basis='esito riportato', groups=[
+                 ['Nulla osta', 36], ['Rinnovo', 131], ['In fase di rinnovo', 67],
+                 ['Nulla osta scaduto', 128], ['Rinnovo scaduto', 76]],
+             note='Gli esiti descrivono il documento alla data indicata. Un identificativo resta incerto.'),
     ],
 )
 
@@ -213,7 +220,13 @@ def validate(shell):
                                                           b'2016/679/oj/ita', b'3134436')):
         raise ValueError('Missing public privacy note')
     check_rights(shell)
+    for row in DOCUMENT_COUNTS['rows']:
+        groups = row['groups']
+        if (len(dict(groups)) != len(groups) or sum(n for _, n in groups) != row['listed']
+                or any(type(n) is not int or n < 0 for _, n in groups)):
+            raise ValueError('Inconsistent document groups')
     if (DOCUMENT_DATA.findall(shell['app.js']) != [canonical(DOCUMENT_COUNTS)]
+            or b'download="dettaglio-elenchi.csv"' not in shell['app.js']
             or b'download="occorrenze-documentali.csv"' not in shell['app.js']):
         raise ValueError('Unverified document occurrences or missing export')
     if (STATUS_DATA.findall(shell['app.js']) != [canonical(status_totals())]

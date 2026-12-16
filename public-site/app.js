@@ -327,16 +327,23 @@ function nationalCoverage(directory){
 }
 // Generated with scripts/verify_documentary_publication.py --refresh-totals.
 const STATUS_TOTALS = [{"authority":"biella","basis":"edizione","day":"2026-12-14","listed":205,"pending":20,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":23,"total":248},{"authority":"como","basis":"edizione","day":"2026-12-15","listed":350,"pending":17,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":46,"total":413},{"authority":"potenza","basis":"osservazione","day":"2026-12-13","listed":272,"pending":376,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49120304516/job/151099850375","renewal_update_in_progress":410,"total":1058},{"authority":"taranto","basis":"edizione","day":"2026-12-16","listed":222,"pending":222,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":178,"total":622}]; // documentary counts
-const DOCUMENT_COUNTS = {"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49899820086/job/153783343832","rows":[{"applicant":19,"day":"2026-12-09","listed":353,"name":"Oristano","note":"La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare."},{"applicant":27,"day":"2026-12-03","listed":438,"name":"Savona","note":"Sono incluse posizioni scadute e domande con esito. Un identificativo resta incerto."}]}; // document occurrences
+const DOCUMENT_COUNTS = {"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49903268847/job/153795992333","rows":[{"applicant":19,"basis":"sezione","day":"2026-12-09","groups":[["Sezione I",73],["Sezione II",36],["Sezione III",57],["Sezione IV",22],["Sezione V",68],["Sezione VI",32],["Sezione VII",5],["Sezione VIII",5],["Sezione IX",10],["Sezione X",45]],"listed":353,"name":"Oristano","note":"La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare."},{"applicant":27,"basis":"esito riportato","day":"2026-12-03","groups":[["Nulla osta",36],["Rinnovo",131],["In fase di rinnovo",67],["Nulla osta scaduto",128],["Rinnovo scaduto",76]],"listed":438,"name":"Savona","note":"Gli esiti descrivono il documento alla data indicata. Un identificativo resta incerto."}]}; // document occurrences
 function documentCounts(){
   const lines=['prefettura,data_fonte,occorrenze_elenco_iscritte,occorrenze_elenco_richiedenti,unita,nota,fonte,verifica'];
+  const details=['prefettura,data_fonte,elenco,criterio,voce,occorrenze,fonte,verifica'];
   const cards=DOCUMENT_COUNTS.rows.map(row=>{
     const url='https://prefettura.interno.gov.it/it/prefetture/'+row.name.toLowerCase()+'/evidenza/white-list';
     lines.push([row.name,row.day,row.listed,row.applicant,'occorrenze documentali',row.note,url,DOCUMENT_COUNTS.proof].join(','));
+    const breakdown=row.groups.map(([label,count])=>{
+      details.push([row.name,row.day,'iscritte',row.basis,label,count,url,DOCUMENT_COUNTS.proof].join(','));
+      return `<div><dt>${esc(label)}</dt><dd>${fmt(count)}</dd></div>`;
+    });
     return `<article>
       <h3>${esc(row.name)} <span>${esc(displayDate(row.day))}</span></h3>
       <dl><div><dt>Elenco delle iscritte</dt><dd>${fmt(row.listed)}</dd></div>
           <div><dt>Elenco delle richiedenti</dt><dd>${fmt(row.applicant)}</dd></div></dl>
+      <h4>Elenco delle iscritte per ${esc(row.basis)}</h4>
+      <dl class="document-groups">${breakdown.join('')}</dl>
       <p>${esc(row.note)}</p>
       <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Fonte ufficiale di ${esc(row.name)}</a>
     </article>`;
@@ -345,8 +352,9 @@ function documentCounts(){
     <summary>Oristano e Savona · elenchi in verifica · CSV</summary>
     <p>Contiamo le occorrenze nei documenti, incluse le ripetizioni. I numeri non indicano imprese distinte, iscrizioni attive o domande pendenti. Le singole posizioni sono escluse dal registro nazionale pubblicato.</p>
     <div class="source-cards">${cards.join('')}</div>
-    <p><a class="btn linkbtn" download="occorrenze-documentali.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(lines.join('\n')+'\n')}">Scarica i conteggi CSV</a>
-    <a href="${esc(DOCUMENT_COUNTS.proof)}" target="_blank" rel="noopener noreferrer">Verifica dei conteggi</a></p>
+    <p><a class="btn linkbtn" download="occorrenze-documentali.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(lines.join('\n')+'\n')}">Scarica i conteggi CSV</a></p>
+    <p><a class="btn linkbtn" download="dettaglio-elenchi.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(details.join('\n')+'\n')}">Scarica sezioni ed esiti CSV</a></p>
+    <p><a href="${esc(DOCUMENT_COUNTS.proof)}" target="_blank" rel="noopener noreferrer">Verifica dei conteggi</a></p>
   </details>`;
 }
 
