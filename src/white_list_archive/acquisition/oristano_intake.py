@@ -586,11 +586,21 @@ def verify_edition(sources, robot, store):
         raise ValueError("Both Oristano sources and one successful check required")
     start = rotation.transform._capture_timestamp_utc(robot["checked_at"])
     ids = set()
+    # Both notices must come from the same reviewed pair. A styling change
+    # never transfers a previous role or date to the newly captured bytes.
+    pairs = [
+        {k: v[1:] for k, v in first_edition.ORISTANO_PAGES.items()},
+        {"listed": ("1f70126a7d36c59d90717675c32c406e985455c9746083bc6c1feb33dc180f08", 77241),
+         "applicant": ("ac5da21f9d2e3d7f8c5101da2072d3e7bed756be0a759fddab53503eb7866eff", 77451)},
+    ]
     for cfg in expected:
         role = cfg["population_scope"]
-        _, digest, size = first_edition.ORISTANO_PAGES[role]
         entry = rotation._entry(robot, cfg["source_page_url"], "landing", start)
-        if not entry or entry["state"]["sha256"] != digest or entry["state"]["byte_size"] != size:
+        if not entry:
+            raise ValueError("Missing Oristano notice")
+        digest, size = entry["state"]["sha256"], entry["state"]["byte_size"]
+        pairs = [pair for pair in pairs if pair[role] == (digest, size)]
+        if not pairs:
             raise ValueError("Oristano edition page changed")
         page, proof = rotation._verify(store, entry)
         if (len(page) != size or sha256(page).hexdigest() != digest

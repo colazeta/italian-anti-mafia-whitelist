@@ -7,9 +7,9 @@
       "population_scope": "listed",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/spezia/evidenza/white-list",
       "url": "https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-iscritte-alla-white-list",
-      "sha256": "5f5689201bf25f45901d418ed78133ebfd0e9212e08bd8e487e79214b0817762",
-      "byte_size": 148721,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49110160283/job/151067824562"
+      "sha256": "6ab4bdba19b186db5371a7827f4b12b4ace4d30f1437c2dbacccec3d00d8620a",
+      "byte_size": 148187,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49867667604/job/153669117865"
     },
     {
       "authority_key": "la-spezia",
@@ -17,9 +17,9 @@
       "population_scope": "applicant",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/spezia/evidenza/white-list",
       "url": "https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list",
-      "sha256": "f5ef68b97e17600f234bc0a0b16cea9925c7f17e32c5f0970e2a19e3eaa5bba2",
-      "byte_size": 82608,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49110160283/job/151067824562"
+      "sha256": "513d1d126cb538e693239d9f38fb85cf016f4acc767b041cb110e908b31e179e",
+      "byte_size": 81784,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49867667604/job/153669117865"
     },
     {
       "authority_key": "oristano",
