@@ -208,3 +208,15 @@ def test_document_date_requires_both_roles_pinned_and_all_margins():
     physical['applicant']['counts']['footers_outside_table']+=1
     row['verified']['listed']=row['verified']['applicant']
     assert sv.documentary_date(row,pins) is None
+
+
+def test_real_pdfium_glyphs_on_synthetic_ruled_page(monkeypatch):
+    from contextlib import closing
+    raw = _pair(monkeypatch)['listed']
+    rows, signals = sv._read(raw, 'listed')
+    assert signals['footer_update_date'] == '2026-12-03'
+    with sv.pypdfium2.PdfDocument(raw) as document:
+        with closing(document[0]) as page, closing(page.get_textpage()) as layer:
+            box = rows[0].bounds[4]
+            assert sv._glyph_check(layer, box, page.get_height(), rows[0].cells[4],
+                                   'unrelated') == 'glyph_grid_only'
