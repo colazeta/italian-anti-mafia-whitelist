@@ -124,6 +124,38 @@ def _second_reading(raw, page, boundary):
     return dict(available=True, **_authority(prefix))
 
 
+def _glyph_check(layer, box, height, grid, bounded):
+    """Compare PDFium glyph centres with the grid. Never supply a replacement value."""
+    import math
+    x0, top, x1, bottom = box
+    chars = []
+    n = layer.count_chars()
+    if not 0 < n <= 30000:
+        return "glyph_unavailable"
+    for i in range(n):
+        left, low, right, high = layer.get_charbox(i)
+        if not all(map(math.isfinite, (left, low, right, high))):
+            return "glyph_unavailable"
+        x, y = (left + right) / 2, height - (low + high) / 2
+        if x0 <= x < x1 and top <= y < bottom:
+            ch = layer.get_text_range(i, 1, errors="strict")
+            if ch.isspace():
+                continue
+            if len(ch) != 1 or not ch.isprintable() or min(
+                    x-x0, x1-x, y-top, bottom-y) < 0.1:
+                return "glyph_ambiguous"
+            chars.append(ch)
+    token = "".join(chars)
+    if not token:
+        return "glyph_unavailable"
+    a, b = "".join((grid or "").split()), "".join(bounded.split())
+    if token == a and token != b:
+        return "glyph_grid_only"
+    if token == b and token != a:
+        return "glyph_bounded_only"
+    return "glyph_ambiguous"
+
+
 def _cross_check(raw, records):
     """Re-read each bounded cell with PDFium. Report drift, never replace grid values."""
     counts = Counter()
@@ -154,6 +186,15 @@ def _cross_check(raw, records):
                                 counts["identifier_missing_extraction"] += 1
                             else:
                                 counts["identifier_text_difference"] += 1
+                                try:
+                                    outcome = _glyph_check(layer, box, h, cell, value)
+                                except Exception:
+                                    outcome = "glyph_unavailable"
+                                counts[outcome] += 1
+                                counts["grid_checksum_valid"] += bool(valid_number(a))
+                                counts["bounded_checksum_valid"] += bool(valid_number(b))
+                                counts["same_character_inventory"] += Counter(a) == Counter(b)
+                                counts["one_reader_contains_other"] += a in b or b in a
                     counts["rows"] += 1
                     counts["all_cells_match"] += all(same)
                     counts["ordinal_matches"] += same[0]
@@ -270,6 +311,8 @@ def _read(raw, role):
             or counts["physical_cells"] != width * counts["physical_rows"]):
         raise ValueError
     signals.update(first_title_matches=True, counts=dict(counts))
+    if counts["footers_outside_table"] == counts["footers_2026_12_03"] == total:
+        signals["footer_update_date"] = _DAY.isoformat()
     try:
         signals["pdfium_comparison"] = _cross_check(raw, records)
     except Exception:
@@ -361,3 +404,27 @@ def _reconcile(originals):
 def inspect_pair(originals: dict[str, bytes]) -> dict:
     """Validate both byte identities before opening either PDF. Return closed aggregates only."""
     return _reconcile(originals).diagnostics
+
+
+def documentary_date(row, pins):
+    """Date of the linked PDFs only. A matching footer cannot cure an identity conflict."""
+    page = "https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list"
+    if (row.get("authority") != "savona" or row.get("status") != "distinct_labelled_pair"
+            or row.get("pages") != row.get("expected") or not row.get("pages")
+            or row["intake"].get("status") != "receipts_verified"):
+        return None
+    for role, filename, digest, size in qa.SAVONA_DECEMBER_SOURCES:
+        source = pins[role]
+        item = row["intake"].get("physical", {}).get(role, {})
+        if (source["landing_url"] != page or source["url"] !=
+                "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/" + filename
+                or source["sha256"] != digest or source["byte_size"] != size
+                or row["verified"].get(role) != [digest] or row["links"].get(role) != 1
+                or item.get("first_title_matches") is not True
+                or item.get("footer_update_date") != _DAY.isoformat()
+                or item.get("counts", {}).get("footers_outside_table") != _PROFILE[role][0]
+                or item.get("pdfium", {}).get("available") is not True
+                or any(item.get(k, {}).get("other_authority_clue") is not False
+                       for k in ("text","pdfium"))):
+            return None
+    return _DAY.isoformat()

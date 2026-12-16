@@ -410,3 +410,16 @@ def test_institution_heading_is_exact_and_never_licenses_a_suffix(monkeypatch):
         if suffix:
             assert result['trial_context_institution'] == 1
             assert 'PRIVATE' not in str(result)
+
+
+def test_repeated_wrapped_institutional_headings_only():
+    from white_list_archive.parsers.oristano_ods import _leading_context
+    title = 'Elenco delle imprese iscritte alla White List di Oristano'
+    def check(value):
+        source = ods(sheet(merged(value), HEADER, PAIR),
+                     sheet(merged(value.replace(' alla ', ' - alla ')), PAIR),
+                     sheet(merged(value), HEADER, PAIR))
+        book = intake._read_book(source, 'listed')
+        return _leading_context(book, book.held[0])
+    assert check(title)
+    assert not check(title + ' PRIVATE SRL')

@@ -102,3 +102,9 @@ Nello stesso censimento protetto, prima del controllo SQL, leggere `selected_ref
 Il [censimento protetto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49867667604/job/153669117865) su `9b553821cbb0d1e50d76d696c7a510315993dac6` ha verificato entrambe le pagine di Oristano. La prova accetta la coppia storica o quella del controllo corrente per intero. Richiede sempre i due avvisi, le date e i collegamenti agli originali ODS. Sul foglio senza intestazione verificare la dicitura completa delle celle unite. I contatori di parole per le celle residue non autorizzano esclusioni.
 
 Per La Spezia le pagine del 15 dicembre contengono 358 e 15 righe fisiche. Il nuovo lettore richiede entrambe le impronte e distingue intestazioni, righe bianche, candidate e residui. Le 14 corrispondenze esatte tra i 32 residui e le righe già attribuite non autorizzano deduplicazioni. Attendere le ricevute di serie e riesaminare la sezione della tabella senza intestazione. Le impronte precedenti restano nella revisione f2dc03c. Nessuna decisione di diffusione.
+
+### Oristano e Savona · verifica incrociata
+
+Le intestazioni normalizzate di Oristano richiedono un vocabolario istituzionale chiuso e due fogli distinti con intestazione, nella stessa posizione di colonna. I segnali lessicali residui sono diagnostici. Una riga ancora dubbia resta sospesa.
+
+Per Savona confrontare i due collegamenti ufficiali con le impronte delle due serie e i titoli dei PDF. Il campo `linked_pdf_update` richiede la data esplicita fuori dalla griglia su ognuna delle 117 pagine. Indica l’aggiornamento dei documenti. Le date delle singole posizioni richiedono una verifica distinta. In caso di discordanza conservare entrambe le letture nell’originale protetto. Il confronto dei centri dei glifi e della cifra di controllo non autorizza a scegliere un identificativo o fondere soggetti.

@@ -21,7 +21,8 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18-alpine
+        # Same postgres:18-alpine manifest as successful CI 49894775178.
+        image: mirror.gcr.io/library/postgres@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
         env:
           POSTGRES_DB: whitelist
           POSTGRES_USER: whitelist

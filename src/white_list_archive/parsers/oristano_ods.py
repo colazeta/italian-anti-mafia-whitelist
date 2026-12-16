@@ -61,6 +61,25 @@ _TITLE = re.compile(
 )
 
 
+def _context_key(slot):
+    # The ODS exporter varies whitespace and punctuation around wrapped captions.
+    text = intake._heading(slot)
+    if not text or not next(iter(slot.cells.values())).merged:
+        return ""
+    if not re.fullmatch(r"[A-Za-zÀ-ÿ ’'.,:;()/–—-]+", text):
+        return ""
+    return intake.ods._header_key(text)
+
+
+def _context_witnesses(book, slot):
+    key = _context_key(slot)
+    if not key or len(key.split()) < 2:
+        return set()
+    return {p.sheet for p in book.context if p.sheet != slot.sheet
+            and book.sheets[p.sheet - 1]["header_rows"] == 1
+            and p.cells.keys() == slot.cells.keys() and _context_key(p) == key}
+
+
 def _leading_context(book, slot):
     """Prove an exception by content and position, never by position alone."""
     text = intake._heading(slot)
@@ -89,6 +108,15 @@ def _leading_context(book, slot):
         return True
     if re.fullmatch(r"(?:attività di |attivita di )?confezionamento fornitura e trasporto "
                     r"(?:di |del )?calcestruzzo e (?:di |del )?bitume", title):
+        return True
+    # Require the entire institutional heading and two independently headed
+    # sheets. A generic company name or free text is not an activity label.
+    words = set(title.split())
+    if (words <= set("prefettura di oristano ufficio territoriale del governo white list elenco "
+                     "delle imprese iscritte alla dei fornitori prestatori servizi ed esecutori "
+                     "lavori non soggetti a tentativi infiltrazione mafiosa".split())
+            and words & {"prefettura", "elenco", "ufficio", "white"}
+            and len(_context_witnesses(book, slot)) >= 2):
         return True
     return bool(len(matching_sheets) >= 2 or _ACTIVITY.fullmatch(title) or _TITLE.fullmatch(title))
 
@@ -158,6 +186,16 @@ def _project(book, role):
         # Closed evidence only. No raw captions or per-cell hashes.
         title = intake.ods._header_key(intake._heading(slot))
         tokens = set(title.split())
+        counts["trial_context_repeated"] += len(_context_witnesses(book, slot))
+        counts["trial_context_single_word"] += len(tokens) == 1
+        counts["trial_context_section_word"] += bool(tokens & {"sez", "sezione", "categoria", "settore"})
+        counts["trial_context_legal"] += bool(tokens & {"legge", "art", "comma", "dpcm", "lavori"})
+        counts["trial_context_heading"] += bool(tokens & {"n", "impresa", "ditte", "ragione", "sede", "data"})
+        counts["trial_context_notice"] += bool(tokens & {"aggiornato", "aggiornamento", "iscrizione", "rinnovo"})
+        counts["trial_context_company"] += bool(tokens & {"srl", "spa", "sas", "snc", "società"})
+        counts["trial_context_caption"] += bool(tokens & set(
+            "trasporto fornitura estrazione guardiania cantieri servizi ristorazione catering "
+            "funerari cimiteriali lavorato caldo freddo discarica terzi trasporti".split()))
         counts["trial_context_empty"] += not title
         counts["trial_context_numeric"] += any(c.isdigit() for c in title)
         counts["trial_context_date"] += bool(intake.DAY.search(title))
