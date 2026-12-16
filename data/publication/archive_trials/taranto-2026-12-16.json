@@ -1,0 +1,80 @@
+{
+  "config": {
+    "schema_version": 1,
+    "verified_at": "2026-09-11",
+    "sources": [
+      {
+        "source_key": "taranto-listed",
+        "parser": "taranto_html_listed",
+        "authority_key": "taranto",
+        "authority_name": "Prefettura di Taranto",
+        "register_key": "taranto-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "listed",
+        "reference_date": "2026-12-16",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/taranto/white-list-elenco-imprese-iscritte",
+        "resource_url": "https://prefettura.interno.gov.it/it/prefetture/taranto/white-list-elenco-imprese-iscritte",
+        "sha256": "8121a4e2ea170cac8671974d9b82375920415cc2990883102027e5d1e3959169",
+        "semantic_sha256": "a35348f11edbaf5373c07a0ed685a02aedd3d7f76432f9ab6b5281055700b4d3",
+        "approval_mode": "semantic_sha256",
+        "expected_source_rows": 400,
+        "last_source_update": "2026-12-16",
+        "last_source_update_basis": "Explicit official page update checked in the exact archived HTML. Not an administrative event.",
+        "notes": "Private comparison only. Keep source exceptions for review. See docs/sources/taranto-private-trial-2026-12-16.md."
+      },
+      {
+        "source_key": "taranto-applicants",
+        "parser": "taranto_html_applicants",
+        "authority_key": "taranto",
+        "authority_name": "Prefettura di Taranto",
+        "register_key": "taranto-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "applicant",
+        "reference_date": "2026-12-16",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/taranto/elenco-imprese-richiedenti-liscrizione-nella-white-list",
+        "resource_url": "https://prefettura.interno.gov.it/it/prefetture/taranto/elenco-imprese-richiedenti-liscrizione-nella-white-list",
+        "sha256": "997548f1efafb3fe70e137d8fdc28090e2389ae86150d722392f5625919df201",
+        "semantic_sha256": "a968bfb6cbc341a12065ee2469b206f335eef9ed2a852bfa0037055c4ad82b86",
+        "approval_mode": "semantic_sha256",
+        "expected_source_rows": 222,
+        "last_source_update": "2026-12-16",
+        "last_source_update_basis": "Explicit official page update checked in the exact archived HTML. Not an administrative event.",
+        "notes": "Private comparison only. Keep source exceptions for review. See docs/sources/taranto-private-trial-2026-12-16.md."
+      }
+    ]
+  },
+  "changes": {
+    "taranto-listed": {
+      "count": 400,
+      "statuses": {
+        "listed": 222,
+        "renewal_update_in_progress": 178
+      },
+      "reference_date": "2026-12-16",
+      "sha256": "8121a4e2ea170cac8671974d9b82375920415cc2990883102027e5d1e3959169",
+      "parser": "taranto_html_listed",
+      "records_sha256": "18be69b977c7746277c6071aaa7e6d04be9b6524873102572f6f4aca960d315a"
+    },
+    "taranto-applicants": {
+      "count": 222,
+      "statuses": {
+        "pending": 222
+      },
+      "reference_date": "2026-12-16",
+      "sha256": "997548f1efafb3fe70e137d8fdc28090e2389ae86150d722392f5625919df201",
+      "parser": "taranto_html_applicants",
+      "records_sha256": "6f6d8e171654a4297116cae39f56c23737f482da32fbd9c18f34ad7523722010"
+    }
+  },
+  "parser_versions": {
+    "taranto-listed": "1",
+    "taranto-applicants": "1"
+  },
+  "trial": {
+    "schema_version": 1,
+    "baseline_manifest_sha256": "cb82e24c9785df4a8974ae8fb477084f48dc8c7d9a20173236d47af18550a150",
+    "source_config_sha256": "37210d63f2aeb36465f772be3d8de1dea06caf2f5fa0039fcca68bb3643926d2",
+    "review_document": "docs/sources/taranto-private-trial-2026-12-16.md"
+  },
+  "robot_revision": "0f7918142fbd01dc4651468134a9d8a0b405b83c"
+}
