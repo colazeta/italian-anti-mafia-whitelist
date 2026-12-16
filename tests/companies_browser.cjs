@@ -132,11 +132,18 @@ async function checkCsv(page,series){
         if(width===1440&&key==='potenza')await checkCsv(page,observed);
       }
       stage='local editions and direct links';
-      for(const key of ['biella','como']){
+      for(const key of ['biella','como','oristano','savona']){
+        // A PR preview cannot retrieve new private inputs. Main tests the released bytes.
+        if(['oristano','savona'].includes(key)&&!series.some(s=>s.authority===key))continue;
         await page.goto(baseURL+'#societa/'+key);
         await page.locator(`#company-authority option[value="${key}"]:checked`).waitFor({state:'attached'});
         const editions=series.filter(s=>s.authority===key);
         assert.equal(editions.length,2);
+        if(editions.some(s=>(key==='oristano'&&s.date==='2026-12-09')||(key==='savona'&&s.date==='2026-12-03'))){
+          assert.match(await page.locator('#company-coverage').innerText(),/Selezione parziale/);
+          assert.ok(editions.some(s=>s.rows.length>0));
+          if(key==='savona')assert.equal(editions.find(s=>s.population==='applicant').rows.length,0);
+        }
         assert.equal(await query.inputValue(),'');
         assert.equal(await page.locator('#company-permalink').getAttribute('href'),'#societa/'+key);
         const items=page.locator('.company-editions li');
