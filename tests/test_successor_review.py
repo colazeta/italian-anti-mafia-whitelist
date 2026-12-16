@@ -103,3 +103,22 @@ def test_later_sweep_rechecks_pinned_originals_and_current_landing(monkeypatch):
     assert review.inspect(ledger, state, None)[1]["results"][0]["state"] == "incomplete_review"
     report["last_successful_check_at"] = old
     assert review.inspect(ledger, state, None)[1]["results"][0]["state"] == "not_current"
+
+
+def test_undated_doc_successor_has_no_date_or_private_values(monkeypatch):
+    from white_list_archive.acquisition import rovigo_intake as doc
+    private_value = "SYNTHETIC PRIVATE"
+    rows = [("Denominazione", "Codice fiscale", "Data istanza"),
+            (private_value, "12345678901", "01/12/2026")]
+    paras = ["Elenco imprese richiedenti"]
+    monkeypatch.setattr(doc, "_native", lambda raw: (rows, paras))
+    monkeypatch.setattr(doc, "_docbook", lambda raw: (rows, paras))
+    result = review.document_clues(b"synthetic", "/source.doc", "applicant", None)
+    assert result["doc_physical_rows"] == 2 and result["doc_candidate_rows"] == 1
+    assert result["doc_exact_geometry_and_values"]
+    assert result["matching_heading_role"] and not result["explicit_heading_date"]
+    assert private_value not in repr(result)
+    raw = b'<h1>Elenco imprese richiedenti</h1><a href="/source.doc">Elenco richiedenti 01/12/2026</a>'
+    clues = review.link_clues(raw, "https://example.test/page", "https://example.test/source.doc",
+                              "applicant", None)
+    assert clues["explicit_date_labels"] == 0 and clues["exact_links"] == 1
