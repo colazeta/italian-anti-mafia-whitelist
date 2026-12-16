@@ -56,10 +56,12 @@ def expected():
 # including outcomes of applications. Never publish the cross-tabulation by series.
 STATUS_TRIALS = {
     # stem: (canonical SHA-256 in the private readback, run, job, date basis)
-    'biella-2026-12-04-national': ('57785534507d8297f3e4fa1e263448a1a377e89bcf9571afd3cbe231bfb6c0f4',
-                                  49115487936, 151084703717, 'edizione'),
-    'como-2026-12-01': ('6ca32c3128677c8566ff9620d0800b0b246fd71f0f56f6da28a53731afaa64a4',
-                        49115487936, 151084703717, 'edizione'),
+    'biella-2026-12-14': ('ddc1f895a89b949a6a490713150300e9eb086e331d1279033a38910f60547c5b',
+                        49868998091, 153673823028, 'edizione'),
+    'como-2026-12-15': ('8d3ee6fa42d8eb9d1539308a41c5cb3a3b65d890a2a66d2ebd44d42696933197',
+                        49868998091, 153673823028, 'edizione'),
+    'taranto-2026-12-16': ('1e028909bd23f4b011d8316820a7cea0c409c310f141f2a02d2e9c8038039017',
+                        49868998091, 153673823028, 'edizione'),
     'potenza-2026-12-13': ('c64ba7bd3914d7b6d62d0b54367243a52fb64297f6f149ccb7850cec2b2bd039',
                            49120304516, 151099850375, 'osservazione'),
 }
@@ -110,11 +112,9 @@ def status_totals():
     folder = ROOT/'data/publication/archive_trials'
     rows = [status_row(stem, json.loads((folder/(stem+'.json')).read_bytes()), pin)
             for stem, pin in STATUS_TRIALS.items()]
-    # The previously checked Taranto comparison remains a single result.
-    t = expected()['checks'][0]
-    rows.append(dict(authority='taranto', day=t['reference_date'], basis='edizione',
-                     listed=t['listed'], renewal_update_in_progress=t['renewal_update_in_progress'],
-                     pending=t['applicants'], total=t['listed_source']+t['applicants'], proof=t['verification_url']))
+    # The older Taranto research comparison remains separate in expected().
+    if {r['authority'] for r in rows} != {'biella','como','potenza','taranto'}:
+        raise ValueError('Incomplete aggregate coverage')
     if len({r['authority'] for r in rows}) != len(rows):
         raise ValueError('Duplicate aggregate authority')
     return sorted(rows, key=lambda row: row['authority'])

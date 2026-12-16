@@ -326,7 +326,7 @@ function nationalCoverage(directory){
       </details>`:'');
 }
 // Generated with scripts/verify_documentary_publication.py --refresh-totals.
-const STATUS_TOTALS = [{"authority":"biella","basis":"edizione","day":"2026-12-04","listed":211,"pending":16,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49115487936/job/151084703717","renewal_update_in_progress":17,"total":244},{"authority":"como","basis":"edizione","day":"2026-12-01","listed":357,"pending":14,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49115487936/job/151084703717","renewal_update_in_progress":43,"total":414},{"authority":"potenza","basis":"osservazione","day":"2026-12-13","listed":272,"pending":376,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49120304516/job/151099850375","renewal_update_in_progress":410,"total":1058},{"authority":"taranto","basis":"edizione","day":"2026-12-11","listed":223,"pending":220,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49097433401/job/151027572057","renewal_update_in_progress":178,"total":621}]; // documentary counts
+const STATUS_TOTALS = [{"authority":"biella","basis":"edizione","day":"2026-12-14","listed":205,"pending":20,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":23,"total":248},{"authority":"como","basis":"edizione","day":"2026-12-15","listed":350,"pending":17,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":46,"total":413},{"authority":"potenza","basis":"osservazione","day":"2026-12-13","listed":272,"pending":376,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49120304516/job/151099850375","renewal_update_in_progress":410,"total":1058},{"authority":"taranto","basis":"edizione","day":"2026-12-16","listed":222,"pending":222,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":178,"total":622}]; // documentary counts
 function sourceTotals(){
   const lines=['prefettura,data,tipo_data,iscritte,rinnovo_o_aggiornamento,domande_pendenti,osservazioni,verifica'];
   const cards=STATUS_TOTALS.map(row=>{
@@ -343,7 +343,7 @@ function sourceTotals(){
   });
   return `<details class="pref-gaps" id="source-totals">
     <summary>Osservazioni per stato · ${fmt(cards.length)} Prefetture · CSV</summary>
-    <p>Conteggi delle fonti complete. La stessa impresa può comparire più volte, anche fra le domande con esito a Biella. A Potenza la data indica il giorno della rilevazione.</p>
+    <p>La stessa impresa può comparire più volte. A Biella le domande con esito sono conteggiate secondo lo stato riportato. A Como le tabelle contengono 413 osservazioni, mentre i contatori della fonte ne indicano 405. A Taranto otto righe riportano date anomale. Le date indicano l’aggiornamento delle pagine ufficiali o, per Potenza, il giorno della rilevazione.</p>
     <div class="source-cards">${cards.join('')}</div>
     <p>Le date del registro e il perimetro dell’indice societario possono differire. Una domanda non attesta un’iscrizione.</p>
     <p><a class="btn linkbtn" download="stati-documentali.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(lines.join('\n')+'\n')}">Scarica i conteggi CSV</a></p>

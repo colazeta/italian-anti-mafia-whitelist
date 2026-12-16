@@ -77,27 +77,27 @@ def test_status_counts_are_independent_from_registry_and_company_coverage():
     assert set(result['status_totals_verified']) == {'biella','como','potenza','taranto'}
     assert result['registry_publications_attributed'] == 0
     rows = audit.status_totals()
-    assert [r['total'] for r in rows] == [244, 414, 1058, 621]
+    assert [r['total'] for r in rows] == [248, 413, 1058, 622]
     assert [r['authority'] for r in rows if r['basis']=='osservazione'] == ['potenza']
     assert all(r['total']==sum(r[k] for k in audit.CATEGORIES) for r in rows)
     # Biella's second document includes outcomes, not only pending applications.
-    assert rows[0]['pending'] == 16 and rows[0]['listed'] == 211
-    for new in (b'"listed":212', b'"listed":211,"unexpected":1'):
+    assert rows[0]['pending'] == 20 and rows[0]['listed'] == 205
+    for new in (b'"listed":206', b'"listed":205,"unexpected":1'):
         with pytest.raises(ValueError,match='aggregate'):
-            audit.validate({**files,'app.js':files['app.js'].replace(b'"listed":211', new)})
+            audit.validate({**files,'app.js':files['app.js'].replace(b'"listed":205', new)})
 
 
 @pytest.mark.parametrize('case', ['unbound','unknown','small','missing','date','role','inconsistent'])
 def test_unqualified_evidence_cannot_enter_aggregate_comparison(case):
     import json
-    stem = 'como-2026-12-01'
+    stem = 'como-2026-12-15'
     trial = json.loads((audit.ROOT/'data/publication/archive_trials'/(stem+'.json')).read_bytes())
     proof = audit.STATUS_TRIALS[stem]
     applicants = trial['changes']['como-applicants']
     if case == 'unbound':
         trial['robot_revision'] = '0'*40
     if case == 'unknown':
-        applicants['statuses'] = {'unknown': 14}
+        applicants['statuses'] = {'unknown': 17}
     if case == 'small':
         applicants.update(count=9, statuses={'pending': 9})
         trial['config']['sources'][1]['expected_source_rows'] = 9
