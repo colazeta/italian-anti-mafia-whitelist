@@ -1,6 +1,7 @@
 """Read both originals together. A physical review never assigns a date or approves publication."""
 from __future__ import annotations
 
+from collections import Counter
 from datetime import date
 from hashlib import sha256
 import re
@@ -238,8 +239,11 @@ def inspect(robot, report, store, proofs, originals):
         if key in {"oristano", "savona"}:
             try:
                 result["selective"] = selective_review(key, originals)
-            except Exception:
-                result["selective"] = {"blocked": True}
+            except Exception as exc:
+                import traceback
+                frames = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                          if f.filename.endswith(("/selective.py", "/first_edition.py"))]
+                result["selective"] = {"blocked": True, "code_lines": frames[-3:]}
         return dict(state="partial" if partial else "diagnostic_only", **result)
     except Exception:
         return {"state": "unverified"}
