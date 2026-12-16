@@ -221,18 +221,92 @@ def _potenza_repeat(robot, source, metadata, raw, store, private):
     private['potenza_previous'] = proof
 
 
+
+# Compare at a fixed trial date so record locators do not drift with capture time.
+# Never reuse that date as the edition of a replacement document.
+BASELINES = {
+    'biella': 'biella-2026-12-04-national',
+    'como': 'como-2026-12-01',
+    'potenza': 'potenza-2026-12-13',
+    'taranto': 'taranto-2026-12-11',
+}
+
+
+def _trial_source(source):
+    stem = BASELINES[source['authority_key']]
+    trial = json.loads((Path('data/publication/archive_trials') / (stem + '.json')).read_bytes())
+    key = source['source_key']
+    baseline, = [s for s in trial['config']['sources'] if s['source_key'] == key]
+    if (any(baseline[k] != source[k] for k in (
+            'authority_key', 'population_scope', 'register_key', 'parser', 'resource_url'))
+            or any(baseline[k] != trial['changes'][key][k] for k in ('sha256', 'reference_date'))
+            or not re.fullmatch('[a-f0-9]{64}', baseline['semantic_sha256'])
+            or baseline['reference_date'] <= source['reference_date']):
+        raise ValueError('Trial no longer comparable')
+    return baseline
+
+
+def _compare_trial(source, robot, store):
+    from hashlib import sha256
+    from tempfile import TemporaryDirectory
+    from white_list_archive.acquisition import paired_discovery
+    from white_list_archive.acquisition.release_readiness import explicit_update_date
+    from white_list_archive.publishing import public_national_registry as registry
+
+    baseline = _trial_source(source)
+    key, url = source['source_key'], source['resource_url']
+    digest = robot['resources'][url]['sha256']
+    entry = _indexed_capture(robot, key, dict(source, sha256=digest), source['reference_date'])
+    if entry['byte_size'] > 2_000_000:
+        raise ValueError('Review size limit')
+    raw, proof = paired_discovery._verify(store, dict(url=url, state=entry))
+    if (len(raw) != entry['byte_size'] or sha256(raw).hexdigest() != digest
+            or proof['sha256'] != digest):
+        raise ValueError('Original differs')
+    result = dict(state='parser_review_required', baseline_date=baseline['reference_date'],
+                  same_original=digest == baseline['sha256'], publication_approved=False)
+    if baseline['parser'] != 'potenza_combined':
+        try:
+            result['page_update_marker'] = explicit_update_date(raw, entry['captured_at'])
+        except ValueError:
+            result['page_update_marker'] = None
+    try:
+        with TemporaryDirectory(prefix='refresh-review-') as tmp:
+            path = Path(tmp) / ('source.json' if baseline['parser'] == 'potenza_combined' else 'source.html')
+            path.write_bytes(raw)
+            batch = registry._parse_source(path, dict(baseline, sha256=digest))
+        if batch.records:
+            matches = (len(batch.records) == baseline['expected_source_rows']
+                       and registry._semantic_digest(batch.records) == baseline['semantic_sha256'])
+            result.update(state='same_trial_records' if matches else 'review_changed_records',
+                          observations=len(batch.records), trial_observations=baseline['expected_source_rows'])
+    except Exception:
+        # Parser messages can contain cell values. Retain the verified receipt only.
+        pass
+    return proof, result
+
+
 def inspect_refresh(ledger, state, store):
-    """Two aggregate inspections. A changed document alone proves no edition or update."""
+    """Bounded archive comparisons. A changed document alone proves no edition or update."""
     from hashlib import sha256
     from white_list_archive.acquisition import paired_discovery
     queue = current(ledger,state)
     by_key = {s['source_key']:s for s in json.loads(
         Path('data/publication/multi_prefecture_pilot.json').read_bytes())['sources']}
-    checks, private = {}, {}
+    checks, private, comparisons = {}, {}, {}
     for group in queue['inspect']:
         for row in group['series']:
             key = row['source']
-            if row['check'] != 'inspect_changed_original' or key not in PROFILES:
+            if row['check'] != 'inspect_changed_original':
+                continue
+            name = group['authority']
+            if name in BASELINES:
+                try:
+                    proof, comparisons[key] = _compare_trial(by_key[key], state['robots'][name], store)
+                    private.setdefault('trial_comparisons', {})[key] = proof
+                except Exception:
+                    comparisons[key] = dict(state='unverified')
+            if key not in PROFILES:
                 continue
             authority, digest = PROFILES[key]
             if authority != group['authority']:
@@ -261,6 +335,7 @@ def inspect_refresh(ledger, state, store):
             except Exception:
                 checks[key] = dict(state='unverified')
     return private, dict(checked_series=queue['series'], routing=queue['checks'], profiles=checks,
+                         trial_comparisons=comparisons,
                          series_checks=queue['series_checks'],
                          review_targets=[group['authority'] for group in queue['inspect']],
                          approvals=0, publications=0)

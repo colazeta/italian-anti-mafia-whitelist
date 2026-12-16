@@ -15,13 +15,13 @@ from white_list_archive.acquisition.dec03_landing_review import (
 HOST = "https://prefettura.interno.gov.it"
 PINS = {
     # No edition day is established for this pair; neither filename nor check time is a date.
-    "siena": ("2026-12-16T00:35:01.921340+00:00", None, "expansion", (
+    "siena": ("2026-12-16T15:33:12.820111+00:00", None, "expansion", (
         ("listed", "/it/prefetture/siena/elenco-ditte-white-list",
-         "5c4f45431e7125c1ca8a7246f1d15a431e5c4c003dc6407af05212888fdd0921", 78466,
-         "/sites/default/files/94/2026-12/white-nuova-26.pdf",
-         "965138d162c221a56ff49029bdaf8b38e0de23747e840e0057e6893a385d7646", 947174),
+         "762f1be7e7492bedef88f466f0f4160e2e1971f240c417c7bbe097b670a4656d", 77840,
+         "/sites/default/files/94/2026-12/white-nuova-27.pdf",
+         "ac5d8ade308fbb3ad7eb04031bda414b276ad0eee3b078d7c02c5abf8de42357", 947909),
         ("applicant", "/it/prefetture/siena/imprese-richiedenti-iscrizione-white-list-0",
-         "1e924e23898071ee96d4215c9cf0eda59d8092b013720f3ccd1dc599f15645fc", 78529,
+         "5ad9ee0eaa9151b2cdda1f8a288e76cf5446e393b41fbfd8ed9b0728b3a513ad", 77901,
          "/sites/default/files/94/2026-12/white-list-iscrizione-19.doc",
          "1c98fc568e1d2b6b3b84956814ac5e8f2ad0f9198dd64eedceb23159cf578e52", 356864),
     )),
