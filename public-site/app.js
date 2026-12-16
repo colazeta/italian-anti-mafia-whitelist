@@ -327,6 +327,29 @@ function nationalCoverage(directory){
 }
 // Generated with scripts/verify_documentary_publication.py --refresh-totals.
 const STATUS_TOTALS = [{"authority":"biella","basis":"edizione","day":"2026-12-14","listed":205,"pending":20,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":23,"total":248},{"authority":"como","basis":"edizione","day":"2026-12-15","listed":350,"pending":17,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":46,"total":413},{"authority":"potenza","basis":"osservazione","day":"2026-12-13","listed":272,"pending":376,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49120304516/job/151099850375","renewal_update_in_progress":410,"total":1058},{"authority":"taranto","basis":"edizione","day":"2026-12-16","listed":222,"pending":222,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":178,"total":622}]; // documentary counts
+const DOCUMENT_COUNTS = {"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49899820086/job/153783343832","rows":[{"applicant":19,"day":"2026-12-09","listed":353,"name":"Oristano","note":"La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare."},{"applicant":27,"day":"2026-12-03","listed":438,"name":"Savona","note":"Sono incluse posizioni scadute e domande con esito. Un identificativo resta incerto."}]}; // document occurrences
+function documentCounts(){
+  const lines=['prefettura,data_fonte,occorrenze_elenco_iscritte,occorrenze_elenco_richiedenti,unita,nota,fonte,verifica'];
+  const cards=DOCUMENT_COUNTS.rows.map(row=>{
+    const url='https://prefettura.interno.gov.it/it/prefetture/'+row.name.toLowerCase()+'/evidenza/white-list';
+    lines.push([row.name,row.day,row.listed,row.applicant,'occorrenze documentali',row.note,url,DOCUMENT_COUNTS.proof].join(','));
+    return `<article>
+      <h3>${esc(row.name)} <span>${esc(displayDate(row.day))}</span></h3>
+      <dl><div><dt>Elenco delle iscritte</dt><dd>${fmt(row.listed)}</dd></div>
+          <div><dt>Elenco delle richiedenti</dt><dd>${fmt(row.applicant)}</dd></div></dl>
+      <p>${esc(row.note)}</p>
+      <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Fonte ufficiale di ${esc(row.name)}</a>
+    </article>`;
+  });
+  return `<details class="pref-gaps" id="document-counts">
+    <summary>Oristano e Savona · elenchi in verifica · CSV</summary>
+    <p>Contiamo le occorrenze nei documenti, incluse le ripetizioni. I numeri non indicano imprese distinte, iscrizioni attive o domande pendenti. Le singole posizioni sono escluse dal registro nazionale pubblicato.</p>
+    <div class="source-cards">${cards.join('')}</div>
+    <p><a class="btn linkbtn" download="occorrenze-documentali.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(lines.join('\n')+'\n')}">Scarica i conteggi CSV</a>
+    <a href="${esc(DOCUMENT_COUNTS.proof)}" target="_blank" rel="noopener noreferrer">Verifica dei conteggi</a></p>
+  </details>`;
+}
+
 function sourceTotals(){
   const lines=['prefettura,data,tipo_data,iscritte,rinnovo_o_aggiornamento,domande_pendenti,osservazioni,verifica'];
   const cards=STATUS_TOTALS.map(row=>{
@@ -364,7 +387,7 @@ function drawPrefectures(){
     return `<tr><td><b>${esc(r.jurisdiction_name)}</b>${companies}${hasCheck&&r.authority_key==='taranto'?'<div class="small"><a id="taranto-verifica" href="#taranto">Verifica documentale</a></div>':''}</td><td>${mapBadge(r.mapping_status)}</td><td>${esc((r.published_registers||[]).join(' · ')||'—')}</td><td class="nowrap">${esc(displayDate(r.last_source_update,'Non disponibile'))}</td><td class="nowrap">${esc(displayDate(r.last_project_check,'Non registrata'))}</td><td>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Consulta la fonte ufficiale</a>`:'—'}</td></tr>`;
   }).join('');
   const counts=PREFECTURES.prefectures.reduce((a,r)=>(a[r.mapping_status]=(a[r.mapping_status]||0)+1,a),{});
-  $('#view-prefectures').innerHTML=nationalCoverage(PREFECTURES.prefectures)+sourceTotals()+
+  $('#view-prefectures').innerHTML=nationalCoverage(PREFECTURES.prefectures)+sourceTotals()+documentCounts()+
     section('CERCA UNA PREFETTURA',`<div class="toolbar"><label for="pref-q">Cerca</label><input id="pref-q" type="search" value="${esc(prefectureState.query)}" placeholder="Prefettura / provincia…"><label for="pref-status">Disponibilità</label><select id="pref-status">${option('all',`Tutte (${fmt(PREFECTURES.prefectures.length)})`,prefectureState.status)}${option('missing',`Senza dati pubblicati (${fmt(PREFECTURES.prefectures.length-(counts.published||0))})`,prefectureState.status)}${Object.entries(MAP_STATUS).map(([k,v])=>option(k,`${v} (${fmt(counts[k])})`,prefectureState.status)).join('')}</select><a class="btn linkbtn" href="data/prefectures.csv" download>CSV</a><a class="btn linkbtn" href="data/prefectures.json" download>JSON</a></div><div class="note">Una fonte individuata non significa che i dati siano già consultabili nell’archivio. La data dell’edizione è quella registrata in questa release, non necessariamente la più recente pubblicata dalla Prefettura. La verifica della pagina indica quando il progetto ne ha controllato il percorso ufficiale, non quando ha approvato una nuova edizione. Nessuna di queste date certifica lo stato attuale di un’impresa.</div>`)+
     section(`PREFETTURE — ${fmt(all.length)} RISULTATI`,`${pagination('pref-',prefectureState,pages,'top')}<div class="gridwrap"><table class="grid prefecture-grid"><thead><tr><th>Prefettura / territorio</th><th>Disponibilità</th><th>Registri consultabili</th><th>Edizione nota nel dataset</th><th>Pagina verificata il</th><th>Fonte</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Nessuna Prefettura corrisponde ai filtri selezionati.</td></tr>'}</tbody></table></div>${pagination('pref-',prefectureState,pages,'bottom')}`,'prefecture-results');
   $('#pref-q').addEventListener('input',e=>{prefectureState.query=e.target.value;prefectureState.page=1;redrawSearch('#pref-q',drawPrefectures,e.target)});

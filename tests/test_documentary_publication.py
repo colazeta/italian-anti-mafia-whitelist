@@ -113,3 +113,10 @@ def test_unqualified_evidence_cannot_enter_aggregate_comparison(case):
         proof = (audit.digest(audit.canonical(trial)), *proof[1:])
     with pytest.raises(ValueError):
         audit.status_row(stem, trial, proof)
+
+
+def test_document_counts_reject_changed_observations():
+    files = shell()
+    altered = files['app.js'].replace(b'"listed":438', b'"listed":437')
+    with pytest.raises(ValueError, match='document occurrences'):
+        audit.validate({**files, 'app.js': altered})

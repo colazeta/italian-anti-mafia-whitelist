@@ -188,6 +188,18 @@ def check_rights(shell):
         raise ValueError('Missing or changed privacy contact and rights information')
 
 
+DOCUMENT_DATA = re.compile(rb"^const DOCUMENT_COUNTS = (.+); // document occurrences$", re.M)
+DOCUMENT_COUNTS = dict(
+    proof='https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49899820086/job/153783343832',
+    rows=[
+        dict(name='Oristano', day='2026-12-09', listed=353, applicant=19,
+             note='La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare.'),
+        dict(name='Savona', day='2026-12-03', listed=438, applicant=27,
+             note='Sono incluse posizioni scadute e domande con esito. Un identificativo resta incerto.'),
+    ],
+)
+
+
 def validate(shell):
     approved = expected()
     if (RESEARCH.findall(shell['robots.js']) != [canonical(research())]
@@ -201,6 +213,9 @@ def validate(shell):
                                                           b'2016/679/oj/ita', b'3134436')):
         raise ValueError('Missing public privacy note')
     check_rights(shell)
+    if (DOCUMENT_DATA.findall(shell['app.js']) != [canonical(DOCUMENT_COUNTS)]
+            or b'download="occorrenze-documentali.csv"' not in shell['app.js']):
+        raise ValueError('Unverified document occurrences or missing export')
     if (STATUS_DATA.findall(shell['app.js']) != [canonical(status_totals())]
             or b'download="stati-documentali.csv"' not in shell['app.js']
             or b'id="source-totals"' not in shell['app.js']):
@@ -229,7 +244,7 @@ def confirm(base_url, shell, *, fetch=download, sleep=time.sleep):
                 sleep(5*attempt)
     if validate(live) != identity:
         raise ValueError('Online comparison identity changed')
-    return dict(status_totals_verified=status_identities(), documentary_comparison_verified=identity, authority_key='taranto',
+    return dict(document_counts=DOCUMENT_COUNTS, status_totals_verified=status_identities(), documentary_comparison_verified=identity, authority_key='taranto',
                 reference_date=expected()['checks'][0]['reference_date'], registry_publications_attributed=0,
                 research_csv_sha256=digest(research_csv()), privacy_note_verified=True, rights_contact_verified=True, public_assets={k: digest(v) for k, v in live.items()})
 
