@@ -220,3 +220,14 @@ def test_real_pdfium_glyphs_on_synthetic_ruled_page(monkeypatch):
             box = rows[0].bounds[4]
             assert sv._glyph_check(layer, box, page.get_height(), rows[0].cells[4],
                                    'unrelated') == 'glyph_grid_only'
+
+
+def test_wording_requires_two_complete_outcome_readings_even_with_id_hold(monkeypatch):
+    docs = _pair(monkeypatch)
+    rows, signals = sv._read(docs['listed'], 'listed')
+    comparison = dict(signals['pdfium_comparison'], identifier_matches=1, all_cells_match=1)
+    assert sv._confirmed_wording(rows, comparison) == sv._OUTCOMES
+    for field in ('outcome_matches', 'rows', 'ordinal_matches'):
+        assert not sv._confirmed_wording(rows, dict(comparison, **{field:1}))
+    assert not sv._confirmed_wording(rows[::-1], comparison)
+    assert not sv._confirmed_wording(rows, {})

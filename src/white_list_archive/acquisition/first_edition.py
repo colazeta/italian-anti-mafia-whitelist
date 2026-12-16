@@ -41,6 +41,8 @@ declared_columns encoded_row_elements encoded_cell_elements explicit_tail_rows_f
 row_partition_reconciled duplicate_identifier_occurrences distinct_caption_date_candidates hidden_rows caption_role_conflicts
 """
 GROUPS = {
+    "section_memberships": "I II III IV V VI VII VIII IX X",
+    "confirmed_wording": "nulla_osta rinnovo nulla_osta_scaduto rinnovo_scaduto in_fase_di_rinnovo",
     "counts": """nonempty formula_cells repeated_cells headerless_sheets unresolved no_layout leading_context
         direct_candidates peer_candidates header_rows section_headings section_conflicts no_section_evidence
         leading_role_matched leading_role_conflict cross_role_status complex_candidate_rows

@@ -423,3 +423,17 @@ def test_repeated_wrapped_institutional_headings_only():
         return _leading_context(book, book.held[0])
     assert check(title)
     assert not check(title + ' PRIVATE SRL')
+
+
+def test_split_caption_needs_exact_fragments_and_adjacency():
+    from white_list_archive.parsers.oristano_ods import _leading_context
+    def check(*rows):
+        book = intake._read_book(ods(sheet(HEADER, PAIR), sheet(*rows, PAIR),
+                                     sheet(HEADER, PAIR)), 'listed')
+        assert len(book.held) == 2
+        return [_leading_context(book, s) for s in book.held]
+    start = merged('Prefettura di')
+    assert check(start, merged('Oristano')) == [True, True]
+    assert check(start, row(''), merged('Oristano')) == [False, False]
+    assert check(start, merged('Oristano SRL')) == [False, False]
+    assert check(merged('Oristano'), start) == [False, False]
