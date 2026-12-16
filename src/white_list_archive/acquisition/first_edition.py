@@ -23,6 +23,8 @@ ORISTANO_PAGES = {
 SCALARS = """
 trial_records trial_unknown_status trial_reconciled trial_context_confirmed trial_context_unresolved
 trial_context_activity trial_context_institution trial_context_column trial_context_numeric
+trial_context_repeated trial_context_caption trial_context_heading trial_context_notice
+trial_context_company trial_context_section_word trial_context_legal trial_context_single_word
 trial_context_empty trial_context_date trial_context_merged trial_peer_holds trial_identity_holds trial_date_holds trial_corporate_rows
 residual_rows exact_overlap unheaded_tables missing_section_tables
 pages observations physical_rows header_rows blank_rows number_only_rows complete_ordinals
@@ -85,11 +87,13 @@ GROUPS = {
         corporate_form_clue corporate_name_hold contact_clue other_field_code_clue identifier_code_clue
         expiry_date_unresolved calendar_cells_without_role unclassified_numeric unclassified_line_break
         invalid_eleven_digit_check inverted_first_period expiry_on_or_after_footer""",
-    "text": "literal_authority",
-    "pdfium": "available literal_authority",
+    "text": "literal_authority other_authority_clue spaced_authority_clue territory_clue",
+    "pdfium": "available literal_authority other_authority_clue spaced_authority_clue territory_clue",
     "pdfium_comparison": """available rows absent_boxes all_cells_match ordinal_matches
         name_matches identifier_matches outcome_matches identifier_spacing_only
-        identifier_missing_extraction identifier_text_difference""",
+        identifier_missing_extraction identifier_text_difference
+        glyph_grid_only glyph_bounded_only glyph_ambiguous glyph_unavailable grid_checksum_valid
+        bounded_checksum_valid same_character_inventory one_reader_contains_other""",
     "vicenza_review": """unbound_empty unbound_numeric unbound_sequence unbound_alpha_pair unbound_calendar
         unbound_other unbound_identifier unbound_activity_hint unbound_address_hint unbound_number_hint
         unbound_date_hint unbound_status_hint unbound_protocol_hint unbound_tax_hint unbound_other_hint
@@ -180,7 +184,7 @@ def _population(item):
                     if type(labels) is not list or len(labels) > 3:
                         raise ValueError("Invalid date count")
                     subset["labelled_document_dates"] = [date.fromisoformat(d).isoformat() for d in labels]
-    for name in ("header_date", "caption_date_candidate"):
+    for name in ("header_date", "caption_date_candidate", "footer_update_date"):
         if item.get(name):
             result[name] = date.fromisoformat(item[name]).isoformat()
     if not result:

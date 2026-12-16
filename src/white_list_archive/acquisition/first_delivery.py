@@ -109,6 +109,12 @@ def route(row, robot, revision, selector, national):
                   robot_revision=revision, baseline_manifest_sha256=digest(selector),
                   inputs=pins, physical_reader=first_edition.READERS.get(key), next_action=action,
                   publication_approved=False)
+    if key == 'savona' and row.get('verified') and row.get('pages'):
+        from .savona_intake import documentary_date
+        day = documentary_date(row, pins)
+        if day:
+            result['linked_pdf_update'] = packet['linked_pdf_update'] = day
+            result['next_action'] = packet['next_action'] = 'reconcile_identifier_and_review_statuses'
     if action == 'prepare_private_trial':
         trial = _oristano_trial(row, pins, revision, selector, national)
         packet['request'] = trial

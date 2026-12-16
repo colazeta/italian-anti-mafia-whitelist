@@ -175,3 +175,36 @@ def test_second_reader_unavailable_has_no_implied_agreement(monkeypatch):
     for role in docs:
         assert result[role]["pdfium_comparison"] == result[role]["pdfium"] == {"available": False}
     assert "PRIVATE" not in repr(result)
+
+
+def test_centred_glyphs_compare_but_never_fill_missing_content():
+    class Layer:
+        def count_chars(self):
+            return 3
+        def get_charbox(self, i):
+            return (10*i, 1, 10*i+2, 4)
+        def get_text_range(self, i, count, errors):
+            return '123'[i]
+    assert sv._glyph_check(Layer(), (0,0,20,10), 10, '12','123') == 'glyph_grid_only'
+    assert sv._glyph_check(Layer(), (0,0,20,10), 10, '123','12') == 'glyph_bounded_only'
+    assert sv._glyph_check(Layer(), (1,0,20,10), 10, '12','123') == 'glyph_ambiguous'
+
+
+def test_document_date_requires_both_roles_pinned_and_all_margins():
+    from pathlib import Path
+    pins = {p["population_scope"]:p for p in json.loads(
+        Path('data/source_registry/reviewed_capture_bindings.json').read_bytes())['bindings']
+        if p['authority_key']=='savona'}
+    physical = {r:dict(first_title_matches=True, footer_update_date='2026-12-03',
+                       counts=dict(footers_outside_table=sv._PROFILE[r][0]),
+                       text=dict(other_authority_clue=False),
+                       pdfium=dict(available=True,other_authority_clue=False)) for r in pins}
+    row = dict(authority='savona', status='distinct_labelled_pair', expected=1, pages=1,
+               verified={k:[v['sha256']] for k,v in pins.items()}, links=dict.fromkeys(pins,1),
+               intake=dict(status='receipts_verified', physical=physical))
+    assert sv.documentary_date(row,pins)=='2026-12-03'
+    physical['applicant']['counts']['footers_outside_table']-=1
+    assert sv.documentary_date(row,pins) is None
+    physical['applicant']['counts']['footers_outside_table']+=1
+    row['verified']['listed']=row['verified']['applicant']
+    assert sv.documentary_date(row,pins) is None
