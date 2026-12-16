@@ -79,9 +79,9 @@ def draft(trial, proof):
         'la copertura territoriale, la frequenza degli aggiornamenti e la composizione delle attività. '
         'Le differenze tra versioni non dimostrano revoche, illeciti o variazioni della posizione giuridica di una singola impresa.','',
         f"**Perimetro verificato** · {profile['rows']} osservazioni documentali in {profile['series']} serie. "
-        'La stessa impresa può comparire più volte. La data del documento non è la data di un provvedimento.','',
+        'La stessa impresa può comparire più volte. La data di riferimento può indicare il giorno della rilevazione o un aggiornamento della pagina; da sola non attesta la data di un’edizione o di un provvedimento.','',
         '## Fonti e copertura','',
-        '| Serie | Data della fonte | Righe | Metodo |','| --- | --- | ---: | --- |']
+        '| Serie | Data di riferimento | Righe | Metodo |','| --- | --- | ---: | --- |']
     for src in trial['config']['sources']:
         k = _exact(src['source_key'],'[a-z0-9][a-z0-9_-]*')
         parser = _exact(src['parser'], '[A-Za-z0-9_.-]+')

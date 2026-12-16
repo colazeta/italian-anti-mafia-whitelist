@@ -2,11 +2,11 @@
 
 **Ricerca storica e monitoraggio civico.** Il progetto documenta come cambiano nel tempo gli elenchi delle Prefetture. Permette a cittadini, ricercatori e associazioni di misurare la copertura territoriale, la frequenza degli aggiornamenti e la composizione delle attività. Le differenze tra versioni non dimostrano revoche, illeciti o variazioni della posizione giuridica di una singola impresa.
 
-**Perimetro verificato** · 1058 osservazioni documentali in 1 serie. La stessa impresa può comparire più volte. La data del documento non è la data di un provvedimento.
+**Perimetro verificato** · 1058 osservazioni documentali in 1 serie. La stessa impresa può comparire più volte. La data di riferimento può indicare il giorno della rilevazione o un aggiornamento della pagina; da sola non attesta la data di un’edizione o di un provvedimento.
 
 ## Fonti e copertura
 
-| Serie | Data della fonte | Righe | Metodo |
+| Serie | Data di riferimento | Righe | Metodo |
 | --- | --- | ---: | --- |
 | potenza-combined | 2026-12-13 | 1058 | potenza_combined@2 |
 
