@@ -51800,11 +51800,11 @@
     },
     "rovigo": {
       "authority_key": "rovigo",
-      "checked_at": "2026-12-16T15:43:05.485868+00:00",
+      "checked_at": "2026-12-16T17:24:39.999472+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-16T15:43:05.485868+00:00",
+      "last_successful_check_at": "2026-12-16T17:24:39.999472+00:00",
       "requests": 3,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list"
@@ -51869,12 +51869,12 @@
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-wl_0.doc": {
           "first_seen_at": "2026-12-14T21:18:59.368789+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list",
-          "last_seen_at": "2026-12-16T15:43:05.485868+00:00"
+          "last_seen_at": "2026-12-16T17:24:39.999472+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-wl_0.doc": {
           "first_seen_at": "2026-12-14T21:18:59.368789+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list",
-          "last_seen_at": "2026-12-16T15:43:05.485868+00:00"
+          "last_seen_at": "2026-12-16T17:24:39.999472+00:00"
         }
       },
       "discovered_documents": [
@@ -51884,22 +51884,22 @@
       "external_links_for_review": [],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-16T15:43:05.485868+00:00",
+      "cycle_started_at": "2026-12-16T17:24:39.999472+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list": {
-          "sha256": "defbe0f4c6670bf33acd5ff7093eb59d65a25cd50f1b1f9e0581fed25310c231",
+          "sha256": "dec2027e1ff66d33cf9fa5c79f1d36d006e55f0b35e94920b27c27272a61c649",
           "byte_size": 145355,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list",
-          "etag": "\"1797435786-gzip\"",
-          "last_modified": "Wed, 16 Dec 2026 15:43:06 GMT",
-          "last_checked_at": "2026-12-16T15:43:05.485868+00:00",
+          "etag": "\"1797441880-gzip\"",
+          "last_modified": "Wed, 16 Dec 2026 17:24:40 GMT",
+          "last_checked_at": "2026-12-16T17:24:39.999472+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "defbe0f4c6670bf33acd5ff7093eb59d65a25cd50f1b1f9e0581fed25310c231",
+          "archived_sha256": "dec2027e1ff66d33cf9fa5c79f1d36d006e55f0b35e94920b27c27272a61c649",
           "capture_ids": [
-            "849f6ceb-e40e-479d-a85c-fb4aa75be6ac"
+            "9c5bbcb2-1baf-47b4-8ba0-628f9d9b1eec"
           ],
           "capture_history": [
             {
@@ -52779,6 +52779,16 @@
               "byte_size": 145355,
               "content_type": "text/html; charset=UTF-8",
               "captured_at": "2026-12-16T15:43:07.527948+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "9c5bbcb2-1baf-47b4-8ba0-628f9d9b1eec",
+              "source_key": "rovigo-robot-discovery",
+              "sha256": "dec2027e1ff66d33cf9fa5c79f1d36d006e55f0b35e94920b27c27272a61c649",
+              "byte_size": 145355,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-16T17:24:41.102900+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -55047,12 +55057,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-wl_0.doc",
           "etag": "\"18e00-66293d4f80613\"",
           "last_modified": "Mon, 14 Dec 2026 08:28:53 GMT",
-          "last_checked_at": "2026-12-16T15:43:05.485868+00:00",
+          "last_checked_at": "2026-12-16T17:24:39.999472+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "eef1510b0ee4a9a2bdfd99b82002b8d19f1a9b22a38a334208d153c3516fd2c3",
           "capture_ids": [
-            "d149a031-7e83-4f21-918b-34882cd604dc"
+            "c3af8294-ca5c-41b4-a07b-375b92038038"
           ],
           "capture_history": [
             {
@@ -55094,6 +55104,30 @@
               "captured_at": "2026-12-16T15:43:10.191419+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "c3af8294-ca5c-41b4-a07b-375b92038038",
+              "source_key": "rovigo-robot-discovery",
+              "sha256": "eef1510b0ee4a9a2bdfd99b82002b8d19f1a9b22a38a334208d153c3516fd2c3",
+              "byte_size": 101888,
+              "content_type": "application/msword",
+              "captured_at": "2026-12-16T17:24:43.709291+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "10f29ecf-b17d-417e-9e5b-17a050ac93be",
+              "source_key": "rovigo-applicants",
+              "sha256": "eef1510b0ee4a9a2bdfd99b82002b8d19f1a9b22a38a334208d153c3516fd2c3",
+              "byte_size": 101888,
+              "content_type": "application/msword",
+              "captured_at": "2026-12-16T17:24:44.766842+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-16T17:24:39.999472+00:00",
+              "population_scope": "applicant"
             }
           ]
         },
@@ -55104,12 +55138,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-wl_0.doc",
           "etag": "\"78800-66293d36a9014\"",
           "last_modified": "Mon, 14 Dec 2026 08:28:26 GMT",
-          "last_checked_at": "2026-12-16T15:43:05.485868+00:00",
+          "last_checked_at": "2026-12-16T17:24:39.999472+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "d45a19f74d465c6ed1507adbf8109504965582b48653fafb6716d84e7bd73c5f",
           "capture_ids": [
-            "6dbc07fc-25a8-4009-9ac7-50ac9d946bf8"
+            "4d090bf7-cb69-4366-9053-f56ee862dd92"
           ],
           "capture_history": [
             {
@@ -55151,13 +55185,37 @@
               "captured_at": "2026-12-16T15:43:12.950297+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "4d090bf7-cb69-4366-9053-f56ee862dd92",
+              "source_key": "rovigo-robot-discovery",
+              "sha256": "d45a19f74d465c6ed1507adbf8109504965582b48653fafb6716d84e7bd73c5f",
+              "byte_size": 493568,
+              "content_type": "application/msword",
+              "captured_at": "2026-12-16T17:24:47.195035+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "cbf51c58-0cbc-4322-b10f-6a7f4b7ec664",
+              "source_key": "rovigo-listed",
+              "sha256": "d45a19f74d465c6ed1507adbf8109504965582b48653fafb6716d84e7bd73c5f",
+              "byte_size": 493568,
+              "content_type": "application/msword",
+              "captured_at": "2026-12-16T17:24:48.620594+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-16T17:24:39.999472+00:00",
+              "population_scope": "listed"
             }
           ]
         }
       },
-      "population_mapping_reviewed": false,
+      "population_mapping_reviewed": true,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49832890338"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49858486380"
     },
     "trento": {
       "authority_key": "trento",
@@ -222789,35 +222847,15 @@
     },
     "vicenza": {
       "authority_key": "vicenza",
-      "checked_at": "2026-12-16T15:46:26.521435+00:00",
-      "status": "changed",
+      "checked_at": "2026-12-16T17:25:24.496347+00:00",
+      "status": "partial",
       "mode": "capture",
       "requested_mode": "capture",
       "last_successful_check_at": "2026-12-16T15:46:26.521435+00:00",
-      "requests": 16,
-      "changed_urls": [
-        "https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list",
-        "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie"
-      ],
+      "requests": 1,
+      "changed_urls": [],
       "new_urls": [],
-      "captured_urls": [
-        "https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list",
-        "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/dicembre-2026-elenco-veicoli-sequestrati-fermati_0.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_2.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_3.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-11/novembre-2026-elenco-veicoli-sequestrati-fermati_5.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-10/ottobre-2026-elenco-veicoli-sequestrati-fermati_2.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-09/settembre-2026-elenco-veicoli-sequestrati-fermati_0.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-09/agosto-2026-elenco-veicoli-sequestrati-fermati_1.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-07/luglio-2026-elenco-veicoli-sequestrati-fermati_2.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-06/giugno-2026-elenco-veicoli-sequestrati-fermati_5.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-05/maggio-2026-elenco-veicoli-sequestrati-fermati_3.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-04/aprile-2026-elenco-veicoli-sequestrati-fermati_5.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-03/marzo-2026-elenco-veicoli-sequestrati-fermati_4.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-02/gennaio-2026-elenco-veicoli-sequestrati-fermati_0.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-02/febbraio-2026-elenco-veicoli-sequestrati-fermati_5.xlsx"
-      ],
+      "captured_urls": [],
       "document_observations": {
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-11/antimafia-white-list-imprese-richiedenti_0.xlsx": {
           "first_seen_at": "2026-11-13T23:01:10.792750+00:00",
@@ -222980,29 +223018,20 @@
           "last_seen_at": "2026-12-16T15:46:26.521435+00:00"
         }
       },
-      "discovered_documents": [
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-02/febbraio-2026-elenco-veicoli-sequestrati-fermati_5.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-02/gennaio-2026-elenco-veicoli-sequestrati-fermati_0.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-03/marzo-2026-elenco-veicoli-sequestrati-fermati_4.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-04/aprile-2026-elenco-veicoli-sequestrati-fermati_5.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-05/maggio-2026-elenco-veicoli-sequestrati-fermati_3.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-06/giugno-2026-elenco-veicoli-sequestrati-fermati_5.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-07/luglio-2026-elenco-veicoli-sequestrati-fermati_2.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-09/agosto-2026-elenco-veicoli-sequestrati-fermati_1.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-09/settembre-2026-elenco-veicoli-sequestrati-fermati_0.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-10/ottobre-2026-elenco-veicoli-sequestrati-fermati_2.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-11/novembre-2026-elenco-veicoli-sequestrati-fermati_5.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_3.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_2.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/dicembre-2026-elenco-veicoli-sequestrati-fermati_0.xlsx"
-      ],
-      "external_links_for_review": [
-        "https://www1.prefettura.it/vicenza/contenuti/White_list_elenco_imprese_iscritte-64471.htm"
-      ],
+      "discovered_documents": [],
+      "external_links_for_review": [],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-16T15:46:26.521435+00:00",
-      "errors": [],
+      "cycle_started_at": "2026-12-16T17:25:24.496347+00:00",
+      "errors": [
+        {
+          "url": "https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list",
+          "error": "HTTPError",
+          "http_status": 403,
+          "stage": "acquisition",
+          "verified_capture_ids": []
+        }
+      ],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list": {
           "sha256": "4be7649e026b5cfc77a2d4cc9fad9bf6f0dc8c9dd2bb8733c0c7e03198f82372",
@@ -238691,7 +238720,7 @@
       },
       "population_mapping_reviewed": false,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49832890338"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49858486380"
     },
     "benevento": {
       "authority_key": "benevento",
@@ -325661,11 +325690,11 @@
     },
     "la-spezia": {
       "authority_key": "la-spezia",
-      "checked_at": "2026-12-16T15:38:20.530918+00:00",
+      "checked_at": "2026-12-16T17:24:07.304089+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-16T15:38:20.530918+00:00",
+      "last_successful_check_at": "2026-12-16T17:24:07.304089+00:00",
       "requests": 3,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/spezia/evidenza/white-list",
@@ -325683,22 +325712,22 @@
       "external_links_for_review": [],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-16T15:38:20.530918+00:00",
+      "cycle_started_at": "2026-12-16T17:24:07.304089+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/spezia/evidenza/white-list": {
-          "sha256": "19b8bd006089b5c5a51046f5b1a4b95832106279763ad08e9fd374c6e5776f76",
+          "sha256": "e88abfdd69abb0bf38e08f6d2da01bb536ecfd70f59fab81ee1e8c8dbe422117",
           "byte_size": 116229,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/spezia/evidenza/white-list",
-          "etag": "\"1797435501-gzip\"",
-          "last_modified": "Wed, 16 Dec 2026 15:38:21 GMT",
-          "last_checked_at": "2026-12-16T15:38:20.530918+00:00",
+          "etag": "\"1797441742-gzip\"",
+          "last_modified": "Wed, 16 Dec 2026 17:22:22 GMT",
+          "last_checked_at": "2026-12-16T17:24:07.304089+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "19b8bd006089b5c5a51046f5b1a4b95832106279763ad08e9fd374c6e5776f76",
+          "archived_sha256": "e88abfdd69abb0bf38e08f6d2da01bb536ecfd70f59fab81ee1e8c8dbe422117",
           "capture_ids": [
-            "e93edc1e-3a3b-43a7-af1f-bf01ff61a477"
+            "d59f07f7-7df5-4d6b-898c-de38499eb07a"
           ],
           "capture_history": [
             {
@@ -326560,22 +326589,32 @@
               "captured_at": "2026-12-16T15:38:22.701368+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "d59f07f7-7df5-4d6b-898c-de38499eb07a",
+              "source_key": "la-spezia-robot-discovery",
+              "sha256": "e88abfdd69abb0bf38e08f6d2da01bb536ecfd70f59fab81ee1e8c8dbe422117",
+              "byte_size": 116229,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-16T17:24:08.394471+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list": {
-          "sha256": "53540f5298b3d2e8dce603dc2509b66d29a65e05845283ddc0e50a936cf5e867",
+          "sha256": "513d1d126cb538e693239d9f38fb85cf016f4acc767b041cb110e908b31e179e",
           "byte_size": 81784,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list",
-          "etag": "\"1797435508-gzip\"",
-          "last_modified": "Wed, 16 Dec 2026 15:38:28 GMT",
-          "last_checked_at": "2026-12-16T15:38:20.530918+00:00",
+          "etag": "\"1797441854-gzip\"",
+          "last_modified": "Wed, 16 Dec 2026 17:24:14 GMT",
+          "last_checked_at": "2026-12-16T17:24:07.304089+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "53540f5298b3d2e8dce603dc2509b66d29a65e05845283ddc0e50a936cf5e867",
+          "archived_sha256": "513d1d126cb538e693239d9f38fb85cf016f4acc767b041cb110e908b31e179e",
           "capture_ids": [
-            "ff4e9c3a-c17f-4860-be99-203ba0dfc9f6"
+            "cb759751-37f0-4a19-8325-5925c7c46794"
           ],
           "capture_history": [
             {
@@ -327457,22 +327496,32 @@
               "captured_at": "2026-12-16T15:38:30.221692+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "cb759751-37f0-4a19-8325-5925c7c46794",
+              "source_key": "la-spezia-robot-discovery",
+              "sha256": "513d1d126cb538e693239d9f38fb85cf016f4acc767b041cb110e908b31e179e",
+              "byte_size": 81784,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-16T17:24:15.732153+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-iscritte-alla-white-list": {
-          "sha256": "bd63c339106e405d509ee4f6bbc358f16d3e100fa2f7488c0e5e1124c0301cd5",
+          "sha256": "6ab4bdba19b186db5371a7827f4b12b4ace4d30f1437c2dbacccec3d00d8620a",
           "byte_size": 148187,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-iscritte-alla-white-list",
-          "etag": "\"1797435505-gzip\"",
-          "last_modified": "Wed, 16 Dec 2026 15:38:25 GMT",
-          "last_checked_at": "2026-12-16T15:38:20.530918+00:00",
+          "etag": "\"1797441851-gzip\"",
+          "last_modified": "Wed, 16 Dec 2026 17:24:11 GMT",
+          "last_checked_at": "2026-12-16T17:24:07.304089+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "bd63c339106e405d509ee4f6bbc358f16d3e100fa2f7488c0e5e1124c0301cd5",
+          "archived_sha256": "6ab4bdba19b186db5371a7827f4b12b4ace4d30f1437c2dbacccec3d00d8620a",
           "capture_ids": [
-            "1da83ee8-59d0-44dd-b1b9-fc0c46c9eb1f"
+            "6c49811b-50ba-4d35-9f3f-7c7bf73265d9"
           ],
           "capture_history": [
             {
@@ -328354,13 +328403,23 @@
               "captured_at": "2026-12-16T15:38:26.412620+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "6c49811b-50ba-4d35-9f3f-7c7bf73265d9",
+              "source_key": "la-spezia-robot-discovery",
+              "sha256": "6ab4bdba19b186db5371a7827f4b12b4ace4d30f1437c2dbacccec3d00d8620a",
+              "byte_size": 148187,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-16T17:24:12.366209+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         }
       },
       "population_mapping_reviewed": false,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49832890338"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49858486380"
     },
     "milano": {
       "authority_key": "milano",
@@ -493019,11 +493078,11 @@
     },
     "oristano": {
       "authority_key": "oristano",
-      "checked_at": "2026-12-16T15:29:55.852771+00:00",
+      "checked_at": "2026-12-16T17:24:06.410282+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-16T15:29:55.852771+00:00",
+      "last_successful_check_at": "2026-12-16T17:24:06.410282+00:00",
       "requests": 5,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-richiedenti-iscrizione",
@@ -493052,12 +493111,12 @@
         "https://prefettura.interno.gov.it/sites/default/files/69/2026-12/richiedenti_iscrizione_alle_white-list_al-09.12.2026.ods": {
           "first_seen_at": "2026-12-13T02:30:36.536366+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-richiedenti-iscrizione",
-          "last_seen_at": "2026-12-16T15:29:55.852771+00:00"
+          "last_seen_at": "2026-12-16T17:24:06.410282+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/69/2026-12/iscritti_white_list_al-09.12.2026.ods": {
           "first_seen_at": "2026-12-13T02:30:36.536366+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-iscritte",
-          "last_seen_at": "2026-12-16T15:29:55.852771+00:00"
+          "last_seen_at": "2026-12-16T17:24:06.410282+00:00"
         }
       },
       "discovered_documents": [
@@ -493067,22 +493126,22 @@
       "external_links_for_review": [],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-16T15:29:55.852771+00:00",
+      "cycle_started_at": "2026-12-16T17:24:06.410282+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/oristano/evidenza/white-list": {
-          "sha256": "20d61fbdbeac13f16b1c98c53ff353825e3687bfb26798ab7b9a2358c3698b36",
+          "sha256": "395161f32a535f6503be228423f26bb3d71d17bc1935030ddf5c70139b5d6b87",
           "byte_size": 117249,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/oristano/evidenza/white-list",
-          "etag": "\"1797435003-gzip\"",
-          "last_modified": "Wed, 16 Dec 2026 15:30:03 GMT",
-          "last_checked_at": "2026-12-16T15:29:55.852771+00:00",
+          "etag": "\"1797441732-gzip\"",
+          "last_modified": "Wed, 16 Dec 2026 17:22:12 GMT",
+          "last_checked_at": "2026-12-16T17:24:06.410282+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "20d61fbdbeac13f16b1c98c53ff353825e3687bfb26798ab7b9a2358c3698b36",
+          "archived_sha256": "395161f32a535f6503be228423f26bb3d71d17bc1935030ddf5c70139b5d6b87",
           "capture_ids": [
-            "b3624626-a55a-4c47-91bc-0e722cd953be"
+            "6a0c849c-f03b-4670-8a91-3b56dacb373d"
           ],
           "capture_history": [
             {
@@ -493954,22 +494013,32 @@
               "captured_at": "2026-12-16T15:30:05.226220+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "6a0c849c-f03b-4670-8a91-3b56dacb373d",
+              "source_key": "oristano-robot-discovery",
+              "sha256": "395161f32a535f6503be228423f26bb3d71d17bc1935030ddf5c70139b5d6b87",
+              "byte_size": 117249,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-16T17:24:14.264830+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-iscritte": {
-          "sha256": "96044f4dcc57e89ccc30173cd37f9f98957c5a1f9984559dcb17b1d72e2dda42",
+          "sha256": "1f70126a7d36c59d90717675c32c406e985455c9746083bc6c1feb33dc180f08",
           "byte_size": 77241,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-iscritte",
-          "etag": "\"1797434999-gzip\"",
-          "last_modified": "Wed, 16 Dec 2026 15:29:59 GMT",
-          "last_checked_at": "2026-12-16T15:29:55.852771+00:00",
+          "etag": "\"1797441850-gzip\"",
+          "last_modified": "Wed, 16 Dec 2026 17:24:10 GMT",
+          "last_checked_at": "2026-12-16T17:24:06.410282+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "96044f4dcc57e89ccc30173cd37f9f98957c5a1f9984559dcb17b1d72e2dda42",
+          "archived_sha256": "1f70126a7d36c59d90717675c32c406e985455c9746083bc6c1feb33dc180f08",
           "capture_ids": [
-            "5c683264-3fe0-4015-9d70-f325f22d137a"
+            "8c2100e6-75ed-48be-b392-f2361f1f1733"
           ],
           "capture_history": [
             {
@@ -494851,22 +494920,32 @@
               "captured_at": "2026-12-16T15:30:00.940709+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "8c2100e6-75ed-48be-b392-f2361f1f1733",
+              "source_key": "oristano-robot-discovery",
+              "sha256": "1f70126a7d36c59d90717675c32c406e985455c9746083bc6c1feb33dc180f08",
+              "byte_size": 77241,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-16T17:24:11.610459+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-richiedenti-iscrizione": {
-          "sha256": "51eede9816735f05c34be23c8911f7e885a1d760b531f44ee8a97ee694d91fa2",
+          "sha256": "ac5da21f9d2e3d7f8c5101da2072d3e7bed756be0a759fddab53503eb7866eff",
           "byte_size": 77451,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-richiedenti-iscrizione",
-          "etag": "\"1797434996-gzip\"",
-          "last_modified": "Wed, 16 Dec 2026 15:29:56 GMT",
-          "last_checked_at": "2026-12-16T15:29:55.852771+00:00",
+          "etag": "\"1797441847-gzip\"",
+          "last_modified": "Wed, 16 Dec 2026 17:24:07 GMT",
+          "last_checked_at": "2026-12-16T17:24:06.410282+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "51eede9816735f05c34be23c8911f7e885a1d760b531f44ee8a97ee694d91fa2",
+          "archived_sha256": "ac5da21f9d2e3d7f8c5101da2072d3e7bed756be0a759fddab53503eb7866eff",
           "capture_ids": [
-            "344ca596-4b62-4e8f-b30f-fc3c09f42bd6"
+            "d50772f9-c8f1-4fc8-8059-a1b6916e961b"
           ],
           "capture_history": [
             {
@@ -495748,6 +495827,16 @@
               "captured_at": "2026-12-16T15:29:57.418329+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "d50772f9-c8f1-4fc8-8059-a1b6916e961b",
+              "source_key": "oristano-robot-discovery",
+              "sha256": "ac5da21f9d2e3d7f8c5101da2072d3e7bed756be0a759fddab53503eb7866eff",
+              "byte_size": 77451,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-16T17:24:08.000721+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -495892,12 +495981,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/69/2026-12/richiedenti_iscrizione_alle_white-list_al-09.12.2026.ods",
           "etag": "\"6d16-66232e898eea0\"",
           "last_modified": "Wed, 09 Dec 2026 12:50:50 GMT",
-          "last_checked_at": "2026-12-16T15:29:55.852771+00:00",
+          "last_checked_at": "2026-12-16T17:24:06.410282+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "ae36c6de4d7aff793955996d1ccec36444c285373be787d42ea11edada9d0e36",
           "capture_ids": [
-            "b67922a7-9830-490f-8622-2fd73c5e54c6"
+            "923152e2-fe63-4cb6-92bc-3d30be2572cd"
           ],
           "capture_history": [
             {
@@ -495957,6 +496046,16 @@
               "byte_size": 27926,
               "content_type": "application/vnd.oasis.opendocument.spreadsheet",
               "captured_at": "2026-12-16T15:30:07.742297+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "923152e2-fe63-4cb6-92bc-3d30be2572cd",
+              "source_key": "oristano-robot-discovery",
+              "sha256": "ae36c6de4d7aff793955996d1ccec36444c285373be787d42ea11edada9d0e36",
+              "byte_size": 27926,
+              "content_type": "application/vnd.oasis.opendocument.spreadsheet",
+              "captured_at": "2026-12-16T17:24:16.821891+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -496021,6 +496120,18 @@
               "http_status": 200,
               "checked_at": "2026-12-16T15:29:55.852771+00:00",
               "population_scope": "applicant"
+            },
+            {
+              "capture_id": "52b9749e-4441-4d48-a582-9496491016a9",
+              "source_key": "oristano-applicants",
+              "sha256": "ae36c6de4d7aff793955996d1ccec36444c285373be787d42ea11edada9d0e36",
+              "byte_size": 27926,
+              "content_type": "application/vnd.oasis.opendocument.spreadsheet",
+              "captured_at": "2026-12-16T17:24:18.190059+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-16T17:24:06.410282+00:00",
+              "population_scope": "applicant"
             }
           ]
         },
@@ -496031,12 +496142,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/69/2026-12/iscritti_white_list_al-09.12.2026.ods",
           "etag": "\"c61f-66232e2a06dc4\"",
           "last_modified": "Wed, 09 Dec 2026 12:49:10 GMT",
-          "last_checked_at": "2026-12-16T15:29:55.852771+00:00",
+          "last_checked_at": "2026-12-16T17:24:06.410282+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "ba2ff1df3201e92d3785a6d85815af4bacfe20fead56bd80ffb0c368a3e46880",
           "capture_ids": [
-            "bb233254-33df-4236-8be0-e82fbcbb21ef"
+            "c850ca2c-38ba-426d-ae51-ceff566d4ddc"
           ],
           "capture_history": [
             {
@@ -496096,6 +496207,16 @@
               "byte_size": 50719,
               "content_type": "application/vnd.oasis.opendocument.spreadsheet",
               "captured_at": "2026-12-16T15:30:11.802921+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "c850ca2c-38ba-426d-ae51-ceff566d4ddc",
+              "source_key": "oristano-robot-discovery",
+              "sha256": "ba2ff1df3201e92d3785a6d85815af4bacfe20fead56bd80ffb0c368a3e46880",
+              "byte_size": 50719,
+              "content_type": "application/vnd.oasis.opendocument.spreadsheet",
+              "captured_at": "2026-12-16T17:24:20.810710+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -496160,13 +496281,25 @@
               "http_status": 200,
               "checked_at": "2026-12-16T15:29:55.852771+00:00",
               "population_scope": "listed"
+            },
+            {
+              "capture_id": "08ef2bbf-72e6-4ef2-951e-0159c96c590d",
+              "source_key": "oristano-listed",
+              "sha256": "ba2ff1df3201e92d3785a6d85815af4bacfe20fead56bd80ffb0c368a3e46880",
+              "byte_size": 50719,
+              "content_type": "application/vnd.oasis.opendocument.spreadsheet",
+              "captured_at": "2026-12-16T17:24:22.235401+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-16T17:24:06.410282+00:00",
+              "population_scope": "listed"
             }
           ]
         }
       },
       "population_mapping_reviewed": true,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49832890338"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49858486380"
     },
     "potenza": {
       "authority_key": "potenza",
@@ -498961,11 +499094,11 @@
     },
     "savona": {
       "authority_key": "savona",
-      "checked_at": "2026-12-16T15:30:27.389977+00:00",
+      "checked_at": "2026-12-16T17:24:42.611245+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-16T15:30:27.389977+00:00",
+      "last_successful_check_at": "2026-12-16T17:24:42.611245+00:00",
       "requests": 3,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list"
@@ -499030,12 +499163,12 @@
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/richieste-240-2.pdf": {
           "first_seen_at": "2026-12-04T05:21:55.254399+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list",
-          "last_seen_at": "2026-12-16T15:30:27.389977+00:00"
+          "last_seen_at": "2026-12-16T17:24:42.611245+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/whitelist-240-3.pdf": {
           "first_seen_at": "2026-12-04T05:21:55.254399+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list",
-          "last_seen_at": "2026-12-16T15:30:27.389977+00:00"
+          "last_seen_at": "2026-12-16T17:24:42.611245+00:00"
         }
       },
       "discovered_documents": [
@@ -499045,22 +499178,22 @@
       "external_links_for_review": [],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-16T15:30:27.389977+00:00",
+      "cycle_started_at": "2026-12-16T17:24:42.611245+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list": {
-          "sha256": "c47e2ae8ff8bbb127560b2334d325966cf39d7c0f362d234f458563f21a3d983",
+          "sha256": "f2c84eaaea9dc3414c98603b1e7a4ed137e2f8af7f4280ae7e3459b8ff15d1fc",
           "byte_size": 107648,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list",
-          "etag": "\"1797435027-gzip\"",
-          "last_modified": "Wed, 16 Dec 2026 15:30:27 GMT",
-          "last_checked_at": "2026-12-16T15:30:27.389977+00:00",
+          "etag": "\"1797441741-gzip\"",
+          "last_modified": "Wed, 16 Dec 2026 17:22:21 GMT",
+          "last_checked_at": "2026-12-16T17:24:42.611245+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "c47e2ae8ff8bbb127560b2334d325966cf39d7c0f362d234f458563f21a3d983",
+          "archived_sha256": "f2c84eaaea9dc3414c98603b1e7a4ed137e2f8af7f4280ae7e3459b8ff15d1fc",
           "capture_ids": [
-            "951810ee-ebcc-40a6-a6d6-dd8c846fa485"
+            "00839eb2-93b6-4049-b612-7ec7fc88fd31"
           ],
           "capture_history": [
             {
@@ -499930,6 +500063,16 @@
               "byte_size": 107648,
               "content_type": "text/html; charset=UTF-8",
               "captured_at": "2026-12-16T15:30:29.259474+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "00839eb2-93b6-4049-b612-7ec7fc88fd31",
+              "source_key": "savona-robot-discovery",
+              "sha256": "f2c84eaaea9dc3414c98603b1e7a4ed137e2f8af7f4280ae7e3459b8ff15d1fc",
+              "byte_size": 107648,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-16T17:24:43.677157+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -502148,12 +502291,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/whitelist-240-3.pdf",
           "etag": "\"54a0b-661b802db933f\"",
           "last_modified": "Thu, 03 Dec 2026 10:13:30 GMT",
-          "last_checked_at": "2026-12-16T15:30:27.389977+00:00",
+          "last_checked_at": "2026-12-16T17:24:42.611245+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "89dc78d39dfcfef55e3315dae81fdcf70709e646ddffbb09c2c918da6cfb8bdc",
           "capture_ids": [
-            "7aa5dd36-c4ba-427e-9861-5b7d3ddf3698"
+            "fb4863bf-765d-4312-bee2-3f902ce0f8b4"
           ],
           "capture_history": [
             {
@@ -502315,6 +502458,16 @@
               "captured_at": "2026-12-16T15:30:32.587356+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "fb4863bf-765d-4312-bee2-3f902ce0f8b4",
+              "source_key": "savona-robot-discovery",
+              "sha256": "89dc78d39dfcfef55e3315dae81fdcf70709e646ddffbb09c2c918da6cfb8bdc",
+              "byte_size": 346635,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-16T17:24:47.255286+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ],
           "reviewed_capture_history": [
@@ -502377,6 +502530,18 @@
               "http_status": 200,
               "checked_at": "2026-12-16T15:30:27.389977+00:00",
               "population_scope": "listed"
+            },
+            {
+              "capture_id": "6a29c8a8-adee-4785-81a7-655b0ec2b026",
+              "source_key": "savona-listed",
+              "sha256": "89dc78d39dfcfef55e3315dae81fdcf70709e646ddffbb09c2c918da6cfb8bdc",
+              "byte_size": 346635,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-16T17:24:49.062658+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-16T17:24:42.611245+00:00",
+              "population_scope": "listed"
             }
           ]
         },
@@ -502387,12 +502552,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/richieste-240-2.pdf",
           "etag": "\"6b4b-661b803aae95f\"",
           "last_modified": "Thu, 03 Dec 2026 10:13:43 GMT",
-          "last_checked_at": "2026-12-16T15:30:27.389977+00:00",
+          "last_checked_at": "2026-12-16T17:24:42.611245+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "a939bca02ba3be0df4bdfce0e71f404f2a69fd69ecb4a8e24f02356081bf8056",
           "capture_ids": [
-            "8d893309-099f-4556-b367-a0f15ecb853a"
+            "fc898b0c-bb0b-430c-af0e-c47f38290cb7"
           ],
           "capture_history": [
             {
@@ -502554,6 +502719,16 @@
               "captured_at": "2026-12-16T15:30:37.331540+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "fc898b0c-bb0b-430c-af0e-c47f38290cb7",
+              "source_key": "savona-robot-discovery",
+              "sha256": "a939bca02ba3be0df4bdfce0e71f404f2a69fd69ecb4a8e24f02356081bf8056",
+              "byte_size": 27467,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-16T17:24:51.853349+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ],
           "reviewed_capture_history": [
@@ -502616,13 +502791,25 @@
               "http_status": 200,
               "checked_at": "2026-12-16T15:30:27.389977+00:00",
               "population_scope": "applicant"
+            },
+            {
+              "capture_id": "e06bcc5c-6d0c-426a-a7e0-0591e1fda582",
+              "source_key": "savona-applicants",
+              "sha256": "a939bca02ba3be0df4bdfce0e71f404f2a69fd69ecb4a8e24f02356081bf8056",
+              "byte_size": 27467,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-16T17:24:53.278926+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-16T17:24:42.611245+00:00",
+              "population_scope": "applicant"
             }
           ]
         }
       },
       "population_mapping_reviewed": true,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49832890338"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49858486380"
     },
     "udine": {
       "authority_key": "udine",
@@ -569374,11 +569561,11 @@
     },
     "venezia": {
       "authority_key": "venezia",
-      "checked_at": "2026-12-16T15:35:18.708383+00:00",
+      "checked_at": "2026-12-16T17:24:46.434103+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-16T15:35:18.708383+00:00",
+      "last_successful_check_at": "2026-12-16T17:24:46.434103+00:00",
       "requests": 7,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-richiedenti",
@@ -569451,12 +569638,12 @@
         "https://prefettura.interno.gov.it/sites/default/files/101/2026-12/requestlist_1.pdf": {
           "first_seen_at": "2026-12-05T08:31:12.007011+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-richiedenti",
-          "last_seen_at": "2026-12-16T15:35:18.708383+00:00"
+          "last_seen_at": "2026-12-16T17:24:46.434103+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/101/2026-12/whitelist_0.pdf": {
           "first_seen_at": "2026-12-05T08:31:12.007011+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-imprese-iscritte",
-          "last_seen_at": "2026-12-16T15:35:18.708383+00:00"
+          "last_seen_at": "2026-12-16T17:24:46.434103+00:00"
         }
       },
       "discovered_documents": [
@@ -569466,22 +569653,22 @@
       "external_links_for_review": [],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-16T15:35:18.708383+00:00",
+      "cycle_started_at": "2026-12-16T17:24:46.434103+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list": {
-          "sha256": "620a29318e497b239bc27d4a31fd3618e8525c2f33c1e7706bf7c2814305dafd",
+          "sha256": "98386c37a395fb8bd890f9dab76173ffd32347133b97ddc2a25d7db84f25e31f",
           "byte_size": 132705,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list",
-          "etag": "\"1797435326-gzip\"",
-          "last_modified": "Wed, 16 Dec 2026 15:35:26 GMT",
-          "last_checked_at": "2026-12-16T15:35:18.708383+00:00",
+          "etag": "\"1797441747-gzip\"",
+          "last_modified": "Wed, 16 Dec 2026 17:22:27 GMT",
+          "last_checked_at": "2026-12-16T17:24:46.434103+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "620a29318e497b239bc27d4a31fd3618e8525c2f33c1e7706bf7c2814305dafd",
+          "archived_sha256": "98386c37a395fb8bd890f9dab76173ffd32347133b97ddc2a25d7db84f25e31f",
           "capture_ids": [
-            "8c75ad8c-0a26-4a79-831a-68acfe39c6b1"
+            "fa307197-356e-4892-926a-c3c3abf7fc32"
           ],
           "capture_history": [
             {
@@ -570353,22 +570540,32 @@
               "captured_at": "2026-12-16T15:35:28.074041+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "fa307197-356e-4892-926a-c3c3abf7fc32",
+              "source_key": "venezia-robot-discovery",
+              "sha256": "98386c37a395fb8bd890f9dab76173ffd32347133b97ddc2a25d7db84f25e31f",
+              "byte_size": 132705,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-16T17:24:53.538621+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/venezia/sezione-regionale-veneto-segretari-comunali": {
-          "sha256": "4fa35700a41c80fbcbf6ac492b750e2b9f2269307905d28f41caaef025658c13",
+          "sha256": "ed6044e06df34030f6f6526968884ad428a29a9b395f05b08e83b7ed3f0aeb32",
           "byte_size": 89745,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/venezia/sezione-regionale-veneto-segretari-comunali",
-          "etag": "\"1797435342-gzip\"",
-          "last_modified": "Wed, 16 Dec 2026 15:35:42 GMT",
-          "last_checked_at": "2026-12-16T15:35:18.708383+00:00",
+          "etag": "\"1797441904-gzip\"",
+          "last_modified": "Wed, 16 Dec 2026 17:25:04 GMT",
+          "last_checked_at": "2026-12-16T17:24:46.434103+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "4fa35700a41c80fbcbf6ac492b750e2b9f2269307905d28f41caaef025658c13",
+          "archived_sha256": "ed6044e06df34030f6f6526968884ad428a29a9b395f05b08e83b7ed3f0aeb32",
           "capture_ids": [
-            "3b8f25e6-eda2-429f-bd35-dc664e1e1013"
+            "df036e15-640f-4ef3-843c-e9f590d44f33"
           ],
           "capture_history": [
             {
@@ -571240,22 +571437,32 @@
               "captured_at": "2026-12-16T15:35:44.075146+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "df036e15-640f-4ef3-843c-e9f590d44f33",
+              "source_key": "venezia-robot-discovery",
+              "sha256": "ed6044e06df34030f6f6526968884ad428a29a9b395f05b08e83b7ed3f0aeb32",
+              "byte_size": 89745,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-16T17:25:05.225317+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-imprese-iscritte": {
-          "sha256": "683006c767fb633c30e227447e04da5fedd326423e90a87e459216a9d13e3a13",
+          "sha256": "d28b5aa24e8d680b17907e1e579a336eda108aee3562dfb34ef3606916e4f96b",
           "byte_size": 86310,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-imprese-iscritte",
-          "etag": "\"1797435323-gzip\"",
-          "last_modified": "Wed, 16 Dec 2026 15:35:23 GMT",
-          "last_checked_at": "2026-12-16T15:35:18.708383+00:00",
+          "etag": "\"1797441890-gzip\"",
+          "last_modified": "Wed, 16 Dec 2026 17:24:50 GMT",
+          "last_checked_at": "2026-12-16T17:24:46.434103+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "683006c767fb633c30e227447e04da5fedd326423e90a87e459216a9d13e3a13",
+          "archived_sha256": "d28b5aa24e8d680b17907e1e579a336eda108aee3562dfb34ef3606916e4f96b",
           "capture_ids": [
-            "aa675b71-a446-40a7-a936-361c121fdb8d"
+            "25159565-39ed-4d18-bd41-98392c1c87b0"
           ],
           "capture_history": [
             {
@@ -572117,22 +572324,32 @@
               "captured_at": "2026-12-16T15:35:24.147241+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "25159565-39ed-4d18-bd41-98392c1c87b0",
+              "source_key": "venezia-robot-discovery",
+              "sha256": "d28b5aa24e8d680b17907e1e579a336eda108aee3562dfb34ef3606916e4f96b",
+              "byte_size": 86310,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-16T17:24:51.224969+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-richiedenti": {
-          "sha256": "e999cff0ed961a9dbf2b7779e65ca4a49b6cac157cad84e1712db49fde4f1f3d",
+          "sha256": "a53f979adfc427301e8d70db79d372ac30534c49c3746192d271e5d25ed8c602",
           "byte_size": 86301,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-richiedenti",
-          "etag": "\"1797435319-gzip\"",
-          "last_modified": "Wed, 16 Dec 2026 15:35:19 GMT",
-          "last_checked_at": "2026-12-16T15:35:18.708383+00:00",
+          "etag": "\"1797441887-gzip\"",
+          "last_modified": "Wed, 16 Dec 2026 17:24:47 GMT",
+          "last_checked_at": "2026-12-16T17:24:46.434103+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "e999cff0ed961a9dbf2b7779e65ca4a49b6cac157cad84e1712db49fde4f1f3d",
+          "archived_sha256": "a53f979adfc427301e8d70db79d372ac30534c49c3746192d271e5d25ed8c602",
           "capture_ids": [
-            "9af85986-f264-4ecc-90a4-9b7b7d47ea82"
+            "15adec87-5e7d-44a1-970e-98df35843139"
           ],
           "capture_history": [
             {
@@ -573004,22 +573221,32 @@
               "captured_at": "2026-12-16T15:35:20.444771+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "15adec87-5e7d-44a1-970e-98df35843139",
+              "source_key": "venezia-robot-discovery",
+              "sha256": "a53f979adfc427301e8d70db79d372ac30534c49c3746192d271e5d25ed8c602",
+              "byte_size": 86301,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-16T17:24:47.836071+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/venezia/avvisi-sezione-regionale-veneto": {
-          "sha256": "18f9ce62ada9a4aee484ae48c57db9ce88fc5268c456eb5b80ac111c9b8a683e",
+          "sha256": "275634e8afa7e2c1fc85f603e04ce3953d84a2562bb993ddd198ad26f8c7da0c",
           "byte_size": 86580,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/venezia/avvisi-sezione-regionale-veneto",
-          "etag": "\"1797435347-gzip\"",
-          "last_modified": "Wed, 16 Dec 2026 15:35:47 GMT",
-          "last_checked_at": "2026-12-16T15:35:18.708383+00:00",
+          "etag": "\"1797441907-gzip\"",
+          "last_modified": "Wed, 16 Dec 2026 17:25:07 GMT",
+          "last_checked_at": "2026-12-16T17:24:46.434103+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "18f9ce62ada9a4aee484ae48c57db9ce88fc5268c456eb5b80ac111c9b8a683e",
+          "archived_sha256": "275634e8afa7e2c1fc85f603e04ce3953d84a2562bb993ddd198ad26f8c7da0c",
           "capture_ids": [
-            "54944f23-5cc5-482d-a7e2-9b5c7c6fb442"
+            "daa14c3a-dfc1-4776-aafd-6875451ddbc5"
           ],
           "capture_history": [
             {
@@ -573909,6 +574136,16 @@
               "byte_size": 86580,
               "content_type": "text/html; charset=UTF-8",
               "captured_at": "2026-12-16T15:35:48.122101+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "daa14c3a-dfc1-4776-aafd-6875451ddbc5",
+              "source_key": "venezia-robot-discovery",
+              "sha256": "275634e8afa7e2c1fc85f603e04ce3953d84a2562bb993ddd198ad26f8c7da0c",
+              "byte_size": 86580,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-16T17:25:08.188544+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -575813,12 +576050,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/101/2026-12/whitelist_0.pdf",
           "etag": "\"16fab1-661cf844df08b\"",
           "last_modified": "Fri, 04 Dec 2026 14:16:06 GMT",
-          "last_checked_at": "2026-12-16T15:35:18.708383+00:00",
+          "last_checked_at": "2026-12-16T17:24:46.434103+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "75d9d6b9ae9be4a73384c5850fa0791bcafcdb5c7b99c2e7016ed2fe242db7df",
           "capture_ids": [
-            "af9dc159-c1c8-4b1c-b2d1-4ded189eb2d4"
+            "09291146-c3d1-45bd-98e0-9296945dc9e5"
           ],
           "capture_history": [
             {
@@ -575980,6 +576217,16 @@
               "captured_at": "2026-12-16T15:35:31.582218+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "09291146-c3d1-45bd-98e0-9296945dc9e5",
+              "source_key": "venezia-robot-discovery",
+              "sha256": "75d9d6b9ae9be4a73384c5850fa0791bcafcdb5c7b99c2e7016ed2fe242db7df",
+              "byte_size": 1505969,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-16T17:24:56.218729+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ],
           "reviewed_capture_history": [
@@ -576054,6 +576301,18 @@
               "http_status": 200,
               "checked_at": "2026-12-16T15:35:18.708383+00:00",
               "population_scope": "listed"
+            },
+            {
+              "capture_id": "f596636c-da40-4a4f-ad83-913f31632bb1",
+              "source_key": "venezia-listed",
+              "sha256": "75d9d6b9ae9be4a73384c5850fa0791bcafcdb5c7b99c2e7016ed2fe242db7df",
+              "byte_size": 1505969,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-16T17:24:57.970082+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-16T17:24:46.434103+00:00",
+              "population_scope": "listed"
             }
           ]
         },
@@ -576064,12 +576323,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/101/2026-12/requestlist_1.pdf",
           "etag": "\"6ed51-661cf8df35c64\"",
           "last_modified": "Fri, 04 Dec 2026 14:18:47 GMT",
-          "last_checked_at": "2026-12-16T15:35:18.708383+00:00",
+          "last_checked_at": "2026-12-16T17:24:46.434103+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "56b607cfc4c6ac054655e1fa9bb281ecf4fd20ec03c713d9a7895ce50b396f34",
           "capture_ids": [
-            "20827652-0f1f-4561-87a5-4a266a08411d"
+            "1c93cd45-bd87-4de1-b09e-e8204b9015fd"
           ],
           "capture_history": [
             {
@@ -576231,6 +576490,16 @@
               "captured_at": "2026-12-16T15:35:37.745112+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "1c93cd45-bd87-4de1-b09e-e8204b9015fd",
+              "source_key": "venezia-robot-discovery",
+              "sha256": "56b607cfc4c6ac054655e1fa9bb281ecf4fd20ec03c713d9a7895ce50b396f34",
+              "byte_size": 453969,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-16T17:25:00.518833+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ],
           "reviewed_capture_history": [
@@ -576305,13 +576574,25 @@
               "http_status": 200,
               "checked_at": "2026-12-16T15:35:18.708383+00:00",
               "population_scope": "applicant"
+            },
+            {
+              "capture_id": "320130ad-dce2-47bc-ae55-d50755c9c5b8",
+              "source_key": "venezia-applicants",
+              "sha256": "56b607cfc4c6ac054655e1fa9bb281ecf4fd20ec03c713d9a7895ce50b396f34",
+              "byte_size": 453969,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-16T17:25:02.027731+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-16T17:24:46.434103+00:00",
+              "population_scope": "applicant"
             }
           ]
         }
       },
       "population_mapping_reviewed": true,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49832890338"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49858486380"
     },
     "agrigento": {
       "authority_key": "agrigento",
@@ -722673,11 +722954,11 @@
     },
     "reggio-calabria": {
       "authority_key": "reggio-calabria",
-      "checked_at": "2026-12-16T15:37:48.174682+00:00",
+      "checked_at": "2026-12-16T17:24:03.911057+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-16T15:37:48.174682+00:00",
+      "last_successful_check_at": "2026-12-16T17:24:03.911057+00:00",
       "requests": 3,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/reggio-calabria/evidenza/white-list"
@@ -722722,12 +723003,12 @@
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-richieste-iscrizioni-white-list-foglio-del-02-dic-2026.pdf": {
           "first_seen_at": "2026-12-03T04:05:57.308308+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/reggio-calabria/evidenza/white-list",
-          "last_seen_at": "2026-12-16T15:37:48.174682+00:00"
+          "last_seen_at": "2026-12-16T17:24:03.911057+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/white-list-foglio-unico-nuove-attivita-02-dic-2026.pdf": {
           "first_seen_at": "2026-12-03T04:05:57.308308+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/reggio-calabria/evidenza/white-list",
-          "last_seen_at": "2026-12-16T15:37:48.174682+00:00"
+          "last_seen_at": "2026-12-16T17:24:03.911057+00:00"
         }
       },
       "discovered_documents": [
@@ -722737,22 +723018,22 @@
       "external_links_for_review": [],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-16T15:37:48.174682+00:00",
+      "cycle_started_at": "2026-12-16T17:24:03.911057+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/reggio-calabria/evidenza/white-list": {
-          "sha256": "7ca4aba49261729a98c7289de579806c65ffa1f80398d4ca22ab9f5595e821f4",
+          "sha256": "dce5f0118b95d57a4b3660d7b0d7192bc2085cb567beb68229f5e53d726c7daf",
           "byte_size": 132673,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/reggio-calabria/evidenza/white-list",
-          "etag": "\"1797435468-gzip\"",
-          "last_modified": "Wed, 16 Dec 2026 15:37:48 GMT",
-          "last_checked_at": "2026-12-16T15:37:48.174682+00:00",
+          "etag": "\"1797441738-gzip\"",
+          "last_modified": "Wed, 16 Dec 2026 17:22:18 GMT",
+          "last_checked_at": "2026-12-16T17:24:03.911057+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "7ca4aba49261729a98c7289de579806c65ffa1f80398d4ca22ab9f5595e821f4",
+          "archived_sha256": "dce5f0118b95d57a4b3660d7b0d7192bc2085cb567beb68229f5e53d726c7daf",
           "capture_ids": [
-            "8f6eee3f-52ff-4d30-9e93-d4c0173d1605"
+            "5f629cb6-e9ee-4aae-9701-9dc7a6310c5e"
           ],
           "capture_history": [
             {
@@ -723612,6 +723893,16 @@
               "byte_size": 132673,
               "content_type": "text/html; charset=UTF-8",
               "captured_at": "2026-12-16T15:37:50.114012+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "5f629cb6-e9ee-4aae-9701-9dc7a6310c5e",
+              "source_key": "reggio-calabria-robot-discovery",
+              "sha256": "dce5f0118b95d57a4b3660d7b0d7192bc2085cb567beb68229f5e53d726c7daf",
+              "byte_size": 132673,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-16T17:24:05.158918+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -725362,12 +725653,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/white-list-foglio-unico-nuove-attivita-02-dic-2026.pdf",
           "etag": "\"4550c-661a573048ee2\"",
           "last_modified": "Wed, 02 Dec 2026 12:04:47 GMT",
-          "last_checked_at": "2026-12-16T15:37:48.174682+00:00",
+          "last_checked_at": "2026-12-16T17:24:03.911057+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "446975a169f90c9d0200be0eaa73965e4d8cec0a4cbef3a40a2f96491c12893b",
           "capture_ids": [
-            "c9143e27-4271-438b-97c9-9234a492a891"
+            "5215421a-f33d-4043-b1b5-3d33bb071566"
           ],
           "capture_history": [
             {
@@ -725549,6 +725840,16 @@
               "captured_at": "2026-12-16T15:37:53.192676+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "5215421a-f33d-4043-b1b5-3d33bb071566",
+              "source_key": "reggio-calabria-robot-discovery",
+              "sha256": "446975a169f90c9d0200be0eaa73965e4d8cec0a4cbef3a40a2f96491c12893b",
+              "byte_size": 283916,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-16T17:24:08.446047+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ],
           "reviewed_capture_history": [
@@ -725623,6 +725924,18 @@
               "http_status": 200,
               "checked_at": "2026-12-16T15:37:48.174682+00:00",
               "population_scope": "listed"
+            },
+            {
+              "capture_id": "7fe02ec9-460c-4818-97d1-45c0ecc2bb9d",
+              "source_key": "reggio-calabria-listed",
+              "sha256": "446975a169f90c9d0200be0eaa73965e4d8cec0a4cbef3a40a2f96491c12893b",
+              "byte_size": 283916,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-16T17:24:10.017975+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-16T17:24:03.911057+00:00",
+              "population_scope": "listed"
             }
           ]
         },
@@ -725633,12 +725946,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-richieste-iscrizioni-white-list-foglio-del-02-dic-2026.pdf",
           "etag": "\"55c9c-661a57198d983\"",
           "last_modified": "Wed, 02 Dec 2026 12:04:23 GMT",
-          "last_checked_at": "2026-12-16T15:37:48.174682+00:00",
+          "last_checked_at": "2026-12-16T17:24:03.911057+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "d559adfd3b22549b9f617186f7e8b7330af15ae243c86b31180d969ba7e4374c",
           "capture_ids": [
-            "f5c99324-0758-4ec8-a79b-c17c70ba3bcf"
+            "e5e4f45c-2806-45be-aac9-7ebcdbf98b95"
           ],
           "capture_history": [
             {
@@ -725820,6 +726133,16 @@
               "captured_at": "2026-12-16T15:37:57.645849+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "e5e4f45c-2806-45be-aac9-7ebcdbf98b95",
+              "source_key": "reggio-calabria-robot-discovery",
+              "sha256": "d559adfd3b22549b9f617186f7e8b7330af15ae243c86b31180d969ba7e4374c",
+              "byte_size": 351388,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-16T17:24:13.173266+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ],
           "reviewed_capture_history": [
@@ -725894,13 +726217,25 @@
               "http_status": 200,
               "checked_at": "2026-12-16T15:37:48.174682+00:00",
               "population_scope": "applicant"
+            },
+            {
+              "capture_id": "dfc7bffe-ed5c-4463-9e2b-df2344a90b65",
+              "source_key": "reggio-calabria-applicants",
+              "sha256": "d559adfd3b22549b9f617186f7e8b7330af15ae243c86b31180d969ba7e4374c",
+              "byte_size": 351388,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-16T17:24:15.029384+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-16T17:24:03.911057+00:00",
+              "population_scope": "applicant"
             }
           ]
         }
       },
       "population_mapping_reviewed": true,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49832890338"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49858486380"
     },
     "taranto": {
       "authority_key": "taranto",
