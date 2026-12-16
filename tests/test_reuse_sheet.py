@@ -87,6 +87,8 @@ def test_tracked_assessment_matches_verified_trial(stem, monkeypatch, tmp_path):
     proof = json.loads((folder / "verifica.json").read_bytes())
     document, template = sheets.draft(trial, proof)
     assert (folder / "scheda.md").read_bytes() == document.encode()
+    assert "| Serie | Data di riferimento |" in document
+    assert "da sola non attesta la data di un’edizione" in document
     assert (folder / "proposta.json").read_bytes() == sheets.encoded(template).encode()
     assert template["decision"] == "pending"
     assert not any(template["evidence_sha256"].values())
