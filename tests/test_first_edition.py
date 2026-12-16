@@ -45,17 +45,41 @@ def test_both_receipts_for_each_body(monkeypatch):
     assert i.readback(*args,measure=True)==dict(status='readback_unverified')
 
 
-def test_oristano_role_pages_require_exact_pins(monkeypatch):
+def test_oristano_current_role_pages_require_bound_bytes_and_notice(monkeypatch):
+    from hashlib import sha256
     robot = dict(landing_pages=['https://prefettura.interno.gov.it/it/prefetture/oristano/'
         'white-list-elenco-imprese-'+suffix for suffix,_,_ in f.ORISTANO_PAGES.values()])
-    _,digest,size = f.ORISTANO_PAGES['listed']
-    monkeypatch.setattr(f.rotation,'_entry',lambda *args:dict(state=dict(sha256=digest,byte_size=size)))
-    monkeypatch.setattr(f.rotation,'_verify',lambda *args:(b'body',dict(private=True)))
-    reader = SimpleNamespace(inspect_landing=lambda text,role:dict(exact_attachment_links=1,secret='private'))
+    original, changed = b"original", b"changed wrapper"
+    def digest(raw):
+        return sha256(raw).hexdigest()
+    monkeypatch.setattr(f, "ORISTANO_PAGES", {
+        role: (suffix, digest(original), len(original))
+        for role, (suffix, _, _) in f.ORISTANO_PAGES.items()})
+    bodies = {robot["landing_pages"][0]: original, robot["landing_pages"][1]: changed}
+    def entry(report, url, role, start):
+        raw = bodies[url]
+        return dict(url=url, state=dict(sha256=digest(raw), byte_size=len(raw)))
+    monkeypatch.setattr(f.rotation, "_entry", entry)
+    monkeypatch.setattr(f.rotation, "_verify", lambda store,e:(
+        bodies[e["url"]], dict(sha256=e["state"]["sha256"], private=True)))
+    reader = SimpleNamespace(inspect_landing=lambda text,role:dict(
+        exact_attachment_links=1, dec09_notice_and_anchor_agree=True, secret="private"))
+    checked = "2026-12-15T00:00:00Z"
+    report = dict(checked_at=checked, last_successful_check_at=checked, status="changed")
     proofs={}
-    out=f._pages(reader,robot,dict(checked_at="2026-12-13T00:00:00Z"),None,proofs)
-    assert out==dict(listed=dict(exact_attachment_links=1),applicant=dict(unverified=True))
-    assert set(proofs)=={'role_page_listed'}
+    out=f._pages(reader,robot,report,None,proofs)
+    assert out["listed"]["pinned_landing_matches"]
+    assert not out["applicant"]["pinned_landing_matches"]
+    assert all(row["dec09_notice_and_anchor_agree"] for row in out.values())
+    assert set(proofs)=={"role_page_listed", "role_page_applicant"}
+    assert "private" not in repr(out)
+    reader.inspect_landing = lambda text,role:dict(
+        exact_attachment_links=0, dec09_notice_and_anchor_agree=False)
+    assert all(row["unverified"] for row in f._pages(reader,robot,report,None,{}).values())
+    monkeypatch.setattr(f.rotation, "_verify", lambda *args:(b"wrong", {}))
+    assert all(row == {"unverified": True} for row in f._pages(reader,robot,report,None,{}).values())
+    report["status"] = "partial"
+    assert all(row == {"unverified": True} for row in f._pages(reader,robot,report,None,{}).values())
 
 
 @pytest.mark.parametrize('key',f.READERS)

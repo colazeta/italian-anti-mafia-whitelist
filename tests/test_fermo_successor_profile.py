@@ -42,3 +42,38 @@ def test_unresolved_row_and_formula_fail_closed():
     assert "UNRESOLVED PRIVATE" not in repr(out)
     out = profile(workbook("=1+1"), "applicant")
     assert out["formula_cells"] == 1 and not out["extraction_reconciled"]
+
+
+def test_dual_read_never_authenticates_formula_results():
+    from zipfile import ZipFile
+    from xml.etree import ElementTree as ET
+
+    raw = workbook("=1+1")
+    out = profile(raw, "applicant")
+    cache = out["cached_readback"]
+    assert cache["formula_counts"]["body_contract"] == 1
+    assert cache["formula_counts"]["cached_missing"] == 1
+    assert cache["literal_mismatches"] == 0
+    assert not cache["formula_results_authenticated"]
+    assert not out["extraction_reconciled"]
+
+    # Insert a synthetic stored value without evaluating the formula.
+    target = BytesIO()
+    ns = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+    with ZipFile(BytesIO(raw)) as src, ZipFile(target, "w") as dst:
+        for member in src.infolist():
+            data = src.read(member)
+            if member.filename == "xl/worksheets/sheet1.xml":
+                root = ET.fromstring(data)
+                cell = next(c for c in root.iter(ns+"c") if c.get("r") == "C12")
+                cell.find(ns+"v").text = "2"
+                data = ET.tostring(root, encoding="utf-8")
+            dst.writestr(member.filename, data)
+    out = profile(target.getvalue(), "applicant")
+    cache = out["cached_readback"]
+    assert cache["formula_counts"]["cached_present"] == 1
+    assert cache["formula_counts"]["cached_missing"] == 0
+    assert cache["physical"]["unresolved"] == 1
+    assert not cache["cached_extraction_count_agrees"]
+    assert not cache["formula_results_authenticated"] and not out["production_approved"]
+    assert "SYNTHETIC PRIVATE" not in repr(out)
