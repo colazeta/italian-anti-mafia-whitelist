@@ -235,6 +235,35 @@ def inspect(robot, report, store, proofs, originals):
                             or comparison.get("rows") != result[role].get("observations")
                             or comparison.get("all_cells_match") != comparison.get("rows")
                             or not comparison.get("rows"))
+        if key in {"oristano", "savona"}:
+            try:
+                result["selective"] = selective_review(key, originals)
+            except Exception:
+                result["selective"] = {"blocked": True}
         return dict(state="partial" if partial else "diagnostic_only", **result)
     except Exception:
         return {"state": "unverified"}
+
+
+def selective_review(key, originals):
+    from ..parsers.selective import config, read
+    from ..publishing.companies import project
+    from ..publishing.publication_handoff import records_digest
+    records, sources, result = [], [], {}
+    for role in ROLES:
+        cfg = config(key, role)
+        rows, counts = read(originals[role], cfg)
+        records.extend(rows)
+        sources.append({k: cfg[k] for k in ("source_key","authority_key","register_key",
+                        "population_scope","reference_date","sha256","parser")})
+        result[role] = dict(total=len(rows), partition=counts, records_sha256=records_digest(rows),
+                            statuses=dict(Counter(r["source_status"] for r in rows)))
+    meta = dict(record_count=len(records), source_count=2, sources=sources,
+                authority_count=1, authority_counts={key:len(records)},
+                register_count=1, register_counts={key+"-ordinary":len(records)},
+                status_counts=dict(Counter(r["source_status"] for r in records)))
+    for series in project(dict(meta=meta, records=records))["series"]:
+        entry = result[series["population"]]
+        entry["corporate"] = len(series["rows"])
+        entry["held"] = entry["total"] - entry["corporate"]
+    return result

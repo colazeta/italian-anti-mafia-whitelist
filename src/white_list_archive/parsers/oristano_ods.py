@@ -227,14 +227,15 @@ def _project(book, role):
     reconciled = (
         len(records) == cfg["expected_source_rows"] and len(records) > 0
         and len({r["source_fields"]["physical_locator"] for r in records}) == len(records)
-        and confirmed == len(book.held) and all(r.section and r.population == role for r in book.records)
+        and all(r.section and r.population == role for r in book.records)
         and all(book.counts[k] == v for k, v in expected.items())
         and not any(book.counts[k] for k in ("formula_cells", "repeated_cells", "section_conflicts",
             "cross_role_status", "headers_with_status", "headers_with_note", "leading_role_conflict",
             "leading_role_inconclusive", "no_layout", "complex_candidate_rows")))
     return records, dict(counts, trial_context_confirmed=confirmed,
                          trial_context_unresolved=len(book.held) - confirmed,
-                         trial_records=len(records), trial_reconciled=reconciled)
+                         trial_records=len(records), trial_structure_verified=reconciled,
+                         trial_reconciled=reconciled and confirmed == len(book.held))
 
 
 def parse(path, cfg):

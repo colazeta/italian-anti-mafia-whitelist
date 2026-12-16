@@ -90,6 +90,33 @@ def _oristano_trial(row, pins, revision, selector, national):
                            review_document='docs/sources/oristano-private-trial-2026-12-09.md'))
 
 
+def selective_trial(key, review, revision, selector, national):
+    from ..parsers import selective
+    sources = [selective.config(key, role) for role in ROLES]
+    changes = {}
+    for cfg in sources:
+        spec = review[cfg["population_scope"]]
+        count, statuses = spec["total"], spec["statuses"]
+        if (count != cfg["expected_source_rows"] or sum(statuses.values()) != count
+                or spec["held"] + spec["corporate"] != count
+                or sum(spec["partition"].values()) != count
+                or not re.fullmatch("[a-f0-9]{64}", spec["records_sha256"])
+                or not set(statuses) <= {"listed","pending","renewal_update_in_progress","other_or_unknown"}
+                or any(type(n) is not int or n < 0 for n in
+                       [*statuses.values(), *spec["partition"].values(), spec["held"], spec["corporate"]])):
+            raise ValueError("Invalid partition")
+        changes[cfg["source_key"]] = dict(count=count, statuses=statuses,
+            records_sha256=spec["records_sha256"], **{k:cfg[k] for k in ("reference_date","parser","sha256")})
+    if any(s["authority_key"] == key or s["source_key"] in changes for s in national["sources"]):
+        raise ValueError("Already selected")
+    target = dict(national, sources=national["sources"] + sources)
+    return dict(config=dict(national, sources=sources), changes=changes, robot_revision=revision,
+                parser_versions={k: selective.VERSION for k in changes},
+                trial=dict(schema_version=1, baseline_manifest_sha256=digest(selector),
+                           source_config_sha256=digest(target), expansion_authorities=[key],
+                           review_document="docs/sources/selective-private-trial.md"))
+
+
 def route(row, robot, revision, selector, national):
     """Public closed action plus private work order. Never return source metadata in the action."""
     key = row['authority']
@@ -115,6 +142,20 @@ def route(row, robot, revision, selector, national):
         if day:
             result['linked_pdf_update'] = packet['linked_pdf_update'] = day
             result['next_action'] = packet['next_action'] = 'reconcile_identifier_and_review_statuses'
+    review = row['intake']['physical'].get('selective')
+    if (review and not review.get('blocked') and national and
+            ((key == 'savona' and result.get('linked_pdf_update')) or
+             (key == 'oristano' and action == 'reconcile_ods_context_and_sections'))):
+        trial = selective_trial(key, review, revision, selector, national)
+        for cfg in trial['config']['sources']:
+            role = cfg['population_scope']
+            pin = pins[role]
+            if (row['verified'][role] != [cfg['sha256']] or pin['sha256'] != cfg['sha256']
+                    or pin['url'] != cfg['resource_url'] or pin['source_key'] != cfg['source_key']):
+                raise ValueError('Unbound partition')
+        packet['request'] = trial
+        result['trial_sha256'] = digest(trial)
+        result['next_action'] = packet['next_action'] = 'review_selective_trial'
     if action == 'prepare_private_trial':
         trial = _oristano_trial(row, pins, revision, selector, national)
         packet['request'] = trial

@@ -156,7 +156,7 @@ def _glyph_check(layer, box, height, grid, bounded):
     return "glyph_ambiguous"
 
 
-def _cross_check(raw, records):
+def _cross_check(raw, records, held=None):
     """Re-read each bounded cell with PDFium. Report drift, never replace grid values."""
     counts = Counter()
     with pypdfium2.PdfDocument(raw) as document:
@@ -197,6 +197,8 @@ def _cross_check(raw, records):
                                 counts["one_reader_contains_other"] += a in b or b in a
                     counts["rows"] += 1
                     counts["all_cells_match"] += all(same)
+                    if held is not None and not all(same):
+                        held.add((record.page, record.row))
                     counts["ordinal_matches"] += same[0]
                     counts["name_matches"] += same[1]
                     counts["identifier_matches"] += same[4]

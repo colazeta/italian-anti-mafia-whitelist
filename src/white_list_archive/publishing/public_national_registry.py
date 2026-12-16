@@ -1161,6 +1161,9 @@ def _apply_parser_lineage(batch: ParsedBatch, parser_name: str, legacy_version: 
 
 
 def _parse_source(path: Path | dict[str, Path], cfg: dict[str, Any]) -> ParsedBatch:
+    from ..parsers import selective
+    if cfg["parser"] in selective.PARSERS:
+        return selective.parse(path, cfg)
     if cfg["parser"] == PORDENONE_LISTED_PARSER:
         if not isinstance(path, dict):
             raise RuntimeError("Pordenone listed source requires an explicitly acquired bundle")
