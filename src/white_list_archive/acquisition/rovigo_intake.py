@@ -23,6 +23,13 @@ import xml.etree.ElementTree as ET
 from .new_authority_archive_probe import MAX_DOCBOOK_BYTES, header_clues
 from .rovigo_current_preflight import PINS
 
+# Exact successor pair read back in coverage_census, 16 December 2026.
+# Retain the previous pair for historical review; never mix editions.
+_SUCCESSOR_PINS = {
+    "listed": ("d45a19f74d465c6ed1507adbf8109504965582b48653fafb6716d84e7bd73c5f", 493568),
+    "applicant": ("eef1510b0ee4a9a2bdfd99b82002b8d19f1a9b22a38a334208d153c3516fd2c3", 101888),
+}
+
 
 def _span(data, offset, size):
     if offset < 0 or size < 0 or offset + size > len(data):
@@ -564,8 +571,10 @@ def inspect_pair(originals):
     """Both receipts are mandatory. Never echo values, converter diagnostics or paths."""
     if set(originals) != {'listed','applicant'}:
         raise ValueError('Missing population')
-    for role, _, checksum, size, _ in PINS:
-        raw = originals[role]
-        if not isinstance(raw,bytes) or len(raw)!=size or sha256(raw).hexdigest()!=checksum:
-            raise ValueError('Unexpected Rovigo original')
+    if any(not isinstance(raw, bytes) for raw in originals.values()):
+        raise ValueError('Unexpected Rovigo original')
+    identities = {role: (sha256(raw).hexdigest(), len(raw)) for role, raw in originals.items()}
+    previous = {role: (checksum, size) for role, _, checksum, size, _ in PINS}
+    if identities not in (previous, _SUCCESSOR_PINS):
+        raise ValueError('Unexpected Rovigo original')
     return {role:_inspect(originals[role],role) for role in ('listed','applicant')}

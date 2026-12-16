@@ -76,3 +76,17 @@ Per Ragusa gli undici originali e i collegamenti sono stati [verificati](https:/
 Sul censimento del 15 dicembre (job 152759037420), Fermo presenta 172 formule per le iscritte e una per le richiedenti. La doppia lettura degli stessi byte distingue formula, cache presente/mancante/errore, intestazione e campi contrattuali, valori letterali discordanti e classi di riga. I valori memorizzati non vengono ricalcolati né autenticati; un conteggio coerente nella lettura cached non scioglie il precedente gate sulle formule, non aggiorna il parser produttivo e non approva una data o un'edizione.
 
 Oristano ha entrambe le coppie di ricevute verificate, ma il profilo delle due landing è unverified. Come per i successori già gestiti, una nuova pagina può essere riletta dal controllo riuscito corrente, solo tramite il binding di acquisizione esistente, SHA e byte esatti e verifica del collegamento ODS e dei due segnali data/ruolo. Il pin storico rimane invariato e la corrispondenza è riportata separatamente. Una pagina senza avviso e anchor concordanti rimane unverified. Non si scioglie il residuo di contesto nelle iscritte né si genera un trial senza la riconciliazione prevista.
+
+
+## Rovigo e Vicenza — nuovi originali del 14–16 dicembre
+
+Il [censimento protetto del 16 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49837599513/job/153562337753) su robot-state `0f7918142fbd01dc4651468134a9d8a0b405b83c`, selettore `public-data-49116965587-1`, restituisce report_verified=true, per entrambe le autorità una pagina verificata, un collegamento univoco e un originale riletto per ciascuna popolazione (distinct_labelled_pair). La coda indica review_changed_inputs: i binding precedenti non corrispondono più agli allegati correnti. Per ciascun nuovo originale quattro ricevute discovery metadata hanno la stessa impronta; non sono le due ricevute indipendenti discovery/serie previste dal contratto. Le date HTTP del 14 dicembre non sono date di edizione.
+
+| Autorità | Popolazione | SHA-256 | Byte |
+|---|---|---|---:|
+| rovigo | listed | `d45a19f74d465c6ed1507adbf8109504965582b48653fafb6716d84e7bd73c5f` | 493568 |
+| rovigo | applicant | `eef1510b0ee4a9a2bdfd99b82002b8d19f1a9b22a38a334208d153c3516fd2c3` | 101888 |
+| vicenza | listed | `40f3f460e73bb8d3c9c2a97a3934e7160faa596552cf5ff4c72e9ee1ae1796f0` | 67399 |
+| vicenza | applicant | `c97b35ce27389ed435906766415b9101075ae0be5ad98ebca56c2227a3a47e74` | 11197 |
+
+Riesame limitato ai binding di acquisizione: gli originali precedenti, le ricevute e i pin nei preflight storici restano immutati (vedere anche il registro dei binding a `631fa64642f96495e0e7d408af934570ccf8a8fa`). I due lettori ammettono ciascuna coppia esatta, mai una combinazione vecchio/nuovo. Nessun limite geometrico o di sicurezza viene allentato; un nuovo layout Vicenza non compatibile deve fallire chiuso. I residui del DOC, la conversione indipendente, le colonne non classificate e le date devono essere rivalutati sulle nuove impronte. Non trasferire vecchie conclusioni, non approvare privacy, parser, data, trial o pubblicazione. Al prossimo sweep verificare quattro ricevute distinte per coppia e poi il profilo fisico, senza creare un altro scheduler.
