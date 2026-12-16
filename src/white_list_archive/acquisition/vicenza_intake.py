@@ -20,6 +20,13 @@ from .trento_vicenza_review import PINS
 from .worksheet_titles import _hint, _settings
 
 _PINS = {role: (digest, size) for role, _, digest, size, _ in PINS["vicenza"][1]}
+
+# Exact successor pair read back in coverage_census, 16 December 2026.
+# Retain the previous pair for historical review; never mix editions.
+_SUCCESSOR_PINS = {
+    "listed": ("40f3f460e73bb8d3c9c2a97a3934e7160faa596552cf5ff4c72e9ee1ae1796f0", 67399),
+    "applicant": ("c97b35ce27389ed435906766415b9101075ae0be5ad98ebca56c2227a3a47e74", 11197),
+}
 # Per-role, closed limits, independent of worksheet dimension metadata.
 _LAYOUT = {"listed": (1242, 10, 3), "applicant": (92, 6, 2)}
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -579,10 +586,11 @@ def inspect_pair(originals: dict[str, bytes]) -> dict:
               "logical_record_census_approved": False, "status": "unverified"}
     if not isinstance(originals, dict) or set(originals) != set(_PINS):
         return {**result, "failure": "pair_shape"}
-    for role, (digest, size) in _PINS.items():
-        raw = originals[role]
-        if not isinstance(raw, bytes) or len(raw) != size or sha256(raw).hexdigest() != digest:
-            return {**result, "failure": "original_identity"}
+    if any(not isinstance(raw, bytes) for raw in originals.values()):
+        return {**result, "failure": "original_identity"}
+    pair = {role: (sha256(raw).hexdigest(), len(raw)) for role, raw in originals.items()}
+    if pair not in (_PINS, _SUCCESSOR_PINS):
+        return {**result, "failure": "original_identity"}
     identities = {}
     for role in _PINS:
         try:

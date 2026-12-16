@@ -184,3 +184,17 @@ def test_trailing_unused_ordinals_are_only_counted_in_the_bound_column():
     assert len(candidates)==1 and len(residual)==report['unresolved_rows']==5
     rows[2]=('','','','5')
     assert not ri._reconcile(rows,[],'listed')[0].get('residual_trailing_next_number',0)
+
+
+def test_successor_pair_and_previous_pair_cannot_be_mixed(monkeypatch):
+    previous = {"listed": b"old listed", "applicant": b"old applicant"}
+    successor = {"listed": b"new listed", "applicant": b"new applicant"}
+    monkeypatch.setattr(ri, "PINS", [(k, None, sha256(v).hexdigest(), len(v), None)
+                                      for k, v in previous.items()])
+    monkeypatch.setattr(ri, "_SUCCESSOR_PINS", {k: (sha256(v).hexdigest(), len(v))
+                                               for k, v in successor.items()})
+    monkeypatch.setattr(ri, "_inspect", lambda raw, role: {"read": True})
+    for docs in (previous, successor):
+        assert all(r["read"] for r in ri.inspect_pair(docs).values())
+    with pytest.raises(ValueError):
+        ri.inspect_pair({"listed": previous["listed"], "applicant": successor["applicant"]})

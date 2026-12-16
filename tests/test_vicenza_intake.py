@@ -324,3 +324,17 @@ def test_caption_with_explicit_date_and_role_must_be_visible_and_consistent():
     assert intake._census([title], {1}, "applicant")[0]["caption_date_candidate"] is None
     assert intake._census([title], set(), "listed")[0]["caption_date_candidate"] is None
     assert intake._census([title, ("aggiornamento: 11/12/2026",)], set(), "applicant")[0]["caption_date_candidate"] is None
+
+
+def test_successor_pair_and_previous_pair_cannot_be_mixed(monkeypatch):
+    previous = {"listed": b"old listed", "applicant": b"old applicant"}
+    successor = {"listed": b"new listed", "applicant": b"new applicant"}
+    _pin(monkeypatch, previous)
+    monkeypatch.setattr(intake, "_SUCCESSOR_PINS", {k: (sha256(v).hexdigest(), len(v))
+                                                  for k, v in successor.items()})
+    monkeypatch.setattr(intake, "_read", lambda raw, role: (
+        {"row_partition_reconciled": True, "caption_date_candidate": None}, [], [], []))
+    for docs in (previous, successor):
+        assert intake.inspect_pair(docs)["pair_reconciled"]
+    assert intake.inspect_pair({"listed": previous["listed"], "applicant": successor["applicant"]})[
+        "failure"] == "original_identity"

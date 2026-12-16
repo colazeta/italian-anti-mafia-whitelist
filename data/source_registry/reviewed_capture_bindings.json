@@ -66,20 +66,20 @@
       "source_key": "rovigo-listed",
       "population_scope": "listed",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-wl.doc",
-      "sha256": "943f4c678828980475baba338ab44f17fd0a88f72482b6f4e8d46bb4004ce8e9",
-      "byte_size": 493056,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49110160283/job/151067824562"
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-wl_0.doc",
+      "sha256": "d45a19f74d465c6ed1507adbf8109504965582b48653fafb6716d84e7bd73c5f",
+      "byte_size": 493568,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49837599513/job/153562337753"
     },
     {
       "authority_key": "rovigo",
       "source_key": "rovigo-applicants",
       "population_scope": "applicant",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-wl.doc",
-      "sha256": "65c63bff1c95e252e23fddc4b0ca8111bb2fccce60b27efb22926d904420ee36",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-wl_0.doc",
+      "sha256": "eef1510b0ee4a9a2bdfd99b82002b8d19f1a9b22a38a334208d153c3516fd2c3",
       "byte_size": 101888,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49110160283/job/151067824562"
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49837599513/job/153562337753"
     },
     {
       "authority_key": "savona",
@@ -126,20 +126,20 @@
       "source_key": "vicenza-listed",
       "population_scope": "listed",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_1.xlsx",
-      "sha256": "f1caf73bdce4265d4a26ac007275a5f177a8c1fc6d147cdd9219e62c3df49831",
-      "byte_size": 67564,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49110160283/job/151067824562"
+      "url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_2.xlsx",
+      "sha256": "40f3f460e73bb8d3c9c2a97a3934e7160faa596552cf5ff4c72e9ee1ae1796f0",
+      "byte_size": 67399,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49837599513/job/153562337753"
     },
     {
       "authority_key": "vicenza",
       "source_key": "vicenza-applicants",
       "population_scope": "applicant",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_2.xlsx",
-      "sha256": "ba2118dbc7412abd2864917ad011576186108e1d6302156845b09d55d512b369",
-      "byte_size": 11123,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49110160283/job/151067824562"
+      "url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_3.xlsx",
+      "sha256": "c97b35ce27389ed435906766415b9101075ae0be5ad98ebca56c2227a3a47e74",
+      "byte_size": 11197,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49837599513/job/153562337753"
     }
   ]
 }
