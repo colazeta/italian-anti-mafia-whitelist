@@ -108,6 +108,10 @@ def probe():
 def prepare(directory):
     generated = 0
     for sha, entry in reviews().items():
+        receipt = ROOT/'review_receipts'/entry[0].name
+        if receipt.exists() or receipt.is_symlink():
+            from verify_company_review_receipts import verify
+            verify(receipt)
         try:
             fetch(sha, entry)
             continue

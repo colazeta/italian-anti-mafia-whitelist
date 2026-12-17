@@ -74,3 +74,66 @@ def test_never_overwrite_an_assessment_or_target_the_publisher(receipt,tmp_path,
     monkeypatch.setattr(sys,'argv',args+['docs/publication/societa/editions/unsafe'])
     with pytest.raises(ValueError,match='staging'):
         review.main()
+
+def test_exact_receipt_verification_keeps_approval_separate(receipt, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path('scripts').resolve()))
+    check = script('verify_company_review_receipts')
+    monkeypatch.setattr(check, 'worksheet', review.worksheet)
+    doc, pin = review.worksheet(stem, receipt, decision['verification_url'])
+    reviewed = doc.encode() + b'\nSeparate reviewed distribution decision.\n'
+    accepted = dict(pin, decision='company_index_only', review_sha256=review.digest(reviewed))
+    check.verify_decision(stem, receipt, reviewed, accepted)
+    with pytest.raises(ValueError, match='factual'):
+        check.verify_decision(stem, receipt, reviewed.replace(b'325, omesse', b'326, omesse'), accepted)
+    with pytest.raises(ValueError, match='differs'):
+        check.verify_decision(stem, receipt, reviewed, dict(accepted, decision='pending_company_review'))
+    with pytest.raises(ValueError, match='factual'):
+        check.verify_decision(stem, receipt, doc.encode(), pin)
+
+
+def test_affected_receipts_include_decision_only_and_preserve_history(tmp_path, monkeypatch):
+    import subprocess
+    monkeypatch.syspath_prepend(str(Path('scripts').resolve()))
+    check = script('verify_company_review_receipts')
+    monkeypatch.chdir(tmp_path)
+
+    def git(*args):
+        return subprocess.check_output(['git', *args], stderr=subprocess.DEVNULL).decode().strip()
+
+    def commit():
+        git('add', '-A')
+        git('-c', 'user.name=Test', '-c', 'user.email=test@example.invalid',
+            'commit', '-m', 'fixture')
+        return git('rev-parse', 'HEAD')
+
+    git('init')
+    receipt = check.ROOT/'review_receipts'/'case.json'
+    edition = check.ROOT/'editions'/'case.json'
+    document = edition.with_suffix('.md')
+    receipt.parent.mkdir(parents=True)
+    edition.parent.mkdir(parents=True)
+    receipt.write_text('{}')
+    edition.write_text('{}')
+    document.write_text('review')
+    base = commit()
+
+    document.write_text('changed review')
+    commit()
+    assert check.affected_receipts(base) == [receipt]
+    base = git('rev-parse', 'HEAD')
+
+    receipt.unlink()
+    commit()
+    with pytest.raises(ValueError, match='Retain'):
+        check.affected_receipts(base)
+    git('reset', '--hard', base)
+
+    edition.unlink()
+    document.unlink()
+    commit()
+    assert check.affected_receipts(base) == []
+    base = git('rev-parse', 'HEAD')
+    receipt.write_text('changed')
+    commit()
+    with pytest.raises(ValueError, match='historical'):
+        check.affected_receipts(base)
