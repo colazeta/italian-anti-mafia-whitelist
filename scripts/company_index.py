@@ -115,6 +115,10 @@ def prepare(directory):
             if exc.code != 404:
                 raise
         # Only the protected main-branch step imports the archive adapter.
+        receipt = ROOT/'review_receipts'/entry[0].name
+        if receipt.exists():
+            from verify_company_review_receipts import verify
+            verify(receipt)
         from replay_companies import replay
         body = replay(*entry)
         checked(body, *entry)

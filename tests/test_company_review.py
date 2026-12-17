@@ -74,3 +74,18 @@ def test_never_overwrite_an_assessment_or_target_the_publisher(receipt,tmp_path,
     monkeypatch.setattr(sys,'argv',args+['docs/publication/societa/editions/unsafe'])
     with pytest.raises(ValueError,match='staging'):
         review.main()
+
+def test_exact_receipt_verification_keeps_approval_separate(receipt, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path('scripts').resolve()))
+    check = script('verify_company_review_receipts')
+    monkeypatch.setattr(check, 'worksheet', review.worksheet)
+    doc, pin = review.worksheet(stem, receipt, decision['verification_url'])
+    reviewed = doc.encode() + b'\nSeparate reviewed distribution decision.\n'
+    accepted = dict(pin, decision='company_index_only', review_sha256=review.digest(reviewed))
+    check.verify_decision(stem, receipt, reviewed, accepted)
+    with pytest.raises(ValueError, match='factual'):
+        check.verify_decision(stem, receipt, reviewed.replace(b'325, omesse', b'326, omesse'), accepted)
+    with pytest.raises(ValueError, match='differs'):
+        check.verify_decision(stem, receipt, reviewed, dict(accepted, decision='pending_company_review'))
+    with pytest.raises(ValueError, match='factual'):
+        check.verify_decision(stem, receipt, doc.encode(), pin)

@@ -185,6 +185,16 @@ jobs:
           if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
             [[ "$PREVIOUS_REVISION" =~ ^[0-9a-f]{40}$ ]]
             git fetch --no-tags --depth=1 origin "$PREVIOUS_REVISION"
+            # Only a new or changed aggregate review needs full Git ancestry.
+            receipts=$(git diff --name-only --diff-filter=AM "$PREVIOUS_REVISION" HEAD -- docs/publication/societa/review_receipts/)
+            if [ -n "$receipts" ]; then
+              if [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+                git fetch --no-tags --unshallow origin "$GITHUB_SHA"
+              fi
+              while IFS= read -r receipt; do
+                python scripts/verify_company_review_receipts.py "$receipt"
+              done <<< "$receipts"
+            fi
             git show "$PREVIOUS_REVISION:$manifest" > "$previous"
           else
             cp "$manifest" "$previous"
