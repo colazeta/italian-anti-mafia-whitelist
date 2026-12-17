@@ -198,3 +198,17 @@ def test_successor_pair_and_previous_pair_cannot_be_mixed(monkeypatch):
         assert all(r["read"] for r in ri.inspect_pair(docs).values())
     with pytest.raises(ValueError):
         ri.inspect_pair({"listed": previous["listed"], "applicant": successor["applicant"]})
+
+
+
+def test_large_doc_exception_is_exact_not_a_general_limit_increase(monkeypatch):
+    assert ri._LATINA_LISTED_DOC == (
+        "b89d5d226ae0587d3ef3fb4ad63a5abd291ab7fe1564776265b44865f4ab33b4", 1144320)
+    synthetic = bytes.fromhex("d0cf11e0a1b11ae1") + b"A" * (1144320 - 8)
+    assert not ri._doc_size_allowed(synthetic)
+    monkeypatch.setattr(ri, "_LATINA_LISTED_DOC", (sha256(synthetic).hexdigest(), len(synthetic)))
+    assert ri._doc_size_allowed(synthetic)
+    assert not ri._doc_size_allowed(synthetic[:-1] + b"B")
+    assert not ri._doc_size_allowed(synthetic + b"A")
+    assert ri._doc_size_allowed(b"A" * 1000000)
+    assert not ri._doc_size_allowed(b"A" * 1000001)

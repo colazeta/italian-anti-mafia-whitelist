@@ -168,7 +168,7 @@ def profile(key, raw):
     return out
 
 
-def _potenza_signatures(source, metadata, raw, counts):
+def _potenza_signatures(source, metadata, raw, counts, *, boundary=None):
     """Only whole-edition comparisons. Use the existing observation-day convention."""
     from hashlib import sha256
     from tempfile import TemporaryDirectory
@@ -176,17 +176,20 @@ def _potenza_signatures(source, metadata, raw, counts):
     from white_list_archive.publishing.public_contract import public_record
     from white_list_archive.publishing.publication_handoff import records_digest
     from white_list_archive.acquisition.auto_transform import _parser_revision
-    digest = PROFILES['potenza-combined'][1]
-    day = '2026-12-13'
-    expected = dict(listed=272, pending=376, renewal_update_in_progress=410)
+    if boundary is None:
+        digest, day, expected = (PROFILES['potenza-combined'][1], '2026-12-13',
+                                 dict(listed=272, pending=376, renewal_update_in_progress=410))
+    else:
+        digest, day, expected = boundary
+    count = sum(expected.values())
     if (source['source_key']!='potenza-combined' or source['authority_key']!='potenza'
             or source['population_scope']!='listed_and_applicant' or source['parser']!='potenza_combined'
             or metadata['sha256']!=digest or sha256(raw).hexdigest()!=digest
             or _capture_timestamp_utc(metadata['captured_at']).date().isoformat()!=day
-            or not counts.get('complete') or counts.get('physical_rows')!=1058
+            or not counts.get('complete') or counts.get('physical_rows')!=count
             or any(counts.get(k)!=v for k,v in expected.items())):
         raise ValueError('Different observation boundary')
-    cfg = dict(source,reference_date=day,sha256=digest,expected_source_rows=1058)
+    cfg = dict(source,reference_date=day,sha256=digest,expected_source_rows=count)
     with TemporaryDirectory(prefix='verified-observation-') as tmp:
         path = Path(tmp)/'snapshot.json'
         path.write_bytes(raw)
@@ -195,7 +198,7 @@ def _potenza_signatures(source, metadata, raw, counts):
     semantic = registry._semantic_digest(batch.records)
     projected = registry._adapt_potenza_public_fields(batch,source['parser'])
     records = [public_record(row) for row in projected.records]
-    if (len(records)!=1058 or len({r['record_locator'] for r in records})!=1058
+    if (len(records)!=count or len({r['record_locator'] for r in records})!=count
             or any(r['source_key']!=source['source_key'] or r['reference_date']!=day
                    or r['capture_sha256']!=digest or not r['name'] for r in records)
             or Counter(r['source_status'] for r in records)!=expected
@@ -220,6 +223,51 @@ def _potenza_repeat(robot, source, metadata, raw, store, private):
         raise ValueError('Changed original')
     private['potenza_previous'] = proof
 
+
+
+# Exact new boundary: the current original and two frozen metadata receipts
+# are already identified by the census. The 16 December day is an observation,
+# not an official edition date. Keep the 13 December comparison baseline.
+POTENZA_NEXT = (
+    '559a7ac1728be403369afe74d344fbaf65b3a76f836cc62604dbebaeec27a431',
+    450312, '2026-12-15T17:21:12.731103+00:00', '2026-12-16T15:30:24.995889+00:00',
+    dict(listed=271, pending=381, renewal_update_in_progress=411),
+)
+
+
+def _potenza_next_comparison(source, robot, entry, raw, proof, store, physical):
+    from hashlib import sha256
+    from white_list_archive.acquisition import paired_discovery
+    digest, size, prior_at, observed_at, expected = POTENZA_NEXT
+    if (source['source_key'] != 'potenza-combined' or source['authority_key'] != 'potenza'
+            or entry['sha256'] != digest or len(raw) != size or sha256(raw).hexdigest() != digest
+            or proof['sha256'] != digest or proof['byte_size'] != size
+            or proof['capture_id'] != entry['capture_id']):
+        raise ValueError('Different Potenza original')
+    url = source['resource_url']
+    receipts = []
+    for stamp in (prior_at, observed_at):
+        selected, = [e for e in robot['resources'][url]['capture_history']
+                     if e['source_key'] == source['source_key'] and e['sha256'] == digest
+                     and e['captured_at'] == stamp and e['http_status'] == 200
+                     and e['byte_size'] == size and e['reference_date'] is None]
+        if selected == entry:
+            checked = proof
+        else:
+            body, checked = paired_discovery._verify(store, dict(url=url, state=selected))
+            if body != raw:
+                raise ValueError('Different Potenza receipt body')
+        if (checked['capture_id'] != selected['capture_id'] or checked['sha256'] != digest
+                or checked['byte_size'] != size):
+            raise ValueError('Different Potenza receipt identity')
+        receipts.append((selected, checked))
+    if receipts[0][0]['capture_id'] == receipts[1][0]['capture_id']:
+        raise ValueError('Duplicate Potenza receipt')
+    day = _capture_timestamp_utc(observed_at).date().isoformat()
+    signatures = _potenza_signatures(source, receipts[1][0], raw, physical,
+                                     boundary=(digest, day, expected))
+    return dict(signatures, independently_verified_receipts=2,
+                official_edition_date_verified=False), [item[1] for item in receipts]
 
 
 # Compare at a fixed trial date so record locators do not drift with capture time.
@@ -302,6 +350,16 @@ def _compare_trial(source, robot, store):
     except Exception:
         # Parser messages can contain cell values. Retain the verified receipt only.
         pass
+    if (key == 'potenza-combined' and digest == POTENZA_NEXT[0]
+            and result.get('physical_reconciled') is True
+            and result['state'] == 'review_changed_records'):
+        try:
+            signatures, receipts = _potenza_next_comparison(
+                source, robot, entry, raw, proof, store, result['physical_census'])
+            result['next_trial_signatures'] = signatures
+            proof = dict(proof, next_trial_receipts=receipts)
+        except Exception:
+            result['next_trial_signatures'] = dict(state='unverified')
     return proof, result
 
 
