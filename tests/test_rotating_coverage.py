@@ -244,3 +244,43 @@ def test_rotation_matches_the_protected_job_and_frozen_index_contract():
     assert "environment: evidence-archive" in job
     assert "ROBOT_STATE_REVISION: ${{ needs.freeze-inputs.outputs.robot_state_revision }}" in job
     assert "python -m white_list_archive.acquisition.release_readiness" in job
+
+
+@pytest.mark.parametrize("change", [None, "authority", "url", "digest", "size", "mime",
+                                    "resource_mime", "redirect", "bad_status", "stale"])
+def test_teramo_oversize_exception_is_exact_and_still_requires_capture_integrity(change):
+    url = rotation.TERAMO_LISTED_URL
+    digest = rotation.TERAMO_LISTED_SHA256
+    size = rotation.TERAMO_LISTED_BYTES
+    assert size > rotation.MAX_ATTACHMENT
+    authority = "teramo"
+    if change == "authority":
+        authority = "other"
+    if change == "url":
+        url += "?different=1"
+    if change == "digest":
+        digest = "f" * 64
+    if change == "size":
+        size += 1
+    item = dict(source_key=authority+"-robot-discovery", capture_id=str(uuid4()),
+                sha256=digest, byte_size=size, captured_at=AT, http_status=200,
+                content_type="application/pdf")
+    resource = dict(role="candidate", resolved_url=url, last_checked_at=AT,
+                    capture_history=[item], capture_ids=[item["capture_id"]],
+                    sha256=digest, archived_sha256=digest, byte_size=size,
+                    content_type="application/pdf")
+    report = dict(authority_key=authority, checked_at=AT, resources={url: resource},
+                  captured_urls=[url])
+    if change == "mime":
+        item["content_type"] = "application/octet-stream"
+    if change == "resource_mime":
+        resource["content_type"] = "application/octet-stream"
+    if change == "redirect":
+        resource["resolved_url"] = url + "?redirect=1"
+    if change == "bad_status":
+        item["http_status"] = 403
+    if change == "stale":
+        item["captured_at"] = "2026-12-10T12:00:00+00:00"
+    start = rotation.transform._capture_timestamp_utc(AT)
+    result = rotation._entry(report, url, "candidate", start)
+    assert bool(result) == (change is None)

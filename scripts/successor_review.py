@@ -15,6 +15,16 @@ from white_list_archive.acquisition.dec03_landing_review import (
 HOST = "https://prefettura.interno.gov.it"
 PINS = {
     # Exact current discovery originals, not dated editions or population approval.
+    "teramo": ("2026-12-17T11:11:10.600773+00:00", None, "expansion", (
+        ("listed", "/it/prefetture/teramo/evidenza/white-list",
+         "7aebdcdadfa051916e8b00f1b59b62d6e294b18abb7f568fea64a663c9b2c69a", 115179,
+         "/sites/default/files/83/2026-12/elenco-dei-fornitori_0.pdf",
+         "de0cc88bb21704dca4ba0fde3f0012483271377a3c23a02920f683f1cf4799b5", 2607559),
+        ("applicant", "/it/prefetture/teramo/evidenza/white-list",
+         "7aebdcdadfa051916e8b00f1b59b62d6e294b18abb7f568fea64a663c9b2c69a", 115179,
+         "/sites/default/files/83/2026-12/elenco-delle-imprese-richiedenti-l-iscriz-nelle-white-list_0.pdf",
+         "d497292647e2e7d70efe94362243daa1c5bf9624643773917f96f515879ae39e", 1191065),
+    )),
     "latina": ("2026-12-16T15:44:10.123063+00:00", None, "expansion", (
         ("listed", "/it/prefetture/latina/evidenza/white-list",
          "b63c8eadf9568f9dcbe893f3ae8d4445b3d0b2293a52b85d997b808d8daa810a", 125498,
@@ -90,7 +100,7 @@ def link_clues(raw, page, target, role, day, authority=None):
     labels = parser.labels[target]
     # Reuse the exact authority-specific visible-label rules from the census.
     # Other authorities retain the existing successor-review behaviour.
-    roles = [classify(label, authority) if authority in {"latina", "treviso"}
+    roles = [classify(label, authority) if authority in {"latina", "treviso", "teramo"}
              else _population_label(label) for label in labels]
     return dict(exact_links=len(labels), matching_role_labels=roles.count(role),
                 conflicting_role_labels=sum(r not in (None, role) for r in roles),
@@ -226,7 +236,7 @@ def inspect(ledger, state, store):
         if all(i.get("original_verified") and i.get("landing_verified")
                and i.get("links", {}).get("exact_links", 0) > 0
                and not i["links"]["conflicting_role_labels"] and "document" in i
-               and (key not in {"latina", "treviso"} or (
+               and (key not in {"latina", "treviso", "teramo"} or (
                    i["links"]["exact_links"] == i["links"]["matching_role_labels"] == 1
                    and not i["document"].get("conflicting_heading_role", False)))
                for i in result["populations"]):

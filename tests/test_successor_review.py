@@ -147,3 +147,33 @@ def test_successor_pins_have_distinct_population_originals_and_no_edition_day(au
     assert {p[0] for p in pins} == {"listed", "applicant"}
     assert len({p[5] for p in pins}) == 2
     assert all(len(p[5]) == 64 and p[6] > 0 for p in pins)
+
+
+def test_teramo_pins_match_exact_bounded_original_and_remain_undated():
+    when, day, purpose, pins = review.PINS["teramo"]
+    assert when == "2026-12-17T11:11:10.600773+00:00"
+    assert day is None and purpose == "expansion"
+    by_role = {p[0]: p for p in pins}
+    assert set(by_role) == {"listed", "applicant"}
+    listed, applicant = by_role["listed"], by_role["applicant"]
+    assert listed[1:4] == applicant[1:4]
+    assert review.HOST + listed[4] == review.rotation.TERAMO_LISTED_URL
+    assert listed[5:] == (review.rotation.TERAMO_LISTED_SHA256, review.rotation.TERAMO_LISTED_BYTES)
+    assert applicant[5] != listed[5] and applicant[6] < review.rotation.MAX_ATTACHMENT
+    page = review.HOST + listed[1]
+    for role, pin, label in (("listed", listed, "Elenco dei fornitori"),
+                             ("applicant", applicant, "Elenco delle imprese richiedenti l’iscrizione nelle White List")):
+        raw = f'<a href="{pin[4]}">{label}</a>'.encode()
+        clues = review.link_clues(raw, page, review.HOST+pin[4], role, day, "teramo")
+        assert clues["exact_links"] == clues["matching_role_labels"] == 1
+        assert clues["explicit_date_labels"] == clues["conflicting_role_labels"] == 0
+
+
+def test_teramo_listed_alias_does_not_generalise_or_accept_filenames():
+    page = "https://example.test/page"
+    target = "https://example.test/file.pdf"
+    for authority, label, expected in (("teramo", "Elenco dei fornitori", 1),
+                                       ("latina", "Elenco dei fornitori", 0),
+                                       ("teramo", "Elenco dei fornitori.pdf", 0)):
+        raw = f'<a href="/file.pdf">{label}</a>'.encode()
+        assert review.link_clues(raw, page, target, "listed", None, authority)["matching_role_labels"] == expected

@@ -19,6 +19,12 @@ MARKER = "Start rotating archive checks for authorities outside the public selec
 BASE = 4
 EXTRA = 3
 
+# Finite read-only intake exception for the two-receipt Teramo original.
+# Keep the general budget unchanged and authenticate the full capture as usual.
+TERAMO_LISTED_URL = "https://prefettura.interno.gov.it/sites/default/files/83/2026-12/elenco-dei-fornitori_0.pdf"
+TERAMO_LISTED_SHA256 = "de0cc88bb21704dca4ba0fde3f0012483271377a3c23a02920f683f1cf4799b5"
+TERAMO_LISTED_BYTES = 2_607_559
+
 
 def _window(keys, day, width):
     keys = sorted(keys)
@@ -75,6 +81,13 @@ def _entry(report, url, role, start):
         return None
     item = matches[0]
     limit = MAX_HTML if role == "landing" else MAX_ATTACHMENT
+    if (role == "candidate" and report.get("authority_key") == "teramo"
+            and url == TERAMO_LISTED_URL and resource.get("resolved_url") == url
+            and item.get("sha256") == TERAMO_LISTED_SHA256
+            and item.get("byte_size") == TERAMO_LISTED_BYTES
+            and str(item.get("content_type", "")).split(";")[0].strip().lower() == "application/pdf"
+            and str(resource.get("content_type", "")).split(";")[0].strip().lower() == "application/pdf"):
+        limit = TERAMO_LISTED_BYTES
     if (item.get("source_key") != report["authority_key"] + "-robot-discovery"
             or item.get("sha256") != resource.get("sha256")
             or item.get("byte_size") != resource.get("byte_size")
