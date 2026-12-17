@@ -47,12 +47,19 @@ class Headings(HTMLParser):
             self.title.append(data)
 
 
-def classify(label):
+def classify(label, authority=None):
     if rotation.robots.EXCLUDE.search(label) or re.search(r'\b(?:modul[oi]|facsimile|come iscriversi|domanda di iscrizione)\b',label):
         return None
     if re.search(r'\.(?:pdf|docx?|xlsx?|ods|zip)(?:\b|$)', label):
         return None
     normal = re.sub(r'\bhanno richiesto (?:la |l[’\x27])?iscrizione\b', 'richiedenti', label)
+    # Exact visible attachment labels on the reviewed White List landing pages.
+    # These are documentary role clues only, not edition or population approval.
+    if (authority, normal) == (
+            'treviso', 'elenco delle imprese in attesa di iscrizione nella white list'):
+        return 'applicant'
+    if (authority, normal) == ('latina', 'elenco generale dei fornitori'):
+        return 'listed'
     return _population_label(normal)
 
 
@@ -86,7 +93,7 @@ def inspect(report, robot, store, private):
             if role in ROLES:
                 item['tables'].setdefault(role,[]).append(proof['sha256'])
         for target, labels in anchors.labels.items():
-            hints = {classify(label) for label in labels}
+            hints = {classify(label, k) for label in labels}
             if hints == {None} or not hints:
                 continue
             if len(hints) != 1 or not hints.issubset(ROLES):

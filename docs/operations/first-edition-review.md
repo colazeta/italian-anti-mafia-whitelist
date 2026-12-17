@@ -108,3 +108,16 @@ Per La Spezia le pagine del 15 dicembre contengono 358 e 15 righe fisiche. Il nu
 Le intestazioni normalizzate di Oristano richiedono un vocabolario istituzionale chiuso e due fogli distinti con intestazione, nella stessa posizione di colonna. I segnali lessicali residui sono diagnostici. Una riga ancora dubbia resta sospesa.
 
 Per Savona confrontare i due collegamenti ufficiali con le impronte delle due serie e i titoli dei PDF. Il campo `linked_pdf_update` richiede la data esplicita fuori dalla griglia su ognuna delle 117 pagine. Indica l’aggiornamento dei documenti. Le date delle singole posizioni richiedono una verifica distinta. In caso di discordanza conservare entrambe le letture nell’originale protetto. Il confronto dei centri dei glifi e della cifra di controllo non autorizza a scegliere un identificativo o fondere soggetti.
+
+### Treviso e Latina · 17 dicembre
+
+Sul robot-state `fbf313378d24738411f5a3fd6c0c9dfbe243384f` il [censimento verificato](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49918007262/job/153848791271) ha riconosciuto una sola popolazione per ciascuna autorità. I metadati dei robot conservano invece due candidati correnti per ciascuna coppia. I titoli visibili nelle pagine istituzionali indicizzate sono «Elenco delle imprese in attesa di iscrizione nella White List» ([Treviso](https://prefettura.interno.gov.it/it/prefetture/treviso/evidenza/white-list)) e «Elenco generale dei fornitori» ([Latina](https://prefettura.interno.gov.it/it/prefetture/latina/evidenza/white-list)). Il censimento ammette questi due alias esatti esclusivamente per gli anchor dell'autorità pertinente; nessuna modifica al classificatore condiviso, ai limiti di lettura o alle approvazioni.
+
+| Autorità | Popolazione candidata | SHA-256 metadata | Byte |
+|---|---|---|---:|
+| Treviso | richiedenti | `0c6a6caa39ea0d4f954d3855ea5ae4aff87be4e51f27aa87a07b490c530ab20d` | 220111 |
+| Treviso | iscritte | `a5927f45ab686a07a51e78ce23c3db76a8e3b0da51bd6050872d0d84be3ad3f8` | 812364 |
+| Latina | fornitori | `b89d5d226ae0587d3ef3fb4ad63a5abd291ab7fe1564776265b44865f4ab33b4` | 1144320 |
+| Latina | richiedenti | `72b4b781b8e1aef7caca141d2f54114c19709978191299911a461ef0a47a4fef` | 401408 |
+
+Le date nei nomi non datano le edizioni. La pagina indicizzata non sostituisce la pagina congelata: il worker deve verificare anchor, originali, ruolo documentale, eventuali rinnovi e date separatamente. Una nuova coppia di link è soltanto un indizio; non promuovere righe o mappature in base agli alias.

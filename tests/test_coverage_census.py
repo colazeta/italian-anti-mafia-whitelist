@@ -90,3 +90,17 @@ def test_html_equality_is_separate_from_a_physical_review():
     assert report['attributable'] == report['outcomes'] == 1
     assert 'private' not in str(report) and 'unknown' not in str(report)
     assert _table_review(body, 'applicant', '2026-12-13T00:00:00Z', 3) == {'status': 'inconsistent_row_count'}
+
+@pytest.mark.parametrize('authority,label,expected', [
+    ('treviso', 'elenco delle imprese in attesa di iscrizione nella white list', 'applicant'),
+    ('latina', 'elenco generale dei fornitori', 'listed'),
+    ('treviso', 'elenco generale dei fornitori', None),
+    ('latina', 'elenco delle imprese in attesa di iscrizione nella white list', None),
+    (None, 'elenco generale dei fornitori', None),
+    (None, 'elenco delle imprese in attesa di iscrizione nella white list', None),
+    ('treviso', 'elenco delle imprese in attesa di iscrizione nella white list.pdf', None),
+    ('treviso', 'modello per imprese in attesa di iscrizione nella white list', None),
+    ('latina', 'elenco generale dei fornitori.pdf', None),
+])
+def test_exact_authority_attachment_label_aliases(authority, label, expected):
+    assert c.classify(label, authority) == expected
