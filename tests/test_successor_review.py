@@ -167,3 +167,13 @@ def test_teramo_pins_match_exact_bounded_original_and_remain_undated():
         clues = review.link_clues(raw, page, review.HOST+pin[4], role, day, "teramo")
         assert clues["exact_links"] == clues["matching_role_labels"] == 1
         assert clues["explicit_date_labels"] == clues["conflicting_role_labels"] == 0
+
+
+def test_teramo_listed_alias_does_not_generalise_or_accept_filenames():
+    page = "https://example.test/page"
+    target = "https://example.test/file.pdf"
+    for authority, label, expected in (("teramo", "Elenco dei fornitori", 1),
+                                       ("latina", "Elenco dei fornitori", 0),
+                                       ("teramo", "Elenco dei fornitori.pdf", 0)):
+        raw = f'<a href="/file.pdf">{label}</a>'.encode()
+        assert review.link_clues(raw, page, target, "listed", None, authority)["matching_role_labels"] == expected

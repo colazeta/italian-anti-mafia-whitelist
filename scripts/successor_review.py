@@ -100,7 +100,7 @@ def link_clues(raw, page, target, role, day, authority=None):
     labels = parser.labels[target]
     # Reuse the exact authority-specific visible-label rules from the census.
     # Other authorities retain the existing successor-review behaviour.
-    roles = [classify(label, authority) if authority in {"latina", "treviso"}
+    roles = [classify(label, authority) if authority in {"latina", "treviso", "teramo"}
              else _population_label(label) for label in labels]
     return dict(exact_links=len(labels), matching_role_labels=roles.count(role),
                 conflicting_role_labels=sum(r not in (None, role) for r in roles),

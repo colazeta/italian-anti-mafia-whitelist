@@ -58,7 +58,8 @@ def classify(label, authority=None):
     if (authority, normal) == (
             'treviso', 'elenco delle imprese in attesa di iscrizione nella white list'):
         return 'applicant'
-    if (authority, normal) == ('latina', 'elenco generale dei fornitori'):
+    if (authority, normal) in {('latina', 'elenco generale dei fornitori'),
+                                ('teramo', 'elenco dei fornitori')}:
         return 'listed'
     return _population_label(normal)
 
