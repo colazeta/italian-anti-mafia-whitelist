@@ -202,3 +202,17 @@ def test_teramo_footer_dates_are_bounded_and_not_automatically_editions():
         {"date": "2026-12-16", "kind": "labelled_update"},
     ]
     assert review.teramo_footer_clues([Page("Azienda 12 dicembre 2026\n15/12/2026")]) == []
+
+
+def test_successor_review_is_a_dependency_of_the_existing_protected_census():
+    from pathlib import Path
+
+    workflow = (Path(__file__).resolve().parents[1] / ".github"
+                / "workflows" / "public-registry-review.yml").read_text(encoding="utf-8")
+    triggers, stage = workflow.split("jobs:", 1)
+    push, pull = triggers.split("  pull_request:", 1)
+    entry = "- 'scripts/successor_review.py'"
+    assert entry in push and entry in pull
+    assert "scripts/{coverage_census,refresh_queue,successor_review}.py" in stage
+    assert "environment: evidence-archive" in stage
+    assert "run: python scripts/coverage_census.py" in stage
