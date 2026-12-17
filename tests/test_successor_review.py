@@ -122,3 +122,28 @@ def test_undated_doc_successor_has_no_date_or_private_values(monkeypatch):
     clues = review.link_clues(raw, "https://example.test/page", "https://example.test/source.doc",
                               "applicant", None)
     assert clues["explicit_date_labels"] == 0 and clues["exact_links"] == 1
+
+
+@pytest.mark.parametrize("authority, label, role", [
+    ("latina", "Elenco generale dei fornitori", "listed"),
+    ("treviso", "Elenco delle imprese in attesa di iscrizione nella White List", "applicant"),
+])
+def test_successor_aliases_are_exact_and_authority_bound(authority, label, role):
+    page = "https://example.test/page"
+    target = "https://example.test/source.doc"
+    raw = f'<a href="/source.doc">{label}</a>'.encode()
+    result = review.link_clues(raw, page, target, role, None, authority)
+    assert result["matching_role_labels"] == 1 and result["explicit_date_labels"] == 0
+    other = "treviso" if authority == "latina" else "latina"
+    assert review.link_clues(raw, page, target, role, None, other)["matching_role_labels"] == 0
+    raw = f'<a href="/source.doc">{label}.doc</a>'.encode()
+    assert review.link_clues(raw, page, target, role, None, authority)["matching_role_labels"] == 0
+
+
+@pytest.mark.parametrize("authority", ["latina", "treviso"])
+def test_successor_pins_have_distinct_population_originals_and_no_edition_day(authority):
+    when, day, purpose, pins = review.PINS[authority]
+    assert when.startswith("2026-12-16") and day is None and purpose == "expansion"
+    assert {p[0] for p in pins} == {"listed", "applicant"}
+    assert len({p[5] for p in pins}) == 2
+    assert all(len(p[5]) == 64 and p[6] > 0 for p in pins)

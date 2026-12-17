@@ -14,6 +14,27 @@ from white_list_archive.acquisition.dec03_landing_review import (
 
 HOST = "https://prefettura.interno.gov.it"
 PINS = {
+    # Exact current discovery originals, not dated editions or population approval.
+    "latina": ("2026-12-16T15:44:10.123063+00:00", None, "expansion", (
+        ("listed", "/it/prefetture/latina/evidenza/white-list",
+         "b63c8eadf9568f9dcbe893f3ae8d4445b3d0b2293a52b85d997b808d8daa810a", 125498,
+         "/sites/default/files/0/2026-10/el_gen_fornitori_rinnovi.doc",
+         "b89d5d226ae0587d3ef3fb4ad63a5abd291ab7fe1564776265b44865f4ab33b4", 1144320),
+        ("applicant", "/it/prefetture/latina/evidenza/white-list",
+         "b63c8eadf9568f9dcbe893f3ae8d4445b3d0b2293a52b85d997b808d8daa810a", 125498,
+         "/sites/default/files/0/2026-10/el_impr_richiedenti_prime-iscrizioni.doc",
+         "72b4b781b8e1aef7caca141d2f54114c19709978191299911a461ef0a47a4fef", 401408),
+    )),
+    "treviso": ("2026-12-16T15:46:59.064368+00:00", None, "expansion", (
+        ("listed", "/it/prefetture/treviso/evidenza/white-list",
+         "ca3e7be1a6793ba126647b6787742609e7158ef307c4a027478bbd83600f30d2", 126760,
+         "/sites/default/files/95/2026-12/imprese-iscritte-nella-white-list-15.12.26.pdf",
+         "a5927f45ab686a07a51e78ce23c3db76a8e3b0da51bd6050872d0d84be3ad3f8", 812364),
+        ("applicant", "/it/prefetture/treviso/evidenza/white-list",
+         "ca3e7be1a6793ba126647b6787742609e7158ef307c4a027478bbd83600f30d2", 126760,
+         "/sites/default/files/95/2026-11/imprese-in-attesa-d-iscrizione-nella-white-list-19.11.26.pdf",
+         "0c6a6caa39ea0d4f954d3855ea5ae4aff87be4e51f27aa87a07b490c530ab20d", 220111),
+    )),
     # No edition day is established for this pair; neither filename nor check time is a date.
     "siena": ("2026-12-16T15:33:12.820111+00:00", None, "expansion", (
         ("listed", "/it/prefetture/siena/elenco-ditte-white-list",
@@ -58,7 +79,7 @@ PINS = {
 }
 
 
-def link_clues(raw, page, target, role, day):
+def link_clues(raw, page, target, role, day, authority=None):
     from coverage_census import Headings, classify
     parser, headings = _Anchors(page, [target]), Headings()
     for reader in (parser, headings):
@@ -67,7 +88,10 @@ def link_clues(raw, page, target, role, day):
     if parser.current is not None:
         raise ValueError("Unclosed anchor")
     labels = parser.labels[target]
-    roles = [_population_label(label) for label in labels]
+    # Reuse the exact authority-specific visible-label rules from the census.
+    # Other authorities retain the existing successor-review behaviour.
+    roles = [classify(label, authority) if authority in {"latina", "treviso"}
+             else _population_label(label) for label in labels]
     return dict(exact_links=len(labels), matching_role_labels=roles.count(role),
                 conflicting_role_labels=sum(r not in (None, role) for r in roles),
                 explicit_date_labels=sum(day is not None and r == role and _date_label(label, day)
@@ -185,7 +209,7 @@ def inspect(ledger, state, store):
                 proofs[role+"_landing"] = proof
                 item["landing_verified"] = True
                 item["pinned_landing_matches"] = (current_hash, current_size) == (page_hash, page_size)
-                item["links"] = link_clues(raw, HOST+page, HOST+path, role, day)
+                item["links"] = link_clues(raw, HOST+page, HOST+path, role, day, key)
                 raw, proof = _read(report, store, start, HOST+path, "candidate", digest, size)
                 proofs[role+"_original"] = proof
                 item["original_verified"] = True
@@ -202,6 +226,9 @@ def inspect(ledger, state, store):
         if all(i.get("original_verified") and i.get("landing_verified")
                and i.get("links", {}).get("exact_links", 0) > 0
                and not i["links"]["conflicting_role_labels"] and "document" in i
+               and (key not in {"latina", "treviso"} or (
+                   i["links"]["exact_links"] == i["links"]["matching_role_labels"] == 1
+                   and not i["document"].get("conflicting_heading_role", False)))
                for i in result["populations"]):
             result["state"] = "linked_originals_for_review"
     return private, dict(results=results, approvals=0, publications=0)

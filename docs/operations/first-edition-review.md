@@ -121,3 +121,10 @@ Sul robot-state `fbf313378d24738411f5a3fd6c0c9dfbe243384f` il [censimento verifi
 | Latina | richiedenti | `72b4b781b8e1aef7caca141d2f54114c19709978191299911a461ef0a47a4fef` | 401408 |
 
 Le date nei nomi non datano le edizioni. La pagina indicizzata non sostituisce la pagina congelata: il worker deve verificare anchor, originali, ruolo documentale, eventuali rinnovi e date separatamente. Una nuova coppia di link è soltanto un indizio; non promuovere righe o mappature in base agli alias.
+
+
+## Latina, Treviso e Potenza — verifica circoscritta del 17 dicembre
+
+La [ricevuta protetta #567](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49960006607/job/153992652456) riconosce le due popolazioni per Latina e Treviso sullo stato robot congelato `fbf313378d24738411f5a3fd6c0c9dfbe243384f`. I quattro originali e le due pagine sono ora pin espliciti del controllo dei successori. Il controllo riutilizza gli alias esatti della stessa autorità e i lettori diagnostici esistenti, richiede un solo anchor coerente per popolazione e conserva le date sconosciute. Il nuovo DOC di Latina va sottoposto al confronto della geometria nativa e DocBook e al riesame di iscrizioni/rinnovi; Treviso richiede ancora una seconda ricevuta per le iscritte e una riconciliazione fisica e di data separata per i due PDF. Non si autorizzano binding di produzione, trial o pubblicazione.
+
+Per Potenza, lo stesso censimento ha confrontato 1.063 osservazioni con 1.058 del trial fisso del 13 dicembre (`review_changed_records`). Il confronto ora esegue anche il censimento indipendente del JSON già autenticato in memoria, confrontando denominatore fisico, conteggio delle osservazioni e stati del parser con la proiezione esistente. `physical_reconciled` non implica una data ufficiale, due ricevute indipendenti, approvazione al riuso o rilascio. Nessuna nuova lettura dell'archivio è richiesta per questo confronto; eventuali discordanze restano sospese. La data del trial precedente non viene trasferita.
