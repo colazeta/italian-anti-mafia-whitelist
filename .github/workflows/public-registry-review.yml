@@ -8,6 +8,7 @@ on:
       - 'data/publication/archive_replay_requests/**'
       - 'scripts/stage_reviewed_national_candidate.py'
       - 'scripts/coverage_census.py'
+      - 'scripts/successor_review.py'
       - 'scripts/public_check_receipt.py'
       - 'src/white_list_archive/publishing/public_links.py'
       - 'src/white_list_archive/acquisition/first_delivery.py'
@@ -131,6 +132,7 @@ on:
       - 'scripts/qualify_como_candidate.py'
       - 'scripts/stage_reviewed_national_candidate.py'
       - 'scripts/coverage_census.py'
+      - 'scripts/successor_review.py'
       - 'scripts/public_check_receipt.py'
       - 'src/white_list_archive/publishing/public_links.py'
       - 'src/white_list_archive/acquisition/first_delivery.py'
@@ -224,7 +226,9 @@ jobs:
           set -euo pipefail
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             [[ "$PREVIOUS_REVISION" =~ ^[0-9a-f]{40}$ ]]
-            if git diff --quiet "$PREVIOUS_REVISION" HEAD -- scripts/{coverage_census,refresh_queue}.py \
+            # Keep the ordinary push filter and the protected census dependencies in sync.
+            if git diff --quiet "$PREVIOUS_REVISION" HEAD -- scripts/{coverage_census,refresh_queue,successor_review}.py \
+                .github/workflows/public-registry-review.yml \
                 src/white_list_archive/parsers/oristano_ods.py \
                 src/white_list_archive/acquisition/{first_edition,first_delivery,intake_evidence}.py \
                 src/white_list_archive/acquisition/{milano,potenza}_refresh.py \
