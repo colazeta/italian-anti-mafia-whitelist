@@ -177,3 +177,28 @@ def test_teramo_listed_alias_does_not_generalise_or_accept_filenames():
                                        ("teramo", "Elenco dei fornitori.pdf", 0)):
         raw = f'<a href="/file.pdf">{label}</a>'.encode()
         assert review.link_clues(raw, page, target, "listed", None, authority)["matching_role_labels"] == expected
+
+
+def test_teramo_footer_dates_are_bounded_and_not_automatically_editions():
+    class Page:
+        width, height = 600, 800
+
+        def __init__(self, value):
+            self.value = value
+
+        def crop(self, bbox):
+            assert bbox == (0, 640, 600, 800)
+            return self
+
+        def extract_text(self):
+            return self.value
+
+    assert review.teramo_footer_clues([
+        Page("Aggiornato al 2 dicembre 2026"),
+        Page("giovedì 15 ottobre 2026\n5 dicembre 2026 rinnovo"),
+        Page("Data di aggiornamento: 16 dicembre 2026\n32 dicembre 2026\n15/12/2026"),
+    ]) == [
+        {"date": "2026-10-15", "kind": "unlabelled"},
+        {"date": "2026-12-16", "kind": "labelled_update"},
+    ]
+    assert review.teramo_footer_clues([Page("Azienda 12 dicembre 2026\n15/12/2026")]) == []

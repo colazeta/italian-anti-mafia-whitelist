@@ -3,6 +3,7 @@
 The selected URL may still return the old edition. Discovery captures remain
 discovery captures; link/title clues are not population bindings or approval.
 """
+import re
 from datetime import date
 from hashlib import sha256
 from io import BytesIO
@@ -110,6 +111,36 @@ def link_clues(raw, page, target, role, day, authority=None):
                 and classify(headings.titles[0]) == role)
 
 
+_FOOTER_MONTHS = (
+    "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre"
+).split()
+_FOOTER_LINE = re.compile(
+    r"(?:(?P<label>elenco aggiornato al|aggiornato al|data di aggiornamento:?|"
+    r"luned[ìi]|marted[ìi]|mercoled[ìi]|gioved[ìi]|venerd[ìi]|sabato|domenica)\s+)?"
+    r"(?P<day>\d{1,2})\s+(?P<month>" + "|".join(_FOOTER_MONTHS) + r")\s+(?P<year>20\d{2})\.?"
+)
+
+
+def teramo_footer_clues(pages):
+    """Emit bounded aggregate clues only, never raw footer text or an edition decision."""
+    hits = set()
+    for page in pages[-2:]:
+        footer = page.crop((0, page.height * .8, page.width, page.height))
+        for line in (footer.extract_text() or "").splitlines():
+            match = _FOOTER_LINE.fullmatch(" ".join(line.casefold().split()))
+            if not match:
+                continue
+            try:
+                value = date(int(match["year"]), _FOOTER_MONTHS.index(match["month"]) + 1,
+                             int(match["day"])).isoformat()
+            except ValueError:
+                continue
+            label = match["label"] or ""
+            kind = "labelled_update" if "aggiornamento" in label or "aggiornato" in label else "unlabelled"
+            hits.add((value, kind))
+    return [{"date": value, "kind": kind} for value, kind in sorted(hits)]
+
+
 def document_clues(raw, path, role, day):
     if path.endswith(".xlsx"):
         profile = worksheet_titles.titles(raw)
@@ -154,9 +185,12 @@ def document_clues(raw, path, role, day):
         heading = " ".join((first.crop((0, 0, first.width, first.height / 4))
                             .extract_text() or "").casefold().split())
         hint = _population_label(heading)
-        return dict(pdf_pages=len(pdf.pages), matching_heading_role=hint == role,
-                    conflicting_heading_role=hint not in (None, role),
-                    explicit_heading_date=day is not None and _date_label(heading, day))
+        result = dict(pdf_pages=len(pdf.pages), matching_heading_role=hint == role,
+                      conflicting_heading_role=hint not in (None, role),
+                      explicit_heading_date=day is not None and _date_label(heading, day))
+        if path in {pin[4] for pin in PINS["teramo"][3]}:
+            result["footer_date_clues"] = teramo_footer_clues(pdf.pages)
+        return result
 
 
 def _read(report, store, start, url, role, digest, size):
