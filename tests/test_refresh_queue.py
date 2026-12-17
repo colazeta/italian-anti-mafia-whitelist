@@ -245,10 +245,17 @@ def test_archive_only_comparison_without_sql(monkeypatch):
     assert q.plan(*args)['checks'] == {'inspect_changed_original': 1}
     _, result = q._compare_trial(source, robot, None)
     assert result['state'] == 'review_changed_records' and result['observations'] == 1
+    assert result['physical_census']['physical_rows'] == 1
+    assert result['physical_reconciled'] and not result['reference_date_verified']
     assert 'PRIVATE' not in str(result) and not result['publication_approved']
     baseline.update(expected_source_rows=1)
     monkeypatch.setattr(registry, '_semantic_digest', lambda _: baseline['semantic_sha256'])
     assert q._compare_trial(source, robot, None)[1]['state'] == 'same_trial_records'
+    original_profile = q.profile
+    monkeypatch.setattr(q, 'profile', lambda key, raw: dict(original_profile(key, raw), physical_rows=2))
+    mismatch = q._compare_trial(source, robot, None)[1]
+    assert not mismatch['physical_reconciled'] and not mismatch['publication_approved']
+    monkeypatch.setattr(q, 'profile', original_profile)
     def fail(*args):
         raise ValueError('PRIVATE')
     monkeypatch.setattr(registry, '_parse_source', fail)

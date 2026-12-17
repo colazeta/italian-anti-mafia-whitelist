@@ -265,7 +265,14 @@ def _compare_trial(source, robot, store):
         raise ValueError('Original differs')
     result = dict(state='parser_review_required', baseline_date=baseline['reference_date'],
                   same_original=digest == baseline['sha256'], publication_approved=False)
-    if baseline['parser'] != 'potenza_combined':
+    if baseline['parser'] == 'potenza_combined':
+        # The same authenticated original already in memory can supply the
+        # independent physical census. No second archive fetch and no inherited
+        # edition date; an observation day is not an official reference date.
+        result['physical_census'] = profile(key, raw)
+        result['physical_reconciled'] = False
+        result['reference_date_verified'] = False
+    else:
         try:
             result['page_update_marker'] = explicit_update_date(raw, entry['captured_at'])
         except ValueError:
@@ -280,6 +287,18 @@ def _compare_trial(source, robot, store):
                        and registry._semantic_digest(batch.records) == baseline['semantic_sha256'])
             result.update(state='same_trial_records' if matches else 'review_changed_records',
                           observations=len(batch.records), trial_observations=baseline['expected_source_rows'])
+            if baseline['parser'] == 'potenza_combined':
+                from white_list_archive.publishing.public_contract import public_record
+                projected = registry._adapt_potenza_public_fields(batch, baseline['parser'])
+                status_counts = Counter(public_record(row)['source_status'] for row in projected.records)
+                physical = result['physical_census']
+                expected = {name: physical.get(name, 0) for name in (
+                    'listed', 'pending', 'renewal_update_in_progress')}
+                result['physical_reconciled'] = bool(
+                    physical.get('complete') is True
+                    and physical.get('physical_rows') == physical.get('observations') == len(batch.records)
+                    and len(projected.records) == len(batch.records)
+                    and status_counts == Counter(expected))
     except Exception:
         # Parser messages can contain cell values. Retain the verified receipt only.
         pass
