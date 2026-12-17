@@ -71,13 +71,33 @@ def test_review_changes_are_detected(monkeypatch, tmp_path):
 
 
 def test_reuse_public_release_before_opening_archive(monkeypatch,tmp_path):
-    monkeypatch.setattr(ci,'fetch',lambda *args: {})
+    import sys
+    from types import SimpleNamespace
+    # The cache contract is independent of real checkout ancestry. The Pages
+    # premerge job exercises the real verifier against the committed receipts.
+    receipt = tmp_path/'review_receipts'/'case.json'
+    receipt.parent.mkdir()
+    receipt.write_text('{}')
+    monkeypatch.setattr(ci,'ROOT',tmp_path)
+    monkeypatch.setattr(ci,'reviews',lambda: {'digest': (Path('case.json'), {})})
+    events = []
+    verifier = SimpleNamespace(verify=lambda path: events.append(('verify',path)))
+    monkeypatch.setitem(sys.modules,'verify_company_review_receipts',verifier)
+    monkeypatch.setattr(ci,'fetch',lambda *args: events.append(('fetch',args[0])))
     ci.prepare(tmp_path/'new')
+    assert events == [('verify',receipt),('fetch','digest')]
     assert not (tmp_path/'new').exists()
+
     def fail(*args):
         raise HTTPError('x',403,'forbidden',{},None)
     monkeypatch.setattr(ci,'fetch',fail)
     with pytest.raises(HTTPError):
+        ci.prepare(tmp_path/'new')
+
+    def invalid(path):
+        raise ValueError('invalid worksheet')
+    verifier.verify = invalid
+    with pytest.raises(ValueError,match='invalid worksheet'):
         ci.prepare(tmp_path/'new')
 
 
