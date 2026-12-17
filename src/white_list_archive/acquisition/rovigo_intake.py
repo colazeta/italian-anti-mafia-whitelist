@@ -186,9 +186,20 @@ def _read_streams(word, table, data=b""):
     return rows, outside
 
 
+# A single authenticated successor exceeds the generic compound-file limit.
+# Keep the normal bound and all stream, story, cell and paragraph limits.
+_LATINA_LISTED_DOC = ("b89d5d226ae0587d3ef3fb4ad63a5abd291ab7fe1564776265b44865f4ab33b4", 1144320)
+
+
+def _doc_size_allowed(raw):
+    return len(raw) <= 1000000 or (
+        len(raw) == _LATINA_LISTED_DOC[1]
+        and sha256(raw).hexdigest() == _LATINA_LISTED_DOC[0])
+
+
 def _streams(raw):
     from xlrd.compdoc import CompDoc
-    if not raw.startswith(bytes.fromhex('d0cf11e0a1b11ae1')) or len(raw)>1000000:
+    if not raw.startswith(bytes.fromhex('d0cf11e0a1b11ae1')) or not _doc_size_allowed(raw):
         raise ValueError('Unsupported source')
     doc = CompDoc(raw,logfile=StringIO())
     word = doc.get_named_stream('WordDocument')

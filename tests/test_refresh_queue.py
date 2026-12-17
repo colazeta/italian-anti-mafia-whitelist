@@ -264,3 +264,41 @@ def test_archive_only_comparison_without_sql(monkeypatch):
     monkeypatch.setattr(paired_discovery, '_verify', lambda *_: (raw+b'!', dict(sha256=digest)))
     with pytest.raises(ValueError):
         q._compare_trial(source, robot, None)
+
+
+
+def test_potenza_next_boundary_authenticates_two_exact_receipts(monkeypatch):
+    from white_list_archive.acquisition import paired_discovery
+    args = example()
+    source, robot = args[1][0], args[2]['potenza']
+    source.update(authority_key='potenza')
+    current = robot['resources'][URL]['capture_history'][0]
+    prior = dict(current, captured_at='2026-12-12T12:00:00Z', capture_id=str(UUID(int=5)))
+    robot['resources'][URL]['capture_history'].insert(0, prior)
+    expected = dict(listed=1, pending=0, renewal_update_in_progress=0)
+    monkeypatch.setattr(q, 'POTENZA_NEXT', (SHA, len(RAW), prior['captured_at'], WHEN, expected))
+    def receipt(item):
+        return dict(capture_id=item['capture_id'], sha256=SHA, byte_size=len(RAW))
+    calls = []
+    def verify(store, item):
+        calls.append(item['state']['capture_id'])
+        return RAW, receipt(item['state'])
+    monkeypatch.setattr(paired_discovery, '_verify', verify)
+    def sign(source, meta, raw, physical, *, boundary):
+        assert meta == current and raw == RAW
+        assert boundary == (SHA, '2026-12-13', expected)
+        return dict(observed_on=boundary[1], publication_approved=False)
+    monkeypatch.setattr(q, '_potenza_signatures', sign)
+    result, proofs = q._potenza_next_comparison(source, robot, current, RAW,
+                                                receipt(current), None, {})
+    assert calls == [prior['capture_id']] and len(proofs) == 2
+    assert result['independently_verified_receipts'] == 2
+    assert not result['official_edition_date_verified'] and not result['publication_approved']
+    assert 'capture_id' not in str(result) and 'private original' not in str(result)
+    prior['capture_id'] = current['capture_id']
+    with pytest.raises(ValueError):
+        q._potenza_next_comparison(source, robot, current, RAW, receipt(current), None, {})
+    prior['capture_id'] = str(UUID(int=5))
+    monkeypatch.setattr(paired_discovery, '_verify', lambda *_: (b'wrong', receipt(prior)))
+    with pytest.raises(ValueError):
+        q._potenza_next_comparison(source, robot, current, RAW, receipt(current), None, {})
