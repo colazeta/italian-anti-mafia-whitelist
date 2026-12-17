@@ -308,23 +308,17 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Prepare runner package sources
+      - name: Limit package resolution to signed Ubuntu sources
         run: |
-          # GitHub-hosted images can declare Chrome through either a classic .list
-          # file or a deb822 .sources file. The portal does not depend on that
-          # repository, so remove only files that actually reference it. Keep this
-          # cleanup before both our package install and Playwright's later apt work.
-          while IFS= read -r source_file; do
-            [ -n "$source_file" ] && sudo rm -f "$source_file"
-          done < <(grep -rlE 'dl\.google\.com/linux/chrome|packages\.google\.com/chrome' /etc/apt/sources.list.d 2>/dev/null || true)
-          if [ -f /etc/apt/sources.list ]; then
-            sudo sed -i '\|dl\.google\.com/linux/chrome|d;\|packages\.google\.com/chrome|d' /etc/apt/sources.list
-          fi
-          if grep -RqsE 'dl\.google\.com/linux/chrome|packages\.google\.com/chrome' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null; then
-            echo "Chrome APT source remained after targeted cleanup" >&2
-            grep -RHnE 'dl\.google\.com/linux/chrome|packages\.google\.com/chrome' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true
-            exit 1
-          fi
+          # These packages and Playwright's system dependencies are from Ubuntu.
+          # Scope APT only on this ephemeral build runner; leave signing checks intact.
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          sudo tee /etc/apt/apt.conf.d/99-whitelist-ubuntu-sources >/dev/null <<'EOF'
+          Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources";
+          Dir::Etc::sourceparts "-";
+          EOF
+          apt-config dump | grep -Fx 'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources";'
+          apt-config dump | grep -Fx 'Dir::Etc::sourceparts "-";'
       - name: Install publication runtime
         run: |
           for attempt in 1 2 3; do
