@@ -264,6 +264,22 @@ def inspect(ledger, state, store):
                         item["physical_profile"] = profile(raw, role)
                     except Exception:
                         item["physical_profile"] = {"state": "unverified"}
+                if key == "genova" and item["links"]["exact_links"] == 1 and (
+                        item["links"]["matching_role_labels"] == 1
+                        and not item["links"]["conflicting_role_labels"]
+                        and not item["document"]["conflicting_heading_role"]):
+                    # Only the rehashed current exact pair reaches the bounded
+                    # scanner; this never inherits the older parser's approval.
+                    from white_list_archive.acquisition.late_november_pdf_preflight import scan_pdf
+                    try:
+                        profile = scan_pdf(raw, key, role)
+                        # The reusable scanner’s date counters target 3 December.
+                        # Only the physical evidence carries over to this candidate.
+                        profile["counts"].pop("candidate_date_margin_clue_pages", None)
+                        profile["counts"].pop("labelled_candidate_date_clue_pages", None)
+                        item["physical_profile"] = profile
+                    except Exception:
+                        item["physical_profile"] = {"state": "unverified"}
             except Exception:
                 # Do not log exceptions that might contain source values.
                 continue
