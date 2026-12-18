@@ -180,8 +180,26 @@ def test_queue_respects_the_latest_dates_and_keeps_drafts_separate(sample, monke
     assert report["states"]["biella"] == "unverified"
     assert report["approvals"] == report["publications"] == 0
     assert len(list(out.rglob("*.*"))) == 2
+    existing = root / "archive_replay_requests" / (stem + ".json")
+    existing.parent.mkdir()
+    existing.write_bytes(next(out.rglob("*.json")).read_bytes())
+    review = Path(json.loads(existing.read_bytes())["publication"]["review_document"])
+    review.parent.mkdir(parents=True)
+    review.write_bytes(next(out.rglob("*.md")).read_bytes())
+    assert queue.inspect_queue(today=DAY)["states"]["taranto"] == "request_exists"
+    review.write_bytes(review.read_bytes() + b" ")
+    assert queue.inspect_queue(today=DAY)["states"]["taranto"] == "replacement_for_review"
+    review.write_bytes(next(out.rglob("*.md")).read_bytes())
+    policy["valid_until"] = "2026-09-28"
+    path.write_text(sheets.encoded(policy))
+    revised = tmp_path / "revised"
+    assert queue.inspect_queue(today=DAY, output=revised)["states"]["taranto"] == "replacement_for_review"
+    assert next(revised.rglob("*.md")).read_bytes() != review.read_bytes()
+    assert next(revised.rglob("*.json")).read_bytes() != existing.read_bytes()
     assert queue.inspect_queue(today=date(2026, 10, 1))["states"]["taranto"] == "decision_review"
     path.unlink()
+    assert queue.inspect_queue(today=DAY)["states"]["taranto"] == "decision_review"
+    existing.unlink()
     out = tmp_path / "next"
     assert queue.inspect_queue(today=DAY, output=out)["states"]["taranto"] == "controller_review"
     pending, = out.rglob("*.*")

@@ -76,17 +76,27 @@ def _assess(authority, today, selector, config):
     template = recurring_template(trial, proof["reuse_evidence"]["profile"])
     if any(date.fromisoformat(s["reference_date"]) > today for s in sources.values()):
         raise ValueError("Future edition")
-    if any(_read(p).get("changes") == trial["changes"]
-           for p in (sheets.ROOT / "archive_replay_requests").glob("*.json")):
-        return "request_exists", None
     try:
         proposal = sheets.proposal(stem, trial, proof, today=today)
     except ValueError:
         return "decision_review", None
+    existing = [record for p in (sheets.ROOT / "archive_replay_requests").glob("*.json")
+                if (record := _read(p)).get("changes") == trial["changes"] or p.stem == stem]
     if proposal is None:
+        if existing:
+            return "decision_review", None
         return "controller_review", {stem + ".pending.json": sheets.encoded(template)}
     document, request = proposal
-    return "proposal_for_review", {"auto-reuse-" + stem + ".md": document, stem + ".json": sheets.encoded(request)}
+    files = {"auto-reuse-" + stem + ".md": document, stem + ".json": sheets.encoded(request)}
+    if existing:
+        if len(existing) != 1 or existing[0].get("changes") != trial["changes"]:
+            return "decision_review", None
+        review = Path(request["publication"]["review_document"])
+        if (sheets.digest(existing[0]) == sheets.digest(request)
+                and not review.is_symlink() and review.is_file() and review.read_bytes() == document.encode()):
+            return "request_exists", None
+        return "replacement_for_review", files
+    return "proposal_for_review", files
 
 
 def inspect_queue(*, today=None, output=None):

@@ -124,9 +124,10 @@ Check the protected job and its exact revision as above. Treat unexpected states
 | --- | --- |
 | `controller_review` | A pending template is available in the private directory. Keep it inactive. Continue eligible company and aggregate work. |
 | `proposal_for_review` | Inspect the paired Markdown and request, confirm the prior decision and protected evidence, then follow the reviewed replay and delivery route above. Recheck the selector after each delivery. |
+| `replacement_for_review` | A request exists but differs from the currently valid proposal or its document. Review the differences and any prior delivery before a separate change. Never overwrite an earlier proof. |
 | `assessment_required`, `replay_required` | Obtain the missing factual assessment or a fresh national replay on the selected baseline. |
 | `unverified`, `decision_review` | Resolve the evidence, scope, validity or limit issue for this authority only. |
-| `request_exists`, `already_selected` | Check the existing request or verify the public release. Avoid duplicate requests. |
+| `request_exists`, `already_selected` | The request and its exact document still match the active decision, or the release has already been selected. Check delivery and review past copies separately. |
 
 Schema 2 is an **optional new decision** for the complete ordinary series of Biella, Como,
 Potenza or Taranto, separately. It leaves all v1 templates and decisions intact. The proposed
