@@ -4,6 +4,8 @@ The selected URL may still return the old edition. Discovery captures remain
 discovery captures; link/title clues are not population bindings or approval.
 """
 import re
+from collections import Counter
+from contextlib import closing
 from datetime import date
 from hashlib import sha256
 from io import BytesIO
@@ -139,6 +141,106 @@ def teramo_footer_clues(pages):
             kind = "labelled_update" if "aggiornamento" in label or "aggiornato" in label else "unlabelled"
             hits.add((value, kind))
     return [{"date": value, "kind": kind} for value, kind in sorted(hits)]
+
+
+
+# Same syntactic shapes as the existing physical reader. Neither an exact
+# token nor positional agreement constitutes a validated identifier or row.
+_TERAMO_TOKEN = re.compile(r"(?<![A-Za-z0-9])(?:[A-Za-z0-9]{16}|[0-9]{11})(?![A-Za-z0-9])")
+
+
+def _teramo_id_shape(value):
+    return bool(re.fullmatch(r"[0-9]{11}", value) or (
+        re.fullmatch(r"[A-Za-z0-9]{16}", value) and re.search(r"[A-Za-z]", value)))
+
+
+def _teramo_page_reader_comparison(page, rendered, textpage, counts):
+    """Compare exact occurrences in memory; never export a token or locator."""
+    if (not 0 < page.width <= 5000 or not 0 < page.height <= 5000
+            or not 0 <= textpage.count_chars() <= 250_000):
+        raise ValueError("Teramo PDF page bounds")
+    text = textpage.get_text_bounded(errors="strict")
+    if len(text) > 250_000:
+        raise ValueError("Teramo PDF text bounds")
+    independent = Counter(m.group() for m in _TERAMO_TOKEN.finditer(text)
+                          if _teramo_id_shape(m.group()))
+    table_tokens = Counter()
+    width, height = rendered.get_size()
+    aligned = (getattr(page, "rotation", None) == 0 and rendered.get_rotation() == 0
+               and tuple(page.bbox) == (0, 0, page.width, page.height)
+               and abs(width - page.width) <= .25 and abs(height - page.height) <= .25)
+    for table in page.find_tables():
+        rows = table.extract() or []
+        geometry = getattr(table, "rows", ())
+        for index, row in enumerate(rows):
+            counts["table_rows"] += 1
+            counts["table_cells"] += len(row)
+            if counts["table_rows"] > 20_000 or counts["table_cells"] > 200_000:
+                raise ValueError("Teramo PDF census bounds")
+            layout = getattr(geometry[index], "cells", ()) if index < len(geometry) else ()
+            for j, cell in enumerate(row):
+                value = str(cell or "").strip()
+                if len(value) > 10_000:
+                    raise ValueError("Teramo PDF cell bounds")
+                if not _teramo_id_shape(value):
+                    continue
+                table_tokens[value] += 1
+                bbox = layout[j] if len(layout) == len(row) else None
+                if not aligned or bbox is None:
+                    counts["position_unavailable"] += 1
+                    continue
+                x0, top, x1, bottom = bbox
+                if not (0 <= x0 < x1 <= width and 0 <= top < bottom <= height):
+                    counts["position_unavailable"] += 1
+                    continue
+                # PDFPlumber uses top-origin positions; PDFium uses bottom-origin.
+                # Require the same literal whole cell, not a fuzzy match or join.
+                other = textpage.get_text_bounded(x0, height - bottom, x1, height - top,
+                                                 errors="strict").strip()
+                counts["position_exact" if other == value else "position_disagrees"] += 1
+    common = sum((table_tokens & independent).values())
+    left, right = sum(table_tokens.values()), sum(independent.values())
+    counts["pages"] += 1
+    counts["table_identifier_occurrences"] += left
+    counts["independent_text_occurrences"] += right
+    counts["page_multiset_common_occurrences"] += common
+    counts["table_only_occurrences"] += left - common
+    counts["text_only_occurrences"] += right - common
+    counts["pages_with_disagreement"] += table_tokens != independent
+
+
+def teramo_independent_pdf_clues(raw, role):
+    """Bounded PDFium text/position comparison of the exact two successor pins."""
+    import pdfplumber
+    import pypdfium2
+
+    pins = [p for p in PINS["teramo"][3] if p[0] == role]
+    if (len(pins) != 1 or not isinstance(raw, bytes) or not raw.startswith(b"%PDF-")
+            or len(raw) != pins[0][6] or len(raw) > 3_000_000
+            or sha256(raw).hexdigest() != pins[0][5]):
+        raise ValueError("Teramo independent reader pin mismatch")
+    counts = Counter(dict.fromkeys((
+        "pages", "table_rows", "table_cells", "table_identifier_occurrences",
+        "independent_text_occurrences", "page_multiset_common_occurrences",
+        "table_only_occurrences", "text_only_occurrences", "pages_with_disagreement",
+        "position_exact", "position_disagrees", "position_unavailable"), 0))
+    with pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as document:
+        if not 1 <= len(pdf.pages) == len(document) <= 300:
+            raise ValueError("Teramo reader page-count mismatch")
+        for index, page in enumerate(pdf.pages):
+            with closing(document[index]) as rendered, closing(rendered.get_textpage()) as textpage:
+                _teramo_page_reader_comparison(page, rendered, textpage, counts)
+            page.close()
+    if (counts["table_identifier_occurrences"] != counts["position_exact"]
+            + counts["position_disagrees"] + counts["position_unavailable"]
+            or counts["table_identifier_occurrences"] != counts["page_multiset_common_occurrences"]
+            + counts["table_only_occurrences"]
+            or counts["independent_text_occurrences"] != counts["page_multiset_common_occurrences"]
+            + counts["text_only_occurrences"]):
+        raise ValueError("Teramo identifier comparison not reconciled")
+    return {"state": "compared", "counts": dict(counts),
+            "logical_record_census_approved": False,
+            "official_edition_date_approved": False}
 
 
 def document_clues(raw, path, role, day):
@@ -280,6 +382,12 @@ def inspect(ledger, state, store):
                         item["physical_profile"] = profile
                     except Exception:
                         item["physical_profile"] = {"state": "unverified"}
+                    if key == "teramo" and item["physical_profile"].get("state") != "unverified":
+                        try:
+                            item["independent_identifier_comparison"] = teramo_independent_pdf_clues(raw, role)
+                        except Exception:
+                            # No source values or exception text may leave the worker.
+                            item["independent_identifier_comparison"] = {"state": "unverified"}
             except Exception:
                 # Do not log exceptions that might contain source values.
                 continue
