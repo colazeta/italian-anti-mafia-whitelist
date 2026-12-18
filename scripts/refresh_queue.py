@@ -272,26 +272,47 @@ def _potenza_next_comparison(source, robot, entry, raw, proof, store, physical):
 
 # Compare at a fixed trial date so record locators do not drift with capture time.
 # Never reuse that date as the edition of a replacement document.
-BASELINES = {
-    'biella': 'biella-2026-12-04-national',
-    'como': 'como-2026-12-01',
-    'potenza': 'potenza-2026-12-13',
-    'taranto': 'taranto-2026-12-11',
-}
+HTML_PAIRS = ('biella', 'como', 'taranto')
+BASELINES = (*HTML_PAIRS, 'potenza')
 
 
-def _trial_source(source):
-    stem = BASELINES[source['authority_key']]
-    trial = json.loads((Path('data/publication/archive_trials') / (stem + '.json')).read_bytes())
+def comparison_trial(authority):
+    """Use a bound corporate pair solely to compare records, never to grant reuse."""
+    if authority == 'potenza':
+        # The two-receipt comparison above intentionally fixes the earlier boundary.
+        return json.loads(Path('data/publication/archive_trials/potenza-2026-12-13.json').read_bytes())
+    if authority not in HTML_PAIRS:
+        raise ValueError('Unreviewed comparison')
+    from company_index import reviews
+    keys = {authority + '-listed', authority + '-applicants'}
+    trial, = [t for path, _ in reviews().values()
+              if set((t := json.loads(path.read_bytes()))['changes']) == keys]
+    sources = trial['config']['sources']
+    if (len(sources) != 2 or set(trial['parser_versions']) != keys
+            or {s['source_key'] for s in sources} != keys
+            or {s['population_scope'] for s in sources} != {'listed', 'applicant'}
+            or any(s['authority_key'] != authority or s['register_key'] != authority + '-ordinary'
+                   for s in sources)):
+        raise ValueError('Incomplete comparison pair')
+    return trial
+
+
+def comparable(source, trial):
     key = source['source_key']
     baseline, = [s for s in trial['config']['sources'] if s['source_key'] == key]
+    change = trial['changes'][key]
     if (any(baseline[k] != source[k] for k in (
-            'authority_key', 'population_scope', 'register_key', 'parser', 'resource_url'))
-            or any(baseline[k] != trial['changes'][key][k] for k in ('sha256', 'reference_date'))
+            'authority_key', 'population_scope', 'register_key', 'parser', 'resource_url', 'source_page_url'))
+            or any(baseline[k] != change[k] for k in ('sha256', 'reference_date', 'parser'))
+            or baseline['expected_source_rows'] != change['count']
             or not re.fullmatch('[a-f0-9]{64}', baseline['semantic_sha256'])
             or baseline['reference_date'] <= source['reference_date']):
         raise ValueError('Trial no longer comparable')
     return baseline
+
+
+def _trial_source(source):
+    return comparable(source, comparison_trial(source['authority_key']))
 
 
 def _compare_trial(source, robot, store):

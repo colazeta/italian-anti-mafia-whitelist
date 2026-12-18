@@ -143,7 +143,10 @@ def test_successor_aliases_are_exact_and_authority_bound(authority, label, role)
 @pytest.mark.parametrize("authority", ["latina", "treviso"])
 def test_successor_pins_have_distinct_population_originals_and_no_edition_day(authority):
     when, day, purpose, pins = review.PINS[authority]
-    assert when.startswith("2026-12-16") and day is None and purpose == "expansion"
+    from white_list_archive.acquisition.paired_intake import PAIRS
+    assert {pin[0]: pin[5:] for pin in pins} == PAIRS[authority]
+    assert when.startswith("2026-12-18" if authority == "latina" else "2026-12-16")
+    assert day is None and purpose == "expansion"
     assert {p[0] for p in pins} == {"listed", "applicant"}
     assert len({p[5] for p in pins}) == 2
     assert all(len(p[5]) == 64 and p[6] > 0 for p in pins)
@@ -354,7 +357,7 @@ def test_teramo_independent_position_and_occurrence_comparison():
                 SimpleNamespace(cells=[(10, 20, 80, 30)]),
                 SimpleNamespace(cells=[None])]
         def extract(self):
-            return [[token, "SYNTHETIC PRIVATE"], [token], [other]]
+            return [[token, "SYNTHETIC PRIVATE 11111111111"], [token], [other]]
 
     class Page:
         width, height, rotation, bbox = 200, 300, 0, (0, 0, 200, 300)
@@ -372,7 +375,7 @@ def test_teramo_independent_position_and_occurrence_comparison():
             return 100
         def get_text_bounded(self, *args, **kwargs):
             if not args:
-                return token + " " + other + " 11111111111"
+                return token + " " + other + " 11111111111 11111111111 ABCDEFGHIJKLMNOP 1BCDEFGHIJKLMNOP"
             if args == (10, 280, 80, 290):
                 return token
             return "SYNTHETIC DISAGREEMENT"
@@ -380,9 +383,12 @@ def test_teramo_independent_position_and_occurrence_comparison():
     counts = Counter()
     review._teramo_page_reader_comparison(Page(), Rendered(), TextPage(), counts)
     assert counts["table_identifier_occurrences"] == 3
-    assert counts["independent_text_occurrences"] == 3
+    assert counts["independent_text_occurrences"] == 6
     assert counts["page_multiset_common_occurrences"] == 2
-    assert counts["table_only_occurrences"] == counts["text_only_occurrences"] == 1
+    assert counts["table_only_occurrences"] == 1
+    assert counts["text_only_occurrences"] == 4
+    assert counts["surplus_embedded_digits"] == counts["surplus_unlocated_digits"] == 1
+    assert counts["surplus_letters_only"] == counts["surplus_unlocated_mixed"] == 1
     assert counts["pages_with_disagreement"] == 1
     assert counts["position_exact"] == counts["position_disagrees"] == counts["position_unavailable"] == 1
     assert token not in repr(counts) and other not in repr(counts) and "SYNTHETIC" not in repr(counts)

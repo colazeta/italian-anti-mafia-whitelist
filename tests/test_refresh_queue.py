@@ -214,10 +214,15 @@ def test_protected_refresh_summary_exposes_queue_without_originals(monkeypatch):
     assert URL not in str(out) and SHA not in str(out) and 'capture_id' not in str(out)
 
 
-def test_current_trial_bindings_and_siena_pair():
+def test_current_trial_bindings_and_siena_pair(monkeypatch):
+    monkeypatch.syspath_prepend(str(q.Path(q.__file__).parent))
     sources = q.json.loads(q.Path('data/publication/multi_prefecture_pilot.json').read_bytes())['sources']
     matched = [q._trial_source(s) for s in sources if s['authority_key'] in q.BASELINES]
     assert len(matched) == 7
+    decisions = q.corporate_decisions()
+    for source in matched:
+        if source['authority_key'] in q.HTML_PAIRS:
+            assert decisions[source['source_key']] == (source['reference_date'], source['sha256'])
     with pytest.raises(ValueError):
         q._trial_source(dict(matched[0], resource_url='https://invalid.example'))
     when, day, purpose, pins = script('successor_review').PINS['siena']

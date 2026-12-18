@@ -186,15 +186,16 @@ def _read_streams(word, table, data=b""):
     return rows, outside
 
 
-# A single authenticated successor exceeds the generic compound-file limit.
+# Two pinned Latina versions exceed the generic compound-file limit.
 # Keep the normal bound and all stream, story, cell and paragraph limits.
 _LATINA_LISTED_DOC = ("b89d5d226ae0587d3ef3fb4ad63a5abd291ab7fe1564776265b44865f4ab33b4", 1144320)
 
 
 def _doc_size_allowed(raw):
-    return len(raw) <= 1000000 or (
-        len(raw) == _LATINA_LISTED_DOC[1]
-        and sha256(raw).hexdigest() == _LATINA_LISTED_DOC[0])
+    from .paired_intake import PAIRS
+    return len(raw) <= 1000000 or any(
+        len(raw) == size and sha256(raw).hexdigest() == digest
+        for digest, size in (_LATINA_LISTED_DOC, PAIRS['latina']['listed']))
 
 
 def _streams(raw):

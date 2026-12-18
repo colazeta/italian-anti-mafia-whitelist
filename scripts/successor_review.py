@@ -38,15 +38,15 @@ PINS = {
          "/sites/default/files/83/2026-12/elenco-delle-imprese-richiedenti-l-iscriz-nelle-white-list_0.pdf",
          "d497292647e2e7d70efe94362243daa1c5bf9624643773917f96f515879ae39e", 1191065),
     )),
-    "latina": ("2026-12-16T15:44:10.123063+00:00", None, "expansion", (
+    "latina": ("2026-12-18T17:53:45.139917+00:00", None, "expansion", (
         ("listed", "/it/prefetture/latina/evidenza/white-list",
-         "b63c8eadf9568f9dcbe893f3ae8d4445b3d0b2293a52b85d997b808d8daa810a", 125498,
-         "/sites/default/files/0/2026-10/el_gen_fornitori_rinnovi.doc",
-         "b89d5d226ae0587d3ef3fb4ad63a5abd291ab7fe1564776265b44865f4ab33b4", 1144320),
+         "4b0af6fc138520c8a3d81f93b5e50edcc064c546b10b3f0fcb8ec7932e14491c", 125497,
+         "/sites/default/files/3/2026-12/el_gen_fornitori_rinnovi.doc",
+         "d9adc0f12df6ae0426b59768548bba1d7a7c9be976472393dfe9d94eee957d64", 1154048),
         ("applicant", "/it/prefetture/latina/evidenza/white-list",
-         "b63c8eadf9568f9dcbe893f3ae8d4445b3d0b2293a52b85d997b808d8daa810a", 125498,
-         "/sites/default/files/0/2026-10/el_impr_richiedenti_prime-iscrizioni.doc",
-         "72b4b781b8e1aef7caca141d2f54114c19709978191299911a461ef0a47a4fef", 401408),
+         "4b0af6fc138520c8a3d81f93b5e50edcc064c546b10b3f0fcb8ec7932e14491c", 125497,
+         "/sites/default/files/3/2026-12/el_impr_richiedenti_prime-iscrizioni.doc",
+         "46d88a802bac3664f30bcff6f714f02420cdd987523db03517a480561ca9f764", 400896),
     )),
     "treviso": ("2026-12-16T15:46:59.064368+00:00", None, "expansion", (
         ("listed", "/it/prefetture/treviso/evidenza/white-list",
@@ -174,7 +174,7 @@ def _teramo_page_reader_comparison(page, rendered, textpage, counts):
         raise ValueError("Teramo PDF text bounds")
     independent = Counter(m.group() for m in _TERAMO_TOKEN.finditer(text)
                           if _teramo_id_shape(m.group()))
-    table_tokens = Counter()
+    table_tokens, embedded = Counter(), Counter()
     width, height = rendered.get_size()
     aligned = (getattr(page, "rotation", None) == 0 and rendered.get_rotation() == 0
                and tuple(page.bbox) == (0, 0, page.width, page.height)
@@ -193,6 +193,8 @@ def _teramo_page_reader_comparison(page, rendered, textpage, counts):
                 if len(value) > 10_000:
                     raise ValueError("Teramo PDF cell bounds")
                 if not _teramo_id_shape(value):
+                    embedded.update(m.group() for m in _TERAMO_TOKEN.finditer(value)
+                                    if _teramo_id_shape(m.group()))
                     continue
                 table_tokens[value] += 1
                 bbox = layout[j] if len(layout) == len(row) else None
@@ -208,6 +210,17 @@ def _teramo_page_reader_comparison(page, rendered, textpage, counts):
                 other = textpage.get_text_bounded(x0, height - bottom, x1, height - top,
                                                  errors="strict").strip()
                 counts["position_exact" if other == value else "position_disagrees"] += 1
+    # Preserve the original broad comparison. Partition every surplus occurrence
+    # on the same page, including 16-letter words that match the old pattern.
+    # An embedded match is lexical evidence only, never a row assignment.
+    for value, n in (independent - table_tokens).items():
+        if value.isalpha():
+            counts["surplus_letters_only"] += n
+            continue
+        overlap = min(n, embedded[value])
+        suffix = "digits" if len(value) == 11 else "mixed"
+        counts["surplus_embedded_" + suffix] += overlap
+        counts["surplus_unlocated_" + suffix] += n - overlap
     common = sum((table_tokens & independent).values())
     left, right = sum(table_tokens.values()), sum(independent.values())
     counts["pages"] += 1
@@ -246,7 +259,8 @@ def teramo_independent_pdf_clues(raw, role):
             or counts["table_identifier_occurrences"] != counts["page_multiset_common_occurrences"]
             + counts["table_only_occurrences"]
             or counts["independent_text_occurrences"] != counts["page_multiset_common_occurrences"]
-            + counts["text_only_occurrences"]):
+            + counts["text_only_occurrences"]
+            or counts["text_only_occurrences"] != sum(n for k, n in counts.items() if k.startswith("surplus_"))):
         raise ValueError("Teramo identifier comparison not reconciled")
     return {"state": "compared", "counts": dict(counts),
             "logical_record_census_approved": False,
