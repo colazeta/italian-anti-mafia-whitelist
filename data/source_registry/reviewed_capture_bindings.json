@@ -166,20 +166,20 @@
       "source_key": "latina-listed",
       "population_scope": "listed",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/latina/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-10/el_gen_fornitori_rinnovi.doc",
-      "sha256": "b89d5d226ae0587d3ef3fb4ad63a5abd291ab7fe1564776265b44865f4ab33b4",
-      "byte_size": 1144320,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50348224020/job/155318315189"
+      "url": "https://prefettura.interno.gov.it/sites/default/files/3/2026-12/el_gen_fornitori_rinnovi.doc",
+      "sha256": "d9adc0f12df6ae0426b59768548bba1d7a7c9be976472393dfe9d94eee957d64",
+      "byte_size": 1154048,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688"
     },
     {
       "authority_key": "latina",
       "source_key": "latina-applicants",
       "population_scope": "applicant",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/latina/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-10/el_impr_richiedenti_prime-iscrizioni.doc",
-      "sha256": "72b4b781b8e1aef7caca141d2f54114c19709978191299911a461ef0a47a4fef",
-      "byte_size": 401408,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50348224020/job/155318315189"
+      "url": "https://prefettura.interno.gov.it/sites/default/files/3/2026-12/el_impr_richiedenti_prime-iscrizioni.doc",
+      "sha256": "46d88a802bac3664f30bcff6f714f02420cdd987523db03517a480561ca9f764",
+      "byte_size": 400896,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688"
     },
     {
       "authority_key": "treviso",
