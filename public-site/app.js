@@ -326,8 +326,8 @@ function nationalCoverage(directory){
       </details>`:'');
 }
 // Generated with scripts/verify_documentary_publication.py --refresh-totals.
-const STATUS_TOTALS = [{"authority":"biella","basis":"edizione","day":"2026-12-14","listed":205,"pending":20,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":23,"total":248},{"authority":"como","basis":"edizione","day":"2026-12-15","listed":350,"pending":17,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":46,"total":413},{"authority":"potenza","basis":"osservazione","day":"2026-12-13","listed":272,"pending":376,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49120304516/job/151099850375","renewal_update_in_progress":410,"total":1058},{"authority":"taranto","basis":"edizione","day":"2026-12-16","listed":222,"pending":222,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":178,"total":622}]; // documentary counts
-const DOCUMENT_COUNTS = {"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49903268847/job/153795992333","rows":[{"applicant":19,"basis":"sezione","day":"2026-12-09","groups":[["Sezione I",73],["Sezione II",36],["Sezione III",57],["Sezione IV",22],["Sezione V",68],["Sezione VI",32],["Sezione VII",5],["Sezione VIII",5],["Sezione IX",10],["Sezione X",45]],"listed":353,"name":"Oristano","note":"La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare."},{"applicant":27,"basis":"esito riportato","day":"2026-12-03","groups":[["Nulla osta",36],["Rinnovo",131],["In fase di rinnovo",67],["Nulla osta scaduto",128],["Rinnovo scaduto",76]],"listed":438,"name":"Savona","note":"Gli esiti descrivono il documento alla data indicata. Un identificativo resta incerto."}]}; // document occurrences
+const STATUS_TOTALS = [{"authority":"biella","basis":"edizione","day":"2026-12-14","listed":205,"pending":20,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":23,"total":248},{"authority":"como","basis":"edizione","day":"2026-12-15","listed":350,"pending":17,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":46,"total":413},{"authority":"potenza","basis":"osservazione","day":"2026-12-16","listed":271,"pending":381,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50041753211/job/154265424534","renewal_update_in_progress":411,"total":1063},{"authority":"taranto","basis":"edizioni_distinte","dates":{"applicant":"2026-12-18","listed":"2026-12-16"},"day":null,"listed":222,"pending":227,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50352139834/job/155331909499","renewal_update_in_progress":178,"total":627}]; // documentary counts
+const DOCUMENT_COUNTS = {"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688","rows":[{"applicant":19,"basis":"sezione","day":"2026-12-09","groups":[["Sezione I",73],["Sezione II",36],["Sezione III",57],["Sezione IV",22],["Sezione V",68],["Sezione VI",32],["Sezione VII",5],["Sezione VIII",5],["Sezione IX",10],["Sezione X",45]],"listed":353,"name":"Oristano","note":"La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare."},{"applicant":28,"basis":"esito riportato","day":"2026-12-18","groups":[["Nulla osta",36],["Rinnovo",130],["In fase di rinnovo",68],["Nulla osta scaduto",128],["Rinnovo scaduto",76]],"listed":438,"name":"Savona","note":"Gli esiti descrivono il documento alla data indicata. Un identificativo resta incerto."}]}; // document occurrences
 function documentCounts(){
   const lines=['prefettura,data_fonte,occorrenze_elenco_iscritte,occorrenze_elenco_richiedenti,unita,nota,fonte,verifica'];
   const details=['prefettura,data_fonte,elenco,criterio,voce,occorrenze,fonte,verifica'];
@@ -359,14 +359,19 @@ function documentCounts(){
 }
 
 function sourceTotals(){
-  const lines=['prefettura,data,tipo_data,iscritte,rinnovo_o_aggiornamento,domande_pendenti,osservazioni,verifica'];
+  const lines=['prefettura,data,tipo_data,iscritte,rinnovo_o_aggiornamento,domande_pendenti,osservazioni,verifica,data_elenco_iscritte,data_elenco_richiedenti'];
   const cards=STATUS_TOTALS.map(row=>{
     const name=row.authority[0].toUpperCase()+row.authority.slice(1);
     const groups=[['Iscritte',row.listed],['Rinnovo o aggiornamento',row.renewal_update_in_progress],['Domande pendenti',row.pending]];
-    lines.push([name,row.day,row.basis,...groups.map(g=>g[1]),row.total,row.proof].join(','));
+    const when=row.dates?
+      `Iscritte ${displayDate(row.dates.listed)} · Richiedenti ${displayDate(row.dates.applicant)}`:
+      `${displayDate(row.day)} · ${row.basis}`;
+    const common=row.basis==='edizione'?row.day:'';
+    lines.push([name,row.day||'',row.basis,...groups.map(g=>g[1]),row.total,row.proof,
+      row.dates?.listed||common,row.dates?.applicant||common].join(','));
     return `<article data-authority="${esc(row.authority)}">
       <h3>${esc(name)} <span>${fmt(row.total)}</span></h3>
-      <div class="small">${esc(displayDate(row.day))} · ${esc(row.basis)}</div>
+      <div class="small">${esc(when)}</div>
       <div aria-hidden="true">${groups.map(([,n])=>`<i style="width:${100*n/row.total}%"></i>`).join('')}</div>
       <dl>${groups.map(([label,n])=>`<div><dt>${label}</dt><dd>${fmt(n)}</dd></div>`).join('')}</dl>
       <a href="${esc(row.proof)}" aria-label="Verifica dei conteggi di ${esc(name)}" target="_blank" rel="noopener noreferrer">Verifica dei conteggi</a>

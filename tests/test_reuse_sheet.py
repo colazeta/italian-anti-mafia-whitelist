@@ -79,7 +79,10 @@ def test_recompute_before_export_and_revoke(case,pair,monkeypatch,tmp_path):
         sheets.recheck(trial,marker,raw,today=DAY)
 
 
-@pytest.mark.parametrize("stem", ["biella-2026-12-04", "como-2026-12-01", "potenza-2026-12-13"])
+@pytest.mark.parametrize("stem", [
+    "biella-2026-12-04", "como-2026-12-01", "potenza-2026-12-13",
+    "biella-2026-12-14", "como-2026-12-15", "potenza-2026-12-16", "taranto-2026-12-18",
+])
 def test_tracked_assessment_matches_verified_trial(stem, monkeypatch, tmp_path):
     # The committed products must be byte-identical to the actual renderer.
     trial = json.loads(sheets.trial_path(stem).read_bytes())

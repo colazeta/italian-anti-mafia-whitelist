@@ -77,7 +77,9 @@ def test_status_counts_are_independent_from_registry_and_company_coverage():
     assert set(result['status_totals_verified']) == {'biella','como','potenza','taranto'}
     assert result['registry_publications_attributed'] == 0
     rows = audit.status_totals()
-    assert [r['total'] for r in rows] == [248, 413, 1058, 622]
+    assert [r['total'] for r in rows] == [248, 413, 1063, 627]
+    assert rows[-1]['day'] is None and rows[-1]['basis'] == 'edizioni_distinte'
+    assert rows[-1]['dates'] == {'listed': '2026-12-16', 'applicant': '2026-12-18'}
     assert [r['authority'] for r in rows if r['basis']=='osservazione'] == ['potenza']
     assert all(r['total']==sum(r[k] for k in audit.CATEGORIES) for r in rows)
     # Biella's second document includes outcomes, not only pending applications.
@@ -126,3 +128,16 @@ def test_document_group_totals_must_reconcile(monkeypatch):
     monkeypatch.setitem(audit.DOCUMENT_COUNTS['rows'][0], 'groups', [['Sezione I', 73]])
     with pytest.raises(ValueError, match='Inconsistent document groups'):
         audit.validate(shell())
+
+
+def test_mixed_dates_cannot_be_flattened_or_inferred_from_the_last_update():
+    import json
+    stem = 'taranto-2026-12-18'
+    trial = json.loads((audit.ROOT/'data/publication/archive_trials'/(stem+'.json')).read_bytes())
+    proof = audit.STATUS_TRIALS[stem]
+    with pytest.raises(ValueError):
+        audit.status_row(stem, trial, (*proof[:3], 'edizione'))
+    trial['changes']['taranto-listed']['reference_date'] = '2026-12-18'
+    trial['config']['sources'][0]['reference_date'] = '2026-12-18'
+    with pytest.raises(ValueError):
+        audit.status_row(stem, trial, (audit.digest(audit.canonical(trial)), *proof[1:]))

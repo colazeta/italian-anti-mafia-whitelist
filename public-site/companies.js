@@ -156,8 +156,9 @@ window.createCompanyIndex=function(data){
         (state.authority==='all'?` · ${fmt(represented)} autorità con righe societarie su ${fmt(labels.size)} esaminate`:'')+
         (state.authority==='oristano'&&local.some(s=>s.date==='2026-12-09')?
           '<p>Selezione parziale del 9 dicembre. Una società può comparire in più sezioni. Sono escluse le 70 posizioni del foglio senza intestazioni certe.</p>':'')+
-        (state.authority==='savona'&&local.some(s=>s.date==='2026-12-03')?
-          '<p>Selezione parziale del 3 dicembre. Sono escluse le posizioni scadute o dubbie e le 27 richieste con esito da verificare.</p>':'')+
+        (state.authority==='savona'&&local.length===2&&local.every(s=>['2026-12-03','2026-12-18'].includes(s.date))&&
+          local.some(s=>s.population==='applicant'&&s.rows.length===0)?
+          `<p>Selezione parziale. Sono escluse le posizioni scadute o dubbie e tutte le ${fmt(local.find(s=>s.population==='applicant').total)} richieste con esito da verificare.</p>`:'')+
         (state.authority==='taranto'?' · <a href="#taranto">Confronta le edizioni</a>':'')+
         (local.length?` · <a id="company-permalink" href="#societa/${esc(state.authority)}">Link a questa vista per Prefettura</a>
           <div class="company-editions"><b>Fonti dell’indice societario</b> · Il registro nazionale può avere date diverse.
