@@ -257,3 +257,86 @@ def test_genova_successor_runs_only_redacted_physical_census(monkeypatch, fail):
     })
     assert "private" not in str(report)
     assert report["approvals"] == report["publications"] == 0
+
+
+
+@pytest.mark.parametrize("failure", [False, True])
+def test_teramo_exact_successor_physical_profile_is_not_approval(monkeypatch, failure):
+    from white_list_archive.acquisition import late_november_pdf_preflight as preflight
+
+    when, day, purpose, pins = review.PINS["teramo"]
+    assert day is None and purpose == "expansion"
+    monkeypatch.setattr(review, "PINS", {"teramo": review.PINS["teramo"]})
+    monkeypatch.setattr(review, "_read", lambda *args: (b"%PDF-private", {"sha256": args[-2]}))
+    monkeypatch.setattr(review, "link_clues", lambda *args: {
+        "exact_links": 1, "matching_role_labels": 1, "conflicting_role_labels": 0,
+    })
+    monkeypatch.setattr(review, "document_clues", lambda *args: {"conflicting_heading_role": False})
+    calls = []
+
+    def scanner(raw, authority, role):
+        calls.append((authority, role))
+        if failure:
+            raise ValueError("private source value")
+        return {"counts": {"physical_rows": 2},
+                "logical_record_census_approved": False,
+                "official_edition_date_approved": False}
+
+    monkeypatch.setattr(preflight, "scan_pdf", scanner)
+    ledger = {"prefectures": [{"authority_key": "teramo", "selected_public_sources": []}]}
+    state = {"robots": {"teramo": {"authority_key": "teramo", "checked_at": when,
+                                  "last_successful_check_at": when, "status": "changed"}}}
+    _, report = review.inspect(ledger, state, None)
+    result, = report["results"]
+    assert calls == [("teramo", "listed"), ("teramo", "applicant")]
+    assert result["candidate_date_clue"] is None
+    for population in result["populations"]:
+        assert population["physical_profile"] == ({"state": "unverified"} if failure else {
+            "counts": {"physical_rows": 2},
+            "logical_record_census_approved": False,
+            "official_edition_date_approved": False,
+        })
+    assert "private" not in str(report)
+    assert report["approvals"] == report["publications"] == 0
+    calls.clear()
+    monkeypatch.setattr(review, "link_clues", lambda *args: {
+        "exact_links": 1, "matching_role_labels": 1, "conflicting_role_labels": 1,
+    })
+    _, rejected = review.inspect(ledger, state, None)
+    assert not calls and rejected["results"][0]["state"] == "incomplete_review"
+
+
+def test_teramo_physical_scanner_counts_without_assigning_logical_rows():
+    from white_list_archive.acquisition import late_november_pdf_preflight as preflight
+
+    class Table:
+        def extract(self):
+            return [["Ragione sociale", "Codice fiscale"],
+                    ["SYNTHETIC PRIVATE", "12345678901"],
+                    ["SYNTHETIC RESIDUAL", "unknown"]]
+
+    class Page:
+        width, height = 600, 800
+
+        def crop(self, bbox):
+            return self
+
+        def extract_text(self):
+            return "Prefettura di Teramo"
+
+        def find_tables(self):
+            return [Table()]
+
+        def close(self):
+            pass
+
+    result = preflight.profile_pages([Page()], "teramo", "listed")
+    assert result["counts"]["physical_rows"] == 3
+    assert result["counts"]["header_shape_rows"] == 1
+    assert result["counts"]["multicell_identifier_shape_rows"] == 1
+    assert result["counts"]["unresolved_multicell_rows"] == 1
+    assert not result["logical_record_census_approved"]
+    assert not result["official_edition_date_approved"]
+    assert "SYNTHETIC" not in repr(result)
+    with pytest.raises(ValueError):
+        preflight.profile_pages([Page()], "unknown-authority", "listed")

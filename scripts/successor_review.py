@@ -264,7 +264,7 @@ def inspect(ledger, state, store):
                         item["physical_profile"] = profile(raw, role)
                     except Exception:
                         item["physical_profile"] = {"state": "unverified"}
-                if key == "genova" and item["links"]["exact_links"] == 1 and (
+                if key in {"genova", "teramo"} and item["links"]["exact_links"] == 1 and (
                         item["links"]["matching_role_labels"] == 1
                         and not item["links"]["conflicting_role_labels"]
                         and not item["document"]["conflicting_heading_role"]):

@@ -179,7 +179,7 @@ def _genova_same_table_candidate(rows, layouts, index):
 
 def profile_pages(pages, authority, population):
     """Count all physical rows, including unresolved shapes; never stitch rows."""
-    if (authority not in PINS and authority != "genova") or population not in _POPULATION:
+    if (authority not in PINS and authority not in {"genova", "teramo"}) or population not in _POPULATION:
         raise ValueError("Unreviewed candidate scope")
     counts, widths, shapes, positional = Counter(), Counter(), Counter(), Counter()
     genova_unanchored, genova_adjacency = Counter(), Counter()
