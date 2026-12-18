@@ -106,6 +106,44 @@ decisions invalidate automatic requests and cached candidate checks. Withdraw by
 policy through review and assess any already public copies separately. This does not recall past downloads.
 No match leaves the draft and the original selection intact. Missing evidence is never a positive answer.
 
+### Automatic checks across editions
+
+Each protected census now includes `reuse_queue.states`. At each coordination cycle run
+the same check from a full, current main checkout, including when a policy changes without
+a new source. Use a fresh private destination outside the repository.
+
+```sh
+python -m white_list_archive.acquisition.reuse_queue --prepare-in "$NEW_TEMP_DIR"
+```
+
+The queue compares the dates of each population separately. An incomplete newer trial,
+incomparable dates or conflicting latest trials cannot silently revive an older edition.
+Check the protected job and its exact revision as above. Treat unexpected states as a hold.
+
+| State | Action |
+| --- | --- |
+| `controller_review` | A pending template is available in the private directory. Keep it inactive. Continue eligible company and aggregate work. |
+| `proposal_for_review` | Inspect the paired Markdown and request, confirm the prior decision and protected evidence, then follow the reviewed replay and delivery route above. Recheck the selector after each delivery. |
+| `replacement_for_review` | A request exists but differs from the currently valid proposal or its document. Review the differences and any prior delivery before a separate change. Never overwrite an earlier proof. |
+| `assessment_required`, `replay_required` | Obtain the missing factual assessment or a fresh national replay on the selected baseline. |
+| `unverified`, `decision_review` | Resolve the evidence, scope, validity or limit issue for this authority only. |
+| `request_exists`, `already_selected` | The request and its exact document still match the active decision, or the release has already been selected. Check delivery and review past copies separately. |
+
+Schema 2 is an **optional new decision** for the complete ordinary series of Biella, Como,
+Potenza or Taranto, separately. It leaves all v1 templates and decisions intact. The proposed
+ceilings describe one observation. Set justified upper bounds explicitly, including the
+physical rows per Biella series in `max_sector_rows`. Potenza accepts only the dated formula
+for two independently archived responses matching the exact observation day. This date has
+no administrative meaning. Each trial still binds the original bytes, dates and row hashes.
+Source URLs, authorities, roles, parsers, field contract, status allowlists and channels remain
+bound. Overlapping v1 and v2 decisions stop processing. Never copy a decision between territories.
+
+The full public contract covers consultation, both bulk formats and historical copies.
+Before activating it, document the need for **each** form of disclosure, including identifiable
+rows and free text. An internal research linkage or an approval for companies alone cannot
+activate this contract. The queue performs no external linkage, release selection or export.
+Only register a prior decision through the separate reviewed route. Continue all independent work.
+
 ## Company-only review for each authority
 
 The national company index is rebuilt from the selected public release on every Pages build.

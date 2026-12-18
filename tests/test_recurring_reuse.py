@@ -1,0 +1,218 @@
+"""Old committed evidence remains inert. All approval and withdrawal scenarios use fictional records."""
+from copy import deepcopy
+from datetime import date
+import json
+from pathlib import Path
+
+import pytest
+
+from test_archive_commit import pair
+from test_reuse_decision import case, DAY, REV
+from test_reuse_sheet import make_summary
+from white_list_archive.acquisition import reuse_decision as d, reuse_sheet as sheets, reuse_queue as queue
+
+
+def previous(stem):
+    trial = json.loads(sheets.trial_path(stem).read_bytes())
+    proof = json.loads((Path("docs/publication/riuso") / stem / "verifica.json").read_bytes())
+    sheets.draft(trial, proof)
+    return trial, proof["reuse_evidence"]["profile"]
+
+
+@pytest.mark.parametrize("name,first,last", [
+    ("biella", "04", "14"), ("como", "01", "15"), ("potenza", "13", "16"), ("taranto", "11", "18")
+])
+def test_two_actual_rehearsals_per_family_share_only_a_pending_scope(name, first, last):
+    drafts = []
+    for day in (first, last):
+        trial, profile = previous(f"{name}-2026-12-{day}")
+        saved = deepcopy(trial)
+        draft = d.recurring_template(trial, profile)
+        drafts.append(draft)
+        assert draft["decision"] == "pending" and not any(draft["evidence_sha256"].values())
+        assert draft["source_scope_sha256"] != d.policy_template(trial, profile)["source_scope_sha256"]
+        assert trial == saved
+        with pytest.raises(ValueError):
+            d.render_approved(trial, REV, profile, draft, today="2026-12-18")
+    assert drafts[0]["source_scope_sha256"] == drafts[1]["source_scope_sha256"]
+    assert drafts[0]["max_counts"] != drafts[1]["max_counts"]
+
+
+@pytest.mark.parametrize("bad", ["day", "basis", "scope", "register", "parser", "sector", "negative", "bool"])
+def test_narrow_exceptions_require_the_exact_method_and_bound_sector_counts(bad):
+    trial, profile = previous("potenza-2026-12-16" if bad in ("day", "basis") else "biella-2026-12-14")
+    s = trial["config"]["sources"][0]
+    if bad == "day":
+        s["last_source_update"] = "2026-12-13"
+    elif bad == "basis":
+        s["last_source_update_basis"] = s["last_source_update_basis"].replace("16 December", "15 December")
+    elif bad == "parser":
+        s["parser"] = trial["changes"][s["source_key"]]["parser"] = "elsewhere"
+    elif bad == "scope":
+        s["population_scope"] = "applicant"
+    elif bad == "register":
+        s["register_key"] = "elsewhere"
+    else:
+        s["expected_sector_rows"] = {"sector": None, "negative": -1, "bool": True}[bad]
+    with pytest.raises(ValueError):
+        d.recurring_template(trial, profile)
+
+
+@pytest.fixture
+def sample(case, tmp_path, monkeypatch):
+    trial, profile, old = case
+    for s in trial["config"]["sources"]:
+        s.update(last_source_update=s["reference_date"], last_source_update_basis="Synthetic page check")
+    policy = d.recurring_template(trial, profile)
+    for k in ("decision", "approved_on", "valid_until", "evidence_sha256"):
+        policy[k] = old[k]
+    monkeypatch.chdir(tmp_path)
+    sheets.POLICIES.mkdir(parents=True)
+    file = sheets.POLICIES / (policy["source_scope_sha256"] + ".json")
+    file.write_text(sheets.encoded(policy))
+    return trial, profile, policy, file
+
+
+def test_new_evidence_receives_an_exact_proposal_and_revocation_invalidates_it(sample, pair):
+    trial, profile, policy, path = sample
+    proof = sheets.receipt(trial, make_summary(trial, profile), sheets.RUN + "1")
+    doc, request = sheets.proposal("example", trial, proof, today=DAY)
+    marker = request["archive_delivery"]
+    sheets.recheck(trial, marker, doc.encode(), registry=pair[2], today=DAY)
+    newer = deepcopy(trial)
+    s = newer["config"]["sources"][0]
+    s.update(reference_date="2026-09-10", last_source_update="2026-09-10", sha256="d"*64)
+    newer["changes"][s["source_key"]].update(reference_date=s["reference_date"], sha256=s["sha256"],
+                                             records_sha256="b"*64)
+    later = sheets.receipt(newer, make_summary(newer, profile), sheets.RUN + "2")
+    fresh, _ = sheets.proposal("later", newer, later, today="2026-09-10")
+    assert doc != fresh and "b"*64 in fresh
+    with pytest.raises(ValueError):
+        sheets.recheck(newer, marker, doc.encode(), today="2026-09-10")
+    with pytest.raises(ValueError):
+        sheets.proposal("later", newer, later, today="2026-10-01")
+    path.unlink()
+    assert sheets.proposal("later", newer, later, today="2026-09-10") is None
+    with pytest.raises(ValueError):
+        sheets.recheck(trial, marker, doc.encode(), today=DAY)
+
+
+@pytest.mark.parametrize("bad", ["scope", "count", "status", "evidence", "extra", "url", "ambiguous", "null", "symlink"])
+def test_never_fall_back_to_another_policy_or_another_source(sample, bad):
+    trial, profile, policy, path = sample
+    if bad == "scope":
+        policy["source_scope_sha256"] = "1"*64
+    elif bad == "count":
+        policy["max_counts"]["rows"] = 1
+    elif bad == "status":
+        policy["allowed_statuses"]["taranto-listed"] = ["other_or_unknown"]
+    elif bad == "evidence":
+        policy["evidence_sha256"]["source_reuse"] = None
+    elif bad == "extra":
+        policy["max_sector_rows"]["taranto-listed"] = 1
+    elif bad == "url":
+        trial["config"]["sources"][0]["resource_url"] += "/other"
+    else:
+        other = d.policy_template(trial, profile)
+        record = sheets.POLICIES / (other["source_scope_sha256"] + ".json")
+        if bad == "symlink":
+            record.symlink_to("missing")
+        else:
+            record.write_text(sheets.encoded(other if bad == "ambiguous" else None))
+    path.write_text(sheets.encoded(policy))
+    proof = sheets.receipt(trial, make_summary(trial, profile), sheets.RUN + "1")
+    if bad == "url":
+        assert sheets.proposal("sample", trial, proof, today=DAY) is None
+    else:
+        with pytest.raises(ValueError):
+            sheets.proposal("sample", trial, proof, today=DAY)
+
+
+def test_separate_physical_ceiling_is_enforced_on_both_series(sample):
+    trial, profile, policy, path = sample
+    for source in trial["config"]["sources"]:
+        key = source["source_key"]
+        target = key.replace("taranto", "biella")
+        parser = source["parser"].replace("taranto", "biella")
+        source.update(source_key=target, parser=parser, authority_key="biella", register_key="biella-ordinary",
+                      expected_sector_rows=3)
+        trial["changes"][target] = dict(trial["changes"].pop(key), parser=parser)
+        trial["parser_versions"][target] = trial["parser_versions"].pop(key)
+    approved = d.recurring_template(trial, profile)
+    for k in ("decision", "approved_on", "valid_until", "evidence_sha256"):
+        approved[k] = policy[k]
+    for s in trial["config"]["sources"]:
+        s["expected_sector_rows"] = 2
+        d.render_approved(trial, REV, profile, approved, today=DAY)
+        for limit in (4, True, 0):
+            s["expected_sector_rows"] = limit
+            with pytest.raises(ValueError):
+                d.render_approved(trial, REV, profile, approved, today=DAY)
+        s["expected_sector_rows"] = 3
+
+
+def test_queue_respects_the_latest_dates_and_keeps_drafts_separate(sample, monkeypatch, tmp_path, capsys):
+    trial, profile, policy, path = sample
+    root = sheets.ROOT
+    selector = {"schema_version": 1}
+    config = deepcopy(trial["config"])
+    for s in config["sources"]:
+        s["reference_date"] = "2026-09-01"
+    trial["trial"].update(baseline_manifest_sha256=sheets.digest(selector),
+                          source_config_sha256=sheets.digest(trial["config"]))
+    (root / "public_snapshot.json").write_text(sheets.encoded(selector))
+    (root / "multi_prefecture_pilot.json").write_text(sheets.encoded(config))
+    stem = "taranto-example"
+    target = sheets.trial_path(stem)
+    target.parent.mkdir()
+    target.write_text(sheets.encoded(trial))
+    proof = sheets.receipt(trial, make_summary(trial, profile), sheets.RUN + "1")
+    sheet, original = sheets.draft(trial, proof)
+    dest = Path("docs/publication/riuso") / stem
+    dest.mkdir(parents=True)
+    (dest / "verifica.json").write_text(sheets.encoded(proof))
+    (dest / "scheda.md").write_text(sheet)
+    (dest / "proposta.json").write_text(sheets.encoded(original))
+    monkeypatch.setattr(queue, "_pinned", lambda p, r: None)
+    out = tmp_path / "separate"
+    report = queue.inspect_queue(today=DAY, output=out)
+    assert report["states"]["taranto"] == "proposal_for_review"
+    assert report["states"]["biella"] == "unverified"
+    assert report["approvals"] == report["publications"] == 0
+    assert len(list(out.rglob("*.*"))) == 2
+    existing = root / "archive_replay_requests" / (stem + ".json")
+    existing.parent.mkdir()
+    existing.write_bytes(next(out.rglob("*.json")).read_bytes())
+    review = Path(json.loads(existing.read_bytes())["publication"]["review_document"])
+    review.parent.mkdir(parents=True)
+    review.write_bytes(next(out.rglob("*.md")).read_bytes())
+    assert queue.inspect_queue(today=DAY)["states"]["taranto"] == "request_exists"
+    review.write_bytes(review.read_bytes() + b" ")
+    assert queue.inspect_queue(today=DAY)["states"]["taranto"] == "replacement_for_review"
+    review.write_bytes(next(out.rglob("*.md")).read_bytes())
+    policy["valid_until"] = "2026-09-28"
+    path.write_text(sheets.encoded(policy))
+    revised = tmp_path / "revised"
+    assert queue.inspect_queue(today=DAY, output=revised)["states"]["taranto"] == "replacement_for_review"
+    assert next(revised.rglob("*.md")).read_bytes() != review.read_bytes()
+    assert next(revised.rglob("*.json")).read_bytes() != existing.read_bytes()
+    assert queue.inspect_queue(today=date(2026, 10, 1))["states"]["taranto"] == "decision_review"
+    path.unlink()
+    assert queue.inspect_queue(today=DAY)["states"]["taranto"] == "decision_review"
+    existing.unlink()
+    out = tmp_path / "next"
+    assert queue.inspect_queue(today=DAY, output=out)["states"]["taranto"] == "controller_review"
+    pending, = out.rglob("*.*")
+    assert pending.name.endswith(".pending.json") and json.loads(pending.read_bytes())["decision"] == "pending"
+    with pytest.raises(FileExistsError):
+        queue.inspect_queue(today=DAY, output=out)
+    other = sheets.trial_path("taranto-other")
+    other.write_bytes(target.read_bytes())
+    assert queue.inspect_queue(today=DAY)["states"]["taranto"] == "unverified"
+    for row in trial["changes"].values():
+        row["reference_date"] = "2026-09-08"
+    other.write_text(sheets.encoded(trial))
+    assert queue.inspect_queue(today=DAY)["states"]["taranto"] == "assessment_required"
+    (root / "public_snapshot.json").write_text("{}")
+    assert queue.inspect_queue(today=DAY)["states"]["taranto"] == "replay_required"
+    assert not capsys.readouterr().out

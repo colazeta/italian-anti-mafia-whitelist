@@ -3,6 +3,8 @@
 Use policy_template(trial, profile) to propose the class of editions. Its
 observed statuses and count ceilings are suggestions. It has no approval,
 expiry or evidence. The controller must decide and substantiate all of them.
+Schema 2 is opt-in. It bounds physical sector rows separately for Biella and
+binds Potenza's two-response observation method independently of the day.
 
 Schema 1 fixes the research and civic monitoring purpose, source_scope_sha256
 (series, issuing authorities, registers, population scopes, official pages,
@@ -22,6 +24,7 @@ document at each public handoff. No clock, network or row contents are read.
 """
 from __future__ import annotations
 
+from copy import deepcopy
 from datetime import date
 import hashlib
 import inspect
@@ -44,6 +47,10 @@ _EDITION_FIELDS = {"reference_date", "last_source_update", "sha256", "semantic_s
                    "expected_source_rows", "notes"}
 _DIGEST = re.compile("[0-9a-f]{64}")
 _REVISION = re.compile("[0-9a-f]{40}")
+RECURRING = ("biella", "como", "potenza", "taranto")
+_MONTHS = "January February March April May June July August September October November December".split()
+_OBSERVED = ("Observed official mutable-source boundary on {} after matching two independently "
+             "archived responses. No edition timestamp or legal effect inferred.")
 
 
 def _day(value):
@@ -127,9 +134,44 @@ def policy_template(trial, profile):
         raise ValueError("Invalid trial or reuse inventory") from None
 
 
+def recurring_template(trial, profile):
+    """Keep the original trial and v1 intact. Only these complete series have two reviewed profiles."""
+    template = policy_template(trial, profile)
+    sample = deepcopy(trial)
+    sources = sample["config"]["sources"]
+    authority = sources[0]["authority_key"]
+    roles = ({"combined": "listed_and_applicant"} if authority == "potenza"
+             else {"listed": "listed", "applicants": "applicant"})
+    if authority not in RECURRING or set(sample["changes"]) != {f"{authority}-{role}" for role in roles}:
+        raise ValueError("Unreviewed recurring series")
+    sectors = {}
+    for source in sources:
+        key = source["source_key"]
+        role = key.split("-", 1)[1]
+        parser = "potenza_combined" if authority == "potenza" else f"{authority}_html_{role}"
+        day = _day(source["reference_date"])
+        if (source["authority_key"] != authority or source["register_key"] != authority + "-ordinary"
+                or source["population_scope"] != roles[role] or source["parser"] != parser
+                or source.get("last_source_update") != day.isoformat()
+                or type(source.get("expected_source_rows")) is not int):
+            raise ValueError("Changed recurring source identity")
+        if authority == "biella":
+            n = source.pop("expected_sector_rows", None)
+            if type(n) is not int or n < source["expected_source_rows"]:
+                raise ValueError("Missing or inconsistent physical sector rows")
+            sectors[key] = n
+        if authority == "potenza":
+            label = f"{day.day} {_MONTHS[day.month - 1]} {day.year}"
+            if source.get("last_source_update_basis") != _OBSERVED.format(label):
+                raise ValueError("Unbound observation date or changed observation method")
+            source["last_source_update_basis"] = _OBSERVED.format("{reference_date}")
+    scope = configuration_sha256(dict(schema_version=2, source_scope=_source_scope(sample)))
+    return dict(template, schema_version=2, source_scope_sha256=scope, max_sector_rows=sectors)
+
+
 def _validate(policy, template, trial, revision, today):
     if (type(policy) is not dict or set(policy) != set(template) or not _REVISION.fullmatch(revision)
-            or type(policy["schema_version"]) is not int or policy["schema_version"] != 1
+            or type(policy["schema_version"]) is not int or policy["schema_version"] != template["schema_version"]
             or policy["decision"] != "approved"
             or any(policy[k] != template[k] for k in ("source_scope_sha256", "field_contract_sha256", "channels"))):
         raise ValueError
@@ -148,6 +190,11 @@ def _validate(policy, template, trial, revision, today):
     for k, limit in policy["max_counts"].items():
         if type(limit) is not int or not template["max_counts"][k] <= limit <= policy["max_counts"]["rows"]:
             raise ValueError
+    if template["schema_version"] == 2:
+        limits = policy["max_sector_rows"]
+        if (type(limits) is not dict or set(limits) != set(template["max_sector_rows"])
+                or any(type(n) is not int or n < template["max_sector_rows"][k] for k, n in limits.items())):
+            raise ValueError
     if any(not _DIGEST.fullmatch(pin) or pin == "0"*64 for pin in policy["evidence_sha256"].values()):
         raise ValueError
 
@@ -155,7 +202,8 @@ def _validate(policy, template, trial, revision, today):
 def render_approved(trial, revision, profile, policy, *, today):
     """Render only an applicable prior decision. Pass today as a date or ISO calendar date."""
     try:
-        _validate(policy, policy_template(trial, profile), trial, revision, today)
+        prepare = recurring_template if policy["schema_version"] == 2 else policy_template
+        _validate(policy, prepare(trial, profile), trial, revision, today)
         # Rechecking tomorrow must produce identical bytes, or stop on expiry.
         lines = [
             "# Riuso delle osservazioni documentali",
