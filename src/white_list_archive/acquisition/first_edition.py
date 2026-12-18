@@ -8,8 +8,10 @@ import re
 from importlib import import_module
 
 from . import rotating_coverage as rotation
+from . import paired_intake
 
-READERS = {"la-spezia": "la_spezia", "oristano": "oristano", "reggio-calabria": "reggio", "rovigo": "rovigo",
+READERS = {**dict.fromkeys(paired_intake.PAIRS, "paired"),
+           "la-spezia": "la_spezia", "oristano": "oristano", "reggio-calabria": "reggio", "rovigo": "rovigo",
            "savona": "savona", "venezia": "venezia", "vicenza": "vicenza"}
 ROLES = ("listed", "applicant")
 
@@ -43,6 +45,9 @@ row_partition_reconciled duplicate_identifier_occurrences distinct_caption_date_
 """
 GROUPS = {
     "section_memberships": "I II III IV V VI VII VIII IX X",
+    "grid": """pages tables tableless_pages multiple_table_pages authority_margin_pages population_margin_pages
+        labelled_margin_dates other_margin_dates distinct_labelled_dates physical_rows physical_cells blank_rows header_shape_rows
+        single_cell_rows multicell_identifier_shape_rows unresolved_multicell_rows""",
     "confirmed_wording": "nulla_osta rinnovo nulla_osta_scaduto rinnovo_scaduto in_fase_di_rinnovo",
     "counts": """nonempty formula_cells repeated_cells headerless_sheets unresolved no_layout leading_context
         direct_candidates peer_candidates header_rows section_headings section_conflicts no_section_evidence
@@ -203,7 +208,8 @@ def inspect(robot, report, store, proofs, originals):
         if set(originals) != set(ROLES):
             raise ValueError("Incomplete pair")
         reader = import_module("."+READERS[key]+"_intake", __package__)
-        seen = reader.inspect_pair(originals)
+        seen = (reader.inspect_pair(originals, key) if key in paired_intake.PAIRS
+                else reader.inspect_pair(originals))
         if seen.get("status") == "unverified":
             stage = seen.get("stage")
             if stage in {"originals","listed_document","listed_reconciliation","applicant_document","applicant_reconciliation"}:
@@ -219,7 +225,12 @@ def inspect(robot, report, store, proofs, originals):
         partial |= any(page.get("unverified", False) for page in result.get("pages", {}).values())
         if key == "la-spezia":
             partial |= any(result[role].get("residual_rows") != 0 for role in ROLES)
-        if key == "rovigo":
+        if key in {"teramo", "treviso"}:
+            for role in ROLES:
+                grid = result[role]["grid"]
+                partial |= bool(grid.get("tableless_pages") or grid.get("unresolved_multicell_rows")
+                                or grid.get("single_cell_rows") or not grid.get("multicell_identifier_shape_rows"))
+        if key in {"rovigo", "latina"}:
             for role in ROLES:
                 item = result[role]
                 native = item.get("native", {})

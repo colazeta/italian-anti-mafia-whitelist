@@ -10,6 +10,9 @@ from ..publishing.frozen_release import configuration_sha256 as digest
 
 # These are actions on the known pairs, never an exception to the release gates.
 REVIEW = {
+    'teramo': 'resolve_pdf_token_differences_and_confirm_edition',
+    'treviso': 'review_grid_and_prove_each_population_date',
+    'latina': 'reconcile_word_cells_and_document_dates',
     'reggio-calabria': 'hold_219_prove_applicant_edition',
     'rovigo': 'reconcile_native_and_converted_grids',
     'savona': 'resolve_authority_date_and_identifier_conflict',

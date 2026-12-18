@@ -1,5 +1,37 @@
 # What reached the public archive
 
+## 18 December 2026 · Taranto reached the company index
+
+The [national comparison](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50352139834/job/155331909499) replayed 400 listed observations from the 16 December page and 227 applications from the 18 December page. All 140 other series were preserved. The dates belong to the respective pages. They do not date a change in a firm's status.
+
+| Verified online | Before | After |
+| --- | ---: | ---: |
+| Taranto listed corporate observations | 293 | 293 |
+| Taranto corporate applications | 172 | 177 |
+| National corporate observations | 46,915 | 46,920 |
+| Authorities contributing to the company index | 76 | 76 |
+| Authorities in the full register | 74 | 74 |
+
+The [portal readback](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50353509727/job/155338986416) confirmed the index and all five selected assets. The full register retains 74,505 observations in 142 series. Its selector is unchanged. The separate decision on reuse of all fields remains open. Eleven additional authorities in the full register are needed for 85.
+
+### Avoid repeating the same comparison
+
+The comparison dates for Biella, Como and Taranto were frozen at 4, 1 and 11 December. On [18 December](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50280747089/job/155086252725), five of the six HTML sources still matched the counts, dates and semantic digests of the latest reviewed corporate pairs. Only Taranto applications advanced. Use the paired decision bound by the company filter and proof as a comparison baseline only. A changed HTML wrapper alone earns zero updates. The two-receipt Potenza comparison retains its specific earlier boundary.
+
+Use the protected census and readiness logs for one frozen robot revision. Keep their aggregate JSON lines, the readiness worker's original ROBOT_STATE_REVISION line and no private source material. Fetch origin/robot-state first. Run from the repository root with the package installed.
+
+```sh
+python scripts/prepare_refresh_trial.py /tmp/census.log /tmp/readiness.log
+python scripts/prepare_refresh_trial.py /tmp/census.log /tmp/readiness.log --authority taranto --output /tmp/draft.json
+```
+
+The first invocation lists the three outcomes. Use the second only for a pair marked `private_draft_for_review`. Check the status mix, sector counts, missing fields, declared totals, conflicting dates and identifier anomalies against the originals. Record the documentary review, keep previous trials unchanged and use the [private replay procedure](archive-delivery.md). A local digest cannot replace the protected national replay. For `already_compared`, resume any missing publication step on the existing evidence. For `hold_for_review`, resolve the failed check or incomplete pair first.
+
+### New sources need separate acquisition receipts
+
+[The 18 December run](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50354295382) created fresh series receipts for both roles in Savona, Teramo and Treviso. The new Latina links pointed to two different Word originals. Preserve the earlier observations. Recheck both new links and byte identities in the protected census before changing the capture bindings. Physical checks cover the table and non-table margins in the PDFs and compare native and converted Word cells. The Teramo text surplus distinguishes 16-letter words, tokens embedded in cells and unlocated occurrences, with multiplicity on each page. None of these diagnostics assigns a date, an identity or a legal status.
+
+
 **13 December 2026 · Audit baseline** [main 7607664](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/76076640b1d618de4678eeb2bcd9e03a052aca34), [robot-state 00bc2f8](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/00bc2f89347b9c59c87f027a4b02838af1281fe0). Read the [current selector](../../data/publication/public_snapshot.json) before using any counts.
 
 The last verified registry change at the baseline was [Taranto on 17 November](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225#issuecomment-6959521154). All five decoded release assets and all five Pages files matched the selected lengths and SHA-256 digests on 13 December. The registry contained 74,505 source presences in 142 series, 77 registers and 74 of 106 authorities. The same selector blob was present after 194 merged PRs from 18 November through #510. The first target of 85 still requires 11 new authorities with rows online.
