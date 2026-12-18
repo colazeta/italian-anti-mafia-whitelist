@@ -125,9 +125,11 @@ def select_archive_inputs(request, state, store):
         verify_edition(oristano, state['robots']['oristano'], store)
     selective = [s for s in sources if s['parser'].startswith('selective_')]
     if selective:
-        from ..parsers.selective import config, ROLES
+        from ..parsers.selective import config, ROLES, version
         key = selective[0]['authority_key']
-        if len(sources) != 2 or not all(config(key, role) in selective for role in ROLES):
+        day = selective[0]["reference_date"]
+        if (len(sources) != 2 or not all(config(key, role, day) in selective for role in ROLES)
+                or any(versions[s["source_key"]] != version(s) for s in selective)):
             raise ValueError("Both pinned populations required")
         if key == 'oristano':
             from .oristano_intake import verify_edition

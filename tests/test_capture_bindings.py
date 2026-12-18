@@ -221,3 +221,38 @@ def test_publication_conflicts_cannot_retire_a_binding(tmp_path,bad):
     target.write_text(json.dumps(dict(sources=sources)))
     with pytest.raises(ValueError):
         bindings.enrol(catalog,tmp_path)
+
+
+@pytest.mark.parametrize('key,role,label', [
+    ('latina','listed','elenco generale dei fornitori'),
+    ('teramo','listed','elenco dei fornitori'),
+    ('treviso','applicant','elenco delle imprese in attesa di iscrizione nella white list'),
+])
+def test_reviewed_attachment_labels_match_in_acquisition_and_census(key, role, label):
+    from test_reviewed_publication_isolation import script
+    classify = script('coverage_census').classify
+    assert classify(label, key) == bindings._role(label, key) == role
+    if key != 'teramo':  # "elenco dei fornitori" already has a general rule
+        assert not bindings._role(label, 'other')
+    assert not bindings._role(label+'.pdf', key)
+    robot = dict(authority_key=key, landing_pages=[INDEX],
+                 capture_bindings=[dict(url=FILES+'x.pdf', population_scope=role)])
+    url = FILES+'x.pdf'
+    one = f'<a href="{url}">{label}</a>'.encode()
+    assert bindings.linked_documents(robot, one, INDEX, [url]) == {url}
+    assert not bindings.linked_documents(robot, one+f'<a href="{url}">Modulo</a>'.encode(), INDEX, [url])
+
+
+def test_oversize_exception_is_bound_to_one_exact_teramo_pdf():
+    pin = dict(authority_key='teramo', source_key='teramo-listed', population_scope='listed',
+               url=rotation.TERAMO_LISTED_URL, sha256=rotation.TERAMO_LISTED_SHA256,
+               byte_size=rotation.TERAMO_LISTED_BYTES)
+    assert bindings._within_bound(pin)
+    for field in pin:
+        assert not bindings._within_bound(dict(pin, **{field: 2_607_558 if field == 'byte_size' else 'other'}))
+    previous = dict(authority_key='teramo', resources={pin['url']: dict(capture_history=[
+        dict(source_key='teramo-robot-discovery', sha256=pin['sha256'], byte_size=pin['byte_size'],
+             captured_at='2026-12-17T00:00:00Z', content_type='text/plain', http_status=200,
+             capture_id='00112233-0000-0000-0000-000000000001')])})
+    response = dict(status=200, resolved_url=pin['url'], content_type='text/plain', body=bytes(pin['byte_size']))
+    assert not bindings.eligible(pin, previous, response, pin['sha256'], {pin['url']}, False)
