@@ -429,3 +429,52 @@ def test_teramo_independent_comparison_is_role_gated(monkeypatch):
     })
     review.inspect(ledger, state, None)
     assert not calls
+
+
+def test_savona_successor_exact_pins_and_role_labels():
+    when, day, purpose, pins = review.PINS["savona"]
+    assert when == "2026-12-18T10:39:57.443001+00:00"
+    assert day is None and purpose == "expansion"
+    assert [p[0] for p in pins] == ["listed", "applicant"]
+    assert pins[0][1:4] == pins[1][1:4]
+    assert [p[5:] for p in pins] == [
+        ("2a1cc92579061b2d374db85a9f8f2dbd6d8ed7c2375f1dcc5ead7df9e5bb1ed2", 347003),
+        ("b8893f4a9ddb8fe092e334c980679957b9d39dffa8b2a6c32efc3f903d2dacf7", 27738),
+    ]
+    for pin, label in zip(pins, ("Elenco imprese iscritte", "Elenco richiedenti iscrizione")):
+        raw = f'<a href="{pin[4]}">{label}</a>'.encode()
+        clues = review.link_clues(raw, review.HOST+pin[1], review.HOST+pin[4], pin[0], day, "savona")
+        assert clues["exact_links"] == clues["matching_role_labels"] == 1
+        assert clues["explicit_date_labels"] == clues["conflicting_role_labels"] == 0
+    with pytest.raises(ValueError, match="pin mismatch"):
+        review.savona_successor_clues(b"%PDF-synthetic", "listed")
+
+
+def test_savona_successor_role_gate_and_no_transfer(monkeypatch):
+    when, _, _, pins = review.PINS["savona"]
+    monkeypatch.setattr(review, "PINS", {"savona": review.PINS["savona"]})
+    monkeypatch.setattr(review, "_read", lambda *args: (b"%PDF-private", {"sha256": args[-2]}))
+    monkeypatch.setattr(review, "document_clues", lambda *args: {"conflicting_heading_role": False})
+    calls = []
+    def profile(raw, role):
+        calls.append(role)
+        return {"state": "diagnostic", "margins": {"margin_counts": {"opposite_title_pages": 0}},
+                "logical_record_count_approved": False}
+    monkeypatch.setattr(review, "savona_successor_clues", profile)
+    link = {"exact_links": 1, "matching_role_labels": 1, "conflicting_role_labels": 0}
+    monkeypatch.setattr(review, "link_clues", lambda *args: dict(link))
+    ledger = {"prefectures": [{"authority_key": "savona", "selected_public_sources": []}]}
+    state = {"robots": {"savona": {"authority_key": "savona", "checked_at": when,
+                                  "last_successful_check_at": when, "status": "changed"}}}
+    _, report = review.inspect(ledger, state, None)
+    assert calls == ["listed", "applicant"]
+    assert report["results"][0]["state"] == "linked_originals_for_review"
+    assert report["approvals"] == report["publications"] == 0
+    calls.clear()
+    link["matching_role_labels"] = 0
+    _, report = review.inspect(ledger, state, None)
+    assert not calls and report["results"][0]["state"] == "incomplete_review"
+    link["matching_role_labels"] = 1
+    link["conflicting_role_labels"] = 1
+    _, report = review.inspect(ledger, state, None)
+    assert not calls and report["results"][0]["state"] == "incomplete_review"

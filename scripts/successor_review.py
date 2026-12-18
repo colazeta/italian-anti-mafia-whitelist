@@ -18,6 +18,16 @@ from white_list_archive.acquisition.dec03_landing_review import (
 HOST = "https://prefettura.interno.gov.it"
 PINS = {
     # Exact current discovery originals, not dated editions or population approval.
+    "savona": ("2026-12-18T10:39:57.443001+00:00", None, "expansion", (
+        ("listed", "/it/prefetture/savona/evidenza/white-list",
+         "eb4e8213f1b5815c72977ca951efdda0d32d0fa2319f30a6670fbcd430013b62", 107646,
+         "/sites/default/files/0/2026-12/whitelist-175-3.pdf",
+         "2a1cc92579061b2d374db85a9f8f2dbd6d8ed7c2375f1dcc5ead7df9e5bb1ed2", 347003),
+        ("applicant", "/it/prefetture/savona/evidenza/white-list",
+         "eb4e8213f1b5815c72977ca951efdda0d32d0fa2319f30a6670fbcd430013b62", 107646,
+         "/sites/default/files/0/2026-12/richieste-175-2.pdf",
+         "b8893f4a9ddb8fe092e334c980679957b9d39dffa8b2a6c32efc3f903d2dacf7", 27738),
+    )),
     "teramo": ("2026-12-17T11:11:10.600773+00:00", None, "expansion", (
         ("listed", "/it/prefetture/teramo/evidenza/white-list",
          "7aebdcdadfa051916e8b00f1b59b62d6e294b18abb7f568fea64a663c9b2c69a", 115179,
@@ -243,6 +253,29 @@ def teramo_independent_pdf_clues(raw, role):
             "official_edition_date_approved": False}
 
 
+def savona_successor_clues(raw, role):
+    """Reuse the bounded header-local census and labelled margins, not prior dispositions."""
+    import pdfplumber
+    from white_list_archive.acquisition import late_november_pdf_preflight as preflight
+
+    pins = [p for p in PINS["savona"][3] if p[0] == role]
+    if (len(pins) != 1 or not isinstance(raw, bytes) or not raw.startswith(b"%PDF-")
+            or len(raw) != pins[0][6] or len(raw) > preflight.MAX_BYTES
+            or sha256(raw).hexdigest() != pins[0][5]):
+        raise ValueError("Savona successor pin mismatch")
+    with pdfplumber.open(BytesIO(raw)) as pdf:
+        margins = preflight.savona_margin_pages(
+            pdf.pages, role, latest_date=date(2026, 12, 18), try_first_preheader=True)
+    with pdfplumber.open(BytesIO(raw)) as pdf:
+        profile = preflight.savona_logical_candidate_pages(pdf.pages, role)
+    # The historic helper's expiry-relation buckets are relative to 30 November.
+    # Do not expose them as facts about this undated successor.
+    profile.pop("listed_expiry_relation_by_explicit_outcome", None)
+    return {"state": "diagnostic", "margins": margins, "candidate_profile": profile,
+            "logical_record_count_approved": False, "official_edition_date_approved": False,
+            "identifier_disposition_approved": False, "privacy_approved": False}
+
+
 def document_clues(raw, path, role, day):
     if path.endswith(".xlsx"):
         profile = worksheet_titles.titles(raw)
@@ -360,6 +393,14 @@ def inspect(ledger, state, store):
                 proofs[role+"_original"] = proof
                 item["original_verified"] = True
                 item["document"] = document_clues(raw, path, role, day)
+                if key == "savona" and item["links"]["exact_links"] == 1 and (
+                        item["links"]["matching_role_labels"] == 1
+                        and not item["links"]["conflicting_role_labels"]
+                        and not item["document"]["conflicting_heading_role"]):
+                    try:
+                        item["savona_successor_profile"] = savona_successor_clues(raw, role)
+                    except Exception:
+                        item["savona_successor_profile"] = {"state": "unverified"}
                 if key == "fermo":
                     from white_list_archive.acquisition.fermo_successor_profile import profile
                     try:
@@ -394,9 +435,11 @@ def inspect(ledger, state, store):
         if all(i.get("original_verified") and i.get("landing_verified")
                and i.get("links", {}).get("exact_links", 0) > 0
                and not i["links"]["conflicting_role_labels"] and "document" in i
-               and (key not in {"latina", "treviso", "teramo"} or (
+               and (key not in {"latina", "treviso", "teramo", "savona"} or (
                    i["links"]["exact_links"] == i["links"]["matching_role_labels"] == 1
-                   and not i["document"].get("conflicting_heading_role", False)))
+                   and not i["document"].get("conflicting_heading_role", False)
+                   and (key != "savona" or not i.get("savona_successor_profile", {})
+                        .get("margins", {}).get("margin_counts", {}).get("opposite_title_pages", 0))))
                for i in result["populations"]):
             result["state"] = "linked_originals_for_review"
     return private, dict(results=results, approvals=0, publications=0)
