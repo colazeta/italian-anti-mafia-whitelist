@@ -117,8 +117,9 @@ def prepare(authority, report, revision, state, national, selector):
         if row['sha256'] == baseline['sha256'] and (not same or day != baseline['reference_date']):
             raise ValueError('Same original has different interpretation')
         changed |= not same or day != baseline['reference_date']
+        # _check requires the same explicit official page method. Keep the
+        # reviewed per-series wording in the source scope across releases.
         updates[key] = dict(baseline, reference_date=day, last_source_update=day,
-                            last_source_update_basis='Explicit official page update checked in the exact archived HTML. Not an administrative event.',
                             notes=f'Private comparison only. Keep source exceptions for review. See {document}.',
                             sha256=row['sha256'], semantic_sha256=row['semantic_sha256'], expected_source_rows=n)
         if authority == 'biella':

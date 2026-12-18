@@ -211,6 +211,12 @@ def run():
             read('data/monitoring/national_coverage.json'), state, store)
     except Exception:
         result['successors'] = dict(state='unverified', approvals=0, publications=0)
+    # Inspect documented decisions every sweep, independently of SQL or live acquisition.
+    try:
+        from white_list_archive.acquisition.reuse_queue import inspect_queue
+        result['reuse_queue'] = inspect_queue()
+    except Exception:
+        result['reuse_queue'] = dict(state='unverified', approvals=0, publications=0)
     rotation.transform.persist_operational_report(store, {'summary':result, 'proofs':proofs})
     # No trial may start from a failed report or unverified packet.
     return result, [p['first_delivery']['request'] for p in proofs.values()

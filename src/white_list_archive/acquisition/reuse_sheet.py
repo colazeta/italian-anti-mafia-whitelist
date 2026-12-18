@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import re
 
-from .reuse_decision import policy_template, render_approved
+from .reuse_decision import policy_template, recurring_template, render_approved
 from .reuse_evidence import validate_evidence
 from .reuse_profile import profile_reuse
 from white_list_archive.publishing.frozen_release import configuration_sha256 as digest
@@ -122,18 +122,35 @@ def active(template):
     # This directory is separate from auto-generated proposals. Removing the
     # approved object revokes it for subsequent export and cache checks.
     path = POLICIES/(template['source_scope_sha256']+'.json')
-    if not path.exists():
-        return None
     if path.is_symlink() or POLICIES.is_symlink():
         raise ValueError('Untrusted policy path')
-    return json.loads(path.read_bytes())
+    if not path.exists():
+        return None
+    policy = json.loads(path.read_bytes())
+    if (type(policy) is not dict or policy.get('source_scope_sha256') != template['source_scope_sha256']
+            or policy.get('schema_version') != template['schema_version']):
+        raise ValueError('Decision does not match its path')
+    return policy
+
+
+def matching_policy(trial, profile):
+    """Look up both exact scopes. Never choose between competing decisions."""
+    original = active(policy_template(trial, profile))
+    try:
+        template = recurring_template(trial, profile)
+    except ValueError:
+        # A v1 decision predating recurring support retains only its exact scope.
+        return original
+    recurring = active(template)
+    if original is not None and recurring is not None:
+        raise ValueError('Ambiguous reuse decisions')
+    return recurring if recurring is not None else original
 
 
 def proposal(stem, trial, proof, *, today):
     draft(trial, proof)
     profile = proof['reuse_evidence']['profile']
-    template = policy_template(trial,profile)
-    policy = active(template)
+    policy = matching_policy(trial, profile)
     if policy is None:
         return None
     revision = proof['code_revision']
@@ -152,7 +169,7 @@ def recheck(trial, marker, raw, *, registry=None, today=None):
     profile = marker['reuse_profile']
     if registry is not None and digest(profile_reuse(registry, trial['changes'])) != digest(profile):
         raise ValueError('Changed reuse profile')
-    policy = active(policy_template(trial, profile))
+    policy = matching_policy(trial, profile)
     expected = render_approved(trial, marker['trial_revision'], profile, policy,
                                today=today or datetime.now(timezone.utc).date())
     if expected.encode() != raw:
