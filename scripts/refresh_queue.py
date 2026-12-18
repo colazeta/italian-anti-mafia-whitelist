@@ -135,7 +135,7 @@ def current(ledger,state):
 
 # Each assessment is finite. A new body, URL or unselected authority cannot enter it.
 PROFILES = {
-    'milano-combined': ('milano', '15538e78c56d9f79de96cc5eb76b3c9cd19b8b06a65cc69bc0b6dd9844c6a35e'),
+    'milano-combined': ('milano', '07912e8129ebc47116d41a81610c8b327b48813fa1e888acc17ddbc9757c2c9a'),
     'potenza-combined': ('potenza', 'c0281d46110c697f723d30497180333d7ee37ed0f651fb05b11662699e639061'),
 }
 TOTALS = set("""identity_verified read_ok structure_verified census_reconciled tables physical_rows
@@ -393,6 +393,17 @@ def inspect_refresh(ledger, state, store):
         Path('data/publication/multi_prefecture_pilot.json').read_bytes())['sources']}
     checks, private, comparisons = {}, {}, {}
     for group in queue['inspect']:
+        if group['authority'] == 'aosta':
+            try:
+                from white_list_archive.acquisition import aosta_refresh
+                pair = {r['source']: by_key[r['source']] for r in group['series']
+                        if r['check'] == 'inspect_changed_original'}
+                if len(group['series']) != 2 or set(pair) != set(aosta_refresh.PINS):
+                    raise ValueError('Both populations required')
+                private['aosta'], checks['aosta'] = aosta_refresh.inspect(pair, state['robots']['aosta'], store)
+            except Exception:
+                checks['aosta'] = dict(state='unverified', publication_approved=False)
+            continue
         for row in group['series']:
             key = row['source']
             if row['check'] != 'inspect_changed_original':

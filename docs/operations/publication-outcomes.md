@@ -108,3 +108,11 @@ download of the historical state is needed to prioritise these two queues.
 The old history remains immutable and available to the existing workers.
 Neither a resource timestamp nor this bounded report replaces the five-file
 live verification, source-specific evidence, or publication approval.
+
+### Remaining changed URLs after the 18 December company update
+
+The [protected comparison](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688) found seven changed originals requiring inspection at the selected URLs. The four Biella and Como pages reproduced the latest trial records. Check the two Aosta attachments and the Milano combined list separately in `selected_refresh.profiles`.
+
+For Aosta the two PDF URLs are stable. Recheck the distinct 17 and 18 December receipts and original bytes for each role. Account for physical rows outside the production parser’s date filter, including impossible calendar dates and incomplete identities. Review any remaining headers, tableless pages, changes of layout and exceptional outcomes. Read the day as the observation of the undated attachment. The pair is held if either original lacks the exact evidence. The report contains no individual fields. A profile alone cannot approve a trial or change the registry.
+
+For Milano, the 18 December body differs from the earlier diagnostic fixture. The protected reader requires its own exact byte length and digest. Distinguish an encoding failure from a structural failure, preserve the original bytes and keep all localisation and recovery counts diagnostic. Do not silently replace invalid text.
