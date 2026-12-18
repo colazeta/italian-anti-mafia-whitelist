@@ -1,0 +1,20 @@
+{
+  "corporate_projection": {
+    "authorities": 1,
+    "bytes": 19934,
+    "corporate": 135,
+    "identifiers": 135,
+    "names": 84,
+    "observations": 466,
+    "schema_version": 1,
+    "series": 2,
+    "sha256": "82f6ed4fb157190a972608ffa1c929b82536992cbe7016e72f4fd27e25c0e7b4"
+  },
+  "decision": "company_index_only",
+  "filter_sha256": "c2718d0d1babf7055628823d1a39d22c2429bdb9fb5c3742ebc1e74a077e1676",
+  "review_sha256": "0e91098622dea2ac2fe4691b270f9d8ddbf36fd9c7ff4091e5157d120f08420e",
+  "schema_version": 1,
+  "trial_revision": "fcbc4cd6ad997a46954f92d99bdf58abd88c9cb2",
+  "trial_sha256": "626133ef2d1a5c2eb2d9846b40d8465e8edb3891e66e1aefd4d5e28b367b5741",
+  "verification_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50358161259"
+}

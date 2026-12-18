@@ -78,7 +78,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       const totals=page.locator('#source-totals');
       await totals.locator('summary').click();
       assert.equal(await totals.locator('article').count(),4);
-      assert.match(await totals.locator('[data-authority=potenza]').innerText(),/13\/12\/2026 · osservazione/);
+      assert.match(await totals.locator('[data-authority=potenza]').innerText(),/16\/12\/2026 · osservazione/);
       assert.deepEqual(await totals.locator('[data-authority=biella] dd').allTextContents(),['205','23','20']);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       const [countsFile]=await Promise.all([page.waitForEvent('download'),totals.locator('a[download]').click()]);
@@ -86,21 +86,23 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       const csv=fs.readFileSync(await countsFile.path(),'utf8').trim().split('\n');
       assert.deepEqual(csv.slice(1).map(s=>s.split(',').slice(0,7).join(',')),[
         'Biella,2026-12-14,edizione,205,23,20,248','Como,2026-12-15,edizione,350,46,17,413',
-        'Potenza,2026-12-13,osservazione,272,410,376,1058','Taranto,2026-12-16,edizione,222,178,222,622']);
-      assert.ok(csv.every(line=>line.split(',').length===8));
+        'Potenza,2026-12-16,osservazione,271,411,381,1063','Taranto,,edizioni_distinte,222,178,227,627']);
+      assert.ok(csv.every(line=>line.split(',').length===10));
+      assert.deepEqual(csv.at(-1).split(',').slice(-2),['2026-12-16','2026-12-18']);
+      assert.match(await totals.locator('[data-authority=taranto]').innerText(),/Iscritte 16\/12\/2026 · Richiedenti 18\/12\/2026/);
       await totals.locator('summary').click();
       const docs=page.locator('#document-counts');
       await docs.locator('summary').click();
-      assert.deepEqual(await docs.locator('dl:first-of-type dd').allTextContents(),['353','19','438','27']);
+      assert.deepEqual(await docs.locator('dl:first-of-type dd').allTextContents(),['353','19','438','28']);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       const [exported]=await Promise.all([page.waitForEvent('download'),docs.locator('[download="occorrenze-documentali.csv"]').click()]);
       const rows=fs.readFileSync(await exported.path(),'utf8').trim().split('\n');
       assert.ok(rows.every(line=>line.split(',').length===8));
       assert.deepEqual(rows.slice(1).map(s=>s.split(',').slice(0,4).join(',')),[
-        'Oristano,2026-12-09,353,19','Savona,2026-12-03,438,27']);
+        'Oristano,2026-12-09,353,19','Savona,2026-12-18,438,28']);
       const [detailFile]=await Promise.all([page.waitForEvent('download'),docs.locator('[download="dettaglio-elenchi.csv"]').click()]);
       const detailRows=fs.readFileSync(await detailFile.path(),'utf8').trim().split('\n').slice(1);
-      const values=['73','36','57','22','68','32','5','5','10','45','36','131','67','128','76'];
+      const values=['73','36','57','22','68','32','5','5','10','45','36','130','68','128','76'];
       assert.deepEqual(await docs.locator('.document-groups dd').allTextContents(),values);
       assert.deepEqual(detailRows.map(line=>line.split(',')[5]),values);
       assert.ok(detailRows.every(line=>line.split(',').length===8));

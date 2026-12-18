@@ -60,10 +60,10 @@ STATUS_TRIALS = {
                         49868998091, 153673823028, 'edizione'),
     'como-2026-12-15': ('8d3ee6fa42d8eb9d1539308a41c5cb3a3b65d890a2a66d2ebd44d42696933197',
                         49868998091, 153673823028, 'edizione'),
-    'taranto-2026-12-16': ('1e028909bd23f4b011d8316820a7cea0c409c310f141f2a02d2e9c8038039017',
-                        49868998091, 153673823028, 'edizione'),
-    'potenza-2026-12-13': ('c64ba7bd3914d7b6d62d0b54367243a52fb64297f6f149ccb7850cec2b2bd039',
-                           49120304516, 151099850375, 'osservazione'),
+    'taranto-2026-12-18': ('88c15e62eeb68080b8446eeb9d49791b801639aca7fd5c5b0213947fcdeef2ab',
+                        50352139834, 155331909499, 'edizioni_distinte'),
+    'potenza-2026-12-16': ('e0dc7abc234679e7e60481519fcdf0b86c8c9101a03d0eff01f24e1a83505647',
+                           50041753211, 154265424534, 'osservazione'),
 }
 STATUS_DATA = re.compile(rb"^const STATUS_TOTALS = (.+); // documentary counts$", re.M)
 CATEGORIES = ('listed', 'renewal_update_in_progress', 'pending')
@@ -72,7 +72,7 @@ CATEGORIES = ('listed', 'renewal_update_in_progress', 'pending')
 def status_row(stem, trial, pin):
     from datetime import date
     sha, run, job, basis = pin
-    if digest(canonical(trial)) != sha or basis not in ('edizione', 'osservazione'):
+    if digest(canonical(trial)) != sha or basis not in ('edizione', 'osservazione', 'edizioni_distinte'):
         raise ValueError('Unverified aggregate trial')
     sources = trial['config']['sources']
     changes = trial['changes']
@@ -82,7 +82,15 @@ def status_row(stem, trial, pin):
             or roles not in (['applicant', 'listed'], ['listed_and_applicant'])):
         raise ValueError('Incomplete aggregate populations')
     authority = sources[0]['authority_key']
-    day = date.fromisoformat(sources[0]['reference_date']).isoformat()
+    dates = {s['population_scope']: date.fromisoformat(s['reference_date']).isoformat() for s in sources}
+    split = basis == 'edizioni_distinte'
+    if split:
+        if (stem != 'taranto-2026-12-18' or pin != STATUS_TRIALS[stem]
+                or dates != {'listed': '2026-12-16', 'applicant': '2026-12-18'}):
+            raise ValueError('Unreviewed source date combination')
+    elif len(set(dates.values())) != 1:
+        raise ValueError('Unexpected different source dates')
+    day = max(dates.values())
     if not re.fullmatch('[a-z][a-z-]*', authority) or not stem.startswith(authority+'-'+day):
         raise ValueError('Unrecognised aggregate authority or day')
     counts = dict.fromkeys(CATEGORIES, 0)
@@ -90,7 +98,7 @@ def status_row(stem, trial, pin):
         change = changes[src['source_key']]
         values = change['statuses']
         if (src['authority_key'] != authority or src['register_key'] != authority+'-ordinary'
-                or src['reference_date'] != day or change['reference_date'] != day
+                or src['reference_date'] != dates[src['population_scope']] or change['reference_date'] != src['reference_date']
                 or src['sha256'] != change['sha256'] or src['parser'] != change['parser']
                 or not values or values.keys() - counts.keys()
                 or any(type(n) is not int or n < 0 for n in values.values())
@@ -105,7 +113,11 @@ def status_row(stem, trial, pin):
     url = f'https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/{run}/job/{job}'
     if not JOB.fullmatch(url):
         raise ValueError('Invalid aggregate proof')
-    return dict(authority=authority, day=day, basis=basis, total=sum(counts.values()), **counts, proof=url)
+    result = dict(authority=authority, day=None if split else day, basis=basis,
+                  total=sum(counts.values()), **counts, proof=url)
+    if split:
+        result['dates'] = dates
+    return result
 
 
 def status_totals():
@@ -190,7 +202,7 @@ def check_rights(shell):
 
 DOCUMENT_DATA = re.compile(rb"^const DOCUMENT_COUNTS = (.+); // document occurrences$", re.M)
 DOCUMENT_COUNTS = dict(
-    proof='https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49903268847/job/153795992333',
+    proof='https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688',
     rows=[
         dict(name='Oristano', day='2026-12-09', listed=353, applicant=19,
              basis='sezione', groups=[
@@ -198,9 +210,9 @@ DOCUMENT_COUNTS = dict(
                  ['Sezione V', 68], ['Sezione VI', 32], ['Sezione VII', 5], ['Sezione VIII', 5],
                  ['Sezione IX', 10], ['Sezione X', 45]],
              note='La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare.'),
-        dict(name='Savona', day='2026-12-03', listed=438, applicant=27,
+        dict(name='Savona', day='2026-12-18', listed=438, applicant=28,
              basis='esito riportato', groups=[
-                 ['Nulla osta', 36], ['Rinnovo', 131], ['In fase di rinnovo', 67],
+                 ['Nulla osta', 36], ['Rinnovo', 130], ['In fase di rinnovo', 68],
                  ['Nulla osta scaduto', 128], ['Rinnovo scaduto', 76]],
              note='Gli esiti descrivono il documento alla data indicata. Un identificativo resta incerto.'),
     ],
