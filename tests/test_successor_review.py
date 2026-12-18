@@ -238,7 +238,9 @@ def test_genova_successor_runs_only_redacted_physical_census(monkeypatch, fail):
         calls.append((authority, role))
         if fail:
             raise ValueError("private source value")
-        return {"counts": {"physical_rows": 2}, "logical_record_census_approved": False}
+        return {"counts": {"physical_rows": 2, "candidate_date_margin_clue_pages": 1,
+                           "labelled_candidate_date_clue_pages": 1},
+                "logical_record_census_approved": False}
 
     monkeypatch.setattr(preflight, "scan_pdf", scanner)
     ledger = {"prefectures": [{"authority_key": "genova", "selected_public_sources": [
