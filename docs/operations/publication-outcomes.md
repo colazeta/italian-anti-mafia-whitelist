@@ -122,3 +122,24 @@ For Milano, the 18 December body differs from the earlier diagnostic fixture. Th
 The fixed URL comparison only checks whether the selected file still exists with the same bytes. In the verified protected census, also read `replacements` for two-file registers where both URLs passed that check. The worker reads the current archived copy of each selected source page, checks visible link roles and verifies both replacement captures independently. Ambiguous labels, redirects, mixed registers, repeated or shared files and incomplete checks stay out of the review queue. Other scopes retain their dedicated checks. No external requests or SQL are needed.
 
 For `review_replacement_pair`, recover the two original digests from the same frozen robot revision and check each source page, role, edition date, reader and physical totals. Keep discovery and series receipts separate. Include both roles in the national trial only after that review. The date of the sweep and dates in filenames do not qualify. A pair alone earns zero publications. A missing or unverified report leaves both the previous selection and the dedicated successor checks intact.
+
+### Reading the evidence for a new attachment
+
+For each role, `document_checks` compares the previously selected original with the current
+attachment after verifying their archive receipts. The isolated reader examines visible link
+labels and explicit update language in the first six and last four non-empty lines of a PDF
+page, visible worksheet or document block. Missing text, merged lines and formulas can hide
+evidence. The result is a clue for documentary review. Verify both documents directly.
+
+- `concordant` indicates matching explicit dates on the link and in the document. Check
+  `label_only` and `margin_only` against the original. Resolve conflicting dates before use.
+  A candidate date must be later than that role's selection and no later than its frozen check.
+- `different_tokens` marks a change in the set of isolated eleven-digit sequences in extracted
+  text. Review these pairs first. `different_frequency` marks changed repetition only.
+  `same_tokens` can still conceal changes to activities, names, personal identifiers or dates.
+  Numeric strings may include unrelated values. No matching, identity or status is established.
+- Fewer than ten distinct sequences on either side give `insufficient_tokens`. Missing text
+  and failed comparisons are separate review states. In each case retain both discovery proofs.
+
+The worker never outputs source text, token values, individual hashes or matches. It has no
+role in selecting a release. Continue independent work even if one reader is unavailable.
