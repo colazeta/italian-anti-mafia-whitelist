@@ -340,3 +340,92 @@ def test_teramo_physical_scanner_counts_without_assigning_logical_rows():
     assert "SYNTHETIC" not in repr(result)
     with pytest.raises(ValueError):
         preflight.profile_pages([Page()], "unknown-authority", "listed")
+
+
+def test_teramo_independent_position_and_occurrence_comparison():
+    from collections import Counter
+    from types import SimpleNamespace
+
+    token = "12345678901"
+    other = "98765432109"
+
+    class Table:
+        rows = [SimpleNamespace(cells=[(10, 10, 80, 20), (90, 10, 180, 20)]),
+                SimpleNamespace(cells=[(10, 20, 80, 30)]),
+                SimpleNamespace(cells=[None])]
+        def extract(self):
+            return [[token, "SYNTHETIC PRIVATE"], [token], [other]]
+
+    class Page:
+        width, height, rotation, bbox = 200, 300, 0, (0, 0, 200, 300)
+        def find_tables(self):
+            return [Table()]
+
+    class Rendered:
+        def get_size(self):
+            return 200, 300
+        def get_rotation(self):
+            return 0
+
+    class TextPage:
+        def count_chars(self):
+            return 100
+        def get_text_bounded(self, *args, **kwargs):
+            if not args:
+                return token + " " + other + " 11111111111"
+            if args == (10, 280, 80, 290):
+                return token
+            return "SYNTHETIC DISAGREEMENT"
+
+    counts = Counter()
+    review._teramo_page_reader_comparison(Page(), Rendered(), TextPage(), counts)
+    assert counts["table_identifier_occurrences"] == 3
+    assert counts["independent_text_occurrences"] == 3
+    assert counts["page_multiset_common_occurrences"] == 2
+    assert counts["table_only_occurrences"] == counts["text_only_occurrences"] == 1
+    assert counts["pages_with_disagreement"] == 1
+    assert counts["position_exact"] == counts["position_disagrees"] == counts["position_unavailable"] == 1
+    assert token not in repr(counts) and other not in repr(counts) and "SYNTHETIC" not in repr(counts)
+
+
+def test_teramo_independent_reader_rejects_unpinned_original():
+    with pytest.raises(ValueError, match="pin mismatch"):
+        review.teramo_independent_pdf_clues(b"%PDF-synthetic", "listed")
+
+
+def test_teramo_independent_comparison_is_role_gated(monkeypatch):
+    from white_list_archive.acquisition import late_november_pdf_preflight as preflight
+
+    when = review.PINS["teramo"][0]
+    monkeypatch.setattr(review, "PINS", {"teramo": review.PINS["teramo"]})
+    monkeypatch.setattr(review, "_read", lambda *args: (b"%PDF-private", {"sha256": args[-2]}))
+    monkeypatch.setattr(review, "link_clues", lambda *args: {
+        "exact_links": 1, "matching_role_labels": 1, "conflicting_role_labels": 0,
+    })
+    monkeypatch.setattr(review, "document_clues", lambda *args: {"conflicting_heading_role": False})
+    monkeypatch.setattr(preflight, "scan_pdf", lambda *args: {"counts": {"physical_rows": 2}})
+    calls = []
+
+    def independent(raw, role):
+        calls.append(role)
+        if role == "applicant":
+            raise ValueError("PRIVATE SOURCE")
+        return {"state": "compared", "logical_record_census_approved": False}
+
+    monkeypatch.setattr(review, "teramo_independent_pdf_clues", independent)
+    ledger = {"prefectures": [{"authority_key": "teramo", "selected_public_sources": []}]}
+    state = {"robots": {"teramo": {"authority_key": "teramo", "checked_at": when,
+                                  "last_successful_check_at": when, "status": "changed"}}}
+    _, report = review.inspect(ledger, state, None)
+    listed, applicant = report["results"][0]["populations"]
+    assert calls == ["listed", "applicant"]
+    assert listed["independent_identifier_comparison"]["state"] == "compared"
+    assert applicant["independent_identifier_comparison"] == {"state": "unverified"}
+    assert "PRIVATE SOURCE" not in repr(report)
+    assert report["approvals"] == report["publications"] == 0
+    calls.clear()
+    monkeypatch.setattr(review, "link_clues", lambda *args: {
+        "exact_links": 1, "matching_role_labels": 1, "conflicting_role_labels": 1,
+    })
+    review.inspect(ledger, state, None)
+    assert not calls
