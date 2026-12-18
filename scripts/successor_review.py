@@ -272,7 +272,12 @@ def inspect(ledger, state, store):
                     # scanner; this never inherits the older parser's approval.
                     from white_list_archive.acquisition.late_november_pdf_preflight import scan_pdf
                     try:
-                        item["physical_profile"] = scan_pdf(raw, key, role)
+                        profile = scan_pdf(raw, key, role)
+                        # The reusable scanner’s date counters target 3 December.
+                        # Only the physical evidence carries over to this candidate.
+                        profile["counts"].pop("candidate_date_margin_clue_pages", None)
+                        profile["counts"].pop("labelled_candidate_date_clue_pages", None)
+                        item["physical_profile"] = profile
                     except Exception:
                         item["physical_profile"] = {"state": "unverified"}
             except Exception:
