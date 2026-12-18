@@ -120,6 +120,18 @@ The queue compares the dates of each population separately. An incomplete newer 
 incomparable dates or conflicting latest trials cannot silently revive an older edition.
 Check the protected job and its exact revision as above. Treat unexpected states as a hold.
 
+For each current, verified profile, `--prepare-in` also writes a separate private
+`impact/<authority>.json` before any manual handoff. Inspect the absolute changes,
+increased shares and any changes of status sets. Compare the dates per series.
+The baseline is the latest **documented profile** for the same recurring scope.
+It can differ from the previous source capture. The report counts other trials
+without a profile folder. Missing, ambiguous, incompatible or damaged evidence
+does not yield a delta. Investigate gaps and any new risks, including linkage
+across releases, corrections, new uses or recipients. Counts overlap and may
+remain stable while individual observations change. Never copy these comparisons
+into a policy, request, public log or release. They cannot grant approval.
+Without a private destination the queue still emits only its fixed status report.
+
 | State | Action |
 | --- | --- |
 | `controller_review` | A pending template is available in the private directory. Keep it inactive. Continue eligible company and aggregate work. |
