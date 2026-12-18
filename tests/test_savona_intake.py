@@ -147,10 +147,10 @@ def test_private_reconciliation_keeps_both_populations_or_neither(monkeypatch):
     assert "PRIVATE" not in repr(pair)
     old = sv._read
 
-    def fail_on_second(raw, role):
+    def fail_on_second(raw, role, spec=None):
         if role == "applicant":
             raise ValueError("private content")
-        return old(raw, role)
+        return old(raw, role, spec)
 
     monkeypatch.setattr(sv, "_read", fail_on_second)
     partial = sv._reconcile(docs)
@@ -191,10 +191,11 @@ def test_centred_glyphs_compare_but_never_fill_missing_content():
 
 
 def test_document_date_requires_both_roles_pinned_and_all_margins():
-    from pathlib import Path
-    pins = {p["population_scope"]:p for p in json.loads(
-        Path('data/source_registry/reviewed_capture_bindings.json').read_bytes())['bindings']
-        if p['authority_key']=='savona'}
+    # The active intake can advance. Keep the historical fixture tied to its exact documents.
+    pins = {role: dict(landing_url="https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list",
+                       url="https://prefettura.interno.gov.it/sites/default/files/0/2026-12/" + filename,
+                       sha256=digest, byte_size=size)
+            for role, filename, digest, size in sv.qa.SAVONA_DECEMBER_SOURCES}
     physical = {r:dict(first_title_matches=True, footer_update_date='2026-12-03',
                        counts=dict(footers_outside_table=sv._PROFILE[r][0]),
                        text=dict(other_authority_clue=False),
@@ -231,3 +232,59 @@ def test_wording_requires_two_complete_outcome_readings_even_with_id_hold(monkey
         assert not sv._confirmed_wording(rows, dict(comparison, **{field:1}))
     assert not sv._confirmed_wording(rows[::-1], comparison)
     assert not sv._confirmed_wording(rows, {})
+
+
+def test_successor_requires_the_whole_dated_pair_and_replays_both_versions(monkeypatch):
+    from white_list_archive.acquisition import first_edition, first_delivery
+    from white_list_archive.parsers import selective
+    day = '2026-12-18'
+    docs = {role: _pdf(role, footer="Aggiornato al 18 dicembre 2026 Pagina 1 di 1")
+            for role in selective.ROLES}
+    pins = tuple((role, role+'.pdf', sha256(raw).hexdigest(), len(raw)) for role, raw in docs.items())
+    spec = sv.Edition(sv.date.fromisoformat(day), pins,
+                      {'listed': (1, 10, 2, 2, 1), 'applicant': (1, 7, 1, 1, 0)},
+                      {'nulla_osta': 1, 'rinnovo_scaduto': 1})
+    monkeypatch.setattr(sv, 'DEC18', spec)
+    assert sv.inspect_pair(docs)['listed']['footer_update_date'] == day
+    report = first_edition.selective_review('savona', docs, day)
+    assert report['listed']['partition'] == {'identity': 2}
+    assert report['applicant']['partition'] == {'status': 1}
+    request = first_delivery.selective_trial('savona', report, 'a'*40, {}, {'sources': []}, day)
+    assert set(request['parser_versions'].values()) == {'2'}
+    assert 'publication' not in request
+    for cfg in request['config']['sources']:
+        role = cfg['population_scope']
+        records, _ = selective.read(docs[role], cfg)
+        assert all(r['parser_version'] == '2' and not r['name'] for r in records)
+        old = selective.config('savona', role, '2026-12-03')
+        assert selective.version(old) == '1'
+        with pytest.raises(ValueError):
+            selective.read(docs[role], old)
+    assert sv.inspect_pair(dict(docs, applicant=_pdf('applicant')))['stage'] == 'originals'
+    with pytest.raises(ValueError):
+        sv._read(_pdf('listed'), 'listed', spec)
+    with pytest.raises(ValueError):
+        selective.config('savona', 'listed', '2026-12-19')
+
+
+def test_mixed_or_unverified_role_cannot_date_a_successor():
+    from white_list_archive.parsers import selective
+    day = '2026-12-18'
+    pins = {}
+    for role in selective.ROLES:
+        cfg = selective.config('savona', role, day)
+        pins[role] = dict(landing_url=cfg['source_page_url'], url=cfg['resource_url'], sha256=cfg['sha256'],
+                          byte_size=next(n for r, _, _, n in sv.DEC18.sources if r == role))
+    physical = {r:dict(first_title_matches=True,footer_update_date=day,
+                       counts=dict(footers_outside_table=sv.DEC18.profile[r][0]),
+                       text=dict(other_authority_clue=False),
+                       pdfium=dict(available=True,other_authority_clue=False)) for r in pins}
+    row = dict(authority='savona',status='distinct_labelled_pair',expected=1,pages=1,
+               verified={k:[v['sha256']] for k,v in pins.items()},links=dict.fromkeys(pins,1),
+               intake=dict(status='receipts_verified',physical=physical))
+    assert sv.documentary_date(row,pins) == day
+    physical['applicant']['footer_update_date'] = '2026-12-03'
+    assert sv.documentary_date(row,pins) is None
+    physical['applicant']['footer_update_date'] = day
+    pins['listed']['sha256'] = selective.config('savona','listed')['sha256']
+    assert sv.documentary_date(row,pins) is None

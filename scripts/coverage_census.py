@@ -53,15 +53,7 @@ def classify(label, authority=None):
     if re.search(r'\.(?:pdf|docx?|xlsx?|ods|zip)(?:\b|$)', label):
         return None
     normal = re.sub(r'\bhanno richiesto (?:la |l[’\x27])?iscrizione\b', 'richiedenti', label)
-    # Exact visible attachment labels on the reviewed White List landing pages.
-    # These are documentary role clues only, not edition or population approval.
-    if (authority, normal) == (
-            'treviso', 'elenco delle imprese in attesa di iscrizione nella white list'):
-        return 'applicant'
-    if (authority, normal) in {('latina', 'elenco generale dei fornitori'),
-                                ('teramo', 'elenco dei fornitori')}:
-        return 'listed'
-    return _population_label(normal)
+    return capture_bindings.reviewed_label(authority, normal) or _population_label(normal)
 
 
 def inspect(report, robot, store, private):

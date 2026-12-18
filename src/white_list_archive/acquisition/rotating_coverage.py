@@ -12,19 +12,13 @@ from uuid import UUID
 
 from . import auto_transform as transform
 from . import prefecture_robots as robots
+from .capture_bindings import TERAMO_LISTED_URL, TERAMO_LISTED_SHA256, TERAMO_LISTED_BYTES
 from .dec03_landing_review import MAX_ATTACHMENT, MAX_HTML, _Anchors, _population_label
 from .paired_discovery import BUDGET, _verify
 
 MARKER = "Start rotating archive checks for authorities outside the public selection"
 BASE = 4
 EXTRA = 3
-
-# Finite read-only intake exception for the two-receipt Teramo original.
-# Keep the general budget unchanged and authenticate the full capture as usual.
-TERAMO_LISTED_URL = "https://prefettura.interno.gov.it/sites/default/files/83/2026-12/elenco-dei-fornitori_0.pdf"
-TERAMO_LISTED_SHA256 = "de0cc88bb21704dca4ba0fde3f0012483271377a3c23a02920f683f1cf4799b5"
-TERAMO_LISTED_BYTES = 2_607_559
-
 
 def _window(keys, day, width):
     keys = sorted(keys)

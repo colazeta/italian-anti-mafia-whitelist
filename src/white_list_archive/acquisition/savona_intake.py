@@ -34,6 +34,43 @@ _STATUS = {"nulla_osta": "listed", "rinnovo": "listed",
 _OUTCOME_HEADERS = {"esito", "statopratica", "statodellapratica"}
 
 
+@dataclass(frozen=True)
+class Edition:
+    day: date
+    sources: tuple
+    profile: dict
+    outcomes: dict
+
+
+# Finite profiles only. The previous trial must still reproduce its own originals,
+# page counts and wording after a new capture binding becomes active.
+DEC18 = Edition(
+    date(2026, 12, 18),
+    (("listed", "whitelist-175-3.pdf",
+      "2a1cc92579061b2d374db85a9f8f2dbd6d8ed7c2375f1dcc5ead7df9e5bb1ed2", 347003),
+     ("applicant", "richieste-175-2.pdf",
+      "b8893f4a9ddb8fe092e334c980679957b9d39dffa8b2a6c32efc3f903d2dacf7", 27738)),
+    {"listed": (110, 10, 438, 424, 1), "applicant": (7, 7, 28, 27, 0)},
+    {"nulla_osta": 36, "rinnovo": 130, "nulla_osta_scaduto": 128,
+     "rinnovo_scaduto": 76, "in_fase_di_rinnovo": 68},
+)
+
+
+def edition(day=None):
+    if day is None or day == _DAY.isoformat():
+        return Edition(_DAY, qa.SAVONA_DECEMBER_SOURCES, _PROFILE, _OUTCOMES)
+    if day == DEC18.day.isoformat():
+        return DEC18
+    raise ValueError("Unreviewed Savona edition")
+
+
+def matched_edition(digests):
+    for item in (edition(), DEC18):
+        if digests == {role: digest for role, _, digest, _ in item.sources}:
+            return item
+    raise ValueError("Unrecognised or mixed Savona pair")
+
+
 @dataclass(frozen=True, repr=False)
 class _Observation:
     """Preserve all original cells, including nulls, line breaks and unassigned fields."""
@@ -207,13 +244,13 @@ def _cross_check(raw, records, held=None):
     return dict(available=True, **counts)
 
 
-def _footer(page, number, total):
+def _footer(page, number, total, day):
     text = page.crop((0, page.height * .84, page.width, page.height)).extract_text() or ""
     if len(text) > qa.MAX_TEXT:
         raise ValueError
     lines = [_text(line).casefold() for line in text.splitlines()]
     labels = [line for line in lines if line.startswith("aggiornato")]
-    if len(labels) != 1 or qa._savona_update_date(labels[0], latest_date=_DAY) != _DAY.isoformat():
+    if len(labels) != 1 or qa._savona_update_date(labels[0], latest_date=day) != day.isoformat():
         raise ValueError
     pagination = re.search(r" pagina ([0-9]+) di ([0-9]+)$", labels[0])
     if pagination and tuple(map(int, pagination.groups())) != (number, total):
@@ -221,7 +258,7 @@ def _footer(page, number, total):
     return pagination is not None
 
 
-def _rows(page, role, number, offset, counts):
+def _rows(page, role, number, offset, counts, spec):
     tables = page.find_tables()
     if len(tables) != 1:
         raise ValueError
@@ -233,9 +270,9 @@ def _rows(page, role, number, offset, counts):
         raise ValueError
     outside = page.filter(lambda obj: obj["top"] > bottom).extract_text() or ""
     counts["footers_outside_table"] += any(
-        qa._savona_update_date(line, latest_date=_DAY) == _DAY.isoformat() for line in outside.splitlines())
+        qa._savona_update_date(line, latest_date=spec.day) == spec.day.isoformat() for line in outside.splitlines())
     rows = table.extract()
-    width = _PROFILE[role][1]
+    width = spec.profile[role][1]
     if (not 3 <= len(rows) <= 24 or len(table.rows) != len(rows)
             or any(len(row) != width for row in rows)
             or any(cell is not None and (not isinstance(cell, str) or len(cell) > 8000)
@@ -282,8 +319,9 @@ def _rows(page, role, number, offset, counts):
     return result
 
 
-def _read(raw, role):
-    total, width, expected, _, _ = _PROFILE[role]
+def _read(raw, role, spec=None):
+    spec = spec or edition()
+    total, width, expected, _, _ = spec.profile[role]
     counts, records = Counter(), []
     signals = {}
     opposite = "applicant" if role == "listed" else "listed"
@@ -305,16 +343,16 @@ def _read(raw, role):
                     signals["pdfium"] = _second_reading(raw, page, top)
                 except Exception:
                     signals["pdfium"] = {"available": False}
-            counts["numbered_footers"] += _footer(page, number, total)
-            counts["footers_2026_12_03"] += 1
-            records.extend(_rows(page, role, number, len(records), counts))
+            counts["numbered_footers"] += _footer(page, number, total, spec.day)
+            counts[spec.day.strftime("footers_%Y_%m_%d")] += 1
+            records.extend(_rows(page, role, number, len(records), counts, spec))
             page.close()
     if (len(records) != expected or counts["physical_rows"] != expected + 2 * total
             or counts["physical_cells"] != width * counts["physical_rows"]):
         raise ValueError
     signals.update(first_title_matches=True, counts=dict(counts))
-    if counts["footers_outside_table"] == counts["footers_2026_12_03"] == total:
-        signals["footer_update_date"] = _DAY.isoformat()
+    if counts["footers_outside_table"] == counts[spec.day.strftime("footers_%Y_%m_%d")] == total:
+        signals["footer_update_date"] = spec.day.isoformat()
     try:
         signals["pdfium_comparison"] = _cross_check(raw, records)
     except Exception:
@@ -322,9 +360,10 @@ def _read(raw, role):
     return records, signals
 
 
-def _confirmed_wording(records, comparison):
+def _confirmed_wording(records, comparison, spec=None):
     """Independent documentary counts only. No identifier or company attribution."""
-    n = _PROFILE["listed"][2]
+    spec = spec or edition()
+    n = spec.profile["listed"][2]
     if (len(records) != n or comparison.get("available") is not True
             or any(comparison.get(k) != n for k in ("rows", "ordinal_matches", "outcome_matches"))
             or any(r.role != "listed" or _text(r.cells[0]) != str(i)
@@ -332,10 +371,11 @@ def _confirmed_wording(records, comparison):
                    for i, r in enumerate(records, 1))):
         return {}
     totals = Counter(r.wording for r in records)
-    return dict(totals) if totals == _OUTCOMES else {}
+    return dict(totals) if totals == spec.outcomes else {}
 
 
-def _summarise(records, role):
+def _summarise(records, role, spec=None):
+    spec = spec or edition()
     identifiers = defaultdict(list)
     shapes, outcomes, statuses, review = Counter(), Counter(), Counter(), Counter()
     calendars = defaultdict(Counter)
@@ -365,7 +405,7 @@ def _summarise(records, role):
         for key, index, day in record.dates:
             bound.add(index)
             calendar[key] = day
-            relation = ("before" if day < _DAY else "after" if day > _DAY else "same_day") if day else (
+            relation = ("before" if day < spec.day else "after" if day > spec.day else "same_day") if day else (
                 "unparsed" if _text(record.cells[index]) else "blank")
             calendars[key][relation] += 1
         if calendar.get("first_start") and calendar.get("first_end"):
@@ -373,14 +413,14 @@ def _summarise(records, role):
         if record.status_candidate == "expired_observed":
             expiry = calendar.get("first_end" if record.wording == "nulla_osta_scaduto" else "renewal_expiry")
             review["expiry_date_unresolved"] += expiry is None
-            review["expiry_on_or_after_footer"] += bool(expiry and expiry >= _DAY)
+            review["expiry_on_or_after_footer"] += bool(expiry and expiry >= spec.day)
         for slot in ((5, 6, 8) if role == "listed" else (5, 6)):
             if slot not in bound and qa._savona_expiry_date(_text(record.cells[slot])):
                 review["calendar_cells_without_role"] += 1
     repeated = [group for group in identifiers.values() if len(group) > 1]
     excess = sum(len(group) - 1 for group in repeated)
-    if ((shapes["eleven_digits"], excess) != _PROFILE[role][3:]
-            or (role == "listed" and outcomes != _OUTCOMES)):
+    if ((shapes["eleven_digits"], excess) != spec.profile[role][3:]
+            or (role == "listed" and outcomes != spec.outcomes)):
         raise ValueError
     review["extra_identifier_occurrences"] = excess
     review["repeated_different_names"] = sum(
@@ -397,19 +437,20 @@ def _reconcile(originals):
     try:
         if type(originals) is not dict or set(originals) != set(_PROFILE):
             raise ValueError
-        for role, _, digest, size in qa.SAVONA_DECEMBER_SOURCES:
+        spec = matched_edition({role: sha256(raw).hexdigest() for role, raw in originals.items()
+                                if type(raw) is bytes})
+        for role, _, digest, size in spec.sources:
             raw = originals[role]
-            if (type(raw) is not bytes or len(raw) != size or not raw.startswith(b"%PDF-")
-                    or sha256(raw).hexdigest() != digest):
+            if (type(raw) is not bytes or len(raw) != size or not raw.startswith(b"%PDF-")):
                 raise ValueError
         result, keys, observations = {}, {}, {}
-        for role in _PROFILE:
+        for role in spec.profile:
             stage = role + "_document"
-            records, signals = _read(originals[role], role)
+            records, signals = _read(originals[role], role, spec)
             stage = role + "_reconciliation"
-            keys[role], summary = _summarise(records, role)
+            keys[role], summary = _summarise(records, role, spec)
             if role == "listed":
-                wording = _confirmed_wording(records, signals.get("pdfium_comparison", {}))
+                wording = _confirmed_wording(records, signals.get("pdfium_comparison", {}), spec)
                 if wording:
                     summary["confirmed_wording"] = wording
             observations[role] = tuple(records)
@@ -432,7 +473,11 @@ def documentary_date(row, pins):
             or row.get("pages") != row.get("expected") or not row.get("pages")
             or row["intake"].get("status") != "receipts_verified"):
         return None
-    for role, filename, digest, size in qa.SAVONA_DECEMBER_SOURCES:
+    try:
+        spec = matched_edition({r: p.get("sha256") for r, p in pins.items()})
+    except ValueError:
+        return None
+    for role, filename, digest, size in spec.sources:
         source = pins[role]
         item = row["intake"].get("physical", {}).get(role, {})
         if (source["landing_url"] != page or source["url"] !=
@@ -440,10 +485,10 @@ def documentary_date(row, pins):
                 or source["sha256"] != digest or source["byte_size"] != size
                 or row["verified"].get(role) != [digest] or row["links"].get(role) != 1
                 or item.get("first_title_matches") is not True
-                or item.get("footer_update_date") != _DAY.isoformat()
-                or item.get("counts", {}).get("footers_outside_table") != _PROFILE[role][0]
+                or item.get("footer_update_date") != spec.day.isoformat()
+                or item.get("counts", {}).get("footers_outside_table") != spec.profile[role][0]
                 or item.get("pdfium", {}).get("available") is not True
                 or any(item.get(k, {}).get("other_authority_clue") is not False
                        for k in ("text","pdfium"))):
             return None
-    return _DAY.isoformat()
+    return spec.day.isoformat()

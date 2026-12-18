@@ -238,7 +238,8 @@ def inspect(robot, report, store, proofs, originals):
                             or not comparison.get("rows"))
         if key in {"oristano", "savona"}:
             try:
-                result["selective"] = selective_review(key, originals)
+                day = result["listed"].get("footer_update_date") if key == "savona" else None
+                result["selective"] = selective_review(key, originals, day)
             except Exception as exc:
                 import traceback
                 frames = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
@@ -249,13 +250,13 @@ def inspect(robot, report, store, proofs, originals):
         return {"state": "unverified"}
 
 
-def selective_review(key, originals):
+def selective_review(key, originals, day=None):
     from ..parsers.selective import config, read
     from ..publishing.companies import project
     from ..publishing.publication_handoff import records_digest
     records, sources, result = [], [], {}
     for role in ROLES:
-        cfg = config(key, role)
+        cfg = config(key, role, day)
         rows, counts = read(originals[role], cfg)
         records.extend(rows)
         sources.append({k: cfg[k] for k in ("source_key","authority_key","register_key",

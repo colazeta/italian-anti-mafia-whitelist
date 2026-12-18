@@ -25,6 +25,19 @@ _FILE = re.compile(r"/sites/default/files/[0-9]+/20[0-9]{2}-(?:0[1-9]|1[0-2])/"
 _HTML = {"text/html", "application/xhtml+xml"}
 
 
+# Reuse the exact size exception already reviewed for discovery. Never increase
+# the global limit or apply it to a new version, URL, role or MIME type.
+TERAMO_LISTED_URL = "https://prefettura.interno.gov.it/sites/default/files/83/2026-12/elenco-dei-fornitori_0.pdf"
+TERAMO_LISTED_SHA256 = "de0cc88bb21704dca4ba0fde3f0012483271377a3c23a02920f683f1cf4799b5"
+TERAMO_LISTED_BYTES = 2_607_559
+
+def _within_bound(row):
+    return row['byte_size'] <= MAX_ATTACHMENT or (
+        row['authority_key'] == 'teramo' and row['source_key'] == 'teramo-listed'
+        and row['population_scope'] == 'listed' and row['url'] == TERAMO_LISTED_URL
+        and row['sha256'] == TERAMO_LISTED_SHA256 and row['byte_size'] == TERAMO_LISTED_BYTES)
+
+
 def _official(url):
     parsed = urlsplit(url)
     return (parsed.scheme == "https" and parsed.netloc == _HOST and
@@ -104,7 +117,7 @@ def enrol(catalog, root=Path(".")):
     for row in data["bindings"]:
         if (not isinstance(row, dict) or set(row) != _FIELDS
                 or any(not isinstance(row[k],str) for k in _FIELDS - {"byte_size"})
-                or type(row["byte_size"]) is not int or not 0 < row["byte_size"] <= MAX_ATTACHMENT
+                or type(row["byte_size"]) is not int or row["byte_size"] <= 0 or not _within_bound(row)
                 or not _REVIEW.fullmatch(row["review_url"]) or not re.fullmatch("[a-f0-9]{64}",row["sha256"])
                 or not re.fullmatch("[a-z0-9][a-z0-9_-]{0,119}", row["source_key"])):
             raise ValueError("Invalid acquisition binding")
@@ -136,10 +149,22 @@ def enrol(catalog, root=Path(".")):
                 if r["authority_key"] in intake else r for r in catalog["robots"]])
 
 
-def _role(text):
+def reviewed_label(authority, normal):
+    # Exact visible attachment labels on the reviewed White List landing pages.
+    # These are documentary role clues only, not edition or population approval.
+    if (authority, normal) == (
+            'treviso', 'elenco delle imprese in attesa di iscrizione nella white list'):
+        return 'applicant'
+    if (authority, normal) in {('latina', 'elenco generale dei fornitori'),
+                                ('teramo', 'elenco dei fornitori')}:
+        return 'listed'
+    return None
+
+
+def _role(text, authority=None):
     if re.search(r"\.(?:pdf|docx?|xlsx?|ods|zip)\b|\b(?:modul[oi]|facsimile|come iscriversi|domanda di iscrizione)\b",text):
         return None
-    return _population_label(re.sub(r"\bhanno richiesto (?:la |l[’']?)?iscrizione\b", "richiedenti", text))
+    return reviewed_label(authority, text) or _population_label(re.sub(r"\bhanno richiesto (?:la |l[’']?)?iscrizione\b", "richiedenti", text))
 
 
 class _Page(HTMLParser):
@@ -178,7 +203,7 @@ def linked_documents(robot, body, page, docs):
         return set()
     if parser.current is not None:
         return set()
-    return {url for url,labels in parser.labels.items() if {_role(v) for v in labels} == {targets[url]}}
+    return {url for url,labels in parser.labels.items() if {_role(v, robot["authority_key"]) for v in labels} == {targets[url]}}
 
 
 def eligible(row, previous, response, sha, linked, html):
@@ -189,6 +214,8 @@ def eligible(row, previous, response, sha, linked, html):
             or (not html and row["url"] not in linked)):
         return False
     mime = response["content_type"].split(";")[0].strip().lower()
+    if row["byte_size"] > MAX_ATTACHMENT and (not _within_bound(row) or mime != "application/pdf"):
+        return False
     if not mime or (mime in _HTML) != html:
         return False
     if html:

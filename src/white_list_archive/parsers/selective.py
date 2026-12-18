@@ -11,18 +11,24 @@ TOTALS = {"oristano": (353, 19), "savona": (438, 27)}
 PARSERS = {f"selective_{key}_{role}" for key in TOTALS for role in ROLES}
 
 
-def config(key, role):
+def version(cfg):
+    return "2" if cfg["authority_key"] == "savona" and cfg["reference_date"] == "2026-12-18" else VERSION
+
+
+def config(key, role, day=None):
     n = TOTALS[key][ROLES.index(role)]
     if key == "oristano":
         from .oristano_ods import config as original
         cfg = original(role)
     else:
         from ..acquisition import savona_intake as sv
-        _, filename, digest, _ = next(x for x in sv.qa.SAVONA_DECEMBER_SOURCES if x[0] == role)
+        spec = sv.edition(day)
+        _, filename, digest, _ = next(x for x in spec.sources if x[0] == role)
+        n = spec.profile[role][2]
         cfg = dict(source_key="savona-" + ("listed" if role == "listed" else "applicants"),
                    authority_key=key, authority_name="Prefettura di Savona",
                    register_key="savona-ordinary", register_name="White List ordinaria",
-                   population_scope=role, reference_date="2026-12-03", last_source_update="2026-12-03",
+                   population_scope=role, reference_date=spec.day.isoformat(), last_source_update=spec.day.isoformat(),
                    last_source_update_basis="Dated footer on every page of the linked PDF.",
                    source_page_url="https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list",
                    resource_url="https://prefettura.interno.gov.it/sites/default/files/0/2026-12/"+filename,
@@ -52,7 +58,7 @@ def partition(cfg, items):
                       status="other_or_unknown" if reason else status,
                       activities=["Sezione "+section] if not reason and section else [],
                       source_fields={"physical_locator": locator})
-        row.update(parser_name=cfg["parser"], parser_version=VERSION)
+        row.update(parser_name=cfg["parser"], parser_version=version(cfg))
         records.append(public_record(row))
     return records, dict(counts)
 
@@ -80,18 +86,19 @@ def oristano(body, role):
     return partition(config("oristano", role), items)
 
 
-def savona(body, role):
+def savona(body, role, cfg):
     from ..acquisition import savona_intake as sv
-    records, signals = sv._read(body, role)
-    sv._summarise(records, role)
+    spec = sv.edition(cfg["reference_date"])
+    records, signals = sv._read(body, role, spec)
+    sv._summarise(records, role, spec)
     held = set()
     comparison = sv._cross_check(body, records, held)
     n = len(records)
-    if (signals.get("footer_update_date") != "2026-12-03"
-            or signals["counts"]["role_in_title_rows"] != sv._PROFILE[role][0]
+    if (signals.get("footer_update_date") != spec.day.isoformat()
+            or signals["counts"]["role_in_title_rows"] != spec.profile[role][0]
             or comparison["rows"] != n or comparison["ordinal_matches"] != n
             or comparison["all_cells_match"] + len(held) != n
-            or (role == "listed" and not sv._confirmed_wording(records, comparison))):
+            or (role == "listed" and not sv._confirmed_wording(records, comparison, spec))):
         raise ValueError("Incomplete independent readings")
     items = []
     for r in records:
@@ -100,17 +107,17 @@ def savona(body, role):
             reason = "status"
         items.append((f"page-{r.page}!{r.row}", sv._text(r.cells[1]), sv._text(r.cells[4]),
                       r.status_candidate, reason, ""))
-    return partition(config("savona", role), items)
+    return partition(cfg, items)
 
 
 def read(body, cfg):
     key, role = cfg["authority_key"], cfg["population_scope"]
-    if cfg != config(key, role) or sha256(body).hexdigest() != cfg["sha256"]:
+    if cfg != config(key, role, cfg["reference_date"]) or sha256(body).hexdigest() != cfg["sha256"]:
         raise ValueError("Unexpected selective input")
-    return (oristano if key == "oristano" else savona)(body, role)
+    return oristano(body, role) if key == "oristano" else savona(body, role, cfg)
 
 
 def parse(path, cfg):
     rows, counts = read(path.read_bytes(), cfg)
-    return ParsedBatch(rows, dict(parser=cfg["parser"], parser_version=VERSION,
+    return ParsedBatch(rows, dict(parser=cfg["parser"], parser_version=version(cfg),
                                   public_records=len(rows), source_rows=len(rows), partition=counts))

@@ -90,9 +90,9 @@ def _oristano_trial(row, pins, revision, selector, national):
                            review_document='docs/sources/oristano-private-trial-2026-12-09.md'))
 
 
-def selective_trial(key, review, revision, selector, national):
+def selective_trial(key, review, revision, selector, national, day=None):
     from ..parsers import selective
-    sources = [selective.config(key, role) for role in ROLES]
+    sources = [selective.config(key, role, day) for role in ROLES]
     changes = {}
     for cfg in sources:
         spec = review[cfg["population_scope"]]
@@ -111,7 +111,7 @@ def selective_trial(key, review, revision, selector, national):
         raise ValueError("Already selected")
     target = dict(national, sources=national["sources"] + sources)
     return dict(config=dict(national, sources=sources), changes=changes, robot_revision=revision,
-                parser_versions={k: selective.VERSION for k in changes},
+                parser_versions={s["source_key"]: selective.version(s) for s in sources},
                 trial=dict(schema_version=1, baseline_manifest_sha256=digest(selector),
                            source_config_sha256=digest(target), expansion_authorities=[key],
                            review_document="docs/sources/selective-private-trial.md"))
@@ -146,7 +146,7 @@ def route(row, robot, revision, selector, national):
     if (review and not review.get('blocked') and national and
             ((key == 'savona' and result.get('linked_pdf_update')) or
              (key == 'oristano' and action == 'reconcile_ods_context_and_sections'))):
-        trial = selective_trial(key, review, revision, selector, national)
+        trial = selective_trial(key, review, revision, selector, national, result.get("linked_pdf_update"))
         for cfg in trial['config']['sources']:
             role = cfg['population_scope']
             pin = pins[role]
