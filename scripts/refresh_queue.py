@@ -468,7 +468,7 @@ def _linked_pair(pair, robot, snapshot, store, selected, classify_label):
             or snapshot.get('status') not in ('baseline', 'unchanged', 'changed')
             or not set(pages) <= set(robot['landing_pages'])):
         return stop('check_pages')
-    links, evidence = {}, {}
+    links, evidence, labels_by_role = {}, {}, {}
     for i, url in enumerate(pages):
         page = rotation._entry(snapshot, url, 'landing', when)
         if not page or not rotation.robots.allowed(url, robot['allowed_hosts']):
@@ -489,6 +489,7 @@ def _linked_pair(pair, robot, snapshot, store, selected, classify_label):
                     or roles[role]['source_page_url'] != url):
                 return stop('ambiguous_links')
             links[role] = target
+            labels_by_role[role] = labels[0]
     if set(links) != set(roles) or len(set(links.values())) != 2:
         return stop('review_link_labels')
     if set(links.values()) & {s['resource_url'] for s in pair}:
@@ -506,12 +507,22 @@ def _linked_pair(pair, robot, snapshot, store, selected, classify_label):
     all_items = list(evidence.values()) + [doc['state'] for doc in inputs.values()]
     if any(len({s[k] for s in all_items}) != len(all_items) for k in ('capture_id', 'sha256')):
         return stop('conflicting_evidence')
+    review = {}
     for role, entry in inputs.items():
-        _, evidence[role] = rotation._verify(store, entry)
+        raw, evidence[role] = rotation._verify(store, entry)
+        if roles[role].get('reference_date'):
+            from white_list_archive.acquisition import replacement_evidence
+            previous, review[role] = replacement_evidence.inspect(
+                store, snapshot, roles[role], links[role], raw, labels_by_role[role], when)
+            if previous:
+                evidence['previous_' + role] = previous
     # Receipts and row data never enter the console. The original fingerprints
     # permit exact recovery from the same frozen robot revision for review.
-    return evidence, dict(state='review_replacement_pair',
-                          originals={role: evidence[role]['sha256'] for role in sorted(roles)})
+    result = dict(state='review_replacement_pair',
+                  originals={role: evidence[role]['sha256'] for role in sorted(roles)})
+    if review:
+        result['document_checks'] = review
+    return evidence, result
 
 
 def replacements(sources, refresh, catalog, state, store, classify_label):
