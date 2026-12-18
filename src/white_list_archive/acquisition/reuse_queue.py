@@ -18,8 +18,7 @@ def _read(path):
     return json.loads(path.read_bytes())
 
 
-def _latest(authority):
-    # A missing assessment on a newer trial must never select an older one.
+def _trials(authority):
     candidates = []
     for path in (sheets.ROOT / "archive_trials").glob(authority + "-*.json"):
         trial = _read(path)
@@ -27,10 +26,15 @@ def _latest(authority):
         if not days or not all(source["authority_key"] == authority for source in trial["config"]["sources"]):
             raise ValueError("Unexpected trial scope")
         candidates.append((path, trial, days))
+    return candidates
+
+
+def _latest(candidates):
+    # A missing assessment on a newer trial must never select an older one.
     if not candidates:
         raise ValueError("No current trials")
     # Require one latest trial across ALL populations, including when their dates differ.
-    winners = [(p, t) for p, t, dates in candidates
+    winners = [(p, t, dates) for p, t, dates in candidates
                if all(dates.keys() == other.keys() and all(dates[k] >= other[k] for k in dates)
                       for _, _, other in candidates)]
     if len(winners) != 1:
@@ -47,8 +51,58 @@ def _pinned(path, revision):
         raise ValueError("Trial not pinned to its protected revision")
 
 
-def _assess(authority, today, selector, config):
-    path, trial = _latest(authority)
+def _verified(path, trial):
+    if path != sheets.trial_path(path.stem):
+        raise ValueError("Invalid trial name")
+    folder = Path("docs/publication/riuso") / path.stem
+    if folder.is_symlink() or any((folder / f).is_symlink() for f in ("scheda.md", "proposta.json")):
+        raise ValueError("Untrusted assessment products")
+    proof = _read(folder / "verifica.json")
+    sheet, original = sheets.draft(trial, proof)
+    if ((folder / "scheda.md").read_bytes() != sheet.encode()
+            or (folder / "proposta.json").read_bytes() != sheets.encoded(original).encode()):
+        raise ValueError("Assessment products changed")
+    _pinned(path, proof["code_revision"])
+    return proof, recurring_template(trial, proof["reuse_evidence"]["profile"])
+
+
+def _impact(candidates, path, days, current):
+    """Compare documented profiles only. Never select a release or supply a decision."""
+    counts = current["max_counts"]
+    report = dict(schema_version=1, review_required=True, publication_approved=False,
+                  current_dates={k: v.isoformat() for k, v in days.items()}, counts=counts)
+    older = []
+    for candidate in candidates:
+        other = candidate[0]
+        if other == path:
+            continue
+        folder = Path("docs/publication/riuso") / other.stem
+        if folder.exists() or folder.is_symlink():
+            older.append(candidate)
+    report["trials_without_profile_folder"] = len(candidates) - 1 - len(older)
+    if not older:
+        return dict(report, comparison="first_documented_profile")
+    try:
+        previous, trial, dates = _latest(older)
+        _, baseline = _verified(previous, trial)
+        if baseline["source_scope_sha256"] != current["source_scope_sha256"]:
+            return dict(report, comparison="scope_changed")
+    except Exception:
+        # Never skip a broken, ambiguous or incomplete prior assessment.
+        return dict(report, comparison="baseline_unverified")
+    before = baseline["max_counts"]
+    return dict(report, comparison="last_documented_profile",
+                previous_dates={k: v.isoformat() for k, v in dates.items()},
+                previous_counts=before,
+                changes={k: v - before[k] for k, v in counts.items()},
+                increased_shares=sorted(k for k in sheets.LABELS
+                                        if counts[k] * before["rows"] > before[k] * counts["rows"]),
+                status_sets_changed=baseline["allowed_statuses"] != current["allowed_statuses"])
+
+
+def _assess(authority, today, selector, config, *, impact=None):
+    candidates = _trials(authority)
+    path, trial, days = _latest(candidates)
     stem = path.stem
     if path != sheets.trial_path(stem):
         raise ValueError("Invalid trial name")
@@ -67,15 +121,11 @@ def _assess(authority, today, selector, config):
     folder = Path("docs/publication/riuso") / stem
     if not (folder / "verifica.json").exists():
         return "assessment_required", None
-    proof = _read(folder / "verifica.json")
-    sheet, original = sheets.draft(trial, proof)
-    if ((folder / "scheda.md").read_bytes() != sheet.encode()
-            or (folder / "proposta.json").read_bytes() != sheets.encoded(original).encode()):
-        raise ValueError("Assessment products changed")
-    _pinned(path, proof["code_revision"])
-    template = recurring_template(trial, proof["reuse_evidence"]["profile"])
+    proof, template = _verified(path, trial)
     if any(date.fromisoformat(s["reference_date"]) > today for s in sources.values()):
         raise ValueError("Future edition")
+    if impact is not None:
+        impact.update(_impact(candidates, path, days, template))
     try:
         proposal = sheets.proposal(stem, trial, proof, today=today)
     except ValueError:
@@ -108,11 +158,17 @@ def inspect_queue(*, today=None, output=None):
         output.mkdir(mode=0o700, exist_ok=False)
     states = {}
     for authority in RECURRING:
+        impact = {} if output is not None else None
         try:
-            state, files = _assess(authority, today, selector, config)
+            state, files = _assess(authority, today, selector, config, impact=impact)
         except Exception:
             state, files = "unverified", None
         states[authority] = state
+        if impact and state != "unverified":
+            folder = output / "impact"
+            folder.mkdir(mode=0o700, exist_ok=True)
+            with (folder / (authority + ".json")).open("x", encoding="utf-8") as stream:
+                stream.write(sheets.encoded(impact))
         if output is not None and files:
             dest = output / state / authority
             dest.mkdir(parents=True)

@@ -179,6 +179,13 @@ def test_queue_respects_the_latest_dates_and_keeps_drafts_separate(sample, monke
     assert report["states"]["taranto"] == "proposal_for_review"
     assert report["states"]["biella"] == "unverified"
     assert report["approvals"] == report["publications"] == 0
+    impact = json.loads((out / "impact/taranto.json").read_bytes())
+    assert impact["comparison"] == "first_documented_profile"
+    assert impact["review_required"] and impact["publication_approved"] is False
+    assert "policy" not in impact and "changes" not in impact
+    assert not (out / "impact/biella.json").exists()
+    assert queue.inspect_queue(today=DAY) == report
+    out = out / "proposal_for_review"
     assert len(list(out.rglob("*.*"))) == 2
     existing = root / "archive_replay_requests" / (stem + ".json")
     existing.parent.mkdir()
@@ -195,14 +202,15 @@ def test_queue_respects_the_latest_dates_and_keeps_drafts_separate(sample, monke
     revised = tmp_path / "revised"
     assert queue.inspect_queue(today=DAY, output=revised)["states"]["taranto"] == "replacement_for_review"
     assert next(revised.rglob("*.md")).read_bytes() != review.read_bytes()
-    assert next(revised.rglob("*.json")).read_bytes() != existing.read_bytes()
+    assert next((revised / "replacement_for_review").rglob("*.json")).read_bytes() != existing.read_bytes()
     assert queue.inspect_queue(today=date(2026, 10, 1))["states"]["taranto"] == "decision_review"
     path.unlink()
     assert queue.inspect_queue(today=DAY)["states"]["taranto"] == "decision_review"
     existing.unlink()
     out = tmp_path / "next"
     assert queue.inspect_queue(today=DAY, output=out)["states"]["taranto"] == "controller_review"
-    pending, = out.rglob("*.*")
+    pending, = (out / "controller_review").rglob("*.*")
+    assert json.loads((out / "impact/taranto.json").read_bytes()) == impact
     assert pending.name.endswith(".pending.json") and json.loads(pending.read_bytes())["decision"] == "pending"
     with pytest.raises(FileExistsError):
         queue.inspect_queue(today=DAY, output=out)
@@ -215,4 +223,65 @@ def test_queue_respects_the_latest_dates_and_keeps_drafts_separate(sample, monke
     assert queue.inspect_queue(today=DAY)["states"]["taranto"] == "assessment_required"
     (root / "public_snapshot.json").write_text("{}")
     assert queue.inspect_queue(today=DAY)["states"]["taranto"] == "replay_required"
+    assert not capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name,first,last", [
+    ("biella", "04", "14"), ("como", "01", "15"), ("potenza", "13", "16"), ("taranto", "11", "18")
+])
+def test_private_impact_uses_verified_profiles_and_only_aggregate_fields(name, first, last, monkeypatch):
+    # Work with just these two documented trials, independent of later deposits.
+    monkeypatch.setattr(queue, "_pinned", lambda path, revision: None)
+    candidates = [item for item in queue._trials(name)
+                  if item[0].stem in {f"{name}-2026-12-{day}" for day in (first, last)}]
+    assert len(candidates) == 2
+    path, trial, days = queue._latest(candidates)
+    proof, template = queue._verified(path, trial)
+    report = queue._impact(candidates, path, days, template)
+    _, baseline = previous(f"{name}-2026-12-{first}")
+    assert report["comparison"] == "last_documented_profile"
+    assert report["counts"] == {"rows": proof["reuse_evidence"]["profile"]["rows"],
+                                **proof["reuse_evidence"]["profile"]["counts"]}
+    assert report["previous_counts"] == {"rows": baseline["rows"], **baseline["counts"]}
+    assert report["changes"] == {k: v - report["previous_counts"][k] for k, v in report["counts"].items()}
+    assert set(report) == {"schema_version", "review_required", "publication_approved", "comparison",
+                           "current_dates", "counts", "previous_dates", "previous_counts", "changes",
+                           "trials_without_profile_folder", "increased_shares", "status_sets_changed"}
+    assert report["publication_approved"] is False and report["review_required"] is True
+    assert set(report["increased_shares"]) <= sheets.LABELS.keys()
+    if name == "como":
+        # Equal absolute counts can still represent a greater share of a smaller edition.
+        assert report["changes"]["malformed_date_rows"] == 0
+        assert "malformed_date_rows" in report["increased_shares"]
+    if name == "taranto":
+        assert len(set(report["current_dates"].values())) == 2
+    with pytest.raises(ValueError):
+        d.render_approved(trial, REV, proof["reuse_evidence"]["profile"], report, today="2026-12-18")
+
+
+def test_private_comparison_never_falls_back_to_an_older_profile(monkeypatch, capsys):
+    candidates = [item for item in queue._trials("taranto")
+                  if item[0].stem in {"taranto-2026-12-11", "taranto-2026-12-18"}]
+    candidates.append((sheets.trial_path("taranto-unassessed-fixture"), {},
+                       {key: date(2026, 12, 16) for key in candidates[0][2]}))
+    path, trial, days = queue._latest(candidates)
+    monkeypatch.setattr(queue, "_pinned", lambda path, revision: None)
+    _, template = queue._verified(path, trial)
+    report = queue._impact(candidates, path, days, template)
+    assert report["trials_without_profile_folder"] == 1
+    assert set(report["previous_dates"].values()) == {"2026-12-11"}
+    altered = dict(template, source_scope_sha256="b" * 64)
+    changed = queue._impact(candidates, path, days, altered)
+    assert changed["comparison"] == "scope_changed" and "changes" not in changed
+    prior = next(item for item in candidates if item[0].stem.endswith("-11"))
+    duplicate = queue._impact([*candidates, prior], path, days, template)
+    assert duplicate["comparison"] == "baseline_unverified" and "changes" not in duplicate
+
+    def reject(path, revision):
+        raise ValueError("private diagnostic")
+
+    monkeypatch.setattr(queue, "_pinned", reject)
+    broken = queue._impact(candidates, path, days, template)
+    assert broken["comparison"] == "baseline_unverified" and "changes" not in broken
+    assert "private diagnostic" not in str(broken)
     assert not capsys.readouterr().out
