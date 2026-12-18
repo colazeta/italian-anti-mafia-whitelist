@@ -195,7 +195,16 @@ def run():
             read('data/monitoring/national_coverage.json'), state, store)
     except Exception:
         result['selected_refresh'] = dict(state='unverified', approvals=0, publications=0)
-    # Replacement URLs and role-specific hubs need a separate bounded review.
+    # Verify the active links even if the old attachments still return the same bytes.
+    try:
+        from refresh_queue import replacements
+        proofs['replacements'], result['replacements'] = replacements(
+            read('data/publication/multi_prefecture_pilot.json')['sources'],
+            result['selected_refresh'], read('data/source_registry/prefecture_robots.json'),
+            state, store, classify)
+    except Exception:
+        result['replacements'] = dict(state='unverified', approvals=0, publications=0)
+    # Exact pinned replacements and role-specific hubs retain their deeper review.
     try:
         from successor_review import inspect as inspect_successors
         proofs['successors'], result['successors'] = inspect_successors(

@@ -448,3 +448,110 @@ def inspect_refresh(ledger, state, store):
                          series_checks=queue['series_checks'],
                          review_targets=[group['authority'] for group in queue['inspect']],
                          approvals=0, publications=0)
+
+
+# The old file can still be accessible after its official page switches to
+# another attachment. This is separate from checking the fixed URL above.
+def _linked_pair(pair, robot, snapshot, store, selected, classify_label):
+    from white_list_archive.acquisition import rotating_coverage as rotation
+    from white_list_archive.acquisition.dec03_landing_review import _Anchors
+
+    def stop(reason):
+        return {}, dict(state=reason)
+
+    key = robot['authority_key']
+    when = _capture_timestamp_utc(snapshot['checked_at'])
+    roles = {s['population_scope']: s for s in pair}
+    pages = sorted({s['source_page_url'] for s in pair})
+    if (snapshot['authority_key'] != key or not when
+            or snapshot.get('last_successful_check_at') != snapshot['checked_at']
+            or snapshot.get('status') not in ('baseline', 'unchanged', 'changed')
+            or not set(pages) <= set(robot['landing_pages'])):
+        return stop('check_pages')
+    links, evidence = {}, {}
+    for i, url in enumerate(pages):
+        page = rotation._entry(snapshot, url, 'landing', when)
+        if not page or not rotation.robots.allowed(url, robot['allowed_hosts']):
+            return stop('check_pages')
+        raw, evidence['page_' + str(i)] = rotation._verify(store, page)
+        documents, _, _ = rotation.robots.discover_links(raw, url, robot['allowed_hosts'], key)
+        anchors = _Anchors(url, documents)
+        anchors.feed(raw.decode('utf-8', errors='strict'))
+        anchors.close()
+        if anchors.current is not None:
+            return stop('ambiguous_links')
+        for target, labels in anchors.labels.items():
+            hints = [classify_label(label, key) for label in labels]
+            if not any(hints):
+                continue
+            role = hints[0]
+            if (len(labels) != 1 or role not in roles or role in links
+                    or roles[role]['source_page_url'] != url):
+                return stop('ambiguous_links')
+            links[role] = target
+    if set(links) != set(roles) or len(set(links.values())) != 2:
+        return stop('review_link_labels')
+    if set(links.values()) & {s['resource_url'] for s in pair}:
+        return stop('selected_link_present')
+    inputs = {}
+    for role, url in links.items():
+        doc = rotation._entry(snapshot, url, 'candidate', when)
+        if (not doc or snapshot['resources'][url].get('resolved_url') != url
+                or url not in snapshot['discovered_documents']
+                or url not in snapshot['captured_urls']):
+            return stop('check_attachment')
+        if doc['state']['sha256'] in selected:
+            return stop('selected_content')
+        inputs[role] = doc
+    all_items = list(evidence.values()) + [doc['state'] for doc in inputs.values()]
+    if any(len({s[k] for s in all_items}) != len(all_items) for k in ('capture_id', 'sha256')):
+        return stop('conflicting_evidence')
+    for role, entry in inputs.items():
+        _, evidence[role] = rotation._verify(store, entry)
+    # Receipts and row data never enter the console. The original fingerprints
+    # permit exact recovery from the same frozen robot revision for review.
+    return evidence, dict(state='review_replacement_pair',
+                          originals={role: evidence[role]['sha256'] for role in sorted(roles)})
+
+
+def replacements(sources, refresh, catalog, state, store, classify_label):
+    """Check up to two reviewed pages and two changed attachments per eligible register."""
+    from concurrent.futures import ThreadPoolExecutor
+    groups = defaultdict(list)
+    selected = set()
+    for source in sources:
+        groups[source['authority_key']].append(source)
+        selected.add(source['sha256'])
+        selected.update(r['sha256'] for r in (source.get('resources') or {}).values())
+    fixed = {row['source'] for row in refresh['series_checks']
+             if row['check'] == 'same_bytes_at_selected_url'}
+    robots = {r['authority_key']: r for r in catalog['robots']}
+    targets = [k for k, pair in sorted(groups.items()) if len(pair) == 2
+               and len({s['register_key'] for s in pair}) == 1
+               and {s['population_scope'] for s in pair} == {'listed', 'applicant'}
+               and all(s['source_key'] in fixed and not s.get('resources') for s in pair)]
+    if not set(targets) <= set(robots) or len(targets) > 106:
+        raise ValueError('Invalid refresh roster')
+
+    def check(key):
+        try:
+            return _linked_pair(groups[key], robots[key], state['robots'][key],
+                                store, selected, classify_label)
+        except Exception:
+            return {}, dict(state='readback_unverified')
+
+    private, results = {}, {}
+    with ThreadPoolExecutor(max_workers=3) as pool:
+        for key, (proof, row) in zip(targets, pool.map(check, targets), strict=True):
+            if proof:
+                private[key] = proof
+            results[key] = row
+    # A shared document cannot be assigned to different territorial pairs.
+    seen = Counter(h for row in results.values() for h in row.get('originals', {}).values())
+    for key, row in results.items():
+        if any(seen[h] > 1 for h in row.get('originals', {}).values()):
+            private.pop(key)
+            results[key] = dict(state='shared_attachment')
+    return private, dict(checked_pairs=len(targets), pairs_for_review=len(private),
+                         outcomes=dict(Counter(r['state'] for r in results.values())),
+                         results=results, approvals=0, publications=0)
