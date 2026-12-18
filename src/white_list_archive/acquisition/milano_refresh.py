@@ -12,7 +12,9 @@ import re
 from white_list_archive.parsers import milano_webapp as web
 
 # milano-combined, https://whitelist.prefmi.it/elenco/elenco.php, robot-state aee077d
-_PIN = (994496, '15538e78c56d9f79de96cc5eb76b3c9cd19b8b06a65cc69bc0b6dd9844c6a35e')
+_PRIOR = (994496, '15538e78c56d9f79de96cc5eb76b3c9cd19b8b06a65cc69bc0b6dd9844c6a35e')
+# Same combined register and URL, new body observed on 18 December.
+_PIN = (991977, '07912e8129ebc47116d41a81610c8b327b48813fa1e888acc17ddbc9757c2c9a')
 _FLAGS = ('identity_verified', 'read_ok', 'structure_verified', 'census_reconciled',
           'source_edition_approved', 'publication_approved', 'strict_decode_error',
           'strict_html_error', 'strict_closure_error', 'strict_census_error', 'recovery_read_ok',
@@ -198,7 +200,8 @@ def _locate(raw, recovery):
 def inspect(raw: bytes) -> dict[str, int | bool]:
     """Return only closed aggregate fields, including on malformed private input."""
     result = dict.fromkeys(_FLAGS, False) | dict.fromkeys(_COUNTS, 0)
-    if type(raw) is not bytes or len(raw) != _PIN[0] or sha256(raw).hexdigest() != _PIN[1]:
+    if type(raw) is not bytes or not any(
+            len(raw) == size and sha256(raw).hexdigest() == digest for size, digest in (_PIN, _PRIOR)):
         return result
     result['identity_verified'] = True
     result['undefined_cp1252_bytes'] = sum(raw.count(b) for b in (129, 141, 143, 144, 157))
