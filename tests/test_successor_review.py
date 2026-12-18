@@ -216,3 +216,42 @@ def test_successor_review_is_a_dependency_of_the_existing_protected_census():
     assert "scripts/{coverage_census,refresh_queue,successor_review}.py" in stage
     assert "environment: evidence-archive" in stage
     assert "run: python scripts/coverage_census.py" in stage
+
+
+@pytest.mark.parametrize("fail", [False, True])
+def test_genova_successor_runs_only_redacted_physical_census(monkeypatch, fail):
+    from white_list_archive.acquisition import late_november_pdf_preflight as preflight
+
+    when, _, _, pins = review.PINS["genova"]
+    assert {p[0] for p in pins} == {"listed", "applicant"}
+    assert all("10-12-26.pdf" in p[4] for p in pins)
+    monkeypatch.setattr(review, "PINS", {"genova": review.PINS["genova"]})
+    monkeypatch.setattr(review, "_read", lambda *args: (b"%PDF-private", {"sha256": args[-2]}))
+    monkeypatch.setattr(review, "link_clues", lambda *args: {
+        "exact_links": 1, "matching_role_labels": int(args[3] == "listed"),
+        "conflicting_role_labels": 0,
+    })
+    monkeypatch.setattr(review, "document_clues", lambda *args: {"conflicting_heading_role": False})
+    calls = []
+
+    def scanner(raw, authority, role):
+        calls.append((authority, role))
+        if fail:
+            raise ValueError("private source value")
+        return {"counts": {"physical_rows": 2}, "logical_record_census_approved": False}
+
+    monkeypatch.setattr(preflight, "scan_pdf", scanner)
+    ledger = {"prefectures": [{"authority_key": "genova", "selected_public_sources": [
+        {"sha256": "retained", "reference_date": "2026-09-10"},
+    ]}]}
+    state = {"robots": {"genova": {"authority_key": "genova", "checked_at": when,
+                                  "last_successful_check_at": when, "status": "changed"}}}
+    _, report = review.inspect(ledger, state, None)
+    listed, applicant = report["results"][0]["populations"]
+    assert calls == [("genova", "listed")]
+    assert "physical_profile" not in applicant
+    assert listed["physical_profile"] == ({"state": "unverified"} if fail else {
+        "counts": {"physical_rows": 2}, "logical_record_census_approved": False,
+    })
+    assert "private" not in str(report)
+    assert report["approvals"] == report["publications"] == 0
