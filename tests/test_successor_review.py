@@ -478,3 +478,57 @@ def test_savona_successor_role_gate_and_no_transfer(monkeypatch):
     link["conflicting_role_labels"] = 1
     _, report = review.inspect(ledger, state, None)
     assert not calls and report["results"][0]["state"] == "incomplete_review"
+
+
+def test_savona_independent_candidate_positions():
+    from collections import Counter
+    from types import SimpleNamespace
+
+    header = ["N", "Ragione sociale", "Codice fiscale", "Esito"]
+    values = ["1", "SYNTHETIC PRIVATE", "12345678901", "synthetic outcome"]
+    boxes = [(10, 20, 40, 30), (40, 20, 100, 30), (100, 20, 160, 30), None]
+
+    class Table:
+        rows = [SimpleNamespace(cells=[]), SimpleNamespace(cells=boxes)]
+
+        def extract(self):
+            return [header, values]
+
+    class Page:
+        width, height, rotation, bbox = 200, 300, 0, (0, 0, 200, 300)
+
+        def find_tables(self):
+            return [Table()]
+
+    class Rendered:
+        def get_size(self):
+            return 200, 300
+
+        def get_rotation(self):
+            return 0
+
+    class TextPage:
+        def count_chars(self):
+            return 100
+
+        def get_text_bounded(self, left, bottom, right, top, **kwargs):
+            return {10: "1", 40: "SYNTHETIC PRIVATE", 100: "99999999999"}[left]
+
+    counts = Counter()
+    review._savona_position_comparison(Page(), Rendered(), TextPage(), "listed", counts)
+    assert counts["candidate_rows"] == counts["rows_different"] == 1
+    assert counts["cells_exact"] == 2
+    assert counts["identifier_cells_different"] == counts["outcome_cells_unavailable"] == 1
+    assert counts["cells_different"] == counts["cells_unavailable"] == 1
+    assert "SYNTHETIC" not in repr(counts) and "12345678901" not in repr(counts)
+    # A rotated page is not positionally comparable.
+    page = Page()
+    page.rotation = 90
+    counts = Counter()
+    review._savona_position_comparison(page, Rendered(), TextPage(), "listed", counts)
+    assert counts["rows_unavailable"] == 1 and counts["cells_unavailable"] == 4
+
+
+def test_savona_independent_position_rejects_unpinned_original():
+    with pytest.raises(ValueError, match="pin mismatch"):
+        review.savona_independent_position_clues(b"%PDF-synthetic", "listed", 1)
