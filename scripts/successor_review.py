@@ -253,6 +253,90 @@ def teramo_independent_pdf_clues(raw, role):
             "official_edition_date_approved": False}
 
 
+def _savona_position_comparison(page, rendered, textpage, role, counts):
+    """Compare candidate rows using a separate text engine in the same cell geometry."""
+    from white_list_archive.acquisition import late_november_pdf_preflight as preflight
+
+    if (not 0 < page.width <= 5000 or not 0 < page.height <= 5000
+            or not 0 <= textpage.count_chars() <= 250_000):
+        raise ValueError("Savona comparison bounds")
+    width, height = rendered.get_size()
+    aligned = (getattr(page, "rotation", None) == 0 and rendered.get_rotation() == 0
+               and tuple(page.bbox) == (0, 0, page.width, page.height)
+               and abs(width - page.width) <= .25 and abs(height - page.height) <= .25)
+    counts["pages"] += 1
+    for table in page.find_tables():
+        rows = [[" ".join(str(cell or "").split()) for cell in row]
+                for row in (table.extract() or [])]
+        counts["physical_rows"] += len(rows)
+        counts["physical_cells"] += sum(map(len, rows))
+        if (counts["physical_rows"] > preflight.MAX_ROWS
+                or counts["physical_cells"] > preflight.MAX_CELLS):
+            raise ValueError("Savona comparison census bounds")
+        headers = [(i, slots) for i, row in enumerate(rows)
+                   if (slots := preflight._savona_header_slots(row, role)) is not None]
+        if len(headers) != 1:
+            counts["tables_without_unique_header"] += 1
+            continue
+        header_index, slots = headers[0]
+        geometry = getattr(table, "rows", ())
+        for index in range(header_index + 1, len(rows)):
+            cells = rows[index]
+            if (len(cells) != len(rows[header_index])
+                    or not re.fullmatch(r"[1-9][0-9]{0,4}", cells[slots["ordinal"]])
+                    or not cells[slots["name"]]):
+                continue
+            counts["candidate_rows"] += 1
+            layout = getattr(geometry[index], "cells", ()) if index < len(geometry) else ()
+            row_states = []
+            for j, value in enumerate(cells):
+                if len(value) > 10_000:
+                    raise ValueError("Savona comparison cell bounds")
+                field = next((key for key, slot in slots.items() if slot == j), "other")
+                bbox = layout[j] if len(layout) == len(cells) else None
+                state = "unavailable"
+                if aligned and bbox is not None:
+                    x0, top, x1, bottom = bbox
+                    if 0 <= x0 < x1 <= width and 0 <= top < bottom <= height:
+                        other = " ".join(textpage.get_text_bounded(
+                            x0, height - bottom, x1, height - top, errors="strict").split())
+                        state = "exact" if other == value else "different"
+                counts["cells_" + state] += 1
+                counts[field + "_cells_" + state] += 1
+                row_states.append(state)
+            state = ("different" if "different" in row_states else
+                     "unavailable" if "unavailable" in row_states else "exact")
+            counts["rows_" + state] += 1
+
+
+def savona_independent_position_clues(raw, role, expected_candidates):
+    """Diagnostic only: no row approval and no individual values or locators."""
+    import pdfplumber
+    import pypdfium2
+
+    pins = [p for p in PINS["savona"][3] if p[0] == role]
+    if (len(pins) != 1 or not isinstance(raw, bytes) or not raw.startswith(b"%PDF-")
+            or len(raw) != pins[0][6] or sha256(raw).hexdigest() != pins[0][5]):
+        raise ValueError("Savona independent reader pin mismatch")
+    counts = Counter(dict.fromkeys(("pages", "physical_rows", "physical_cells",
+                                    "candidate_rows", "rows_exact", "rows_different",
+                                    "rows_unavailable", "cells_exact", "cells_different",
+                                    "cells_unavailable"), 0))
+    with pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as document:
+        if not 1 <= len(pdf.pages) == len(document) <= 300:
+            raise ValueError("Savona reader page-count mismatch")
+        for index, page in enumerate(pdf.pages):
+            with closing(document[index]) as rendered, closing(rendered.get_textpage()) as textpage:
+                _savona_position_comparison(page, rendered, textpage, role, counts)
+            page.close()
+    if (counts["candidate_rows"] != expected_candidates or counts["candidate_rows"] !=
+            sum(counts["rows_" + state] for state in ("exact", "different", "unavailable"))):
+        raise ValueError("Savona comparison not reconciled")
+    return {"state": "compared", "counts": dict(counts),
+            "logical_record_count_approved": False,
+            "identifier_disposition_approved": False, "privacy_approved": False}
+
+
 def savona_successor_clues(raw, role):
     """Reuse the bounded header-local census and labelled margins, not prior dispositions."""
     import pdfplumber
@@ -271,7 +355,13 @@ def savona_successor_clues(raw, role):
     # The historic helper's expiry-relation buckets are relative to 30 November.
     # Do not expose them as facts about this undated successor.
     profile.pop("listed_expiry_relation_by_explicit_outcome", None)
+    try:
+        independent = savona_independent_position_clues(
+            raw, role, profile["counts"].get("ordinal_name_candidate_rows", 0))
+    except Exception:
+        independent = {"state": "unverified"}
     return {"state": "diagnostic", "margins": margins, "candidate_profile": profile,
+            "independent_position_comparison": independent,
             "logical_record_count_approved": False, "official_edition_date_approved": False,
             "identifier_disposition_approved": False, "privacy_approved": False}
 
