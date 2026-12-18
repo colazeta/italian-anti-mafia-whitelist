@@ -161,7 +161,12 @@ def select_candidate_jobs(state: dict, config: dict, catalog: dict, *,
 
 
 def _parser_hypothesis(job: dict) -> str:
-    """Use an unpinned, private-only adapter for Catania's changing XLSX files."""
+    """Only explicit private families can read an undated successor independently."""
+    if _suffix(job["url"]) == ".pdf":
+        from white_list_archive.parsers import candidate_pdf_tables
+        if (job["authority_key"] == job["config"].get("authority_key")
+                and candidate_pdf_tables.matches(job["config"])):
+            return candidate_pdf_tables.NAME
     if job["authority_key"] == "catania" and _suffix(job["url"]) == ".xlsx":
         from white_list_archive.parsers.catania_candidate import PARSERS
         population = job["config"].get("population_scope")
@@ -353,6 +358,7 @@ def _persist(store, key: str, payload: dict) -> dict:
 def extract_one(job: dict, *, store, code_revision: str) -> dict:
     """Extract verified bytes, stage full rows privately, never rebind capture."""
     from white_list_archive.publishing import public_national_registry as registry
+    from white_list_archive.parsers import candidate_pdf_tables
     identity = _identity(job, code_revision)
     key = _key(identity)
     old = _read_existing(store, key, identity)
@@ -385,15 +391,19 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
             cfg["sha256"] = manifest["sha256"]
             cfg["resource_url"] = job["url"]  # A new document cannot cite the old approved URL.
             candidate_parser = _parser_hypothesis(job)
-            cfg["parser"] = candidate_parser
-            if candidate_parser.startswith("catania_candidate_"):
-                from white_list_archive.parsers.catania_candidate import parse_candidate_xlsx
-                batch = parse_candidate_xlsx(path, cfg)
+            if candidate_parser == candidate_pdf_tables.NAME:
+                # The adapter verifies the predecessor binding, not its date.
+                batch = candidate_pdf_tables.parse(path, cfg)
             else:
-                batch = registry._parse_source(path, cfg)
+                cfg["parser"] = candidate_parser
+                if candidate_parser.startswith("catania_candidate_"):
+                    from white_list_archive.parsers.catania_candidate import parse_candidate_xlsx
+                    batch = parse_candidate_xlsx(path, cfg)
+                else:
+                    batch = registry._parse_source(path, cfg)
         if not isinstance(batch.records, list) or not batch.records:
             raise ValueError("Candidate parser returned no rows")
-        revision = _parser_revision(batch, cfg["parser"])
+        revision = _parser_revision(batch, candidate_parser)
         # A reviewed parser may emit its established series key by design. That is
         # a *hypothesis*, never authority to bind a new discovery document. Re-key
         # every provisional observation to the actual unbound archive capture.
@@ -444,8 +454,11 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
                 "qa_flags": [], "private_readback": True,
                 "publication_approved": False}
     _persist(store, key, payload)
-    return {"status": "extracted_candidate_for_review", "records": len(batch.records),
-            "qa_flags": flags, "private_readback": True, "publication_approved": False}
+    out = {"status": "extracted_candidate_for_review", "records": len(batch.records),
+           "qa_flags": flags, "private_readback": True, "publication_approved": False}
+    if candidate_parser == candidate_pdf_tables.NAME:
+        out["held_grid_rows"] = len(batch.diagnostics["held_positions"])
+    return out
 
 
 def _public(report: dict) -> dict:
@@ -458,7 +471,8 @@ def _public(report: dict) -> dict:
     for field in ("new_attempts", "attempted_authorities", "fresh_quarantines",
                   "current_check_files", "current_check_attempts",
                   "historical_files", "historical_attempts",
-                  "reused_quarantines", "unverified_attempts"):
+                  "reused_quarantines", "unverified_attempts", "new_grid_documents",
+                  "new_grid_candidates", "new_grid_held_rows", "new_grid_partial_documents"):
         if field in report:
             result[field] = report[field]
     return result
@@ -519,7 +533,14 @@ def main(argv: list[str] | None = None) -> int:
                              "source_series_hypothesis": job["source_key_hypothesis"]})
             attempts[job["queue"]] += 1
             attempted.add(job["authority_key"])
+    # Subset of new private extractions, never include a replay in these measures.
+    grids = [r for r in outcomes if r["status"] == "extracted_candidate_for_review"
+             and "held_grid_rows" in r]
     report = {
+        "new_grid_documents": len(grids),
+        "new_grid_candidates": sum(r["records"] for r in grids),
+        "new_grid_held_rows": sum(r["held_grid_rows"] for r in grids),
+        "new_grid_partial_documents": sum("incomplete_physical_coverage" in r["qa_flags"] for r in grids),
         "code_revision": args.code_revision,
         "new_attempts": attempts.total(),
         "current_check_files": files["current_check"],
