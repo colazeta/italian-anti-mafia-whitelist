@@ -123,3 +123,24 @@ def test_no_public_parser_or_edition_and_exact_reuse(monkeypatch, tmp_path):
         pdf.parse(path, dict(cfg,sha256=digest,reference_date="2026-01-01"))
     with pytest.raises(KeyError):
         registry._parse_source(path,dict(cfg,parser=pdf.NAME))
+
+
+@pytest.mark.parametrize("role", ["listed", "applicants"])
+def test_crotone_months_do_not_inherit_historical_date_repairs(role):
+    key = "crotone-" + role
+    cfg = source(key)
+    layout, = pdf.LAYOUTS[key]
+    header, row = example(layout)
+    primary, expiry = layout[3:]
+    row[primary] = "1° Agosto 2025"
+    if expiry is not None:
+        row[expiry] = "23 settembre 2026"
+    body = [header, row]
+    for bad in ("31 febbraio 2026", "23 giungo 2025", "23 settembre 2026 Richiesta rinnovo"):
+        other = row.copy()
+        other[primary] = bad
+        body.append(other)
+    batch = pdf._read([page(body)], cfg)
+    assert len(batch.records) == 1 and len(batch.diagnostics["held_positions"]) == 3
+    assert batch.records[0]["source_fields"]["primary_date_raw"] == row[primary]
+    assert pdf._calendar("1° agosto 2025", "foggia") is None

@@ -53,7 +53,18 @@ def matches(cfg):
             and cfg.get("parser") == key.replace("-", "_"))
 
 
-def _calendar(text):
+_MONTHS = "gennaio febbraio marzo aprile maggio giugno luglio agosto settembre ottobre novembre dicembre".split()
+
+
+def _calendar(text, authority):
+    if authority == "crotone":
+        named = re.fullmatch(r"([0-9]{1,2})(?:°)? ([a-z]+) ([0-9]{4})", text.casefold())
+        if named:
+            day, month, year = named.groups()
+            try:
+                return date(int(year), _MONTHS.index(month) + 1, int(day))
+            except ValueError:
+                return None
     m = re.fullmatch(r"([0-9]{1,2})[./-]([0-9]{1,2})[./-]([0-9]{4})", text)
     if m:
         d, month, year = map(int, m.groups())
@@ -114,8 +125,8 @@ def _read(pages, cfg):
                         held.append((loc, "unconfirmed_layout"))
                         continue
                     _, name, identifier, primary, expiry = layout
-                    stamp = _calendar(row[primary])
-                    end = _calendar(row[expiry]) if expiry is not None else None
+                    stamp = _calendar(row[primary], cfg["authority_key"])
+                    end = _calendar(row[expiry], cfg["authority_key"]) if expiry is not None else None
                     if not stamp or (expiry is not None and (not end or end < stamp)):
                         held.append((loc, "calendar"))
                         continue
