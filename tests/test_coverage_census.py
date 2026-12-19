@@ -207,3 +207,45 @@ def test_current_workbooks_require_live_links_and_independent_archive_proof(tmp_
             assert all(x["grid_unverified"] for x in review["originals"].values())
         else:
             assert "originals" not in review
+
+
+@pytest.mark.parametrize("problem", [None, "different", "stale", "further", "missing", "same_receipt", "budget"])
+def test_vercelli_needs_a_direct_current_independent_landing(tmp_path, problem):
+    from test_archive_first_replay import store
+
+    prefix = "https://prefettura.interno.gov.it/it/prefetture/vercelli/evidenza/"
+    page = prefix + "white-list"
+    target = prefix + "aggiornamento-wl-15-dicembre-2026"
+    evidence = store()
+    robot = dict(authority_key="vercelli", landing_pages=[page], allowed_hosts=["prefettura.interno.gov.it"],
+                 max_depth=2, max_requests=1 if problem == "budget" else 3, time_budget_seconds=60,
+                 population_mapping_reviewed=False, sources=[])
+    requests = []
+
+    def fetch(url, *args, **kwargs):
+        requests.append(url)
+        body = b"<h1>White List</h1>"
+        if problem == "different" and url == target:
+            body += b"<!-- changed -->"
+        resolved = target + "-other" if problem == "further" and url == target else target
+        return dict(status=200, body=body, resolved_url=resolved, content_type="text/html")
+
+    report = c.rotation.robots.run_robot(robot, fetch=fetch, store=evidence, work_dir=tmp_path, pause=0)
+    assert requests == ([page] if problem == "budget" else [page, target])
+    resources = report["resources"]
+    if problem == "stale":
+        resources[target]["last_checked_at"] = "2026-01-01"
+    if problem == "missing":
+        del resources[target]
+    if problem == "same_receipt":
+        resources[page]["capture_ids"] = resources[target]["capture_ids"]
+    proofs = {}
+    item = c.inspect(report, robot, evidence, proofs)
+    assert resources[page]["resolved_url"] == target
+    assert item["pages"] == (1 if not problem else 0)
+    if problem:
+        assert not proofs and "direct_landing_verified" not in item
+    else:
+        assert item["status"] == "layout_review" and item["direct_landing_verified"]
+        assert proofs["page_0"]["capture_id"] == resources[target]["capture_ids"][0]
+        assert target not in json.dumps(item)
