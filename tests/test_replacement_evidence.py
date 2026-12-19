@@ -124,5 +124,6 @@ def test_real_pdf_reader_compares_both_text_layers_without_exporting_them():
             body += b"%d 0 obj\n" % n + obj + b"\nendobj\n"
         return body + xref + b"trailer << /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % len(body)
     assert r.compare(pdf(2), pdf(1), "pdf") == {"comparison":"different_tokens", "margin":"2026-12-08"}
+    assert r.section_profile(pdf(1))["with_text"] == 1
     with pytest.raises(ValueError):
         r.compare(pdf(1), b"x"*(r.MAX_BYTES+1), "pdf")
