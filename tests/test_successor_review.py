@@ -582,3 +582,60 @@ def test_savona_independent_candidate_positions():
 def test_savona_independent_position_rejects_unpinned_original():
     with pytest.raises(ValueError, match="pin mismatch"):
         review.savona_independent_position_clues(b"%PDF-synthetic", "listed", 1)
+
+
+def test_treviso_independent_reader_rejects_unpinned_original_and_other_scope():
+    with pytest.raises(ValueError, match="pin mismatch"):
+        review.treviso_independent_pdf_clues(b"%PDF-synthetic", "listed")
+    with pytest.raises(ValueError, match="pin mismatch"):
+        review.treviso_independent_pdf_clues(b"%PDF-synthetic", "combined")
+    with pytest.raises(ValueError, match="Unreviewed independent reader scope"):
+        review._bounded_identifier_pdf_clues(b"%PDF-synthetic", "listed", "genova")
+
+
+def test_treviso_successor_independent_comparison_is_role_gated(monkeypatch):
+    from white_list_archive.acquisition import late_november_pdf_preflight as preflight
+
+    when, day, purpose, _ = review.PINS["treviso"]
+    assert day is None and purpose == "expansion"
+    monkeypatch.setattr(review, "PINS", {"treviso": review.PINS["treviso"]})
+    monkeypatch.setattr(review, "_read", lambda *args: (b"%PDF-private", {"sha256": args[-2]}))
+    link = {"exact_links": 1, "matching_role_labels": 1, "conflicting_role_labels": 0}
+    monkeypatch.setattr(review, "link_clues", lambda *args: dict(link))
+    monkeypatch.setattr(review, "document_clues", lambda *args: {"conflicting_heading_role": False})
+    physical_calls, comparison_calls = [], []
+
+    def scanner(raw, authority, role):
+        physical_calls.append((authority, role))
+        return {"counts": {"physical_rows": 2, "candidate_date_margin_clue_pages": 1},
+                "logical_record_census_approved": False}
+
+    def independent(raw, role):
+        comparison_calls.append(role)
+        if role == "applicant":
+            raise ValueError("PRIVATE SOURCE")
+        return {"state": "compared", "logical_record_census_approved": False,
+                "official_edition_date_approved": False}
+
+    monkeypatch.setattr(preflight, "scan_pdf", scanner)
+    monkeypatch.setattr(review, "treviso_independent_pdf_clues", independent)
+    ledger = {"prefectures": [{"authority_key": "treviso", "selected_public_sources": []}]}
+    state = {"robots": {"treviso": {"authority_key": "treviso", "checked_at": when,
+                                  "last_successful_check_at": when, "status": "changed"}}}
+    _, report = review.inspect(ledger, state, None)
+    pair, = report["results"]
+    listed, applicant = pair["populations"]
+    assert physical_calls == [("treviso", "listed"), ("treviso", "applicant")]
+    assert comparison_calls == ["listed", "applicant"]
+    assert listed["independent_identifier_comparison"]["state"] == "compared"
+    assert applicant["independent_identifier_comparison"] == {"state": "unverified"}
+    assert "candidate_date_margin_clue_pages" not in listed["physical_profile"]["counts"]
+    assert pair["candidate_date_clue"] is None
+    assert "PRIVATE SOURCE" not in repr(report)
+    assert report["approvals"] == report["publications"] == 0
+    physical_calls.clear()
+    comparison_calls.clear()
+    link["conflicting_role_labels"] = 1
+    _, rejected = review.inspect(ledger, state, None)
+    assert not physical_calls and not comparison_calls
+    assert rejected["results"][0]["state"] == "incomplete_review"

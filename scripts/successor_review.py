@@ -243,16 +243,18 @@ def _teramo_page_reader_comparison(page, rendered, textpage, counts):
     counts["pages_with_disagreement"] += table_tokens != independent
 
 
-def teramo_independent_pdf_clues(raw, role):
-    """Bounded PDFium text/position comparison of the exact two successor pins."""
+def _bounded_identifier_pdf_clues(raw, role, authority):
+    """Compare identifier occurrences only on the exact reviewed successor pins."""
+    if authority not in {"teramo", "treviso"}:
+        raise ValueError("Unreviewed independent reader scope")
     import pdfplumber
     import pypdfium2
 
-    pins = [p for p in PINS["teramo"][3] if p[0] == role]
+    pins = [p for p in PINS[authority][3] if p[0] == role]
     if (len(pins) != 1 or not isinstance(raw, bytes) or not raw.startswith(b"%PDF-")
             or len(raw) != pins[0][6] or len(raw) > 3_000_000
             or sha256(raw).hexdigest() != pins[0][5]):
-        raise ValueError("Teramo independent reader pin mismatch")
+        raise ValueError("Independent PDF reader pin mismatch")
     counts = Counter(dict.fromkeys((
         "pages", "table_rows", "table_cells", "table_identifier_occurrences",
         "independent_text_occurrences", "page_multiset_common_occurrences",
@@ -260,7 +262,7 @@ def teramo_independent_pdf_clues(raw, role):
         "position_exact", "position_disagrees", "position_unavailable"), 0))
     with pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as document:
         if not 1 <= len(pdf.pages) == len(document) <= 300:
-            raise ValueError("Teramo reader page-count mismatch")
+            raise ValueError("Independent PDF reader page-count mismatch")
         for index, page in enumerate(pdf.pages):
             with closing(document[index]) as rendered, closing(rendered.get_textpage()) as textpage:
                 _teramo_page_reader_comparison(page, rendered, textpage, counts)
@@ -272,10 +274,18 @@ def teramo_independent_pdf_clues(raw, role):
             or counts["independent_text_occurrences"] != counts["page_multiset_common_occurrences"]
             + counts["text_only_occurrences"]
             or counts["text_only_occurrences"] != sum(n for k, n in counts.items() if k.startswith("surplus_"))):
-        raise ValueError("Teramo identifier comparison not reconciled")
+        raise ValueError("Independent PDF identifier comparison not reconciled")
     return {"state": "compared", "counts": dict(counts),
             "logical_record_census_approved": False,
             "official_edition_date_approved": False}
+
+
+def teramo_independent_pdf_clues(raw, role):
+    return _bounded_identifier_pdf_clues(raw, role, "teramo")
+
+
+def treviso_independent_pdf_clues(raw, role):
+    return _bounded_identifier_pdf_clues(raw, role, "treviso")
 
 
 def _savona_position_comparison(page, rendered, textpage, role, counts):
@@ -522,7 +532,7 @@ def inspect(ledger, state, store):
                         item["physical_profile"] = profile(raw, role)
                     except Exception:
                         item["physical_profile"] = {"state": "unverified"}
-                if key in {"foggia", "genova", "teramo"} and item["links"]["exact_links"] == 1 and (
+                if key in {"foggia", "genova", "teramo", "treviso"} and item["links"]["exact_links"] == 1 and (
                         item["links"]["matching_role_labels"] == 1
                         and not item["links"]["conflicting_role_labels"]
                         and not item["document"]["conflicting_heading_role"]):
@@ -538,9 +548,11 @@ def inspect(ledger, state, store):
                         item["physical_profile"] = profile
                     except Exception:
                         item["physical_profile"] = {"state": "unverified"}
-                    if key == "teramo" and item["physical_profile"].get("state") != "unverified":
+                    if key in {"teramo", "treviso"} and item["physical_profile"].get("state") != "unverified":
                         try:
-                            item["independent_identifier_comparison"] = teramo_independent_pdf_clues(raw, role)
+                            reader = (teramo_independent_pdf_clues if key == "teramo"
+                                      else treviso_independent_pdf_clues)
+                            item["independent_identifier_comparison"] = reader(raw, role)
                         except Exception:
                             # No source values or exception text may leave the worker.
                             item["independent_identifier_comparison"] = {"state": "unverified"}
