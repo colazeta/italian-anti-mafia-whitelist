@@ -338,3 +338,19 @@ def test_successor_pair_and_previous_pair_cannot_be_mixed(monkeypatch):
         assert intake.inspect_pair(docs)["pair_reconciled"]
     assert intake.inspect_pair({"listed": previous["listed"], "applicant": successor["applicant"]})[
         "failure"] == "original_identity"
+
+
+def test_new_pair_returns_only_counts_when_the_historical_layout_fails(monkeypatch):
+    from white_list_archive.acquisition.first_edition import _population
+    originals = {role: _make(role) for role in ("listed", "applicant")}
+    monkeypatch.setattr(intake, "_DEC18", {k: (sha256(v).hexdigest(), len(v)) for k, v in originals.items()})
+    def fail(*args):
+        raise ValueError("PRIVATE")
+    monkeypatch.setattr(intake, "_read", fail)
+    result = intake.inspect_pair(originals)
+    assert result["status"] == "partial" and not result["pair_reconciled"]
+    item = _population(result["applicant"])
+    assert item["unverified"] and item["geometry"]["greatest_payload_marker_row"] == 92
+    assert item["geometry"]["explicit_tail_rows_format_only"] == 1
+    assert "PRIVATE" not in repr(result)
+    assert intake.inspect_pair({**originals, "applicant": b"unknown"})["failure"] == "original_identity"

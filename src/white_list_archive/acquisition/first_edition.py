@@ -183,7 +183,14 @@ def _pages(reader, robot, report, store, proofs):
 
 def _population(item):
     if "failure" in item:
-        return {"unverified": True}
+        failure = {"unverified": True}
+        if item.get("failure") == "bounded_read_failed" and "geometry" in item:
+            failure["geometry"] = _restricted(item["geometry"], """
+                xml_sheets encoded_row_elements encoded_cell_elements greatest_encoded_row
+                greatest_encoded_column greatest_payload_marker_row greatest_payload_marker_column
+                explicit_tail_rows_format_only out_of_policy_cell_elements cell_row_coordinate_conflicts
+                cells_outside_row""")
+        return failure
     result = _restricted(item, SCALARS)
     if result.get("trial_reconciled") is True:
         digest = item.get("trial_records_sha256")

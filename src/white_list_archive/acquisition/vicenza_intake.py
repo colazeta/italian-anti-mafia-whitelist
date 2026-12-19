@@ -27,6 +27,11 @@ _SUCCESSOR_PINS = {
     "listed": ("40f3f460e73bb8d3c9c2a97a3934e7160faa596552cf5ff4c72e9ee1ae1796f0", 67399),
     "applicant": ("c97b35ce27389ed435906766415b9101075ae0be5ad98ebca56c2227a3a47e74", 11197),
 }
+# The 18 December pair has independent discovery and series receipts.
+_DEC18 = {
+    "listed": ("1742e122f107470d29257734722175ad02aa6dc7b036e2dc4f432d3bac53ef89", 82187),
+    "applicant": ("00c791dac8791a7b48c0aec05154f3bc23793d68f885dfc7c8ab54b6166a3916", 15143),
+}
 # Per-role, closed limits, independent of worksheet dimension metadata.
 _LAYOUT = {"listed": (1242, 10, 3), "applicant": (92, 6, 2)}
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
@@ -589,7 +594,7 @@ def inspect_pair(originals: dict[str, bytes]) -> dict:
     if any(not isinstance(raw, bytes) for raw in originals.values()):
         return {**result, "failure": "original_identity"}
     pair = {role: (sha256(raw).hexdigest(), len(raw)) for role, raw in originals.items()}
-    if pair not in (_PINS, _SUCCESSOR_PINS):
+    if pair not in (_PINS, _SUCCESSOR_PINS, _DEC18):
         return {**result, "failure": "original_identity"}
     identities = {}
     for role in _PINS:
@@ -600,6 +605,19 @@ def inspect_pair(originals: dict[str, bytes]) -> dict:
                 result[role], _, identities[role], _ = _read(originals[role], role)
         except Exception:
             result[role] = {"failure": "bounded_read_failed"}
+            if pair == _DEC18:
+                # The exact new pair may have a different layout. Report the
+                # physical envelope for review without changing the old bounds.
+                try:
+                    from .worksheet_titles import coordinate_counts
+                    parts = coordinate_counts(originals[role])
+                    active = [p for p in parts if p["encoded_row_elements"] or p["encoded_cell_elements"]]
+                    if len(active) == 1:
+                        result[role]["geometry"] = dict(active[0], xml_sheets=len(parts))
+                except Exception:
+                    pass
+    if pair == _DEC18 and any("geometry" in result[r] for r in _PINS):
+        result["status"] = "partial"
     if len(identities) == 2:
         result["status"] = "diagnostic_only"
         result["pair_reconciled"] = all(result[r]["row_partition_reconciled"] for r in _PINS)

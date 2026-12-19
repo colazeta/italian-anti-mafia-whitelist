@@ -215,3 +215,18 @@ def test_date_like_reference_remains_held(monkeypatch):
     c = _run(monkeypatch, _pdf(rows=[ROW, ambiguous]))["listed"]["counts"]
     assert c["protocol_like_date_rows"] == c["invalid_date_field_rows"] == 1
     assert c["failed_dates"] == 1 and c["reconciled_rows"] == 1
+
+
+def test_latest_pair_has_its_own_capture_bound_and_cannot_mix(monkeypatch):
+    def papers(day):
+        return {r: _pdf(r, dates=(day,)) for r in ("listed", "applicant")}
+    def pins(pair, day):
+        return tuple((r, "", sha256(b).hexdigest(), len(b), day) for r, b in pair.items())
+    earlier, later = papers("04/12/2026"), papers("17/12/2026")
+    monkeypatch.setattr(vi, "PAIRS", {"december": pins(earlier, "2026-12-04")})
+    monkeypatch.setattr(vi, "_DEC18", pins(later, "2026-12-18"))
+    for pair in earlier, later:
+        result = vi.inspect_pair(pair)
+        assert result["same_header_date"] and result["listed"]["header_within_capture"]
+    with pytest.raises(ValueError, match="Unexpected Venezia source"):
+        vi.inspect_pair({**earlier, "listed": later["listed"]})

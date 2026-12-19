@@ -1,4 +1,4 @@
-"""Private, read-only measurement of the two Venezia PDFs archived in #528.
+"""Private, read-only measurement of exact Venezia PDF pairs.
 
 Physical grid cells take precedence. Unruled pages retain aligned word bands
 as provisional rows only. No row, row digest or free text leaves inspect_pair.
@@ -404,15 +404,27 @@ def _profile(pages, role, bound):
     }
 
 
+# First verified captures, not inferred edition dates. Never mix pairs.
+_DEC18 = (
+    ("listed", "https://prefettura.interno.gov.it/sites/default/files/101/2026-12/whitelist_2.pdf",
+     "c27afbd0209b87e69158c39c8119fecb5222e20083d86e29b14c2184ada9e87d", 1506676, "2026-12-18"),
+    ("applicant", "https://prefettura.interno.gov.it/sites/default/files/101/2026-12/requestlist_2.pdf",
+     "900b3aad8cca3ad4b3efa919f3d5a72b2bd9ac5bb8997763b1c07af4c25c6194", 471659, "2026-12-18"),
+)
+
+
 def inspect_pair(originals: dict[str, bytes]) -> dict:
     """Return bounded aggregate evidence only, without an edition or reuse decision."""
-    pins = PAIRS["december"]
-    if set(originals) != {item[0] for item in pins}:
+    if not isinstance(originals, dict) or set(originals) != {"listed", "applicant"}:
         raise ValueError("Expected the two Venezia roles")
-    for role, _, digest, size, _ in pins:
-        raw = originals[role]
-        if not isinstance(raw, bytes) or len(raw) != size or sha256(raw).hexdigest() != digest:
-            raise ValueError("Unexpected Venezia source")
+    if not all(isinstance(raw, bytes) for raw in originals.values()):
+        raise ValueError("Unexpected Venezia source")
+    pair = {role: (sha256(raw).hexdigest(), len(raw)) for role, raw in originals.items()}
+    for pins in (PAIRS["december"], _DEC18):
+        if pair == {role: (digest, size) for role, _, digest, size, _ in pins}:
+            break
+    else:
+        raise ValueError("Unexpected Venezia source")
     result = {}
     for role, _, _, _, bound in pins:
         try:
