@@ -79,6 +79,17 @@ PINS = {
          "/sites/default/files/103/2026-10/elenco-imprese-richiedenti-iscrizione-wl-aggiornato-al-09.10.26.xlsx",
          "b30dc4e8bd6ff8c8559196009751d09b64c0f9bec566ea6a18049251fd0bf640", 76612),
     )),
+    # Foggia's roles have distinct date clues; no shared edition day.
+    "foggia": ("2026-12-18T10:50:27.494964+00:00", None, "refresh", (
+        ("listed", "/it/prefetture/foggia/evidenza/white-list",
+         "6cf143f52d06ffbe9f13d0aee7df748571add0c5024a15b24a84bbe49c940314", 121294,
+         "/sites/default/files/43/2026-12/white-list-elenco-imprese-iscritte-aggiornato-al-17-12-2026.pdf",
+         "c60ebfbd4e977b383a64fd13322e453a66c1a7698632ef64f09433a3dca31caf", 691410),
+        ("applicant", "/it/prefetture/foggia/evidenza/white-list",
+         "6cf143f52d06ffbe9f13d0aee7df748571add0c5024a15b24a84bbe49c940314", 121294,
+         "/sites/default/files/43/2026-12/elenco_imprese_richiedenti_iscrizione_elenco_fornitori_agg_16-12-2026.pdf",
+         "60ca516fee5358b630ce3a467ef838291e62fa65be253312f74939ae0df61d5e", 808472),
+    )),
     "genova": ("2026-12-13T02:29:51.103461+00:00", "2026-12-10", "refresh", (
         ("listed", "/it/prefetture/genova/elenco-imprese-iscritte-white-list",
          "34579ceebe714017ff869c1725861919d0e17e05d4c7287ef591c3a16f3c045b", 87709,
@@ -511,7 +522,7 @@ def inspect(ledger, state, store):
                         item["physical_profile"] = profile(raw, role)
                     except Exception:
                         item["physical_profile"] = {"state": "unverified"}
-                if key in {"genova", "teramo"} and item["links"]["exact_links"] == 1 and (
+                if key in {"foggia", "genova", "teramo"} and item["links"]["exact_links"] == 1 and (
                         item["links"]["matching_role_labels"] == 1
                         and not item["links"]["conflicting_role_labels"]
                         and not item["document"]["conflicting_heading_role"]):
@@ -539,7 +550,7 @@ def inspect(ledger, state, store):
         if all(i.get("original_verified") and i.get("landing_verified")
                and i.get("links", {}).get("exact_links", 0) > 0
                and not i["links"]["conflicting_role_labels"] and "document" in i
-               and (key not in {"latina", "treviso", "teramo", "savona"} or (
+               and (key not in {"foggia", "latina", "treviso", "teramo", "savona"} or (
                    i["links"]["exact_links"] == i["links"]["matching_role_labels"] == 1
                    and not i["document"].get("conflicting_heading_role", False)
                    and (key != "savona" or not i.get("savona_successor_profile", {})
