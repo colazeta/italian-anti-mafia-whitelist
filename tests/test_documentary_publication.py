@@ -77,7 +77,7 @@ def test_status_counts_are_independent_from_registry_and_company_coverage():
     assert set(result['status_totals_verified']) == {'biella','como','potenza','taranto'}
     assert result['registry_publications_attributed'] == 0
     rows = audit.status_totals()
-    assert [r['total'] for r in rows] == [248, 413, 1063, 627]
+    assert [r['total'] for r in rows] == [248, 413, 1063, 628]
     assert rows[-1]['day'] is None and rows[-1]['basis'] == 'edizioni_distinte'
     assert rows[-1]['dates'] == {'listed': '2026-12-16', 'applicant': '2026-12-18'}
     assert [r['authority'] for r in rows if r['basis']=='osservazione'] == ['potenza']
@@ -132,7 +132,7 @@ def test_document_group_totals_must_reconcile(monkeypatch):
 
 def test_mixed_dates_cannot_be_flattened_or_inferred_from_the_last_update():
     import json
-    stem = 'taranto-2026-12-18'
+    stem = 'taranto-2026-12-18-rcb6684e66ff7aa35'
     trial = json.loads((audit.ROOT/'data/publication/archive_trials'/(stem+'.json')).read_bytes())
     proof = audit.STATUS_TRIALS[stem]
     with pytest.raises(ValueError):

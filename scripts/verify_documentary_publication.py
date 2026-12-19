@@ -60,8 +60,8 @@ STATUS_TRIALS = {
                         49868998091, 153673823028, 'edizione'),
     'como-2026-12-15': ('8d3ee6fa42d8eb9d1539308a41c5cb3a3b65d890a2a66d2ebd44d42696933197',
                         49868998091, 153673823028, 'edizione'),
-    'taranto-2026-12-18': ('88c15e62eeb68080b8446eeb9d49791b801639aca7fd5c5b0213947fcdeef2ab',
-                        50352139834, 155331909499, 'edizioni_distinte'),
+    'taranto-2026-12-18-rcb6684e66ff7aa35': ('0505fcb1ead73199b12a07f98a949a225b0325097fc520c206cecba97a5cda8b',
+                        50484870932, 155774606352, 'edizioni_distinte'),
     'potenza-2026-12-16': ('e0dc7abc234679e7e60481519fcdf0b86c8c9101a03d0eff01f24e1a83505647',
                            50041753211, 154265424534, 'osservazione'),
 }
@@ -85,7 +85,7 @@ def status_row(stem, trial, pin):
     dates = {s['population_scope']: date.fromisoformat(s['reference_date']).isoformat() for s in sources}
     split = basis == 'edizioni_distinte'
     if split:
-        if (stem != 'taranto-2026-12-18' or pin != STATUS_TRIALS[stem]
+        if (stem != 'taranto-2026-12-18-rcb6684e66ff7aa35' or pin != STATUS_TRIALS[stem]
                 or dates != {'listed': '2026-12-16', 'applicant': '2026-12-18'}):
             raise ValueError('Unreviewed source date combination')
     elif len(set(dates.values())) != 1:

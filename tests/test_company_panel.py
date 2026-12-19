@@ -104,9 +104,25 @@ def test_combined_and_empty_dates():
     assert t["stati_registro"][0]["poi_solo_listed"] == 0
 
 
+@pytest.mark.parametrize("extra", [(), (row(B),)])
+def test_corrected_source_totals_preserve_versions_without_an_artificial_interval(extra):
+    initial = batch("initial", series(D1, row(), total=227))
+    revised = batch("revision", series(D1, row(), *extra, total=228))
+    later = batch("later", series(D2, row(), total=220))
+    tables, counts = panel.build_panel([initial, revised, later], KEY)
+    assert (tables, counts) == panel.build_panel([later, revised, initial], KEY)
+    assert [o["righe_fonte"] for o in tables["provenienza"]] == [227, 220, 228]
+    e, _ = tables["edizioni"]
+    assert (e["versioni"], e["min_righe_fonte"], e["righe_fonte"]) == (2, 227, 228)
+    assert (counts["min_righe_fonte"], counts["righe_fonte"]) == (447, 448)
+    assert e["comuni"] == e["incluse"] == counts["id_distinti"] == 1
+    assert len(tables["confronti"]) == 1 and tables["confronti"][0]["esito"] == "varianti"
+    assert counts["intervalli_confrontabili"] == 0
+
+
 def test_rejects_bad_inputs_and_collisions(monkeypatch):
     one = batch("s1", series(D1, row(), row(B)))
-    for bad in (series(D1, row(), total=3), series(D2, row(), register="other"),
+    for bad in (series(D1, row(), label="Changed"), series(D2, row(), register="other"),
                 series(D2, row(number="00000000000")), series(D2, {**row(), "note": "x"})):
         with pytest.raises(ValueError):
             panel.build_panel([one, batch("s2", bad)], KEY)

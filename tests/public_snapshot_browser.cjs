@@ -86,7 +86,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       const csv=fs.readFileSync(await countsFile.path(),'utf8').trim().split('\n');
       assert.deepEqual(csv.slice(1).map(s=>s.split(',').slice(0,7).join(',')),[
         'Biella,2026-12-14,edizione,205,23,20,248','Como,2026-12-15,edizione,350,46,17,413',
-        'Potenza,2026-12-16,osservazione,271,411,381,1063','Taranto,,edizioni_distinte,222,178,227,627']);
+        'Potenza,2026-12-16,osservazione,271,411,381,1063','Taranto,,edizioni_distinte,222,178,228,628']);
       assert.ok(csv.every(line=>line.split(',').length===10));
       assert.deepEqual(csv.at(-1).split(',').slice(-2),['2026-12-16','2026-12-18']);
       assert.match(await totals.locator('[data-authority=taranto]').innerText(),/Iscritte 16\/12\/2026 · Richiedenti 18\/12\/2026/);
