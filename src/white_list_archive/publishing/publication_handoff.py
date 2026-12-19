@@ -41,6 +41,8 @@ APPROVAL_PATHS = (
     "src/white_list_archive/storage", "src/white_list_archive/acquisition/auto_transform.py",
     "src/white_list_archive/acquisition/published_monitoring.py",
     "src/white_list_archive/acquisition/savona_intake.py",
+    "src/white_list_archive/acquisition/venezia_intake.py",
+    "src/white_list_archive/acquisition/venezia_december_archive_qa.py",
     "src/white_list_archive/acquisition/late_november_pdf_preflight.py",
     "src/white_list_archive/acquisition/reuse_profile.py",
     "src/white_list_archive/acquisition/oristano_intake.py",

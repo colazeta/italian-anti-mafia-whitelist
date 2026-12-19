@@ -35,6 +35,7 @@ class _Row:
     layout: tuple[float, ...] = ()
     inherited: bool = False
     expected_dates: tuple[int, ...] = ()
+    bounds: tuple = ()
 
 
 def _parse(m):
@@ -127,7 +128,7 @@ def _grid(page, number, counts):
         # interior boundary), including page geometry. Never infer by width.
         layout = (page.width, page.height, *(c.bbox[0] for c in table.columns), table.bbox[2])
         header = ()
-        for raw in table.extract(x_tolerance=2, y_tolerance=2):
+        for raw, geometry in zip(table.extract(x_tolerance=2, y_tolerance=2), table.rows, strict=True):
             cells = tuple((v or "").strip() for v in raw)
             line = " ".join(" ".join(cells).split()).casefold()
             if not line:
@@ -139,7 +140,8 @@ def _grid(page, number, counts):
                 counts["column_headers"] += 1
                 header = tuple(raw)
             else:
-                rows.append(_Row(number, len(rows) + 1, tuple(raw), True, header, layout))
+                rows.append(_Row(number, len(rows) + 1, tuple(raw), True, header, layout,
+                                 bounds=tuple(geometry.cells)))
     return rows, boxes
 
 

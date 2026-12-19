@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from threading import Lock
 from datetime import date
 from hashlib import sha256
 import re
@@ -14,6 +15,10 @@ READERS = {**dict.fromkeys(paired_intake.PAIRS, "paired"),
            "la-spezia": "la_spezia", "oristano": "oristano", "reggio-calabria": "reggio", "rovigo": "rovigo",
            "savona": "savona", "venezia": "venezia", "vicenza": "vicenza"}
 ROLES = ("listed", "applicant")
+
+# The census profiles different authorities in parallel. PDFium requires
+# serial access, including the independent reading inside the private trial.
+_PDFIUM = Lock()
 
 # Links to the December originals in the successful check on 13 December.
 ORISTANO_PAGES = {
@@ -216,6 +221,13 @@ def _population(item):
 
 
 def inspect(robot, report, store, proofs, originals):
+    if robot["authority_key"] in {"venezia", "savona"}:
+        with _PDFIUM:
+            return _inspect(robot, report, store, proofs, originals)
+    return _inspect(robot, report, store, proofs, originals)
+
+
+def _inspect(robot, report, store, proofs, originals):
     key = robot["authority_key"]
     if key not in READERS:
         return {"state": "no_reader"}
@@ -262,9 +274,11 @@ def inspect(robot, report, store, proofs, originals):
                             or comparison.get("rows") != result[role].get("observations")
                             or comparison.get("all_cells_match") != comparison.get("rows")
                             or not comparison.get("rows"))
-        if key in {"oristano", "savona"}:
+        if key in {"oristano", "savona", "venezia"}:
             try:
                 day = result["listed"].get("footer_update_date") if key == "savona" else None
+                if key == "venezia":
+                    day = result["listed"].get("header_date")
                 result["selective"] = selective_review(key, originals, day)
             except Exception as exc:
                 import traceback

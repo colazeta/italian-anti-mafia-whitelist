@@ -354,3 +354,23 @@ def test_new_pair_returns_only_counts_when_the_historical_layout_fails(monkeypat
     assert item["geometry"]["explicit_tail_rows_format_only"] == 1
     assert "PRIVATE" not in repr(result)
     assert intake.inspect_pair({**originals, "applicant": b"unknown"})["failure"] == "original_identity"
+
+
+def test_dec18_layout_needs_exact_pins_without_formatting_tail(monkeypatch):
+    files = {}
+    for role, (height, width, count) in intake._DEC18_LAYOUT.items():
+        w = Workbook()
+        for _ in range(count-1):
+            w.create_sheet()
+        w.active.cell(height, width).value = "PRIVATE_PAYLOAD"
+        buf = BytesIO()
+        w.save(buf)
+        files[role] = buf.getvalue()
+        with pytest.raises(ValueError):
+            intake._physical(files[role], role)
+    monkeypatch.setattr(intake, "_DEC18", {k: (sha256(v).hexdigest(), len(v)) for k, v in files.items()})
+    result = intake.inspect_pair(files)
+    assert result["pair_reconciled"] and not result["publication_approved"]
+    assert result["applicant"]["greatest_payload_marker_row"] == 93
+    assert result["listed"]["greatest_payload_marker_row"] == 1243
+    assert "PRIVATE_PAYLOAD" not in repr(result)
