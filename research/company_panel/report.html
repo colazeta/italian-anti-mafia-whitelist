@@ -167,10 +167,12 @@ function local(){
   const label=s=>scope(s)+(several?" · "+s:"")
   const pairs=D.confronti.filter(p=>ed.some(e=>e.serie===p.serie))
   el("areaTitle").textContent=title(area)+" · "+pairs.filter(p=>!p.esito).length+" confronti disponibili"
-  table("editions",["Serie","Data","Righe fonte","Righe incluse","ID distinti","Copertura righe"],ed.map(e=>[label(e.serie),day(e.data),num(e.righe_fonte),num(e.incluse),num(e.id_distinti),pct(e.incluse,e.righe_fonte)]))
+  const sourceRows=e=>e.min_righe_fonte===e.righe_fonte?num(e.righe_fonte):num(e.min_righe_fonte)+"–"+num(e.righe_fonte)
+  table("editions",["Serie","Data","Righe fonte","Righe incluse","ID distinti","Copertura righe"],ed.map(e=>[label(e.serie),day(e.data),sourceRows(e),num(e.incluse),num(e.id_distinti),pct(e.incluse,e.righe_fonte)]))
   const notes=["La copertura indica la quota di righe della fonte inclusa nel panel."]
   if(ed.some(e=>e.data_osservazione))notes.push("Le date indicano l’osservazione della fonte dinamica.")
   if(ed.some(e=>e.versioni>1))notes.push("Versioni concorrenti nella stessa data. Si conservano solo le righe comuni.")
+  if(ed.some(e=>e.min_righe_fonte!==e.righe_fonte))notes.push("Per i totali rettificati sono indicati minimo e massimo. La copertura usa il massimo. I confronti della serie con quella data sono sospesi.")
   if(ed.some(e=>!e.id_distinti))notes.push("Zero ID significa che il filtro non ha ammesso codici. La fonte contiene comunque righe.")
   if(!pairs.length)notes.push("Ogni serie ha una sola data. Non si può ancora misurare la continuità.")
   el("localNote").textContent=notes.join(" ")

@@ -82,6 +82,7 @@ def test_recompute_before_export_and_revoke(case,pair,monkeypatch,tmp_path):
 @pytest.mark.parametrize("stem", [
     "biella-2026-12-04", "como-2026-12-01", "potenza-2026-12-13",
     "biella-2026-12-14", "como-2026-12-15", "potenza-2026-12-16", "taranto-2026-12-18",
+    "taranto-2026-12-18-rcb6684e66ff7aa35",
 ])
 def test_tracked_assessment_matches_verified_trial(stem, monkeypatch, tmp_path):
     # The committed products must be byte-identical to the actual renderer.

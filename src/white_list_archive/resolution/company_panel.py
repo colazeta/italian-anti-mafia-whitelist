@@ -32,7 +32,8 @@ def _collect(inputs):
             ordered = {**s, "rows": sorted(s["rows"], key=encode)}
             signature = digest(encode(ordered))
             versions[key, day].setdefault(signature, ordered)
-            origins.append(dict(fonte=source, serie=key, data=day, versione=signature))
+            origins.append(dict(fonte=source, serie=key, data=day, versione=signature,
+                                righe_fonte=s["total"]))
     if not versions:
         raise ValueError("No verified projections")
     return versions, sorted(origins, key=lambda x: (x["fonte"], x["serie"], x["data"]))
@@ -55,7 +56,12 @@ def _common(choices):
     first = items[0]
     if len(items) == 1:
         return first, first["rows"]
-    if any({**s, "rows": []} != {**first, "rows": []} for s in items[1:]):
+    # A same-day correction can change the source denominator even if all
+    # filtered rows are identical. Keep every other piece of metadata bound.
+    def scope(s):
+        return {k: v for k, v in s.items() if k not in {"rows", "total"}}
+
+    if any(scope(s) != scope(first) for s in items[1:]):
         raise ValueError("Incompatible metadata on the same day")
     common = reduce(Counter.__and__, (Counter(map(encode, s["rows"])) for s in items))
     return first, [json.loads(body) for body in sorted(common.elements())]
@@ -75,12 +81,14 @@ def _observations(versions, conflicts, secret):
             if assigned.setdefault(token, number) != number:
                 raise ValueError("Research ID collision")
             by_id[token].append(row)
+        totals = [v["total"] for v in variants.values()]
         counts = [len(v["rows"]) for v in variants.values()]
         editions.append(dict(
             serie=key, data=day, autorita=s["authority"], registro=s["register"],
             popolazione=s["population"], url=s["url"],
             data_osservazione=int(s["authority"] in {"lodi", "milano", "potenza"}),
-            righe_fonte=s["total"], versioni=len(variants), min_filtro=min(counts),
+            righe_fonte=max(totals), min_righe_fonte=min(totals),
+            versioni=len(variants), min_filtro=min(counts),
             max_filtro=max(counts), comuni=len(common), incluse=sum(map(len, by_id.values())),
             id_distinti=len(by_id),
         ))
@@ -194,6 +202,7 @@ def build_panel(inputs, secret):
         serie_con_confronti=len({p["serie"] for p in comparisons if not p["esito"]}),
         intervalli_confrontabili=sum(not p["esito"] for p in comparisons),
         righe_fonte=sum(e["righe_fonte"] for e in editions),
+        min_righe_fonte=sum(e["min_righe_fonte"] for e in editions),
         righe_incluse=sum(e["incluse"] for e in editions),
         codici_incompatibili=len(conflicts), presenze=len(rows), id_distinti=len(entities),
         id_piu_date=sum(r["date_distinte"] > 1 for r in entities),
