@@ -182,3 +182,15 @@ bytes and the scope to `company_index_only` in the review PR. Store both files i
 `docs/publication/societa/editions/`. Keep the full-register decision separate. A publication
 counts only after Pages verifies the interface and both datasets online. Compare each edition
 to its own previous version and report the two changes separately.
+
+
+## Private longitudinal follow-up
+
+When verified national selections or company editions change, check the
+[private research protocol](../research/company-panel.md) for corrections or withdrawals.
+In an authorised private environment with the existing study key, rebuild from the complete
+trusted history. Check that the study fingerprint matches the preceding manifest and compare
+distinct dates, repeated series and exclusions. Retain the verified replacement privately.
+If the key or inputs are missing, leave the last build intact and report the gap privately.
+Never regenerate a key during refresh. This step is separate from public delivery, never blocks
+the live corporate index and must not run in Actions. No personal linkage or new public output.

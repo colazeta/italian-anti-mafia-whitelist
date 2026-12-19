@@ -10,6 +10,7 @@ This directory is the documentation entry point for the Open Italian Anti-Mafia 
 | Understand the project in five minutes | [`../README.md`](../README.md) |
 | Find the data that currently exist | [`data-access.md`](data-access.md) and [`../data/catalog.csv`](../data/catalog.csv) |
 | Review the current Dataset Explorer checkpoint | [`product/data-explorer-checkpoint.md`](product/data-explorer-checkpoint.md) |
+| Rebuild the private longitudinal company panel and check its limits | [Research protocol](research/company-panel.md) |
 | Understand why repeated captures are not new historical data editions | [`product/public-history-identity.md`](product/public-history-identity.md) |
 | Understand how newly discovered Prefecture documents are extracted privately without automatic publication | [`operations/automatic-candidate-extraction.md`](operations/automatic-candidate-extraction.md) |
 | Understand geography enrichment and the mandatory listed/applicant completeness rule | [`architecture/geography-and-population-coverage.md`](architecture/geography-and-population-coverage.md) |
