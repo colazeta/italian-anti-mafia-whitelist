@@ -38,3 +38,16 @@ Non risulta una numerazione stampata verificabile su tutte le pagine. Il contegg
 La seconda lettura, con PDFium, deve concordare con la prima su tutte le celle della riga, tollerando solo la normalizzazione degli spazi. Una discordanza sospende il gruppo. Sospendere anche celle unite, identificativi non univoci o non validi, identità discordanti, diciture di esito o aggiornamento e anomalie del calendario. La pagina delle iscritte non consente di attribuire con certezza entrambe le date alle singole fasi amministrative. Usarle esclusivamente per escludere coppie disordinate o che non comprendono il giorno del documento. Per le domande richiedere la colonna esplicita e sospendere quelle successive al giorno del documento. Nessuna data individuale, attività libera o annotazione confluisce nella selezione. Lo stato descrive esclusivamente la presenza nel rispettivo elenco.
 
 La verifica riguarda soltanto le due impronte del 18 dicembre. Per la prova privata occorrono entrambe le serie, il controllo dei collegamenti, l’intera partizione e la riproduzione nazionale. Il conteggio delle righe in sospeso comprende anche quelle scartate dal successivo filtro societario. Nessuna approvazione alla distribuzione del registro o degli originali.
+
+### Esito della doppia lettura di Venezia
+
+Il [riesame del 19 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50487402639/job/155782625905) ha completato la prova nazionale provvisoria sulla [coppia vincolata](../../data/publication/archive_trials/venezia-2026-12-18.json). Impronta della prova `ac2d63c759fa04a0f281d5f40a915d7ea00d12476b2c6fefe174a562f0255830`. La partizione è completa per entrambi i documenti.
+
+| Elenco | Gruppi | Struttura | Campi | Lettori discordi | Date | Identità | Stato | Candidati | Osservazioni societarie locali |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Iscritte | 1.615 | 13 | 103 | 0 | 798 | 75 | 26 | 600 | 496 |
+| Richiedenti | 307 | 38 | 7 | 11 | 1 | 41 | 0 | 209 | 166 |
+
+Le prime sei cause di sospensione si escludono a vicenda. La loro somma più le candidate ricostruisce i gruppi di origine. La colonna finale è un sottoinsieme delle candidate. Restano fuori dalla proiezione locale 1.119 e 141 gruppi. Le esclusioni per data non attestano cessazioni, rigetti o altre vicende amministrative. Le ripetizioni per attività impediscono di interpretare i conteggi come numero di imprese. Vietato trasferire gli esiti alla versione successiva senza una nuova verifica.
+
+La prova integrata deve ancora essere riprodotta sull’archivio. L’eventuale decisione societaria richiede una ricevuta verificata e resta distinta dalla diffusione del registro integrale.
