@@ -177,12 +177,49 @@ def _genova_same_table_candidate(rows, layouts, index):
             "competing_compatible_neighbour_clues")[candidates]
 
 
+_FOGGIA_HEADER_CUES = {
+    "name": re.compile(r"\b(?:ragione sociale|denominazione)\b"),
+    "identity": re.compile(r"\b(?:codice fiscale|partita\s+i\.?\s*v\.?\s*a)\b"),
+    "expiry": re.compile(r"\bscadenza\b"),
+    "application": re.compile(r"\b(?:presentazione|istanza|domanda)\b"),
+    "listing": re.compile(r"\b(?:iscrizione|inserimento)\b"),
+    "outcome": re.compile(r"\b(?:esito|stato|istruttoria|annotazioni|note)\b"),
+    "activity": re.compile(r"\b(?:attivit[aà]|settore|sezione)\b"),
+}
+_FOGGIA_ID_SHAPE = re.compile(r"(?<![A-Z0-9])(?:[0-9]{11}|[A-Z]{6}[0-9]{2}[A-Z][0-9]{2}[A-Z][0-9]{3}[A-Z])(?![A-Z0-9])")
+_FOGGIA_DATE_SHAPE = re.compile(r"(?<![0-9])[0-3]?[0-9]\s*[/.-]\s*[01]?[0-9]\s*[/.-]\s*(?:20[0-9]{2}|[0-9]{2})(?![0-9])")
+
+
+def _foggia_grid_slots(counts, cells, is_header):
+    """Report only fixed semantic labels and counts; do not recover record values."""
+    if len(cells) not in {7, 9}:
+        counts["unexpected_width_rows"] += 1
+        return
+    for i, cell in enumerate(cells, start=1):
+        if not cell:
+            continue
+        slot = f"w{len(cells)}c{i}"
+        if is_header:
+            words = " ".join(cell.casefold().split())
+            for key, pattern in _FOGGIA_HEADER_CUES.items():
+                if pattern.search(words):
+                    counts[f"{slot}_header_{key}"] += 1
+        else:
+            counts[f"{slot}_body_nonempty"] += 1
+            if _FOGGIA_ID_SHAPE.search(cell.upper()):
+                counts[f"{slot}_body_identifier_shape"] += 1
+            if _FOGGIA_DATE_SHAPE.search(cell):
+                counts[f"{slot}_body_date_shape"] += 1
+
+
+
 def profile_pages(pages, authority, population):
     """Count all physical rows, including unresolved shapes; never stitch rows."""
     if (authority not in PINS and authority not in {"foggia", "genova", "teramo", "treviso"}) or population not in _POPULATION:
         raise ValueError("Unreviewed candidate scope")
     counts, widths, shapes, positional = Counter(), Counter(), Counter(), Counter()
     genova_unanchored, genova_adjacency = Counter(), Counter()
+    foggia_slots = Counter()
     date_cue = _DATE_CLUES.get(authority)
     authority_pattern = re.compile(r"\bprefettura\s+(?:di\s+)?" +
                                    re.escape(authority.replace("-", " ")) + r"\b", re.I)
@@ -225,6 +262,8 @@ def profile_pages(pages, authority, population):
                 flags = row_shape_clues(row)
                 shapes.update(key for key, flag in flags.items() if flag)
                 cells = [str(cell or "").strip() for cell in row]
+                if authority == "foggia":
+                    _foggia_grid_slots(foggia_slots, cells, flags["header_like_rows"])
                 # Mutually exclusive physical buckets, not logical records.
                 if flags["empty_table_rows"]:
                     counts["blank_rows"] += 1
@@ -273,7 +312,9 @@ def profile_pages(pages, authority, population):
     return {"counts": dict(counts), "physical_widths": dict(widths),
             "row_shape_clues": dict(shapes), "positional_clues_not_logical_rows": dict(positional),
             "logical_record_census_approved": False, "official_edition_date_approved": False,
-            **genova_check}
+            **genova_check,
+            **({"foggia_grid_clues_not_record_dispositions": dict(foggia_slots)}
+               if authority == "foggia" else {})}
 
 
 def scan_pdf(raw, authority, population):

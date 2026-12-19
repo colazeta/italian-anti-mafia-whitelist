@@ -277,7 +277,13 @@ def test_foggia_successor_runs_only_redacted_physical_census(monkeypatch, fail):
         "exact_links": 1, "matching_role_labels": int(args[3] == "listed"),
         "conflicting_role_labels": 0,
     })
-    monkeypatch.setattr(review, "document_clues", lambda *args: {"conflicting_heading_role": False})
+    role_days = {}
+
+    def document_clues(_raw, _path, role, day):
+        role_days[role] = day
+        return {"conflicting_heading_role": False}
+
+    monkeypatch.setattr(review, "document_clues", document_clues)
     calls = []
 
     def scanner(raw, authority, role):
@@ -297,6 +303,7 @@ def test_foggia_successor_runs_only_redacted_physical_census(monkeypatch, fail):
     _, report = review.inspect(ledger, state, None)
     listed, applicant = report["results"][0]["populations"]
     assert calls == [("foggia", "listed")]
+    assert role_days == {"listed": "2026-12-17", "applicant": "2026-12-16"}
     assert "physical_profile" not in applicant
     assert report["results"][0]["state"] == "incomplete_review"
     assert listed["physical_profile"] == ({"state": "unverified"} if fail else {

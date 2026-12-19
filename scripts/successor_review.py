@@ -513,11 +513,13 @@ def inspect(ledger, state, store):
                 proofs[role+"_landing"] = proof
                 item["landing_verified"] = True
                 item["pinned_landing_matches"] = (current_hash, current_size) == (page_hash, page_size)
-                item["links"] = link_clues(raw, HOST+page, HOST+path, role, day, key)
+                role_day = ({"listed": "2026-12-17", "applicant": "2026-12-16"}[role]
+                            if key == "foggia" else day)
+                item["links"] = link_clues(raw, HOST+page, HOST+path, role, role_day, key)
                 raw, proof = _read(report, store, start, HOST+path, "candidate", digest, size)
                 proofs[role+"_original"] = proof
                 item["original_verified"] = True
-                item["document"] = document_clues(raw, path, role, day)
+                item["document"] = document_clues(raw, path, role, role_day)
                 if key == "savona" and item["links"]["exact_links"] == 1 and (
                         item["links"]["matching_role_labels"] == 1
                         and not item["links"]["conflicting_role_labels"]

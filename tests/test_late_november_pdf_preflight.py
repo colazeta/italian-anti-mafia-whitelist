@@ -958,3 +958,19 @@ def test_savona_optical_archive_readback_refuses_unpinned_bytes_without_renderin
     assert result["review_only"] and not result["source_edition_approved"]
     assert result["public_promotions"] == result["postgresql_writes"] == 0
     assert "private unpinned" not in repr(result)
+
+
+def test_foggia_profile_counts_embedded_shapes_without_exporting_cells():
+    from collections import Counter
+    from white_list_archive.acquisition.late_november_pdf_preflight import _foggia_grid_slots
+
+    c = Counter()
+    _foggia_grid_slots(c, ["N.", "Ragione sociale", "", "Codice fiscale\nPartita IVA",
+                           "Data iscrizione", "Scadenza", "Esito", "", ""], True)
+    _foggia_grid_slots(c, ["1", "PRIVATE NAME", "", "CF / 01234567890",
+                           "10/12/2026", "11/12/2026", "PRIVATE NOTE", "", ""], False)
+    _foggia_grid_slots(c, ["unknown width"], False)
+    assert c["w9c2_header_name"] == c["w9c4_header_identity"] == 1
+    assert c["w9c4_body_identifier_shape"] == c["w9c5_body_date_shape"] == 1
+    assert c["w9c7_body_nonempty"] == c["unexpected_width_rows"] == 1
+    assert all(value not in repr(c) for value in ("NAME", "NOTE", "01234567890", "10/12/2026"))
