@@ -220,3 +220,14 @@ le colonne ripetute. A Novara rimane necessario il confronto tra PDF ed Excel, a
 la conferma del significato delle colonne e a Terni la prova della copertura delle
 richiedenti. Nessuna attribuzione di ruolo, data, numero di imprese o approvazione
 di pubblicazione discende da questa verifica.
+
+## Venezia e Vicenza · ricontrollo del 19 dicembre 2026
+
+Il [censimento verificato](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50482292216/job/155766769798) restituisce un collegamento distinto per ciascuna popolazione. Nello [stato dei robot](https://github.com/colazeta/italian-anti-mafia-whitelist/tree/1920cdeb95e0f86e3bb2c04d670d32121c2f6f2b) le quattro risorse coincidono per URL risolto, impronta, dimensione e copia archiviata. Le prime acquisizioni di queste versioni risalgono al 18 dicembre. La data di acquisizione costituisce solo un limite superiore per il controllo delle intestazioni.
+
+| Autorità | Iscritte | Richiedenti |
+| --- | --- | --- |
+| Venezia | whitelist_2.pdf · 1.506.676 byte | requestlist_2.pdf · 471.659 byte |
+| Vicenza | antimafia-white_list-imprese_iscritte_3.xlsx · 82.187 byte | antimafia-white-list-imprese-richiedenti_5.xlsx · 15.143 byte |
+
+Le impronte complete sono nel [registro di acquisizione](../../data/source_registry/reviewed_capture_bindings.json). Le [coppie precedenti](https://github.com/colazeta/italian-anti-mafia-whitelist/blob/8273fc59d02acf641ae1084781497be0ca772b81/data/source_registry/reviewed_capture_bindings.json) restano valide per il riesame storico. Al passaggio successivo verificare due ricevute autonome per originale, una di scoperta e una di serie. Non convertire le ricevute precedenti. Ripetere i controlli sulle intestazioni, sulla geometria e sulle righe residue per coppia esatta. La copertura pubblicata resta invariata fino alla verifica di estrazione, data e riuso.
