@@ -90,19 +90,59 @@ def titles(raw, *, profile=False):
     if profile:
         # A physical grid is useful even if no caption names the population.
         # Retain only closed counts. A failed geometry check must remain visible.
-        from .new_authority_archive_probe import workbook_structure
+        from . import new_authority_archive_probe as probe
+        data = stream.getvalue()
         try:
-            sheets = workbook_structure(stream.getvalue())["worksheets"]
-            result["grid"] = [
-                {k: sheet[k] for k in ("physical_rows", "physical_columns", "row_shapes",
-                                      "recognised_header_role_counts", "ambiguous_header_rows",
-                                      "partial_header_role_combinations", "aligned_rows_not_record_census",
-                                      "repeated_header_subtype_columns_unbound")}
-                for sheet in sheets
-            ]
-        except Exception:
+            result["grid"] = _grids(probe.workbook_structure(data))
+        except Exception as exc:
             result["grid_unverified"] = True
+            code = _review_code(exc)
+            result["grid_error"] = code
+            if code in {"declared_dimensions_out_of_bounds", "empty_sheet",
+                        "dimension_row_conflict", "dimension_column_conflict"}:
+                _diagnose(data, result)
     return result
+
+
+def _review_code(exc):
+    from .new_authority_archive_probe import SAFE_STRUCTURE_ERROR_CODES
+    return SAFE_STRUCTURE_ERROR_CODES.get(str(exc), "unclassified_structure_failure")
+
+
+def _grids(report):
+    """Closed counts, including the empty parts of a sparse diagnostic."""
+    fields = ("physical_rows", "physical_columns", "row_shapes", "recognised_header_role_counts",
+              "ambiguous_header_rows", "partial_header_role_combinations",
+              "aligned_rows_not_record_census", "repeated_header_subtype_columns_unbound",
+              "ambiguous_header_role_column_occurrences", "header_subtype_column_clues")
+    return [({k: sheet[k] for k in ("physical_rows", "physical_columns", "empty_encoded_part")}
+             if sheet.get("empty_encoded_part") is True else {k: sheet[k] for k in fields})
+            for sheet in report["worksheets"]]
+
+
+def coordinate_counts(data):
+    from .new_authority_archive_probe import workbook_coordinate_diagnostic
+    fields = ("encoded_row_elements", "encoded_cell_elements", "greatest_encoded_row",
+              "greatest_encoded_column", "greatest_payload_marker_row", "greatest_payload_marker_column",
+              "explicit_tail_rows_format_only", "out_of_policy_cell_elements",
+              "cell_row_coordinate_conflicts", "cells_outside_row")
+    parts = workbook_coordinate_diagnostic(data)["xml_parts"]
+    return [{k: p[k] for k in fields} for p in parts]
+
+
+def _diagnose(data, result):
+    """An XML check can explain a failed grid, never reverse it."""
+    from .new_authority_archive_probe import workbook_structure
+    try:
+        parts = coordinate_counts(data)
+        result["coordinate_counts"] = parts
+        if any(p["cell_row_coordinate_conflicts"] or p["cells_outside_row"] for p in parts):
+            return
+        review = workbook_structure(data, _review_sparse=True)
+        if review.get("diagnostic_only") is True and review.get("record_census") is False:
+            result["sparse_grids"] = _grids(review)
+    except Exception as exc:
+        result["diagnostic_error"] = _review_code(exc)
 
 
 def _linked_entries(robot, report, start, documents):

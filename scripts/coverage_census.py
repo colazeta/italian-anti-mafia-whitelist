@@ -171,6 +171,7 @@ def census(state, store, ledger, selector, catalog, revision, *, root=Path("."))
             results.append(item)
     physical = [row['intake']['physical'] for row in results if 'physical' in row['intake']]
     workbooks = [r['workbooks'] for r in results if 'workbooks' in r]
+    files = [source for w in workbooks for source in w.get('originals', {}).values()]
     actions = Counter(r['delivery']['next_action'] for r in results)
     return proofs, dict(scope='coverage_census',revision=revision,roster=len(robots),gaps=len(gaps),
                         selector=selector['release_tag'], next_actions=dict(actions),
@@ -179,6 +180,8 @@ def census(state, store, ledger, selector, catalog, revision, *, root=Path("."))
                         partial_profiles=sum(x['state'] == 'partial' for x in physical),
                         unresolved_profiles=sum(x['state'] in ('unverified', 'no_reader') for x in physical),
                         workbook_checks=len(workbooks),
+                        workbook_grid_errors=dict(Counter(f['grid_error'] for f in files if 'grid_error' in f)),
+                        workbook_sparse_diagnostics=sum('sparse_grids' in f for f in files),
                         workbook_checks_unverified=sum(w['status'] != 'diagnostic_only' for w in workbooks),
                         pairs_read_back=sum(x['intake']['status'] == 'receipts_verified' for x in results),
                         results=results,approvals=0,publications=0)

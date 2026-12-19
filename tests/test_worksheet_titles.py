@@ -77,3 +77,40 @@ def test_isolated_failures_do_not_expose_exception_information(monkeypatch):
     assert result['status'] == 'unverified' and 'private' not in str(result)
     assert result['originals'][one] == {'unverified': 'receipt'}
     assert result['originals'][two]['caption_hints'] == ['applicant']
+
+
+def test_sparse_diagnostics_do_not_approve_rejected_grid_or_disclose_values():
+    import json
+    from zipfile import ZipFile
+    w = Workbook()
+    w.active.append(["Denominazione", "Codice fiscale"])
+    w.active.append(["PRIVATE_CONTENT", "00000000001"])
+    w.create_sheet("PRIVATE_TAB")
+    raw, changed = BytesIO(), BytesIO()
+    w.save(raw)
+    with ZipFile(raw) as z, ZipFile(changed, "w") as out:
+        for name in z.namelist():
+            content = z.read(name)
+            if name == "xl/worksheets/sheet1.xml":
+                content = content.replace(b'A1:B2', b'A1:XFD1048576')
+            out.writestr(name, content)
+    result = titles(changed.getvalue(), profile=True)
+    assert result["grid_unverified"] and result["grid_error"] == "declared_dimensions_out_of_bounds"
+    assert result["coordinate_counts"][0]["greatest_encoded_row"] == 2
+    assert result["sparse_grids"][0]["physical_columns"] == 2
+    assert result["sparse_grids"][1]["empty_encoded_part"]
+    assert "grid" not in result
+    assert all(v not in json.dumps(result) for v in ("PRIVATE", "00000000001", "Denominazione"))
+
+
+def test_rejected_unbounded_coordinates_cannot_supply_a_sparse_grid():
+    w = Workbook()
+    w.active.append(["Denominazione", "Codice fiscale"])
+    w.active.cell(1048576, 2).value = "PRIVATE_CONTENT"
+    raw = BytesIO()
+    w.save(raw)
+    result = titles(raw.getvalue(), profile=True)
+    assert result["grid_unverified"] and result["diagnostic_error"] == "sparse_review_bounds_exceeded"
+    assert result["coordinate_counts"][0]["out_of_policy_cell_elements"] == 1
+    assert "grid" not in result and "sparse_grids" not in result
+    assert "PRIVATE" not in repr(result)
