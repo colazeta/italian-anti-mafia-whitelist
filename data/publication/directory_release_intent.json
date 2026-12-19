@@ -1,12 +1,11 @@
 {
   "schema_version": 1,
-  "baseline_manifest_sha256": "6b1134ce0a57bcc45cd16fadde6d71180c12aab81f3a78c3cb86036773e81223",
+  "baseline_manifest_sha256": "cb82e24c9785df4a8974ae8fb477084f48dc8c7d9a20173236d47af18550a150",
   "source_config_sha256": "d36860ead30810f7b02c40653d6707c43b872fe5d6794acb9c650a73401fa282",
-  "review_document": "docs/sources/novara-rieti-directory-2026-12-13.md",
+  "review_document": "docs/sources/varese-directory-2026-12-19.md",
   "mapped_authorities": [
-    "novara",
-    "rieti"
+    "varese"
   ],
-  "directory_rows_sha256": "7de371a2a7a9e43711ecd69bcb6029780ed9cd3788369490e57dea19b30b5ddc",
-  "csv_sha256": "021a453ba015e502fe1d569ad1137fc8a00442c85525e9c8610f4d0875edbcf1"
+  "directory_rows_sha256": "adcbb8aff790f91e1bb1a9fa3388355533e3037fb9c028d36e9d30fc92fc0be8",
+  "csv_sha256": "9b8e6eecd37202748532d3be016d1f466a347d4aced80afb0781832fd49456fc"
 }
