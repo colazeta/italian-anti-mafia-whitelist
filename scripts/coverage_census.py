@@ -56,7 +56,7 @@ def classify(label, authority=None):
     return capture_bindings.reviewed_label(authority, normal) or _population_label(normal)
 
 
-def inspect(report, robot, store, private):
+def inspect(report, robot, store, private, *, verified_pages=None):
     k = robot['authority_key']
     item = {'authority':k, 'pages':0, 'expected':len(robot['landing_pages']), 'links':{},
             'tables':{}, 'verified':{}, 'status':'incomplete_check'}
@@ -93,6 +93,8 @@ def inspect(report, robot, store, private):
                 ambiguous = True
                 continue
             roles[next(iter(hints))].add(target)
+        if verified_pages is not None:
+            verified_pages[url] = docs
     item['links'] = {r:len(roles[r]) for r in ROLES}
     if item['pages'] != item['expected']:
         item['status'] = 'incomplete_page_evidence'
@@ -134,8 +136,11 @@ def census(state, store, ledger, selector, catalog, revision, *, root=Path("."))
     def prepare(key):
         proof = {}
         robot, report = robots[key], state['robots'][key]
+        # A later failure reading a labelled attachment cannot invalidate
+        # independently verified landing pages or the other linked workbooks.
+        verified_pages = {}
         try:
-            item = inspect(report, robot, store, proof)
+            item = inspect(report, robot, store, proof, verified_pages=verified_pages)
         except Exception:
             item = {'authority':key,'status':'archive_or_page_unverified'}
         try:
@@ -149,7 +154,11 @@ def census(state, store, ledger, selector, catalog, revision, *, root=Path("."))
             item['delivery'] = {'next_action':'routing_unverified'}
         if key in worksheet_titles.ORIGINALS:
             try:
-                item['workbooks'] = worksheet_titles.inspect_titles(robot, report, store, proof)
+                if not verified_pages or len(verified_pages) != len(robot['landing_pages']):
+                    item['workbooks'] = {'status':'unverified', 'stage':'landing'}
+                else:
+                    item['workbooks'] = worksheet_titles.inspect_titles(
+                        robot, report, store, proof, linked_documents=set().union(*verified_pages.values()))
             except Exception:
                 item['workbooks'] = {'status':'unverified'}
         return key, proof, item

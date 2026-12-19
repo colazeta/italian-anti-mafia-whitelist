@@ -195,3 +195,28 @@ opposite role clues and competing dates are kept distinct. Only aggregate
 counts leave the worker. Neither a positive clue nor a zero count approves
 a date or proves an absent population. Existing two-receipt, privacy and
 national-trial gates remain unchanged.
+
+
+## Novara, Rieti e Terni · Verifica dei fogli aggiornati
+
+Nel [censimento del 19 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50476324848/job/155748770550)
+i tre controlli dei fogli si fermavano all’indice. Quattro dei cinque file Excel rilevati
+nella stessa acquisizione erano cambiati rispetto al 13 dicembre. Il vecchio insieme
+resta immutato per le ricostruzioni storiche.
+
+A ogni censimento, leggere le pagine ufficiali verificate e confrontare solo i fogli
+XLSX collegati, scoperti e acquisiti durante lo stesso controllo. Sono attesi due file
+per Novara e Rieti e uno per Terni. Un ruolo di acquisizione diverso, un collegamento
+mancante, un duplicato, un reindirizzamento, un tipo di file inatteso o una dimensione
+oltre 100.000 byte sospendono il controllo di quel gruppo. Verificare nuovamente ciascun
+originale con il catalogo privato. Un errore di lettura lascia visibili le verifiche
+riuscite sugli altri file.
+
+Confrontare le impronte nel campo workbooks del rapporto verificato. Il conteggio
+changed_since_reference indica quanti file hanno un’impronta diversa da quelle del
+13 dicembre. Le indicazioni del titolo e i conteggi della griglia sono diagnostici.
+Per la griglia, esaminare le righe prima e dopo l’intestazione, le intestazioni parziali e
+le colonne ripetute. A Novara rimane necessario il confronto tra PDF ed Excel, a Rieti
+la conferma del significato delle colonne e a Terni la prova della copertura delle
+richiedenti. Nessuna attribuzione di ruolo, data, numero di imprese o approvazione
+di pubblicazione discende da questa verifica.
