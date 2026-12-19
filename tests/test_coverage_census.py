@@ -108,7 +108,7 @@ def test_exact_authority_attachment_label_aliases(authority, label, expected):
 
 @pytest.mark.parametrize("problem", [
     None, "page", "unlinked", "missing", "extra", "stale", "redirect", "mimetype",
-    "oversize", "duplicate", "not_captured", "not_discovered", "receipt", "geometry",
+    "oversize", "duplicate", "not_captured", "not_discovered", "receipt", "geometry", "labelled_receipt",
 ])
 def test_current_workbooks_require_live_links_and_independent_archive_proof(tmp_path, monkeypatch, problem):
     from io import BytesIO
@@ -171,8 +171,11 @@ def test_current_workbooks_require_live_links_and_independent_archive_proof(tmp_
     def verify(store, entry):
         url = entry["url"]
         if url == PAGE:
+            if problem == "labelled_receipt":
+                return (f'<a href="{one}">White List.xlsx</a><a href="{two}">Elenco richiedenti</a>'
+                        .encode(), {"sha256":"1"*64})
             return "".join(f'<a href="{u}">White List.xlsx</a>' for u in links).encode(), {"sha256":"1"*64}
-        if problem == "receipt" and url == two:
+        if problem in ("receipt", "labelled_receipt") and url == two:
             raise ValueError("private value")
         return files[url], {"sha256": resources[url]["sha256"]}
 
@@ -180,7 +183,8 @@ def test_current_workbooks_require_live_links_and_independent_archive_proof(tmp_
     proofs, result = c.census(*args, root=tmp_path)
     row = result["results"][0]
     review = row["workbooks"]
-    expected = "recover_landing_evidence" if problem == "page" else "review_documentary_roles"
+    expected = {"page": "recover_landing_evidence", "labelled_receipt": "verify_archived_page"}.get(
+        problem, "review_documentary_roles")
     assert row["delivery"]["next_action"] == expected
     assert result["approvals"] == result["publications"] == 0
     assert result["workbook_checks"] == 1
@@ -196,7 +200,8 @@ def test_current_workbooks_require_live_links_and_independent_archive_proof(tmp_
                 "name": 1, "identifier": 1, "listing_date": 1}
     else:
         assert review["status"] == "unverified"
-        if problem == "receipt":
+        if problem in ("receipt", "labelled_receipt"):
+            assert review["originals"][resources[two]["sha256"]] == {"unverified": "receipt"}
             assert "grid" in review["originals"][resources[one]["sha256"]]
         elif problem == "geometry":
             assert all(x["grid_unverified"] for x in review["originals"].values())
