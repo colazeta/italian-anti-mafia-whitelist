@@ -110,3 +110,25 @@ def test_two_jobs_must_share_verified_revision_and_active_selector(tool, monkeyp
     for invalid in [log + '\n' + env.replace('a'*40, 'b'*40), json.dumps(report), log+'\n'+log]:
         with pytest.raises(ValueError):
             tool.evidence(json.dumps(summary), invalid)
+
+
+def test_same_day_corrections_have_distinct_reproducible_reviews(tool, case, monkeypatch):
+    prior = read('data/publication/archive_trials/taranto-2026-12-18.json')
+    monkeypatch.setattr(tool.queue, 'comparison_trial', lambda _: prior)
+    rows = case[0]['results'][0]['sources']
+    row = rows[0]
+    cfg, = [s for s in prior['config']['sources'] if s['source_key'] == row['source_key']]
+    row['semantic_sha256'] = 'd' * 64
+    reviews = set()
+    for digit in ('e', 'f'):
+        row['sha256'] = digit * 64
+        case[2]['robots']['taranto']['resources'][cfg['resource_url']]['sha256'] = row['sha256']
+        actual = tool.prepare('taranto', *case)
+        document = actual['trial']['review_document']
+        assert document.startswith('docs/sources/taranto-private-trial-2026-12-18-r')
+        assert all(document in s['notes'] for s in actual['config']['sources'])
+        assert actual['changes'][row['source_key']]['reference_date'] == cfg['reference_date']
+        rows.reverse()
+        assert tool.prepare('taranto', *case) == actual
+        reviews.add(document)
+    assert len(reviews) == 2
