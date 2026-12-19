@@ -175,3 +175,23 @@ Nel riepilogo del trasformatore privato `new_grid_documents` è un sottoinsieme 
 ### Treviso: confronto dei successori esatti
 
 Sul paio di successori già fissato per Treviso, il confronto PDFium verifica le occorrenze con forma di identificativo sia nella stessa cella del primo lettore sia nel testo della pagina. Il risultato rimane un censimento diagnostico: non costituisce segmentazione tabellare indipendente, identificazione di imprese, attribuzione della data o approvazione al riuso. Le differenze e le posizioni non confrontabili restano distinte; le prove dei due ruoli non si trasferiscono fra versioni. Il controllo opera sui soli originali revalidati e non produce dati individuali nei log.
+
+
+## Treviso: residuals and date contexts on the pinned December pair
+
+The two-reader cell comparison confirms the identifier-shaped occurrences, not
+the logical row count. The first-edition reader separately partitions each
+remaining single-cell or unresolved multicell position by physical position
+and by a conservative documentary clue. A page-number-shaped value matching
+the physical page, a repeated column/status label, a population title or a
+calendar shape remains a clue, not a row disposition. No stitching or removal
+takes place. The two partitions must each sum to the residual denominator.
+
+For the exact pinned pair, the dates 15 December (listed) and 19 November
+(applicant) are review hypotheses only. The bounded heading-context check
+examines above-table, below-table and header-shaped table rows separately.
+Explicit long/short edition wording, unlabelled dates, administrative wording,
+opposite role clues and competing dates are kept distinct. Only aggregate
+counts leave the worker. Neither a positive clue nor a zero count approves
+a date or proves an absent population. Existing two-receipt, privacy and
+national-trial gates remain unchanged.
