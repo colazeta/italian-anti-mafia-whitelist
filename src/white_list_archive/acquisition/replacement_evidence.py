@@ -148,12 +148,95 @@ def _compare(before, after):
     return dict(comparison=status, margin=day)
 
 
+# Document-level scouting. A caption, a date field and a narrative mention
+# are distinct signals. None of them authorises a population or a date.
+SECTION_KEYS = {"parts", "with_text", "listed_caption", "applicant_caption", "application_field",
+                "listing_field", "applicant_word", "renewal_word", "application_field_and_caption"}
+_SUBJECT = r"(?:imprese|ditte|aziende|operatori economici|soggetti|fornitori)"
+_PREFIX = r"^(?:white\s*list\s*)?(?:elenco\s+(?:generale\s+)?(?:(?:delle|dei|degli|delle sole)\s+)?)?"
+_WAITING = (r"(?:richiedenti|in attesa di iscrizione|in fase di iscrizione|con istanza"
+            r"|che hanno (?:presentato (?:la )?(?:domanda|istanza)|chiesto|richiesto))")
+_LISTED = re.compile(_PREFIX + _SUBJECT + r"\s+(?:già\s+)?iscritt[ei]\b")
+_APPLICANT = re.compile(_PREFIX + r"(?:(?:" + _SUBJECT + r"\s+)?" + _WAITING +
+                        r"|(?:richieste|domande|istanze) (?:di |d )?iscrizione)\b")
+_DATEFIELD = re.compile(r"\bdata (?:(?:di |della )?(?:presentazione |ricezione |protocollazione )?)"
+                        r"(?:(?:dell|della|di) )?(?:richiesta|istanza|domanda)\b")
+_ENROLMENT = re.compile(r"\bdata (?:(?:di|della|dell|d) )?(?:prima )?(?:iscrizione|scadenza)\b")
+
+
+def section_counts(parts, *, join_lines=True):
+    counts = dict.fromkeys(SECTION_KEYS, 0)
+    size = 0
+    for lines in parts:
+        counts["parts"] += 1
+        size += sum(len(line) for line in lines)
+        if size > MAX_TEXT or counts["parts"] > 180:
+            raise ValueError("Text limits")
+        flags = set()
+        prior = ""
+        for line in lines:
+            if not line.strip():
+                prior = ""
+                continue
+            flags.add("with_text")
+            if len(line) > 400 or re.search(r"\d{5}", line):
+                prior = ""
+                continue
+            line = " ".join(re.sub(r"[\W_]+", " ", line.casefold()).split())
+            if not line:
+                prior = ""
+                continue
+            for value in (line, (prior+" "+line).strip()):
+                if _DATEFIELD.search(value):
+                    flags.add("application_field")
+                if _ENROLMENT.search(value):
+                    flags.add("listing_field")
+                if re.search(r"\brichiedent[ei]\b", value):
+                    flags.add("applicant_word")
+                if re.search(r"\brinnov[oi]\b", value):
+                    flags.add("renewal_word")
+                if len(value) > 200 or re.search(r"\b(?:rinnov\w*|modul\w*|fac simile|come presentare)\b", value):
+                    continue
+                if _LISTED.search(value):
+                    flags.add("listed_caption")
+                if _APPLICANT.search(value):
+                    flags.add("applicant_caption")
+            prior = line if join_lines else ""
+        if {"applicant_caption", "application_field"} <= flags:
+            flags.add("application_field_and_caption")
+        for flag in flags:
+            counts[flag] += 1
+    if not counts["parts"]:
+        raise ValueError("Missing document")
+    return counts
+
+
+def section_profile(raw):
+    """Bound native PDF reading to one isolated child and strictly validate its output."""
+    if not 0 < len(raw) <= MAX_BYTES or not raw.startswith(b"%PDF-"):
+        raise ValueError("Unsupported document")
+    done = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), "sections"],
+                          input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                          check=True, timeout=9, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"})
+    parsed = json.loads(done.stdout)
+    if (set(parsed) != SECTION_KEYS or not 1 <= parsed["parts"] <= 180
+            or any(type(n) is not int or not 0 <= n <= parsed["parts"] for n in parsed.values())):
+        raise ValueError("Incomplete diagnostic")
+    return parsed
+
+
 def _worker():
     import resource
     resource.setrlimit(resource.RLIMIT_AS, (768*1024**2,)*2)
     resource.setrlimit(resource.RLIMIT_CPU, (6, 6))
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
     kind = sys.argv[1]
+    if kind == "sections":
+        raw = sys.stdin.buffer.read(MAX_BYTES+1)
+        if not 0 < len(raw) <= MAX_BYTES:
+            raise ValueError
+        print(json.dumps(section_counts(_pages(raw, "pdf"))))
+        return
     first = int(sys.argv[2])
     raw = sys.stdin.buffer.read(2*MAX_BYTES+1)
     if kind not in FORMATS or not 0 < first <= MAX_BYTES or not 0 < len(raw)-first <= MAX_BYTES:

@@ -141,6 +141,52 @@ def inspect(report, robot, store, private, *, verified_pages=None):
     return item
 
 
+# Authorities with no verified applicant series. Only a single eligible document
+# is examined per authority, independent of the population classifier above.
+SINGLE = {"isernia", "livorno", "massa-carrara", "nuoro", "pavia"}
+SPECIAL = {
+    # Monza also links an unrelated user manual. Rimini has ten section copies.
+    "monza-e-della-brianza": "6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090",
+    "rimini": "f87ace18361a4e2b00565eb6fb0c36c4928c5f6fa115ea5706c09f0db33bf2b8",
+    # The November comparison document is historical, never a December date.
+    "vercelli": "c27ada21c2173e915c3bcd0a926aecbce306d2797ba968c1cc96152c4f3acf36",
+}
+
+
+def inspect_sections(robot, report, store, proof, verified_pages):
+    from urllib.parse import urlsplit
+    from white_list_archive.acquisition import replacement_evidence as reader
+
+    key = robot["authority_key"]
+    if ((key not in SINGLE and key not in SPECIAL) or report["authority_key"] != key
+            or report["status"] not in ("baseline", "changed", "unchanged")
+            or report["checked_at"] != report["last_successful_check_at"]
+            or not verified_pages or len(verified_pages) != len(robot["landing_pages"])):
+        return {"status": "incomplete_check"}
+    start = rotation.transform._capture_timestamp_utc(report["checked_at"])
+    if start is None:
+        return {"status": "incomplete_check"}
+    urls = {u for u in set().union(*verified_pages.values()) if urlsplit(u).path.lower().endswith(".pdf")}
+    if key in SPECIAL:
+        urls = {u for u in urls if report["resources"].get(u, {}).get("sha256") == SPECIAL[key]}
+    if len(urls) != 1:
+        return {"status": "review_document_links"}
+    url, = urls
+    meta = report["resources"][url]
+    entry = rotation._entry(report, url, "candidate", start)
+    if (not entry or not rotation.robots.allowed(url, robot["allowed_hosts"])
+            or meta.get("resolved_url") != url or url not in report["discovered_documents"]
+            or url not in report["captured_urls"] or not 0 < entry["state"]["byte_size"] <= reader.MAX_BYTES
+            or any(str(x.get("content_type", "")).split(";")[0].strip().lower() != "application/pdf"
+                   for x in (entry["state"], meta))
+            or entry["state"]["sha256"] != meta["sha256"]):
+        return {"status": "check_original"}
+    raw, receipt = rotation._verify(store, entry)
+    proof["section_document"] = receipt
+    return {"status": "diagnostic_only", "original": receipt["sha256"],
+            "historical_control": key == "vercelli", "page_signals": reader.section_profile(raw)}
+
+
 def census(state, store, ledger, selector, catalog, revision, *, root=Path(".")):
     gaps = rotation._scope(ledger, selector, catalog)
     scoped = capture_bindings.enrol(catalog, root)
@@ -170,6 +216,11 @@ def census(state, store, ledger, selector, catalog, revision, *, root=Path("."))
         except Exception:
             item.setdefault('intake', {'status':'readback_unverified'})
             item['delivery'] = {'next_action':'routing_unverified'}
+        if key in SINGLE or key in SPECIAL:
+            try:
+                item["sections"] = inspect_sections(robot, report, store, proof, verified_pages)
+            except Exception:
+                item["sections"] = {"status": "unverified"}
         if key in worksheet_titles.ORIGINALS:
             try:
                 if not verified_pages or len(verified_pages) != len(robot['landing_pages']):

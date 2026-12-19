@@ -1,6 +1,7 @@
 """Look for documentary titles where archived links supply only filenames."""
 from __future__ import annotations
 
+from hashlib import sha256
 from io import BytesIO
 import re
 from urllib.parse import urlsplit
@@ -35,6 +36,23 @@ def _settings(member):
     # A print configuration is outside the workbook title vocabulary.
     # Only the standard, numbered OOXML print settings path is recognised.
     return bool(re.fullmatch(r"xl/printerSettings/printerSettings[1-9][0-9]{0,2}\.bin", member.filename))
+
+
+def _terni_section_hints(book, raw):
+    """Text clues in the exact reviewed rectangle only. No grid acceptance."""
+    from .replacement_evidence import section_counts
+    if sha256(raw).hexdigest() != "968ea88fe9c5f0e0d011fdb14982d703be2f2075ce21bda1162b33b72f58f494":
+        return None
+    sheet, = book.worksheets
+    counts, = coordinate_counts(raw)
+    if (sheet.sheet_state != "visible" or counts["greatest_payload_marker_row"] != 794
+            or counts["greatest_payload_marker_column"] != 256
+            or counts["cell_row_coordinate_conflicts"] or counts["cells_outside_row"]):
+        raise ValueError("Worksheet evidence changed")
+    rows = sheet.iter_rows(min_row=1, max_row=794, max_col=256, values_only=True)
+    # Check individual rows, never concatenate fragments across record boundaries.
+    lines = [" ".join(v for v in row if isinstance(v, str) and not v.startswith("=")) for row in rows]
+    return section_counts([lines], join_lines=False)
 
 
 def titles(raw, *, profile=False):
@@ -85,6 +103,13 @@ def titles(raw, *, profile=False):
                     break
         result = dict(sheet_hints=sorted(tab-{None}), caption_hints=sorted(captions-{None}),
                       headers=headers, excluded_printer_settings=settings)
+        if profile:
+            try:
+                hints = _terni_section_hints(workbook, raw)
+                if hints is not None:
+                    result["sheet_signals"] = hints
+            except Exception:
+                result["section_check_unverified"] = True
     finally:
         workbook.close()
     if profile:
