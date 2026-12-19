@@ -599,3 +599,35 @@ def test_vercelli_redirect_is_closed_to_one_authority_and_route():
     for wrong in (news + "?track", news + "/alt", news.replace("vercelli", "verona"),
                   news.replace("https:", "http:"), news.replace("dicembre", "extra"), None):
         assert not vercelli_landing("vercelli", hub, wrong)
+
+
+@pytest.mark.parametrize("slug,stem", [
+    ("elenco-aziende-richiedenti-liscrizione-white-list",
+     "aziende_che_hanno_fatto_richiesta_di_iscrizione"),
+    ("stampa-generica-white-list", "stampa_generica"),
+])
+def test_vibo_role_pages_discover_exact_pdf_label_without_generic_vocabulary(slug, stem):
+    host = "prefettura.interno.gov.it"
+    base = f"https://{host}/it/prefetture/vibo-valentia/"
+    page = base + slug
+    name = stem + "_2026-12-14.pdf"
+    target = f"https://{host}/sites/default/files/17/2026-12/{name}"
+    anchor = f'<a href="{target}">{name}</a>'.encode()
+    assert discover_links(anchor, page, [host], "vibo-valentia") == ([target], [], [])
+    assert discover_links(anchor, base + "evidenza/white-list", [host], "vibo-valentia") == ([], [], [])
+    assert discover_links(anchor, page, [host], "catanzaro") == ([], [], [])
+    for other in (target.replace("/17/", "/18/"), target + "?download=1",
+                  target.replace(".pdf", ".doc"), target.replace("https:", "http:")):
+        raw = f'<a href="{other}">{name}</a>'.encode()
+        assert discover_links(raw, page, [host], "vibo-valentia") == ([], [], [])
+    excluded = f'<a href="{target}">modulistica {name}</a>'.encode()
+    assert discover_links(excluded, page, [host], "vibo-valentia") == ([], [], [])
+
+
+def test_vibo_discovery_exception_does_not_cross_the_two_role_pages():
+    host = "prefettura.interno.gov.it"
+    base = f"https://{host}/it/prefetture/vibo-valentia/"
+    target = f"https://{host}/sites/default/files/17/2026-12/stampa_generica_2026-12-14.pdf"
+    raw = f'<a href="{target}">stampa_generica_2026-12-14.pdf</a>'.encode()
+    assert discover_links(raw, base + "elenco-aziende-richiedenti-liscrizione-white-list",
+                          [host], "vibo-valentia") == ([], [], [])
