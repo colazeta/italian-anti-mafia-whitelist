@@ -104,6 +104,11 @@ def prepare(authority, report, revision, state, national, selector):
     versions = old['parser_versions']
     updates, changes = {}, {}
     stamp = max(r['reference_date'] for r in rows.values())
+    # A corrected table can retain its page date. Keep the existing trial and
+    # its documentary review intact. The suffix conveys identity, never chronology.
+    if stamp == max(c['reference_date'] for c in old['changes'].values()):
+        fingerprint = digest({k: r['sha256'] for k, r in rows.items()})
+        stamp += '-r' + fingerprint[:16]
     document = f'docs/sources/{authority}-private-trial-{stamp}.md'
     changed = False
     for source in pair:
