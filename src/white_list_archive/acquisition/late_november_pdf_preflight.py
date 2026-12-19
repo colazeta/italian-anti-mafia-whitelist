@@ -213,13 +213,44 @@ def _foggia_grid_slots(counts, cells, is_header):
 
 
 
+def _foggia_applicant_partition(cells, flags):
+    """Classify a physical row; no row values, repaired fields or inferred status."""
+    from white_list_archive.parsers.foggia_tables import _clean, _parse_date, _strict_identifiers
+
+    if flags["empty_table_rows"]:
+        return "blank"
+    if flags["header_like_rows"]:
+        return "header"
+    if len(cells) != 7:
+        return "unexpected_width"
+    name, _, _, identity, activity, application, outcome = map(_clean, cells)
+    if flags["single_nonblank_cell_rows"]:
+        return "single_cell_unassigned"
+    if not name or not activity or not outcome:
+        return "required_field_missing"
+    if outcome != "ISTRUTTORIA":
+        return "unreviewed_outcome"
+    day = _parse_date(application)
+    if not day:
+        return "missing_or_invalid_application_date"
+    if day > "2026-12-16":
+        return "application_after_edition"
+    identifiers = _strict_identifiers(identity)
+    if len(identifiers) == 0:
+        return "pending_without_identifier_shape"
+    if len(identifiers) > 1:
+        return "pending_with_multiple_identifier_shapes"
+    return "pending_with_one_identifier_shape"
+
+
+
 def profile_pages(pages, authority, population):
     """Count all physical rows, including unresolved shapes; never stitch rows."""
     if (authority not in PINS and authority not in {"foggia", "genova", "teramo", "treviso"}) or population not in _POPULATION:
         raise ValueError("Unreviewed candidate scope")
     counts, widths, shapes, positional = Counter(), Counter(), Counter(), Counter()
     genova_unanchored, genova_adjacency = Counter(), Counter()
-    foggia_slots = Counter()
+    foggia_slots, foggia_applicants = Counter(), Counter()
     date_cue = _DATE_CLUES.get(authority)
     authority_pattern = re.compile(r"\bprefettura\s+(?:di\s+)?" +
                                    re.escape(authority.replace("-", " ")) + r"\b", re.I)
@@ -264,6 +295,8 @@ def profile_pages(pages, authority, population):
                 cells = [str(cell or "").strip() for cell in row]
                 if authority == "foggia":
                     _foggia_grid_slots(foggia_slots, cells, flags["header_like_rows"])
+                    if population == "applicant":
+                        foggia_applicants[_foggia_applicant_partition(cells, flags)] += 1
                 # Mutually exclusive physical buckets, not logical records.
                 if flags["empty_table_rows"]:
                     counts["blank_rows"] += 1
@@ -300,6 +333,11 @@ def profile_pages(pages, authority, population):
                "multicell_identifier_shape_rows", "unresolved_multicell_rows")
     if not counts["pages"] or not counts["physical_rows"] or sum(counts[k] for k in buckets) != counts["physical_rows"]:
         raise ValueError("Unreconciled physical census")
+    foggia_check = {}
+    if authority == "foggia" and population == "applicant":
+        if sum(foggia_applicants.values()) != counts["physical_rows"]:
+            raise ValueError("Unreconciled Foggia applicant physical partition")
+        foggia_check["foggia_applicant_partition_not_record_dispositions"] = dict(foggia_applicants)
     genova_check = {}
     if authority == "genova":
         if (sum(genova_unanchored.values()) != shapes["unanchored_nonheader_nonblank_rows"]
@@ -312,7 +350,7 @@ def profile_pages(pages, authority, population):
     return {"counts": dict(counts), "physical_widths": dict(widths),
             "row_shape_clues": dict(shapes), "positional_clues_not_logical_rows": dict(positional),
             "logical_record_census_approved": False, "official_edition_date_approved": False,
-            **genova_check,
+            **genova_check, **foggia_check,
             **({"foggia_grid_clues_not_record_dispositions": dict(foggia_slots)}
                if authority == "foggia" else {})}
 
