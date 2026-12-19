@@ -574,3 +574,28 @@ def test_oristano_successor_explicit_applicant_label_does_not_depend_on_filename
     target = f'https://{host}/sites/default/files/69/2026-12/new.ods'
     raw = f'<a href="{target}">Richieste di iscrizione</a>'.encode()
     assert discover_links(raw, page, [host], 'oristano')[0] == [target]
+
+
+@pytest.mark.parametrize("slug", ["massa-carrara", "monza-e-brianza", "ascoli-piceno", "asti"])
+def test_navigation_does_not_enrol_the_ministry_vehicle_register(slug):
+    base = f"https://prefettura.interno.gov.it/it/prefetture/{slug}/"
+    vehicle = base + "elenco-dei-veicoli-sottoposti-fermo-o-sequestro-amministrativo"
+    listed = base + "white-list-elenco-imprese-iscritte"
+    seizure = base + "elenco-veicoli-sottoposti-sequestrofermo-affidati-custodeacquirente"
+    content = (f'<a href="{vehicle}">Elenco veicoli</a><a href="{listed}">Elenco</a>'
+               f'<a href="{seizure}">Elenco</a>').encode()
+    assert discover_links(content, base + "evidenza/white-list", ["prefettura.interno.gov.it"]) == (
+        [], [listed], [])
+
+
+def test_vercelli_redirect_is_closed_to_one_authority_and_route():
+    from white_list_archive.acquisition.prefecture_robots import vercelli_landing
+    prefix = "https://prefettura.interno.gov.it/it/prefetture/vercelli/evidenza/"
+    hub = prefix + "white-list"
+    news = prefix + "aggiornamento-wl-15-dicembre-2026"
+    assert vercelli_landing("vercelli", hub, news)
+    assert not vercelli_landing("verona", hub, news)
+    assert not vercelli_landing("vercelli", news, hub)
+    for wrong in (news + "?track", news + "/alt", news.replace("vercelli", "verona"),
+                  news.replace("https:", "http:"), news.replace("dicembre", "extra"), None):
+        assert not vercelli_landing("vercelli", hub, wrong)

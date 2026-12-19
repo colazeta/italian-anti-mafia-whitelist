@@ -177,6 +177,32 @@ def oristano_role_document(links, page_url, hosts, authority_key):
     return next(iter(candidates)) if len(candidates) == 1 else None
 
 
+# The shared ministry menu exposes unrelated "elenco" pages on multiple
+# prefectures. Never delete existing evidence or override a configured source.
+_VEHICLE_REGISTER = re.compile(
+    r"/it/prefetture/[a-z0-9-]+/(?:elenco-dei-veicoli-sottoposti-fermo-o-sequestro-amministrativo"
+    r"|elenco-veicoli-sottoposti-sequestrofermo-affidati-custodeacquirente)/?"
+)
+_VERCELLI = "https://prefettura.interno.gov.it/it/prefetture/vercelli/evidenza/"
+_VERCELLI_NEWS = re.compile(
+    re.escape(_VERCELLI) + r"aggiornamento-wl-[0-9]{1,2}-"
+    r"(?:gennaio|febbraio|marzo|aprile|maggio|giugno|luglio|agosto|settembre|ottobre|novembre|dicembre)"
+    r"-20[0-9]{2}"
+)
+
+
+def _vehicle_register(url):
+    parsed = urlsplit(url)
+    return (parsed.hostname == "prefettura.interno.gov.it"
+            and _VEHICLE_REGISTER.fullmatch(parsed.path) is not None)
+
+
+def vercelli_landing(authority, page, destination):
+    """Recognise only this institutional redirect, without dating any attachment."""
+    return (authority == "vercelli" and page == _VERCELLI + "white-list"
+            and isinstance(destination, str) and _VERCELLI_NEWS.fullmatch(destination) is not None)
+
+
 def discover_links(data, page_url, hosts, authority_key=None):
     parser = Links(); parser.feed(data.decode('utf-8', errors='replace'))
     documents, pages, external = set(), set(), set()
@@ -184,7 +210,7 @@ def discover_links(data, page_url, hosts, authority_key=None):
     for href, label in parser.links:
         url = urldefrag(urljoin(page_url, href))[0]
         text = label + ' ' + urlsplit(url).path
-        if (url != successor and not RELEVANT.search(text)) or EXCLUDE.search(text):
+        if _vehicle_register(url) or (url != successor and not RELEVANT.search(text)) or EXCLUDE.search(text):
             continue
         if not allowed(url, hosts):
             if urlsplit(url).scheme in ('http', 'https'):
@@ -316,6 +342,8 @@ def run_robot(robot, previous=None, *, mode='capture', store=None, work_dir=Path
     # pending_urls is retained for public consumers and older state files.
     frontier = {item['url']: item for item in previous.get('pending_queue', [])}
     for url in previous.get('pending_urls', []):
+        if url not in current and _vehicle_register(url):
+            continue
         item = frontier.get(url, {})
         queue.append((url, item.get('depth', robot['max_depth']),
                       item.get('role', 'candidate' if DOCUMENT.search(url) else 'landing')))
@@ -431,6 +459,14 @@ def run_robot(robot, previous=None, *, mode='capture', store=None, work_dir=Path
                     observation['last_seen_at'] = at
                 queue.extend((u, depth, 'candidate') for u in docs if u not in seen)
                 if depth < robot['max_depth']:
+                    # Record the canonical fetch unchanged. The dated hub must
+                    # earn a separate, direct landing receipt within this budget.
+                    destination = response['resolved_url']
+                    if (url in robot['landing_pages'] and response['status'] == 200
+                            and vercelli_landing(robot['authority_key'], url, destination)
+                            and allowed(destination, robot['allowed_hosts'])):
+                        current.add(destination)
+                        queue.append((destination, depth + 1, 'landing'))
                     queue.extend((u, depth + 1, 'landing') for u in pages if u not in seen)
         except Exception as error:
             # Keep the previous valid resource state; never make a partial failure

@@ -69,7 +69,25 @@ def inspect(report, robot, store, private, *, verified_pages=None):
     for i, url in enumerate(robot['landing_pages'][:MAX_PAGES]):
         entry = rotation._entry(report,url,'landing',start)
         if not entry:
-            continue
+            # One explicit territorial redirect. The direct original must
+            # independently pass the standard landing and archive checks.
+            origin = report['resources'].get(url, {})
+            direct = origin.get('resolved_url')
+            if not (rotation.robots.vercelli_landing(k, url, direct)
+                    and rotation.robots.allowed(direct, robot['allowed_hosts'])
+                    and direct not in robot['landing_pages']
+                    and len(origin.get('capture_ids', [])) == 1
+                    and origin.get('role') == 'landing'
+                    and origin.get('last_checked_at') == report['checked_at']
+                    and origin.get('archived_sha256') == origin.get('sha256')):
+                continue
+            entry = rotation._entry(report, direct, 'landing', start)
+            if (not entry or origin.get('sha256') != entry['state']['sha256']
+                    or origin.get('byte_size') != entry['state']['byte_size']
+                    or entry['state']['capture_id'] in origin.get('capture_ids', [])):
+                continue
+            url = direct
+            item['direct_landing_verified'] = True
         raw, proof = rotation._verify(store,entry)
         private['page_'+str(i)] = proof
         item['pages'] += 1
