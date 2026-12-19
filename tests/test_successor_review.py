@@ -263,6 +263,50 @@ def test_genova_successor_runs_only_redacted_physical_census(monkeypatch, fail):
 
 
 
+@pytest.mark.parametrize("fail", [False, True])
+def test_foggia_successor_runs_only_redacted_physical_census(monkeypatch, fail):
+    from white_list_archive.acquisition import late_november_pdf_preflight as preflight
+
+    when, day, purpose, pins = review.PINS["foggia"]
+    assert day is None and purpose == "refresh"
+    assert {p[0] for p in pins} == {"listed", "applicant"}
+    assert {p[4][-14:] for p in pins} == {"17-12-2026.pdf", "16-12-2026.pdf"}
+    monkeypatch.setattr(review, "PINS", {"foggia": review.PINS["foggia"]})
+    monkeypatch.setattr(review, "_read", lambda *args: (b"%PDF-private", {"sha256": args[-2]}))
+    monkeypatch.setattr(review, "link_clues", lambda *args: {
+        "exact_links": 1, "matching_role_labels": int(args[3] == "listed"),
+        "conflicting_role_labels": 0,
+    })
+    monkeypatch.setattr(review, "document_clues", lambda *args: {"conflicting_heading_role": False})
+    calls = []
+
+    def scanner(raw, authority, role):
+        calls.append((authority, role))
+        if fail:
+            raise ValueError("private source value")
+        return {"counts": {"physical_rows": 2, "candidate_date_margin_clue_pages": 1,
+                           "labelled_candidate_date_clue_pages": 1},
+                "logical_record_census_approved": False}
+
+    monkeypatch.setattr(preflight, "scan_pdf", scanner)
+    ledger = {"prefectures": [{"authority_key": "foggia", "selected_public_sources": [
+        {"sha256": "retained", "reference_date": "2026-09-10"},
+    ]}]}
+    state = {"robots": {"foggia": {"authority_key": "foggia", "checked_at": when,
+                                  "last_successful_check_at": when, "status": "changed"}}}
+    _, report = review.inspect(ledger, state, None)
+    listed, applicant = report["results"][0]["populations"]
+    assert calls == [("foggia", "listed")]
+    assert "physical_profile" not in applicant
+    assert report["results"][0]["state"] == "incomplete_review"
+    assert listed["physical_profile"] == ({"state": "unverified"} if fail else {
+        "counts": {"physical_rows": 2}, "logical_record_census_approved": False,
+    })
+    assert "private" not in str(report)
+    assert report["approvals"] == report["publications"] == 0
+
+
+
 @pytest.mark.parametrize("failure", [False, True])
 def test_teramo_exact_successor_physical_profile_is_not_approval(monkeypatch, failure):
     from white_list_archive.acquisition import late_november_pdf_preflight as preflight
