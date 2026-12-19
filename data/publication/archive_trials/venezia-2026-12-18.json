@@ -1,0 +1,80 @@
+{
+  "config": {
+    "schema_version": 1,
+    "verified_at": "2026-09-11",
+    "sources": [
+      {
+        "source_key": "venezia-listed",
+        "authority_key": "venezia",
+        "authority_name": "Prefettura di Venezia",
+        "register_key": "venezia-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "listed",
+        "reference_date": "2026-12-18",
+        "last_source_update": "2026-12-18",
+        "last_source_update_basis": "Date printed with the role title on every PDF page. No event date inferred.",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/101/2026-12/whitelist_2.pdf",
+        "sha256": "c27afbd0209b87e69158c39c8119fecb5222e20083d86e29b14c2184ada9e87d",
+        "approval_mode": "raw_sha256",
+        "parser": "selective_venezia_listed",
+        "expected_source_rows": 1615
+      },
+      {
+        "source_key": "venezia-applicants",
+        "authority_key": "venezia",
+        "authority_name": "Prefettura di Venezia",
+        "register_key": "venezia-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "applicant",
+        "reference_date": "2026-12-18",
+        "last_source_update": "2026-12-18",
+        "last_source_update_basis": "Date printed with the role title on every PDF page. No event date inferred.",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/101/2026-12/requestlist_2.pdf",
+        "sha256": "900b3aad8cca3ad4b3efa919f3d5a72b2bd9ac5bb8997763b1c07af4c25c6194",
+        "approval_mode": "raw_sha256",
+        "parser": "selective_venezia_applicant",
+        "expected_source_rows": 307
+      }
+    ]
+  },
+  "changes": {
+    "venezia-listed": {
+      "count": 1615,
+      "statuses": {
+        "listed": 600,
+        "other_or_unknown": 1015
+      },
+      "records_sha256": "a3477ea6ecd5bea8e99a3edbc37cd65a56039b76335ac7988dfc70d3b6ed78eb",
+      "reference_date": "2026-12-18",
+      "parser": "selective_venezia_listed",
+      "sha256": "c27afbd0209b87e69158c39c8119fecb5222e20083d86e29b14c2184ada9e87d"
+    },
+    "venezia-applicants": {
+      "count": 307,
+      "statuses": {
+        "other_or_unknown": 98,
+        "pending": 209
+      },
+      "records_sha256": "b591bf9180dfe367998f01e0d7373121f5e3c9b3ff0889291bc2d9ac4d960eea",
+      "reference_date": "2026-12-18",
+      "parser": "selective_venezia_applicant",
+      "sha256": "900b3aad8cca3ad4b3efa919f3d5a72b2bd9ac5bb8997763b1c07af4c25c6194"
+    }
+  },
+  "robot_revision": "207d77a098fc55ddf47ba011486b11a2e1945c3f",
+  "parser_versions": {
+    "venezia-listed": "1",
+    "venezia-applicants": "1"
+  },
+  "trial": {
+    "schema_version": 1,
+    "baseline_manifest_sha256": "cb82e24c9785df4a8974ae8fb477084f48dc8c7d9a20173236d47af18550a150",
+    "source_config_sha256": "669d587a35128f7f10b59405ee36f753eb9d447cd75f055402a09e77f9b47b82",
+    "expansion_authorities": [
+      "venezia"
+    ],
+    "review_document": "docs/sources/selective-private-trial.md"
+  }
+}
