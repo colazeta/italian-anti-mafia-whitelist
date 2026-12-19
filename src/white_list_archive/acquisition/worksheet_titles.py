@@ -3,12 +3,13 @@ from __future__ import annotations
 
 from io import BytesIO
 import re
+from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 from . import rotating_coverage as rotation
 from .capture_bindings import _role
 
-# Select by original identity only. Neither ordering nor path establishes a role.
+# Historical comparison set. Neither ordering nor path establishes a role.
 ORIGINALS = {
     "terni": {"4f17418efbfb97d0f962118ecd3178804099d7c88f586bc972c39355dfa1ae2a": 68774},
     "novara": {"15a8f758981156b42202eb5824fffdfb6e52d2948b642a95942eac68326bc358": 37028,
@@ -36,7 +37,7 @@ def _settings(member):
     return bool(re.fullmatch(r"xl/printerSettings/printerSettings[1-9][0-9]{0,2}\.bin", member.filename))
 
 
-def titles(raw):
+def titles(raw, *, profile=False):
     """Report sheet tab hints separately from captions preceding a recognised column header."""
     from openpyxl import load_workbook
     from .new_authority_archive_probe import header_clues
@@ -82,13 +83,52 @@ def titles(raw):
                 elif values:
                     # Do not scan later lines as possible titles after an unknown grid starts.
                     break
-        return dict(sheet_hints=sorted(tab-{None}), caption_hints=sorted(captions-{None}),
-                    headers=headers, excluded_printer_settings=settings)
+        result = dict(sheet_hints=sorted(tab-{None}), caption_hints=sorted(captions-{None}),
+                      headers=headers, excluded_printer_settings=settings)
     finally:
         workbook.close()
+    if profile:
+        # A physical grid is useful even if no caption names the population.
+        # Retain only closed counts. A failed geometry check must remain visible.
+        from .new_authority_archive_probe import workbook_structure
+        try:
+            sheets = workbook_structure(stream.getvalue())["worksheets"]
+            result["grid"] = [
+                {k: sheet[k] for k in ("physical_rows", "physical_columns", "row_shapes",
+                                      "recognised_header_role_counts", "ambiguous_header_rows",
+                                      "partial_header_role_combinations", "aligned_rows_not_record_census",
+                                      "repeated_header_subtype_columns_unbound")}
+                for sheet in sheets
+            ]
+        except Exception:
+            result["grid_unverified"] = True
+    return result
 
 
-def inspect_titles(robot, report, store, proofs):
+def _linked_entries(robot, report, start, documents):
+    """Re-establish each input from this sweep. Never transfer an old binding."""
+    urls = {url for url in documents if urlsplit(url).path.lower().endswith(".xlsx")}
+    if len(urls) != len(ORIGINALS[robot["authority_key"]]):
+        raise ValueError("Changed workbook count")
+    mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    found = {}
+    for url in sorted(urls):
+        resource = report["resources"][url]
+        if (not rotation.robots.allowed(url, robot["allowed_hosts"])
+                or resource.get("resolved_url") != url or url not in report["captured_urls"]
+                or url not in report["discovered_documents"]):
+            raise ValueError("Unbound workbook")
+        entry = rotation._entry(report, url, "candidate", start)
+        if (not entry or entry["state"]["byte_size"] > 100_000
+                or any(str(r.get("content_type", "")).split(";")[0].strip().lower() != mime
+                       for r in (entry["state"], resource))
+                or entry["state"]["sha256"] in found):
+            raise ValueError("Unverified or duplicate workbook")
+        found[entry["state"]["sha256"]] = entry
+    return found
+
+
+def inspect_titles(robot, report, store, proofs, *, linked_documents=None):
     key = robot["authority_key"]
     if key not in ORIGINALS:
         return None
@@ -98,21 +138,27 @@ def inspect_titles(robot, report, store, proofs):
                 or report.get("checked_at") != report.get("last_successful_check_at")):
             raise ValueError("Incomplete territorial check")
         start = rotation.transform._capture_timestamp_utc(report["checked_at"])
+        if start is None:
+            raise ValueError("Missing check time")
         results = {}
         stage = "index"
-        for url, resource in report["resources"].items():
-            digest = resource.get("sha256")
-            if digest not in ORIGINALS[key] or resource.get("last_checked_at") != report["checked_at"]:
-                continue
-            if (not rotation.robots.allowed(url, robot["allowed_hosts"]) or resource.get("resolved_url") != url
-                    or digest in results or resource["byte_size"] != ORIGINALS[key][digest]):
-                raise ValueError("Ambiguous input")
-            entry = rotation._entry(report, url, "candidate", start)
-            if not entry:
-                raise ValueError("Missing discovery receipt")
-            results[digest] = entry
-        if set(results) != set(ORIGINALS[key]):
-            raise ValueError("Incomplete comparison")
+        if linked_documents is not None:
+            results = _linked_entries(robot, report, start, linked_documents)
+        else:
+            # Standalone replay of the exact historical inputs only.
+            for url, resource in report["resources"].items():
+                digest = resource.get("sha256")
+                if digest not in ORIGINALS[key] or resource.get("last_checked_at") != report["checked_at"]:
+                    continue
+                if (not rotation.robots.allowed(url, robot["allowed_hosts"]) or resource.get("resolved_url") != url
+                        or digest in results or resource["byte_size"] != ORIGINALS[key][digest]):
+                    raise ValueError("Ambiguous input")
+                entry = rotation._entry(report, url, "candidate", start)
+                if not entry:
+                    raise ValueError("Missing discovery receipt")
+                results[digest] = entry
+            if set(results) != set(ORIGINALS[key]):
+                raise ValueError("Incomplete comparison")
     except Exception:
         return {"status": "unverified", "stage": stage}
 
@@ -125,8 +171,13 @@ def inspect_titles(robot, report, store, proofs):
         try:
             raw, proofs["workbook_"+digest] = rotation._verify(store, entry)
             stage = "workbook"
-            outputs[digest] = titles(raw)
+            outputs[digest] = titles(raw, profile=linked_documents is not None)
+            if outputs[digest].get("grid_unverified"):
+                failed = True
         except Exception:
             failed = True
             outputs[digest] = {"unverified": stage}
-    return {"status": "unverified" if failed else "diagnostic_only", "originals": outputs}
+    result = {"status": "unverified" if failed else "diagnostic_only", "originals": outputs}
+    if linked_documents is not None:
+        result["changed_since_reference"] = len(results.keys() - ORIGINALS[key].keys())
+    return result

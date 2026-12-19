@@ -104,3 +104,101 @@ def test_html_equality_is_separate_from_a_physical_review():
 ])
 def test_exact_authority_attachment_label_aliases(authority, label, expected):
     assert c.classify(label, authority) == expected
+
+
+@pytest.mark.parametrize("problem", [
+    None, "page", "unlinked", "missing", "extra", "stale", "redirect", "mimetype",
+    "oversize", "duplicate", "not_captured", "not_discovered", "receipt", "geometry",
+])
+def test_current_workbooks_require_live_links_and_independent_archive_proof(tmp_path, monkeypatch, problem):
+    from io import BytesIO
+    from hashlib import sha256
+    from openpyxl import Workbook
+
+    args, _ = _fixture(monkeypatch)
+    report = args[0]["robots"]["prova"]
+    resources = report["resources"]
+    files = {}
+    for i, url in enumerate([LEFT, RIGHT]):
+        path = url.replace(".pdf", ".xlsx")
+        w = Workbook()
+        w.active.append(["Denominazione", "Codice fiscale", "Data iscrizione"])
+        w.active.append(["private row", str(i), None])
+        buf = BytesIO()
+        w.save(buf)
+        files[path] = buf.getvalue()
+        r = resources[path] = resources.pop(url)
+        body = files[path]
+        sha = sha256(body).hexdigest()
+        r.update(resolved_url=path, archived_sha256=sha)
+        for part in (r, r["capture_history"][0]):
+            part.update(sha256=sha, byte_size=len(body),
+                        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+    one, two = files
+    monkeypatch.setitem(c.worksheet_titles.ORIGINALS, "prova",
+                        {resources[one]["sha256"]: len(files[one]), "a"*64: 234})
+    links = list(files)
+    report.update(discovered_documents=list(files), captured_urls=list(resources))
+    last = resources[two]
+    if problem == "page":
+        resources[PAGE]["resolved_url"] = PAGE + "/other"
+    if problem == "unlinked":
+        links.remove(two)
+    if problem == "missing":
+        del resources[two]
+    if problem == "extra":
+        links.append(two.replace("2.xlsx", "3.xlsx"))
+    if problem == "stale":
+        last["last_checked_at"] = "2026-01-01T10:00:00Z"
+    if problem == "redirect":
+        last["resolved_url"] = one
+    if problem == "mimetype":
+        last["capture_history"][0]["content_type"] = "application/pdf"
+    if problem == "oversize":
+        last["byte_size"] = last["capture_history"][0]["byte_size"] = 100001
+    if problem == "duplicate":
+        last["sha256"] = last["archived_sha256"] = last["capture_history"][0]["sha256"] = resources[one]["sha256"]
+    if problem == "not_captured":
+        report["captured_urls"].remove(two)
+    if problem == "not_discovered":
+        report["discovered_documents"].remove(two)
+    if problem == "geometry":
+        from white_list_archive.acquisition import new_authority_archive_probe
+        def fail(*a):
+            raise ValueError("private geometry")
+        monkeypatch.setattr(new_authority_archive_probe, "workbook_structure", fail)
+
+    def verify(store, entry):
+        url = entry["url"]
+        if url == PAGE:
+            return "".join(f'<a href="{u}">White List.xlsx</a>' for u in links).encode(), {"sha256":"1"*64}
+        if problem == "receipt" and url == two:
+            raise ValueError("private value")
+        return files[url], {"sha256": resources[url]["sha256"]}
+
+    monkeypatch.setattr(c.rotation, "_verify", verify)
+    proofs, result = c.census(*args, root=tmp_path)
+    row = result["results"][0]
+    review = row["workbooks"]
+    expected = "recover_landing_evidence" if problem == "page" else "review_documentary_roles"
+    assert row["delivery"]["next_action"] == expected
+    assert result["approvals"] == result["publications"] == 0
+    assert result["workbook_checks"] == 1
+    assert all(v not in json.dumps(result) for v in ("private row", "sample1.xlsx", "Denominazione"))
+    assert "private" not in json.dumps(review)
+    if problem is None:
+        assert review["status"] == "diagnostic_only"
+        assert review["changed_since_reference"] == 1
+        assert len(review["originals"]) == 2 and len(proofs["prova"]) == 3
+        for output in review["originals"].values():
+            assert output["grid"][0]["physical_rows"] == 2
+            assert output["grid"][0]["recognised_header_role_counts"] == {
+                "name": 1, "identifier": 1, "listing_date": 1}
+    else:
+        assert review["status"] == "unverified"
+        if problem == "receipt":
+            assert "grid" in review["originals"][resources[one]["sha256"]]
+        elif problem == "geometry":
+            assert all(x["grid_unverified"] for x in review["originals"].values())
+        else:
+            assert "originals" not in review

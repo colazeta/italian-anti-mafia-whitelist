@@ -56,7 +56,7 @@ def classify(label, authority=None):
     return capture_bindings.reviewed_label(authority, normal) or _population_label(normal)
 
 
-def inspect(report, robot, store, private):
+def inspect(report, robot, store, private, *, linked_documents=None):
     k = robot['authority_key']
     item = {'authority':k, 'pages':0, 'expected':len(robot['landing_pages']), 'links':{},
             'tables':{}, 'verified':{}, 'status':'incomplete_check'}
@@ -74,6 +74,8 @@ def inspect(report, robot, store, private):
         private['page_'+str(i)] = proof
         item['pages'] += 1
         docs, _, _ = rotation.robots.discover_links(raw,url,robot['allowed_hosts'],k)
+        if linked_documents is not None:
+            linked_documents.update(docs)
         anchors = _Anchors(url,docs)
         page = Headings()
         for parser in (anchors,page):
@@ -134,8 +136,9 @@ def census(state, store, ledger, selector, catalog, revision, *, root=Path("."))
     def prepare(key):
         proof = {}
         robot, report = robots[key], state['robots'][key]
+        linked_documents = set()
         try:
-            item = inspect(report, robot, store, proof)
+            item = inspect(report, robot, store, proof, linked_documents=linked_documents)
         except Exception:
             item = {'authority':key,'status':'archive_or_page_unverified'}
         try:
@@ -149,7 +152,11 @@ def census(state, store, ledger, selector, catalog, revision, *, root=Path("."))
             item['delivery'] = {'next_action':'routing_unverified'}
         if key in worksheet_titles.ORIGINALS:
             try:
-                item['workbooks'] = worksheet_titles.inspect_titles(robot, report, store, proof)
+                if not item.get('pages') or item['pages'] != item['expected']:
+                    item['workbooks'] = {'status':'unverified', 'stage':'landing'}
+                else:
+                    item['workbooks'] = worksheet_titles.inspect_titles(
+                        robot, report, store, proof, linked_documents=linked_documents)
             except Exception:
                 item['workbooks'] = {'status':'unverified'}
         return key, proof, item
