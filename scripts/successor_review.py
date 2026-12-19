@@ -547,6 +547,11 @@ def inspect(ledger, state, store):
                         # Only the physical evidence carries over to this candidate.
                         profile["counts"].pop("candidate_date_margin_clue_pages", None)
                         profile["counts"].pop("labelled_candidate_date_clue_pages", None)
+                        # Do not expose the dated partition if either source date check fails.
+                        if (key == "foggia" and role == "applicant"
+                                and not (item["links"].get("explicit_date_labels") == 1
+                                         and item["document"].get("explicit_heading_date"))):
+                            profile.pop("foggia_applicant_partition_not_record_dispositions", None)
                         item["physical_profile"] = profile
                     except Exception:
                         item["physical_profile"] = {"state": "unverified"}
