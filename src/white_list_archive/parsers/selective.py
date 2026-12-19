@@ -7,7 +7,7 @@ from ..publishing.public_contract import public_record
 
 VERSION = "1"
 ROLES = ("listed", "applicant")
-TOTALS = {"oristano": (353, 19), "savona": (438, 27)}
+TOTALS = {"oristano": (353, 19), "savona": (438, 27), "venezia": (1615, 307)}
 PARSERS = {f"selective_{key}_{role}" for key in TOTALS for role in ROLES}
 
 
@@ -20,6 +20,9 @@ def config(key, role, day=None):
     if key == "oristano":
         from .oristano_ods import config as original
         cfg = original(role)
+    elif key == "venezia":
+        from .venezia_selective import source
+        cfg = source(role, day)
     else:
         from ..acquisition import savona_intake as sv
         spec = sv.edition(day)
@@ -114,6 +117,9 @@ def read(body, cfg):
     key, role = cfg["authority_key"], cfg["population_scope"]
     if cfg != config(key, role, cfg["reference_date"]) or sha256(body).hexdigest() != cfg["sha256"]:
         raise ValueError("Unexpected selective input")
+    if key == "venezia":
+        from .venezia_selective import read as venezia
+        return venezia(body, cfg)
     return oristano(body, role) if key == "oristano" else savona(body, role, cfg)
 
 

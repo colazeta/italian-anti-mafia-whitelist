@@ -34,6 +34,7 @@ _DEC18 = {
 }
 # Per-role, closed limits, independent of worksheet dimension metadata.
 _LAYOUT = {"listed": (1242, 10, 3), "applicant": (92, 6, 2)}
+_DEC18_LAYOUT = {"listed": (1243, 10, 3), "applicant": (93, 6, 2)}
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _DATE_FIELDS = ("application_date", "listing_date", "expiry_date")
 _MONTHS = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
@@ -71,8 +72,12 @@ class _PrivateRow:
     hidden: bool
 
 
+def _layout(raw, role):
+    return (_DEC18_LAYOUT if (sha256(raw).hexdigest(), len(raw)) == _DEC18[role] else _LAYOUT)[role]
+
+
 def _physical(raw, role):
-    height, width, sheets = _LAYOUT[role]
+    height, width, sheets = _layout(raw, role)
     with ZipFile(BytesIO(raw)) as archive:
         members = archive.infolist()
         if (len(members) > 150 or len(set(archive.namelist())) != len(members)
@@ -111,7 +116,7 @@ def _physical(raw, role):
         bad = ("cells_without_coordinates", "rows_without_coordinates",
                "unlocated_cell_with_payload_marker", "cell_row_coordinate_conflicts",
                "cells_outside_row", "out_of_policy_cell_elements")
-        tail = int(role == "applicant")
+        tail = int(role == "applicant" and height == _LAYOUT[role][0])
         if (any(part[k] for k in bad) or part["out_of_policy_explicit_row_elements"] != tail
                 or part["explicit_tail_rows_format_only"] != tail
                 or not 1 <= part["greatest_payload_marker_row"] <= height
@@ -407,7 +412,7 @@ def _caption_role(value):
     return None
 
 
-def _census(rows, hidden, role, merged=frozenset(), unsafe=frozenset()):
+def _census(rows, hidden, role, merged=frozenset(), unsafe=frozenset(), *, expected_height=None):
     private, identifiers, captions = [], Counter(), set()
     shape_counts = [Counter() for _ in range(_LAYOUT[role][1])]
     counts, dates, statuses, hints = Counter(), Counter(), Counter(), Counter()
@@ -534,14 +539,14 @@ def _census(rows, hidden, role, merged=frozenset(), unsafe=frozenset()):
                                    and counts["role_bound_caption_dates"] and len(hints) == 1
                                    and not counts["invalid_caption_dates"] else None),
         "duplicate_identifier_occurrences": sum(v-1 for v in identifiers.values()),
-        "hidden_rows": len(hidden), "row_partition_reconciled": sum(partition.values()) == _LAYOUT[role][0],
+        "hidden_rows": len(hidden), "row_partition_reconciled": sum(partition.values()) == (expected_height or _LAYOUT[role][0]),
     }
     return summary, private, identifiers, captions
 
 
 def _read(raw, role):
     path, paths, part, markers, populated, hidden, merged = _physical(raw, role)
-    height, width, _ = _LAYOUT[role]
+    height, width, _ = _layout(raw, role)
     book = load_workbook(BytesIO(raw), read_only=True, data_only=False, keep_links=False)
     try:
         by_path = {ws._worksheet_path: ws for ws in book.worksheets}
@@ -564,7 +569,7 @@ def _read(raw, role):
             matrix.append(tuple(cell.value for cell in row))
         if len(matrix) != height or not populated.issubset(seen):
             raise ValueError
-        summary, private, identifiers, captions = _census(matrix, hidden, role, merged, unsafe)
+        summary, private, identifiers, captions = _census(matrix, hidden, role, merged, unsafe, expected_height=height)
         summary.update({
             "xml_reconciled": True, "empty_worksheets": len(paths)-1,
             "active_sheet_visible": ws.sheet_state == "visible",

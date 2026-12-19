@@ -145,9 +145,14 @@ def route(row, robot, revision, selector, national):
         if day:
             result['linked_pdf_update'] = packet['linked_pdf_update'] = day
             result['next_action'] = packet['next_action'] = 'reconcile_identifier_and_review_statuses'
+    if key == 'venezia':
+        from ..parsers.venezia_selective import documentary_date
+        day = documentary_date(row, pins)
+        if day:
+            result['linked_pdf_update'] = packet['linked_pdf_update'] = day
     review = row['intake']['physical'].get('selective')
     if (review and not review.get('blocked') and national and
-            ((key == 'savona' and result.get('linked_pdf_update')) or
+            ((key in ('savona', 'venezia') and result.get('linked_pdf_update')) or
              (key == 'oristano' and action == 'reconcile_ods_context_and_sections'))):
         trial = selective_trial(key, review, revision, selector, national, result.get("linked_pdf_update"))
         for cfg in trial['config']['sources']:

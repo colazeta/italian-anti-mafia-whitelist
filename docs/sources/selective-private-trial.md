@@ -23,3 +23,18 @@ Nel [censimento con rilettura nazionale](https://github.com/colazeta/italian-ant
 | Richiedenti | 28 | 0 | 0 | 28 | 0 | 0 |
 
 La partizione assegna ogni riga a una sola classe prima del filtro. Le 135 presenze societarie formano un sottoinsieme delle 225 candidate. I conteggi per motivo di sospensione non coincidono con quelli delle diciture originali, perché una riga può presentare più anomalie. La prova nazionale provvisoria conserva tutte le 142 serie già selezionate. Il [file di prova](../../data/publication/archive_trials/savona-2026-12-18.json) riproduce l’impronta `626133ef2d1a5c2eb2d9846b40d8465e8edb3891e66e1aefd4d5e28b367b5741`. Serve ancora la verifica sul file integrato prima della distribuzione societaria. Nessuna autorizzazione al rilascio del registro integrale.
+
+## Venezia · coppia del 18 dicembre 2026
+
+Il [censimento verificato](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50486130967/job/155778464446) ha riletto le due coppie di ricevute di scoperta e di serie. La [pagina istituzionale](https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list) e le pagine separate delle [iscritte](https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-imprese-iscritte) e delle [richiedenti](https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-richiedenti) individuano due PDF separati. La data compare in testa a tutte le pagine con il titolo coerente. Indica il documento. Non è attribuita ai singoli atti.
+
+| Documento | Pagine fisiche | Gruppi osservati | Prima lettura coerente | Da isolare già al primo controllo |
+| --- | ---: | ---: | ---: | ---: |
+| Iscritte | 20 | 1.615 | 1.499 | 116 |
+| Richiedenti | 7 | 307 | 262 | 45 |
+
+Non risulta una numerazione stampata verificabile su tutte le pagine. Il conteggio usa le pagine fisiche di ciascun originale verificato. Ciascuna contiene una griglia. Un’unica intestazione per documento rimane applicabile in presenza di geometria e campioni strutturali concordanti lungo tutte le pagine successive. Non deduplicare le attività multiple. Conservare il riferimento privato a pagina e progressivo del gruppo.
+
+La seconda lettura, con PDFium, deve concordare con la prima su tutte le celle della riga, tollerando solo la normalizzazione degli spazi. Una discordanza sospende il gruppo. Sospendere anche celle unite, identificativi non univoci o non validi, identità discordanti, diciture di esito o aggiornamento e anomalie del calendario. La pagina delle iscritte non consente di attribuire con certezza entrambe le date alle singole fasi amministrative. Usarle esclusivamente per escludere coppie disordinate o che non comprendono il giorno del documento. Per le domande richiedere la colonna esplicita e sospendere quelle successive al giorno del documento. Nessuna data individuale, attività libera o annotazione confluisce nella selezione. Lo stato descrive esclusivamente la presenza nel rispettivo elenco.
+
+La verifica riguarda soltanto le due impronte del 18 dicembre. Per la prova privata occorrono entrambe le serie, il controllo dei collegamenti, l’intera partizione e la riproduzione nazionale. Il conteggio delle righe in sospeso comprende anche quelle scartate dal successivo filtro societario. Nessuna approvazione alla distribuzione del registro o degli originali.
