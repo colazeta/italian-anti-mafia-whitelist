@@ -138,6 +138,7 @@ Without a private destination the queue still emits only its fixed status report
 | `proposal_for_review` | Inspect the paired Markdown and request, confirm the prior decision and protected evidence, then follow the reviewed replay and delivery route above. Recheck the selector after each delivery. |
 | `replacement_for_review` | A request exists but differs from the currently valid proposal or its document. Review the differences and any prior delivery before a separate change. Never overwrite an earlier proof. |
 | `assessment_required`, `replay_required` | Obtain the missing factual assessment or a fresh national replay on the selected baseline. |
+| `variant_review` | Two or more distinct latest trials have exactly the same population dates and individually verified assessments. Inspect the private `variant_review/<authority>/variant-review.json` (aggregate profiles and whether each baseline matches the selector); no variant is selected and no request or policy is prepared. Resolve the documentary conflict and replay against the current selector before any separate distribution review. Missing proofs, identical duplicate trials and incomparable dates still fail closed. |
 | `unverified`, `decision_review` | Resolve the evidence, scope, validity or limit issue for this authority only. |
 | `request_exists`, `already_selected` | The request and its exact document still match the active decision, or the release has already been selected. Check delivery and review past copies separately. |
 

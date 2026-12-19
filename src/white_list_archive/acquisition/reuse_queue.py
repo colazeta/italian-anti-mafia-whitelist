@@ -29,14 +29,18 @@ def _trials(authority):
     return candidates
 
 
-def _latest(candidates):
+def _latest_candidates(candidates):
     # A missing assessment on a newer trial must never select an older one.
     if not candidates:
         raise ValueError("No current trials")
-    # Require one latest trial across ALL populations, including when their dates differ.
-    winners = [(p, t, dates) for p, t, dates in candidates
-               if all(dates.keys() == other.keys() and all(dates[k] >= other[k] for k in dates)
-                      for _, _, other in candidates)]
+    # Require dominance across ALL populations, including when their dates differ.
+    return [(p, t, dates) for p, t, dates in candidates
+            if all(dates.keys() == other.keys() and all(dates[k] >= other[k] for k in dates)
+                   for _, _, other in candidates)]
+
+
+def _latest(candidates):
+    winners = _latest_candidates(candidates)
     if len(winners) != 1:
         raise ValueError("Ambiguous latest trial")
     return winners[0]
@@ -100,8 +104,35 @@ def _impact(candidates, path, days, current):
                 status_sets_changed=baseline["allowed_statuses"] != current["allowed_statuses"])
 
 
+def _variant_report(winners, selector, today):
+    """Describe verified same-date alternatives privately, without selecting one."""
+    if len(winners) < 2:
+        raise ValueError("Not a competing latest edition")
+    dates = winners[0][2]
+    if (any(other != dates for _, _, other in winners)
+            or any(day > today for day in dates.values())
+            or len({sheets.digest(trial["changes"]) for _, trial, _ in winners}) != len(winners)):
+        raise ValueError("Unresolved trial conflict")
+    variants = []
+    for path, trial, _ in sorted(winners, key=lambda candidate: candidate[0].name):
+        proof, template = _verified(path, trial)
+        variants.append(dict(trial_sha256=proof["trial_sha256"],
+                             code_revision=proof["code_revision"],
+                             counts=template["max_counts"],
+                             baseline_matches_selector=(
+                                 trial["trial"]["baseline_manifest_sha256"] == sheets.digest(selector))))
+    return dict(schema_version=1, review_required=True, publication_approved=False,
+                dates={key: day.isoformat() for key, day in dates.items()}, variants=variants)
+
+
 def _assess(authority, today, selector, config, *, impact=None):
     candidates = _trials(authority)
+    winners = _latest_candidates(candidates)
+    if len(winners) > 1:
+        # A same-day correction is not a newer date. Both verified profiles can
+        # inform a private review, but neither may be selected by this queue.
+        report = _variant_report(winners, selector, today)
+        return "variant_review", {"variant-review.json": sheets.encoded(report)}
     path, trial, days = _latest(candidates)
     stem = path.stem
     if path != sheets.trial_path(stem):

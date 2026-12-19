@@ -285,3 +285,35 @@ def test_private_comparison_never_falls_back_to_an_older_profile(monkeypatch, ca
     assert broken["comparison"] == "baseline_unverified" and "changes" not in broken
     assert "private diagnostic" not in str(broken)
     assert not capsys.readouterr().out
+
+
+def test_same_date_correction_requires_variant_review_without_selecting_or_proposing(monkeypatch):
+    candidates = [item for item in queue._trials("taranto")
+                  if item[0].stem in {"taranto-2026-12-18",
+                                      "taranto-2026-12-18-rcb6684e66ff7aa35"}]
+    assert len(candidates) == 2
+    monkeypatch.setattr(queue, "_trials", lambda authority: candidates)
+    # The existing proof tests isolate the real git ancestry gate in this way.
+    monkeypatch.setattr(queue, "_pinned", lambda path, revision: None)
+    selector = json.loads((sheets.ROOT / "public_snapshot.json").read_bytes())
+    config = json.loads((sheets.ROOT / "multi_prefecture_pilot.json").read_bytes())
+    impact = {}
+    state, files = queue._assess("taranto", date(2026, 12, 19), selector, config, impact=impact)
+    assert state == "variant_review" and not impact
+    assert set(files) == {"variant-review.json"}
+    report = json.loads(files["variant-review.json"])
+    assert report["publication_approved"] is False and report["review_required"]
+    assert set(report["dates"].values()) == {"2026-12-16", "2026-12-18"}
+    assert sorted(item["counts"]["rows"] for item in report["variants"]) == [627, 628]
+    assert len({item["trial_sha256"] for item in report["variants"]}) == 2
+    assert all(type(item["baseline_matches_selector"]) is bool for item in report["variants"])
+    # Neither a date tie nor the private report grants an automatic choice.
+    with pytest.raises(ValueError):
+        queue._latest(candidates)
+    def reject(path, trial):
+        raise ValueError("Unverified proof")
+    monkeypatch.setattr(queue, "_verified", reject)
+    with pytest.raises(ValueError):
+        queue._assess("taranto", date(2026, 12, 19), selector, config)
+    with pytest.raises(ValueError):
+        queue._variant_report(candidates, selector, date(2026, 12, 17))
