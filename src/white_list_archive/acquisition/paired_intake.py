@@ -35,6 +35,57 @@ def _word(raw, role):
     return result
 
 
+# These are explicit review hypotheses for the pinned Treviso pair, not
+# edition dates. A matching filename or a row date cannot establish either.
+_TREVISO_DATE_HYPOTHESES = {"listed": "2026-12-15", "applicant": "2026-11-19"}
+_TREVISO_LABELS = {
+    "ragione/denominazione sociale", "ragione sociale", "denominazione",
+    "indirizzo", "sede legale", "codice fiscale", "sezione di iscrizione",
+    "data iscrizione", "data scadenza iscrizione", "aggiornamento in corso",
+}
+_TREVISO_PAGE = re.compile(r"(?:pag(?:ina)?\.?\s*)?([0-9]{1,4})", re.I)
+
+
+def _treviso_residual_class(row, pno):
+    """One clue per unresolved physical row; no classification as a record."""
+    from .treviso_archive_preflight import role as title_role
+    from .treviso_edition_evidence import _DATE
+    cells = [" ".join(str(cell or "").casefold().split()) for cell in row]
+    filled = [cell for cell in cells if cell]
+    if not filled:
+        raise ValueError("Empty residual")
+    if len(filled) == 1:
+        marker = _TREVISO_PAGE.fullmatch(filled[0])
+        if marker and int(marker[1]) == pno:
+            return "page_number_clue"
+    if all(cell in _TREVISO_LABELS for cell in filled):
+        return "column_or_status_label_clue"
+    text = " ".join(filled)
+    if "white list" in text and title_role(text) in {"listed", "applicant"}:
+        return "population_title_clue"
+    if _DATE.search(text):
+        return "calendar_shape_clue"
+    return "unclassified"
+
+
+def _treviso_date_context(counts, text, prefix, role):
+    """Keep title and date contexts separate; emit no text or source dates."""
+    from .treviso_archive_preflight import role as title_role
+    from .treviso_edition_evidence import classify_header
+    profile = classify_header(text, _TREVISO_DATE_HYPOTHESES[role])
+    if profile["finding"] != "date_context_checked":
+        counts[prefix + "_unavailable"] += 1
+        return
+    declared = title_role(" ".join(text.casefold().split()))
+    counts[prefix + "_role_clue"] += declared == role
+    counts[prefix + "_role_conflict"] += declared not in {None, role}
+    for key in ("expected_long_edition_wording", "expected_short_edition_wording",
+                "expected_unlabelled", "expected_administrative_or_publication",
+                "other_edition_wording", "other_unlabelled_or_administrative",
+                "unparsed_date_shapes"):
+        counts[prefix + "_" + key] += profile[key]
+
+
 def _grid(pages, authority, role):
     """Count every grid position and examine only margins fully outside tables."""
     from . import late_november_pdf_preflight as pdf
@@ -43,7 +94,7 @@ def _grid(pages, authority, role):
         raise ValueError("Unexpected page count")
     counts = Counter(pages=len(pages))
     dates = set()
-    for page in pages:
+    for pno, page in enumerate(pages, 1):
         if not (0 < page.width <= 5000 and 0 < page.height <= 5000):
             raise ValueError("Invalid page size")
         tables = page.find_tables()
@@ -55,8 +106,14 @@ def _grid(pages, authority, role):
             bottom = max(t.bbox[3] for t in tables)
             if not 0 <= top < bottom <= page.height:
                 raise ValueError("Invalid table geometry")
-            margins = [page.crop((0, a, page.width, b)).extract_text() or ""
-                       for a, b in ((0, top), (bottom, page.height)) if b > a]
+            margins = []
+            for prefix, a, b in (("above", 0, top), ("below", bottom, page.height)):
+                if b <= a:
+                    continue
+                margin = page.crop((0, a, page.width, b)).extract_text() or ""
+                margins.append(margin)
+                if authority == "treviso":
+                    _treviso_date_context(counts, margin, prefix, role)
             text = "\n".join(margins).casefold()
             if len(text) > pdf.MAX_TEXT:
                 raise ValueError("Margin size")
@@ -70,7 +127,8 @@ def _grid(pages, authority, role):
                     else:
                         counts["other_margin_dates"] += 1
         for table in tables:
-            for row in table.extract() or []:
+            rows = table.extract() or []
+            for index, row in enumerate(rows):
                 counts["physical_rows"] += 1
                 counts["physical_cells"] += len(row)
                 if counts["physical_rows"] > pdf.MAX_ROWS or counts["physical_cells"] > pdf.MAX_CELLS:
@@ -82,8 +140,28 @@ def _grid(pages, authority, role):
                           "unresolved_multicell_rows" if flags["unanchored_nonheader_nonblank_rows"] else
                           "multicell_identifier_shape_rows")
                 counts[bucket] += 1
+                if authority == "treviso":
+                    if bucket in {"single_cell_rows", "unresolved_multicell_rows"}:
+                        kind = _treviso_residual_class(row, pno)
+                        counts["residual_" + kind] += 1
+                        position = ("only" if len(rows) == 1 else "leading" if index == 0
+                                    else "trailing" if index == len(rows) - 1 else "interior")
+                        counts["residual_position_" + position] += 1
+                    elif (bucket == "header_shape_rows"
+                          and not flags["eleven_digit_whole_cell_rows"]
+                          and not flags["sixteen_character_whole_cell_rows"]):
+                        _treviso_date_context(counts, "\n".join(str(c or "") for c in row),
+                                              "table_header", role)
         page.close()
     counts["distinct_labelled_dates"] = len(dates)
+    if authority == "treviso":
+        residual = counts["single_cell_rows"] + counts["unresolved_multicell_rows"]
+        kinds = ("page_number_clue", "column_or_status_label_clue", "population_title_clue",
+                 "calendar_shape_clue", "unclassified")
+        positions = ("only", "leading", "trailing", "interior")
+        if (sum(counts["residual_" + k] for k in kinds) != residual or
+                sum(counts["residual_position_" + k] for k in positions) != residual):
+            raise ValueError("Unreconciled residual partition")
     return dict(counts)
 
 

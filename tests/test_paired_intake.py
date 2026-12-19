@@ -63,3 +63,56 @@ def test_reviewed_diagnostic_is_partial_when_tables_are_missing(monkeypatch):
     result = first_edition.inspect(dict(authority_key='treviso'),{},None,{},dict(listed=b'1',applicant=b'2'))
     assert result['state'] == 'partial'
     assert 'secret' not in json.dumps(result) and 'trial' not in json.dumps(result)
+
+
+def test_treviso_residual_partition_and_date_context_are_diagnostic_only():
+    class Page:
+        width, height = 600, 800
+        def find_tables(self):
+            return [SimpleNamespace(bbox=(1, 120, 599, 760), extract=lambda: [
+                ["Ragione sociale", "Codice fiscale"],
+                ["1", None],
+                ["SYNTHETIC", "12345678901"],
+                [None, "Data iscrizione"],
+                ["other", "private"],
+                ["protocollo del 15/12/2026", None],
+            ])]
+        def crop(self, box):
+            text = ("Elenco imprese iscritte\nAggiornamento al 15/12/2026"
+                    if box[1] == 0 else "Pubblicazione del 15/12/2026")
+            return SimpleNamespace(extract_text=lambda: text)
+        def close(self):
+            pass
+
+    grid = paired._grid([Page()], "treviso", "listed")
+    assert grid["single_cell_rows"] == 3
+    assert grid["unresolved_multicell_rows"] == 1
+    assert grid["residual_page_number_clue"] == 1
+    assert grid["residual_column_or_status_label_clue"] == 1
+    assert grid["residual_calendar_shape_clue"] == 1
+    assert grid["residual_unclassified"] == 1
+    assert grid["residual_position_interior"] == 3
+    assert grid["residual_position_trailing"] == 1
+    assert grid["above_role_clue"] == 1
+    assert grid["above_expected_long_edition_wording"] == 1
+    assert grid["below_expected_administrative_or_publication"] == 1
+    assert grid["table_header_expected_long_edition_wording"] == 0
+    projected = first_edition._population(dict(grid=grid))
+    assert projected["grid"]["residual_unclassified"] == 1
+    assert projected["grid"]["above_expected_long_edition_wording"] == 1
+    assert not any(value in json.dumps(projected) for value in ("SYNTHETIC", "private", "15/12/2026", "12345678901"))
+
+
+def test_treviso_date_hypotheses_do_not_transfer_across_populations():
+    counts = paired.Counter()
+    paired._treviso_date_context(counts, "Imprese in attesa di iscrizione\nAggiornato al 19/11/2026",
+                                "above", "applicant")
+    assert counts["above_role_clue"] == 1
+    assert counts["above_expected_long_edition_wording"] == 1
+    counts = paired.Counter()
+    paired._treviso_date_context(counts, "Imprese iscritte\nAggiornato al 15/12/2026",
+                                "above", "applicant")
+    assert counts["above_role_conflict"] == 1
+    assert counts["above_other_edition_wording"] == 1
+    assert counts["above_expected_long_edition_wording"] == 0
+    assert paired._treviso_residual_class(["2", None], 1) == "unclassified"

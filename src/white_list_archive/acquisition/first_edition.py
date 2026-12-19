@@ -47,7 +47,15 @@ GROUPS = {
     "section_memberships": "I II III IV V VI VII VIII IX X",
     "grid": """pages tables tableless_pages multiple_table_pages authority_margin_pages population_margin_pages
         labelled_margin_dates other_margin_dates distinct_labelled_dates physical_rows physical_cells blank_rows header_shape_rows
-        single_cell_rows multicell_identifier_shape_rows unresolved_multicell_rows""",
+        single_cell_rows multicell_identifier_shape_rows unresolved_multicell_rows
+        residual_page_number_clue residual_column_or_status_label_clue residual_population_title_clue
+        residual_calendar_shape_clue residual_unclassified residual_position_only
+        residual_position_leading residual_position_trailing residual_position_interior""" + " " + " ".join(
+        prefix + "_" + key for prefix in ("above", "below", "table_header")
+        for key in ("unavailable", "role_clue", "role_conflict", "expected_long_edition_wording",
+                    "expected_short_edition_wording", "expected_unlabelled",
+                    "expected_administrative_or_publication", "other_edition_wording",
+                    "other_unlabelled_or_administrative", "unparsed_date_shapes")),
     "confirmed_wording": "nulla_osta rinnovo nulla_osta_scaduto rinnovo_scaduto in_fase_di_rinnovo",
     "counts": """nonempty formula_cells repeated_cells headerless_sheets unresolved no_layout leading_context
         direct_candidates peer_candidates header_rows section_headings section_conflicts no_section_evidence
