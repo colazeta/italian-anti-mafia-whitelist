@@ -203,6 +203,30 @@ def vercelli_landing(authority, page, destination):
             and isinstance(destination, str) and _VERCELLI_NEWS.fullmatch(destination) is not None)
 
 
+# The indexed Vercelli landing of 15 December uses abbreviated W.L.
+# labels, including a typo in the latest one. These are discovery hints,
+# not a population or date assertion. Only follow links actually present
+# on the authority's recognised landing and in its attachment directory.
+_VERCELLI_SHORT_LABELS = {
+    'agigiornamento w.l. al 15 dicembre 2026',
+    'aggiornamento w.l. al 25 novembre 2026',
+    'aggiornamento w.l. al 23/11/26',
+    'aggiornamento w.l. 18.11.2026',
+}
+
+
+def vercelli_document(url, label, page_url, hosts, authority_key):
+    if (authority_key != 'vercelli' or not allowed(page_url, hosts)
+            or not (page_url == _VERCELLI + 'white-list'
+                    or _VERCELLI_NEWS.fullmatch(page_url))):
+        return False
+    return (allowed(url, hosts)
+            and ' '.join(label.casefold().split()) in _VERCELLI_SHORT_LABELS
+            and re.fullmatch(
+                r'https://prefettura\.interno\.gov\.it/sites/default/files/15/'
+                r'2026-(?:11|12)/[A-Za-z0-9][A-Za-z0-9_.-]*\.pdf', url) is not None)
+
+
 # The two Vibo attachments have official labels without the generic White List
 # vocabulary. Limit this discovery exception to links on the corresponding
 # institutional pages and the authority's observed attachment directory.
@@ -234,7 +258,8 @@ def discover_links(data, page_url, hosts, authority_key=None):
         text = label + ' ' + urlsplit(url).path
         if (_vehicle_register(url) or EXCLUDE.search(text)
                 or (url != successor and not RELEVANT.search(text)
-                    and not vibo_document(url, page_url, hosts, authority_key))):
+                    and not vibo_document(url, page_url, hosts, authority_key)
+                    and not vercelli_document(url, label, page_url, hosts, authority_key))):
             continue
         if not allowed(url, hosts):
             if urlsplit(url).scheme in ('http', 'https'):

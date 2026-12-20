@@ -631,3 +631,32 @@ def test_vibo_discovery_exception_does_not_cross_the_two_role_pages():
     raw = f'<a href="{target}">stampa_generica_2026-12-14.pdf</a>'.encode()
     assert discover_links(raw, base + "elenco-aziende-richiedenti-liscrizione-white-list",
                           [host], "vibo-valentia") == ([], [], [])
+
+
+@pytest.mark.parametrize("label", [
+    "AGIGIORNAMENTO W.L. AL 15 DICEMBRE 2026",
+    "AGGIORNAMENTO W.L. AL 25 NOVEMBRE 2026",
+    "AGGIORNAMENTO W.L. al 23/11/26",
+    "AGGIORNAMENTO W.L. 18.11.2026",
+])
+def test_vercelli_abbreviated_labels_are_discovery_only(label):
+    host = "prefettura.interno.gov.it"
+    base = f"https://{host}/it/prefetture/vercelli/evidenza/"
+    page = base + "aggiornamento-wl-15-dicembre-2026"
+    # Synthetic filename: the rule must depend on the observed anchor, not
+    # a guessed filename or a date assigned to a source population.
+    target = f"https://{host}/sites/default/files/15/2026-12/wl-sample.pdf"
+    raw = f'<a href="{target}">{label}</a>'.encode()
+    assert discover_links(raw, page, [host], "vercelli") == ([target], [], [])
+    assert discover_links(raw, base + "white-list", [host], "vercelli") == ([target], [], [])
+    assert discover_links(raw, page, [host], "verona") == ([], [], [])
+    assert discover_links(raw, base + "other", [host], "vercelli") == ([], [], [])
+    assert discover_links(raw, page, [], "vercelli") == ([], [], [])
+    for other in (target.replace("/15/", "/16/"), target + "?download=1",
+                  target.replace(".pdf", ".doc"), target.replace("https:", "http:")):
+        bad = f'<a href="{other}">{label}</a>'.encode()
+        assert discover_links(bad, page, [host], "vercelli") == ([], [], [])
+    assert discover_links(f'<a href="{target}">modulistica {label}</a>'.encode(),
+                          page, [host], "vercelli") == ([], [], [])
+    assert discover_links(f'<a href="{target}">W.L. altro</a>'.encode(),
+                          page, [host], "vercelli") == ([], [], [])
