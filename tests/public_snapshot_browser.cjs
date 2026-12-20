@@ -78,7 +78,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       const totals=page.locator('#source-totals');
       await totals.locator('summary').click();
       assert.equal(await totals.locator('article').count(),4);
-      assert.match(await totals.locator('[data-authority=potenza]').innerText(),/16\/12\/2026 · osservazione/);
+      assert.match(await totals.locator('[data-authority=potenza]').innerText(),/20\/12\/2026 · osservazione/);
       assert.deepEqual(await totals.locator('[data-authority=biella] dd').allTextContents(),['205','23','20']);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       const historyPanel=totals.locator('#potenza-history');
@@ -86,13 +86,13 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       const [potenzaFile]=await Promise.all([page.waitForEvent('download'),historyPanel.locator('a[download]').click()]);
       assert.equal(potenzaFile.suggestedFilename(),'potenza-osservazioni.csv');
       assert.deepEqual(fs.readFileSync(await potenzaFile.path(),'utf8').trim().split('\n').slice(1).map(s=>s.split(',').slice(0,5).join(',')),
-        ['2026-12-13,272,410,376,1058','2026-12-16,271,411,381,1063']);
+        ['2026-12-13,272,410,376,1058','2026-12-16,271,411,381,1063','2026-12-20,271,411,381,1063']);
       const [countsFile]=await Promise.all([page.waitForEvent('download'),totals.locator('a[download="stati-documentali.csv"]').click()]);
       assert.equal(countsFile.suggestedFilename(),'stati-documentali.csv');
       const csv=fs.readFileSync(await countsFile.path(),'utf8').trim().split('\n');
       assert.deepEqual(csv.slice(1).map(s=>s.split(',').slice(0,7).join(',')),[
         'Biella,2026-12-14,edizione,205,23,20,248','Como,2026-12-15,edizione,350,46,17,413',
-        'Potenza,2026-12-16,osservazione,271,411,381,1063','Taranto,,edizioni_distinte,222,178,228,628']);
+        'Potenza,2026-12-20,osservazione,271,411,381,1063','Taranto,,edizioni_distinte,222,178,228,628']);
       assert.ok(csv.every(line=>line.split(',').length===10));
       assert.deepEqual(csv.at(-1).split(',').slice(-2),['2026-12-16','2026-12-18']);
       assert.match(await totals.locator('[data-authority=taranto]').innerText(),/Iscritte 16\/12\/2026 · Richiedenti 18\/12\/2026/);
