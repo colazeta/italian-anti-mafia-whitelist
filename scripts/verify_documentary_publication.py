@@ -62,8 +62,7 @@ STATUS_TRIALS = {
                         49868998091, 153673823028, 'edizione'),
     'taranto-2026-12-18-rcb6684e66ff7aa35': ('0505fcb1ead73199b12a07f98a949a225b0325097fc520c206cecba97a5cda8b',
                         50484870932, 155774606352, 'edizioni_distinte'),
-    'potenza-2026-12-16': ('e0dc7abc234679e7e60481519fcdf0b86c8c9101a03d0eff01f24e1a83505647',
-                           50041753211, 154265424534, 'osservazione'),
+    'potenza-2026-12-20': ('96bf18534c1025858fd3257c18a50a01eba9d000d935b9b704326d45d55f096e', 50615579148, 156181492219, 'osservazione'),
 }
 STATUS_DATA = re.compile(rb"^const STATUS_TOTALS = (.+); // documentary counts$", re.M)
 CATEGORIES = ('listed', 'renewal_update_in_progress', 'pending')
@@ -141,10 +140,12 @@ def potenza_history():
            49120304516, 151099850375, 'osservazione')
     prior = status_row(stem, json.loads((ROOT/'data/publication/archive_trials'/
                                          (stem+'.json')).read_bytes()), pin)
+    middle = status_row('potenza-2026-12-16', json.loads((ROOT/'data/publication/archive_trials/potenza-2026-12-16.json').read_bytes()), ('e0dc7abc234679e7e60481519fcdf0b86c8c9101a03d0eff01f24e1a83505647',
+                           50041753211, 154265424534, 'osservazione'))
     current, = [r for r in status_totals() if r['authority'] == 'potenza']
-    if current['basis'] != 'osservazione' or current['day'] <= prior['day']:
+    if current['basis'] != 'osservazione' or not prior['day'] < middle['day'] < current['day']:
         raise ValueError('Unverified Potenza chronology')
-    return [prior, current]
+    return [prior, middle, current]
 
 
 def status_identities():
