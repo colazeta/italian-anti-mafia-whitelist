@@ -317,3 +317,109 @@ def test_same_date_correction_requires_variant_review_without_selecting_or_propo
         queue._assess("taranto", date(2026, 12, 19), selector, config)
     with pytest.raises(ValueError):
         queue._variant_report(candidates, selector, date(2026, 12, 17))
+
+def test_baseline_only_replay_needs_its_own_receipt_and_is_not_a_new_edition(sample, monkeypatch):
+    trial, profile, _, policy_file = sample
+    policy_file.unlink()
+    selector = {"schema_version": 1}
+    config = deepcopy(trial["config"])
+    for source in config["sources"]:
+        source["reference_date"] = "2026-09-01"
+    trial["trial"].update(baseline_manifest_sha256=sheets.digest(selector),
+                          source_config_sha256=sheets.digest(trial["config"]))
+    previous_trial = deepcopy(trial)
+    previous_trial["trial"]["baseline_manifest_sha256"] = "a" * 64
+    old = sheets.trial_path("taranto-prior-baseline")
+    new = sheets.trial_path("taranto-current-baseline")
+    old.parent.mkdir()
+    old.write_text(sheets.encoded(previous_trial))
+    new.write_text(sheets.encoded(trial))
+    monkeypatch.setattr(queue, "_pinned", lambda path, revision: None)
+
+    def assess_file(path, value, job):
+        proof = sheets.receipt(value, make_summary(value, profile), sheets.RUN + job)
+        sheet, template = sheets.draft(value, proof)
+        folder = Path("docs/publication/riuso") / path.stem
+        folder.mkdir(parents=True)
+        (folder / "verifica.json").write_text(sheets.encoded(proof))
+        (folder / "scheda.md").write_text(sheet)
+        (folder / "proposta.json").write_text(sheets.encoded(template))
+        return folder / "verifica.json"
+
+    prior_proof = assess_file(old, previous_trial, "1")
+    assert queue._assess("taranto", DAY, selector, config) == ("assessment_required", None)
+    assess_file(new, trial, "2")
+    impact = {}
+    state, files = queue._assess("taranto", DAY, selector, config, impact=impact)
+    assert state == "controller_review"
+    assert set(files) == {new.stem + ".pending.json"}
+    assert json.loads(next(iter(files.values())))["decision"] == "pending"
+    assert impact["comparison"] == "first_documented_profile"
+    assert impact["publication_approved"] is False
+    assert queue._assess("taranto", DAY, {"schema_version": 2}, config) == ("replay_required", None)
+
+    # A same-date documentary correction must still surface as a separate
+    # variant even after the earlier edition has a verified national replay.
+    corrected = deepcopy(trial)
+    source = corrected["config"]["sources"][0]
+    source["sha256"] = "e" * 64
+    corrected["changes"][source["source_key"]].update(sha256=source["sha256"], records_sha256="f" * 64)
+    corrected["trial"]["source_config_sha256"] = sheets.digest(corrected["config"])
+    variant = sheets.trial_path("taranto-correction")
+    variant.write_text(sheets.encoded(corrected))
+    assess_file(variant, corrected, "3")
+    state, files = queue._assess("taranto", DAY, selector, config)
+    assert state == "variant_review"
+    report = json.loads(files["variant-review.json"])
+    assert len(report["variants"]) == 2 and report["publication_approved"] is False
+    assert all(item["baseline_matches_selector"] for item in report["variants"])
+    variant.unlink()
+
+    # With a genuinely later edition, the two historical replay files must
+    # yield one previous documented profile, not an ambiguous impact baseline.
+    newer = deepcopy(trial)
+    for index, source in enumerate(newer["config"]["sources"]):
+        source.update(reference_date=DAY.isoformat(), last_source_update=DAY.isoformat(),
+                      sha256=str(index + 1) * 64)
+        newer["changes"][source["source_key"]].update(
+            reference_date=DAY.isoformat(), sha256=source["sha256"], records_sha256=str(index + 3) * 64)
+    newer["trial"]["source_config_sha256"] = sheets.digest(newer["config"])
+    later = sheets.trial_path("taranto-later-edition")
+    later.write_text(sheets.encoded(newer))
+    assess_file(later, newer, "4")
+    impact = {}
+    state, _ = queue._assess("taranto", DAY, selector, config, impact=impact)
+    assert state == "controller_review"
+    assert impact["comparison"] == "last_documented_profile"
+    assert impact["previous_counts"] == impact["counts"]
+    assert not any(impact["changes"].values())
+    later.unlink()
+
+    verified = queue._verified
+
+    def different_profile(path, value):
+        proof, template = verified(path, value)
+        return (dict(proof, reuse_sha256="b" * 64) if path == old else proof), template
+
+    monkeypatch.setattr(queue, "_verified", different_profile)
+    with pytest.raises(ValueError):
+        queue._assess("taranto", DAY, selector, config)
+    monkeypatch.setattr(queue, "_verified", verified)
+
+    # A same-baseline duplicate, different original context or missing predecessor
+    # proof never turns a tie into a current selection.
+    duplicate = sheets.trial_path("taranto-duplicate")
+    duplicate.write_bytes(new.read_bytes())
+    with pytest.raises(ValueError):
+        queue._assess("taranto", DAY, selector, config)
+    duplicate.unlink()
+    changed = deepcopy(previous_trial)
+    changed["robot_revision"] = "b" * 40
+    old.write_text(sheets.encoded(changed))
+    with pytest.raises(ValueError):
+        queue._assess("taranto", DAY, selector, config)
+    old.write_text(sheets.encoded(previous_trial))
+    prior_proof.unlink()
+    with pytest.raises(ValueError):
+        queue._assess("taranto", DAY, selector, config)
+

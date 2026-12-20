@@ -87,7 +87,8 @@ def _impact(candidates, path, days, current):
     if not older:
         return dict(report, comparison="first_documented_profile")
     try:
-        previous, trial, dates = _latest(older)
+        group, = _replay_groups(_latest_candidates(older))
+        previous, trial, dates = _replay_representative(group)
         _, baseline = _verified(previous, trial)
         if baseline["source_scope_sha256"] != current["source_scope_sha256"]:
             return dict(report, comparison="scope_changed")
@@ -125,15 +126,68 @@ def _variant_report(winners, selector, today):
                 dates={key: day.isoformat() for key, day in dates.items()}, variants=variants)
 
 
+def _replay_groups(candidates):
+    """Group only identical frozen trials except for distinct national pins."""
+    groups = {}
+    for item in candidates:
+        _, trial, _ = item
+        identity = sheets.digest(dict(trial, trial={
+            key: value for key, value in trial["trial"].items()
+            if key != "baseline_manifest_sha256"
+        }))
+        groups.setdefault(identity, []).append(item)
+    for group in groups.values():
+        if len(group) > 1:
+            baselines = [trial["trial"]["baseline_manifest_sha256"] for _, trial, _ in group]
+            if (len(set(baselines)) != len(group)
+                    or any(not re.fullmatch(r"[a-f0-9]{64}", pin) for pin in baselines)):
+                raise ValueError("Ambiguous baseline replay")
+    return list(groups.values())
+
+
+def _verified_replay_profile(group):
+    """Every replay needs a separate pinned assessment and an identical profile."""
+    profiles = {_verified(path, trial)[0]["reuse_sha256"] for path, trial, _ in group}
+    if len(profiles) != 1:
+        raise ValueError("Unreconciled replay profiles")
+    return profiles.pop()
+
+
+def _replay_representative(group, selector=None):
+    """For private comparison only; never pick an unverified equivalent replay."""
+    if len(group) > 1:
+        _verified_replay_profile(group)
+    selected = sheets.digest(selector) if selector is not None else None
+    return min(group, key=lambda item: (
+        item[1]["trial"]["baseline_manifest_sha256"] != selected, item[0].name))
+
+
 def _assess(authority, today, selector, config, *, impact=None):
     candidates = _trials(authority)
     winners = _latest_candidates(candidates)
+    predecessor_profile = None
     if len(winners) > 1:
-        # A same-day correction is not a newer date. Both verified profiles can
-        # inform a private review, but neither may be selected by this queue.
-        report = _variant_report(winners, selector, today)
-        return "variant_review", {"variant-review.json": sheets.encoded(report)}
-    path, trial, days = _latest(candidates)
+        if any(day > today for _, _, dates in winners for day in dates.values()):
+            raise ValueError("Future edition")
+        groups = _replay_groups(winners)
+        if len(groups) > 1:
+            # Collapse only independently verified, equivalent replays within
+            # each variant. Never choose between distinct documentary editions.
+            representatives = [_replay_representative(group, selector) for group in groups]
+            report = _variant_report(representatives, selector, today)
+            return "variant_review", {"variant-review.json": sheets.encoded(report)}
+        current = [item for item in winners
+                   if item[1]["trial"]["baseline_manifest_sha256"] == sheets.digest(selector)]
+        # Never borrow a stale receipt for the new national comparison. Validate
+        # every predecessor, then require a fresh pinned assessment below.
+        predecessor_profile = _verified_replay_profile([item for item in winners if item not in current])
+        if not current:
+            return "replay_required", None
+        (path, trial, days), = current
+        # Equivalent, verified replays are not earlier documentary editions.
+        candidates = [item for item in candidates if item[0] == path or item not in winners]
+    else:
+        path, trial, days = _latest(candidates)
     stem = path.stem
     if path != sheets.trial_path(stem):
         raise ValueError("Invalid trial name")
@@ -153,6 +207,8 @@ def _assess(authority, today, selector, config, *, impact=None):
     if not (folder / "verifica.json").exists():
         return "assessment_required", None
     proof, template = _verified(path, trial)
+    if predecessor_profile is not None and proof["reuse_sha256"] != predecessor_profile:
+        raise ValueError("Unreconciled current replay profile")
     if any(date.fromisoformat(s["reference_date"]) > today for s in sources.values()):
         raise ValueError("Future edition")
     if impact is not None:
