@@ -235,10 +235,36 @@ POTENZA_NEXT = (
 )
 
 
-def _potenza_next_comparison(source, robot, entry, raw, proof, store, physical):
+def _successor_boundary(source, robot, entry, physical, after):
+    """Two distinct dated captures of one body. The second day is observational only."""
+    from datetime import date
+    key, digest = source['source_key'], entry['sha256']
+    rows = robot['resources'][source['resource_url']]['capture_history']
+    days = {}
+    seen = set()
+    for item in rows:
+        if (item.get('source_key') != key or item.get('sha256') != digest
+                or item.get('byte_size') != entry['byte_size'] or item.get('http_status') != 200
+                or item.get('reference_date') is not None):
+            continue
+        stamp = _capture_timestamp_utc(item['captured_at'])
+        if not stamp or stamp.date() <= date.fromisoformat(after):
+            continue
+        if not item['capture_id'] or item['capture_id'] in seen:
+            raise ValueError('Ambiguous observation receipt')
+        seen.add(item['capture_id'])
+        days.setdefault(stamp.date(), []).append((stamp, item['captured_at']))
+    if len(days) < 2:
+        raise ValueError('Two independent observation days required')
+    first, second = [min(days[d])[1] for d in sorted(days)[:2]]
+    expected = {k: physical[k] for k in ('listed', 'pending', 'renewal_update_in_progress')}
+    return digest, entry['byte_size'], first, second, expected
+
+
+def _potenza_next_comparison(source, robot, entry, raw, proof, store, physical, *, boundary=None):
     from hashlib import sha256
     from white_list_archive.acquisition import paired_discovery
-    digest, size, prior_at, observed_at, expected = POTENZA_NEXT
+    digest, size, prior_at, observed_at, expected = boundary or POTENZA_NEXT
     if (source['source_key'] != 'potenza-combined' or source['authority_key'] != 'potenza'
             or entry['sha256'] != digest or len(raw) != size or sha256(raw).hexdigest() != digest
             or proof['sha256'] != digest or proof['byte_size'] != size
@@ -279,8 +305,16 @@ BASELINES = (*HTML_PAIRS, 'potenza')
 def comparison_trial(authority):
     """Use a bound corporate pair solely to compare records, never to grant reuse."""
     if authority == 'potenza':
-        # The two-receipt comparison above intentionally fixes the earlier boundary.
-        return json.loads(Path('data/publication/archive_trials/potenza-2026-12-13.json').read_bytes())
+        from company_index import reviews
+        key = 'potenza-combined'
+        trial, = [t for path, _ in reviews().values()
+                  if set((t := json.loads(path.read_bytes()))['changes']) == {key}]
+        series, = trial['config']['sources']
+        if (series['authority_key'] != authority or series['register_key'] != 'potenza-ordinary'
+                or series['source_key'] != key or series['population_scope'] != 'listed_and_applicant'
+                or trial['parser_versions'] != {key: '2'} or series['parser'] != 'potenza_combined'):
+            raise ValueError('Different Potenza comparison contract')
+        return trial
     if authority not in HTML_PAIRS:
         raise ValueError('Unreviewed comparison')
     from company_index import reviews
@@ -371,12 +405,14 @@ def _compare_trial(source, robot, store):
     except Exception:
         # Parser messages can contain cell values. Retain the verified receipt only.
         pass
-    if (key == 'potenza-combined' and digest == POTENZA_NEXT[0]
+    if (key == 'potenza-combined' and digest != baseline['sha256']
             and result.get('physical_reconciled') is True
             and result['state'] == 'review_changed_records'):
         try:
             signatures, receipts = _potenza_next_comparison(
-                source, robot, entry, raw, proof, store, result['physical_census'])
+                source, robot, entry, raw, proof, store, result['physical_census'],
+                boundary=_successor_boundary(source, robot, entry, result['physical_census'],
+                                             baseline['reference_date']))
             result['next_trial_signatures'] = signatures
             proof = dict(proof, next_trial_receipts=receipts)
         except Exception:
