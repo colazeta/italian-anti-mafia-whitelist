@@ -19,7 +19,7 @@ def api(path):
     result = subprocess.run(
         ["curl", "--silent", "--location", "--proto", "=https", "--max-redirs", "3",
          "--retry", "2", "--max-time", "75", "--header", "@-", "--write-out", "%{http_code}", url],
-        input=("Authorization: Bearer " + os.environ["GH_TOKEN"] + "\\n").encode(),
+        input=("Authorization: Bearer " + os.environ["GH_TOKEN"] + "\n").encode(),
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=240)
     code = result.stdout[-3:]
     print("actions_api", label, result.returncode, int(code) if code.isdigit() else 0)
