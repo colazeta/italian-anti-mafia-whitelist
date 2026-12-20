@@ -1,0 +1,42 @@
+name: White List operational queues
+on:
+  workflow_run:
+    workflows: ["Transform reviewed captures into private observations"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/operational-queues.yml'
+      - 'scripts/operational_queues.py'
+      - 'data/publication/public_snapshot.json'
+      - 'data/publication/reuse_requests/**'
+
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: whitelist-operational-queues
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -e '.[publication,storage,database]'
+      - name: Reconcile selected data and prepare private reviews
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ github.event.workflow_run.id }}
+        run: python scripts/operational_queues.py
