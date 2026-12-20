@@ -125,15 +125,52 @@ def _variant_report(winners, selector, today):
                 dates={key: day.isoformat() for key, day in dates.items()}, variants=variants)
 
 
+def _baseline_only_replays(winners, today):
+    """Recognise only the same frozen trial with distinct national selector pins.
+
+    A change of original, parser, observations, source configuration, documentary
+    review or robot revision is not a replay of the same evidence.
+    """
+    identities = {
+        sheets.digest(dict(trial, trial={
+            key: value for key, value in trial["trial"].items()
+            if key != "baseline_manifest_sha256"
+        }))
+        for _, trial, _ in winners
+    }
+    if len(identities) != 1:
+        return False
+    baselines = [trial["trial"]["baseline_manifest_sha256"] for _, trial, _ in winners]
+    if (len(set(baselines)) != len(winners)
+            or any(not re.fullmatch(r"[a-f0-9]{64}", pin) for pin in baselines)
+            or any(day > today for _, _, dates in winners for day in dates.values())):
+        raise ValueError("Ambiguous baseline replay")
+    return True
+
+
 def _assess(authority, today, selector, config, *, impact=None):
     candidates = _trials(authority)
     winners = _latest_candidates(candidates)
     if len(winners) > 1:
-        # A same-day correction is not a newer date. Both verified profiles can
-        # inform a private review, but neither may be selected by this queue.
-        report = _variant_report(winners, selector, today)
-        return "variant_review", {"variant-review.json": sheets.encoded(report)}
-    path, trial, days = _latest(candidates)
+        if not _baseline_only_replays(winners, today):
+            # A same-day correction is not a newer date. Both verified profiles
+            # inform a private review; neither may be selected by this queue.
+            report = _variant_report(winners, selector, today)
+            return "variant_review", {"variant-review.json": sheets.encoded(report)}
+        current = [item for item in winners
+                   if item[1]["trial"]["baseline_manifest_sha256"] == sheets.digest(selector)]
+        # Never borrow a stale receipt for the new national comparison. Validate
+        # every predecessor, then require a fresh pinned assessment below.
+        for item in winners:
+            if item not in current:
+                _verified(item[0], item[1])
+        if not current:
+            return "replay_required", None
+        (path, trial, days), = current
+        # Equivalent, verified replays are not earlier documentary editions.
+        candidates = [item for item in candidates if item[0] == path or item not in winners]
+    else:
+        path, trial, days = _latest(candidates)
     stem = path.stem
     if path != sheets.trial_path(stem):
         raise ValueError("Invalid trial name")

@@ -195,3 +195,35 @@ distinct dates, repeated series and exclusions. Retain the verified replacement 
 If the key or inputs are missing, leave the last build intact and report the gap privately.
 Never regenerate a key during refresh. This step is separate from public delivery, never blocks
 the live corporate index and must not run in Actions. No personal linkage or new public output.
+
+### Exact replay after a directory-only selection
+
+An unchanged pair may require a new national replay when only the selector has
+advanced. Preserve the earlier trial and receipt. Deposit a distinct trial file
+that differs **only** in `trial.baseline_manifest_sha256` after independently
+checking the previous protected receipt, all frozen source and record digests,
+the unchanged target national configuration, and the five selected manifest
+pins. A new national baseline is not a new source edition. Do not fetch a
+different HTML wrapper or change the source dates, configuration, review
+document, parser versions or robot revision to manufacture a difference.
+
+The queue recognises these exact copies only when each selector digest is
+distinct, all stale predecessors have independently pinned assessment products,
+and at most one copy matches the current selector. The current copy still
+requires its own protected national trial and assessment; no earlier receipt or
+approval is transferred. A same-baseline duplicate remains an error. A changed
+frozen source context or configuration is not this exception; same-date
+documentary variants continue to require explicit review. For the impact report
+equivalent verified replays are not treated as earlier documentary editions.
+No public request is created without a separate applicable decision.
+
+For Biella, the [14 December trial](../../data/publication/archive_trials/biella-2026-12-14.json)
+and its [protected receipt](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028)
+bind 133 listed-series and 115 applicant-series observations. On 20 December,
+the current selector's three registry/history assets match the earlier
+manifest exactly; only the two directory assets differ. The recomposed national
+configuration digest also matches the original trial. The [baseline-only
+rehearsal request](../../data/publication/archive_trials/biella-2026-12-14-baseline-ed46578a.json)
+retains every documentary pin. It is not a new edition, a fresh proof, a
+distribution decision or a change to the selected registry. Require its own
+successful protected receipt before any further assessment.
