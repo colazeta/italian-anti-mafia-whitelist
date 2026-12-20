@@ -77,3 +77,55 @@ def test_readback_receipt_fails_closed_and_does_not_log_messages(monkeypatch):
     denied = check.audit(store, scanner=lambda _: pytest.fail("unverified bytes were parsed"))
     assert denied["profile_unverified"] and not denied["pdf_sha_verified"]
     assert "wrong bytes" not in repr(denied)
+
+
+
+def test_successor_date_is_only_explicit_document_clue():
+    page = Page("Aggiornamento al 15 dicembre 2026",
+                [[["Nome", "Data iscrizione"], ["PRIVATE_PAYLOAD", "15/12/2026"]]])
+    assert check.profile_pages([page], date_pattern=check.SUCCESSOR_DATE)["pages_with_explicit_date"] == 1
+    assert check.profile_pages([Page("15/12/2026")], date_pattern=check.SUCCESSOR_DATE)["pages_with_explicit_date"] == 0
+    assert check.profile_pages([Page("Aggiornamento al 15 dicembre 2026")])["pages_with_explicit_date"] == 0
+
+
+def test_successor_exact_landing_and_receipts_fail_closed(monkeypatch):
+    landing_url = "https://prefettura.interno.gov.it/it/prefetture/vercelli/evidenza/test"
+    pdf_url = "https://prefettura.interno.gov.it/sites/default/files/15/2026-12/test.pdf"
+    landing = ('<!doctype html><a href="' + pdf_url
+               + '">AGIGIORNAMENTO W.L. AL 15 DICEMBRE 2026</a>').encode()
+    pdf = b"%PDF- PRIVATE_PAYLOAD"
+    pins = [(landing_url, sha256(landing).hexdigest(), len(landing)),
+            (pdf_url, sha256(pdf).hexdigest(), len(pdf))]
+    monkeypatch.setattr(check, "SUCCESSOR_LANDING", pins[0])
+    monkeypatch.setattr(check, "SUCCESSOR_PDF", pins[1])
+    resources = {}
+    blobs = {}
+    for pin, raw, media in zip(pins, (landing, pdf), ("text/html", "application/pdf"), strict=True):
+        url, digest, size = pin
+        blobs[digest] = raw
+        resources[url] = {
+            "sha256": digest, "archived_sha256": digest, "byte_size": size,
+            "content_type": media, "source_keys": [],
+            "capture_history": [{"capture_id": "test", "source_key": "vercelli-robot-discovery",
+                                 "sha256": digest, "byte_size": size,
+                                 "content_type": media + "; charset=UTF-8" if media == "text/html" else media,
+                                 "http_status": 200, "reference_date": None}],
+        }
+    state = {"robots": {"vercelli": {"resources": resources}}}
+
+    class Store:
+        def read_digest_verified(self, key):
+            return blobs[key]
+
+    result = check.audit_successor(Store(), state, scanner=lambda _: {"pages": 1})
+    assert result["pdf_sha_verified"] and result["landing_sha_verified"]
+    assert result["candidate_label_anchors"] == 1 and result["pdf_discovery_receipts"] == 1
+    assert not result["publication_eligible"] and not result["official_edition_date_approved"]
+    assert "PRIVATE_PAYLOAD" not in repr(result)
+    resources[pdf_url]["capture_history"][0]["source_key"] = "unrelated"
+    failed = check.audit_successor(Store(), state, scanner=lambda _: pytest.fail("unverified input parsed"))
+    assert failed["profile_unverified"] and not failed["pdf_sha_verified"]
+    resources[pdf_url]["capture_history"][0]["source_key"] = "vercelli-robot-discovery"
+    blobs[pins[1][1]] = b"wrong bytes"
+    failed = check.audit_successor(Store(), state, scanner=lambda _: pytest.fail("unverified input parsed"))
+    assert failed["profile_unverified"] and failed["landing_sha_verified"] and not failed["pdf_sha_verified"]

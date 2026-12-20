@@ -429,6 +429,17 @@ jobs:
           git fetch --no-tags origin robot-state
           git show "$ROBOT_STATE_REVISION:state.json" > "${RUNNER_TEMP}/robot-state.json"
           test -s "${RUNNER_TEMP}/robot-state.json"
+      - name: Verify Vercelli December successor (source only)
+        if: ${{ always() && matrix.shard == 0 && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify Vercelli December successor') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          pin=38b6e223748d0fb7f49cd65f611dd636cd770a6b
+          git merge-base --is-ancestor "$pin" "$ROBOT_STATE_REVISION"
+          git show "$pin:state.json" > "${RUNNER_TEMP}/vercelli-successor-state.json"
+          python -m white_list_archive.acquisition.vercelli_archive_preflight \
+            --successor-state "${RUNNER_TEMP}/vercelli-successor-state.json"
       - name: Verify Oristano December ODS successors (source only)
         if: ${{ always() && matrix.shard == 2 && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify Oristano December ODS successors') }}
         continue-on-error: true
