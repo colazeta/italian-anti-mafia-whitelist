@@ -211,11 +211,15 @@ The queue recognises these exact copies only when each selector digest is
 distinct, all stale predecessors have independently pinned assessment products,
 and at most one copy matches the current selector. The current copy still
 requires its own protected national trial and assessment; no earlier receipt or
-approval is transferred. A same-baseline duplicate remains an error. A changed
-frozen source context or configuration is not this exception; same-date
-documentary variants continue to require explicit review. For the impact report
-equivalent verified replays are not treated as earlier documentary editions.
-No public request is created without a separate applicable decision.
+approval is transferred. Equivalent receipts must agree on the complete reuse
+evidence digest. A same-baseline duplicate remains an error. A changed frozen
+source context or configuration is not this exception. Group exact verified
+replays within each documentary variant before reporting distinct same-date
+variants; prefer a current-baseline representative only for the private report,
+not for distribution. The same normalisation applies to the most recent
+documented historical profile in the impact comparison. A damaged or divergent
+receipt or genuinely competing editions remain a hold. No public request is
+created without a separate applicable decision.
 
 For Biella, the [14 December trial](../../data/publication/archive_trials/biella-2026-12-14.json)
 and its [protected receipt](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028)
