@@ -137,7 +137,8 @@ def discovery_receipts(state, pin, content_type):
     ids = {receipt["capture_id"] for receipt in resource.get("capture_history", [])
            if receipt.get("source_key") == "vercelli-robot-discovery"
            and receipt.get("sha256") == digest and receipt.get("byte_size") == size
-           and receipt.get("content_type") == content_type and receipt.get("http_status") == 200
+           and (receipt.get("content_type") or "").split(";", 1)[0].strip().lower() == content_type
+           and receipt.get("http_status") == 200
            and receipt.get("reference_date") is None and receipt.get("capture_id")}
     if not ids:
         raise ValueError("No matching indexed discovery receipt")

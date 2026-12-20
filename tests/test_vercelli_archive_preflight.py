@@ -107,7 +107,8 @@ def test_successor_exact_landing_and_receipts_fail_closed(monkeypatch):
             "sha256": digest, "archived_sha256": digest, "byte_size": size,
             "content_type": media, "source_keys": [],
             "capture_history": [{"capture_id": "test", "source_key": "vercelli-robot-discovery",
-                                 "sha256": digest, "byte_size": size, "content_type": media,
+                                 "sha256": digest, "byte_size": size,
+                                 "content_type": media + "; charset=UTF-8" if media == "text/html" else media,
                                  "http_status": 200, "reference_date": None}],
         }
     state = {"robots": {"vercelli": {"resources": resources}}}
