@@ -73,3 +73,60 @@ def test_potenza_draft_requires_current_verified_pair(monkeypatch):
         with pytest.raises(ValueError):
             ops.potenza_draft(summary, inputs)
         sig[field] = before
+
+
+def test_source_only_push_uses_one_robot_triggered_attempt(monkeypatch):
+    import json
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/project")
+    monkeypatch.setenv("SOURCE_RUN", "20")
+    push = dict(path=".github/workflows/" + ops.WORKFLOW, head_branch="main",
+                event="push", head_repository={"full_name": "owner/project"},
+                status="completed", id=20, run_attempt=1, head_sha="a" * 40)
+    sweep = dict(push, event="workflow_run", id=19, head_sha="b" * 40)
+    api = Mock(side_effect=[json.dumps(push), json.dumps({"workflow_runs": [sweep]})])
+    compatible = Mock()
+    monkeypatch.setattr(ops, "api", api)
+    monkeypatch.setattr(ops, "require_compatible_inputs", compatible)
+    assert ops.select_transform() == sweep
+    assert "event=workflow_run" in api.call_args_list[1].args[0]
+    compatible.assert_called_once_with(sweep)
+
+    # A robot-triggered source remains pinned, even if its reports fail.
+    api.side_effect = [json.dumps(sweep)]
+    api.reset_mock()
+    assert ops.select_transform() == sweep
+    api.assert_called_once_with("runs/20")
+
+
+def test_queue_push_or_dispatch_requires_robot_trigger_and_compatible_inputs(monkeypatch):
+    import json
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/project")
+    monkeypatch.delenv("SOURCE_RUN", raising=False)
+    sweep = dict(path=".github/workflows/" + ops.WORKFLOW, head_branch="main",
+                 event="workflow_run", head_repository={"full_name": "owner/project"},
+                 status="completed", id=19, run_attempt=1, head_sha="b" * 40)
+    api = Mock(return_value=json.dumps({"workflow_runs": [sweep]}))
+    monkeypatch.setattr(ops, "api", api)
+    compatible = Mock(side_effect=ValueError("Changed refresh inputs"))
+    monkeypatch.setattr(ops, "require_compatible_inputs", compatible)
+    with pytest.raises(ValueError, match="Changed refresh inputs"):
+        ops.select_transform()
+    compatible.assert_called_once_with(sweep)
+    api.return_value = json.dumps({"workflow_runs": [dict(sweep, event="push")]})
+    with pytest.raises(ValueError, match="Expected robot-triggered transform"):
+        ops.select_transform()
+
+
+def test_compatible_inputs_require_ancestor_and_unchanged_review_paths(monkeypatch):
+    run = {"head_sha": "b" * 40}
+    execute = Mock(side_effect=[SimpleNamespace(returncode=0), SimpleNamespace(returncode=1)])
+    monkeypatch.setattr(ops.subprocess, "run", execute)
+    with pytest.raises(ValueError, match="Changed refresh inputs"):
+        ops.require_compatible_inputs(run)
+    commands = [c.args[0] for c in execute.call_args_list]
+    assert commands[0] == ["git", "merge-base", "--is-ancestor", run["head_sha"], "HEAD"]
+    assert "data" in commands[1] and "src" in commands[1] and "scripts" in commands[1]
+    execute.reset_mock()
+    execute.side_effect = [SimpleNamespace(returncode=0)] * 2
+    ops.require_compatible_inputs(run)
+    assert execute.call_count == 2
