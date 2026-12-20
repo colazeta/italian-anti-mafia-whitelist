@@ -307,3 +307,32 @@ def test_potenza_next_boundary_authenticates_two_exact_receipts(monkeypatch):
     monkeypatch.setattr(paired_discovery, '_verify', lambda *_: (b'wrong', receipt(prior)))
     with pytest.raises(ValueError):
         q._potenza_next_comparison(source, robot, current, RAW, receipt(current), None, {})
+
+
+def test_potenza_uses_active_company_trial():
+    reviewed = q.comparison_trial('potenza')
+    assert set(reviewed['changes']) == {SOURCE}
+    assert reviewed['changes'][SOURCE]['reference_date'] >= '2026-12-16'
+    assert reviewed['config']['sources'][0]['population_scope'] == 'listed_and_applicant'
+
+
+def test_successor_requires_two_distinct_later_days():
+    src = dict(source_key=SOURCE, resource_url=URL)
+    def capture(i, day):
+        return dict(capture_id=str(UUID(int=i)), captured_at=f'2026-12-{day}T08:00:00Z',
+                    source_key=SOURCE, sha256=SHA, byte_size=16, http_status=200, reference_date=None)
+    rows = [capture(1, 16), capture(2, 17), capture(3, 17)]
+    robot = dict(resources={URL: dict(capture_history=rows)})
+    def boundary():
+        return q._successor_boundary(src, robot, rows[1], dict(
+            listed=1, pending=2, renewal_update_in_progress=3), '2026-12-16')
+    with pytest.raises(ValueError):
+        boundary()
+    rows.append(dict(capture(4, 18), sha256='0'*64))
+    with pytest.raises(ValueError):
+        boundary()
+    rows.extend([capture(5, 19), capture(6, 18)])
+    assert boundary()[2:4] == (rows[1]['captured_at'], rows[-1]['captured_at'])
+    rows.append(capture(6, 20))
+    with pytest.raises(ValueError):
+        boundary()
