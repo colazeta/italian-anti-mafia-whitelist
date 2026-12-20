@@ -1,6 +1,7 @@
 """Read-only coordination on trusted main. Never export logs or private drafts."""
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -28,11 +29,67 @@ def api(path):
     return result.stdout[:-3]
 
 
-def jobs_for(run, revision, *, include_summary=False):
+def validate_transform(run):
     if (run["path"] != ".github/workflows/" + WORKFLOW or run["head_branch"] != "main"
             or run["status"] != "completed" or run["event"] == "pull_request"
             or run["head_repository"]["full_name"] != os.environ["GITHUB_REPOSITORY"]):
         raise ValueError("Untrusted transform")
+
+
+# The two report producers do not import the isolated Vercelli source-only
+# preflight. It has no writes and its own protected receipt. Do not generalise
+# this exception to other readers, source configuration, or data.
+NON_REPORT_PATHS = frozenset({
+    "scripts/operational_queues.py",
+    "tests/test_operational_queues.py",
+    "docs/operations/operational-queues.md",
+    ".github/workflows/operational-queues.yml",
+    ".github/workflows/transform-reviewed-captures.yml",
+    "src/white_list_archive/acquisition/vercelli_archive_preflight.py",
+    "tests/test_vercelli_archive_preflight.py",
+})
+
+
+def require_report_inputs(run):
+    """Reuse an earlier trusted observation only with unchanged report inputs."""
+    sha = run["head_sha"]
+    if not re.fullmatch(r"[a-f0-9]{40}", sha):
+        raise ValueError("Invalid transform revision")
+    if subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"],
+                      stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
+        raise ValueError("Transform is not an ancestor of current main")
+    changed = set(subprocess.check_output(
+        ["git", "diff", "--name-only", "--no-renames", "-z", sha, "HEAD", "--"],
+        text=True).split("\0")) - {""}
+    if changed - NON_REPORT_PATHS:
+        raise ValueError("Report producer or input changed")
+
+
+def select_refresh_run():
+    """Only robot-triggered transforms emit both protected reports."""
+    source = os.environ.get("SOURCE_RUN")
+    if source:
+        run = json.loads(api("runs/" + str(int(source))))
+        validate_transform(run)
+        if run["event"] == "workflow_run":
+            return run
+        if run["event"] not in {"push", "workflow_dispatch"}:
+            raise ValueError("Unexpected transform event")
+        print("source_only_transform", run["id"], "event", run["event"])
+    # A source-only push can legitimately lack a census. Use one complete
+    # robot-triggered attempt, not its census mixed with the new readiness.
+    # Never fall back to older evidence after a current robot run fails a gate.
+    run, = json.loads(api(
+        f"workflows/{WORKFLOW}/runs?branch=main&event=workflow_run&status=completed&per_page=1"
+    ))["workflow_runs"]
+    validate_transform(run)
+    if run["event"] != "workflow_run":
+        raise ValueError("Missing robot-triggered transform")
+    return run
+
+
+def jobs_for(run, revision, *, include_summary=False):
+    validate_transform(run)
     try:
         jobs = json.loads(api(f"runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100"))["jobs"]
     except RuntimeError:
@@ -99,10 +156,10 @@ def potenza_draft(summary, inputs):
 
 def prepare(root, revision):
     import prepare_refresh_trial as refresh
-    source = os.environ.get("SOURCE_RUN")
-    run = (json.loads(api("runs/" + str(int(source)))) if source else
-           json.loads(api(f"workflows/{WORKFLOW}/runs?branch=main&status=completed&per_page=1"))["workflow_runs"][0])
-    print("transform_run", run["id"], "attempt", run["run_attempt"])
+    run = select_refresh_run()
+    print("transform_run", run["id"], "attempt", run["run_attempt"],
+          "head_sha", run["head_sha"])
+    require_report_inputs(run)
     inputs, summary = jobs_for(run, revision, include_summary=True)
     for name in refresh.queue.HTML_PAIRS:
         try:
