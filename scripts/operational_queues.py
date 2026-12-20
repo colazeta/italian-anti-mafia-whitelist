@@ -28,11 +28,52 @@ def api(path):
     return result.stdout[:-3]
 
 
-def jobs_for(run, revision, *, include_summary=False):
+def require_trusted_transform(run):
     if (run["path"] != ".github/workflows/" + WORKFLOW or run["head_branch"] != "main"
             or run["status"] != "completed" or run["event"] == "pull_request"
             or run["head_repository"]["full_name"] != os.environ["GITHUB_REPOSITORY"]):
         raise ValueError("Untrusted transform")
+
+def require_compatible_inputs(run):
+    """Do not reuse a completed census across changed interpretation inputs."""
+    head = run["head_sha"]
+    # The Vercelli preflight is a separate, source-only diagnostic, not an
+    # input to coverage_census or release_readiness.
+    for command in (
+        ["git", "merge-base", "--is-ancestor", head, "HEAD"],
+        ["git", "diff", "--quiet", "--no-ext-diff", head, "HEAD", "--",
+         "data", "src", "scripts", "pyproject.toml", "requirements*", "setup.cfg",
+         "setup.py", "uv.lock",
+         ":(exclude)scripts/operational_queues.py",
+         ":(exclude)src/white_list_archive/acquisition/vercelli_archive_preflight.py"],
+    ):
+        if subprocess.run(command, stdout=subprocess.DEVNULL,
+                          stderr=subprocess.DEVNULL).returncode:
+            raise ValueError("Changed refresh inputs")
+
+
+def select_transform():
+    # The producer runs coverage_census only for workflow_run (robot sweep).
+    # A source-only push can have readiness but cannot supply that census.
+    # Choose one entire completed robot-triggered attempt, never mix shards.
+    source = os.environ.get("SOURCE_RUN")
+    if source:
+        run = json.loads(api("runs/" + str(int(source))))
+        require_trusted_transform(run)
+        if run["event"] == "workflow_run":
+            return run
+        print("refresh_source_without_census", run["id"], run["event"])
+    run = json.loads(api(f"workflows/{WORKFLOW}/runs?branch=main&status=completed"
+                         "&event=workflow_run&per_page=1"))["workflow_runs"][0]
+    require_trusted_transform(run)
+    if run["event"] != "workflow_run":
+        raise ValueError("Expected robot-triggered transform")
+    require_compatible_inputs(run)
+    return run
+
+
+def jobs_for(run, revision, *, include_summary=False):
+    require_trusted_transform(run)
     try:
         jobs = json.loads(api(f"runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100"))["jobs"]
     except RuntimeError:
@@ -99,10 +140,8 @@ def potenza_draft(summary, inputs):
 
 def prepare(root, revision):
     import prepare_refresh_trial as refresh
-    source = os.environ.get("SOURCE_RUN")
-    run = (json.loads(api("runs/" + str(int(source)))) if source else
-           json.loads(api(f"workflows/{WORKFLOW}/runs?branch=main&status=completed&per_page=1"))["workflow_runs"][0])
-    print("transform_run", run["id"], "attempt", run["run_attempt"])
+    run = select_transform()
+    print("transform_run", run["id"], "attempt", run["run_attempt"], "head", run["head_sha"])
     inputs, summary = jobs_for(run, revision, include_summary=True)
     for name in refresh.queue.HTML_PAIRS:
         try:
