@@ -231,7 +231,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         await page.locator('#pref-status').selectOption('all');
       }
       await page.locator('#pref-q').fill('zzzz_no_prefecture');
-      assert.match(await page.locator('#view-prefectures tbody').innerText(),/Nessuna Prefettura/);
+      assert.match(await page.locator('.prefecture-grid tbody').innerText(),/Nessuna Prefettura/);
       await page.getByRole('button',{name:'Qualità dei dati',exact:true}).click();
       await page.locator('#view-quality .section-title').first().waitFor();
       await page.goBack();
