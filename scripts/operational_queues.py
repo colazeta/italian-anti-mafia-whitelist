@@ -12,9 +12,20 @@ WORKFLOW = "transform-reviewed-captures.yml"
 
 
 def api(path):
-    return subprocess.check_output(
-        ["gh", "api", "repos/{}/actions/{}".format(os.environ["GITHUB_REPOSITORY"], path)],
-        stderr=subprocess.DEVNULL, timeout=90)
+    # Job logs redirect to a short-lived signed URL. curl drops the GitHub
+    # Authorization header on cross-host redirects. Never log the destination.
+    label = "log" if path.endswith("/logs") else "jobs" if "/jobs?" in path else "run"
+    url = "https://api.github.com/repos/{}/actions/{}".format(os.environ["GITHUB_REPOSITORY"], path)
+    result = subprocess.run(
+        ["curl", "--silent", "--location", "--proto", "=https", "--max-redirs", "3",
+         "--retry", "2", "--max-time", "75", "--header", "@-", "--write-out", "%{http_code}", url],
+        input=("Authorization: Bearer " + os.environ["GH_TOKEN"] + "\\n").encode(),
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=240)
+    code = result.stdout[-3:]
+    print("actions_api", label, result.returncode, int(code) if code.isdigit() else 0)
+    if result.returncode or code != b"200":
+        raise RuntimeError("Unavailable Actions evidence")
+    return result.stdout[:-3]
 
 
 def jobs_for(run, revision):
@@ -22,7 +33,11 @@ def jobs_for(run, revision):
             or run["status"] != "completed" or run["event"] == "pull_request"
             or run["head_repository"]["full_name"] != os.environ["GITHUB_REPOSITORY"]):
         raise ValueError("Untrusted transform")
-    jobs = json.loads(api(f"runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100"))["jobs"]
+    try:
+        jobs = json.loads(api(f"runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100"))["jobs"]
+    except RuntimeError:
+        latest = json.loads(api(f"runs/{run['id']}/jobs?filter=latest&per_page=100"))["jobs"]
+        jobs = [j for j in latest if j["run_attempt"] == run["run_attempt"]]
     logs = []
     for name in ("transform (0)", "transform (1)"):
         job, = [j for j in jobs if j["name"] == name and j["head_sha"] == run["head_sha"]]
