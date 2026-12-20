@@ -145,7 +145,8 @@ def test_mixed_dates_cannot_be_flattened_or_inferred_from_the_last_update():
 
 def test_potenza_history_rejects_stale_counts():
     files = shell()
-    old, current = audit.potenza_history()
+    old, middle, current = audit.potenza_history()
+    assert middle['day'] == '2026-12-16' and current['day'] == '2026-12-20'
     assert old['total'] == 1058 and current['day'] > old['day']
     files['app.js'] = files['app.js'].replace(audit.canonical(old), audit.canonical(dict(old, total=999)))
     with pytest.raises(ValueError):
