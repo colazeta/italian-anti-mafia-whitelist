@@ -28,7 +28,7 @@ def api(path):
     return result.stdout[:-3]
 
 
-def jobs_for(run, revision):
+def jobs_for(run, revision, *, include_summary=False):
     if (run["path"] != ".github/workflows/" + WORKFLOW or run["head_branch"] != "main"
             or run["status"] != "completed" or run["event"] == "pull_request"
             or run["head_repository"]["full_name"] != os.environ["GITHUB_REPOSITORY"]):
@@ -46,7 +46,55 @@ def jobs_for(run, revision):
     inputs = refresh.evidence(*logs)
     if inputs[1] != revision:
         raise ValueError("Stale robot state")
+    if include_summary:
+        return inputs, refresh._one(logs[0], "scope", "coverage_census")
     return inputs
+
+
+def potenza_draft(summary, inputs):
+    """Derive review metadata only, using the same evidence as the HTML queue."""
+    from datetime import date
+    import re
+    import prepare_refresh_trial as refresh
+    _, revision, state, national, selector = inputs
+    key = "potenza-combined"
+    entry = summary["selected_refresh"]["trial_comparisons"].get(key, {})
+    if entry.get("state") != "review_changed_records":
+        return None
+    sig = entry.get("next_trial_signatures", {})
+    if (sig.get("independently_verified_receipts") != 2 or sig.get("publication_approved") is not False
+            or sig.get("official_edition_date_verified") is not False
+            or sig.get("parser_revision") != "potenza_combined@2"
+            or entry.get("physical_reconciled") is not True):
+        raise ValueError("Require two verified observations")
+    day = date.fromisoformat(sig["observed_on"])
+    counts = entry["physical_census"]
+    n = counts["observations"]
+    statuses = {k: counts[k] for k in ("listed", "pending", "renewal_update_in_progress")}
+    source, = [s for s in national["sources"] if s["source_key"] == key]
+    old = refresh.queue.comparable(source, refresh.queue.comparison_trial("potenza"))
+    robot = state["robots"]["potenza"]
+    current = robot["resources"][source["resource_url"]]
+    if (summary["revision"] != revision or summary["report_verified"] is not True
+            or summary["selector"] != selector["release_tag"] or counts["complete"] is not True
+            or n != sum(statuses.values()) or n != counts["physical_rows"] or n != entry["observations"]
+            or old["reference_date"] != entry["baseline_date"] or day.isoformat() <= old["reference_date"]
+            or current["sha256"] != sig["source_sha256"] or current["sha256"] == old["sha256"]
+            or any(not re.fullmatch("[a-f0-9]{64}", sig[k]) for k in (
+                "source_sha256", "semantic_sha256", "public_records_sha256"))):
+        raise ValueError("Inconsistent observed series")
+    doc = f"docs/sources/potenza-private-trial-{day}.md"
+    label = f"{day.day} {('January February March April May June July August September October November December').split()[day.month-1]} {day.year}"
+    item = dict(old, sha256=current["sha256"], reference_date=str(day), last_source_update=str(day),
+                expected_source_rows=n, semantic_sha256=sig["semantic_sha256"],
+                last_source_update_basis=f"Observed official mutable-source boundary on {label} after matching two independently archived responses. No edition timestamp or legal effect inferred.",
+                notes=f"Private trial only. Keep the two matching archived responses and all source observations. See {doc}.")
+    change = dict(count=n, statuses=statuses, parser=item["parser"], sha256=item["sha256"],
+                  reference_date=str(day), records_sha256=sig["public_records_sha256"])
+    target = dict(national, sources=[item if s["source_key"] == key else s for s in national["sources"]])
+    return dict(config=dict(national, sources=[item]), changes={key: change}, parser_versions={key: "2"},
+                robot_revision=revision, trial=dict(schema_version=1, review_document=doc,
+                baseline_manifest_sha256=refresh.digest(selector), source_config_sha256=refresh.digest(target)))
 
 
 def prepare(root, revision):
@@ -55,7 +103,7 @@ def prepare(root, revision):
     run = (json.loads(api("runs/" + str(int(source)))) if source else
            json.loads(api(f"workflows/{WORKFLOW}/runs?branch=main&status=completed&per_page=1"))["workflow_runs"][0])
     print("transform_run", run["id"], "attempt", run["run_attempt"])
-    inputs = jobs_for(run, revision)
+    inputs, summary = jobs_for(run, revision, include_summary=True)
     for name in refresh.queue.HTML_PAIRS:
         try:
             draft = refresh.prepare(name, *inputs)
@@ -68,6 +116,18 @@ def prepare(root, revision):
             print(name, "private_draft_for_review", refresh.digest(draft))
         else:
             print(name, "already_compared")
+
+    try:
+        draft = potenza_draft(summary, inputs)
+        if draft:
+            with (root / "potenza.json").open("x") as out:
+                json.dump(draft, out)
+            print("potenza private_draft_for_review", refresh.digest(draft))
+        else:
+            print("potenza", summary["selected_refresh"]["trial_comparisons"].get(
+                "potenza-combined", {}).get("state", "no_comparison"))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        print("potenza hold_for_review")
 
 
 def main():
