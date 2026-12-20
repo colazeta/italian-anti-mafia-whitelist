@@ -326,7 +326,7 @@ function nationalCoverage(directory){
       </details>`:'');
 }
 // Generated with scripts/verify_documentary_publication.py --refresh-totals.
-const STATUS_TOTALS = [{"authority":"biella","basis":"edizione","day":"2026-12-14","listed":205,"pending":20,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":23,"total":248},{"authority":"como","basis":"edizione","day":"2026-12-15","listed":350,"pending":17,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":46,"total":413},{"authority":"potenza","basis":"osservazione","day":"2026-12-16","listed":271,"pending":381,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50041753211/job/154265424534","renewal_update_in_progress":411,"total":1063},{"authority":"taranto","basis":"edizioni_distinte","dates":{"applicant":"2026-12-18","listed":"2026-12-16"},"day":null,"listed":222,"pending":228,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50484870932/job/155774606352","renewal_update_in_progress":178,"total":628}]; // documentary counts
+const STATUS_TOTALS = [{"authority":"biella","basis":"edizione","day":"2026-12-14","listed":205,"pending":20,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":23,"total":248},{"authority":"como","basis":"edizione","day":"2026-12-15","listed":350,"pending":17,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49868998091/job/153673823028","renewal_update_in_progress":46,"total":413},{"authority":"potenza","basis":"osservazione","day":"2026-12-20","listed":271,"pending":381,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50615579148/job/156181492219","renewal_update_in_progress":411,"total":1063},{"authority":"taranto","basis":"edizioni_distinte","dates":{"applicant":"2026-12-18","listed":"2026-12-16"},"day":null,"listed":222,"pending":228,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50484870932/job/155774606352","renewal_update_in_progress":178,"total":628}]; // documentary counts
 const DOCUMENT_COUNTS = {"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688","rows":[{"applicant":19,"basis":"sezione","day":"2026-12-09","groups":[["Sezione I",73],["Sezione II",36],["Sezione III",57],["Sezione IV",22],["Sezione V",68],["Sezione VI",32],["Sezione VII",5],["Sezione VIII",5],["Sezione IX",10],["Sezione X",45]],"listed":353,"name":"Oristano","note":"La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare."},{"applicant":28,"basis":"esito riportato","day":"2026-12-18","groups":[["Nulla osta",36],["Rinnovo",130],["In fase di rinnovo",68],["Nulla osta scaduto",128],["Rinnovo scaduto",76]],"listed":438,"name":"Savona","note":"Gli esiti descrivono il documento alla data indicata. Un identificativo resta incerto."}]}; // document occurrences
 function documentCounts(){
   const lines=['prefettura,data_fonte,occorrenze_elenco_iscritte,occorrenze_elenco_richiedenti,unita,nota,fonte,verifica'];
@@ -358,19 +358,19 @@ function documentCounts(){
   </details>`;
 }
 
-const POTENZA_HISTORY = [{"authority":"potenza","basis":"osservazione","day":"2026-12-13","listed":272,"pending":376,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49120304516/job/151099850375","renewal_update_in_progress":410,"total":1058},{"authority":"potenza","basis":"osservazione","day":"2026-12-16","listed":271,"pending":381,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50041753211/job/154265424534","renewal_update_in_progress":411,"total":1063}]; // observed history
+const POTENZA_HISTORY = [{"authority":"potenza","basis":"osservazione","day":"2026-12-13","listed":272,"pending":376,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49120304516/job/151099850375","renewal_update_in_progress":410,"total":1058},{"authority":"potenza","basis":"osservazione","day":"2026-12-16","listed":271,"pending":381,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50041753211/job/154265424534","renewal_update_in_progress":411,"total":1063},{"authority":"potenza","basis":"osservazione","day":"2026-12-20","listed":271,"pending":381,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50615579148/job/156181492219","renewal_update_in_progress":411,"total":1063}]; // observed history
 function potenzaHistory(){
   const columns=[['Iscritte','listed'],['Rinnovo o aggiornamento','renewal_update_in_progress'],['Domande in attesa','pending'],['Totale','total']];
-  const [a,b]=POTENZA_HISTORY;
+  const a=POTENZA_HISTORY[0], b=POTENZA_HISTORY.at(-1);
   const lines=['data_osservazione,iscritte,rinnovo_aggiornamento,in_attesa,totale,verifica',
     ...POTENZA_HISTORY.map(row=>[row.day,...columns.map(([,key])=>row[key]),row.proof].join(','))];
   return `<section id="potenza-history"><h3>Potenza · confronto tra rilevazioni</h3>
     <p>Le date indicano quando abbiamo osservato l’elenco. La variazione del totale è un saldo tra presenze documentali. Non indica quante imprese siano entrate o uscite.</p>
-    <div style="overflow-x:auto"><table style="width:100%;min-width:28rem"><thead><tr><th scope="col">Stato</th>
-    ${[a,b].map(r=>`<th scope="col"><a href="${esc(r.proof)}" target="_blank" rel="noopener noreferrer">${esc(displayDate(r.day))}</a></th>`).join('')}
-    <th scope="col">Saldo</th></tr></thead><tbody>${columns.map(([label,key])=>{
+    <div style="overflow-x:auto"><table style="width:100%;min-width:36rem"><thead><tr><th scope="col">Stato</th>
+    ${POTENZA_HISTORY.map(r=>`<th scope="col"><a href="${esc(r.proof)}" target="_blank" rel="noopener noreferrer">${esc(displayDate(r.day))}</a></th>`).join('')}
+    <th scope="col">Saldo tra prima e ultima</th></tr></thead><tbody>${columns.map(([label,key])=>{
       const delta=b[key]-a[key];
-      return `<tr><th scope="row">${label}</th><td>${fmt(a[key])}</td><td>${fmt(b[key])}</td><td>${delta>0?'+':''}${delta}</td></tr>`;
+      return `<tr><th scope="row">${label}</th>${POTENZA_HISTORY.map(r=>`<td>${fmt(r[key])}</td>`).join('')}<td>${delta>0?'+':''}${delta}</td></tr>`;
     }).join('')}</tbody></table></div>
     <p><a class="btn linkbtn" download="potenza-osservazioni.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(lines.join('\n')+'\n')}">Scarica il confronto di Potenza</a></p></section>`;
 }
