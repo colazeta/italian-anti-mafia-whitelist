@@ -358,6 +358,22 @@ function documentCounts(){
   </details>`;
 }
 
+const POTENZA_HISTORY = [{"authority":"potenza","basis":"osservazione","day":"2026-12-13","listed":272,"pending":376,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49120304516/job/151099850375","renewal_update_in_progress":410,"total":1058},{"authority":"potenza","basis":"osservazione","day":"2026-12-16","listed":271,"pending":381,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50041753211/job/154265424534","renewal_update_in_progress":411,"total":1063}]; // observed history
+function potenzaHistory(){
+  const columns=[['Iscritte','listed'],['Rinnovo o aggiornamento','renewal_update_in_progress'],['Domande in attesa','pending'],['Totale','total']];
+  const [a,b]=POTENZA_HISTORY;
+  const lines=['data_osservazione,iscritte,rinnovo_aggiornamento,in_attesa,totale,verifica',
+    ...POTENZA_HISTORY.map(row=>[row.day,...columns.map(([,key])=>row[key]),row.proof].join(','))];
+  return `<section id="potenza-history"><h3>Potenza · confronto tra rilevazioni</h3>
+    <p>Le date indicano quando abbiamo osservato l’elenco. La variazione del totale è un saldo tra presenze documentali. Non indica quante imprese siano entrate o uscite.</p>
+    <div style="overflow-x:auto"><table style="width:100%;min-width:28rem"><thead><tr><th scope="col">Stato</th>
+    ${[a,b].map(r=>`<th scope="col"><a href="${esc(r.proof)}" target="_blank" rel="noopener noreferrer">${esc(displayDate(r.day))}</a></th>`).join('')}
+    <th scope="col">Saldo</th></tr></thead><tbody>${columns.map(([label,key])=>{
+      const delta=b[key]-a[key];
+      return `<tr><th scope="row">${label}</th><td>${fmt(a[key])}</td><td>${fmt(b[key])}</td><td>${delta>0?'+':''}${delta}</td></tr>`;
+    }).join('')}</tbody></table></div>
+    <p><a class="btn linkbtn" download="potenza-osservazioni.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(lines.join('\n')+'\n')}">Scarica il confronto di Potenza</a></p></section>`;
+}
 function sourceTotals(){
   const lines=['prefettura,data,tipo_data,iscritte,rinnovo_o_aggiornamento,domande_pendenti,osservazioni,verifica,data_elenco_iscritte,data_elenco_richiedenti'];
   const cards=STATUS_TOTALS.map(row=>{
@@ -381,6 +397,7 @@ function sourceTotals(){
     <summary>Osservazioni per stato · ${fmt(cards.length)} Prefetture · CSV</summary>
     <p>La stessa impresa può comparire più volte. A Biella le domande con esito sono conteggiate secondo lo stato riportato. A Como le tabelle contengono 413 osservazioni, mentre i contatori della fonte ne indicano 405. A Taranto otto righe riportano date anomale. Le date indicano l’aggiornamento delle pagine ufficiali o, per Potenza, il giorno della rilevazione.</p>
     <div class="source-cards">${cards.join('')}</div>
+    ${potenzaHistory()}
     <p>Le date del registro e il perimetro dell’indice societario possono differire. Una domanda non attesta un’iscrizione.</p>
     <p><a class="btn linkbtn" download="stati-documentali.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(lines.join('\n')+'\n')}">Scarica i conteggi CSV</a></p>
   </details>`;

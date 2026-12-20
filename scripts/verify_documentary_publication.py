@@ -132,6 +132,21 @@ def status_totals():
     return sorted(rows, key=lambda row: row['authority'])
 
 
+POTENZA_HISTORY = re.compile(rb"^const POTENZA_HISTORY = (.+); // observed history$", re.M)
+
+
+def potenza_history():
+    stem = 'potenza-2026-12-13'
+    pin = ('c64ba7bd3914d7b6d62d0b54367243a52fb64297f6f149ccb7850cec2b2bd039',
+           49120304516, 151099850375, 'osservazione')
+    prior = status_row(stem, json.loads((ROOT/'data/publication/archive_trials'/
+                                         (stem+'.json')).read_bytes()), pin)
+    current, = [r for r in status_totals() if r['authority'] == 'potenza']
+    if current['basis'] != 'osservazione' or current['day'] <= prior['day']:
+        raise ValueError('Unverified Potenza chronology')
+    return [prior, current]
+
+
 def status_identities():
     return {row['authority']: digest(canonical({k: v for k, v in row.items() if k != 'proof'}))
             for row in status_totals()}
@@ -142,6 +157,10 @@ def refresh_status_totals():
     original = path.read_bytes()
     if len(STATUS_DATA.findall(original)) != 1:
         raise ValueError('Expected exactly one aggregate declaration')
+    if len(POTENZA_HISTORY.findall(original)) != 1:
+        raise ValueError('Missing Potenza comparison')
+    original = POTENZA_HISTORY.sub(lambda _: b'const POTENZA_HISTORY = '+canonical(potenza_history())
+                                    +b'; // observed history', original)
     path.write_bytes(STATUS_DATA.sub(lambda _: b'const STATUS_TOTALS = '+canonical(status_totals())
                                      +b'; // documentary counts', original))
 
@@ -241,6 +260,9 @@ def validate(shell):
             or b'download="dettaglio-elenchi.csv"' not in shell['app.js']
             or b'download="occorrenze-documentali.csv"' not in shell['app.js']):
         raise ValueError('Unverified document occurrences or missing export')
+    if (POTENZA_HISTORY.findall(shell['app.js']) != [canonical(potenza_history())]
+            or b'download="potenza-osservazioni.csv"' not in shell['app.js']):
+        raise ValueError('Unverified Potenza comparison')
     if (STATUS_DATA.findall(shell['app.js']) != [canonical(status_totals())]
             or b'download="stati-documentali.csv"' not in shell['app.js']
             or b'id="source-totals"' not in shell['app.js']):
@@ -269,7 +291,7 @@ def confirm(base_url, shell, *, fetch=download, sleep=time.sleep):
                 sleep(5*attempt)
     if validate(live) != identity:
         raise ValueError('Online comparison identity changed')
-    return dict(document_counts=DOCUMENT_COUNTS, status_totals_verified=status_identities(), documentary_comparison_verified=identity, authority_key='taranto',
+    return dict(potenza_history_verified=digest(canonical(potenza_history())), document_counts=DOCUMENT_COUNTS, status_totals_verified=status_identities(), documentary_comparison_verified=identity, authority_key='taranto',
                 reference_date=expected()['checks'][0]['reference_date'], registry_publications_attributed=0,
                 research_csv_sha256=digest(research_csv()), privacy_note_verified=True, rights_contact_verified=True, public_assets={k: digest(v) for k, v in live.items()})
 
