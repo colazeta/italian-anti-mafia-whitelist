@@ -111,8 +111,13 @@ def validate_electoral(data: dict) -> None:
                 raise ValueError("Overall score mismatch")
 
 
-def validate_artifact(root: Path, *, companies: bool = False) -> None:
+def validate_artifact(root: Path, *, companies: bool = False, national: bool = False) -> None:
     expected_files = PUBLIC_FILES | ({"data/companies.json"} if companies else set())
+    if national:
+        for name, body in presence_files(root, companies).items():
+            expected_files.add('data/'+name)
+            if (root/'data'/name).read_bytes() != body:
+                raise ValueError('National presence export mismatch')
     files = {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
     if files != expected_files or any(p.is_symlink() for p in root.rglob("*")):
         raise ValueError(f"Public artifact file allow-list mismatch: {files ^ expected_files}")
@@ -161,12 +166,25 @@ def validate_artifact(root: Path, *, companies: bool = False) -> None:
                 raise ValueError(f"Internal material in {path.name}")
 
 
+def presence_files(root, companies):
+    from .presences import exports, preview
+    registry = (root/'data/registry.json').read_bytes()
+    return exports('data/publication', registry) if companies else preview(registry)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path)
     parser.add_argument("--companies", action="store_true")
     args = parser.parse_args()
-    validate_artifact(args.root, companies=args.companies)
+    for name, body in presence_files(args.root, args.companies).items():
+        target = args.root/'data'/name
+        if target.is_symlink() or (target.exists() and target.read_bytes() != body):
+            raise ValueError('Conflicting presence export')
+        if not target.exists():
+            with target.open('xb') as f:
+                f.write(body)
+    validate_artifact(args.root, companies=args.companies, national=True)
     if args.companies:
         from .companies import validate
         validate(json.loads((args.root / "data/companies.json").read_bytes()))

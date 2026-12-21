@@ -171,7 +171,11 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await page.screenshot({path:`test-results/robots-${width}.png`,fullPage:false});
       await page.getByRole('button',{name:'Registro',exact:true}).click();
-      await page.locator('[data-retry]').waitFor();
+      await page.locator('#open-archive').waitFor();
+      assert.equal(registryRequests,0,'National counts do not load historical records');
+      await page.locator('#open-archive').click();
+      await page.locator('#open-archive[data-retry]').waitFor();
+      assert.equal(await page.locator('.national-series li').count(),142);
       await page.getByRole('button',{name:'Prefetture',exact:true}).click();
       await page.locator('#pref-q').waitFor();
       await page.getByRole('button',{name:'Qualità dei dati',exact:true}).click();
@@ -181,8 +185,16 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(registryRequests,1,'failed registry is not silently refetched by other sections');
       await page.unroute('**/data/registry.json');
       await page.getByRole('button',{name:'Registro',exact:true}).click();
+      await page.locator('#open-archive').click();
       await page.locator('#reg-q').waitFor({timeout:60000});
       assert.equal(await page.locator('#reg-status').inputValue(),'listed');
+      assert.match(await page.locator('#view-registry .public-banner').innerText(),/74.639 presenze.*18\/12\/2026/);
+      for(const [key,total] of [['brindisi',448],['cagliari',837],['lucca',463]]){
+        await page.locator('#national-authority').selectOption(key);
+        assert.equal(await page.locator('#national-count').innerText(),total+' presenze · 2 elenchi');
+        assert.equal(await page.locator('.national-series li').count(),2);
+      }
+      await page.locator('#national-authority').selectOption('all');
       assert.match(await page.locator('#view-registry .public-banner').innerText(),/Edizione più recente nel dataset pubblico:/);
       // A selected state with zero rows must remain visible after narrowing scope.
       // Previously the select displayed "Iscritte (855)" while filtering cancellations.
