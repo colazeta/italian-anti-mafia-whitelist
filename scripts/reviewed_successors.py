@@ -193,6 +193,64 @@ def listed_grid(source,raw):
     return dict(counts=dict(stats),qualified=False)
 
 
+def brindisi_page_evidence(page, rows, role):
+    """Second view of unresolved grid rows; emit only fixed aggregate counters.
+
+    Coordinate bands are used independently of the grid-cell strings. A signal
+    is not a classified business or evidence that a row can be discarded.
+    """
+    import re
+    from white_list_archive.parsers import brindisi_tables as b
+
+    words = page.extract_words(x_tolerance=1, y_tolerance=2,
+                               keep_blank_chars=False, use_text_flow=False)
+    date_pattern = re.compile(r'(?<!\d)\d{1,2}[./-]\d{1,2}[./-]\d{2,4}(?!\d)')
+    out = Counter()
+    out['words'] = len(words)
+    out['identifier_tokens'] = sum(bool(b._IDENTIFIER_LIKE.search(w['text'])) for w in words)
+    out['date_tokens'] = sum(bool(date_pattern.search(w['text'])) for w in words)
+    if not rows:
+        page_text = ' '.join((page.extract_text() or '').split())
+        out['tableless'] = 1
+        out['page_number_only'] = int(bool(re.fullmatch(
+            r'(?i)(?:pag(?:ina)?\.?\s*)?\d+(?:(?:\s*di\s*|/)\d+)?', page_text)))
+        out['institutional_heading'] = int(bool(re.search(
+            r'\bprefettura\b|\bwhite\s+list\b|\bsezione\b', page_text, re.I)))
+        out['signature_or_legal_wording'] = int(bool(re.search(
+            r'\bfirma\b|\bfirmato\b|\bdigitale\b|\bdecreto\b|\bai sensi\b', page_text, re.I)))
+        return dict(out)
+
+    for cells, bbox in rows:
+        kind = cell_shape('brindisi', role, cells)
+        if kind in {'review_other', 'review_header'}:
+            out[kind + '_rows'] += 1
+            blob = ' '.join(cells)
+            if b._IDENTIFIER_LIKE.search(blob):
+                out[kind + '_identifier_signal'] += 1
+            if date_pattern.search(blob):
+                out[kind + '_date_signal'] += 1
+            if any(token in blob.casefold() for token in b._ADMIN_TOKENS):
+                out[kind + '_known_header_signal'] += 1
+        if role != 'applicant':
+            continue
+        _, top, _, bottom = bbox
+        bands = {field:b._band_text(words, x0, x1, top, bottom)
+                 for field,(x0,x1) in b._APPLICANT_BANDS.items()}
+        has_identity = bool(b._IDENTIFIER_LIKE.search(bands['identifier']))
+        candidate = has_identity and bool(bands['name']) and bool(bands['office'])
+        if candidate:
+            out['band_candidates'] += 1
+            if kind != 'review_column_bands':
+                out['band_candidates_outside_prior_class'] += 1
+            if bands['secondary_office']:
+                out['band_candidates_secondary_office'] += 1
+            if date_pattern.search(bands['application']):
+                out['band_candidates_date_signal'] += 1
+        elif kind == 'review_column_bands':
+            out['prior_class_without_complete_bands'] += 1
+    return dict(out)
+
+
 def layout(source, raw):
     """Non-distributable page and table counts for a changed PDF template."""
     import io
@@ -203,23 +261,47 @@ def layout(source, raw):
     if not raw.startswith(b'%PDF-'):
         return None
     columns, groups, rows = Counter(), Counter(), []
+    page_evidence = []
+    brindisi = source['authority_key'] == 'brindisi'
+    if brindisi:
+        # Only the exact reviewed December original is eligible for this second view.
+        from reviewed_pdf_profiles import require_binding
+        require_binding(source, raw)
     with pdfplumber.open(io.BytesIO(raw)) as pdf:
         if not 0 < len(pdf.pages) <= 150:
             raise ValueError('Review page count')
         for page in pdf.pages:
             count = 0
+            evidence_rows = []
             for table in page.find_tables():
-                for raw_row in table.extract() or []:
+                extracted = table.extract() or []
+                if brindisi and len(extracted) != len(table.rows):
+                    raise ValueError('Grid geometry mismatch')
+                for i, raw_row in enumerate(extracted):
                     cells = [_clean(cell) for cell in raw_row]
                     columns[len(cells)] += 1
                     groups[cell_shape(source['authority_key'],source['population_scope'],cells)] += 1
+                    if brindisi:
+                        evidence_rows.append((cells, table.rows[i].bbox))
                     count += 1
+            if brindisi:
+                page_evidence.append(brindisi_page_evidence(page, evidence_rows, source['population_scope']))
             rows.append(count)
             page.close()
     if sum(columns.values()) != sum(rows) or sum(groups.values()) != sum(rows):
         raise ValueError('Incomplete table accounting')
-    return dict(pages=len(rows), grid_rows=sum(rows), rows_per_page=rows,
-                rows_by_columns=dict(columns), structure=dict(groups), qualified=False)
+    result = dict(pages=len(rows), grid_rows=sum(rows), rows_per_page=rows,
+                  rows_by_columns=dict(columns), structure=dict(groups), qualified=False)
+    if brindisi:
+        import hashlib
+        # Bind the second view to the exact original, date, role and measuring code.
+        result['residual_page_evidence'] = page_evidence
+        result['measurement_code_sha256'] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+        result['residual_profile_sha256'] = digest(dict(
+            source_sha256=source['sha256'], reference_date=source['reference_date'],
+            role=source['population_scope'], measurement_code_sha256=result['measurement_code_sha256'],
+            pages=page_evidence))
+    return result
 
 
 def compare(robot, snapshot, store, national, selector, revision, out):

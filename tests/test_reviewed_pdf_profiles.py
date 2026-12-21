@@ -112,3 +112,35 @@ def test_possible_reversion_keeps_the_signal_and_rechecks_independent_links(monk
     assert item['action']=='resume_tracked_review' and not proposed
     assert item['selected_url_signal']==check
     assert not item.get('products')
+
+
+def test_brindisi_secondary_geometry_keeps_hidden_candidate_and_header_separate():
+    # Entirely synthetic. Grid misses the identity band in the first row.
+    def word(text, x, y):
+        return dict(text=text, x0=x, x1=x+2, top=y, bottom=y+2)
+    words = [word('SyntheticName', 40, 10), word('SyntheticCity', 190, 10),
+             word('00000000000', 360, 10), word('01/12/2099', 700, 10),
+             word('Ragione', 60, 30), word('sociale', 80, 30)]
+    page = SimpleNamespace(extract_words=lambda **kwargs: words)
+    rows = [(['SyntheticName'], (0, 0, 842, 20)),
+            (['ragione sociale'], (0, 20, 842, 40))]
+    result = review.brindisi_page_evidence(page, rows, 'applicant')
+    assert result['band_candidates'] == 1
+    assert result['band_candidates_outside_prior_class'] == 1
+    assert result['band_candidates_date_signal'] == 1
+    assert result['review_other_rows'] == 2
+    assert result['review_other_known_header_signal'] == 1
+    assert 'SyntheticName' not in json.dumps(result)
+    assert '00000000000' not in json.dumps(result)
+    assert '01/12/2099' not in json.dumps(result)
+
+
+def test_brindisi_tableless_page_is_evidence_not_acceptance():
+    page = SimpleNamespace(extract_words=lambda **kwargs: [],
+                           extract_text=lambda: 'Prefettura – documento firmato')
+    result = review.brindisi_page_evidence(page, [], 'listed')
+    assert result['tableless'] == 1
+    assert result['institutional_heading'] == 1
+    assert result['signature_or_legal_wording'] == 1
+    assert result['page_number_only'] == 0
+    assert 'qualified' not in result
