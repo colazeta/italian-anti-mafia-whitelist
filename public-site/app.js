@@ -196,7 +196,7 @@ function sourceDate(r){
 }
 let showArchive=false;
 function nationalHeader(){
-  return `<div class="public-banner"><div>${fmt(PRESENCES.authorities)} Prefetture con dati pubblicati · ${fmt(PRESENCES.total)} presenze negli elenchi · Edizione più recente nel dataset pubblico: ${esc(displayDate(PRESENCES.latest))}</div><div class="public-freshness-note">Le Prefetture possono avere pubblicato edizioni successive. Le acquisizioni automatiche non aggiornano questo registro prima delle verifiche e dell’approvazione della release. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a>.</div></div>`+
+  return `<div class="public-banner"><div>${fmt(PRESENCES.authorities)} Prefetture con dati pubblicati · ${fmt(PRESENCES.total)} presenze negli elenchi · Edizione più recente nel dataset pubblico: ${esc(displayDate(PRESENCES.latest))}${PRESENCES.series.some(r=>r.source_key==='potenza-combined'&&r.reference_date>PRESENCES.latest)?' · Potenza osservata il '+esc(displayDate(PRESENCES.series.find(r=>r.source_key==='potenza-combined').reference_date)):''}</div><div class="public-freshness-note">Le Prefetture possono avere pubblicato edizioni successive. Le acquisizioni automatiche non aggiornano questo registro prima delle verifiche e dell’approvazione della release. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a>.</div></div>`+
     `<div id="national-panel">${presencePanel()}</div>`;
 }
 let presenceAuthority='all';
@@ -207,8 +207,8 @@ function presencePanel(){
   const rows=data.series.filter(r=>presenceAuthority==='all'||r.authority_key===presenceAuthority)
     .sort((a,b)=>b.reference_date.localeCompare(a.reference_date)||a.authority_name.localeCompare(b.authority_name,'it'));
   const total=rows.reduce((n,r)=>n+r.presences,0);
-  const detail=STATUS_TOTALS.find(r=>r.authority===presenceAuthority&&r.total===total&&rows.every(x=>x.reference_date===r.day));
-  const html=rows.map(r=>`<li><span><b>${esc(r.authority_name)}</b> · ${esc(roles[r.population_scope])}<br><small>${esc(r.source_key)} · ${esc(displayDate(r.reference_date))}</small></span><strong>${fmt(r.presences)}</strong></li>`).join('');
+  const detail=STATUS_TOTALS.find(r=>r.authority===presenceAuthority&&r.total===total&&rows.every(x=>x.reference_date===(r.dates?.[x.population_scope]||r.day)));
+  const html=rows.map(r=>`<li><span><b>${esc(r.authority_name)}</b> · ${esc(roles[r.population_scope])}<br><small>${esc(r.source_key)} · ${r.source_key==="potenza-combined"?"Osservato il ":""}${esc(displayDate(r.reference_date))}</small></span><strong>${fmt(r.presences)}</strong></li>`).join('');
   return section('REGISTRO NAZIONALE DELLE PRESENZE',`<div class="toolbar"><label for="national-authority">Prefettura</label>
     <select id="national-authority">${option('all','Tutte',presenceAuthority)}${options.map(([k,v])=>option(k,v,presenceAuthority)).join('')}</select>
     <b id="national-count" aria-live="polite">${fmt(total)} presenze · ${rows.length} elenchi</b>
@@ -230,9 +230,11 @@ async function openPositions(){
       const data=await loadData('companies');
       if(!companyIndex)companyIndex=window.createCompanyIndex(data);
     }
-    if(view.isConnected)companyIndex.positions(view,PRESENCES,presenceAuthority);
+    const minimal=await loadData('minime');
+    if(view.isConnected)companyIndex.positions(view,PRESENCES,presenceAuthority,minimal);
   }catch{
     loadingData.delete('companies');
+    loadingData.delete('minime');
     positionsOpen=false;
     view.innerHTML='<p>Posizioni non disponibili. I conteggi restano consultabili.</p><button class="btn">Riprova</button>';
     view.querySelector('button').onclick=openPositions;
