@@ -98,3 +98,14 @@ def test_opaque_date_stays_private_and_never_uses_peer_inference():
     peer = dict(row,opaque=False,listing_date='2098-12-01',listing_malformed=False)
     assert reader._resolve_peer_dates([row,peer],audit=audit) == 0
     assert row['listing_date'] == ''
+
+
+def test_missing_listed_date_is_counted_and_not_reconstructed():
+    audit = {}
+    for key in ('expiry','listing'):
+        assert reader._optional_date(None,audit,key,True) == ('','',False)
+        with pytest.raises(RuntimeError):
+            reader._optional_date('',{},key,False)
+        with pytest.raises(RuntimeError):
+            reader._optional_date('',None,key,True)
+    assert audit == {'blank_expiry_dates':1,'blank_listing_dates':1}

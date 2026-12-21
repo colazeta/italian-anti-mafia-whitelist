@@ -146,6 +146,15 @@ def _source_date(value: Any, *, reviewed_malformed: frozenset[str], allow_blank:
 _DECEMBER_LISTED = "f2eb5b454dbd6d761fff1a44153c2c75fe9cabdc8f7ab7fe19f9fc6913ff0730"
 
 
+def _optional_date(value, audit, role, keep_unparsed):
+    """Only for the two labelled date columns of the pinned December file."""
+    if keep_unparsed and audit is not None and not _clean(value):
+        metric = "blank_" + role + "_dates"
+        audit[metric] = audit.get(metric, 0) + 1
+        return "", "", False
+    return _listed_date(value,audit,keep_unparsed=keep_unparsed)
+
+
 def _listed_date(value, audit, *, keep_unparsed=False):
     """Keep unfamiliar date-shaped cells raw and count the exception class."""
     try:
@@ -347,18 +356,30 @@ def _listed_rows(path: Path, *, audit=None) -> tuple[list[dict[str, Any]], Count
             expiry_value = listing_value
             listing_value = original_identifier_cell
 
-        if not _clean(listing_value) or not _clean(expiry_value):
+        if (not _clean(listing_value) or not _clean(expiry_value)) and (
+                not keep_unparsed or not name or not (identifier_raw or _clean(listing_value) or _clean(expiry_value))):
             raise RuntimeError(f"Brescia unreviewed incomplete listed row {source_row}: {values!r}")
 
         def opaque_count():
             return sum(audit.get('opaque_date_cells', {}).values()) if audit is not None else 0
         previous = opaque_count()
-        listing_date, listing_raw, listing_malformed = _listed_date(
-            listing_value, audit, keep_unparsed=keep_unparsed)
-        expiry_date, expiry_raw, expiry_malformed = _listed_date(
-            expiry_value, audit, keep_unparsed=keep_unparsed)
-        opaque = opaque_count() != previous
+        listing_date, listing_raw, listing_malformed = _optional_date(
+            listing_value, audit, "listing", keep_unparsed)
+        expiry_date, expiry_raw, expiry_malformed = _optional_date(
+            expiry_value, audit, "expiry", keep_unparsed)
+        opaque = opaque_count() != previous or not listing_raw or not expiry_raw
+        if keep_unparsed and opaque:
+            audit['rows_with_unusable_cells'] = audit.get('rows_with_unusable_cells',0) + 1
+            if not _strict_identifiers(identifier_raw):
+                audit['unusable_without_identifier'] = audit.get('unusable_without_identifier',0) + 1
+            if _LISTED_LAYOUT_DATE_RE.fullmatch(identifier_raw):
+                audit['possible_column_shift'] = audit.get('possible_column_shift',0) + 1
         update_folded = update_raw.casefold()
+        if keep_unparsed and update_folded not in ("", _STANDARD_UPDATE.casefold(), _REVIEWED_NEUTRAL_UPDATE):
+            words = lambda text: re.findall(r"[a-zà-ÿ]+", text.casefold())
+            if words(update_raw) == words(_STANDARD_UPDATE):
+                audit['update_punctuation'] = audit.get('update_punctuation',0) + 1
+                update_folded = _STANDARD_UPDATE.casefold()
         if update_folded not in ("", _STANDARD_UPDATE.casefold(), _REVIEWED_NEUTRAL_UPDATE):
             raise RuntimeError(f"Brescia unreviewed update status at row {source_row}: {update_raw!r}")
         rows.append(
@@ -377,6 +398,7 @@ def _listed_rows(path: Path, *, audit=None) -> tuple[list[dict[str, Any]], Count
                 "expiry_raw": expiry_raw,
                 "expiry_malformed": expiry_malformed,
                 "update_raw": update_raw,
+                "positive_update": update_folded == _STANDARD_UPDATE.casefold(),
                 "structural_shift": structural_shift,
             }
         )
@@ -490,6 +512,7 @@ def _listed_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch:
                 "activities": [],
                 "offices": [],
                 "updates": [],
+                "positive_update": False,
                 "listing_raw": [],
                 "expiry_raw": [],
                 "normalised_listing": [],
@@ -497,6 +520,7 @@ def _listed_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch:
                 "malformed_pairs": [],
             },
         )
+        group["positive_update"] |= row["positive_update"]
         if row["section"] in group["sections"]:
             raise RuntimeError(f"Brescia duplicate semantic observation inside section {row['section']}: {key!r}")
         for field, value in (
@@ -524,7 +548,7 @@ def _listed_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch:
     records: list[dict[str, Any]] = []
     for group in grouped.values():
         row = group["row"]
-        has_positive_update = any(value.casefold() == _STANDARD_UPDATE.casefold() for value in group["updates"])
+        has_positive_update = group["positive_update"]
         status = "renewal_update_in_progress" if has_positive_update else "listed"
         record = _record(
             cfg,
