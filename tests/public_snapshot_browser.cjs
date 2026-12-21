@@ -77,7 +77,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.getByRole('button',{name:'Prefetture',exact:true}).click();
       const totals=page.locator('#source-totals');
       await totals.locator('summary').click();
-      assert.equal(await totals.locator('article').count(),4);
+      assert.equal(await totals.locator('article').count(),5);
+      assert.match(await totals.locator('[data-authority=brescia]').innerText(),/15\/12\/2026 · edizione/);
       assert.match(await totals.locator('[data-authority=potenza]').innerText(),/20\/12\/2026 · osservazione/);
       assert.deepEqual(await totals.locator('[data-authority=biella] dd').allTextContents(),['205','23','20']);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
@@ -91,7 +92,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(countsFile.suggestedFilename(),'stati-documentali.csv');
       const csv=fs.readFileSync(await countsFile.path(),'utf8').trim().split('\n');
       assert.deepEqual(csv.slice(1).map(s=>s.split(',').slice(0,7).join(',')),[
-        'Biella,2026-12-14,edizione,205,23,20,248','Como,2026-12-15,edizione,350,46,17,413',
+        'Biella,2026-12-14,edizione,205,23,20,248',
+        'Brescia,2026-12-15,edizione,2011,180,996,3187','Como,2026-12-15,edizione,350,46,17,413',
         'Potenza,2026-12-20,osservazione,271,411,381,1063','Taranto,,edizioni_distinte,222,178,228,628']);
       assert.ok(csv.every(line=>line.split(',').length===10));
       assert.deepEqual(csv.at(-1).split(',').slice(-2),['2026-12-16','2026-12-18']);

@@ -58,6 +58,8 @@ STATUS_TRIALS = {
     # stem: (canonical SHA-256 in the private readback, run, job, date basis)
     'biella-2026-12-14': ('ddc1f895a89b949a6a490713150300e9eb086e331d1279033a38910f60547c5b',
                         49868998091, 153673823028, 'edizione'),
+    'brescia-2026-12-15': ('13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629',
+                        50800509268, 156773142108, 'edizione'),
     'como-2026-12-15': ('8d3ee6fa42d8eb9d1539308a41c5cb3a3b65d890a2a66d2ebd44d42696933197',
                         49868998091, 153673823028, 'edizione'),
     'taranto-2026-12-18-rcb6684e66ff7aa35': ('0505fcb1ead73199b12a07f98a949a225b0325097fc520c206cecba97a5cda8b',
@@ -124,7 +126,7 @@ def status_totals():
     rows = [status_row(stem, json.loads((folder/(stem+'.json')).read_bytes()), pin)
             for stem, pin in STATUS_TRIALS.items()]
     # The older Taranto research comparison remains separate in expected().
-    if {r['authority'] for r in rows} != {'biella','como','potenza','taranto'}:
+    if {r['authority'] for r in rows} != {'biella','brescia','como','potenza','taranto'}:
         raise ValueError('Incomplete aggregate coverage')
     if len({r['authority'] for r in rows}) != len(rows):
         raise ValueError('Duplicate aggregate authority')
