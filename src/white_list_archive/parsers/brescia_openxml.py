@@ -202,7 +202,7 @@ def _activity_matches(section: str, value: str) -> bool:
     return _clean(value).casefold() == _EXPECTED_SECTIONS[section].casefold()
 
 
-def _listed_rows(path: Path) -> tuple[list[dict[str, Any]], Counter[str], Counter[str], int]:
+def _listed_rows(path: Path, *, audit=None) -> tuple[list[dict[str, Any]], Counter[str], Counter[str], int]:
     workbook = openpyxl.load_workbook(path, data_only=True, read_only=True)
     if workbook.sheetnames != _EXPECTED_LISTED_SHEETS:
         raise RuntimeError(f"Brescia listed worksheet drift: {workbook.sheetnames!r}")
@@ -341,39 +341,45 @@ def _listed_rows(path: Path) -> tuple[list[dict[str, Any]], Counter[str], Counte
         section_counts[section] += 1
 
     name_shift_sha256 = _layout_sha256(name_shift_signatures)
-    if len(name_shift_signatures) != _EXPECTED_LISTED_NAME_SHIFT_ROWS:
+    if audit is not None:
+        audit.update(shifted_names=len(name_shift_signatures), shifted_sha256=name_shift_sha256,
+                     noise_rows=len(non_company_noise_signatures),
+                     noise_sha256=_layout_sha256(non_company_noise_signatures))
+    if audit is None and len(name_shift_signatures) != _EXPECTED_LISTED_NAME_SHIFT_ROWS:
         raise RuntimeError(
             f"Brescia reviewed listed-name shift count drift: {len(name_shift_signatures)} "
             f"!= {_EXPECTED_LISTED_NAME_SHIFT_ROWS}"
         )
-    if name_shift_sha256 != _EXPECTED_LISTED_NAME_SHIFT_SHA256:
+    if audit is None and name_shift_sha256 != _EXPECTED_LISTED_NAME_SHIFT_SHA256:
         raise RuntimeError(
             f"Brescia reviewed listed-name shift fingerprint drift: {name_shift_sha256} "
             f"!= {_EXPECTED_LISTED_NAME_SHIFT_SHA256}"
         )
     noise_sha256 = _layout_sha256(non_company_noise_signatures)
-    if len(non_company_noise_signatures) != _EXPECTED_LISTED_NON_COMPANY_NOISE_ROWS:
+    if audit is None and len(non_company_noise_signatures) != _EXPECTED_LISTED_NON_COMPANY_NOISE_ROWS:
         raise RuntimeError(
             f"Brescia reviewed non-company layout-noise count drift: "
             f"{len(non_company_noise_signatures)} != {_EXPECTED_LISTED_NON_COMPANY_NOISE_ROWS}"
         )
-    if noise_sha256 != _EXPECTED_LISTED_NON_COMPANY_NOISE_SHA256:
+    if audit is None and noise_sha256 != _EXPECTED_LISTED_NON_COMPANY_NOISE_SHA256:
         raise RuntimeError(
             f"Brescia reviewed non-company layout-noise fingerprint drift: {noise_sha256} "
             f"!= {_EXPECTED_LISTED_NON_COMPANY_NOISE_SHA256}"
         )
     if section_headers != Counter({section: 1 for section in _EXPECTED_SECTIONS}):
         raise RuntimeError(f"Brescia listed header structure drift: {dict(section_headers)!r}")
-    if dict(section_counts) != _EXPECTED_SECTION_ROW_COUNTS:
+    if audit is None and dict(section_counts) != _EXPECTED_SECTION_ROW_COUNTS:
         raise RuntimeError(f"Brescia listed section-row drift: {dict(section_counts)!r}")
-    if len(rows) != _EXPECTED_LISTED_SECTOR_ROWS:
+    if audit is None and len(rows) != _EXPECTED_LISTED_SECTOR_ROWS:
         raise RuntimeError(f"Brescia listed source-row drift: {len(rows)} != {_EXPECTED_LISTED_SECTOR_ROWS}")
-    if structural_shift_rows != 1:
+    if audit is None and structural_shift_rows != 1:
         raise RuntimeError(f"Brescia reviewed structural-shift row drift: {structural_shift_rows} != 1")
+    if set(section_counts) != set(_EXPECTED_SECTIONS):
+        raise RuntimeError("Missing sector rows")
     return rows, section_counts, section_headers, structural_shift_rows
 
 
-def _resolve_peer_dates(rows: list[dict[str, Any]]) -> int:
+def _resolve_peer_dates(rows: list[dict[str, Any]], *, audit=None) -> int:
     """Resolve only a malformed date with one unique clean same-source peer value."""
     by_identity: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
     for row in rows:
@@ -405,17 +411,16 @@ def _resolve_peer_dates(rows: list[dict[str, Any]]) -> int:
             if len(candidates) == 1:
                 row["expiry_date"] = next(iter(candidates))
                 resolved += 1
-    if resolved != _EXPECTED_PEER_RESOLVED_DATE_ROWS:
+    if audit is None and resolved != _EXPECTED_PEER_RESOLVED_DATE_ROWS:
         raise RuntimeError(
             f"Brescia peer-resolved date-row drift: {resolved} != {_EXPECTED_PEER_RESOLVED_DATE_ROWS}"
         )
     return resolved
 
 
-def parse_brescia_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
-    _validate_cfg(cfg, "brescia-listed")
-    rows, section_counts, _section_headers, structural_shift_rows = _listed_rows(path)
-    peer_resolved = _resolve_peer_dates(rows)
+def _listed_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch:
+    rows, section_counts, _section_headers, structural_shift_rows = _listed_rows(path, audit=audit)
+    peer_resolved = _resolve_peer_dates(rows, audit=audit)
 
     grouped: dict[tuple[str, ...], dict[str, Any]] = {}
     for row in rows:
@@ -465,7 +470,7 @@ def parse_brescia_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
             if pair not in group["malformed_pairs"]:
                 group["malformed_pairs"].append(pair)
 
-    if len(grouped) != _EXPECTED_LISTED_RECORDS:
+    if audit is None and len(grouped) != _EXPECTED_LISTED_RECORDS:
         raise RuntimeError(f"Brescia listed semantic-group drift: {len(grouped)} != {_EXPECTED_LISTED_RECORDS}")
 
     records: list[dict[str, Any]] = []
@@ -500,7 +505,7 @@ def parse_brescia_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
         records.append(record)
 
     status_counts = dict(Counter(record["source_status"] for record in records))
-    if status_counts != _EXPECTED_LISTED_STATUS_COUNTS:
+    if audit is None and status_counts != _EXPECTED_LISTED_STATUS_COUNTS:
         raise RuntimeError(f"Brescia listed status drift: {status_counts!r}")
 
     return ParsedBatch(
@@ -519,8 +524,7 @@ def parse_brescia_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
     )
 
 
-def parse_brescia_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
-    _validate_cfg(cfg, "brescia-applicants")
+def _applicant_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch:
     workbook = openpyxl.load_workbook(path, data_only=True, read_only=True)
     if workbook.sheetnames != _EXPECTED_APPLICANT_SHEETS:
         raise RuntimeError(f"Brescia applicant worksheet drift: {workbook.sheetnames!r}")
@@ -572,13 +576,13 @@ def parse_brescia_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
 
     if header_count != 1:
         raise RuntimeError(f"Brescia applicant header drift: {header_count} != 1")
-    if len(rows) != _EXPECTED_APPLICANT_ROWS:
+    if audit is None and len(rows) != _EXPECTED_APPLICANT_ROWS:
         raise RuntimeError(f"Brescia applicant source-row drift: {len(rows)} != {_EXPECTED_APPLICANT_ROWS}")
     missing_dates = sum(not row["application_raw"] for row in rows)
     malformed_dates = sum(row["malformed"] for row in rows)
-    if missing_dates != _EXPECTED_APPLICANT_MISSING_DATES:
+    if audit is None and missing_dates != _EXPECTED_APPLICANT_MISSING_DATES:
         raise RuntimeError(f"Brescia applicant missing-date drift: {missing_dates} != {_EXPECTED_APPLICANT_MISSING_DATES}")
-    if malformed_dates != _EXPECTED_APPLICANT_MALFORMED_DATES:
+    if audit is None and malformed_dates != _EXPECTED_APPLICANT_MALFORMED_DATES:
         raise RuntimeError(f"Brescia applicant malformed-date drift: {malformed_dates} != {_EXPECTED_APPLICANT_MALFORMED_DATES}")
 
     grouped: dict[tuple[str, ...], dict[str, Any]] = {}
@@ -600,11 +604,11 @@ def parse_brescia_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
             if item not in group["malformed_pairs"]:
                 group["malformed_pairs"].append(item)
 
-    if duplicate_groups != _EXPECTED_APPLICANT_DUPLICATE_GROUPS:
+    if audit is None and duplicate_groups != _EXPECTED_APPLICANT_DUPLICATE_GROUPS:
         raise RuntimeError(
             f"Brescia applicant duplicate-group drift: {duplicate_groups} != {_EXPECTED_APPLICANT_DUPLICATE_GROUPS}"
         )
-    if len(grouped) != _EXPECTED_APPLICANT_RECORDS:
+    if audit is None and len(grouped) != _EXPECTED_APPLICANT_RECORDS:
         raise RuntimeError(f"Brescia applicant semantic-group drift: {len(grouped)} != {_EXPECTED_APPLICANT_RECORDS}")
 
     records: list[dict[str, Any]] = []
@@ -630,7 +634,7 @@ def parse_brescia_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
         records.append(record)
 
     status_counts = dict(Counter(record["source_status"] for record in records))
-    if status_counts != _EXPECTED_APPLICANT_STATUS_COUNTS:
+    if audit is None and status_counts != _EXPECTED_APPLICANT_STATUS_COUNTS:
         raise RuntimeError(f"Brescia applicant status drift: {status_counts!r}")
     return ParsedBatch(
         records=records,
@@ -645,6 +649,66 @@ def parse_brescia_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
             "duplicate_exact_groups": duplicate_groups,
         },
     )
+
+
+
+# Finite second-generation workbook profiles. No configuration flag can turn
+# a measurement into a production result. Leave the September contract intact.
+_REVIEWED_EDITIONS = {}
+
+
+def measure(path, cfg):
+    """Private measurement. Reconcile physical counts before any trial."""
+    key = cfg["source_key"]
+    if cfg["authority_key"] != "brescia" or cfg["register_key"] != "brescia-ordinary":
+        raise ValueError("Wrong register")
+    parser, role, reader = {
+        "brescia-listed": ("brescia_listed", "listed", _listed_batch),
+        "brescia-applicants": ("brescia_applicants", "applicant", _applicant_batch),
+    }[key]
+    if (cfg["population_scope"] != role or cfg["parser"] != parser
+            or date.fromisoformat(cfg["reference_date"]) <= date.fromisoformat(_REFERENCE_DATE)
+            or hashlib.sha256(path.read_bytes()).hexdigest() != cfg["sha256"]):
+        raise ValueError("Unbound workbook")
+    audit = {}
+    batch = reader(path, cfg, audit)
+    info = batch.diagnostics
+    if role == "listed":
+        total = sum(len(row["source_fields"]["sections"]) for row in batch.records)
+        if total != info["sector_rows"] or total != sum(info["section_row_counts"].values()):
+            raise ValueError("Incomplete section accounting")
+    elif info["source_rows"] != len(batch.records) + info["duplicate_exact_groups"]:
+        raise ValueError("Incomplete application accounting")
+    if not batch.records or sum(info["status_counts"].values()) != len(batch.records):
+        raise ValueError("Empty or inconsistent population")
+    info.update(audit, parser_version="2")
+    return batch
+
+
+def profile_digest(batch):
+    return hashlib.sha256(json.dumps(batch.diagnostics, sort_keys=True,
+                                     separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+
+
+def _read_edition(path, cfg, key, legacy):
+    if cfg.get("reference_date") == _REFERENCE_DATE:
+        _validate_cfg(cfg, key)
+        return legacy(path, cfg)
+    identity = (key, cfg.get("reference_date"), cfg.get("sha256"))
+    if key != cfg.get("source_key") or identity not in _REVIEWED_EDITIONS:
+        raise RuntimeError("Brescia reference date drift: no reviewed workbook")
+    batch = measure(path, cfg)
+    if profile_digest(batch) != _REVIEWED_EDITIONS[identity]:
+        raise RuntimeError("Brescia workbook review drift")
+    return batch
+
+
+def parse_brescia_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
+    return _read_edition(path, cfg, "brescia-listed", _listed_batch)
+
+
+def parse_brescia_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
+    return _read_edition(path, cfg, "brescia-applicants", _applicant_batch)
 
 
 PARSERS = {

@@ -1,0 +1,60 @@
+"""Tests never read a real workbook or access the evidence archive."""
+import json
+from pathlib import Path
+import pytest
+from test_reviewed_publication_isolation import script
+from white_list_archive.parsers import brescia_openxml as reader
+
+work = script('reviewed_successors')
+
+
+def pair():
+    config = json.loads(Path('data/publication/multi_prefecture_pilot.json').read_text())
+    old = [s for s in config['sources'] if s['authority_key'] == 'brescia']
+    current = [dict(s, reference_date='2099-12-01', sha256=str(i)*64) for i, s in enumerate(old)]
+    changes = {s['source_key']:dict(count=s['expected_source_rows'], statuses={'listed':s['expected_source_rows']},
+               reference_date=s['reference_date'], sha256=s['sha256'], parser=s['parser'],
+               records_sha256='e'*64) for s in current}
+    return config, {}, 'd'*40, current, changes, dict.fromkeys(changes, '2')
+
+
+def test_draft_reproducible_without_distribution():
+    args = pair()
+    request = work.draft(*args)
+    assert 'publication' not in request and request['config']['sources'] == args[3]
+    assert request == work.draft(*args)
+    assert request['trial']['baseline_manifest_sha256'] == work.digest({})
+    assert request['trial']['source_config_sha256'] != work.digest(args[0])
+
+
+@pytest.mark.parametrize('bad', ['partial', 'count', 'status', 'role', 'date', 'key'])
+def test_unfit_pair_cannot_yield_draft(bad):
+    args = pair()
+    a, b = args[3]
+    change = args[4][a['source_key']]
+    if bad == 'partial':
+        args[3].pop()
+    if bad == 'count':
+        change['count'] += 1
+    if bad == 'status':
+        change['statuses'] = {}
+    if bad == 'role':
+        a['population_scope'] = b['population_scope']
+    if bad == 'date':
+        a['reference_date'] = change['reference_date'] = '2000-01-01'
+    if bad == 'key':
+        args[5].clear()
+    with pytest.raises(ValueError):
+        work.draft(*args)
+
+
+def test_diagnostics_cannot_replace_the_production_contract(tmp_path):
+    for cfg in pair()[3]:
+        with pytest.raises(RuntimeError, match='reference date drift'):
+            reader.PARSERS[cfg['parser']](tmp_path/'absent.xlsx', cfg)
+        path = tmp_path / 'fixture.xlsx'
+        path.write_bytes(b'wrong-version')
+        with pytest.raises(ValueError, match='Unbound workbook'):
+            reader.measure(path, cfg)
+    assert work.safe_reason(RuntimeError('layout private-cell')) == 'layout'
+    assert work.safe_reason(RuntimeError('private-cell')) == 'review_required'
