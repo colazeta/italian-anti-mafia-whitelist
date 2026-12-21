@@ -45,11 +45,21 @@ def _official(url):
             and not re.search(r"[\\\s\x00-\x1f\x7f]", url))
 
 
+# These two complete PDFs expressly combine L190 and DL74. Their file names
+# and population labels cannot establish an ordinary-only register.
+MIXED_REGGIO = frozenset({
+    '38ed86dec9852fb1d70fd59a57a36da140515af894b4433f1ecb0cd075bb58a2',
+    'e2779f5876c3523e32be3b456a8e34391190aac5bfc296ac55d2ebafc1699eba',
+})
+
+
 def _validate_pair(robot, pair):
     if (_HOST not in robot["allowed_hosts"] or len(pair) != 2
             or {r["population_scope"] for r in pair} != {"listed", "applicant"}):
         raise ValueError("Expected a complete standalone acquisition pair")
     for row in pair:
+        if row.get('sha256') in MIXED_REGGIO:
+            raise ValueError('Mixed ordinary and reconstruction regimes require separate review')
         page, url = row["landing_url"], row["url"]
         if (row["authority_key"] != robot["authority_key"] or page not in robot["landing_pages"]
                 or not _official(page) or not _official(url)):
@@ -203,6 +213,8 @@ def reviewed_label(authority, normal):
 
 
 def _role(text, authority=None):
+    if authority == 'reggio-emilia' and 'ricostruzione' in text.casefold():
+        return None
     if re.search(r"\.(?:pdf|docx?|xlsx?|ods|zip)\b|\b(?:modul[oi]|facsimile|come iscriversi|domanda di iscrizione)\b",text):
         return None
     return reviewed_label(authority, text) or _population_label(re.sub(r"\bhanno richiesto (?:la |l[’']?)?iscrizione\b", "richiedenti", text))

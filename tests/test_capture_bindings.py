@@ -314,3 +314,13 @@ def test_successors_expire_as_a_pair_and_reject_mixed_or_repeated_pins(tmp_path)
     path.write_text(json.dumps(dict(schema_version=1, bindings=pins)))
     with pytest.raises(ValueError):
         bindings.enrol(catalog, tmp_path)
+
+
+@pytest.mark.parametrize('sha', sorted(bindings.MIXED_REGGIO))
+def test_mixed_reggio_files_cannot_be_relabelled(sha):
+    robot = {'allowed_hosts': ['prefettura.interno.gov.it']}
+    with pytest.raises(ValueError, match='Mixed ordinary'):
+        bindings._validate_pair(robot, [{'population_scope': 'listed', 'sha256': sha},
+                                        {'population_scope': 'applicant'}])
+    for role in ('iscritte','richiedenti'):
+        assert bindings._role('elenco ditte '+role+' (naz+ricostruzione)', 'reggio-emilia') is None
