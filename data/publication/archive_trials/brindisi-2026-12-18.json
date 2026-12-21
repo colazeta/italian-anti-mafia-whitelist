@@ -1,0 +1,77 @@
+{
+  "config": {
+    "schema_version": 1,
+    "verified_at": "2026-09-11",
+    "sources": [
+      {
+        "source_key": "brindisi-listed",
+        "parser": "brindisi_listed",
+        "authority_key": "brindisi",
+        "authority_name": "Prefettura di Brindisi",
+        "register_key": "brindisi-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "listed",
+        "reference_date": "2026-12-18",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/brindisi/evidenza/white-list",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white-list-elenco-imprese-iscritte_3.pdf",
+        "sha256": "378ac4858b473f62441edbe658c52963121229aae8c587efa0c057fce64ccc6d",
+        "expected_source_rows": 418,
+        "expected_sector_rows": 845,
+        "last_source_update": "2026-12-18",
+        "last_source_update_basis": "Explicit date in the margin of the reviewed attachment.",
+        "notes": "Archive comparison. Keep the two source populations and all source exceptions separate."
+      },
+      {
+        "source_key": "brindisi-applicants",
+        "parser": "brindisi_applicants",
+        "authority_key": "brindisi",
+        "authority_name": "Prefettura di Brindisi",
+        "register_key": "brindisi-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "applicant",
+        "reference_date": "2026-12-18",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/brindisi/evidenza/white-list",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white_list_della_provincia_di_brindisi-elenco_delle_imprese_richiedenti_l-iscrizione_3.pdf",
+        "sha256": "a359ba6b7c90582aa81f7efb628381420f1af91a49540c0e2dd2ed16852c34b1",
+        "expected_source_rows": 30,
+        "last_source_update": "2026-12-18",
+        "last_source_update_basis": "Explicit date in the margin of the reviewed attachment.",
+        "notes": "Archive comparison. Keep the two source populations and all source exceptions separate."
+      }
+    ]
+  },
+  "changes": {
+    "brindisi-applicants": {
+      "count": 30,
+      "parser": "brindisi_applicants",
+      "records_sha256": "e6377f48d7b4cc5a203bc2a3a307912e575f286c2a7a58b3a4f74e321708726b",
+      "reference_date": "2026-12-18",
+      "sha256": "a359ba6b7c90582aa81f7efb628381420f1af91a49540c0e2dd2ed16852c34b1",
+      "statuses": {
+        "pending": 30
+      }
+    },
+    "brindisi-listed": {
+      "count": 418,
+      "parser": "brindisi_listed",
+      "records_sha256": "487222d4c65c51af6dc0117374acfef075382509b09ecd495bc31488aeb1540c",
+      "reference_date": "2026-12-18",
+      "sha256": "378ac4858b473f62441edbe658c52963121229aae8c587efa0c057fce64ccc6d",
+      "statuses": {
+        "listed": 333,
+        "renewal_update_in_progress": 85
+      }
+    }
+  },
+  "parser_versions": {
+    "brindisi-applicants": "2",
+    "brindisi-listed": "2"
+  },
+  "trial": {
+    "baseline_manifest_sha256": "ed46578abb6ca1a44d2820013d0010535646ec1a83594aaef2d7d94f8b3373f0",
+    "review_document": "docs/sources/brindisi-2026-12-18-c6d582113e159498.md",
+    "schema_version": 1,
+    "source_config_sha256": "a2f9d52b5effca8e1823c4c2381704c3abbf940c88aea8ffe5c56f789332d003"
+  },
+  "robot_revision": "29ccf467cdfc82c31f10fc609cc1a5d355d444d3"
+}
