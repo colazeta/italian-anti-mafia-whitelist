@@ -39,6 +39,12 @@ def render(folder, archive, companies):
     public = 0
     for row in national['series']:
         key = row['source_key']
+        if row.get('coverage') == 'documentary_only':
+            if key in by_key or row['presences'] < 10:
+                raise ValueError('Unsafe documentary cohort')
+            status = {'listed': 'documented_listing', 'applicant': 'documented_request'}[row['population_scope']]
+            result[key] = dict(date=row['reference_date'], cells={status: row['presences']})
+            continue
         info = by_key[key]
         partial = row.get('coverage') == 'corporate_only'
         if partial and len(info['rows']) != row['presences']:
