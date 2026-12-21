@@ -176,7 +176,14 @@ def test_current_review_registry_is_compatible_with_approved_catalogue():
         assert before['sources']==after['sources']
         assert before['landing_pages']==after['landing_pages']
         if 'capture_bindings' in after:
-            assert not before['sources'] and len(after['capture_bindings'])==2
+            pins = after['capture_bindings']
+            assert len(pins) == 2
+            if before['sources']:
+                assert {r['source_key']: r['replaces_sha256'] for r in pins} == {
+                    s['source_key']: s['approved_sha256'] for s in before['sources']}
+                assert not {p['url'] for p in pins} & {s['url'] for s in before['sources']}
+            else:
+                assert all('replaces_sha256' not in p for p in pins)
 
 
 def publish_pair(tmp_path, catalog, pins):
@@ -256,3 +263,54 @@ def test_oversize_exception_is_bound_to_one_exact_teramo_pdf():
              capture_id='00112233-0000-0000-0000-000000000001')])})
     response = dict(status=200, resolved_url=pin['url'], content_type='text/plain', body=bytes(pin['byte_size']))
     assert not bindings.eligible(pin, previous, response, pin['sha256'], {pin['url']}, False)
+
+
+def successor(tmp_path):
+    catalog, pins, payload = case(tmp_path, 'xlsx')
+    target, sources = publish_pair(tmp_path, catalog, pins)
+    robot = catalog['robots'][0]
+    for i, (src, current, pin) in enumerate(zip(sources, robot['sources'], pins, strict=True)):
+        url = FILES + f'old-{i}.xlsx'
+        payload[url] = f'old file {i}'.encode()
+        digest = robots.digest(payload[url])
+        pin['replaces_sha256'] = digest
+        current.update(url=url, approved_sha256=digest)
+        src.update(resource_url=url, sha256=digest, source_page_url=INDEX)
+        payload[INDEX] += payload[PAGES[i]]
+    target.write_text(json.dumps(dict(sources=sources)))
+    (tmp_path / bindings.BINDINGS).write_text(json.dumps(dict(schema_version=1, bindings=pins)))
+    return catalog, pins, payload
+
+
+def test_separate_series_receipts_without_moving_selected_urls(tmp_path, monkeypatch):
+    catalog, pins, payload = successor(tmp_path)
+    base = catalog['robots'][0]
+    evidence = store()
+    old = run(tmp_path, evidence, base, payload)
+    enrolled = bindings.enrol(catalog, tmp_path)['robots'][0]
+    assert enrolled['sources'] == base['sources'] and 'capture_bindings' not in base
+    new = run(tmp_path, evidence, enrolled, payload, old)
+    assert new['population_mapping_reviewed'] and not new['publication_approved']
+    assert len(select(tmp_path, monkeypatch, new, pins, evidence)) == 2
+    for p in pins:
+        doc = new['resources'][p['url']]
+        assert doc['role'] == 'candidate' and doc['source_keys'] == []
+        assert doc['reviewed_capture_history'][0]['source_key'] == p['source_key']
+        assert doc['capture_history'][:1] == old['resources'][p['url']]['capture_history']
+    assert all(new['resources'][s['url']]['role'] == 'source' for s in base['sources'])
+
+
+def test_successors_expire_as_a_pair_and_reject_mixed_or_repeated_pins(tmp_path):
+    catalog, pins, payload = successor(tmp_path)
+    robot = bindings.enrol(catalog, tmp_path)['robots'][0]
+    targets = [p['url'] for p in pins]
+    assert bindings.linked_documents(robot, payload[INDEX] * 2, INDEX, targets) == set()
+    assert not bindings.linked_documents(robot, payload[INDEX], PAGES[0], targets)
+    pins[0]['replaces_sha256'] = 'a' * 64
+    path = tmp_path / bindings.BINDINGS
+    path.write_text(json.dumps(dict(schema_version=1, bindings=pins)))
+    assert bindings.enrol(catalog, tmp_path) == catalog
+    del pins[1]['replaces_sha256']
+    path.write_text(json.dumps(dict(schema_version=1, bindings=pins)))
+    with pytest.raises(ValueError):
+        bindings.enrol(catalog, tmp_path)
