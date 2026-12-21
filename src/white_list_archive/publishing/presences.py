@@ -131,7 +131,8 @@ def exports(folder, registry=None):
             raise ValueError('Historical series mismatch')
     trials = {k: json.loads((folder/'archive_trials'/(k+'.json')).read_bytes()) for k in SELECTION}
     data = project(sources, trials, fingerprint(manifest))
-    return render(add_partial(data, folder))
+    from .observations import append_observations
+    return render(append_observations(add_partial(data, folder)))
 
 
 def preview(registry):
@@ -152,7 +153,7 @@ def preview(registry):
 
 def render(data):
     out = io.StringIO()
-    writer = csv.DictWriter(out, fieldnames=(*FIELDS, "coverage"), restval="national")
+    writer = csv.DictWriter(out, fieldnames=(*FIELDS, "coverage", "date_basis", "source_url", "sha256"))
     writer.writeheader()
-    writer.writerows(data['series'])
+    writer.writerows({'coverage': 'national', **r} for r in data['series'])
     return dict(zip(FILES, (encode(data), out.getvalue().encode())))
