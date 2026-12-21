@@ -218,8 +218,21 @@ def brindisi_page_evidence(page, rows, role):
     out['words'] = len(words)
     out['identifier_tokens'] = sum(bool(b._IDENTIFIER_LIKE.search(w['text'])) for w in words)
     out['date_tokens'] = sum(bool(date_pattern.search(w['text'])) for w in words)
+    def context(value, prefix):
+        # Distinguish application dates, edition wording and repeated page
+        # furniture without exposing values or classifying a row by keywords.
+        for key, pattern in (
+            ('edition_wording', r'\b(?:aggiornament[oi]|aggiornat[oaie]|edizione)\b'),
+            ('application_wording', r'\b(?:istanz[ae]|domand[ae]|presentazione)\b'),
+            ('pagination', r'\bpag(?:ina)?\.?\s*\d+\b'),
+            ('legal_form', r'\bs\.?\s*(?:r\.?\s*l|p\.?\s*a|a\.?\s*s|n\.?\s*c)\b'),
+        ):
+            if re.search(pattern, value, re.I):
+                out[prefix + key] += 1
+
     if not rows:
         page_text = ' '.join((page.extract_text() or '').split())
+        context(page_text, 'tableless_')
         out['tableless'] = 1
         out['page_number_only'] = int(bool(re.fullmatch(
             r'(?i)(?:pag(?:ina)?\.?\s*)?\d+(?:(?:\s*di\s*|/)\d+)?', page_text)))
@@ -234,6 +247,7 @@ def brindisi_page_evidence(page, rows, role):
         if kind in {'review_other', 'review_header'}:
             out[kind + '_rows'] += 1
             blob = ' '.join(cells)
+            context(blob, kind + '_')
             if b._IDENTIFIER_LIKE.search(blob):
                 out[kind + '_identifier_signal'] += 1
             if date_pattern.search(blob):
