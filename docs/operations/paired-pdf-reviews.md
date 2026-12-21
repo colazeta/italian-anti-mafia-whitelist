@@ -71,3 +71,19 @@ verified all eleven links but no labelled anchor dates. In addition to
 first-page qualification, count explicit date signals strictly above the
 earliest table on each page. Missing geometry is unverified. Counts cannot
 qualify the edition or override conflicting dates, role or coverage checks.
+
+### 21 December 2026 · Physical coverage only
+
+The [Brindisi replay](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50862399554/job/156987694213)
+accounts for 856 listed slots (845 parsed sector rows, ten headers and one
+empty slot) and 62 applicant slots (29 parsed rows, one label, 29 empty slots
+and three quarantined rows). One tableless page remains separate. These are
+physical rows before grouping and do not update company or population totals.
+
+The [Ragusa geometry check](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50862399716/job/156987685636)
+matches all eleven section and attachment pairs in the
+[role check](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50828393886/job/156869237938).
+Only the verified document geometry is reported. The date of the review is
+not the edition date. Blank CSV fields mean unavailable, never zero.
+These independent measurements do not promote protected source data or
+change the release selector. Recheck all bindings before replacing a panel.

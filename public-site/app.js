@@ -374,6 +374,32 @@ function potenzaHistory(){
     }).join('')}</tbody></table></div>
     <p><a class="btn linkbtn" download="potenza-osservazioni.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(lines.join('\n')+'\n')}">Scarica il confronto di Potenza</a></p></section>`;
 }
+const PARTIAL_SOURCE_REVIEW = [{"place":"Brindisi","role":"Iscritte","edition":"2026-12-18","checked":"2026-12-21","slots":856,"read":845,"other":11,"pending":0,"pages":1,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50862399554/job/156987694213"},{"place":"Brindisi","role":"Richiedenti","edition":"2026-12-18","checked":"2026-12-21","slots":62,"read":29,"other":30,"pending":3,"pages":0,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50862399554/job/156987694213"},{"place":"Ragusa","role":"Iscritte","edition":null,"checked":"2026-12-21","slots":789,"read":null,"other":null,"pending":null,"pages":null,"files":10,"scanned":81,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50862399716/job/156987685636"},{"place":"Ragusa","role":"Richiedenti","edition":null,"checked":"2026-12-21","slots":56,"read":null,"other":null,"pending":null,"pages":null,"files":1,"scanned":10,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50862399716/job/156987685636"}];
+function partialSourceReview(){
+  const data=PARTIAL_SOURCE_REVIEW;
+  const lines=['prefettura,elenco,data_edizione,verifica,unita,totale,righe_lette,righe_sospese,altre_posizioni,pagine_sospese,pdf,pagine_esaminate,prova'];
+  const cards=data.map(row=>{
+    const measured=row.read!==null;
+    const label=measured?'righe di tabella':'posizioni nella griglia';
+    lines.push([row.place,row.role,row.edition||'',row.checked,label,row.slots,row.read,row.pending,
+      row.other,row.pages,row.files,row.scanned,row.proof].join(','));
+    const items=measured?[['Righe lette',row.read],['Righe sospese',row.pending],
+      ['Intestazioni e spazi vuoti',row.other],['Pagine sospese fuori griglia',row.pages]]:
+      [['PDF controllati',row.files],['Pagine esaminate',row.scanned],['Posizioni nella griglia',row.slots]];
+    return `<article><h3>${esc(row.place)} <span>${esc(row.role)}</span></h3>
+      <div class="small">${row.edition?'Edizione del '+displayDate(row.edition):'Data di edizione non accertata'}</div>
+      <dl>${items.map(([name,n])=>`<div><dt>${esc(name)}</dt><dd>${fmt(n)}</dd></div>`).join('')}</dl>
+      <a href="${esc(row.proof)}" target="_blank" rel="noopener noreferrer">Verifica del ${displayDate(row.checked)}</a></article>`;
+  });
+  return `<details class="pref-gaps" id="partial-source-review">
+    <summary>Brindisi e Ragusa · Verifiche parziali sui PDF</summary>
+    <p>Questi numeri descrivono i documenti. Non indicano quante imprese sono iscritte e non modificano il registro.</p>
+    <div class="source-cards">${cards.join('')}</div>
+    <p>A Brindisi una stessa impresa può comparire in più settori. Le righe sospese e la pagina senza tabella sono escluse dalle righe lette. A Ragusa le griglie includono anche intestazioni e spazi vuoti.</p>
+    <a class="btn linkbtn" download="verifiche-parziali.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(lines.join('\n')+'\n')}">Scarica le verifiche CSV</a>
+  </details>`;
+}
+
 function sourceTotals(){
   const lines=['prefettura,data,tipo_data,iscritte,rinnovo_o_aggiornamento,domande_pendenti,osservazioni,verifica,data_elenco_iscritte,data_elenco_richiedenti'];
   const cards=STATUS_TOTALS.map(row=>{
@@ -417,7 +443,7 @@ function drawPrefectures(){
     return `<tr><td><b>${esc(r.jurisdiction_name)}</b>${companies}${hasCheck&&r.authority_key==='taranto'?'<div class="small"><a id="taranto-verifica" href="#taranto">Verifica documentale</a></div>':''}</td><td>${mapBadge(r.mapping_status)}</td><td>${esc((r.published_registers||[]).join(' · ')||'—')}</td><td class="nowrap">${esc(displayDate(r.last_source_update,'Non disponibile'))}</td><td class="nowrap">${esc(displayDate(r.last_project_check,'Non registrata'))}</td><td>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Consulta la fonte ufficiale</a>`:'—'}</td></tr>`;
   }).join('');
   const counts=PREFECTURES.prefectures.reduce((a,r)=>(a[r.mapping_status]=(a[r.mapping_status]||0)+1,a),{});
-  $('#view-prefectures').innerHTML=nationalCoverage(PREFECTURES.prefectures)+sourceTotals()+documentCounts()+
+  $('#view-prefectures').innerHTML=nationalCoverage(PREFECTURES.prefectures)+sourceTotals()+partialSourceReview()+documentCounts()+
     section('CERCA UNA PREFETTURA',`<div class="toolbar"><label for="pref-q">Cerca</label><input id="pref-q" type="search" value="${esc(prefectureState.query)}" placeholder="Prefettura / provincia…"><label for="pref-status">Disponibilità</label><select id="pref-status">${option('all',`Tutte (${fmt(PREFECTURES.prefectures.length)})`,prefectureState.status)}${option('missing',`Senza dati pubblicati (${fmt(PREFECTURES.prefectures.length-(counts.published||0))})`,prefectureState.status)}${Object.entries(MAP_STATUS).map(([k,v])=>option(k,`${v} (${fmt(counts[k])})`,prefectureState.status)).join('')}</select><a class="btn linkbtn" href="data/prefectures.csv" download>CSV</a><a class="btn linkbtn" href="data/prefectures.json" download>JSON</a></div><div class="note">Una fonte individuata non significa che i dati siano già consultabili nell’archivio. La data dell’edizione è quella registrata in questa release, non necessariamente la più recente pubblicata dalla Prefettura. La verifica della pagina indica quando il progetto ne ha controllato il percorso ufficiale, non quando ha approvato una nuova edizione. Nessuna di queste date certifica lo stato attuale di un’impresa.</div>`)+
     section(`PREFETTURE — ${fmt(all.length)} RISULTATI`,`${pagination('pref-',prefectureState,pages,'top')}<div class="gridwrap"><table class="grid prefecture-grid"><thead><tr><th>Prefettura / territorio</th><th>Disponibilità</th><th>Registri consultabili</th><th>Edizione nota nel dataset</th><th>Pagina verificata il</th><th>Fonte</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Nessuna Prefettura corrisponde ai filtri selezionati.</td></tr>'}</tbody></table></div>${pagination('pref-',prefectureState,pages,'bottom')}`,'prefecture-results');
   $('#pref-q').addEventListener('input',e=>{prefectureState.query=e.target.value;prefectureState.page=1;redrawSearch('#pref-q',drawPrefectures,e.target)});
