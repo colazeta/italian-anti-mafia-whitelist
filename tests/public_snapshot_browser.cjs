@@ -173,6 +173,24 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.getByRole('button',{name:'Registro',exact:true}).click();
       await page.locator('#open-archive').waitFor();
       assert.equal(registryRequests,0,'National counts do not load historical records');
+      await page.locator('#pos-open').click();
+      await page.locator('#pos-query').waitFor();
+      for(const [authority,count] of [['brindisi',null],['cagliari',573],['lucca',279]]){
+        await page.locator('#national-authority').selectOption(authority);
+        if(count)assert.match(await page.locator('#pos-coverage').innerText(),new RegExp('^'+count+' '));
+        await page.locator('#pos-list summary').first().click();
+        const fields=page.locator('#pos-list details[open] .pos-fields');
+        assert.ok(await fields.isVisible());
+        const id=await fields.locator('b').first().textContent();
+        await page.locator('#pos-query').fill(id);
+        assert.ok(await page.locator('#pos-list summary').count()>0);
+        await page.locator('#pos-query').fill('zz_no_position_xyz');
+        assert.equal(await page.locator('#pos-list summary').count(),0);
+        await page.locator('#pos-clear').click();
+        assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      }
+      await page.locator('#national-authority').selectOption('all');
+      assert.equal(registryRequests,0,'National positions must not load the historical registry');
       await page.locator('#open-archive').click();
       await page.locator('#open-archive[data-retry]').waitFor();
       assert.equal(await page.locator('.national-series li').count(),142);

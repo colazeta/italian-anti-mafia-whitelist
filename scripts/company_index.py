@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import argparse
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 import os
 from pathlib import Path
@@ -243,6 +243,32 @@ def build(preview=False, site=SITE):
     print(encode(result).decode())
 
 
+def public_positions(national, companies):
+    """Match only the approved corporate subset of the selected edition."""
+    validate(companies)
+    by_key = {s['key']: s for s in companies['series']}
+    selected = {}
+    for entry in national['series']:
+        key = entry['source_key']
+        series = by_key.get(key)
+        if series and all(entry[k] == series[v] for k, v in (
+                ('authority_key', 'authority'), ('register_key', 'register'),
+                ('population_scope', 'population'), ('reference_date', 'date'),
+                ('presences', 'total'))):
+            selected[key] = series['rows']
+    return selected
+
+
+def access_report(national, companies):
+    selected = public_positions(national, companies)
+    counts = Counter()
+    for entry in national['series']:
+        counts[entry['authority_key']] += len(selected.get(entry['source_key'], ()))
+    return dict(total=national['total'], public_positions=sum(counts.values()),
+                matching_series=len(selected), authorities=sum(n > 0 for n in counts.values()),
+                pilots={k: counts[k] for k in ('brindisi', 'cagliari', 'lucca')})
+
+
 def confirm(expected, attempts=6):
     if os.environ.get('PAGES_URL','').rstrip('/')+'/' != snapshot.PAGES_URL:
         raise ValueError('Untrusted deployment')
@@ -261,6 +287,11 @@ def confirm(expected, attempts=6):
                 target = (SITE/name).read_bytes()
                 if read(name,len(target)) != target:
                     raise ValueError('Corporate interface is not live')
+            from white_list_archive.publishing.presences import exports
+            national = exports(SELECTOR.parent)['presenze.json']
+            if read('data/presenze.json', len(national)) != national:
+                raise ValueError('Different live national selection')
+            print(encode(dict(national_access=access_report(json.loads(national), json.loads(body)))).decode())
             print(encode(dict(verified_online=True,companies=expected)).decode())
             return
         except (URLError, OSError, ValueError):

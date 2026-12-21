@@ -161,3 +161,12 @@
 .national-series strong{font-variant-numeric:tabular-nums;font-size:1.15em}
 #national-panel select{max-width:100%;min-height:44px}
 #national-panel .toolbar{display:flex;flex-wrap:wrap;gap:.55rem;align-items:center}
+
+#national-positions{margin:.8rem 0}
+#national-positions .btn,#national-positions input{min-height:44px;max-width:100%;box-sizing:border-box}
+#pos-query{flex:1 1 17rem;min-width:0}
+#pos-list details,.national-sources{border-top:1px solid #8794a966;padding:.55rem 0;overflow-wrap:anywhere}
+#pos-list summary,.national-sources summary{cursor:pointer;padding:.35rem}
+#pos-list summary span{display:block;margin:.25rem 0 0 1rem;font-size:.92em}
+.pos-fields{display:flex;gap:.75rem 1.5rem;flex-wrap:wrap;padding:.7rem 1rem}
+#pos-open{font-weight:bold}

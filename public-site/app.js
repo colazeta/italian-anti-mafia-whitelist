@@ -215,10 +215,32 @@ function presencePanel(){
     <a class="btn linkbtn" download href="data/presenze.csv">CSV nazionale</a>
     <a class="btn linkbtn" download href="data/presenze.json">JSON nazionale</a></div>
     ${detail?`<p>${fmt(detail.listed)} iscritte · ${fmt(detail.renewal_update_in_progress)} aggiornamenti in corso · ${fmt(detail.pending)} domande</p>`:''}
-    <ul class="national-series" tabindex="0" aria-label="Elenchi per data">${html}</ul>
-    <small>Ogni presenza è conteggiata nell’elenco di origine. Una stessa impresa può comparire più volte. Le domande non attestano un’iscrizione. I dati di dettaglio delle nuove edizioni restano riservati.</small>`);
+    <div id="national-positions"><button class="btn" id="pos-open">Consulta le singole posizioni</button></div>
+    <details class="national-sources"><summary>Elenchi e date delle fonti</summary><ul class="national-series" tabindex="0" aria-label="Elenchi per data">${html}</ul></details>
+    <small>Ogni presenza è conteggiata nell’elenco di origine. Una stessa impresa può comparire più volte. Le domande non attestano un’iscrizione. Le schede mostrano solo i campi societari ammessi. Gli originali delle nuove edizioni restano nell’archivio riservato.</small>`);
+}
+let positionsOpen=false;
+async function openPositions(){
+  const view=$('#national-positions');
+  positionsOpen=true;
+  view.textContent='Caricamento delle posizioni pubbliche…';
+  try{
+    if(!companyIndex){
+      await import('./companies.js');
+      const data=await loadData('companies');
+      if(!companyIndex)companyIndex=window.createCompanyIndex(data);
+    }
+    if(view.isConnected)companyIndex.positions(view,PRESENCES,presenceAuthority);
+  }catch{
+    loadingData.delete('companies');
+    positionsOpen=false;
+    view.innerHTML='<p>Posizioni non disponibili. I conteggi restano consultabili.</p><button class="btn">Riprova</button>';
+    view.querySelector('button').onclick=openPositions;
+  }
 }
 function bindNational(){
+  $('#pos-open').onclick=openPositions;
+  if(positionsOpen)openPositions();
   $('#national-authority').onchange=e=>{
     presenceAuthority=e.target.value;
     $('#national-panel').innerHTML=presencePanel();

@@ -110,3 +110,23 @@ def test_private_replay_contains_errors_and_cleans_up(ready, monkeypatch, capsys
     assert error.value.__context__ is None
     output = capsys.readouterr()
     assert 'PRIVATE SAMPLE' not in output.out + output.err + str(error.value) + caplog.text
+
+
+def test_national_research_uses_same_selector_and_never_falls_back(monkeypatch, capsys):
+    monkeypatch.syspath_prepend(str(Path('scripts').resolve()))
+    import national_research as study
+    selection = json.loads(study.presences.exports(study.SELECTOR.parent)['presenze.json'])
+    entry = next(s for s in selection['series'] if s['source_key'] == 'lucca-listed')
+    sample = dict(entry, name='RESTRICTED TEST')
+    def fake(path, pin):
+        assert path.stem == 'lucca-2026-12-15'
+        assert pin['trial_sha256'] == study.presences.SELECTION[path.stem]
+        print('RESTRICTED TEST')
+        return {'records': [sample] * entry['presences']}, {}
+    monkeypatch.setattr(study, '_verified_pair', fake)
+    assert len(study.research_series(entry['source_key'])) == entry['presences']
+    sample['reference_date'] = '1999-01-01'
+    with pytest.raises(ValueError, match='unavailable'):
+        study.research_series(entry['source_key'])
+    captured = capsys.readouterr()
+    assert 'RESTRICTED TEST' not in captured.out + captured.err

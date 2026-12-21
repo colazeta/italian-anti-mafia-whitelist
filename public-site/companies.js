@@ -215,5 +215,53 @@ window.createCompanyIndex=function(data){
     $('#company-title').focus({preventScroll:true});
     window.scrollTo(0,0);
   }
-  return {show};
+  function positions(view,national,authority){
+    const selected=new Map(national.series.filter(s=>authority==='all'||s.authority_key===authority)
+      .map(s=>[s.source_key,s]));
+    const allowed=new Set();
+    const seen=new Set();
+    for(const s of data.series){
+      if(seen.has(s.key))throw Error('Serie duplicata');
+      seen.add(s.key);
+      const n=selected.get(s.key);
+      if(n&&n.authority_key===s.authority&&n.register_key===s.register&&n.population_scope===s.population&&
+         n.reference_date===s.date&&n.presences===s.total)allowed.add(s.key);
+    }
+    const available=entries.filter(e=>allowed.has(e.series.key));
+    const total=[...selected.values()].reduce((sum,s)=>sum+s.presences,0);
+    view.innerHTML=`<div class="toolbar">
+      <label for="pos-query">Cerca società</label><input id="pos-query" type="search" autocomplete="off" placeholder="Denominazione o codice societario">
+      <label for="pos-state">Stato</label><select id="pos-state"><option value="">Tutti</option>${Object.entries(statuses).map(([v,l])=>option(v,l,'')).join('')}</select>
+      <button class="btn" id="pos-clear">Azzera</button></div>
+      <p id="pos-coverage">${fmt(available.length)} posizioni consultabili su ${fmt(total)} presenze. Le altre sono incluse solo nei conteggi di questa vista.</p>
+      <p class="small">Le domande non attestano un’iscrizione. Un risultato assente non indica esclusione o revoca.</p>
+      <div class="toolbar"><b role="status" id="pos-count"></b><button class="btn" id="pos-prev">Precedente</button><button class="btn" id="pos-next">Successiva</button></div>
+      <div id="pos-list"></div>`;
+    const el=id=>view.querySelector('#pos-'+id);
+    let page=0;
+    function drawPositions(){
+      const q=fold(el('query').value.trim()),status=el('state').value;
+      const matches=available.filter(e=>(!q||e.query.includes(q))&&(!status||e.row.status===status));
+      const pages=Math.max(1,Math.ceil(matches.length/pageSize));
+      el('count').textContent=fmt(matches.length)+' risultati · '+(page+1)+' / '+pages;
+      el('prev').disabled=page===0;
+      el('next').disabled=page>=pages-1;
+      el('list').innerHTML=matches.slice(page*pageSize,(page+1)*pageSize).map(({series:s,row:r})=>{
+        const dates=[['Iscrizione',r.listed],['Scadenza',r.expiry],['Domanda',r.application]].filter(([,d])=>d)
+          .map(([label,d])=>`<span>${label} <b>${esc(displayDate(d))}</b></span>`).join('');
+        return `<details><summary><strong>${esc(r.name||r.form+' · '+r.identifier)}</strong>
+          <span>${esc(s.label)} · ${esc(statuses[r.status])}</span></summary>
+          <div class="pos-fields"><span>Codice societario <b>${esc(r.identifier)}</b></span>
+          <span>${esc(seriesLabel(s))}</span>${dates}
+          ${r.sections.length?'<span>Sezioni '+esc(r.sections.join(' · '))+'</span>':''}
+          <span>${source(s,'Fonte ufficiale')} · ${esc(datePrefix(s)+displayDate(s.date))}</span></div></details>`;
+      }).join('')||'<p>Nessuna posizione consultabile con questi filtri.</p>';
+    }
+    el('query').oninput=el('state').onchange=()=>{page=0;drawPositions()};
+    el('clear').onclick=()=>{el('query').value=el('state').value='';page=0;drawPositions();el('query').focus()};
+    el('prev').onclick=()=>{page--;drawPositions()};
+    el('next').onclick=()=>{page++;drawPositions()};
+    drawPositions();
+  }
+  return {show,positions};
 };

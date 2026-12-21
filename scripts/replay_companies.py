@@ -34,7 +34,7 @@ def _tracked(path, revision):
     return raw
 
 
-def _replay(path, pin):
+def _verified_pair(path, pin):
     if not delivery.TRIAL.fullmatch(str(path)):
         raise ValueError('Invalid trial path')
     revision = delivery._revision(pin['trial_revision'], 'HEAD')
@@ -72,7 +72,11 @@ def _replay(path, pin):
         # Canonical bytes also distinguish JSON true from 1, and 1.0 from 1.
         if companies.encode(companies.summary(projected)) != companies.encode(pin['corporate_projection']):
             raise ValueError('Corporate projection drift')
-        return companies.encode(projected)
+        return registry, projected
+
+
+def _replay(path, pin):
+    return companies.encode(_verified_pair(path, pin)[1])
 
 
 def replay(path: Path, pin: dict) -> bytes:
