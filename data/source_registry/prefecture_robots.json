@@ -2496,7 +2496,9 @@
       "name": "Ragusa",
       "region": "Sicilia",
       "landing_pages": [
-        "https://prefettura.interno.gov.it/it/prefetture/ragusa/evidenza/white-list"
+        "https://prefettura.interno.gov.it/it/prefetture/ragusa/elenco-imprese-hanno-chiesto-liscrizione-white-list",
+        "https://prefettura.interno.gov.it/it/prefetture/ragusa/evidenza/white-list",
+        "https://prefettura.interno.gov.it/it/prefetture/ragusa/white-list-elenco-imprese-iscritte"
       ],
       "allowed_hosts": [
         "prefettura.interno.gov.it"
