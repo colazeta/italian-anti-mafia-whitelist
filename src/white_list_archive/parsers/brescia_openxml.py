@@ -142,6 +142,25 @@ def _source_date(value: Any, *, reviewed_malformed: frozenset[str], allow_blank:
     raise RuntimeError(f"Brescia unreviewed date typography: {raw!r}")
 
 
+
+def _listed_date(value, audit):
+    """Keep unfamiliar date-shaped cells raw and count the exception class."""
+    try:
+        return _source_date(value, reviewed_malformed=_REVIEWED_LISTED_MALFORMED_DATES, allow_blank=False)
+    except RuntimeError:
+        raw = _clean(value)
+        # A new workbook must be both byte-pinned and profile-pinned before
+        # the production reader can enter this branch. Never guess a date.
+        digits = sum(c.isdigit() for c in raw)
+        if (audit is None or not 5 <= digits <= 10 or len(raw) > 18 or
+                not re.fullmatch(r"[0-9][0-9 .,/\-]*", raw)):
+            raise
+        kinds = audit.setdefault("additional_date_shapes", {})
+        shape = re.sub("[0-9]", "d", raw)
+        kinds[shape] = kinds.get(shape, 0) + 1
+        return "", raw, True
+
+
 def _strict_identifiers(value: str) -> list[str]:
     """Extract only source-explicit exact identifiers; never pad, trim or infer digits."""
     raw = _clean(value).upper()
@@ -311,12 +330,8 @@ def _listed_rows(path: Path, *, audit=None) -> tuple[list[dict[str, Any]], Count
         if not _clean(listing_value) or not _clean(expiry_value):
             raise RuntimeError(f"Brescia unreviewed incomplete listed row {source_row}: {values!r}")
 
-        listing_date, listing_raw, listing_malformed = _source_date(
-            listing_value, reviewed_malformed=_REVIEWED_LISTED_MALFORMED_DATES, allow_blank=False
-        )
-        expiry_date, expiry_raw, expiry_malformed = _source_date(
-            expiry_value, reviewed_malformed=_REVIEWED_LISTED_MALFORMED_DATES, allow_blank=False
-        )
+        listing_date, listing_raw, listing_malformed = _listed_date(listing_value, audit)
+        expiry_date, expiry_raw, expiry_malformed = _listed_date(expiry_value, audit)
         update_folded = update_raw.casefold()
         if update_folded not in ("", _STANDARD_UPDATE.casefold(), _REVIEWED_NEUTRAL_UPDATE):
             raise RuntimeError(f"Brescia unreviewed update status at row {source_row}: {update_raw!r}")
@@ -395,7 +410,9 @@ def _resolve_peer_dates(rows: list[dict[str, Any]], *, audit=None) -> int:
                 for peer in peers
                 if peer is not row and peer["expiry_date"] == row["expiry_date"] and peer["listing_date"]
             }
-            if len(candidates) > 1:
+            if len(candidates) > 1 and audit is not None:
+                audit["unresolved_listing_conflicts"] = audit.get("unresolved_listing_conflicts", 0) + 1
+            elif len(candidates) > 1:
                 raise RuntimeError(f"Brescia ambiguous peer listing date for source row {row['source_row']}")
             if len(candidates) == 1:
                 row["listing_date"] = next(iter(candidates))
@@ -406,7 +423,9 @@ def _resolve_peer_dates(rows: list[dict[str, Any]], *, audit=None) -> int:
                 for peer in peers
                 if peer is not row and peer["listing_date"] == row["listing_date"] and peer["expiry_date"]
             }
-            if len(candidates) > 1:
+            if len(candidates) > 1 and audit is not None:
+                audit["unresolved_expiry_conflicts"] = audit.get("unresolved_expiry_conflicts", 0) + 1
+            elif len(candidates) > 1:
                 raise RuntimeError(f"Brescia ambiguous peer expiry date for source row {row['source_row']}")
             if len(candidates) == 1:
                 row["expiry_date"] = next(iter(candidates))
