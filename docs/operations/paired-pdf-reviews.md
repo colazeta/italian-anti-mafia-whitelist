@@ -24,3 +24,21 @@ Per una coppia riconciliata compare `requires_production_reader_review`. Verific
 e il confronto con settembre. L'azione `review_reader_contract` richiede il vincolo alle impronte
 dei documenti e delle misure nel lettore di produzione prima di proporre la prova nazionale.
 I lettori pubblici di settembre restano invariati. Nessun file di prova è autorizzato alla diffusione.
+
+
+### Brindisi: riconciliazione delle eccezioni per pagina
+
+Il [job successivo](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50806457192/job/156793572324)
+ha isolato una pagina senza griglia per le iscritte e due segnali di dati e un testo
+non classificati per le richiedenti. Il conteggio globale non distingue un'intestazione
+da una riga di domanda non riconosciuta. Per le due sole impronte di dicembre,
+il secondo controllo produce per pagina il conteggio dei segnali di intestazione,
+data e identificativo, e confronta le bande geometriche delle richiedenti con la
+classificazione delle righe della griglia, anche per le classi non riconosciute.
+Per la pagina senza tabella distingue segnali istituzionali e di firma da una
+semplice numerazione, senza considerarli prova di assenza di dati.
+Il profilo diagnostico è vincolato a originale, ruolo, data e impronta del codice.
+Sono ammessi solo conteggi aggregati e categorie fisse: nessun testo, riga,
+identificativo, data individuale o coordinata. Il risultato non modifica le
+soglie di accettazione, non qualifica il lettore di produzione e non consente
+una prova nazionale fino alla riconciliazione di tutte le eccezioni.
