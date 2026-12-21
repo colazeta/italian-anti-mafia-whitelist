@@ -726,7 +726,12 @@ def _applicant_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch
 
 # Finite second-generation workbook profiles. No configuration flag can turn
 # a measurement into a production result. Leave the September contract intact.
-_REVIEWED_EDITIONS = {}
+_REVIEWED_EDITIONS = {
+    ("brescia-listed", "2026-12-15", "f2eb5b454dbd6d761fff1a44153c2c75fe9cabdc8f7ab7fe19f9fc6913ff0730"):
+        "3d20687770b614e65a861599aeb96dc574fc8b5b703f508ea07d6b98c2abebf6",
+    ("brescia-applicants", "2026-12-15", "eb08f4d579cae4416d7015d7b4f53250764e505fbf942555ba2c70b72537d8c6"):
+        "267570ec168012698fc275bd4d1e615770a15bae7c9cf7c9a03949a9ec40c67d",
+}
 
 
 def measure(path, cfg):
