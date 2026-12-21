@@ -79,7 +79,11 @@ def profile(source, raw):
         elif pinned_pdf:
             if source.get('approval_mode','raw_sha256') != 'raw_sha256' or source.get('resources'):
                 raise ValueError('Unexpected PDF source contract')
-            batch = pdf_measure(path,source,cell_shape)
+            if source['authority_key'] in ('cagliari', 'lucca'):
+                from white_list_archive.parsers import december_pairs
+                batch = december_pairs.measure(path, source)
+            else:
+                batch = pdf_measure(path,source,cell_shape)
             if source['source_key'] == 'brindisi-applicants':
                 if (len(batch.records) != 30 or batch.diagnostics.get('unresolved_short_identifiers') != 1
                         or batch.diagnostics.get('administrative_exceptions') != {'applicant_labels': 3}):
@@ -126,6 +130,8 @@ def profile(source, raw):
         import hashlib
         code = {name:hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
                 for name in ('reviewed_successors.py', 'reviewed_pdf_profiles.py')}
+        if source['authority_key'] in ('cagliari', 'lucca'):
+            code['december_pairs.py'] = hashlib.sha256(Path(december_pairs.__file__).read_bytes()).hexdigest()
         result['measurement_code_sha256'] = code
         result['profile_sha256'] = digest(dict(source_sha256=source['sha256'],
             reference_date=source['reference_date'], role=source['population_scope'],
