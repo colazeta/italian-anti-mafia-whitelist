@@ -63,7 +63,7 @@ window.createCompanyIndex=function(data){
   }
   // Mutable sources for which the reviewed date is the observation day.
   const observed=new Set(['potenza-combined','milano-combined','lodi-listed','lodi-applicants']);
-  const datePrefix=s=>observed.has(s.key)?'Osservata il ':'';
+  const datePrefix=s=>s.documentary||observed.has(s.key)?'Osservata il ':'';
   const headers=['Denominazione','Identificativo','Stato nella fonte','Sezioni','Date riportate','Fonte e data'];
   const registerLabel=key=>{
     const names={'ordinary':'Ordinaria','provincial':'Provinciale','post-sisma':'Post-sisma','reconstruction':'Ricostruzione','white-list':'White List'};
@@ -227,11 +227,21 @@ window.createCompanyIndex=function(data){
       if(n&&n.authority_key===s.authority&&n.register_key===s.register&&n.population_scope===s.population&&
          n.reference_date===s.date&&n.presences===(n.coverage==='corporate_only'?s.rows.length:s.total))allowed.add(s.key);
     }
+    const documents=[];
+    for(const n of selected.values())if(n.coverage==='documentary_only'){
+      if(seen.has(n.source_key)||!official(n.source_url)||n.date_basis!=='observation'||n.presences<10)throw Error();
+      const status=n.population_scope==='listed'?'documented_listing':'documented_request';
+      const cells=minimal.series[n.source_key].cells;
+      if(cells[status]!==n.presences||Object.keys(cells).length!==1)throw Error();
+      allowed.add(n.source_key);
+      documents.push({key:n.source_key,label:n.authority_name,date:n.reference_date,documentary:true,
+        total:n.presences,rows:[],url:n.source_url,population:n.population_scope,register:n.register_key});
+    }
     const available=entries.filter(e=>allowed.has(e.series.key));
     if(minimal.schema_version!==1||allowed.size!==selected.size)throw Error();
     const anonymous=[];
-    const labelsByStatus={...statuses,withheld:'Stato non esposto'};
-    for(const s of data.series){
+    const labelsByStatus={...statuses,withheld:'Stato non esposto',documented_request:'Domanda documentata',documented_listing:'Iscrizione riportata'};
+    for(const s of [...data.series,...documents]){
       if(!allowed.has(s.key))continue;
       const item=minimal.series[s.key];
       if(item.date!==s.date)throw Error();
@@ -268,9 +278,9 @@ window.createCompanyIndex=function(data){
       el('list').innerHTML=matches.slice(page*pageSize,(page+1)*pageSize).map(({series:s,row:r,anonymous,n})=>{
         if(anonymous)return `<details class="minimal-card"><summary><strong>${kind==='grouped'?fmt(n)+' presenze':'Presenza minimizzata'} · ${esc(s.label)}</strong>
           <span>${esc(labelsByStatus[r.status])} · ${esc(datePrefix(s)+displayDate(s.date))}</span></summary>
-          <div class="pos-fields"><span>${esc(seriesLabel(s))}</span><span>${esc(s.key)}</span>
+          <div class="pos-fields"><span>${esc(s.documentary?"Copertura parziale · stato attuale non verificato":seriesLabel(s))}</span><span>${esc(s.key)}</span>
           <span>${fmt(n)} presenze con questi stessi campi. Nessun identificativo individuale.</span>
-          <span>${source(s,'Pagina della Prefettura')}</span></div></details>`;
+          <span>${source(s,s.documentary?'Documento ufficiale':'Pagina della Prefettura')}</span></div></details>`;
         const dates=[['Iscrizione',r.listed],['Scadenza',r.expiry],['Domanda',r.application]].filter(([,d])=>d)
           .map(([label,d])=>`<span>${label} <b>${esc(displayDate(d))}</b></span>`).join('');
         return `<details><summary><strong>${esc(r.name||r.form+' · '+r.identifier)}</strong>

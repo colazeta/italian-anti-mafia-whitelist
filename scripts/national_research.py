@@ -33,6 +33,8 @@ def _read(source_key, historical):
     folder = SELECTOR.parent
     national = json.loads(presences.exports(folder)['presenze.json'])
     series = next(s for s in national['series'] if s['source_key'] == source_key)
+    if series.get('coverage') == 'documentary_only':
+        raise ValueError('Original required for this partial observation')
     if series.get('coverage') == 'corporate_only':
         return _partial_rows(series)
     selected = {}

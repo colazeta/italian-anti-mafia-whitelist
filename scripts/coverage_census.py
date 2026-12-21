@@ -323,7 +323,8 @@ if __name__ == '__main__':
     except Exception:
         raise SystemExit('Protected census unavailable') from None
     from white_list_archive.publishing.presences import PARTIAL
-    partial = {stem.split('-2026-')[0] for stem in PARTIAL}
+    from white_list_archive.publishing.observations import OBSERVATIONS
+    partial = set(OBSERVATIONS) | {stem.split('-2026-')[0] for stem in PARTIAL}
     gaps = summary.pop('results')
     outstanding = [row for row in gaps if row['authority'] not in partial]
     print(json.dumps(dict(first_edition_queue={
