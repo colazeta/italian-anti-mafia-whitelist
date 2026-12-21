@@ -87,3 +87,15 @@ Only the verified document geometry is reported. The date of the review is
 not the edition date. Blank CSV fields mean unavailable, never zero.
 These independent measurements do not promote protected source data or
 change the release selector. Recheck all bindings before replacing a panel.
+
+### National reconciliation route
+
+Each register in the verified national census receives a reconciliation
+route, including authorities awaiting their first partition check. Only
+readers with fixed originals, known grid boundaries and recorded exceptions
+may emit partial counts. An unmatched source remains on the existing route.
+The private queue checks edition identity and balances the slot ledger before
+showing a partial review next to the unresolved full review. The denominator
+is parsed plus suspended physical rows. Empty slots, headings and ungridded
+pages are reported separately. An absent measure has no rate. This route
+does not authorise distribution or replace a full source trial.
