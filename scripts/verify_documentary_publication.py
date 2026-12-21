@@ -61,6 +61,8 @@ STATUS_TRIALS = {
     'brescia-2026-12-15': ('13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629',
                         50800509268, 156773142108, 'edizione'),
     'brindisi-2026-12-18': ('d0755f8ab2aa98ee39c9837401c4913c28dd3ca9cf9ee432828e1b09a5628a04', 50869912362, 157013758227, 'edizione'),
+    'cagliari-2026-12-13': ('4c05146bb905c1a92162ba0abf0f8ba11c13680b1e6254b51f31ffc926d1f9ef', 50874622713, 157030133744, 'edizione'),
+    'lucca-2026-12-15': ('b5ab85243db42cfaa91d15c4935d2f05e6840fd1524df9b0fde1746d3f180a9e', 50874622713, 157030133744, 'edizione'),
     'como-2026-12-15': ('8d3ee6fa42d8eb9d1539308a41c5cb3a3b65d890a2a66d2ebd44d42696933197',
                         49868998091, 153673823028, 'edizione'),
     'taranto-2026-12-18-rcb6684e66ff7aa35': ('0505fcb1ead73199b12a07f98a949a225b0325097fc520c206cecba97a5cda8b',
@@ -127,7 +129,7 @@ def status_totals():
     rows = [status_row(stem, json.loads((folder/(stem+'.json')).read_bytes()), pin)
             for stem, pin in STATUS_TRIALS.items()]
     # The older Taranto research comparison remains separate in expected().
-    if {r['authority'] for r in rows} != {'biella','brescia','brindisi','como','potenza','taranto'}:
+    if {r['authority'] for r in rows} != {'biella','brescia','brindisi','cagliari','como','lucca','potenza','taranto'}:
         raise ValueError('Incomplete aggregate coverage')
     if len({r['authority'] for r in rows}) != len(rows):
         raise ValueError('Duplicate aggregate authority')
