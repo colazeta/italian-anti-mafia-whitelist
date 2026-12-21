@@ -115,6 +115,7 @@ def measure(path, cfg, classify):
     owner, role, key = cfg['authority_key'], cfg['population_scope'], cfg['source_key']
     counts, sections, flags = Counter(), Counter(), Counter()
     administrative = Counter()
+    exceptions = []
     groups, applications, ordinals = {}, [], set()
     seen_markers = []
     section = None
@@ -175,9 +176,14 @@ def measure(path, cfg, classify):
                             continue
                         if cells[0].isdigit() or re.search(r'(?<!\d)\d{7,}|\d+[./-]\d+[./-]\d{2,}',blob):
                             flags['unclassified_data'] += 1
+                            exceptions.append((number, grid, 'unclassified_data'))
                         elif not re.search(r'(?:sezione|denominazione|prefettura|ragione sociale|white list|'
                                            r'pag(?:ina)?\.|codice fiscale|data di|sede legale|n[.°]|provincia)',blob,re.I):
                             flags['unclassified_text'] += 1
+                            exceptions.append((number, grid, 'unclassified_text'))
+                        elif owner == 'brindisi' and kind == 'review_other':
+                            flags['unclassified_text'] += 1
+                            exceptions.append((number, grid, 'unclassified_text'))
                         continue
                     if kind not in {'matches_prior_shape','review_column_bands'}:
                         flags['unclassified_layout'] += 1
@@ -273,6 +279,7 @@ def measure(path, cfg, classify):
                         administrative['listed_footer_pages'] += 1
                     else:
                         flags['unclassified_page'] += 1
+                        exceptions.append((number, grid, 'unclassified_page'))
             page.close()
 
     missing_expiries = counts.pop('no_expiry', 0)
@@ -287,7 +294,18 @@ def measure(path, cfg, classify):
         if owner == 'brindisi' and seen_markers != [item[1] for item in b._EXPECTED_SECTION_MARKERS]:
             flags['section_order'] += 1
     if flags:
-        raise ReviewHold(flags, administrative)
+        hold = ReviewHold(flags, administrative)
+        if owner == 'brindisi':
+            from white_list_archive.acquisition.partial_reconciliation import reconcile
+            try:
+                hold.partial = reconcile(slots=sum(expected), parsed=actual,
+                    excluded=counts['empty'] + counts['review_header'] +
+                    administrative['applicant_labels'],
+                    exceptions=exceptions, flags=flags, pages=len(expected),
+                    chronology={'edition': cfg['reference_date']})
+            except ValueError:
+                pass
+        raise hold
     rows = []
     for g in groups.values():
         act = g['activities']
@@ -329,6 +347,7 @@ def measure(path, cfg, classify):
 class ReviewHold(ValueError):
     """Fixed aggregate reason codes only. No raw fields or authorisation."""
     def __init__(self, flags, reconciled=None):
+        self.partial = None
         self.counts = dict(flags)
         self.reconciled = dict(reconciled or {})
         super().__init__('Review layout exceptions')
