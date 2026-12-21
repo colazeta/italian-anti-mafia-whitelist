@@ -273,10 +273,11 @@ def public_positions(national, companies):
     for entry in national['series']:
         key = entry['source_key']
         series = by_key.get(key)
-        if series and all(entry[k] == series[v] for k, v in (
+        size = len(series['rows']) if series and entry.get('coverage') == 'corporate_only' else (series or {}).get('total')
+        if series and entry['presences'] == size and all(entry[k] == series[v] for k, v in (
                 ('authority_key', 'authority'), ('register_key', 'register'),
                 ('population_scope', 'population'), ('reference_date', 'date'),
-                ('presences', 'total'))):
+                )):
             selected[key] = series['rows']
     return selected
 
@@ -288,6 +289,7 @@ def access_report(national, companies):
         counts[entry['authority_key']] += len(selected.get(entry['source_key'], ()))
     return dict(total=national['total'], public_positions=sum(counts.values()),
                 matching_series=len(selected), authorities=sum(n > 0 for n in counts.values()),
+                partial={r['authority_key']: counts[r['authority_key']] for r in national['series'] if r.get('coverage') == 'corporate_only'},
                 pilots={k: counts[k] for k in ('brindisi', 'cagliari', 'lucca')})
 
 
