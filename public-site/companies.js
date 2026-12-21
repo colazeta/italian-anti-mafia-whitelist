@@ -215,7 +215,7 @@ window.createCompanyIndex=function(data){
     $('#company-title').focus({preventScroll:true});
     window.scrollTo(0,0);
   }
-  function positions(view,national,authority){
+  function positions(view,national,authority,minimal){
     const selected=new Map(national.series.filter(s=>authority==='all'||s.authority_key===authority)
       .map(s=>[s.source_key,s]));
     const allowed=new Set();
@@ -228,12 +228,29 @@ window.createCompanyIndex=function(data){
          n.reference_date===s.date&&n.presences===s.total)allowed.add(s.key);
     }
     const available=entries.filter(e=>allowed.has(e.series.key));
+    if(minimal.schema_version!==1||allowed.size!==selected.size)throw Error();
+    const anonymous=[];
+    const labelsByStatus={...statuses,withheld:'Stato non esposto'};
+    for(const s of data.series){
+      if(!allowed.has(s.key))continue;
+      const item=minimal.series[s.key];
+      if(item.date!==s.date)throw Error();
+      const before=anonymous.length;
+      for(const [status,n] of Object.entries(item.cells)){
+        if(!Object.hasOwn(labelsByStatus,status)||!Number.isSafeInteger(n)||n<1||n>s.total||
+          (status!=='withheld'&&n<10))throw Error();
+        const card={series:s,row:{status},anonymous:true,n};
+        for(let i=0;i<n;i++)anonymous.push(card);
+      }
+      if(anonymous.length-before+s.rows.length!==s.total)throw Error();
+    }
     const total=[...selected.values()].reduce((sum,s)=>sum+s.presences,0);
     view.innerHTML=`<div class="toolbar">
       <label for="pos-query">Cerca società</label><input id="pos-query" type="search" autocomplete="off" placeholder="Denominazione o codice societario">
-      <label for="pos-state">Stato</label><select id="pos-state"><option value="">Tutti</option>${Object.entries(statuses).map(([v,l])=>option(v,l,'')).join('')}</select>
+      <label for="pos-kind">Schede</label><select id="pos-kind"><option value="all">Tutte</option><option value="company">Societarie</option><option value="minimal">Minimizzate</option></select>
+      <label for="pos-state">Stato</label><select id="pos-state"><option value="">Tutti</option>${Object.entries(labelsByStatus).map(([v,l])=>option(v,l,'')).join('')}</select>
       <button class="btn" id="pos-clear">Azzera</button></div>
-      <p id="pos-coverage">${fmt(available.length)} posizioni consultabili su ${fmt(total)} presenze. Le altre sono incluse solo nei conteggi di questa vista.</p>
+      <p id="pos-coverage">${fmt(available.length)} schede societarie · ${fmt(anonymous.length)} minimizzate · ${fmt(total)} presenze. La ricerca per nome o codice riguarda solo le società. Le schede minimizzate con gli stessi dati sono indistinguibili e non seguono l’ordine della fonte.</p>
       <p class="small">Le domande non attestano un’iscrizione. Un risultato assente non indica esclusione o revoca.</p>
       <div class="toolbar"><b role="status" id="pos-count"></b><button class="btn" id="pos-prev">Precedente</button><button class="btn" id="pos-next">Successiva</button></div>
       <div id="pos-list"></div>`;
@@ -241,12 +258,19 @@ window.createCompanyIndex=function(data){
     let page=0;
     function drawPositions(){
       const q=fold(el('query').value.trim()),status=el('state').value;
-      const matches=available.filter(e=>(!q||e.query.includes(q))&&(!status||e.row.status===status));
+      const kind=el('kind').value;
+      const matches=kind==='minimal'?[]:available.filter(e=>(!q||e.query.includes(q))&&(!status||e.row.status===status));
+      if(!q&&kind!=='company')for(const e of anonymous)if(!status||e.row.status===status)matches.push(e);
       const pages=Math.max(1,Math.ceil(matches.length/pageSize));
       el('count').textContent=fmt(matches.length)+' risultati · '+(page+1)+' / '+pages;
       el('prev').disabled=page===0;
       el('next').disabled=page>=pages-1;
-      el('list').innerHTML=matches.slice(page*pageSize,(page+1)*pageSize).map(({series:s,row:r})=>{
+      el('list').innerHTML=matches.slice(page*pageSize,(page+1)*pageSize).map(({series:s,row:r,anonymous,n})=>{
+        if(anonymous)return `<details class="minimal-card"><summary><strong>Presenza minimizzata · ${esc(s.label)}</strong>
+          <span>${esc(labelsByStatus[r.status])} · ${esc(datePrefix(s)+displayDate(s.date))}</span></summary>
+          <div class="pos-fields"><span>${esc(seriesLabel(s))}</span><span>${esc(s.key)}</span>
+          <span>${fmt(n)} presenze con questi stessi campi. Nessun identificativo individuale.</span>
+          <span>${source(s,'Pagina della Prefettura')}</span></div></details>`;
         const dates=[['Iscrizione',r.listed],['Scadenza',r.expiry],['Domanda',r.application]].filter(([,d])=>d)
           .map(([label,d])=>`<span>${label} <b>${esc(displayDate(d))}</b></span>`).join('');
         return `<details><summary><strong>${esc(r.name||r.form+' · '+r.identifier)}</strong>
@@ -257,8 +281,8 @@ window.createCompanyIndex=function(data){
           <span>${source(s,'Fonte ufficiale')} · ${esc(datePrefix(s)+displayDate(s.date))}</span></div></details>`;
       }).join('')||'<p>Nessuna posizione consultabile con questi filtri.</p>';
     }
-    el('query').oninput=el('state').onchange=()=>{page=0;drawPositions()};
-    el('clear').onclick=()=>{el('query').value=el('state').value='';page=0;drawPositions();el('query').focus()};
+    el('query').oninput=el('kind').onchange=el('state').onchange=()=>{page=0;drawPositions()};
+    el('clear').onclick=()=>{el('kind').value='all';el('query').value=el('state').value='';page=0;drawPositions();el('query').focus()};
     el('prev').onclick=()=>{page--;drawPositions()};
     el('next').onclick=()=>{page++;drawPositions()};
     drawPositions();
