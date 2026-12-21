@@ -186,11 +186,20 @@ def audit(store, *, pins=PINS, scanner=scan_pdf):
             except Exception:
                 result["geometry"] = {"state": "unverified"}
         results.append(result)
-    return {"scope": SCOPE, "robot_state_pin_origin": STATE_REVISION, "review_only": True,
+    report = {"scope": SCOPE, "robot_state_pin_origin": STATE_REVISION, "review_only": True,
             "originals_expected": len(pins), "results": results,
             "originals_with_explicit_date": sum(x["explicit_header_date"] is not None for x in results),
             "source_edition_approved": False, "completeness_approved": False,
             "privacy_approved": False, "public_release_eligible": False, "public_promotions": 0}
+
+    if pins == PINS and scanner is scan_pdf:
+        from white_list_archive.acquisition.partial_reconciliation import document_only
+        try:
+            report["partial_reconciliation"] = document_only(
+                results, [(section, digest) for section, _, digest, _ in PINS])
+        except ValueError:
+            report["partial_reconciliation"] = {"aggregate": "hold", "distribution": False}
+    return report
 
 
 def main():
