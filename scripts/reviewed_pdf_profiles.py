@@ -182,6 +182,7 @@ def measure(path, cfg, classify):
                             flags['unclassified_text'] += 1
                             exceptions.append((number, grid, 'unclassified_text'))
                         elif owner == 'brindisi' and kind == 'review_other':
+                            flags['unclassified_text'] += 1
                             exceptions.append((number, grid, 'unclassified_text'))
                         continue
                     if kind not in {'matches_prior_shape','review_column_bands'}:
@@ -296,14 +297,11 @@ def measure(path, cfg, classify):
         hold = ReviewHold(flags, administrative)
         if owner == 'brindisi':
             from white_list_archive.acquisition.partial_reconciliation import reconcile
-            local_flags = flags.copy()
-            local_flags['unclassified_text'] = sum(
-                reason == 'unclassified_text' for _, _, reason in exceptions)
             try:
                 hold.partial = reconcile(slots=sum(expected), parsed=actual,
                     excluded=counts['empty'] + counts['review_header'] +
                     administrative['applicant_labels'],
-                    exceptions=exceptions, flags=+local_flags, pages=len(expected),
+                    exceptions=exceptions, flags=flags, pages=len(expected),
                     chronology={'edition': cfg['reference_date']})
             except ValueError:
                 pass
