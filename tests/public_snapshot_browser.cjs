@@ -6,8 +6,8 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,8);
-assert.equal(nationalData.authorities,85);
+assert.equal(documents.length,13);
+assert.equal(nationalData.authorities,90);
 for(const n of documents){
   assert.equal(n.date_basis,'observation');
   assert.match(n.sha256,/^[a-f0-9]{64}$/);
@@ -210,7 +210,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#pos-clear').click();
       for(const doc of documents){
         await page.locator('#national-authority').selectOption(doc.authority_key);
-        assert.equal(await page.locator('#pos-coverage').innerText().then(s=>s.split(' minimizzate')[0]),'0 schede societarie · '+doc.presences);
+        assert.equal(await page.locator('#pos-coverage').innerText().then(s=>s.split(' minimizzate')[0].replaceAll('.','')),'0 schede societarie · '+doc.presences);
         assert.match(await page.locator('.minimal-card summary').first().innerText(),/Osservata il 21\/12\/2026/);
       }
       for(const authority of ['oristano','savona','venezia','biella','como','potenza','taranto','brindisi','cagliari','lucca']){
@@ -236,7 +236,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(registryRequests,0,'National positions must not load the historical registry');
       await page.locator('#open-archive').click();
       await page.locator('#open-archive[data-retry]').waitFor();
-      assert.equal(await page.locator('.national-series li').count(),156);
+      assert.equal(await page.locator('.national-series li').count(),161);
       await page.getByRole('button',{name:'Prefetture',exact:true}).click();
       await page.locator('#pref-q').waitFor();
       await page.getByRole('button',{name:'Qualità dei dati',exact:true}).click();
@@ -249,7 +249,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#open-archive').click();
       await page.locator('#reg-q').waitFor({timeout:60000});
       assert.equal(await page.locator('#reg-status').inputValue(),'listed');
-      assert.match(await page.locator('#view-registry .public-banner').innerText(),/77.009 presenze.*18\/12\/2026/);
+      assert.match(await page.locator('#view-registry .public-banner').innerText(),/79.337 presenze.*18\/12\/2026/);
       for(const [key,total] of [['oristano',125],['savona',135],['venezia',662],['biella',248],['como',413],['taranto',628],['potenza',1063],['brescia',3187],['brindisi',448],['cagliari',837],['lucca',463]]){
         await page.locator('#national-authority').selectOption(key);
         const label=await page.locator('#national-count').innerText();
