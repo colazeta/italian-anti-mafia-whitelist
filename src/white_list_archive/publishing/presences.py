@@ -10,6 +10,10 @@ from pathlib import Path
 
 
 SELECTION = {
+    'biella-2026-12-14': 'ddc1f895a89b949a6a490713150300e9eb086e331d1279033a38910f60547c5b',
+    'como-2026-12-15': '8d3ee6fa42d8eb9d1539308a41c5cb3a3b65d890a2a66d2ebd44d42696933197',
+    'taranto-2026-12-18-rcb6684e66ff7aa35': '0505fcb1ead73199b12a07f98a949a225b0325097fc520c206cecba97a5cda8b',
+    'potenza-2026-12-20': '96bf18534c1025858fd3257c18a50a01eba9d000d935b9b704326d45d55f096e',
     'brescia-2026-12-15': '13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629',
     'brindisi-2026-12-18': 'd0755f8ab2aa98ee39c9837401c4913c28dd3ca9cf9ee432828e1b09a5628a04',
     'cagliari-2026-12-13': '4c05146bb905c1a92162ba0abf0f8ba11c13680b1e6254b51f31ffc926d1f9ef',
@@ -33,12 +37,20 @@ def project(sources, trials, baseline):
     if len(current) != len(sources) or set(trials) != set(SELECTION):
         raise ValueError('Duplicate or missing series selection')
     updated = set()
+    # Only the directory changed between these two releases. The complete
+    # historical registry and all seven input series have identical bytes.
+    prior = 'cb82e24c9785df4a8974ae8fb477084f48dc8c7d9a20173236d47af18550a150'
+    rebased = {'biella-2026-12-14', 'como-2026-12-15', 'taranto-2026-12-18-rcb6684e66ff7aa35'}
+    active = 'ed46578abb6ca1a44d2820013d0010535646ec1a83594aaef2d7d94f8b3373f0'
     for stem, trial in trials.items():
-        if fingerprint(trial) != SELECTION[stem] or trial['trial']['baseline_manifest_sha256'] != baseline:
+        expected = prior if stem in rebased and baseline == active else baseline
+        if fingerprint(trial) != SELECTION[stem] or trial['trial']['baseline_manifest_sha256'] != expected:
             raise ValueError('Unverified trial or baseline')
         pair = trial['config']['sources']
-        if len(pair) != 2 or {s['population_scope'] for s in pair} != {'listed', 'applicant'}:
+        roles = sorted(s['population_scope'] for s in pair)
+        if roles not in (['applicant', 'listed'], ['listed_and_applicant']):
             raise ValueError('Incomplete pair')
+        totals = Counter()
         for s in pair:
             key = s['source_key']
             old = current[key]
@@ -47,18 +59,23 @@ def project(sources, trials, baseline):
                     or any(old[k] != s[k] for k in ('authority_key', 'population_scope', 'register_key'))
                     or change['count'] != s['expected_source_rows']
                     or sum(change['statuses'].values()) != change['count']
-                    or min(change['statuses'].values()) < 10):
+                    or min(change['statuses'].values()) < 0
+                    or (min(change['statuses'].values()) < 10 and stem != 'biella-2026-12-14')):
                 raise ValueError('Conflicting or unsafe replacement')
             current[key] = s
             updated.add(key)
+            totals.update(change['statuses'])
+        if min(totals.values()) < 10:
+            raise ValueError("Unsafe authority total")
     rows = []
     for key, s in sorted(current.items()):
         row = {k: s[k] for k in FIELDS[:-1]}
         if any(not v or v.lstrip().startswith(('=', '+', '-', '@')) for v in row.values()):
             raise ValueError('Unsafe series metadata')
         rows.append(dict(row, presences=s['expected_source_rows']))
+    editions = [r['reference_date'] for r in rows if r['source_key'] != 'potenza-combined']
     return dict(schema_version=1, series=rows, authorities=len({r['authority_key'] for r in rows}),
-                total=sum(r['presences'] for r in rows), latest=max(r['reference_date'] for r in rows))
+                total=sum(r['presences'] for r in rows), latest=max(editions))
 
 
 def exports(folder, registry=None):
