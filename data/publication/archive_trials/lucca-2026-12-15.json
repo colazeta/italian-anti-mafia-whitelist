@@ -1,0 +1,78 @@
+{
+  "config": {
+    "schema_version": 1,
+    "verified_at": "2026-09-11",
+    "sources": [
+      {
+        "authority_key": "lucca",
+        "authority_name": "Prefettura di Lucca",
+        "register_key": "lucca-ordinary",
+        "register_name": "White List ordinaria",
+        "reference_date": "2026-12-15",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/lucca/elenco-imprese-iscritte-e-richiedenti",
+        "last_source_update": "2026-12-15",
+        "last_source_update_basis": "Explicit date on the reviewed official attachment label.",
+        "approval_mode": "raw_sha256",
+        "source_key": "lucca-listed",
+        "parser": "lucca_listed",
+        "population_scope": "listed",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-imprese-iscritte-agg-l-40-del-2020-al-15-dicembre-2026.pdf",
+        "sha256": "fb0f9f4d8a223379d90a8bae07797522115eadc0aecaf90b0f6dae48c0bb2553",
+        "expected_source_rows": 356,
+        "notes": "Archive comparison. Keep the two source populations and all source exceptions separate."
+      },
+      {
+        "authority_key": "lucca",
+        "authority_name": "Prefettura di Lucca",
+        "register_key": "lucca-ordinary",
+        "register_name": "White List ordinaria",
+        "reference_date": "2026-12-15",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/lucca/elenco-imprese-iscritte-e-richiedenti",
+        "last_source_update": "2026-12-15",
+        "last_source_update_basis": "Explicit date in the margin of the reviewed attachment.",
+        "approval_mode": "raw_sha256",
+        "source_key": "lucca-applicants",
+        "parser": "lucca_applicants",
+        "population_scope": "applicant",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-imprese-richiedenti-agg-l-40-del-2020-al-15-dicembre-2026.pdf",
+        "sha256": "eb8944fa21c310c25a95d824c21f0c92c011500aa02e0132b6d3131ce9f202f7",
+        "expected_source_rows": 107,
+        "notes": "Archive comparison. Keep the two source populations and all source exceptions separate."
+      }
+    ]
+  },
+  "changes": {
+    "lucca-applicants": {
+      "count": 107,
+      "parser": "lucca_applicants",
+      "records_sha256": "b52ec3cbb33aa7b8743cdac94711107194a9d7e7aba466f0d964b5f356795053",
+      "reference_date": "2026-12-15",
+      "sha256": "eb8944fa21c310c25a95d824c21f0c92c011500aa02e0132b6d3131ce9f202f7",
+      "statuses": {
+        "pending": 107
+      }
+    },
+    "lucca-listed": {
+      "count": 356,
+      "parser": "lucca_listed",
+      "records_sha256": "7d351abf9288ba75f8cf4ad16c06dc993dba2dcf1d9a268d19879c20ad0fd175",
+      "reference_date": "2026-12-15",
+      "sha256": "fb0f9f4d8a223379d90a8bae07797522115eadc0aecaf90b0f6dae48c0bb2553",
+      "statuses": {
+        "listed": 218,
+        "renewal_update_in_progress": 138
+      }
+    }
+  },
+  "parser_versions": {
+    "lucca-applicants": "2",
+    "lucca-listed": "2"
+  },
+  "trial": {
+    "baseline_manifest_sha256": "ed46578abb6ca1a44d2820013d0010535646ec1a83594aaef2d7d94f8b3373f0",
+    "review_document": "docs/sources/lucca-2026-12-15-3740e1a00de727cc.md",
+    "schema_version": 1,
+    "source_config_sha256": "b1dd722e6f009038686460de937c7cc4e6065ef4fa501ed8b183f5f39a451636"
+  },
+  "robot_revision": "29ccf467cdfc82c31f10fc609cc1a5d355d444d3"
+}
