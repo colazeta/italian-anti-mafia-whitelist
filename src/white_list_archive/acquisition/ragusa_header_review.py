@@ -89,7 +89,36 @@ def labelled_dates(page, tables):
     return dates
 
 
-def geometry_profile(raw):
+def bounded_internal_dates(page, tables, section):
+    """Independent clues from whole labels; never scan row dates as editions."""
+    if not tables:
+        value = page.extract_text() or ""
+        if len(value) > _MAX_HEADER_CHARS:
+            return set(), False
+        finding, date = inspect_header(value, section)
+        # Entire tableless page must be institutional text, not a row.
+        lines = [" ".join(x.casefold().split()) for x in value.splitlines() if x.strip()]
+        allowed = all(_EDITION_LINE.fullmatch(x) or
+                      re.fullmatch(r"prefettura(?:\s+di)?\s+ragusa", x) or
+                      re.fullmatch(r"white\s*list", x) or
+                      re.fullmatch(r"sezione\s+(?:viii|vii|iii|vi|iv|ix|ii|v|x|i)", x) or
+                      re.fullmatch(r"elenco (?:delle )?imprese (?:iscritte|richiedenti)", x) or
+                      re.fullmatch(r"(?:pag(?:ina)?\.?\s*)?\d+(?:\s*(?:/|di)\s*\d+)?", x)
+                      for x in lines)
+        return ({date} if allowed and date else set()), bool(allowed and lines)
+    dates = set()
+    for table in tables:
+        # Only the very first physical row, and only a whole, singleton
+        # edition label. Never scan data rows or assume a document date.
+        rows = table.extract() or []
+        if rows:
+            nonempty = [" ".join(str(x).casefold().split()) for x in rows[0] if x and str(x).strip()]
+            if len(nonempty) == 1 and _EDITION_LINE.fullmatch(nonempty[0]):
+                dates.update(_explicit_dates(nonempty[0]))
+    return dates, True
+
+
+def geometry_profile(raw, section=None):
     """Count physical table row slots only, without extracting cell values."""
     if not raw.startswith(b"%PDF-"):
         raise ValueError("Not a PDF")
@@ -98,6 +127,8 @@ def geometry_profile(raw):
             raise ValueError("Page count out of bounds")
         pages_with_tables, table_count, slots = 0, 0, 0
         scanned = signals = 0
+        internal_signals = tableless_reviewed = 0
+        internal_observed = set()
         observed = set()
         for page in pdf.pages:
             if not (0 < page.width <= 5000 and 0 < page.height <= 5000):
@@ -114,6 +145,11 @@ def geometry_profile(raw):
                 scanned += 1
                 signals += bool(labels)
                 observed.update(labels)
+            if section is not None:
+                internal, reviewed = bounded_internal_dates(page, tables, section)
+                internal_signals += bool(internal)
+                internal_observed.update(internal)
+                tableless_reviewed += bool(not tables and reviewed)
             page.close()
         return {"state": "geometry_only", "pages": len(pdf.pages),
                 "pages_with_tables": pages_with_tables, "tables": table_count,
@@ -121,7 +157,10 @@ def geometry_profile(raw):
                 "header_pages_checked": scanned,
                 "header_pages_unverified": len(pdf.pages) - scanned,
                 "pages_with_labelled_dates": signals,
-                "distinct_labelled_dates": len(observed)}
+                "distinct_labelled_dates": len(observed),
+                "internal_label_pages": internal_signals,
+                "distinct_internal_label_dates": len(internal_observed),
+                "tableless_closed_label_pages": tableless_reviewed}
 
 
 def audit(store, *, pins=PINS, scanner=scan_pdf):
@@ -141,7 +180,7 @@ def audit(store, *, pins=PINS, scanner=scan_pdf):
                   "finding": code, "explicit_header_date": observed_date}
         if code != "source_readback_failed" and scanner is scan_pdf:
             try:
-                result["geometry"] = geometry_profile(raw)
+                result["geometry"] = geometry_profile(raw, section)
             except Exception:
                 result["geometry"] = {"state": "unverified"}
         results.append(result)
