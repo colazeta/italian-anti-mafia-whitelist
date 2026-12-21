@@ -175,7 +175,15 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(registryRequests,0,'National counts do not load historical records');
       await page.locator('#pos-open').click();
       await page.locator('#pos-query').waitFor();
-      for(const [authority,count] of [['brindisi',null],['cagliari',573],['lucca',279]]){
+      assert.match(await page.locator('#pos-coverage').innerText(),/46.663 .*27.875 .*74.538/);
+      await page.locator('#pos-kind').selectOption('minimal');
+      assert.match(await page.locator('#pos-count').innerText(),/27.875 risultati/);
+      await page.locator('.minimal-card summary').first().click();
+      assert.equal(await page.locator('.minimal-card[open] .pos-fields b').count(),0);
+      await page.locator('#pos-query').fill('zz_no_position_xyz');
+      assert.equal(await page.locator('.minimal-card').count(),0);
+      await page.locator('#pos-clear').click();
+      for(const [authority,count] of [['biella',102],['como',317],['potenza',715],['taranto',470],['brindisi',276],['cagliari',573],['lucca',279]]){
         await page.locator('#national-authority').selectOption(authority);
         if(count)assert.match(await page.locator('#pos-coverage').innerText(),new RegExp('^'+count+' '));
         await page.locator('#pos-list summary').first().click();
@@ -206,12 +214,12 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#open-archive').click();
       await page.locator('#reg-q').waitFor({timeout:60000});
       assert.equal(await page.locator('#reg-status').inputValue(),'listed');
-      assert.match(await page.locator('#view-registry .public-banner').innerText(),/74.492 presenze.*18\/12\/2026/);
-      for(const [key,total] of [['brescia',3187],['brindisi',448],['cagliari',837],['lucca',463]]){
+      assert.match(await page.locator('#view-registry .public-banner').innerText(),/74.538 presenze.*18\/12\/2026/);
+      for(const [key,total] of [['biella',248],['como',413],['taranto',628],['potenza',1063],['brescia',3187],['brindisi',448],['cagliari',837],['lucca',463]]){
         await page.locator('#national-authority').selectOption(key);
         const label=await page.locator('#national-count').innerText();
-        assert.equal(label.replace(/\.(?=\d{3} presenze)/,''),String(total)+' presenze · 2 elenchi');
-        assert.equal(await page.locator('.national-series li').count(),2);
+        assert.equal(label.replace(/\.(?=\d{3} presenze)/,''),String(total)+(key==='potenza'?' presenze · 1 elenco':' presenze · 2 elenchi'));
+        assert.equal(await page.locator('.national-series li').count(),key==='potenza'?1:2);
       }
       await page.locator('#national-authority').selectOption('all');
       assert.match(await page.locator('#view-registry .public-banner').innerText(),/Edizione più recente nel dataset pubblico:/);
