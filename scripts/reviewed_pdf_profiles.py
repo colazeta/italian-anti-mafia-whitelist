@@ -110,6 +110,27 @@ def brindisi_administrative_text(text, role, day, *, require_date=False,
     return False
 
 
+def december_label(role, page, grid, cells):
+    """Call only after require_binding on the reviewed 18 December originals."""
+    labels = {
+        ('applicant', 1, 1): ("ELENCO DELLE IMPRESE RICHIEDENTI L'ISCRIZIONE "
+            "NELL'ELENCO DEI FORNITORI, PRESTATORI DI SERVIZI ED ESECUTORI DI LAVORI "
+            "NON SOGGETTI A TENTATIVO DI INFILTRAZIONE MAFIOSA", '', '', '', '', '', ''),
+        ('applicant', 1, 2): ('Ragione Sociale', 'Sede legale',
+            'Sede secondaria con rappresentanza stabile in Italia', 'C.F./Partita IVA',
+            "Attività per cui è richiesta l'iscrizione", "Data di presentazione dell'istanza", 'Esito'),
+        ('listed', 40, 0): ('Prefettura -Ufficio territoriale del Governo di Brindisi '
+                            'Aggiornamento al 18/12/2026 40',),
+    }
+    return labels.get((role, page, grid)) == tuple(' '.join(x.split()) for x in cells)
+
+
+def short_application(data):
+    return (re.fullmatch(r'[0-9]{9}', data['identifier']) is not None
+            and all(data[k] for k in ('name', 'office', 'activity', 'application'))
+            and not data['secondary_office'] and not data['outcome'])
+
+
 def measure(path, cfg, classify):
     expected, shapes = require_binding(cfg, path.read_bytes())
     owner, role, key = cfg['authority_key'], cfg['population_scope'], cfg['source_key']
@@ -157,6 +178,10 @@ def measure(path, cfg, classify):
                     kind = classify(owner,role,cells)
                     counts[kind] += 1
                     blob = ' '.join(cells)
+                    short = (key == 'brindisi-applicants' and number == 3 and grid == 10
+                             and kind == 'review_other')
+                    if short:
+                        kind = 'review_column_bands'
                     if kind == 'empty':
                         continue
                     if kind == 'column_header':
@@ -164,6 +189,9 @@ def measure(path, cfg, classify):
                             flags['header_position'] += 1
                         continue
                     if kind in {'review_header','review_other'}:
+                        if key == 'brindisi-applicants' and december_label(role, number, grid, cells):
+                            administrative['applicant_labels'] += 1
+                            continue
                         # Job 156843127436: the applicant grid has 29 complete
                         # band candidates, all already classified. The remaining
                         # text/date signals are on pages 1 and 3. Only a whole
@@ -223,11 +251,15 @@ def measure(path, cfg, classify):
                         if (not all(data[k] for k in ('name','office','identifier')) or data['secondary_office']):
                             flags['column_bands'] += 1
                             continue
+                        if short:
+                            if not short_application(data):
+                                raise ValueError('Unverified short identifier row')
+                            counts['short_application'] += 1
                         raw_date = data['application']
                         day = b._parse_source_date(raw_date, source_key=key,page=number,row=grid,allow_blank=True)
                         applications.append((data['name'],data['office'],'',data['identifier'],
                             [data['activity']] if data['activity'] else [],data['activity'],raw_date,day,
-                            data['outcome'] or 'richiedente iscrizione',b._strict_identifiers(data['identifier'])))
+                            data['outcome'] or 'richiedente iscrizione',[] if short else b._strict_identifiers(data['identifier'])))
                         continue
                     if owner == 'cagliari' and role == 'applicant':
                         ordinal = int(cells[0])
@@ -274,8 +306,7 @@ def measure(path, cfg, classify):
                     # Only the exact tableless final page of this pinned
                     # Brindisi listed original may use the explicit grammar.
                     if (owner == 'brindisi' and role == 'listed' and number == 40
-                            and brindisi_administrative_text(text, role, cfg['reference_date'],
-                                                             require_date=True, require_heading=True)):
+                            and december_label(role, number, grid, [text])):
                         administrative['listed_footer_pages'] += 1
                     else:
                         flags['unclassified_page'] += 1
@@ -283,10 +314,13 @@ def measure(path, cfg, classify):
             page.close()
 
     missing_expiries = counts.pop('no_expiry', 0)
+    recovered = counts.pop('short_application', 0)
+    if key == 'brindisi-applicants' and recovered != 1:
+        raise ValueError('Missing short identifier row')
     if dict(counts) != shapes:
         raise ValueError('Grid shape drift')
     actual = len(applications) if role == 'applicant' else sum(len(g['activities']) for g in groups.values())
-    if actual != shapes.get('matches_prior_shape',0) + shapes.get('review_column_bands',0):
+    if actual != shapes.get('matches_prior_shape',0) + shapes.get('review_column_bands',0) + recovered:
         flags['row_reconciliation'] += 1
     if role == 'listed' and owner in ('brindisi','cagliari'):
         if set(sections) != {str(i) for i in range(1,11)} or sum(sections.values()) != actual:
@@ -337,6 +371,8 @@ def measure(path, cfg, classify):
                 physical_rows=sum(expected),source_rows=actual,
                 missing_application_dates=sum(not item[6] for item in applications),
                 missing_expiries=missing_expiries, dropped_date_rows=0)
+    if recovered:
+        info['unresolved_short_identifiers'] = recovered
     if administrative:
         info['administrative_exceptions'] = dict(administrative)
     if sections:
