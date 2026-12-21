@@ -63,7 +63,14 @@ def sheet_rows(path, skip, seat, column):
     with zipfile.ZipFile(path) as z:
         xml = ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
     values = {c.get('r'): c.findtext('{*}v') for c in xml.iterfind('.//{*}c')}
-    for i, row in enumerate(book.worksheets[0].iter_rows(min_row=skip+1, values_only=True), skip+1):
+    # A formatted tail in Terni reaches Excel's last row. Bound by actual payload.
+    last = max(int(r.get('r')) for r in xml.iterfind('.//{*}row')
+               if any(c.find('{*}v') is not None or c.find('{*}is') is not None
+                      or c.find('{*}f') is not None for c in r))
+    if last > 10000:
+        raise ValueError()
+    rows = book.worksheets[0].iter_rows(min_row=skip+1, max_row=last, max_col=column+1, values_only=True)
+    for i, row in enumerate(rows, skip+1):
         date = row[column]
         if not clean(row[0]) or not clean(row[seat]) or not isinstance(date, dt.datetime):
             continue
