@@ -218,6 +218,23 @@ def report(data):
     return result
 
 
+def pending_preview(path, pin):
+    """Use only the selected source metadata in PR previews. No unapproved rows."""
+    from white_list_archive.publishing.presences import SELECTION, fingerprint
+    trial = json.loads(path.read_bytes())
+    if fingerprint(trial) != pin['trial_sha256']:
+        raise ValueError('Unbound preview')
+    if SELECTION.get(path.stem) != pin['trial_sha256']:
+        return None
+    data = dict(schema_version=1, series=[
+        dict(key=s['source_key'], authority=s['authority_key'], label=s['authority_name'],
+             register=s['register_key'], date=s['reference_date'], url=s['source_page_url'],
+             population=s['population_scope'], total=s['expected_source_rows'], rows=[])
+        for s in trial['config']['sources']])
+    validate(data)
+    return data
+
+
 def build(preview=False, site=SITE):
     manifest = json.loads(SELECTOR.read_bytes())
     snapshot.validate_manifest(manifest)
@@ -231,6 +248,9 @@ def build(preview=False, site=SITE):
         except HTTPError as exc:
             if not preview or exc.code != 404:
                 raise
+            pending = pending_preview(*entry)
+            if pending is not None:
+                supplements.append(pending)
             print('Preview only. The new corporate release is pending protected replay.')
     data = combine(base, supplements)
     result = report(data)
@@ -239,7 +259,9 @@ def build(preview=False, site=SITE):
         raise ValueError('Unexpected index path')
     dest.write_bytes(encode(data))
     snapshot.verify(dest.read_bytes(),result,dest.name)
-    output('companies', result)
+    from white_list_archive.publishing.minimal_positions import render
+    minimal = render(SELECTOR.parent, body, data)
+    output('companies', dict(result, minimal_file=dict(bytes=len(minimal), sha256=digest(minimal))))
     print(encode(result).decode())
 
 
@@ -270,6 +292,8 @@ def access_report(national, companies):
 
 
 def confirm(expected, attempts=6):
+    expected = dict(expected)
+    minimal_file = expected.pop('minimal_file', None)
     if os.environ.get('PAGES_URL','').rstrip('/')+'/' != snapshot.PAGES_URL:
         raise ValueError('Untrusted deployment')
     if not SHA.fullmatch(expected['sha256']) or not 1 <= expected['bytes'] <= 200_000_000:
@@ -291,6 +315,14 @@ def confirm(expected, attempts=6):
             national = exports(SELECTOR.parent)['presenze.json']
             if read('data/presenze.json', len(national)) != national:
                 raise ValueError('Different live national selection')
+            if minimal_file:
+                if not 0 < minimal_file['bytes'] < 2_000_000:
+                    raise ValueError('Invalid minimal register size')
+                raw = read('data/minime.json', minimal_file['bytes'])
+                snapshot.verify(raw, minimal_file, 'minimal positions')
+                report_min = json.loads(raw)
+                print(encode(dict(minimal_verified=minimal_file, corporate=report_min['corporate'],
+                                  minimal=report_min['minimal'], series=len(report_min['series']))).decode())
             print(encode(dict(national_access=access_report(json.loads(national), json.loads(body)))).decode())
             print(encode(dict(verified_online=True,companies=expected)).decode())
             return

@@ -169,7 +169,12 @@ def validate_artifact(root: Path, *, companies: bool = False, national: bool = F
 def presence_files(root, companies):
     from .presences import exports, preview
     registry = (root/'data/registry.json').read_bytes()
-    return exports('data/publication', registry) if companies else preview(registry)
+    if not companies:
+        return preview(registry)
+    from .minimal_positions import render
+    files = exports('data/publication', registry)
+    files['minime.json'] = render('data/publication', registry, json.loads((root/'data/companies.json').read_bytes()))
+    return files
 
 
 def main() -> None:

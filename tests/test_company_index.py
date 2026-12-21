@@ -182,3 +182,13 @@ def test_consultation_requires_same_edition_and_scope(batch):
     for field in entry:
         changed = dict(series=[dict(entry, **{field: None})])
         assert ci.public_positions(changed, batch) == {}
+
+
+def test_pending_release_has_no_preview_identifiers():
+    from white_list_archive.publishing.presences import SELECTION
+    for stem, sha in SELECTION.items():
+        path = ci.TRIALS/(stem+'.json')
+        batch = ci.pending_preview(path, {'trial_sha256': sha})
+        assert batch['series'] and all(not row['rows'] for row in batch['series'])
+        with pytest.raises(ValueError):
+            ci.pending_preview(path, {'trial_sha256': '0'*64})
