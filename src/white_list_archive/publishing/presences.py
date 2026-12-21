@@ -78,6 +78,47 @@ def project(sources, trials, baseline):
                 total=sum(r['presences'] for r in rows), latest=max(editions))
 
 
+# Only independently released corporate rows. No quarantine counts as presence.
+PARTIAL = {
+    'oristano-2026-12-09': ('7d785c4cbb05c4bf203d95b364376688c8377105869955116bccfb744343fc6e',
+        {"oristano-applicants":8,"oristano-listed":117}),
+    'savona-2026-12-18': ('626133ef2d1a5c2eb2d9846b40d8465e8edb3891e66e1aefd4d5e28b367b5741',
+        {"savona-applicants":0,"savona-listed":135}),
+    'venezia-2026-12-18': ('ac2d63c759fa04a0f281d5f40a915d7ea00d12476b2c6fefe174a562f0255830',
+        {"venezia-applicants":166,"venezia-listed":496}),
+}
+
+
+def add_partial(data, folder):
+    occupied = {r['authority_key'] for r in data['series']}
+    for stem, (sha, counts) in PARTIAL.items():
+        trial = json.loads((folder/'archive_trials'/(stem+'.json')).read_bytes())
+        pin = json.loads((folder.parent.parent/'docs/publication/societa/editions'/(stem+'.json')).read_bytes())
+        authority = stem.split('-2026-')[0]
+        sources = trial['config']['sources']
+        if (fingerprint(trial) != sha or pin['trial_sha256'] != sha
+                or pin['decision'] != 'company_index_only' or authority in occupied
+                or trial['trial']['expansion_authorities'] != [authority]
+                or sorted(s['population_scope'] for s in sources) != ['applicant','listed']
+                or set(counts) != {s['source_key'] for s in sources} or sum(counts.values()) <= 0):
+            raise ValueError('Unverified partial coverage')
+        for s in sources:
+            key = s['source_key']
+            n = counts[key]
+            if (s['authority_key'] != authority or type(n) is not int
+                    or not 0 <= n <= trial['changes'][key]['count']):
+                raise ValueError('Unsafe partial population')
+            row = {k:s[k] for k in FIELDS[:-1]}
+            data['series'].append(dict(row, presences=n, coverage='corporate_only'))
+            data['total'] += n
+        occupied.add(authority)
+    data['series'].sort(key=lambda s:s['source_key'])
+    data['authorities'] = len(occupied)
+    data['partial_authorities'] = len(PARTIAL)
+    data['latest'] = max(data['latest'], *(r['reference_date'] for r in data['series'] if r.get('coverage')))
+    return data
+
+
 def exports(folder, registry=None):
     folder = Path(folder)
     sources = json.loads((folder/'multi_prefecture_pilot.json').read_bytes())['sources']
@@ -90,7 +131,7 @@ def exports(folder, registry=None):
             raise ValueError('Historical series mismatch')
     trials = {k: json.loads((folder/'archive_trials'/(k+'.json')).read_bytes()) for k in SELECTION}
     data = project(sources, trials, fingerprint(manifest))
-    return render(data)
+    return render(add_partial(data, folder))
 
 
 def preview(registry):
@@ -111,7 +152,7 @@ def preview(registry):
 
 def render(data):
     out = io.StringIO()
-    writer = csv.DictWriter(out, fieldnames=FIELDS)
+    writer = csv.DictWriter(out, fieldnames=(*FIELDS, "coverage"), restval="national")
     writer.writeheader()
     writer.writerows(data['series'])
     return dict(zip(FILES, (encode(data), out.getvalue().encode())))
