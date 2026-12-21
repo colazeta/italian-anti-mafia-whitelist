@@ -21,7 +21,7 @@ let statisticsPeriod=null;
 const registryState={query:'',status:'listed',authority:'all',register:'all',page:1,size:50,latestOnly:false};
 const prefectureState={query:'',status:'all',page:1,size:50};
 let SITE=null;
-let REGISTRY=null;
+let REGISTRY=null, PRESENCES=null;
 let PREFECTURES=null;
 let HISTORY=null;
 let HISTORY_UI=null;
@@ -33,6 +33,7 @@ function loadData(key){
   if(!loadingData.has(key))loadingData.set(key,fetchJson(`./data/${key}.json`).then(data=>{
     if(key==='site')SITE=data;
     if(key==='registry')REGISTRY=data;
+    if(key==='presenze')PRESENCES=data;
     if(key==='prefectures')PREFECTURES=data;
     if(key==='history')HISTORY=data;
     return data;
@@ -93,7 +94,7 @@ async function activate(name,{replace=false,selection=null}={}){
     if(name==='electoral')await renderElectoral();
     else if(name==='robots')await renderRobots();
     else{
-      const dependencies={prefectures:['prefectures'],quality:['site'],registry:['site','registry','prefectures'],statistics:['registry'],history:['site','registry','history'],method:['site','registry','prefectures']}[name];
+      const dependencies={prefectures:['prefectures'],quality:['site'],registry:['site','registry','prefectures','presenze'],statistics:['registry'],history:['site','registry','history'],method:['site','registry','prefectures']}[name];
       await Promise.all(dependencies.map(loadData));
       if(version!==navigationVersion)return;
       ({registry:drawRegistry,prefectures:drawPrefectures,statistics:renderStatistics,history:()=>renderHistory(SITE),quality:()=>renderQuality(SITE),method:()=>renderMethod(SITE)})[name]();
@@ -185,6 +186,34 @@ function sourceDate(r){
   const label=r.primary_date_label||'';
   return value?`<span class="nowrap">${esc(displayDate(value))}</span>${label?`<div class="muted small">${esc(label)}</div>`:''}`:'—';
 }
+let presenceAuthority='all';
+function presencePanel(){
+  const data=PRESENCES;
+  const options=uniqueOptions(data.series,'authority_key','authority_name');
+  const roles={listed:'Iscritte e rinnovi',applicant:'Domande',listed_and_applicant:'Elenco congiunto',operational_mixed:'Elenco misto'};
+  const rows=data.series.filter(r=>presenceAuthority==='all'||r.authority_key===presenceAuthority)
+    .sort((a,b)=>b.reference_date.localeCompare(a.reference_date)||a.authority_name.localeCompare(b.authority_name,'it'));
+  const total=rows.reduce((n,r)=>n+r.presences,0);
+  const detail=STATUS_TOTALS.find(r=>r.authority===presenceAuthority&&r.total===total&&rows.every(x=>x.reference_date===r.day));
+  const html=rows.map(r=>`<li><span><b>${esc(r.authority_name)}</b> · ${esc(roles[r.population_scope])}<br><small>${esc(r.source_key)} · ${esc(displayDate(r.reference_date))}</small></span><strong>${fmt(r.presences)}</strong></li>`).join('');
+  return section('REGISTRO NAZIONALE DELLE PRESENZE',`<div class="toolbar"><label for="national-authority">Prefettura</label>
+    <select id="national-authority">${option('all','Tutte',presenceAuthority)}${options.map(([k,v])=>option(k,v,presenceAuthority)).join('')}</select>
+    <b id="national-count" aria-live="polite">${fmt(total)} presenze · ${rows.length} elenchi</b>
+    <a class="btn linkbtn" download href="data/presenze.csv">CSV nazionale</a>
+    <a class="btn linkbtn" download href="data/presenze.json">JSON nazionale</a></div>
+    ${detail?`<p>${fmt(detail.listed)} iscritte · ${fmt(detail.renewal_update_in_progress)} aggiornamenti in corso · ${fmt(detail.pending)} domande</p>`:''}
+    <ul class="national-series" tabindex="0" aria-label="Elenchi per data">${html}</ul>
+    <small>Ogni presenza è conteggiata nell’elenco di origine. Una stessa impresa può comparire più volte. Le domande non attestano un’iscrizione. I dati di dettaglio delle nuove edizioni restano riservati.</small>`);
+}
+function bindNational(){
+  $('#national-authority').onchange=e=>{
+    presenceAuthority=e.target.value;
+    $('#national-panel').innerHTML=presencePanel();
+    bindNational();
+    $('#national-authority').focus();
+  };
+}
+
 function drawRegistry(){
   if(!REGISTRY){
     $('#view-registry').innerHTML='<div class="note bad"><b>Registro non disponibile.</b> I dati non sono disponibili. Riprova più tardi.</div>';
@@ -222,18 +251,20 @@ function drawRegistry(){
   ].map(([key,label])=>option(key,`${label} (${fmt(counts[key])})`,registryState.status)).join('');
   const summary=archiveSummary(REGISTRY,PREFECTURES);
   $('#view-registry').innerHTML=
-    `<div class="public-banner"><div>${fmt(summary.authorities)} Prefetture con dati pubblicati · ${fmt(REGISTRY.records.length)} presenze negli elenchi · Edizione più recente nel dataset pubblico: ${esc(displayDate(summary.latest))}</div><div class="public-freshness-note">Le Prefetture possono avere pubblicato edizioni successive. Le acquisizioni automatiche non aggiornano questo registro prima delle verifiche e dell’approvazione della release. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a>.</div></div>`+
+    `<div class="public-banner"><div>${fmt(PRESENCES.authorities)} Prefetture con dati pubblicati · ${fmt(PRESENCES.total)} presenze negli elenchi · Edizione più recente nel dataset pubblico: ${esc(displayDate(PRESENCES.latest))}</div><div class="public-freshness-note">Le Prefetture possono avere pubblicato edizioni successive. Le acquisizioni automatiche non aggiornano questo registro prima delle verifiche e dell’approvazione della release. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a>.</div></div>`+
+    `<div id="national-panel">${presencePanel()}</div>`+
     `<details class="coverage"><summary>Territori coperti (${authorities.length} Prefetture)</summary><p>${authorities.map(([,name])=>esc(name)).join(' · ')}.</p></details>`+
-    section('RICERCA NEL REGISTRO',`<div class="toolbar registry-filters">
+    section('ARCHIVIO NOMINATIVO · RICERCA STORICA',`<p>${fmt(REGISTRY.records.length)} presenze fino al ${esc(displayDate(summary.latest))}. Questi filtri e i file storici riguardano solo le edizioni precedenti.</p><div class="toolbar registry-filters">
       <div class="filter-field filter-query"><label for="reg-q">Cerca</label><input id="reg-q" type="search" value="${esc(registryState.query)}" placeholder="Ragione sociale, CF/P.IVA, sede, attività…"></div>
       <div class="filter-field"><label for="reg-authority">Prefettura</label><select id="reg-authority">${option('all','Tutte',registryState.authority)}${authorities.map(([k,v])=>option(k,v,registryState.authority)).join('')}</select></div>
       <div class="filter-field"><label for="reg-status">Stato</label><select id="reg-status">${statusOptions}${option('all',`Tutti gli stati (${fmt(base.length)})`,registryState.status)}</select></div>
       <div class="filter-field"><label for="reg-register">Registro</label><select id="reg-register">${option('all','Tutti',registryState.register)}${availableRegisters.map(([k,v])=>option(k,v,registryState.register)).join('')}</select></div>
       <div class="filter-field"><label for="reg-size">Righe per pagina</label><select id="reg-size">${[25,50,100].map(n=>option(String(n),String(n),String(registryState.size))).join('')}</select></div>
       <label class="filter-latest" for="reg-latest"><input id="reg-latest" type="checkbox" ${registryState.latestOnly?'checked':''}> Solo ultime edizioni nel dataset</label>
-      <div class="filter-actions"><button class="btn" id="reg-reset">Azzera filtri</button><a id="registry-companies" href="#societa" data-company-authority="${esc(registryState.authority)}">Consulta le società</a><a id="registry-reuse" href="#privacy">Condizioni di riuso e privacy</a><span>Scarica l’intero registro: <a class="btn linkbtn" href="data/registry.csv" download>CSV</a> <a class="btn linkbtn" href="data/registry.json" download>JSON</a></span></div>
+      <div class="filter-actions"><button class="btn" id="reg-reset">Azzera filtri</button><a id="registry-companies" href="#societa" data-company-authority="${esc(registryState.authority)}">Consulta le società</a><a id="registry-reuse" href="#privacy">Condizioni di riuso e privacy</a><span>Archivio storico <a class="btn linkbtn" href="data/registry.csv" download>CSV</a> <a class="btn linkbtn" href="data/registry.json" download>JSON</a></span></div>
     </div><details class="note"><summary>Come leggere i risultati</summary><p><b>Vista predefinita:</b> presenze classificate come iscritte negli elenchi consultati. Usa il filtro Stato per vedere anche le domande e gli altri esiti. La stessa impresa può comparire in più registri: il totale non indica imprese distinte in Italia. Le date di riferimento sono nella scheda; il portale non certifica lo stato attuale dell’impresa.</p></details>`)+
-    section(`REGISTRO — ${fmt(all.length)} RISULTATI`,`${pagination('',registryState,pages,'top')}<div class="gridwrap registry-grid"><table class="grid"><thead><tr><th>Ragione sociale</th><th>CF / P.IVA</th><th>Stato</th><th>Prefettura</th><th>Registro</th><th>Attività / settori</th><th>Sede pubblicata</th><th>Data riportata per l’impresa</th><th>Scadenza osservata</th></tr></thead><tbody>${rows||'<tr><td colspan="9">Nessun risultato.</td></tr>'}</tbody></table></div>${!all.length?'<p class="note">Nessuna presenza corrisponde ai filtri selezionati. Prova un altro stato o usa “Azzera filtri”. Questo risultato non dimostra l’assenza dell’impresa dagli elenchi ufficiali.</p>':''}${pagination('',registryState,pages,'bottom')}`,'registry-results');
+    section(`ARCHIVIO — ${fmt(all.length)} RISULTATI`,`${pagination('',registryState,pages,'top')}<div class="gridwrap registry-grid"><table class="grid"><thead><tr><th>Ragione sociale</th><th>CF / P.IVA</th><th>Stato</th><th>Prefettura</th><th>Registro</th><th>Attività / settori</th><th>Sede pubblicata</th><th>Data riportata per l’impresa</th><th>Scadenza osservata</th></tr></thead><tbody>${rows||'<tr><td colspan="9">Nessun risultato.</td></tr>'}</tbody></table></div>${!all.length?'<p class="note">Nessuna presenza corrisponde ai filtri selezionati. Prova un altro stato o usa “Azzera filtri”. Questo risultato non dimostra l’assenza dell’impresa dagli elenchi ufficiali.</p>':''}${pagination('',registryState,pages,'bottom')}`,'registry-results');
+  bindNational();
   $('#reg-q').addEventListener('input',e=>{registryState.query=e.target.value;registryState.page=1;redrawSearch('#reg-q',drawRegistry,e.target)});
   $('#reg-authority').addEventListener('change',e=>{registryState.authority=e.target.value;registryState.register='all';registryState.page=1;redrawFilter(drawRegistry,e.target)});
   $('#reg-register').addEventListener('change',e=>{registryState.register=e.target.value;registryState.page=1;redrawFilter(drawRegistry,e.target)});
