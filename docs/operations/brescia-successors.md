@@ -40,3 +40,10 @@ riesame del profilo completo. La distribuzione integrale rimane sospesa.
 
 Il job `successors` è ora isolato in `Reviewed edition preparation`, con gli stessi eventi,
 archivio e permessi in lettura. Non attende il lavoro storico e non aggiunge una pianificazione.
+
+La [lettura successiva](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50799071229/job/156768632199)
+ha rilevato anche righe incomplete. I campi data mancanti del solo foglio di dicembre
+rimangono vuoti. Contare le assenze per colonna e i possibili disallineamenti. Conservare
+i valori nelle colonne originali. Se un campo non è utilizzabile, non completarlo con altre righe.
+Verificare il numero di record e il profilo nel loro insieme. I conteggi della griglia da soli
+non sono una prova nazionale.

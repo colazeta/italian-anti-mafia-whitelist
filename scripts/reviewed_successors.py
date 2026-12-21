@@ -143,11 +143,56 @@ def cell_shape(authority, role, values):
     return 'review_other'
 
 
+
+def listed_grid(source,raw):
+    """Measure all row classes together, even when the version contract holds."""
+    from white_list_archive.parsers import brescia_openxml as reader
+    import io
+    wb = reader.openpyxl.load_workbook(io.BytesIO(raw),data_only=True,read_only=True)
+    stats = Counter()
+    columns = None
+    for row in wb.worksheets[0].iter_rows(values_only=True):
+        values = [reader._clean(x) for x in row]
+        if reader._section_from_row(values):
+            columns = None
+            continue
+        header = reader._header_indexes(values, listed=True)
+        if header:
+            columns = header
+            stats['headers'] += 1
+            continue
+        if columns is None or not any(values):
+            continue
+        name,office,identity,listing,expiry,update = [values[i] if i<len(values) else '' for i in columns]
+        stats['nonempty'] += 1
+        if not name and not reader._listed_company_signal(values):
+            stats['non_company_shape'] += 1
+            continue
+        if not name:
+            stats['shifted_name'] += 1
+        if not identity:
+            stats['blank_identifier'] += 1
+        if not listing or not expiry:
+            stats['both_dates_blank' if not listing and not expiry else
+                  'blank_listing' if not listing else 'blank_expiry'] += 1
+        if update and update.casefold() not in (reader._STANDARD_UPDATE.casefold(),reader._REVIEWED_NEUTRAL_UPDATE):
+            folded = update.casefold()
+            stats['other_update'] += 1
+            if 'aggiorna' in folded or 'rinnovo' in folded:
+                stats['update_wording'] += 1
+            if not any(char.isalnum() for char in update):
+                stats['punctuation_only'] += 1
+    wb.close()
+    return dict(counts=dict(stats),qualified=False)
+
+
 def layout(source, raw):
     """Non-distributable page and table counts for a changed PDF template."""
     import io
     import pdfplumber
     from white_list_archive.parsers.multi_prefecture_tables import _clean
+    if source.get('source_key') == 'brescia-listed':
+        return listed_grid(source,raw)
     if not raw.startswith(b'%PDF-'):
         return None
     columns, groups, rows = Counter(), Counter(), []
