@@ -1,0 +1,26 @@
+# Verifica dei sei PDF di dicembre
+
+Il [censimento delle griglie](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50803414851/job/156783210527)
+segue la [raccolta indipendente](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50802987321)
+sulla revisione `29ccf467cdfc82c31f10fc609cc1a5d355d444d3`. Tutti e sei i lettori di settembre
+si fermano sulle date successive. Il controllo riservato usa solo le sei impronte di dicembre,
+le date documentate e la griglia completa per pagina.
+
+| Prefettura | Edizione | Pagine iscritte | Pagine richiedenti | Controllo specifico |
+| --- | --- | ---: | ---: | --- |
+| Brindisi | 18 dicembre | 40 | 3 | Ordine delle dieci sezioni e colonne delle domande |
+| Cagliari | 13 dicembre | 26 | 1 | Settori, identificazione dei numeri progressivi e domande in istruttoria |
+| Lucca | 15 dicembre | 27 | 8 | Intestazioni, date e distinzione fra aggiornamento in corso e completato |
+
+La verifica confronta tutte le righe della griglia, rileva segnali di dati fuori dalle tabelle
+e distingue intestazioni, righe vuote e righe senza classificazione sicura. Le intestazioni
+che contengono numeri o date da verificare richiedono un ulteriore passaggio. Per i registri
+per settore, l'accorpamento richiede uguaglianza di denominazione, sede, identificativo,
+date, annotazione e stato a meno di variazioni di maiuscole e spazi. Rifiutare i doppioni
+all'interno della stessa sezione. Non utilizzare i totali della griglia come presenze.
+
+Un controllo sospeso restituisce solo categorie ed eventuali quantità aggregate.
+Per una coppia riconciliata compare `requires_production_reader_review`. Verificare i profili
+e il confronto con settembre. L'azione `review_reader_contract` richiede il vincolo alle impronte
+dei documenti e delle misure nel lettore di produzione prima di proporre la prova nazionale.
+I lettori pubblici di settembre restano invariati. Nessun file di prova è autorizzato alla diffusione.

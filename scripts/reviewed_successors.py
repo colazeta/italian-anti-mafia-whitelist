@@ -67,12 +67,19 @@ def profile(source, raw):
     suffix = Path(urlsplit(source['resource_url']).path).suffix.lower()
     if suffix not in {'.pdf','.xlsx','.xls','.doc','.docx','.ods'}:
         raise ValueError('Review attachment contract')
+    from reviewed_pdf_profiles import PINS, measure as pdf_measure
     brescia = source['authority_key'] == 'brescia'
+    pinned_pdf = source['source_key'] in PINS and source['sha256'] == PINS[source['source_key']][2]
     with tempfile.TemporaryDirectory() as work:
         path = Path(work) / ('source' + suffix)
         path.write_bytes(raw)
         if brescia:
             batch = reader.measure(path, source)
+            registry._apply_parser_lineage(batch, source['parser'], '2')
+        elif pinned_pdf:
+            if source.get('approval_mode','raw_sha256') != 'raw_sha256' or source.get('resources'):
+                raise ValueError('Unexpected PDF source contract')
+            batch = pdf_measure(path,source,cell_shape)
             registry._apply_parser_lineage(batch, source['parser'], '2')
         else:
             # Only the existing source-keyed, versioned reader. Its layout,
@@ -104,7 +111,7 @@ def profile(source, raw):
     change = dict(count=n, statuses=counts,
                   reference_date=source['reference_date'], sha256=source['sha256'],
                   parser=source['parser'], records_sha256=records_digest(records))
-    diagnostics = batch.diagnostics if brescia else {
+    diagnostics = batch.diagnostics if (brescia or pinned_pdf) else {
         k:v for k,v in batch.diagnostics.items() if k in ('public_records','sector_rows','source_rows',
         'dropped_date_rows','identifier_coverage','physical_rows','missing_application_dates',
         'malformed_application_dates') and type(v) is int and v >= 0}
@@ -261,7 +268,10 @@ def compare(robot, snapshot, store, national, selector, revision, out):
             profiles[series], changes[series], versions[series] = profile(item, raw)
             sources.append(item)
         except Exception as exc:
+            from reviewed_pdf_profiles import ReviewHold
             out['checks'][role] = safe_reason(exc)
+            if isinstance(exc, ReviewHold):
+                out.setdefault('residuals',{})[role] = exc.counts
             try:
                 observation = layout(item,raw)
                 if observation is not None:
@@ -273,6 +283,9 @@ def compare(robot, snapshot, store, national, selector, revision, out):
         raise ValueError('review_required')
     out['step'] = 'assemble'
     req = draft(national, selector, revision, sources, changes, versions)
+    from reviewed_pdf_profiles import PINS
+    if any(s['source_key'] in PINS and s['sha256']==PINS[s['source_key']][2] for s in sources):
+        out['requires_production_reader_review'] = True
     out.update(step='review_private_draft', changes=changes, versions=versions,
                trial=req['trial'], draft_sha256=digest(req))
 

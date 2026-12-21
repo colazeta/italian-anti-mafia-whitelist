@@ -429,4 +429,6 @@ def follow_measurement(work, result, summary, inputs, destination, root=Path('.'
             continue
         with (destination / (key+'-successor.json')).open('x') as out:
             json.dump(proposal,out)
-        item.update(action='review_national_trial',draft_sha256=digest(proposal))
+        action = ('review_reader_contract' if measured.get('requires_production_reader_review')
+                  else 'review_national_trial')
+        item.update(action=action,draft_sha256=digest(proposal))
