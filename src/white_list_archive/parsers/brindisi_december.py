@@ -262,14 +262,14 @@ MEASUREMENT = {
 def parse(path, cfg):
     from white_list_archive.publishing.frozen_release import configuration_sha256
     from white_list_archive.publishing.public_contract import public_record
-    from white_list_archive.publishing.publication_handoff import records_digest
     from white_list_archive.publishing.public_national_registry import _apply_parser_lineage
 
     batch = _apply_parser_lineage(measure(path, cfg), cfg['parser'], '2')
     fingerprint = configuration_sha256(dict(
         source_sha256=cfg['sha256'], reference_date=cfg['reference_date'],
         role=cfg['population_scope'], diagnostics=batch.diagnostics,
-        records_sha256=records_digest([public_record(r) for r in batch.records]),
+        records_sha256=configuration_sha256(sorted(
+            (public_record(r) for r in batch.records), key=lambda row: row['record_locator'])),
         measurement_code=MEASUREMENT))
     if fingerprint != PROFILES[cfg['source_key']]:
         raise ValueError('Brindisi profile mismatch')
