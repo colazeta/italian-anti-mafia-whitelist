@@ -396,7 +396,7 @@ def test_candidate_official_pages_are_landing_hints_not_approved_sources():
     # Preserve the dated discovery baseline until the respective authority
     # is configured. A configured authority must have no unreviewed hints.
     original = {'la-spezia': 2, 'oristano': 2, 'verona': 2, 'nuoro': 1,
-                'reggio-emilia': 4, 'pavia': 1, 'livorno': 1, 'venezia': 2, 'trieste': 1, 'siena': 2}
+                'reggio-emilia': 4, 'pavia': 1, 'livorno': 1, 'venezia': 2, 'trieste': 1, 'siena': 2, 'ragusa': 2}
     configured = {s['authority_key'] for s in _configured_sources()}
     counts = Counter(h['authority_key'] for h in hints)
     assert configured.isdisjoint(counts)
@@ -416,6 +416,13 @@ def test_candidate_official_pages_are_landing_hints_not_approved_sources():
             'https://prefettura.interno.gov.it/it/prefetture/siena/imprese-richiedenti-iscrizione-white-list-0',
         } <= set(by_key['siena']['landing_pages'])
         assert by_key['siena']['allowed_hosts'] == ['prefettura.interno.gov.it']
+    if 'ragusa' not in configured:
+        assert {
+            'https://prefettura.interno.gov.it/it/prefetture/ragusa/elenco-imprese-hanno-chiesto-liscrizione-white-list',
+            'https://prefettura.interno.gov.it/it/prefetture/ragusa/evidenza/white-list',
+            'https://prefettura.interno.gov.it/it/prefetture/ragusa/white-list-elenco-imprese-iscritte',
+        } <= set(by_key['ragusa']['landing_pages'])
+        assert by_key['ragusa']['allowed_hosts'] == ['prefettura.interno.gov.it']
 
 
 @pytest.mark.parametrize('bad_url', [
