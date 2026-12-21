@@ -109,3 +109,23 @@ def test_missing_listed_date_is_counted_and_not_reconstructed():
         with pytest.raises(RuntimeError):
             reader._optional_date('',None,key,True)
     assert audit == {'blank_expiry_dates':1,'blank_listing_dates':1}
+
+
+def test_december_profiles_do_not_allow_unreviewed_bytes_or_diagnostics(tmp_path, monkeypatch):
+    cfg = json.loads(Path('data/publication/archive_trials/brescia-2026-12-15.json').read_bytes())
+    assert work.digest(cfg) == '13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629'
+    for src in cfg['config']['sources']:
+        key = src['source_key']
+        assert cfg['parser_versions'][key] == '2'
+        assert (key, src['reference_date'], src['sha256']) in reader._REVIEWED_EDITIONS
+        parse = reader.PARSERS[src['parser']]
+        path = tmp_path / 'fixture.xlsx'
+        path.write_bytes(b'wrong-version')
+        with pytest.raises(RuntimeError, match='reference date drift'):
+            parse(path, dict(src,sha256='f'*64))
+        with pytest.raises(ValueError, match='Unbound workbook'):
+            parse(path, src)
+        with monkeypatch.context() as patches:
+            patches.setattr(reader, 'measure', lambda *args: type('Batch',(),{'diagnostics': {}})())
+            with pytest.raises(RuntimeError, match='workbook review drift'):
+                parse(path,src)
