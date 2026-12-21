@@ -1,0 +1,77 @@
+{
+  "config": {
+    "schema_version": 1,
+    "verified_at": "2026-09-11",
+    "sources": [
+      {
+        "source_key": "cagliari-listed",
+        "parser": "cagliari_listed",
+        "authority_key": "cagliari",
+        "authority_name": "Prefettura di Cagliari",
+        "register_key": "cagliari-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "listed",
+        "reference_date": "2026-12-13",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/cagliari/evidenza/white-list",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/white-list-elenco-ditte-iscritte-al-13-dicembre-2026.pdf",
+        "sha256": "623df45a962a0e29b3758683207888969f837faff089c294e30b89019c54f9aa",
+        "expected_sector_rows": 1913,
+        "expected_source_rows": 806,
+        "last_source_update": "2026-12-13",
+        "last_source_update_basis": "Explicit date on the reviewed official attachment label.",
+        "notes": "Archive comparison. Keep the two source populations and all source exceptions separate."
+      },
+      {
+        "source_key": "cagliari-applicants",
+        "parser": "cagliari_applicants",
+        "authority_key": "cagliari",
+        "authority_name": "Prefettura di Cagliari",
+        "register_key": "cagliari-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "applicant",
+        "reference_date": "2026-12-13",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/cagliari/evidenza/white-list",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/white-list-elenco-ditte-richiedenti-iscrizione-al-13-dicembre-2026.pdf",
+        "sha256": "f6a91e023bcdd3fa5b3dc138cce3d873836f4d13f9d38e926c8ee124bf81c2fe",
+        "expected_source_rows": 31,
+        "last_source_update": "2026-12-13",
+        "last_source_update_basis": "Explicit date in the margin of the reviewed attachment.",
+        "notes": "Archive comparison. Keep the two source populations and all source exceptions separate."
+      }
+    ]
+  },
+  "changes": {
+    "cagliari-applicants": {
+      "count": 31,
+      "parser": "cagliari_applicants",
+      "records_sha256": "5e2c9440ec8c59d27edd85f86366dd705dd332cc7d7c779092fe899db414b07c",
+      "reference_date": "2026-12-13",
+      "sha256": "f6a91e023bcdd3fa5b3dc138cce3d873836f4d13f9d38e926c8ee124bf81c2fe",
+      "statuses": {
+        "pending": 31
+      }
+    },
+    "cagliari-listed": {
+      "count": 806,
+      "parser": "cagliari_listed",
+      "records_sha256": "846b0063b1b64705ac573dc73006d6ff975522c71cc1da58e6ff5e2463550ee7",
+      "reference_date": "2026-12-13",
+      "sha256": "623df45a962a0e29b3758683207888969f837faff089c294e30b89019c54f9aa",
+      "statuses": {
+        "listed": 750,
+        "renewal_update_in_progress": 56
+      }
+    }
+  },
+  "parser_versions": {
+    "cagliari-applicants": "2",
+    "cagliari-listed": "2"
+  },
+  "trial": {
+    "baseline_manifest_sha256": "ed46578abb6ca1a44d2820013d0010535646ec1a83594aaef2d7d94f8b3373f0",
+    "review_document": "docs/sources/cagliari-2026-12-13-38476fc6b8cb98ac.md",
+    "schema_version": 1,
+    "source_config_sha256": "ae217739e4a0f5a04751f4df998f6aa673ff2ef5e59b960b1165d2f2fdf30f4f"
+  },
+  "robot_revision": "29ccf467cdfc82c31f10fc609cc1a5d355d444d3"
+}
