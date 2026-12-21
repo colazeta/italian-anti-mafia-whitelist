@@ -18,3 +18,22 @@ sweep. This is read-only recovery, not another transform or release.
 ### Unassigned replacement discovery
 
 When the replacement check stops at `review_link_labels`, it may report `unassigned_candidate_metadata`: two distinct, current discovery SHA-256/size metadata records linked exactly once from verified landing pages. This is diagnostic only: no attachment readback, assigned population, edition date, pair-for-review credit, or approval. A filename is not a role. No URLs, labels, capture IDs or row data are emitted. Missing, stale, redirected, repeated or conflicting evidence stays blocked. Use the same robot revision for subsequent protected documentary review; do not trigger a replay solely to populate this field.
+
+### Replacement receipts for selected pairs
+
+Keep each approved source active. After the protected census confirms the two
+roles on the authority page, include both new, distinct, reviewed attachment
+pins in reviewed_capture_bindings.json with replaces_sha256 set to each
+selected predecessor. A change to either baseline retires the pair. A pin
+change runs the existing acquisition worker for the changed authorities.
+A fresh, direct, uniquely labelled response must match a prior discovery.
+Preserve the discovery and create a distinct series receipt. No date, parser
+result, approval or public data follows from enrolment.
+
+Brescia, 21 December 2026. [Protected census](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50763948614/job/156650074931)
+at robot revision dcdeed10070677b0d2c3c34899576d0c913a73b9 associates both
+distinct attachments with the [Prefecture page](https://prefettura.interno.gov.it/it/prefetture/brescia/evidenza/white-list).
+Both labels give 15 December, with 298430 and 107571 bytes archived for
+listed and applicant populations. The dates still require review against
+these originals. Keep the 10 September selection until national replay,
+reuse review, selection and live verification succeed.

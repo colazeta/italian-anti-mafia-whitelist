@@ -86,6 +86,36 @@ def _retired(robot, pair, pilot):
     return True
 
 
+def _needs_capture(robot, pair, pilot):
+    """Only explicit two-sided successors can coexist with an approved pair."""
+    retired = _retired(robot, pair, pilot)
+    if not any("replaces_sha256" in row for row in pair):
+        return not retired
+    if not retired or len(robot["sources"]) != 2:
+        raise ValueError("A successor requires two selected single-file series")
+    active = {s["source_key"]: s for s in robot["sources"]}
+    baseline = {s["source_key"]: s for s in pilot if s["source_key"] in active}
+    for row in pair:
+        old = row.get("replaces_sha256")
+        if (not isinstance(old, str) or not re.fullmatch("[0-9a-f]{64}", old)
+                or row["sha256"] == old or row["url"] in robot["landing_pages"]):
+            raise ValueError("Invalid replacement pin")
+        key = row["source_key"]
+        current = baseline[key]
+        if (current.get("resources") or current.get("sha256") != active[key]["approved_sha256"]
+                or current.get("resource_url") != active[key]["url"]
+                or row["landing_url"] != current["source_page_url"]):
+            raise ValueError("Successor baseline or page mismatch")
+    # Retire together as soon as either predecessor changes. Never enrol
+    # yesterday's attachment as a successor to a later selection.
+    if not all(active[r["source_key"]]["approved_sha256"] == r["replaces_sha256"] for r in pair):
+        return False
+    if any(r["url"] == s["url"] or r["sha256"] == s["approved_sha256"]
+           for r in pair for s in robot["sources"]):
+        raise ValueError("Replacement must be distinct from both selected originals")
+    return True
+
+
 def enrol(catalog, root=Path(".")):
     """Attach reviewed acquisition pins in memory, leaving publication config untouched."""
     path = root / BINDINGS
@@ -115,7 +145,7 @@ def enrol(catalog, root=Path(".")):
     keys, urls = set(), set()
     hashes, groups = set(), {}
     for row in data["bindings"]:
-        if (not isinstance(row, dict) or set(row) != _FIELDS
+        if (not isinstance(row, dict) or set(row) not in (_FIELDS, _FIELDS | {"replaces_sha256"})
                 or any(not isinstance(row[k],str) for k in _FIELDS - {"byte_size"})
                 or type(row["byte_size"]) is not int or row["byte_size"] <= 0 or not _within_bound(row)
                 or not _REVIEW.fullmatch(row["review_url"]) or not re.fullmatch("[a-f0-9]{64}",row["sha256"])
@@ -143,7 +173,7 @@ def enrol(catalog, root=Path(".")):
     for authority, pair in groups.items():
         robot = by_authority[authority]
         _validate_pair(robot, pair)
-        if not _retired(robot, pair, pilot):
+        if _needs_capture(robot, pair, pilot):
             intake[authority] = pair
     return dict(catalog, robots=[dict(r, capture_bindings=intake[r["authority_key"]])
                 if r["authority_key"] in intake else r for r in catalog["robots"]])
@@ -195,6 +225,9 @@ def linked_documents(robot, body, page, docs):
     targets = {r["url"]:r["population_scope"] for r in robot.get("capture_bindings",[]) if r["url"] in docs}
     if not targets or page not in robot["landing_pages"] or len(body) > MAX_HTML:
         return set()
+    for pin in robot.get("capture_bindings", []):
+        if "replaces_sha256" in pin and pin["landing_url"] != page:
+            targets.pop(pin["url"], None)
     parser = _Anchors(page, targets)
     try:
         parser.feed(body.decode("utf-8"))
@@ -203,7 +236,10 @@ def linked_documents(robot, body, page, docs):
         return set()
     if parser.current is not None:
         return set()
-    return {url for url,labels in parser.labels.items() if {_role(v, robot["authority_key"]) for v in labels} == {targets[url]}}
+    successors = {p["url"] for p in robot.get("capture_bindings", []) if "replaces_sha256" in p}
+    return {url for url, labels in parser.labels.items()
+            if (url not in successors or len(labels) == 1)
+            and {_role(v, robot["authority_key"]) for v in labels} == {targets[url]}}
 
 
 def eligible(row, previous, response, sha, linked, html):

@@ -71,8 +71,14 @@ jobs:
               pins = 'data/source_registry/reviewed_capture_bindings.json'
               if pins in changed and 'data/source_registry/prefecture_robots.json' not in changed:
                   with open(pins) as src:
-                      targets={p['authority_key'] for p in json.load(src)['bindings']}
-                  targets -= {r['authority_key'] for r in robots if r['sources']}
+                      rows = json.load(src)['bindings']
+                  previous = subprocess.run(['git','show',os.environ['BEFORE']+':'+pins],
+                                            capture_output=True, check=False)
+                  before = json.loads(previous.stdout)['bindings'] if previous.returncode == 0 else []
+                  targets = {p['authority_key'] for p in rows if p not in before}
+                  if not targets:
+                      targets = {p['authority_key'] for p in rows if 'replaces_sha256' not in p}
+                      targets -= {r['authority_key'] for r in robots if r['sources']}
                   if targets and targets <= {r['authority_key'] for r in robots}:
                       intake, shards, count = True, sorted(targets), 1
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
