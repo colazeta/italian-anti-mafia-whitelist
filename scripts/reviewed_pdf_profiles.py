@@ -65,6 +65,9 @@ def brindisi_administrative_text(text, role, day, *, require_date=False,
     """
     from datetime import date
     text = ' '.join(text.casefold().split()).strip(' -–—:;.')
+    # PDF cells can split a date across lines. Only join separators
+    # inside a numeric date, never join two adjacent numeric cells.
+    text = re.sub(r'(?<=\d)\s*([./-])\s*(?=\d)', r'\1', text)
     expected = date.fromisoformat(day)
     day_part = f'0?{expected.day}' if expected.day < 10 else str(expected.day)
     month_part = f'0?{expected.month}' if expected.month < 10 else str(expected.month)
@@ -87,10 +90,13 @@ def brindisi_administrative_text(text, role, day, *, require_date=False,
     heading = rf'(?:{authority}|{white_list}|{population}|{white_list}{sep}{population})'
     headings = rf'{heading}(?:{sep}{heading})?'
     label = (r'(?:ultimo aggiornamento|data (?:di )?aggiornamento|'
-             r'aggiornamento|aggiornat[oa]|elenco aggiornat[oa]|situazione)'
+             r'aggiornamento|aggiornat[oa]|elenco aggiornat[oa]|situazione|'
+             r'elenco delle imprese aggiornato)'
              r'(?:\s+(?:al|del|alla data del))?')
     dated = rf'{label}{sep}{date_token}'
     if re.fullmatch(rf'{headings}{sep}{dated}', text):
+        return True
+    if re.fullmatch(rf'{dated}{sep}{headings}', text):
         return True
     if not require_heading and re.fullmatch(dated, text):
         return True

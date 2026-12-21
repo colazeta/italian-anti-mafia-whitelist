@@ -165,3 +165,30 @@ def test_brindisi_tableless_page_is_evidence_not_acceptance():
 def test_brindisi_admin_exceptions_are_whole_labels(text, role, require_date, require_heading, expected):
     assert pdf.brindisi_administrative_text(text, role, '2026-12-18',
         require_date=require_date, require_heading=require_heading) is expected
+
+
+def test_brindisi_reverse_date_and_split_cells():
+    check = pdf.brindisi_administrative_text
+    label = 'Aggiornamento al 18 / 12 / 2026 – Prefettura di Brindisi'
+    for text, expected in [(label, True), (label + ' X', False),
+                           (label.replace('18', '17'), False),
+                           (label.replace('18', '1 8'), False)]:
+        assert check(text, 'listed', '2026-12-18', require_date=True,
+                     require_heading=True) is expected
+
+
+def test_ragusa_multisheet_labels_are_bounded():
+    from types import SimpleNamespace
+    from white_list_archive.acquisition.ragusa_header_review import labelled_dates
+
+    def region(bounds):
+        assert bounds == (0, 0, 500, 90)
+        return SimpleNamespace(extract_text=lambda: (
+            'Aggiornamento al 18/12/2026\n18/11/2026\n'
+            'Edizione del 17/12/2026 X\nEdizione del 31/02/2026'))
+
+    page = SimpleNamespace(width=500, height=800, within_bbox=region)
+    tables = [SimpleNamespace(bbox=(0, top, 400, 700)) for top in (300, 90)]
+    assert labelled_dates(page, tables) == {'2026-12-18'}
+    assert labelled_dates(page, []) is None
+    assert labelled_dates(page, [SimpleNamespace(bbox=None)]) is None

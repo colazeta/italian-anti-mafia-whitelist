@@ -59,3 +59,15 @@ vale solo sulle pagine con le eccezioni delle due impronte già fissate,
 e non fornisce la data dell'edizione. Un profilo di misura eventualmente
 completo lega anche il digest delle osservazioni e dei due file del codice
 privato; resta necessaria una distinta revisione del lettore di produzione.
+
+### Brindisi and Ragusa — 21 December follow-up
+
+Brindisi accepts a complete administrative heading after the exact dated
+label as well as before it on the already pinned pages. Spaces around
+numeric separators are normalised. The remaining text must match in full.
+
+[Ragusa readback](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50828393886/job/156869237938)
+verified all eleven links but no labelled anchor dates. In addition to
+first-page qualification, count explicit date signals strictly above the
+earliest table on each page. Missing geometry is unverified. Counts cannot
+qualify the edition or override conflicting dates, role or coverage checks.

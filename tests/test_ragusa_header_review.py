@@ -106,4 +106,6 @@ def test_geometry_counts_slots_not_companies(monkeypatch):
     assert rh.geometry_profile(b"%PDF-synthetic") == {
         "state": "geometry_only", "pages": 2, "pages_with_tables": 1,
         "tables": 1, "physical_table_row_slots": 3,
+        "header_pages_checked": 0, "header_pages_unverified": 2,
+        "pages_with_labelled_dates": 0, "distinct_labelled_dates": 0,
     }

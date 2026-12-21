@@ -72,6 +72,23 @@ def scan_pdf(raw, section):
         return scan_first_page(pdf.pages[0], section)
 
 
+def labelled_dates(page, tables):
+    """Independent signals only. Never assign an edition from this scan."""
+    if not tables or any(not t.bbox or len(t.bbox) != 4
+                         or not 0 < t.bbox[1] <= page.height for t in tables):
+        return None
+    top = min(_MAX_HEADER_PT, min(t.bbox[1] for t in tables))
+    text = page.within_bbox((0, 0, page.width, top)).extract_text() or ""
+    if len(text) > _MAX_HEADER_CHARS:
+        return None
+    dates = set()
+    for line in text.splitlines():
+        normal = " ".join(line.casefold().split())
+        if _EDITION_LINE.fullmatch(normal):
+            dates.update(_explicit_dates(normal))
+    return dates
+
+
 def geometry_profile(raw):
     """Count physical table row slots only, without extracting cell values."""
     if not raw.startswith(b"%PDF-"):
@@ -80,6 +97,8 @@ def geometry_profile(raw):
         if not 0 < len(pdf.pages) <= 150:
             raise ValueError("Page count out of bounds")
         pages_with_tables, table_count, slots = 0, 0, 0
+        scanned = signals = 0
+        observed = set()
         for page in pdf.pages:
             if not (0 < page.width <= 5000 and 0 < page.height <= 5000):
                 raise ValueError("Page dimensions out of bounds")
@@ -87,10 +106,22 @@ def geometry_profile(raw):
             pages_with_tables += bool(tables)
             table_count += len(tables)
             slots += sum(len(table.rows) for table in tables)
+            try:
+                labels = labelled_dates(page, tables)
+            except Exception:
+                labels = None
+            if labels is not None:
+                scanned += 1
+                signals += bool(labels)
+                observed.update(labels)
             page.close()
         return {"state": "geometry_only", "pages": len(pdf.pages),
                 "pages_with_tables": pages_with_tables, "tables": table_count,
-                "physical_table_row_slots": slots}
+                "physical_table_row_slots": slots,
+                "header_pages_checked": scanned,
+                "header_pages_unverified": len(pdf.pages) - scanned,
+                "pages_with_labelled_dates": signals,
+                "distinct_labelled_dates": len(observed)}
 
 
 def audit(store, *, pins=PINS, scanner=scan_pdf):
