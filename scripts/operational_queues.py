@@ -61,6 +61,7 @@ def select_transform():
         run = json.loads(api("runs/" + str(int(source))))
         require_trusted_transform(run)
         if run["event"] == "workflow_run":
+            require_compatible_inputs(run)
             return run
         print("refresh_source_without_census", run["id"], run["event"])
     run = json.loads(api(f"workflows/{WORKFLOW}/runs?branch=main&status=completed"
@@ -80,15 +81,31 @@ def jobs_for(run, revision, *, include_summary=False):
         latest = json.loads(api(f"runs/{run['id']}/jobs?filter=latest&per_page=100"))["jobs"]
         jobs = [j for j in latest if j["run_attempt"] == run["run_attempt"]]
     logs = []
+    first_job = None
     for name in ("transform (0)", "transform (1)"):
         job, = [j for j in jobs if j["name"] == name and j["head_sha"] == run["head_sha"]]
+        if name == 'transform (0)':
+            first_job = int(job['id'])
         logs.append(api(f"jobs/{job['id']}/logs").decode("utf-8-sig"))
     import prepare_refresh_trial as refresh
     inputs = refresh.evidence(*logs)
     if inputs[1] != revision:
         raise ValueError("Stale robot state")
     if include_summary:
-        return inputs, refresh._one(logs[0], "scope", "coverage_census")
+        census = refresh._one(logs[0], "scope", "coverage_census")
+        census['verification_job'] = first_job
+        first = {}
+        for line in refresh._lines(logs[0]):
+            if line.startswith('{"coverage_result":'):
+                detail = json.loads(line)['coverage_result']
+                key = detail['authority']
+                if key in first:
+                    raise ValueError('Ambiguous first edition route')
+                first[key] = detail['delivery']
+        if len(first) != census['gaps']:
+            raise ValueError('Incomplete first edition routes')
+        census['first_delivery'] = first
+        return inputs, census
     return inputs
 
 
@@ -138,11 +155,61 @@ def potenza_draft(summary, inputs):
                 baseline_manifest_sha256=refresh.digest(selector), source_config_sha256=refresh.digest(target)))
 
 
-def prepare(root, revision):
+
+def successor_evidence(source, revision, selector):
+    """Only accept a successful job on the same trusted code and frozen acquisition."""
+    import prepare_refresh_trial as refresh
+    workflow = 'reviewed-successors.yml'
+    runs = json.loads(api(f'workflows/{workflow}/runs?branch=main&event=workflow_run'
+                          '&status=completed&per_page=5'))['workflow_runs']
+    for run in runs:
+        if (run['head_sha'] != source['head_sha'] or run['head_branch'] != 'main'
+                or run['head_repository']['full_name'] != os.environ['GITHUB_REPOSITORY']
+                or run['path'] != '.github/workflows/'+workflow or run['event'] != 'workflow_run'
+                or run['status'] != 'completed' or run['conclusion'] != 'success'):
+            continue
+        jobs = json.loads(api(f"runs/{run['id']}/jobs?filter=latest&per_page=100"))['jobs']
+        job, = [j for j in jobs if j['name']=='successors' and j['conclusion']=='success'
+                and j['head_sha']==run['head_sha'] and j['run_attempt']==run['run_attempt']]
+        data = api(f"jobs/{job['id']}/logs").decode("utf-8-sig")
+        result, = [json.loads(line) for line in refresh._lines(data)
+                   if line.startswith('{') and '"scope": "reviewed_successors"' in line]
+        if result['revision'] == revision and result['selector'] == selector:
+            print("reviewed_successors_run",run["id"],"job",job["id"])
+            return result
+    raise ValueError('No matching protected preparation')
+
+
+def prepare(root, revision, report=None):
     import prepare_refresh_trial as refresh
     run = select_transform()
     print("transform_run", run["id"], "attempt", run["run_attempt"], "head", run["head_sha"])
     inputs, summary = jobs_for(run, revision, include_summary=True)
+    if report is not None:
+        from edition_pipeline import review
+        source = (f'https://github.com/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/'
+                  f'{int(run["id"])}/job/{summary["verification_job"]}')
+        production, packets = review(report, inputs, summary, source)
+        if any(item['action']=='review_physical_profile' for item in production['work']):
+            from edition_pipeline import follow_measurement
+            try:
+                result = successor_evidence(run, revision, summary['selector'])
+            except (ValueError, KeyError, TypeError, RuntimeError):
+                print("successor_measurement_pending")
+            else:
+                follow_measurement(production['work'], result, summary, inputs, root)
+                from collections import Counter
+                production['actions'] = dict(Counter(item['action'] for item in production['work']))
+        for item in production.pop("work"):
+            print(json.dumps(dict(edition_route=item), sort_keys=True))
+        print(json.dumps(dict(edition_pipeline=production), sort_keys=True))
+        # Never export private drafts or source URLs. Pin the exact proposal
+        # and re-create it only with the same trusted run, state and selector.
+        packet_dir = root / 'bindings'
+        packet_dir.mkdir()
+        from edition_pipeline import write_review_packet
+        for key in sorted(packets):
+            write_review_packet(refresh.digest(packets[key]), key, packets, packet_dir / (key+'.json'))
     for name in refresh.queue.HTML_PAIRS:
         try:
             draft = refresh.prepare(name, *inputs)
@@ -176,10 +243,17 @@ def main():
     failed = []
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        current = {}
+        def published():
+            # The durable cohort is readable even when the new sweep is pending.
+            from edition_pipeline import load_cohorts, load_progress, progress
+            print(json.dumps(dict(tracked_editions=progress(load_cohorts(),load_progress())),sort_keys=True))
+
         def coverage():
             report = json.loads(subprocess.check_output([sys.executable, "scripts/coverage_queue.py"],
                                                         stderr=subprocess.DEVNULL))
             assert report["robot_revision"] == revision
+            current.update(report)
             print(json.dumps(report, separators=(",", ":")))
 
         def reuse():
@@ -193,14 +267,14 @@ def main():
                 raise ValueError("Incomplete readback")
             print(json.dumps(result), "live=5/5")
 
-        for name, operation in (("coverage", coverage), ("reuse", reuse),
-                                ("refresh", lambda: prepare(root, revision)), ("pages", live)):
+        for name, operation in (("tracked", published), ("coverage", coverage), ("reuse", reuse),
+                                ("refresh", lambda: prepare(root, revision, current or None)), ("pages", live)):
             try:
                 operation()
             except Exception as exc:
                 failed.append(name)
                 print(name, "blocked", type(exc).__name__)
-    print("approvals=0 publications=0", "blocked", failed)
+    print(json.dumps(dict(mode="review_only", blocked=failed, delivery_credit=None)))
     return int(bool(failed))
 
 

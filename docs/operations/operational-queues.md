@@ -37,3 +37,64 @@ Both labels give 15 December, with 298430 and 107571 bytes archived for
 listed and applicant populations. The dates still require review against
 these originals. Keep the 10 September selection until national replay,
 reuse review, selection and live verification succeed.
+
+
+### Turno di produzione nazionale
+
+Dopo ogni acquisizione, leggere il job `successors` del trasformatore avviato dai robot.
+Usare solo lo stato congelato e il codice di quel turno. Il risultato contiene una voce per coppia
+collegata. Un elemento in sospeso resta in revisione anche quando il job è terminato regolarmente.
+Un documento illeggibile non cancella le altre pratiche. Le misure della griglia di un PDF
+non sono conteggi di imprese e non possono alimentare una pubblicazione.
+
+Il coordinatore `operational_queues.py` verifica il censimento e le prove rispetto alla revisione
+e al selettore correnti. Una voce `edition_route` identifica l'azione per ogni registro o autorità
+ancora priva di righe. Le prime edizioni riprendono l'azione specifica di `first_delivery` con
+l'impronta disponibile. I fogli e i PDF sostitutivi con entrambi i ruoli, le pagine e le date
+verificati ricevono una proposta di acquisizione. Le fonti combinate, gli allegati multipli,
+i cambiamenti a URL invariato e i casi non determinati hanno percorsi distinti. Conservare
+le eccezioni di regime. Una proposta è temporanea e non autorizza modifiche al catalogo.
+
+1. Riprendere le pratiche tracciate. Individuare la versione con autorità, registro, ruoli e
+   impronte degli originali. Se esiste già una prova, ripartire dal primo prodotto in sospeso.
+   In caso di impedimento registrare in #225 il controllo fallito e l'evento necessario per la ripresa.
+2. Per `review_binding_packet` riprodurre le due voci con il censimento e lo stato identificati
+   dal turno, verificare l'impronta e confermare la corrispondenza con l'inventario. Integrare le
+   sole voci confermate tramite PR. La scansione mirata richiede due ricevute nuove di serie.
+   Una modifica alla fonte richiede un nuovo controllo. Conservare le versioni intermedie.
+3. Per `review_physical_profile` confrontare il risultato del lettore con le righe fisiche, le
+   eccezioni, le date, i settori e gli stati. In caso di scostamento aggiornare e testare il
+   contratto della sola versione interessata. Verificare l'impronta della prova sul selettore attuale.
+   Eseguire il confronto nazionale e la rilettura riservata. Tenere separati i tre prodotti.
+4. Archiviare le coorti complete in `edition-cohorts/` con il riferimento al censimento e le
+   sole impronte per ruolo. Distinguere il riscontro iniziale di due date e due cambiamenti
+   documentali dalla validazione nazionale. Inserire in `edition-progress/` la prova nazionale
+   con impronta e job. Aggiungere solo le decisioni già integrate e, successivamente, le prove
+   effettive di ciascun prodotto su Pages. Controllare manualmente gli esiti e le identità nel
+   job di produzione riuscito, inclusi i cinque file. Il controllo locale delle ricevute verifica
+   la coerenza dei metadati. Il registro integrale richiede la ricevuta di consegna prevista.
+
+Il riepilogo `edition_pipeline` misura la coorte delle coppie sostitutive documentate e delle
+prove tracciate da questa modifica in avanti. Deduplica verifiche ripetute della stessa versione.
+Il denominatore non è il numero di Prefetture. Segnalare le altre pratiche a parte finché mancano
+impronte sufficienti a conferirle alla coorte. Con denominatore nullo il rapporto rimane indeterminato.
+Riportare separatamente il saldo effettivo delle presenze pubblicate, le nuove edizioni e
+l'avanzamento delle pratiche senza accredito. Le metriche di sola lettura non danno credito.
+
+### Prima coorte del 21 dicembre 2026
+
+Il [censimento verificato](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50794209779/job/156751988911) riguarda 106 autorità,
+77 registri selezionati e 32 autorità ancora prive di righe. Individua 23 coppie
+sostitutive con ruoli attribuiti. Per quattro coppie documenta due date e differenze
+di contenuto su entrambi i ruoli. I risultati si riferiscono a quella revisione.
+
+La [verifica in produzione](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50801400216/job/156778872634) conferma per Brescia l'edizione del 15 dicembre
+nell'indice societario e nei conteggi per stato. Sono 1848 presenze societarie contro
+1931 al 10 settembre. Le 3187 presenze documentali restano una misura separata.
+Le due uscite rappresentano la stessa versione. Il registro integrale resta alla selezione
+precedente. Non ripetere l'accredito per una nuova esecuzione o per cambi tecnici.
+
+La successiva acquisizione riguarda sei allegati. Brindisi al 18 dicembre,
+Cagliari al 13 dicembre e Lucca al 15 dicembre. Per Cagliari rimane invariata la serie
+delle richiedenti con i settori richiesti. Verificare per ogni originale la ricevuta
+indipendente prima di interpretare i dati. I PDF hanno contratti specifici di edizione.

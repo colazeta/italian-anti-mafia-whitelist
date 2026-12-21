@@ -1,0 +1,199 @@
+from copy import deepcopy
+import json
+from pathlib import Path
+import pytest
+from test_reviewed_publication_isolation import script
+
+pipeline = script('edition_pipeline')
+review = 'https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/30/job/42'
+
+
+def test_conversion_unique_versions_not_rechecks():
+    sample = dict(authority='sample', register='ordinary', originals={'listed':'a'*64, 'applicant':'b'*64},
+                  stages=['verified','acquired'])
+    done = dict(sample, stages=['live','approved','validated'])
+    other = dict(sample, originals={'applicant':'d'*64,'listed':'a'*64})
+    result = pipeline.metrics([sample,sample,other,done,done])
+    assert [result[k] for k in ('acquired','verified','validated','approved','live','backlog')] == [2,2,1,1,1,1]
+    assert result['validation']['ratio'] == 0.5 and result['publication']['ratio'] == 1
+    assert pipeline.metrics([])['publication']['ratio'] is None
+    with pytest.raises(ValueError):
+        pipeline.metrics([done])
+    with pytest.raises(ValueError):
+        pipeline.metrics([dict(sample,stages=['acquired','live'])])
+
+
+def test_registers_and_branches_are_independent():
+    scope = dict(source_key='s', population_scope='listed_and_applicant')
+    assert pipeline.selected_route([scope],{'s':'inspect_changed_original'}) == 'review_combined'
+    assert pipeline.selected_route([dict(scope,resources={'one':{}})],{'s':'check_bundle'}) == 'verify_bundle_members'
+    assert pipeline.selected_route([scope],{}) == 'recover_original_check'
+    assert pipeline.selected_route([dict(scope,population_scope='listed')],{}) == 'review_population_scope'
+    assert pipeline.edition_key('a','reg1',{'listed_and_applicant':'d'*64}) != (
+        pipeline.edition_key('a','reg2',{'listed_and_applicant':'d'*64}))
+
+
+def fixture():
+    sources = json.loads(Path('data/publication/multi_prefecture_pilot.json').read_bytes())['sources']
+    robots = json.loads(Path('data/source_registry/prefecture_robots.json').read_bytes())['robots']
+    pair = [s for s in sources if s['authority_key'] == 'brescia']
+    robot, = [r for r in robots if r['authority_key']=='brescia']
+    now = '2099-12-02T13:00:00+00:00'
+    snapshot = dict(authority_key='brescia', status='changed', checked_at=now,
+                    last_successful_check_at=now, captured_urls=[], discovered_documents=[], resources={})
+    hint = dict(state='review_replacement_pair', originals={}, document_checks={})
+    for i,src in enumerate(pair):
+        sha = ('ab'[i])*64
+        role = src['population_scope']
+        url = f'https://prefettura.interno.gov.it/sites/default/files/0/2099-12/test-{i}.xlsx'
+        hint['originals'][role] = sha
+        hint['document_checks'][role] = dict(candidate_date='2099-12-01',
+                                               date_signal='concordant',comparison='different_tokens')
+        snapshot['captured_urls'].append(url)
+        snapshot['discovered_documents'].append(url)
+        snapshot['resources'][url] = dict(role='candidate', resolved_url=url, sha256=sha, byte_size=100,
+            last_checked_at=now, archived_sha256=sha, source_keys=[],capture_ids=[str(i)],
+            capture_history=[dict(source_key='brescia-robot-discovery',sha256=sha,byte_size=100,
+                             http_status=200,capture_id=str(i))])
+    return pair, hint, snapshot, robot
+
+
+def test_binding_proposal_does_not_change_selection(tmp_path):
+    pair, candidate, state, robot = fixture()
+    before = deepcopy(robot)
+    rows = pipeline.binding_packet(pair,candidate,state,robot,review)
+    assert robot == before
+    assert len(rows)==2 and all(r['review_url']==review for r in rows)
+    out = tmp_path/'pins.json'
+    packets = dict(brescia=rows)
+    with pytest.raises(ValueError):
+        pipeline.write_review_packet('0'*64,'brescia',packets,out)
+    pipeline.write_review_packet(pipeline.digest(rows),'brescia',packets,out)
+    assert json.loads(out.read_bytes())==rows
+    with pytest.raises(FileExistsError):
+        pipeline.write_review_packet(pipeline.digest(rows),'brescia',packets,out)
+
+
+@pytest.mark.parametrize('bad',['shared','unread','date','role','ambiguous','redirect','stale','prior'])
+def test_binding_proposal_rejects_mixed_inputs(bad):
+    pair, hint, state, robot = fixture()
+    url = state['captured_urls'][0]
+    if bad == 'shared':
+        hint['originals']['listed'] = hint['originals']['applicant']
+    elif bad == 'unread':
+        state['resources'][url]['capture_history'].clear()
+    elif bad == 'date':
+        hint['document_checks']['listed']['candidate_date']='2020-01-02'
+    elif bad == 'role':
+        state['resources'][url]['source_keys']=['different']
+    elif bad == 'ambiguous':
+        state['discovered_documents'].append(url)
+    elif bad == 'redirect':
+        state['resources'][url]['resolved_url'] = url+'2'
+    elif bad == 'stale':
+        state['last_successful_check_at'] = None
+    elif bad == 'prior':
+        pair[0]['sha256']='e'*64
+    with pytest.raises(ValueError):
+        pipeline.binding_packet(pair,hint,state,robot,review)
+
+
+def test_all_territories_receive_one_or_more_scoped_routes_without_writes():
+    national = json.loads(Path('data/publication/multi_prefecture_pilot.json').read_bytes())
+    catalog = json.loads(Path('data/source_registry/prefecture_robots.json').read_bytes())
+    keys = {r['authority_key'] for r in catalog['robots']}
+    covered = {s['authority_key'] for s in national['sources']}
+    missing = [dict(authority=k,action='resolve_population_roles') for k in keys-covered]
+    checks = [dict(source=s['source_key'],check='same_bytes_at_selected_url') for s in national['sources']]
+    census = dict(report_verified=True,selector='s',revision='rev',roster=len(keys),gaps=len(missing),
+                  selected_refresh=dict(series_checks=checks),replacements=dict(results={}))
+    args = ('rev',dict(release_tag='s'),national,dict(robots=dict.fromkeys(keys)),catalog,missing,review)
+    result, packets = pipeline.plan(census,*args)
+    assert not packets and {w['authority'] for w in result['work']} == keys and len(keys)==106
+    assert len(result['work']) == result['selected_registers'] + len(missing)
+    for change in (dict(report_verified=False),dict(revision='wrong'),dict(selector='old')):
+        with pytest.raises(ValueError):
+            pipeline.plan(dict(census,**change),*args)
+
+
+def test_sector_scope_is_kept_for_cagliari_successor_only():
+    scope = dict(sector_scope='requested_sectors',series_url='https://example.org/a')
+    pin = dict(authority_key='cagliari',source_key='cagliari-applicants',population_scope='applicant',
+               replaces_sha256='1'*64,landing_url=scope['series_url'])
+    check = pipeline.bindings._scope_matches
+    assert check(scope,pin)
+    for wrong in [dict(authority_key='other'),dict(source_key='other'),dict(landing_url='https://example.org/b'),
+                  dict(population_scope='listed')]:
+        assert not check(scope,dict(pin,**wrong))
+    del pin['replaces_sha256']
+    assert not check(scope,pin)
+
+
+def test_cohort_and_credit_are_separate_for_each_product():
+    history = pipeline.load_cohorts()
+    docs = [x for x in pipeline.load_progress() if x['trial']=='brescia-2026-12-15']
+    assert len(docs) == 1
+    cohort = [x for x in history if x['version']==docs[0]['version']]
+    assert cohort and cohort[0]['verified']
+    progress = pipeline.progress(cohort+cohort,docs)
+    for name in ('companies','aggregates','register'):
+        assert progress[name]['acquired'] == progress[name]['validated'] == 1
+    for name in ('companies','aggregates'):
+        assert progress[name]['approved'] == progress[name]['live'] == 1
+    if not docs[0]['products'].get('register'):
+        assert progress['register']['live'] == progress['register']['approved'] == 0
+    before = deepcopy(docs)
+    decision = before[0]['products']['companies']
+    del decision['verified_files'], decision['live_job']
+    partial = pipeline.progress(cohort,before)['companies']
+    assert partial['approved'] == 1 and partial['live'] == 0
+
+
+@pytest.mark.parametrize('bad',['version','trial_hash','files','aggregate','companies','trial_job','decision'])
+def test_forged_or_incomplete_credit_is_rejected(bad):
+    doc, = [x for x in pipeline.load_progress() if x['trial']=='brescia-2026-12-15']
+    aggregate = doc['products']['aggregates']
+    if bad == 'version':
+        doc['version'] = 'f'*64
+    if bad == 'trial_hash':
+        doc['trial_sha256'] = 'f'*64
+    if bad == 'files':
+        aggregate['verified_files'] = 4
+    if bad == 'aggregate':
+        aggregate['aggregate']['pending'] += 1
+    if bad == 'companies':
+        doc['products']['companies']['sha256'] = '1'*64
+    if bad == 'trial_job':
+        aggregate['live_job'] = doc['trial_job']
+    if bad == 'decision':
+        aggregate['decision'] = 'a'
+    with pytest.raises(ValueError):
+        pipeline.progress([], [doc])
+
+def test_exact_draft_metadata_roundtrip():
+    group, hint, state, robot = fixture()
+    pins = pipeline.binding_packet(group,hint,state,robot,review)
+    authority = 'brescia'
+    item = dict(authority=authority,register=group[0]['register_key'],originals=hint['originals'],
+                action='review_physical_profile')
+    national, selector = dict(sources=group),dict(release_tag='test')
+    profiles = {s['source_key']:dict(diagnostics={}) for s in group}
+    versions = {s['source_key']:'2' for s in group}
+    edits,changes = [],{}
+    for old,pin in zip(group,pins,strict=True):
+        day='2099-12-01'
+        edits.append(dict(old,sha256=pin['sha256'],resource_url=pin['url'],last_source_update=day,
+            reference_date=day,expected_source_rows=42,
+            notes='Archive comparison. Keep the two source populations and all source exceptions separate.',
+            last_source_update_basis='Explicit date on the reviewed official attachment label.'))
+        status = 'listed' if old['population_scope']=='listed' else 'pending'
+        changes[old['source_key']] = dict(parser=old['parser'],reference_date=day,sha256=pin['sha256'],
+            count=42,statuses={status:42},records_sha256='1'*64)
+    expected = script('reviewed_successors').draft(national,selector,'c'*40,edits,changes,versions)
+    m = dict(authority=authority,step='review_private_draft',checks={},profiles=profiles,
+             changes=changes,versions=versions,trial=expected['trial'],draft_sha256=pipeline.digest(expected))
+    args = (item,group,pins,national,selector,'c'*40,hint['document_checks'])
+    assert pipeline.reproduce(m,*args)==expected
+    for tampered in (dict(hold='date'),dict(draft_sha256='f'*64),dict(step='review_layout')):
+        with pytest.raises(ValueError):
+            pipeline.reproduce(dict(m,**tampered),*args)
