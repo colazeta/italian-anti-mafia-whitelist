@@ -98,3 +98,7 @@ La successiva acquisizione riguarda sei allegati. Brindisi al 18 dicembre,
 Cagliari al 13 dicembre e Lucca al 15 dicembre. Per Cagliari rimane invariata la serie
 delle richiedenti con i settori richiesti. Verificare per ogni originale la ricevuta
 indipendente prima di interpretare i dati. I PDF hanno contratti specifici di edizione.
+
+### Registro nazionale delle presenze: seconda selezione
+
+Dopo #653, il prodotto nazionale delle presenze è distinto dall'archivio nominativo congelato, dall'indice societario e dagli aggregati accessori. La prova nazionale di Brescia del 15 dicembre ([ricevuta protetta](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50800509268/job/156773142108)) usa lo stesso manifest dell'archivio storico. Le due serie non si sovrappongono a Brindisi, Cagliari e Lucca. I conteggi per stato già verificati in produzione (#635) hanno tutte le celle sopra la soglia conservativa; questa selezione pubblica soltanto il totale per serie, già riconciliato, senza dettagli individuali o nuovi incroci. La sostituzione attesa è 2.071→2.191 e 1.263→996, totale 3.334→3.187; 74.639→74.492 presenze nazionali, 142 serie, 74 autorità, ultima edizione 18 dicembre. Il saldo negativo è un aggiornamento effettivo, non una perdita di copertura. Verificare entrambi i file nazionali online e gli altri cinque file invariati prima di accreditare. Non attribuire una seconda pubblicazione societaria o integrale a questa selezione. Le decisioni di riuso dei dati individuali restano sospese.
