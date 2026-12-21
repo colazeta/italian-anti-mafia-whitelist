@@ -202,3 +202,41 @@ def test_brindisi_contexts_do_not_qualify_dates():
         assert result['tableless_' + key] == 1
     assert 'SyntheticName' not in json.dumps(result)
     assert 'qualified' not in result
+
+
+def test_brindisi_section_heading_full_label_only():
+    check = pdf.brindisi_administrative_text
+    text = 'Prefettura di Brindisi – Sezione X – Aggiornamento al 18/12/2026'
+    assert check(text, 'listed', '2026-12-18', require_date=True, require_heading=True)
+    for bad in (text+' SyntheticName Srl', text.replace('X','XI'),
+                text.replace('18/12','17/12'), 'Sezione X Aggiornamento al 18/12/2026'):
+        assert not check(bad, 'listed', '2026-12-18', require_date=True, require_heading=True)
+    assert not check(text, 'applicant', '2026-12-18', require_date=True, require_heading=True)
+
+
+def test_brindisi_residual_name_conflict_stays_evidence():
+    def word(text,x,y):
+        return dict(text=text,x0=x,x1=x+2,top=y,bottom=y+2)
+    words = [word('SyntheticName',40,10),word('SyntheticOffice',190,10),
+             word('00000000000',360,10),word('Fragment',40,30)]
+    page = SimpleNamespace(extract_words=lambda **kwargs: words)
+    rows = [(['00000000000'],(0,0,842,20)),(['Fragment'],(0,20,842,40))]
+    result = review.brindisi_page_evidence(page, rows, 'applicant')
+    assert result['residual_neighbor_count_1'] == 1
+    assert result['residual_neighbor_conflict_name'] == 1
+    assert result['residual_neighbor_name_fragment_only'] == 1
+    assert not result.get('residual_neighbor_compatible_fields')
+    assert 'Fragment' not in json.dumps(result)
+    assert 'qualified' not in result
+
+
+def test_ragusa_internal_date_clues_are_whole_labels_only():
+    from white_list_archive.acquisition.ragusa_header_review import bounded_internal_dates
+    table = SimpleNamespace(extract=lambda: [['Aggiornamento al 18/12/2026', None],
+                                             ['Edizione del 17/12/2026']])
+    mixed = SimpleNamespace(extract=lambda: [['Edizione del 17/12/2026','SyntheticName']])
+    page = SimpleNamespace(extract_text=lambda: 'Prefettura di Ragusa\nWhite List\nSezione I\nAggiornamento al 18/12/2026')
+    assert bounded_internal_dates(page, [table,mixed], 'i') == ({'2026-12-18'}, True)
+    assert bounded_internal_dates(page, [], 'i') == ({'2026-12-18'}, True)
+    page.extract_text = lambda: 'Prefettura di Ragusa\nWhite List\nSezione I\nAggiornamento al 18/12/2026\nSyntheticName'
+    assert bounded_internal_dates(page, [], 'i') == (set(), False)

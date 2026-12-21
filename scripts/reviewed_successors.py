@@ -242,7 +242,12 @@ def brindisi_page_evidence(page, rows, role):
             r'\bfirma\b|\bfirmato\b|\bdigitale\b|\bdecreto\b|\bai sensi\b', page_text, re.I)))
         return dict(out)
 
-    for cells, bbox in rows:
+    def applicant_fields(bbox):
+        _, top, _, bottom = bbox
+        return {field:b._band_text(words, x0, x1, top, bottom)
+                for field,(x0,x1) in b._APPLICANT_BANDS.items()}
+
+    for index, (cells, bbox) in enumerate(rows):
         kind = cell_shape('brindisi', role, cells)
         if kind in {'review_other', 'review_header'}:
             out[kind + '_rows'] += 1
@@ -256,9 +261,40 @@ def brindisi_page_evidence(page, rows, role):
                 out[kind + '_known_header_signal'] += 1
         if role != 'applicant':
             continue
-        _, top, _, bottom = bbox
-        bands = {field:b._band_text(words, x0, x1, top, bottom)
-                 for field,(x0,x1) in b._APPLICANT_BANDS.items()}
+        bands = applicant_fields(bbox)
+        if kind == 'review_other':
+            # Fixed field names, never text or hashes of individual rows.
+            # Adjacent rows are physical candidates only. A compatible
+            # empty field does not itself prove a shared logical record.
+            occupied = {field for field,value in bands.items() if value}
+            for field in occupied:
+                out['residual_band_' + field] += 1
+            neighbors = []
+            for other in (index-1, index+1):
+                if not 0 <= other < len(rows):
+                    continue
+                other_cells, other_box = rows[other]
+                if cell_shape('brindisi', role, other_cells) != 'review_column_bands':
+                    continue
+                # Same horizontal footprint, no overlapping rows, bounded gap.
+                if (abs(bbox[0]-other_box[0]) > 2 or abs(bbox[2]-other_box[2]) > 2
+                        or not (0 <= max(bbox[1],other_box[1])-min(bbox[3],other_box[3]) <= 2)):
+                    continue
+                other_bands = applicant_fields(other_box)
+                if not b._IDENTIFIER_LIKE.search(other_bands['identifier']):
+                    continue
+                neighbors.append(other_bands)
+            out['residual_neighbor_count_' + ('multiple' if len(neighbors)>1 else str(len(neighbors)))] += 1
+            if len(neighbors) == 1:
+                donor = neighbors[0]
+                conflicts = {field for field in occupied if donor[field]
+                             and donor[field].casefold() != bands[field].casefold()}
+                for field in conflicts:
+                    out['residual_neighbor_conflict_' + field] += 1
+                if occupied and not conflicts:
+                    out['residual_neighbor_compatible_fields'] += 1
+                if conflicts == {'name'}:
+                    out['residual_neighbor_name_fragment_only'] += 1
         has_identity = bool(b._IDENTIFIER_LIKE.search(bands['identifier']))
         candidate = has_identity and bool(bands['name']) and bool(bands['office'])
         if candidate:
