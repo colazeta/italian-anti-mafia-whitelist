@@ -30,3 +30,13 @@ Leggere il risultato per ogni coppia nel job `successors`. Solo `review_private_
 con impronta riprodotta permette di preparare la richiesta. L'esito del job da solo non basta.
 Per i PDF sospesi, i conteggi della griglia e i riscontri di struttura aiutano il riesame.
 Non stimano il numero di imprese e non possono autorizzare il rilascio.
+
+La [seconda misura](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50798233448/job/156765685290)
+ha isolato una tipografia estranea anche ai formati numerici previsti. Per il solo originale
+delle iscritte del 15 dicembre, la cella non interpretabile resta nel dato grezzo riservato.
+Non è una data e non viene completata a partire da righe vicine. Si contano solo classi
+di eccezione. Restano necessari i due vincoli sulle impronte, il controllo dei totali e il
+riesame del profilo completo. La distribuzione integrale rimane sospesa.
+
+Il job `successors` è ora isolato in `Reviewed edition preparation`, con gli stessi eventi,
+archivio e permessi in lettura. Non attende il lavoro storico e non aggiunge una pianificazione.

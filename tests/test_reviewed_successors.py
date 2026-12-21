@@ -82,3 +82,19 @@ def test_new_typographical_date_errors_stay_raw_and_cannot_change_september():
     for value in ('','unknown','01234567890','abc/05/2099'):
         with pytest.raises(RuntimeError):
             reader._listed_date(value,audit)
+
+
+def test_opaque_date_stays_private_and_never_uses_peer_inference():
+    audit = {}
+    raw = 'test cell'
+    assert reader._listed_date(raw,audit,keep_unparsed=True) == ('',raw,True)
+    assert audit == {'opaque_date_cells': {'without_digits':1}}
+    with pytest.raises(RuntimeError):
+        reader._listed_date('',audit,keep_unparsed=True)
+    with pytest.raises(RuntimeError):
+        reader._listed_date(raw,None,keep_unparsed=True)
+    row = dict(name='example',identifier_raw='id',listing_malformed=True,expiry_malformed=False,
+               expiry_date='2099-12-01',listing_date='',opaque=True)
+    peer = dict(row,opaque=False,listing_date='2098-12-01',listing_malformed=False)
+    assert reader._resolve_peer_dates([row,peer],audit=audit) == 0
+    assert row['listing_date'] == ''
