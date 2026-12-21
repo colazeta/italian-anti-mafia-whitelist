@@ -74,10 +74,10 @@ def test_historical_assessments_link_to_current_contact_without_rewriting_proof(
 def test_status_counts_are_independent_from_registry_and_company_coverage():
     files = shell()
     result = audit.confirm(audit.PAGES_URL, files, fetch=lambda url,n: files[url.split('?')[0].split('/')[-1]])
-    assert set(result['status_totals_verified']) == {'biella','brescia','como','potenza','taranto'}
+    assert set(result['status_totals_verified']) == {'biella','brescia','brindisi','como','potenza','taranto'}
     assert result['registry_publications_attributed'] == 0
     rows = audit.status_totals()
-    assert [r['total'] for r in rows] == [248, 3187, 413, 1063, 628]
+    assert [r['total'] for r in rows] == [248, 3187, 448, 413, 1063, 628]
     assert rows[1]['authority'] == 'brescia' and rows[1]['day'] == '2026-12-15'
     assert [rows[1][k] for k in audit.CATEGORIES] == [2011, 180, 996]
     assert rows[-1]['day'] is None and rows[-1]['basis'] == 'edizioni_distinte'
