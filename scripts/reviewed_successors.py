@@ -413,6 +413,8 @@ def compare(robot, snapshot, store, national, selector, revision, out):
             out['checks'][role] = safe_reason(exc)
             if isinstance(exc, ReviewHold):
                 out.setdefault('residuals',{})[role] = exc.counts
+                if exc.partial:
+                    out.setdefault('partial_reconciliation', {})[role] = exc.partial
                 if exc.reconciled:
                     out.setdefault('reconciled_administrative',{})[role] = exc.reconciled
             try:
