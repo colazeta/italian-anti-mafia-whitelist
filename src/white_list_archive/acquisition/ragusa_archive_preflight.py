@@ -7,15 +7,15 @@ from white_list_archive.acquisition.dec03_landing_review import (
     HOST, MAX_ATTACHMENT, MAX_HTML, MAX_LABEL, _Anchors, _population_label, _read,
 )
 
-STATE_REVISION = "0c06cd670ae7748062eb3937b9fec6113bf3143e"
+STATE_REVISION = "dcdeed10070677b0d2c3c34899576d0c913a73b9"
 SCOPE = "ragusa_exact_two_landings_eleven_attachments"
 _BASE = HOST + "/it/prefetture/ragusa/"
 _FILES = HOST + "/sites/default/files/59/"
 LANDINGS = {
     "listed": (_BASE + "white-list-elenco-imprese-iscritte",
-        "8ab26e8031c8121e1964d365bad494b383ea3e15b6a90ca139ab3de363793760", 87922),
+        "66201b5627739f0b5197200217853372d72f504408bd7369bfdd27199509c43b", 87291),
     "applicant": (_BASE + "elenco-imprese-hanno-chiesto-liscrizione-white-list",
-        "6031fa6215aa0c244241301fabe4ab6111ea7f441ecc9229cb2d26d1203f08bf", 78675),
+        "ed9a8a8520e518c9431047c8d667a94f9fc8a672073a45621bc410d4c095a5db", 78044),
 }
 PINS = (
     ( "i", "2026-12/sezione-i_0.pdf", "f26fb36ddc5c936450e2035a01443e9df0e3b9bbfa570d3737299536ac76f76a", 265703),
