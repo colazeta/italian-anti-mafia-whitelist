@@ -11,6 +11,7 @@ on:
       - 'src/white_list_archive/acquisition/recover_reviewed_manifest.py'
       - 'data/source_registry/source_series_inventory.csv'
       - 'src/white_list_archive/parsers/**'
+      - 'scripts/reviewed_successors.py'
       - 'src/white_list_archive/publishing/public_national_registry.py'
       - 'src/white_list_archive/acquisition/auto_transform.py'
       - 'src/white_list_archive/acquisition/interpretation_code.py'
@@ -169,6 +170,17 @@ jobs:
         env:
           EVIDENCE_DATABASE_URL: ''
         run: python scripts/coverage_census.py
+      - name: Measure reviewed successor pairs from independent archive receipts
+        if: >-
+          matrix.shard == 0 && (github.event_name == 'workflow_run' ||
+          (github.event_name == 'push' && contains(github.event.head_commit.message, 'Measure reviewed successors')))
+        timeout-minutes: 5
+        continue-on-error: true
+        env:
+          EVIDENCE_DATABASE_URL: ''
+        run: |
+          git fetch --no-tags origin robot-state:refs/remotes/origin/robot-state
+          python scripts/reviewed_successors.py
       # One bounded TLS/SELECT probe per existing protected shard. Keep
       # archive-only work independent; an unavailable DB is a final failure.
       - name: Check private database availability without exposing provider details
