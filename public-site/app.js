@@ -94,7 +94,7 @@ async function activate(name,{replace=false,selection=null}={}){
     if(name==='electoral')await renderElectoral();
     else if(name==='robots')await renderRobots();
     else{
-      const dependencies={prefectures:['prefectures'],quality:['site'],registry:['site','registry','prefectures','presenze'],statistics:['registry'],history:['site','registry','history'],method:['site','registry','prefectures']}[name];
+      const dependencies={prefectures:['prefectures'],quality:['site'],registry:showArchive?['site','registry','prefectures','presenze']:['presenze'],statistics:['registry'],history:['site','registry','history'],method:['site','registry','prefectures']}[name];
       await Promise.all(dependencies.map(loadData));
       if(version!==navigationVersion)return;
       ({registry:drawRegistry,prefectures:drawPrefectures,statistics:renderStatistics,history:()=>renderHistory(SITE),quality:()=>renderQuality(SITE),method:()=>renderMethod(SITE)})[name]();
@@ -105,6 +105,14 @@ async function activate(name,{replace=false,selection=null}={}){
   }catch(error){
     if(version!==navigationVersion)return;
     $('#status').textContent='Sezione non disponibile';
+    if(name==='registry'&&PRESENCES&&showArchive){
+      showArchive=false;
+      drawRegistry();
+      $('#open-archive').dataset.retry='archive';
+      $('#open-archive').textContent='Archivio storico non disponibile · Riprova';
+      $('#status').textContent='Registro nazionale disponibile';
+      return;
+    }
     view.innerHTML=`<div class="note bad" role="alert">Sezione non disponibile: ${esc(error.message)}. Le altre sezioni restano accessibili. <button class="btn" data-retry>Riprova</button></div>`;
     view.querySelector('[data-retry]').addEventListener('click',()=>activate(route,{selection}));
   }
@@ -186,6 +194,11 @@ function sourceDate(r){
   const label=r.primary_date_label||'';
   return value?`<span class="nowrap">${esc(displayDate(value))}</span>${label?`<div class="muted small">${esc(label)}</div>`:''}`:'—';
 }
+let showArchive=false;
+function nationalHeader(){
+  return `<div class="public-banner"><div>${fmt(PRESENCES.authorities)} Prefetture con dati pubblicati · ${fmt(PRESENCES.total)} presenze negli elenchi · Edizione più recente nel dataset pubblico: ${esc(displayDate(PRESENCES.latest))}</div><div class="public-freshness-note">Le Prefetture possono avere pubblicato edizioni successive. Le acquisizioni automatiche non aggiornano questo registro prima delle verifiche e dell’approvazione della release. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a>.</div></div>`+
+    `<div id="national-panel">${presencePanel()}</div>`;
+}
 let presenceAuthority='all';
 function presencePanel(){
   const data=PRESENCES;
@@ -215,6 +228,16 @@ function bindNational(){
 }
 
 function drawRegistry(){
+  if(!showArchive){
+    $('#view-registry').innerHTML=nationalHeader()+
+      '<button class="btn" id="open-archive">Apri archivio nominativo storico (113 MB)</button>';
+    bindNational();
+    $('#open-archive').onclick=()=>{
+      showArchive=true;
+      activate('registry').then(()=>$('#reg-q')?.focus());
+    };
+    return;
+  }
   if(!REGISTRY){
     $('#view-registry').innerHTML='<div class="note bad"><b>Registro non disponibile.</b> I dati non sono disponibili. Riprova più tardi.</div>';
     return;
@@ -251,8 +274,7 @@ function drawRegistry(){
   ].map(([key,label])=>option(key,`${label} (${fmt(counts[key])})`,registryState.status)).join('');
   const summary=archiveSummary(REGISTRY,PREFECTURES);
   $('#view-registry').innerHTML=
-    `<div class="public-banner"><div>${fmt(PRESENCES.authorities)} Prefetture con dati pubblicati · ${fmt(PRESENCES.total)} presenze negli elenchi · Edizione più recente nel dataset pubblico: ${esc(displayDate(PRESENCES.latest))}</div><div class="public-freshness-note">Le Prefetture possono avere pubblicato edizioni successive. Le acquisizioni automatiche non aggiornano questo registro prima delle verifiche e dell’approvazione della release. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a>.</div></div>`+
-    `<div id="national-panel">${presencePanel()}</div>`+
+    nationalHeader()+
     `<details class="coverage"><summary>Territori coperti (${authorities.length} Prefetture)</summary><p>${authorities.map(([,name])=>esc(name)).join(' · ')}.</p></details>`+
     section('ARCHIVIO NOMINATIVO · RICERCA STORICA',`<p>${fmt(REGISTRY.records.length)} presenze fino al ${esc(displayDate(summary.latest))}. Questi filtri e i file storici riguardano solo le edizioni precedenti.</p><div class="toolbar registry-filters">
       <div class="filter-field filter-query"><label for="reg-q">Cerca</label><input id="reg-q" type="search" value="${esc(registryState.query)}" placeholder="Ragione sociale, CF/P.IVA, sede, attività…"></div>
@@ -641,6 +663,7 @@ function renderStatistics(){
       redrawFilter(renderStatistics,$('#stats-period-reset'));
     });
     view.querySelectorAll('[data-stat-status]').forEach(button=>button.addEventListener('click',()=>{
+      showArchive=true;
       Object.assign(registryState,{authority:button.dataset.statAuthority,status:button.dataset.statStatus,register:'all',query:'',page:1,latestOnly:true});
       activate('registry').then(()=>$('#reg-q')?.focus());
     }));
