@@ -144,3 +144,22 @@ def test_brindisi_tableless_page_is_evidence_not_acceptance():
     assert result['signature_or_legal_wording'] == 1
     assert result['page_number_only'] == 0
     assert 'qualified' not in result
+
+
+@pytest.mark.parametrize('text,role,require_date,require_heading,expected', [
+    ('Prefettura di Brindisi – Aggiornamento al 18/12/2026', 'listed', True, True, True),
+    ('White List – Elenco imprese iscritte – Aggiornato al 18-12-2026', 'listed', True, True, True),
+    ('Aggiornamento al 18/12/2026', 'applicant', True, False, True),
+    ('Elenco imprese richiedenti iscrizione', 'applicant', False, False, True),
+    ('18/12/2026', 'applicant', True, False, False),
+    ('Aggiornamento al 17/12/2026', 'applicant', True, False, False),
+    ('Prefettura di Brindisi – Aggiornamento al 18/12/2026 – SyntheticName', 'listed', True, True, False),
+    ('Aggiornamento al 18/12/2026 00000000000', 'applicant', True, False, False),
+    ('Elenco imprese iscritte', 'applicant', False, False, False),
+    ('Prefettura di Brindisi', 'listed', True, True, False),
+    ('Aggiornamento al 18/12/2026', 'listed', True, True, False),
+    ('SyntheticName 18/12/2026', 'applicant', False, False, False),
+])
+def test_brindisi_admin_exceptions_are_whole_labels(text, role, require_date, require_heading, expected):
+    assert pdf.brindisi_administrative_text(text, role, '2026-12-18',
+        require_date=require_date, require_heading=require_heading) is expected

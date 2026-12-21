@@ -42,3 +42,20 @@ Sono ammessi solo conteggi aggregati e categorie fisse: nessun testo, riga,
 identificativo, data individuale o coordinata. Il risultato non modifica le
 soglie di accettazione, non qualifica il lettore di produzione e non consente
 una prova nazionale fino alla riconciliazione di tutte le eccezioni.
+
+
+Il [secondo controllo protetto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50820895216/job/156843127436)
+ha rilevato 29 candidate nelle bande delle richiedenti, tutte nella classe già riconosciuta.
+A pagina 1 rimangono due righe di altra forma, una con segnale di intestazione;
+a pagina 3 due righe di altra forma contengono segnali di data. La pagina 40
+delle iscritte contiene 11 parole, un segnale di data e un'intestazione
+istituzionale, nessun segnale di identificativo; questo non prova da solo
+che non vi siano dati. I due profili sono vincolati alle impronte degli
+originali. Il passo successivo verifica una grammatica chiusa di intestazioni
+istituzionali, titoli della popolazione e date esplicitamente qualificate.
+Una data isolata, un titolo di altra popolazione, una data diversa, parole
+ulteriori o un identificativo non possono essere scartati. La grammatica
+vale solo sulle pagine con le eccezioni delle due impronte già fissate,
+e non fornisce la data dell'edizione. Un profilo di misura eventualmente
+completo lega anche il digest delle osservazioni e dei due file del codice
+privato; resta necessaria una distinta revisione del lettore di produzione.

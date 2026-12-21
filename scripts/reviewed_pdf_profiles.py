@@ -55,10 +55,53 @@ def require_binding(cfg, raw):
     return pages, shapes
 
 
+def brindisi_administrative_text(text, role, day, *, require_date=False,
+                                  require_heading=False):
+    """Recognise only whole institutional labels, never a row by absence of ID.
+
+    The caller separately pins the original, geometry and exception page.
+    The supplied day is already supported by documentary review; this function
+    must not infer the edition date from administrative wording.
+    """
+    from datetime import date
+    text = ' '.join(text.casefold().split()).strip(' -–—:;.')
+    expected = date.fromisoformat(day)
+    date_token = rf'(?:0?{expected.day}|{expected.day:02d})[./-](?:0?{expected.month}|{expected.month:02d})[./-]{expected.year}'
+    sep = r'\s*(?:[-–—:;,]\s*)?'
+    authority = (r'prefettura(?:\s*[-–—]\s*ufficio territoriale del governo)?\s+di\s+brindisi'
+                 r'(?:\s*[-–—]\s*ufficio territoriale del governo)?')
+    white_list = r'white\s*[-–]?\s*list'
+    if role == 'applicant':
+        population = (r'elenco (?:delle )?(?:imprese|ditte) '
+                      r'(?:richiedenti(?: (?:l[’\x27])?iscrizione)?|'
+                      r'che hanno (?:presentato (?:istanza|domanda) di iscrizione|'
+                      r'chiesto (?:l[’\x27])?iscrizione))'
+                      r'(?: (?:alla|nella) '+white_list+r')?')
+    elif role == 'listed':
+        population = (r'elenco (?:delle )?(?:imprese|ditte) iscritte'
+                      r'(?: (?:alla|nella) '+white_list+r')?')
+    else:
+        return False
+    heading = rf'(?:{authority}|{white_list}|{population}|{white_list}{sep}{population})'
+    headings = rf'{heading}(?:{sep}{heading})?'
+    label = (r'(?:ultimo aggiornamento|data (?:di )?aggiornamento|'
+             r'aggiornamento|aggiornat[oa]|elenco aggiornat[oa]|situazione)'
+             r'(?:\s+(?:al|del|alla data del))?')
+    dated = rf'{label}{sep}{date_token}'
+    if re.fullmatch(rf'{headings}{sep}{dated}', text):
+        return True
+    if not require_heading and re.fullmatch(dated, text):
+        return True
+    if not require_date and re.fullmatch(headings, text):
+        return True
+    return False
+
+
 def measure(path, cfg, classify):
     expected, shapes = require_binding(cfg, path.read_bytes())
     owner, role, key = cfg['authority_key'], cfg['population_scope'], cfg['source_key']
     counts, sections, flags = Counter(), Counter(), Counter()
+    administrative = Counter()
     groups, applications, ordinals = {}, [], set()
     seen_markers = []
     section = None
@@ -107,6 +150,16 @@ def measure(path, cfg, classify):
                             flags['header_position'] += 1
                         continue
                     if kind in {'review_header','review_other'}:
+                        # Job 156843127436: the applicant grid has 29 complete
+                        # band candidates, all already classified. The remaining
+                        # text/date signals are on pages 1 and 3. Only a whole
+                        # institutional label can discharge an exception.
+                        if (owner == 'brindisi' and role == 'applicant'
+                                and kind == 'review_other' and number in (1, 3)
+                                and brindisi_administrative_text(blob, role, cfg['reference_date'],
+                                                                 require_date=number == 3)):
+                            administrative['applicant_labels'] += 1
+                            continue
                         if cells[0].isdigit() or re.search(r'(?<!\d)\d{7,}|\d+[./-]\d+[./-]\d{2,}',blob):
                             flags['unclassified_data'] += 1
                         elif not re.search(r'(?:sezione|denominazione|prefettura|ragione sociale|white list|'
@@ -199,7 +252,14 @@ def measure(path, cfg, classify):
             if not grid:
                 text = _clean(page.extract_text() or '')
                 if text and not re.fullmatch(r'(?i)(?:pag(?:ina)?\.?\s*)?\d+(?:(?:\s*di\s*|/)\d+)?',text):
-                    flags['unclassified_page'] += 1
+                    # Only the exact tableless final page of this pinned
+                    # Brindisi listed original may use the explicit grammar.
+                    if (owner == 'brindisi' and role == 'listed' and number == 40
+                            and brindisi_administrative_text(text, role, cfg['reference_date'],
+                                                             require_date=True, require_heading=True)):
+                        administrative['listed_footer_pages'] += 1
+                    else:
+                        flags['unclassified_page'] += 1
             page.close()
 
     missing_expiries = counts.pop('no_expiry', 0)
@@ -214,7 +274,7 @@ def measure(path, cfg, classify):
         if owner == 'brindisi' and seen_markers != [item[1] for item in b._EXPECTED_SECTION_MARKERS]:
             flags['section_order'] += 1
     if flags:
-        raise ReviewHold(flags)
+        raise ReviewHold(flags, administrative)
     rows = []
     for g in groups.values():
         act = g['activities']
@@ -246,6 +306,8 @@ def measure(path, cfg, classify):
                 physical_rows=sum(expected),source_rows=actual,
                 missing_application_dates=sum(not item[6] for item in applications),
                 missing_expiries=missing_expiries, dropped_date_rows=0)
+    if administrative:
+        info['administrative_exceptions'] = dict(administrative)
     if sections:
         info.update(sector_rows=actual,section_counts=dict(sections))
     return ParsedBatch(rows,info)
@@ -253,6 +315,7 @@ def measure(path, cfg, classify):
 
 class ReviewHold(ValueError):
     """Fixed aggregate reason codes only. No raw fields or authorisation."""
-    def __init__(self, flags):
+    def __init__(self, flags, reconciled=None):
         self.counts = dict(flags)
+        self.reconciled = dict(reconciled or {})
         super().__init__('Review layout exceptions')
