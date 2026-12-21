@@ -66,7 +66,9 @@ def brindisi_administrative_text(text, role, day, *, require_date=False,
     from datetime import date
     text = ' '.join(text.casefold().split()).strip(' -–—:;.')
     expected = date.fromisoformat(day)
-    date_token = rf'(?:0?{expected.day}|{expected.day:02d})[./-](?:0?{expected.month}|{expected.month:02d})[./-]{expected.year}'
+    day_part = f'0?{expected.day}' if expected.day < 10 else str(expected.day)
+    month_part = f'0?{expected.month}' if expected.month < 10 else str(expected.month)
+    date_token = rf'{day_part}(?P<date_sep>[./-]){month_part}(?P=date_sep){expected.year}'
     sep = r'\s*(?:[-–—:;,]\s*)?'
     authority = (r'prefettura(?:\s*[-–—]\s*ufficio territoriale del governo)?\s+di\s+brindisi'
                  r'(?:\s*[-–—]\s*ufficio territoriale del governo)?')

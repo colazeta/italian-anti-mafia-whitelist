@@ -153,6 +153,8 @@ def test_brindisi_tableless_page_is_evidence_not_acceptance():
     ('Elenco imprese richiedenti iscrizione', 'applicant', False, False, True),
     ('18/12/2026', 'applicant', True, False, False),
     ('Aggiornamento al 17/12/2026', 'applicant', True, False, False),
+    ('Aggiornamento al 018/12/2026', 'applicant', True, False, False),
+    ('Aggiornamento al 18/12-2026', 'applicant', True, False, False),
     ('Prefettura di Brindisi – Aggiornamento al 18/12/2026 – SyntheticName', 'listed', True, True, False),
     ('Aggiornamento al 18/12/2026 00000000000', 'applicant', True, False, False),
     ('Elenco imprese iscritte', 'applicant', False, False, False),
