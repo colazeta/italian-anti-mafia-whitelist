@@ -261,6 +261,11 @@ def confirm(expected, attempts=6):
                 target = (SITE/name).read_bytes()
                 if read(name,len(target)) != target:
                     raise ValueError('Corporate interface is not live')
+            from white_list_archive.publishing.presences import exports, access_report
+            national = exports(SELECTOR.parent)['presenze.json']
+            if read('data/presenze.json', len(national)) != national:
+                raise ValueError('Different live national selection')
+            print(encode(dict(national_access=access_report(json.loads(national), json.loads(body)))).decode())
             print(encode(dict(verified_online=True,companies=expected)).decode())
             return
         except (URLError, OSError, ValueError):
