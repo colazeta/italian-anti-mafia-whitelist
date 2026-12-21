@@ -413,8 +413,10 @@ def compare(robot, snapshot, store, national, selector, revision, out):
             out['checks'][role] = safe_reason(exc)
             if isinstance(exc, ReviewHold):
                 out.setdefault('residuals',{})[role] = exc.counts
-                if exc.partial:
-                    out.setdefault('partial_reconciliation', {})[role] = exc.partial
+                if exc.partial and len({s['register_key'] for s in pair}) == 1:
+                    from edition_pipeline import edition_key
+                    version = edition_key(key, item['register_key'], evidence['originals'])
+                    out.setdefault('partial_reconciliation', {})[role] = dict(exc.partial, version=version)
                 if exc.reconciled:
                     out.setdefault('reconciled_administrative',{})[role] = exc.reconciled
             try:
