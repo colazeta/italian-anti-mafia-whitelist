@@ -80,6 +80,10 @@ def profile(source, raw):
             if source.get('approval_mode','raw_sha256') != 'raw_sha256' or source.get('resources'):
                 raise ValueError('Unexpected PDF source contract')
             batch = pdf_measure(path,source,cell_shape)
+            if source['source_key'] == 'brindisi-applicants':
+                if (len(batch.records) != 30 or batch.diagnostics.get('unresolved_short_identifiers') != 1
+                        or batch.diagnostics.get('administrative_exceptions') != {'applicant_labels': 3}):
+                    raise ValueError('Incomplete Brindisi application reconciliation')
             registry._apply_parser_lineage(batch, source['parser'], '2')
         else:
             # Only the existing source-keyed, versioned reader. Its layout,
