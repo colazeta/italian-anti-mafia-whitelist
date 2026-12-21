@@ -2,9 +2,100 @@
 protected census, Actions run 50904660296 job 157133649914. These are
 neither edition dates nor a determination of current administrative status.
 Layout: grid width (XLSX header rows), secondary field and date (zero based).
+Optional fourth and fifth columns specify name and exact ISCRITTA status.
+For Livorno and Pavia the checked date is expiry, never an edition date.
 """
 
 OBSERVATIONS = {
+    "terni": {
+        "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/white-list-iscritti_0.xlsx",
+        "file": "terni0_0.xlsx",
+        "sha256": "968ea88fe9c5f0e0d011fdb14982d703be2f2075ce21bda1162b33b72f58f494",
+        "byte_size": 68633,
+        "role": "listed",
+        "layout": [
+            11,
+            1,
+            4
+        ],
+        "date_field": "listing",
+        "count": 383
+    },
+    "livorno": {
+        "url": "https://prefettura.interno.gov.it/sites/default/files/50/2026-07/elenco_white_list_2026_07_28.pdf",
+        "file": "livorno1_0.pdf",
+        "sha256": "45ed963dbbee7216b8e01d44febbab8b533ade17b503d8978ba7caffade063d6",
+        "byte_size": 103326,
+        "layout": [
+            4,
+            0,
+            3,
+            1,
+            2
+        ],
+        "role": "listed",
+        "date_field": "expiry",
+        "count": 155
+    },
+    "nuoro": {
+        "url": "https://prefettura.interno.gov.it/sites/default/files/68/2026-12/07.12.2026-white-list-elenco-iscritti-da-pubblicare-copia.pdf",
+        "file": "nuoro1_0.pdf",
+        "sha256": "754182a24938755c9f552d95e4abce6d5d983b485e0d9c8c2bef659368daa17c",
+        "byte_size": 319193,
+        "layout": [
+            7,
+            1,
+            4
+        ],
+        "role": "listed",
+        "date_field": "listing",
+        "count": 285
+    },
+    "pavia": {
+        "url": "https://prefettura.interno.gov.it/sites/default/files/60/2026-04/white-list-02042026.pdf",
+        "file": "pavia1_0.pdf",
+        "sha256": "2ebff98846759ab6e5f96c93812f704502c505ad0bab31f6b1edd9628feddb0d",
+        "byte_size": 787637,
+        "layout": [
+            8,
+            1,
+            6,
+            0,
+            5
+        ],
+        "role": "listed",
+        "date_field": "expiry",
+        "count": 219
+    },
+    "reggio-emilia": {
+        "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-11/elenco-completo_0.pdf",
+        "file": "reggio-emilia1_0.pdf",
+        "sha256": "38ed86dec9852fb1d70fd59a57a36da140515af894b4433f1ecb0cd075bb58a2",
+        "byte_size": 1795641,
+        "layout": [
+            9,
+            1,
+            4
+        ],
+        "role": "listed",
+        "date_field": "listing",
+        "count": 1000
+    },
+    "reggio-calabria": {
+        "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-richieste-iscrizioni-white-list-foglio-del-16-dic-2026.pdf",
+        "file": "reggio-calabria0_0.pdf",
+        "sha256": "4268aaaeb290cdd78e807b17ce4f32c62ae9c0e435c880fb64ddaf2cb830b791",
+        "byte_size": 378998,
+        "layout": [
+            8,
+            2,
+            6,
+            1
+        ],
+        "role": "applicant",
+        "date_field": "application",
+        "count": 669
+    },
     "massa-carrara": {
         "file": "massa-carrara0_0.pdf",
         "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/12_21_white_list.pdf",
