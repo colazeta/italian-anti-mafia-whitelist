@@ -505,6 +505,7 @@ def _linked_pair(pair, robot, snapshot, store, selected, classify_label):
             or not set(pages) <= set(robot['landing_pages'])):
         return stop('check_pages')
     links, evidence, labels_by_role = {}, {}, {}
+    linked_targets = []
     for i, url in enumerate(pages):
         page = rotation._entry(snapshot, url, 'landing', when)
         if not page or not rotation.robots.allowed(url, robot['allowed_hosts']):
@@ -517,6 +518,7 @@ def _linked_pair(pair, robot, snapshot, store, selected, classify_label):
         if anchors.current is not None:
             return stop('ambiguous_links')
         for target, labels in anchors.labels.items():
+            linked_targets.extend([target] * len(labels))
             hints = [classify_label(label, key) for label in labels]
             if not any(hints):
                 continue
@@ -527,7 +529,29 @@ def _linked_pair(pair, robot, snapshot, store, selected, classify_label):
             links[role] = target
             labels_by_role[role] = labels[0]
     if set(links) != set(roles) or len(set(links.values())) != 2:
-        return stop('review_link_labels')
+        # Preserve only unassigned discovery metadata for remote documentary
+        # review; never infer roles from filenames or read candidate bodies here.
+        summary = dict(state='review_link_labels')
+        if len(linked_targets) == 2 and len(set(linked_targets)) == 2:
+            candidates = []
+            old_urls = {s['resource_url'] for s in pair}
+            for url in linked_targets:
+                doc = rotation._entry(snapshot, url, 'candidate', when)
+                if (not doc or url in old_urls
+                        or snapshot['resources'][url].get('resolved_url') != url
+                        or url not in snapshot['discovered_documents']
+                        or url not in snapshot['captured_urls']
+                        or doc['state']['sha256'] in selected):
+                    break
+                candidates.append(doc['state'])
+            all_items = list(evidence.values()) + candidates
+            if len(candidates) == 2 and all(
+                    len({s[k] for s in all_items}) == len(all_items)
+                    for k in ('capture_id', 'sha256')):
+                summary['unassigned_candidate_metadata'] = sorted(
+                    (dict(sha256=s['sha256'], byte_size=s['byte_size']) for s in candidates),
+                    key=lambda s: s['sha256'])
+        return {}, summary
     if set(links.values()) & {s['resource_url'] for s in pair}:
         return stop('selected_link_present')
     inputs = {}

@@ -98,3 +98,37 @@ def test_replacement_does_not_inherit_publication(monkeypatch, issue):
         assert summary['outcomes'] == {'shared_attachment': 2}
     if issue in {'split_register', 'bundle', 'changed', 'combined'}:
         assert not reads and not summary['checked_pairs']
+
+
+@pytest.mark.parametrize('issue', [None, 'stale', 'duplicate', 'redirect', 'selected', 'repeated', 'shared_bytes'])
+def test_unassigned_candidates_are_metadata_only(monkeypatch, issue):
+    options = dict(applicant='Richiedenti.pdf')
+    if issue == 'repeated':
+        options['extra'] = f'<a href="{RIGHT}">Richiedenti.pdf</a>'
+    args, report, reads = example(monkeypatch, **options)
+    item = report['resources'][RIGHT]
+    if issue == 'stale':
+        item['last_checked_at'] = '2026-07-01T10:00:00Z'
+    elif issue == 'duplicate':
+        item['capture_history'].append(deepcopy(item['capture_history'][0]))
+    elif issue == 'redirect':
+        item['resolved_url'] = LEFT
+    elif issue == 'selected':
+        args[0][0]['sha256'] = item['sha256']
+    elif issue == 'shared_bytes':
+        item['sha256'] = item['archived_sha256'] = item['capture_history'][0]['sha256'] = report['resources'][LEFT]['sha256']
+    before = deepcopy(report)
+    private, summary = q.replacements(*args)
+    assert not private and summary['pairs_for_review'] == 0
+    assert summary['approvals'] == summary['publications'] == 0
+    result = summary['results']['prova']
+    assert result['state'] == 'review_link_labels'
+    if issue is None:
+        assert result['unassigned_candidate_metadata'] == sorted([
+            dict(sha256=report['resources'][url]['sha256'], byte_size=120)
+            for url in (LEFT, RIGHT)], key=lambda s: s['sha256'])
+    else:
+        assert 'unassigned_candidate_metadata' not in result
+    assert reads == [PAGE]
+    assert report == before
+    assert all(v not in json.dumps(summary) for v in (LEFT, RIGHT, 'capture_id', 'richiedenti', 'originals'))
