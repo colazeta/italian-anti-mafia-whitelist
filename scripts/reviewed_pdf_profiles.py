@@ -90,7 +90,7 @@ def brindisi_administrative_text(text, role, day, *, require_date=False,
     heading = rf'(?:{authority}|{white_list}|{population}|{white_list}{sep}{population})'
     # A listed-only title may carry a Roman section label. It must still
     # consume the entire string and contain a verified institutional heading.
-    section_title = r'sezione\s+(?:VIII|VII|III|VI|IV|IX|II|V|X|I)'
+    section_title = r'sezione\s+(?:viii|vii|iii|vi|iv|ix|ii|v|x|i)'
     headings = rf'{heading}(?:{sep}{heading})?'
     if role == 'listed' and require_heading and require_date:
         headings = rf'(?:{headings}(?:{sep}{section_title})?|{section_title}{sep}{headings})'

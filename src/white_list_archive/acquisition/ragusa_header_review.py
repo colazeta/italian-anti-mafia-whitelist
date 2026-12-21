@@ -151,16 +151,18 @@ def geometry_profile(raw, section=None):
                 internal_observed.update(internal)
                 tableless_reviewed += bool(not tables and reviewed)
             page.close()
-        return {"state": "geometry_only", "pages": len(pdf.pages),
+        result = {"state": "geometry_only", "pages": len(pdf.pages),
                 "pages_with_tables": pages_with_tables, "tables": table_count,
                 "physical_table_row_slots": slots,
                 "header_pages_checked": scanned,
                 "header_pages_unverified": len(pdf.pages) - scanned,
                 "pages_with_labelled_dates": signals,
-                "distinct_labelled_dates": len(observed),
-                "internal_label_pages": internal_signals,
-                "distinct_internal_label_dates": len(internal_observed),
-                "tableless_closed_label_pages": tableless_reviewed}
+                "distinct_labelled_dates": len(observed)}
+        if section is not None:
+            result.update(internal_label_pages=internal_signals,
+                          distinct_internal_label_dates=len(internal_observed),
+                          tableless_closed_label_pages=tableless_reviewed)
+        return result
 
 
 def audit(store, *, pins=PINS, scanner=scan_pdf):
