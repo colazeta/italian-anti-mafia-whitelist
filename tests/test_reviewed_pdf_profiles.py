@@ -192,3 +192,13 @@ def test_ragusa_multisheet_labels_are_bounded():
     assert labelled_dates(page, tables) == {'2026-12-18'}
     assert labelled_dates(page, []) is None
     assert labelled_dates(page, [SimpleNamespace(bbox=None)]) is None
+
+
+def test_brindisi_contexts_do_not_qualify_dates():
+    page = SimpleNamespace(extract_words=lambda **kwargs: [],
+        extract_text=lambda: 'Aggiornamento – pagina 40 – istanza SyntheticName S.r.l.')
+    result = review.brindisi_page_evidence(page, [], 'listed')
+    for key in ('edition_wording', 'pagination', 'application_wording', 'legal_form'):
+        assert result['tableless_' + key] == 1
+    assert 'SyntheticName' not in json.dumps(result)
+    assert 'qualified' not in result
