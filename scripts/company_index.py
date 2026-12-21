@@ -218,6 +218,23 @@ def report(data):
     return result
 
 
+def pending_preview(path, pin):
+    """Use only the selected source metadata in PR previews. No unapproved rows."""
+    from white_list_archive.publishing.presences import SELECTION, fingerprint
+    trial = json.loads(path.read_bytes())
+    if fingerprint(trial) != pin['trial_sha256']:
+        raise ValueError('Unbound preview')
+    if SELECTION.get(path.stem) != pin['trial_sha256']:
+        return None
+    data = dict(schema_version=1, series=[
+        dict(key=s['source_key'], authority=s['authority_key'], label=s['authority_name'],
+             register=s['register_key'], date=s['reference_date'], url=s['source_page_url'],
+             population=s['population_scope'], total=s['expected_source_rows'], rows=[])
+        for s in trial['config']['sources']])
+    validate(data)
+    return data
+
+
 def build(preview=False, site=SITE):
     manifest = json.loads(SELECTOR.read_bytes())
     snapshot.validate_manifest(manifest)
@@ -231,6 +248,9 @@ def build(preview=False, site=SITE):
         except HTTPError as exc:
             if not preview or exc.code != 404:
                 raise
+            pending = pending_preview(*entry)
+            if pending is not None:
+                supplements.append(pending)
             print('Preview only. The new corporate release is pending protected replay.')
     data = combine(base, supplements)
     result = report(data)
