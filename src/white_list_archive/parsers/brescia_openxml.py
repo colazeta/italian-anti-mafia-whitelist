@@ -143,7 +143,10 @@ def _source_date(value: Any, *, reviewed_malformed: frozenset[str], allow_blank:
 
 
 
-def _listed_date(value, audit):
+_DECEMBER_LISTED = "f2eb5b454dbd6d761fff1a44153c2c75fe9cabdc8f7ab7fe19f9fc6913ff0730"
+
+
+def _listed_date(value, audit, *, keep_unparsed=False):
     """Keep unfamiliar date-shaped cells raw and count the exception class."""
     try:
         return _source_date(value, reviewed_malformed=_REVIEWED_LISTED_MALFORMED_DATES, allow_blank=False)
@@ -154,7 +157,23 @@ def _listed_date(value, audit):
         digits = sum(c.isdigit() for c in raw)
         if (audit is None or not 5 <= digits <= 10 or len(raw) > 18 or
                 not re.fullmatch(r"[0-9][0-9 .,/\-]*", raw)):
-            raise
+            if audit is None or not keep_unparsed or not raw:
+                raise
+            # A cell in a verified date column can contain a serial, free text,
+            # or punctuation. Preserve only in the private source fields. Never
+            # interpret it as a date, an identifier, a status or a merge key
+            # shared with a clean date. Emit a finite category only.
+            if raw.isdigit():
+                kind = 'numeric_other'
+            elif digits and any(char.isalpha() for char in raw):
+                kind = 'mixed'
+            elif digits:
+                kind = 'other_date_punctuation'
+            else:
+                kind = 'without_digits'
+            exceptions = audit.setdefault("opaque_date_cells", {})
+            exceptions[kind] = exceptions.get(kind, 0) + 1
+            return "", raw, True
         kinds = audit.setdefault("additional_date_shapes", {})
         shape = re.sub("[0-9]", "d", raw)
         kinds[shape] = kinds.get(shape, 0) + 1
@@ -238,6 +257,7 @@ def _listed_rows(path: Path, *, audit=None) -> tuple[list[dict[str, Any]], Count
     section_counts: Counter[str] = Counter()
     rows: list[dict[str, Any]] = []
     structural_shift_rows = 0
+    keep_unparsed = audit is not None and hashlib.sha256(path.read_bytes()).hexdigest() == _DECEMBER_LISTED
     name_shift_signatures: list[list[Any]] = []
     non_company_noise_signatures: list[list[Any]] = []
 
@@ -330,8 +350,14 @@ def _listed_rows(path: Path, *, audit=None) -> tuple[list[dict[str, Any]], Count
         if not _clean(listing_value) or not _clean(expiry_value):
             raise RuntimeError(f"Brescia unreviewed incomplete listed row {source_row}: {values!r}")
 
-        listing_date, listing_raw, listing_malformed = _listed_date(listing_value, audit)
-        expiry_date, expiry_raw, expiry_malformed = _listed_date(expiry_value, audit)
+        def opaque_count():
+            return sum(audit.get('opaque_date_cells', {}).values()) if audit is not None else 0
+        previous = opaque_count()
+        listing_date, listing_raw, listing_malformed = _listed_date(
+            listing_value, audit, keep_unparsed=keep_unparsed)
+        expiry_date, expiry_raw, expiry_malformed = _listed_date(
+            expiry_value, audit, keep_unparsed=keep_unparsed)
+        opaque = opaque_count() != previous
         update_folded = update_raw.casefold()
         if update_folded not in ("", _STANDARD_UPDATE.casefold(), _REVIEWED_NEUTRAL_UPDATE):
             raise RuntimeError(f"Brescia unreviewed update status at row {source_row}: {update_raw!r}")
@@ -346,6 +372,7 @@ def _listed_rows(path: Path, *, audit=None) -> tuple[list[dict[str, Any]], Count
                 "listing_date": listing_date,
                 "listing_raw": listing_raw,
                 "listing_malformed": listing_malformed,
+                "opaque": opaque,
                 "expiry_date": expiry_date,
                 "expiry_raw": expiry_raw,
                 "expiry_malformed": expiry_malformed,
@@ -404,6 +431,8 @@ def _resolve_peer_dates(rows: list[dict[str, Any]], *, audit=None) -> int:
     resolved = 0
     for row in rows:
         peers = by_identity.get((row["name"], row["identifier_raw"]), []) if row["identifier_raw"] else []
+        if row.get("opaque"):
+            continue
         if row["listing_malformed"] and row["expiry_date"]:
             candidates = {
                 peer["listing_date"]
