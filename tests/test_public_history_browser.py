@@ -26,12 +26,15 @@ def load_page(page, missing_history=False, repeated_check=False):
         history['checks'].append({'edition_id':duplicate['id'], 'checked_at':'2026-09-16T12:00:00+00:00', 'kind':'approved_document_verification'})
     site=json.loads((root/'data/site.json').read_text())
     data={'./data/registry.json':current,'./data/history.json':None if missing_history else history,'./data/site.json':site,'./data/prefectures.json':{'meta':{'national_index_url':'https://example.test/index'},'prefectures':[{'authority_key':'fixture','jurisdiction_name':'Fixture Prefecture','mapping_status':'published','published_registers':['Fixture register'],'official_white_list_urls':['https://example.test/page']}]}}
+    from white_list_archive.publishing.presences import preview
+    data['./data/presenze.json']=json.loads(preview(json.dumps(current).encode())['presenze.json'])
     html=re.sub(r'<script src="[^"]+"></script>','',(root/'index.html').read_text())
     html=re.sub(r'<link rel="stylesheet"[^>]+>','',html)
     page.set_content(html,wait_until='domcontentloaded')
     page.add_style_tag(content=(root/'styles.css').read_text())
     page.evaluate('(data)=>{window.fetch=async path=>({ok:!!data[path],status:data[path]?200:404,json:async()=>data[path]});}',data)
     for name in ('summary.js','history.js','app.js'):page.add_script_tag(content=(root/name).read_text())
+    page.locator('#open-archive').click()
     page.wait_for_selector('#reg-authority')
 
 
