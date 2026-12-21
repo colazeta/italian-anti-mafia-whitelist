@@ -72,6 +72,26 @@ def exports(folder, registry=None):
             raise ValueError('Historical series mismatch')
     trials = {k: json.loads((folder/'archive_trials'/(k+'.json')).read_bytes()) for k in SELECTION}
     data = project(sources, trials, fingerprint(manifest))
+    return render(data)
+
+
+def preview(registry):
+    """For unselected candidate builds only, count exactly their own records."""
+    by_key = {}
+    for record in json.loads(registry)['records']:
+        row = {field: record[field] for field in FIELDS[:-1]}
+        key = (row['source_key'], row['reference_date'])
+        group = by_key.setdefault(key, dict(row, presences=0))
+        if any(group[k] != value or value.lstrip().startswith(('=', '+', '-', '@'))
+               for k, value in row.items()):
+            raise ValueError('Unsafe or ambiguous candidate group')
+        group['presences'] += 1
+    rows = [by_key[key] for key in sorted(by_key)]
+    return render(dict(schema_version=1, series=rows, authorities=len({r['authority_key'] for r in rows}),
+                       total=sum(r['presences'] for r in rows), latest=max(r['reference_date'] for r in rows)))
+
+
+def render(data):
     out = io.StringIO()
     writer = csv.DictWriter(out, fieldnames=FIELDS)
     writer.writeheader()
