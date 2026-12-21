@@ -165,6 +165,9 @@ def _identifier_boundary(rows: list[list[str]]) -> tuple[int, Counter[str], set[
 
 
 def parse_lucca_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
+    if cfg.get("reference_date") == "2026-12-15":
+        from .verified_december_pairs import parse
+        return parse(path, cfg, "lucca-listed")
     if cfg.get("reference_date") != _LISTED_REFERENCE_DATE:
         raise RuntimeError(f"{cfg['source_key']}: unexpected reference date {cfg.get('reference_date')!r}")
     rows, page_counts = _extract_rows(
@@ -255,6 +258,9 @@ def parse_lucca_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
 
 
 def parse_lucca_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
+    if cfg.get("reference_date") == "2026-12-15":
+        from .verified_december_pairs import parse
+        return parse(path, cfg, "lucca-applicants")
     if cfg.get("reference_date") != _APPLICANT_REFERENCE_DATE:
         raise RuntimeError(f"{cfg['source_key']}: unexpected reference date {cfg.get('reference_date')!r}")
     rows, page_counts = _extract_rows(
