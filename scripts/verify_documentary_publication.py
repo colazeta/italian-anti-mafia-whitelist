@@ -302,6 +302,27 @@ def confirm(base_url, shell, *, fetch=download, sleep=time.sleep):
                 research_csv_sha256=digest(research_csv()), privacy_note_verified=True, rights_contact_verified=True, public_assets={k: digest(v) for k, v in live.items()})
 
 
+def confirm_presences(base_url):
+    from white_list_archive.publishing.presences import exports
+    expected_files = exports(ROOT/'data/publication')
+    result = {}
+    for name, body in expected_files.items():
+        for attempt in range(4):
+            try:
+                url = f"{base_url.rstrip('/')}/data/{name}?proof={digest(body)}&attempt={attempt}"
+                if download(url, len(body)) != body:
+                    raise ValueError('Live national register mismatch')
+                result[name] = digest(body)
+                break
+            except (ValueError, URLError, TimeoutError, ConnectionError):
+                if attempt == 3:
+                    raise
+                time.sleep(5*(attempt+1))
+    data = json.loads(expected_files['presenze.json'])
+    return dict(files=result, total=data['total'], latest=data['latest'],
+                authorities=data['authorities'], series=len(data['series']))
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
@@ -312,6 +333,8 @@ if __name__ == '__main__':
         refresh_status_totals()
     shell = {k: (ROOT/'public-site'/k).read_bytes() for k in SHELL}
     if args.base_url:
-        print(json.dumps(confirm(args.base_url, shell), sort_keys=True))
+        proof = confirm(args.base_url, shell)
+        proof['national_presences_verified'] = confirm_presences(args.base_url)
+        print(json.dumps(proof, sort_keys=True))
     else:
         print(json.dumps({'documentary_comparison_prepared': validate(shell)}))
