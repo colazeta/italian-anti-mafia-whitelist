@@ -207,6 +207,11 @@ def plan(census, revision, selector, national, state, catalog, gaps, review_url,
             item['action'] = 'recover_series_receipt'
         else:
             item['action'] = 'review_physical_profile'
+    for item in work:
+        item['reconciliation'] = dict(next_action=(
+            'verify_partitions' if item['register'] is None else
+            'verify_physical_counts' if item['action'] == 'review_physical_profile' else
+            'follow_edition_route'), distribution=False)
     priority = ('resume_tracked_review','review_physical_profile','review_binding_packet',
                 'recover_series_receipt','review_changed_population','review_combined')
     work.sort(key=lambda i: (priority.index(i['action']) if i['action'] in priority else len(priority),
@@ -407,6 +412,39 @@ def reproduce(measurement, item, group, pins, national, selector, revision, chec
     return proposal
 
 
+def partial_route(item, measured):
+    """Use only matching aggregate measurements. Never promote a held trial."""
+    from white_list_archive.acquisition.partial_reconciliation import LOCAL
+    pending = measured.get('partial_reconciliation', {})
+    if not pending or measured.get('step') != 'review_layout' or 'hold' not in measured:
+        return None
+    if item.get('authority') != measured.get('authority') or not item.get('version'):
+        return None
+    if not set(pending) <= {'listed', 'applicant', 'listed_and_applicant'}:
+        return None
+    roles = {}
+    for role, row in pending.items():
+        if (row.get('version') != item['version'] or row.get('aggregate') != 'partial_review'
+                or row.get('distribution') is not False or row.get('unit') != 'physical_grid_row'
+                or row.get('companies') != 'hold' or row.get('register') != 'hold'):
+            return None
+        reasons = row.get('reasons', {})
+        if (not reasons or set(reasons) - LOCAL or reasons != measured.get('residuals', {}).get(role)
+                or any(type(n) is not int or n <= 0 for n in reasons.values())):
+            return None
+        keys = ('slots', 'parsed', 'non_record_slots', 'quarantined_rows', 'quarantined_pages')
+        if any(type(row.get(k)) is not int or row[k] < 0 for k in keys):
+            return None
+        slots, parsed, excluded, held, pages = (row[k] for k in keys)
+        if (not parsed or slots != parsed + excluded + held or held + pages != sum(reasons.values())
+                or pages != reasons.get('unclassified_page', 0)
+                or slots != measured.get('layout', {}).get(role, {}).get('grid_rows')):
+            return None
+        roles[role] = dict(parsed=parsed, suspended=held, denominator=parsed+held,
+                           suspended_pages=pages, excluded=excluded)
+    return dict(next_action='review_partial_counts', roles=roles, distribution=False)
+
+
 def follow_measurement(work, result, summary, inputs, destination, root=Path('.')):
     _, revision, _, national, selector = inputs
     if (result['revision'] != revision or result['selector'] != selector['release_tag']
@@ -423,6 +461,8 @@ def follow_measurement(work, result, summary, inputs, destination, root=Path('.'
             continue
         measured = evidence[key]
         if 'hold' in measured:
+            partial = partial_route(item, measured)
+            item['reconciliation'] = partial or dict(next_action='repair_source_reader', distribution=False)
             item.update(action='repair_source_reader',step=measured['step'],checks=measured.get('checks',{}))
             continue
         try:

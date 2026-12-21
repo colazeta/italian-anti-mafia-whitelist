@@ -181,7 +181,7 @@ def measure(path, cfg, classify):
                                            r'pag(?:ina)?\.|codice fiscale|data di|sede legale|n[.°]|provincia)',blob,re.I):
                             flags['unclassified_text'] += 1
                             exceptions.append((number, grid, 'unclassified_text'))
-                        elif owner == 'brindisi' and kind == 'review_other':
+                        elif kind == 'review_other':
                             flags['unclassified_text'] += 1
                             exceptions.append((number, grid, 'unclassified_text'))
                         continue
@@ -295,11 +295,11 @@ def measure(path, cfg, classify):
             flags['section_order'] += 1
     if flags:
         hold = ReviewHold(flags, administrative)
-        if owner == 'brindisi':
+        if key in PINS:
             from white_list_archive.acquisition.partial_reconciliation import reconcile
             try:
                 hold.partial = reconcile(slots=sum(expected), parsed=actual,
-                    excluded=counts['empty'] + counts['review_header'] +
+                    excluded=counts['empty'] + counts['review_header'] + counts['column_header'] +
                     administrative['applicant_labels'],
                     exceptions=exceptions, flags=flags, pages=len(expected),
                     chronology={'edition': cfg['reference_date']})

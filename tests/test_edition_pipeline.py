@@ -111,6 +111,9 @@ def test_all_territories_receive_one_or_more_scoped_routes_without_writes():
     result, packets = pipeline.plan(census,*args)
     assert not packets and {w['authority'] for w in result['work']} == keys and len(keys)==106
     assert len(result['work']) == result['selected_registers'] + len(missing)
+    assert all(w['reconciliation']['distribution'] is False for w in result['work'])
+    assert {w['authority'] for w in result['work']
+            if w['reconciliation']['next_action'] == 'verify_partitions'} == keys-covered
     for change in (dict(report_verified=False),dict(revision='wrong'),dict(selector='old')):
         with pytest.raises(ValueError):
             pipeline.plan(dict(census,**change),*args)
@@ -197,3 +200,21 @@ def test_exact_draft_metadata_roundtrip():
     for tampered in (dict(hold='date'),dict(draft_sha256='f'*64),dict(step='review_layout')):
         with pytest.raises(ValueError):
             pipeline.reproduce(dict(m,**tampered),*args)
+
+
+def test_partial_review_binds_edition_and_keeps_structural_holds():
+    item = dict(authority='sample', version='a'*64)
+    reasons = {'unclassified_text': 2}
+    counts = dict(version=item['version'], aggregate='partial_review', distribution=False,
+                  unit='physical_grid_row', companies='hold', register='hold',
+                  slots=12, parsed=9, non_record_slots=1, quarantined_rows=2,
+                  quarantined_pages=0, reasons=reasons)
+    data = dict(authority='sample', step='review_layout', hold='review_required',
+                residuals={'listed': reasons}, layout={'listed': {'grid_rows': 12}},
+                partial_reconciliation={'listed': counts})
+    route = pipeline.partial_route(item, data)
+    assert route['roles']['listed']['denominator'] == 11 and not route['distribution']
+    for change in (dict(version='b'*64), dict(slots=13), dict(distribution=True),
+                   dict(parsed=True), dict(reasons={'row_reconciliation': 2})):
+        modified = dict(data, partial_reconciliation={'listed': dict(counts, **change)})
+        assert pipeline.partial_route(item, modified) is None
