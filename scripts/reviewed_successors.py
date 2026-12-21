@@ -116,8 +116,17 @@ def profile(source, raw):
         'dropped_date_rows','identifier_coverage','physical_rows','missing_application_dates',
         'malformed_application_dates') and type(v) is int and v >= 0}
     fingerprint = reader.profile_digest(batch) if brescia else digest(diagnostics)
-    return (dict(profile_sha256=fingerprint, diagnostics=diagnostics,
-                 ambiguous_identifiers=sum(len(r['identifiers']) != 1 for r in records)), change, version)
+    result = dict(profile_sha256=fingerprint, diagnostics=diagnostics,
+                  ambiguous_identifiers=sum(len(r['identifiers']) != 1 for r in records))
+    if pinned_pdf:
+        import hashlib
+        code = {name:hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest()
+                for name in ('reviewed_successors.py', 'reviewed_pdf_profiles.py')}
+        result['measurement_code_sha256'] = code
+        result['profile_sha256'] = digest(dict(source_sha256=source['sha256'],
+            reference_date=source['reference_date'], role=source['population_scope'],
+            records_sha256=change['records_sha256'], diagnostics=diagnostics, measurement_code=code))
+    return result, change, version
 
 
 
@@ -354,6 +363,8 @@ def compare(robot, snapshot, store, national, selector, revision, out):
             out['checks'][role] = safe_reason(exc)
             if isinstance(exc, ReviewHold):
                 out.setdefault('residuals',{})[role] = exc.counts
+                if exc.reconciled:
+                    out.setdefault('reconciled_administrative',{})[role] = exc.reconciled
             try:
                 observation = layout(item,raw)
                 if observation is not None:
