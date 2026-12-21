@@ -2,6 +2,20 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'));
+const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
+const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
+const selectedSeries=nationalData.series.map(n=>{
+  const s=corporateSeries.find(item=>item.key===n.source_key);
+  assert.equal(s.date,n.reference_date);
+  assert.equal(s.total,n.presences);
+  assert.equal(s.rows.length+Object.values(minimalData.series[s.key].cells).reduce((a,b)=>a+b,0),n.presences);
+  return s;
+});
+const corporateCount=selectedSeries.reduce((sum,s)=>sum+s.rows.length,0);
+const residualCount=nationalData.total-corporateCount;
+assert.equal(minimalData.corporate,corporateCount);
+assert.equal(minimalData.minimal,residualCount);
 const electoral=JSON.parse(fs.readFileSync('public-site/data/electoral.json'));
 const registry=JSON.parse(fs.readFileSync('public-site/data/registry.json'));
 const {publicStatistics,defaultStatisticsPeriod,publicDateDistributions}=require('../public-site/summary.js');
@@ -175,9 +189,9 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(registryRequests,0,'National counts do not load historical records');
       await page.locator('#pos-open').click();
       await page.locator('#pos-query').waitFor();
-      assert.match(await page.locator('#pos-coverage').innerText(),/46.663 .*27.875 .*74.538/);
+      assert.deepEqual((await page.locator('#pos-coverage').innerText()).match(/[\d.]+(?= )/g).slice(0,3).map(dateNumber),[corporateCount,residualCount,nationalData.total]);
       await page.locator('#pos-kind').selectOption('minimal');
-      assert.match(await page.locator('#pos-count').innerText(),/27.875 risultati/);
+      assert.equal(dateNumber((await page.locator('#pos-count').innerText()).split(' ')[0]),residualCount);
       await page.locator('.minimal-card summary').first().click();
       assert.equal(await page.locator('.minimal-card[open] .pos-fields b').count(),0);
       await page.locator('#pos-kind').selectOption('grouped');
@@ -186,9 +200,14 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#pos-query').fill('zz_no_position_xyz');
       assert.equal(await page.locator('.minimal-card').count(),0);
       await page.locator('#pos-clear').click();
-      for(const [authority,count] of [['biella',102],['como',317],['potenza',715],['taranto',470],['brindisi',276],['cagliari',573],['lucca',279]]){
+      for(const authority of ['biella','como','potenza','taranto','brindisi','cagliari','lucca']){
+        const count=selectedSeries.filter(s=>s.authority===authority).reduce((n,s)=>n+s.rows.length,0);
         await page.locator('#national-authority').selectOption(authority);
-        if(count)assert.match(await page.locator('#pos-coverage').innerText(),new RegExp('^'+count+' '));
+        assert.equal(dateNumber((await page.locator('#pos-coverage').innerText()).split(' ')[0]),count);
+        if(!count){
+          assert.ok(await page.locator('.minimal-card').count()>0);
+          continue;
+        }
         await page.locator('#pos-list summary').first().click();
         const fields=page.locator('#pos-list details[open] .pos-fields');
         assert.ok(await fields.isVisible());
