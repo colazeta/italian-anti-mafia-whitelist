@@ -75,6 +75,27 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await panel.locator('a').count(),3);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await page.getByRole('button',{name:'Prefetture',exact:true}).click();
+      const partialReview=page.locator('#partial-source-review');
+      await partialReview.locator('summary').click();
+      assert.equal(await partialReview.locator('article').count(),4);
+      assert.equal(await partialReview.locator('article').filter({hasText:'Data di edizione non accertata'}).count(),2);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      const csvPartial=await partialReview.locator('[download]').getAttribute('href');
+      const partialLines=decodeURIComponent(csvPartial.split(',')[1]).trim().split('\n');
+      assert.equal(partialLines.length,5);
+      for(const line of partialLines.slice(1)){
+        const fields=line.split(',');
+        assert.equal(fields.length,13);
+        if(fields[0]==='Brindisi'){
+          assert.equal(+fields[5],+fields[6]+ +fields[7]+ +fields[8]);
+          assert.equal(fields[2],'2026-12-18');
+        }else{
+          assert.equal(fields[0],'Ragusa');
+          assert.equal(fields[2],'');
+          assert.equal(fields[6],'');
+        }
+      }
+      await partialReview.locator('summary').click();
       const totals=page.locator('#source-totals');
       await totals.locator('summary').click();
       assert.equal(await totals.locator('article').count(),5);
