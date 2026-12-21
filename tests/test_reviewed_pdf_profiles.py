@@ -240,3 +240,21 @@ def test_ragusa_internal_date_clues_are_whole_labels_only():
     assert bounded_internal_dates(page, [], 'i') == ({'2026-12-18'}, True)
     page.extract_text = lambda: 'Prefettura di Ragusa\nWhite List\nSezione I\nAggiornamento al 18/12/2026\nSyntheticName'
     assert bounded_internal_dates(page, [], 'i') == (set(), False)
+
+
+def test_december_footer_is_closed_and_located():
+    line = 'Prefettura -Ufficio territoriale del Governo di Brindisi Aggiornamento al 18/12/2026 40'
+    assert pdf.december_label('listed', 40, 0, [line])
+    for other in (line + ' X', line[:-1], line.replace('18/', '17/')):
+        assert not pdf.december_label('listed', 40, 0, [other])
+    assert not pdf.december_label('listed', 39, 0, [line])
+    assert not pdf.december_label('applicant', 40, 0, [line])
+
+
+def test_short_application_requires_complete_independent_bands():
+    data = dict(name='Example', office='Example', identifier='123456789', activity='Example',
+                application='01/01/2026', secondary_office='', outcome='')
+    assert pdf.short_application(data)
+    for change in (dict(name=''), dict(identifier='12345678X'), dict(identifier='1234567890'),
+                   dict(secondary_office='X'), dict(activity=''), dict(application='')):
+        assert not pdf.short_application(dict(data, **change))
