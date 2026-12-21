@@ -97,3 +97,30 @@ def render(data):
     writer.writeheader()
     writer.writerows(data['series'])
     return dict(zip(FILES, (encode(data), out.getvalue().encode())))
+
+
+def public_positions(national, companies):
+    """Match only the approved corporate subset of the selected edition."""
+    from .companies import validate
+    validate(companies)
+    by_key = {s['key']: s for s in companies['series']}
+    selected = {}
+    for entry in national['series']:
+        key = entry['source_key']
+        series = by_key.get(key)
+        if series and all(entry[k] == series[v] for k, v in (
+                ('authority_key', 'authority'), ('register_key', 'register'),
+                ('population_scope', 'population'), ('reference_date', 'date'),
+                ('presences', 'total'))):
+            selected[key] = series['rows']
+    return selected
+
+
+def access_report(national, companies):
+    selected = public_positions(national, companies)
+    counts = Counter()
+    for entry in national['series']:
+        counts[entry['authority_key']] += len(selected.get(entry['source_key'], ()))
+    return dict(total=national['total'], public_positions=sum(counts.values()),
+                matching_series=len(selected), authorities=sum(n > 0 for n in counts.values()),
+                pilots={k: counts[k] for k in ('brindisi', 'cagliari', 'lucca')})
