@@ -183,6 +183,13 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.getByRole('button',{name:'Registro',exact:true}).click();
       await page.locator('#reg-q').waitFor({timeout:60000});
       assert.equal(await page.locator('#reg-status').inputValue(),'listed');
+      assert.match(await page.locator('#view-registry .public-banner').innerText(),/74.639 presenze.*18\/12\/2026/);
+      for(const [key,total] of [['brindisi',448],['cagliari',837],['lucca',463]]){
+        await page.locator('#national-authority').selectOption(key);
+        assert.equal(await page.locator('#national-count').innerText(),total+' presenze · 2 elenchi');
+        assert.equal(await page.locator('.national-series li').count(),2);
+      }
+      await page.locator('#national-authority').selectOption('all');
       assert.match(await page.locator('#view-registry .public-banner').innerText(),/Edizione più recente nel dataset pubblico:/);
       // A selected state with zero rows must remain visible after narrowing scope.
       // Previously the select displayed "Iscritte (855)" while filtering cancellations.
