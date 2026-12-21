@@ -7,6 +7,20 @@ For Livorno and Pavia the checked date is expiry, never an edition date.
 """
 
 OBSERVATIONS = {
+    "terni": {
+        "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/white-list-iscritti_0.xlsx",
+        "file": "terni0_0.xlsx",
+        "sha256": "968ea88fe9c5f0e0d011fdb14982d703be2f2075ce21bda1162b33b72f58f494",
+        "byte_size": 68633,
+        "role": "listed",
+        "layout": [
+            11,
+            1,
+            4
+        ],
+        "date_field": "listing",
+        "count": 383
+    },
     "livorno": {
         "url": "https://prefettura.interno.gov.it/sites/default/files/50/2026-07/elenco_white_list_2026_07_28.pdf",
         "file": "livorno1_0.pdf",
