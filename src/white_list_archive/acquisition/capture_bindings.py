@@ -116,6 +116,17 @@ def _needs_capture(robot, pair, pilot):
     return True
 
 
+def _scope_matches(registered, row):
+    if registered["sector_scope"] == "all":
+        return True
+    # The existing Cagliari applicant series describes the requested sectors.
+    # It stays attached to that exact inventory entry and its selected predecessor.
+    return (registered["sector_scope"] == "requested_sectors"
+            and row["authority_key"] == "cagliari" and row["source_key"] == "cagliari-applicants"
+            and row["population_scope"] == "applicant" and "replaces_sha256" in row
+            and registered["series_url"] == row["landing_url"])
+
+
 def enrol(catalog, root=Path(".")):
     """Attach reviewed acquisition pins in memory, leaving publication config untouched."""
     path = root / BINDINGS
@@ -155,7 +166,7 @@ def enrol(catalog, root=Path(".")):
         registered = inventory.get(key)
         if (not registered or authority not in by_authority or registered["authority_key"] != authority
                 or registered["population_scope"] != row["population_scope"]
-                or registered["sector_scope"] != "all" or registered["regime_code"] != "WL-REGIME-L190-2012"
+                or not _scope_matches(registered, row) or registered["regime_code"] != "WL-REGIME-L190-2012"
                 or authority not in authorities
                 or ((authority,row["landing_url"]) not in verified
                     and row["landing_url"] != registered["series_url"])):

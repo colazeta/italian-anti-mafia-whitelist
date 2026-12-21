@@ -222,6 +222,72 @@
       "byte_size": 107571,
       "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50763948614/job/156650074931",
       "replaces_sha256": "0ab15af0f0f2838aa162177cbc07b91f3d7d80b561ca490611b8ec368c595f34"
+    },
+    {
+      "authority_key": "brindisi",
+      "source_key": "brindisi-listed",
+      "population_scope": "listed",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/brindisi/evidenza/white-list",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white-list-elenco-imprese-iscritte_3.pdf",
+      "sha256": "378ac4858b473f62441edbe658c52963121229aae8c587efa0c057fce64ccc6d",
+      "byte_size": 2487460,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50794209779/job/156751988911",
+      "replaces_sha256": "11d33d62f5e40139d4869e5f39752b1a69686bb064e46446161929fd84eeb06a"
+    },
+    {
+      "authority_key": "brindisi",
+      "source_key": "brindisi-applicants",
+      "population_scope": "applicant",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/brindisi/evidenza/white-list",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white_list_della_provincia_di_brindisi-elenco_delle_imprese_richiedenti_l-iscrizione_3.pdf",
+      "sha256": "a359ba6b7c90582aa81f7efb628381420f1af91a49540c0e2dd2ed16852c34b1",
+      "byte_size": 334162,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50794209779/job/156751988911",
+      "replaces_sha256": "1153781d3bf17b6cfc6513c90f8e083edf3a432fe6be382c4a1ffde9845f9e1b"
+    },
+    {
+      "authority_key": "cagliari",
+      "source_key": "cagliari-listed",
+      "population_scope": "listed",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/cagliari/evidenza/white-list",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/white-list-elenco-ditte-iscritte-al-13-dicembre-2026.pdf",
+      "sha256": "623df45a962a0e29b3758683207888969f837faff089c294e30b89019c54f9aa",
+      "byte_size": 1523560,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50794209779/job/156751988911",
+      "replaces_sha256": "dfbc00403ee287511a48df5314c663f5a1c6173803d87c4ce27b1d80e2c13114"
+    },
+    {
+      "authority_key": "cagliari",
+      "source_key": "cagliari-applicants",
+      "population_scope": "applicant",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/cagliari/evidenza/white-list",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/white-list-elenco-ditte-richiedenti-iscrizione-al-13-dicembre-2026.pdf",
+      "sha256": "f6a91e023bcdd3fa5b3dc138cce3d873836f4d13f9d38e926c8ee124bf81c2fe",
+      "byte_size": 109857,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50794209779/job/156751988911",
+      "replaces_sha256": "7429040f5945ecb72cc7b152dbd8aaeee0e0a5df9bb7414e951a4cec4a4f50f7"
+    },
+    {
+      "authority_key": "lucca",
+      "source_key": "lucca-listed",
+      "population_scope": "listed",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/lucca/elenco-imprese-iscritte-e-richiedenti",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-imprese-iscritte-agg-l-40-del-2020-al-15-dicembre-2026.pdf",
+      "sha256": "fb0f9f4d8a223379d90a8bae07797522115eadc0aecaf90b0f6dae48c0bb2553",
+      "byte_size": 542991,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50794209779/job/156751988911",
+      "replaces_sha256": "d5a0f11c68a0a3dfb01d10b30f35130c7899795bb46e0239226ad5ea575b5c67"
+    },
+    {
+      "authority_key": "lucca",
+      "source_key": "lucca-applicants",
+      "population_scope": "applicant",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/lucca/elenco-imprese-iscritte-e-richiedenti",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-imprese-richiedenti-agg-l-40-del-2020-al-15-dicembre-2026.pdf",
+      "sha256": "eb8944fa21c310c25a95d824c21f0c92c011500aa02e0132b6d3131ce9f202f7",
+      "byte_size": 203678,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50794209779/job/156751988911",
+      "replaces_sha256": "fd9cdc163e09c411ce5fd1f716d85811a15503f3527ac0f5abdaec909de4f084"
     }
   ]
 }
