@@ -22,6 +22,8 @@ const statusCounts=records=>Object.fromEntries([...records.reduce((m,r)=>m.set(r
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
       await page.goto('http://127.0.0.1:8765/');
       await page.locator('#status').filter({hasText:'Registro caricato'}).waitFor();
+      await page.locator('#open-archive').click();
+      await page.locator('#reg-status').waitFor();
       assert.equal(await page.locator('#reg-status').inputValue(),'listed');
       const labels=await page.locator('#reg-register option').allTextContents();
       assert.equal(labels.length,new Set(labels).size);
