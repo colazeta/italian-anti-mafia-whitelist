@@ -211,7 +211,7 @@ function presencePanel(){
   const html=rows.map(r=>`<li><span><b>${esc(r.authority_name)}</b> · ${esc(roles[r.population_scope])}<br><small>${esc(r.source_key)} · ${r.source_key==="potenza-combined"?"Osservato il ":""}${esc(displayDate(r.reference_date))}</small></span><strong>${fmt(r.presences)}</strong></li>`).join('');
   return section('REGISTRO NAZIONALE DELLE PRESENZE',`<div class="toolbar"><label for="national-authority">Prefettura</label>
     <select id="national-authority">${option('all','Tutte',presenceAuthority)}${options.map(([k,v])=>option(k,v,presenceAuthority)).join('')}</select>
-    <b id="national-count" aria-live="polite">${fmt(total)} presenze · ${rows.length} elenchi</b>
+    <b id="national-count" aria-live="polite">${fmt(total)} presenze · ${rows.length} ${rows.length===1?'elenco':'elenchi'}</b>
     <a class="btn linkbtn" download href="data/presenze.csv">CSV nazionale</a>
     <a class="btn linkbtn" download href="data/presenze.json">JSON nazionale</a></div>
     ${detail?`<p>${fmt(detail.listed)} iscritte · ${fmt(detail.renewal_update_in_progress)} aggiornamenti in corso · ${fmt(detail.pending)} domande</p>`:''}
