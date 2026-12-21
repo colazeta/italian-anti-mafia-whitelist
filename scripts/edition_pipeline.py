@@ -99,6 +99,9 @@ def selected_route(group, checks):
     if len(roles) != len(group) or roles not in ({'listed', 'applicant'}, {'listed_and_applicant'}):
         return 'review_population_scope'
     states = {checks.get(s['source_key']) for s in group}
+    if ('inspect_possible_reversion' in states and
+            states <= {'same_bytes_at_selected_url','inspect_possible_reversion'}):
+        return 'recheck_current_links'
     if not states <= {'same_bytes_at_selected_url', 'inspect_changed_original', 'company_decision_exists',
                       'check_bundle'}:
         return 'recover_original_check'
@@ -163,8 +166,10 @@ def plan(census, revision, selector, national, state, catalog, gaps, review_url,
             states = [comparisons.get(s['source_key'],{}).get('state') for s in group]
             if states and all(x == 'same_trial_records' for x in states):
                 item['action'] = 'resume_register_review'
-        if item['action'] != 'watch_selected' or len(group) != 2:
+        if item['action'] not in ('watch_selected','recheck_current_links') or len(group) != 2:
             continue
+        if item['action'] == 'recheck_current_links':
+            item['selected_url_signal'] = 'inspect_possible_reversion'
         hint = census['replacements']['results'].get(key)
         if not hint:
             continue
@@ -429,4 +434,6 @@ def follow_measurement(work, result, summary, inputs, destination, root=Path('.'
             continue
         with (destination / (key+'-successor.json')).open('x') as out:
             json.dump(proposal,out)
-        item.update(action='review_national_trial',draft_sha256=digest(proposal))
+        action = ('review_reader_contract' if measured.get('requires_production_reader_review')
+                  else 'review_national_trial')
+        item.update(action=action,draft_sha256=digest(proposal))
