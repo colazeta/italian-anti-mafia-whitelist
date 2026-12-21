@@ -595,7 +595,7 @@ def replacements(sources, refresh, catalog, state, store, classify_label):
         selected.add(source['sha256'])
         selected.update(r['sha256'] for r in (source.get('resources') or {}).values())
     fixed = {row['source'] for row in refresh['series_checks']
-             if row['check'] == 'same_bytes_at_selected_url'}
+             if row['check'] in ('same_bytes_at_selected_url', 'inspect_possible_reversion')}
     robots = {r['authority_key']: r for r in catalog['robots']}
     targets = [k for k, pair in sorted(groups.items()) if len(pair) == 2
                and len({s['register_key'] for s in pair}) == 1

@@ -79,3 +79,36 @@ def test_private_lucca_measurement_fails_closed(monkeypatch,tmp_path,bad):
         assert batch.diagnostics['physical_rows'] == 2
         assert batch.diagnostics['status_counts'] == {'listed':1}
         assert 'Sample' not in json.dumps(batch.diagnostics)
+
+
+def test_possible_reversion_keeps_the_signal_and_rechecks_independent_links(monkeypatch):
+    monkeypatch.syspath_prepend('scripts')
+    import refresh_queue
+    pipeline = script('edition_pipeline')
+    group = [dict(authority_key='sample', register_key='sample-ordinary',population_scope=role,
+                  source_key='sample-'+role,sha256=c*64)
+             for role,c in [('listed','1'),('applicant','2')]]
+    check = 'inspect_possible_reversion'
+    checks = [dict(source=s['source_key'],check=check) for s in group]
+    refresh = dict(series_checks=checks)
+    catalog = dict(robots=[dict(authority_key='sample')])
+    state = dict(robots={'sample':{}})
+    census = dict(report_verified=True,selector='s',revision='rev',roster=1,gaps=0,
+                  selected_refresh=refresh,replacements=dict(results={}))
+    args = ('rev',dict(release_tag='s'),dict(sources=group),state,catalog,[],'')
+    before, _ = pipeline.plan(census,*args)
+    assert before['work'][0]['action']=='recheck_current_links'
+    ids = dict(listed='a'*64,applicant='b'*64)
+    hint = dict(state='review_replacement_pair', originals=ids,
+                document_checks={k:dict(candidate_date='2099-01-01',comparison='different_tokens',
+                                          date_signal='concordant') for k in ids})
+    monkeypatch.setattr(refresh_queue,'_linked_pair',lambda *args: ({'verified':True},hint))
+    _, result = refresh_queue.replacements(group,refresh,catalog,state,None,None)
+    assert result['results']['sample'] == hint
+    current = [dict(s,parser='test',sha256=ids[s['population_scope']]) for s in group]
+    trials = [('trial',dict(config=dict(sources=current)))]
+    after, proposed = pipeline.plan(dict(census,replacements=result),*args,trials)
+    item, = after['work']
+    assert item['action']=='resume_tracked_review' and not proposed
+    assert item['selected_url_signal']==check
+    assert not item.get('products')
