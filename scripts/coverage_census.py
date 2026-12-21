@@ -322,7 +322,16 @@ if __name__ == '__main__':
             summary, requests = run()
     except Exception:
         raise SystemExit('Protected census unavailable') from None
-    for row in summary.pop('results'):
+    from white_list_archive.publishing.presences import PARTIAL
+    partial = {stem.split('-2026-')[0] for stem in PARTIAL}
+    gaps = summary.pop('results')
+    outstanding = [row for row in gaps if row['authority'] not in partial]
+    print(json.dumps(dict(first_edition_queue={
+        'absent': sorted(row['authority'] for row in outstanding),
+        'partial_review': sorted(row['authority'] for row in gaps if row['authority'] in partial),
+        'actions': dict(Counter(row['delivery']['next_action'] for row in outstanding)),
+        'publications': 0}), sort_keys=True))
+    for row in gaps:
         print(json.dumps({'coverage_result':row},sort_keys=True))
     print(json.dumps(dict(summary, report_verified=True),sort_keys=True), flush=True)
     from stage_reviewed_national_candidate import run_private_trials
