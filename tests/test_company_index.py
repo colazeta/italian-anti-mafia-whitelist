@@ -110,10 +110,13 @@ def test_online_readback_checks_entire_download_and_interface(monkeypatch, batch
         assert url.startswith(base)
         name = url[len(base):].split('?')[0]
         seen.append(name)
+        if name == 'data/presenze.json':
+            from white_list_archive.publishing.presences import exports
+            return exports(ci.SELECTOR.parent)['presenze.json']
         return encode(batch) if name.endswith('.json') else (ci.SITE/name).read_bytes()
     monkeypatch.setattr(ci.snapshot,'download',fetch)
     ci.confirm(expected,attempts=1)
-    assert seen == ['data/companies.json','index.html','app.js','companies.js','styles.css']
+    assert seen == ['data/companies.json','index.html','app.js','companies.js','styles.css','data/presenze.json']
     with pytest.raises(ValueError):
         ci.confirm(dict(expected,names=999),attempts=1)
     monkeypatch.setattr(ci.snapshot,'download',lambda *a: b'{}')
@@ -168,3 +171,14 @@ def test_two_independent_batches_must_work_in_either_order(batch):
     assert result==ci.combine(prior,[other,batch])
     assert len(ci.report(result)['editions']) == 2
     assert len(result['series']) == 4
+
+
+def test_consultation_requires_same_edition_and_scope(batch):
+    s = batch['series'][0]
+    entry = dict(source_key=s['key'], register_key=s['register'], authority_key=s['authority'],
+                 population_scope=s['population'], reference_date=s['date'], presences=s['total'])
+    national = dict(series=[entry])
+    assert ci.public_positions(national, batch) == {s['key']: s['rows']}
+    for field in entry:
+        changed = dict(series=[dict(entry, **{field: None})])
+        assert ci.public_positions(changed, batch) == {}
