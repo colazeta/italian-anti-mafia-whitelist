@@ -58,3 +58,27 @@ def test_diagnostics_cannot_replace_the_production_contract(tmp_path):
             reader.measure(path, cfg)
     assert work.safe_reason(RuntimeError('layout private-cell')) == 'layout'
     assert work.safe_reason(RuntimeError('private-cell')) == 'review_required'
+
+
+
+def test_layout_measurement_is_structural_only():
+    sample = ['example'] * 6
+    assert work.cell_shape('lucca','listed',sample) == 'matches_prior_shape'
+    assert work.cell_shape('lucca','applicant',sample) == 'review_other'
+    assert work.cell_shape('lucca','listed',['']*6) == 'empty'
+    assert work.cell_shape('unknown','listed',sample) == 'review_other'
+    assert work.cell_shape('cagliari','applicant',['1','a','b','c','d','','in istruttoria']) == 'review_dates'
+    assert work.layout({},b'not a PDF') is None
+
+
+def test_new_typographical_date_errors_stay_raw_and_cannot_change_september():
+    audit = {}
+    raw = '99/02/2099'
+    assert reader._listed_date(raw,audit) == ('',raw,True)
+    assert audit == {'additional_date_shapes': {'dd/dd/dddd': 1}}
+    assert reader._listed_date('01/01/2099',audit)[0] == '2099-01-01'
+    with pytest.raises(RuntimeError):
+        reader._listed_date(raw,None)
+    for value in ('','unknown','01234567890','abc/05/2099'):
+        with pytest.raises(RuntimeError):
+            reader._listed_date(value,audit)

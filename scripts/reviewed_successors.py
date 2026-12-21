@@ -61,12 +61,30 @@ def draft(national, selector, revision, sources, changes, versions):
 
 
 def profile(source, raw):
+    from urllib.parse import urlsplit
     from white_list_archive.parsers import brescia_openxml as reader
+    from white_list_archive.acquisition.auto_transform import _parser_revision
+    suffix = Path(urlsplit(source['resource_url']).path).suffix.lower()
+    if suffix not in {'.pdf','.xlsx','.xls','.doc','.docx','.ods'}:
+        raise ValueError('Review attachment contract')
+    brescia = source['authority_key'] == 'brescia'
     with tempfile.TemporaryDirectory() as work:
-        path = Path(work) / 'source.xlsx'
+        path = Path(work) / ('source' + suffix)
         path.write_bytes(raw)
-        batch = reader.measure(path, source)
-        registry._apply_parser_lineage(batch, source['parser'], '2')
+        if brescia:
+            batch = reader.measure(path, source)
+            registry._apply_parser_lineage(batch, source['parser'], '2')
+        else:
+            # Only the existing source-keyed, versioned reader. Its layout,
+            # date and source-specific stop conditions remain fully active.
+            if source.get('approval_mode','raw_sha256') != 'raw_sha256' or source.get('resources'):
+                raise ValueError('Review source contract')
+            batch = registry._parse_source(path, source)
+            if batch.diagnostics.get('dropped_date_rows') or not batch.records:
+                raise ValueError('Incomplete source')
+    version = _parser_revision(batch,source['parser']).removeprefix(source['parser']+'@')
+    if not version.isascii() or not version.isdecimal():
+        raise ValueError('Review parser revision')
     records = [public_record(r) for r in batch.records]
     n = len(records)
     if (len({r['record_locator'] for r in records}) != n or
@@ -77,12 +95,79 @@ def profile(source, raw):
     if 'sector_rows' in batch.diagnostics:
         source['expected_sector_rows'] = batch.diagnostics['sector_rows']
     registry._validate_batch(source, batch)
-    change = dict(count=n, statuses=dict(Counter(r['source_status'] for r in records)),
+    counts = dict(Counter(r['source_status'] for r in records))
+    if (set(counts) - {'listed', 'pending', 'renewal_update_in_progress'}
+            or any(r['population_scope'] != source['population_scope']
+                   or r['register_key'] != source['register_key']
+                   or r['authority_key'] != source['authority_key'] for r in records)):
+        raise ValueError('Review status and scope')
+    change = dict(count=n, statuses=counts,
                   reference_date=source['reference_date'], sha256=source['sha256'],
                   parser=source['parser'], records_sha256=records_digest(records))
-    return (dict(profile_sha256=reader.profile_digest(batch), diagnostics=batch.diagnostics,
-                 ambiguous_identifiers=sum(len(r['identifiers']) != 1 for r in records)),
-            change, str(batch.diagnostics['parser_version']))
+    diagnostics = batch.diagnostics if brescia else {
+        k:v for k,v in batch.diagnostics.items() if k in ('public_records','sector_rows','source_rows',
+        'dropped_date_rows','identifier_coverage','physical_rows','missing_application_dates',
+        'malformed_application_dates') and type(v) is int and v >= 0}
+    fingerprint = reader.profile_digest(batch) if brescia else digest(diagnostics)
+    return (dict(profile_sha256=fingerprint, diagnostics=diagnostics,
+                 ambiguous_identifiers=sum(len(r['identifiers']) != 1 for r in records)), change, version)
+
+
+
+def cell_shape(authority, role, values):
+    """Reuse only structural predicates. No cell or individual row leaves the reader."""
+    from white_list_archive.parsers import brindisi_tables as b, cagliari_tables as c
+    n = len(values)
+    if not any(values):
+        return 'empty'
+    if authority == 'lucca':
+        if n == (6 if role == 'listed' else 5) and values[0].casefold().startswith('ragione sociale'):
+            return 'column_header'
+        if n == (6 if role == 'listed' else 5) and all(values[:4]):
+            return 'matches_prior_shape'
+    if authority == 'cagliari' and values[0].isdigit():
+        if role == 'listed' and n == 9 and c._section_number(values[1]) is not None:
+            if all(c._DATE.fullmatch(v) for v in values[6:8]):
+                return 'matches_prior_shape'
+            return 'review_dates'
+        if role == 'applicant' and n in (7,8) and 'istruttoria' in values[-1].casefold():
+            return 'matches_prior_shape' if c._DATE.fullmatch(values[-2]) else 'review_dates'
+    if authority == 'brindisi':
+        if role == 'listed' and n >= 7 and values[0]:
+            if any(token in ' | '.join(values).casefold() for token in b._ADMIN_TOKENS):
+                return 'review_header'
+            if b._VALID_DATE.fullmatch(values[4]):
+                return 'matches_prior_shape'
+        if role == 'applicant' and b._IDENTIFIER_LIKE.search(' '.join(values)):
+            return 'review_column_bands'
+    return 'review_other'
+
+
+def layout(source, raw):
+    """Non-distributable page and table counts for a changed PDF template."""
+    import io
+    import pdfplumber
+    from white_list_archive.parsers.multi_prefecture_tables import _clean
+    if not raw.startswith(b'%PDF-'):
+        return None
+    columns, groups, rows = Counter(), Counter(), []
+    with pdfplumber.open(io.BytesIO(raw)) as pdf:
+        if not 0 < len(pdf.pages) <= 150:
+            raise ValueError('Review page count')
+        for page in pdf.pages:
+            count = 0
+            for table in page.find_tables():
+                for raw_row in table.extract() or []:
+                    cells = [_clean(cell) for cell in raw_row]
+                    columns[len(cells)] += 1
+                    groups[cell_shape(source['authority_key'],source['population_scope'],cells)] += 1
+                    count += 1
+            rows.append(count)
+            page.close()
+    if sum(columns.values()) != sum(rows) or sum(groups.values()) != sum(rows):
+        raise ValueError('Incomplete table accounting')
+    return dict(pages=len(rows), grid_rows=sum(rows), rows_per_page=rows,
+                rows_by_columns=dict(columns), structure=dict(groups), qualified=False)
 
 
 def compare(robot, snapshot, store, national, selector, revision, out):
@@ -108,26 +193,36 @@ def compare(robot, snapshot, store, national, selector, revision, out):
         checks = evidence['document_checks'][role]
         day = checks['candidate_date']
         out['step'] = 'dates_' + role
-        if (evidence['originals'][role] != pin['sha256'] or pin['replaces_sha256'] != previous['sha256']
+        if (not day or date.fromisoformat(day) <= date.fromisoformat(previous['reference_date'])
+                or date.fromisoformat(day) > date.fromisoformat(snapshot['checked_at'][:10])
+                or evidence['originals'][role] != pin['sha256'] or pin['replaces_sha256'] != previous['sha256']
                 or checks['date_signal'] not in {'label_only', 'concordant', 'margin_only'}
                 or checks['comparison'] != 'different_tokens'):
             raise ValueError('Unverified change')
         out['step'] = 'receipt_' + role
         item = dict(previous, reference_date=day, last_source_update=day,
                     resource_url=pin['url'], sha256=pin['sha256'],
-                    last_source_update_basis='Explicit date on the reviewed official attachment label.',
+                    last_source_update_basis=('Explicit date in the margin of the reviewed attachment.'
+                    if checks['date_signal'] == 'margin_only' else
+                    'Explicit date on the reviewed official attachment label.'),
                     notes='Archive comparison. Keep the two source populations and all source exceptions separate.')
         entry = _indexed_capture(snapshot, series, item, day)
         manifest, _, raw = _verified_capture(store, dict(url=pin['url'], state=entry))
         if (manifest['http_status'] != 200 or len(raw) != pin['byte_size']
-                or manifest['source_key'] != series or checks['date_signal'] == 'margin_only'):
+                or manifest['source_key'] != series or (key == 'brescia' and checks['date_signal'] == 'margin_only')):
             raise ValueError('Unverified receipt or date label')
-        out['step'] = 'workbook_' + role
+        out['step'] = 'parser_' + role
         try:
             profiles[series], changes[series], versions[series] = profile(item, raw)
             sources.append(item)
         except Exception as exc:
             out['checks'][role] = safe_reason(exc)
+            try:
+                observation = layout(item,raw)
+                if observation is not None:
+                    out.setdefault('layout',{})[role] = observation
+            except Exception:
+                out.setdefault('layout',{})[role] = dict(qualified=False, state='review_document_layout')
     if out['checks']:
         out['step'] = 'review_layout'
         raise ValueError('review_required')
@@ -140,7 +235,8 @@ def compare(robot, snapshot, store, national, selector, revision, out):
 def safe_reason(exc):
     # Static categories only. Messages from the readers can include source cells.
     text = str(exc)
-    for token in ('worksheet', 'layout', 'header', 'date', 'status', 'section', 'incomplete',
+    for token in ('unreviewed date typography', 'invalid calendar date', 'ambiguous peer',
+                  'reference date', 'required source date', 'section activity', 'worksheet', 'layout', 'header', 'date', 'status', 'section', 'incomplete',
                   'duplicate', 'company name', 'Unbound workbook', 'Record boundary'):
         if token in text:
             return token.lower().replace(' ', '_')
@@ -149,7 +245,7 @@ def safe_reason(exc):
 
 def main():
     if (os.getenv('GITHUB_REF') != 'refs/heads/main'
-            or os.getenv('GITHUB_JOB') != 'transform'
+            or os.getenv('GITHUB_JOB') != 'successors'
             or os.getenv('GITHUB_EVENT_NAME') not in ('push', 'workflow_run')):
         raise SystemExit('Protected worker only')
     logging.disable(logging.CRITICAL)
@@ -182,7 +278,10 @@ def main():
     except Exception:
         raise SystemExit('Private successor inputs unavailable') from None
     print(json.dumps(result, sort_keys=True))
-    return int(any('hold' in item for item in result['sources']))
+    # A recorded hold is a completed review. Other scopes can advance.
+    if any('hold' in item for item in result['sources']):
+        print('::warning::Review required for one or more successor pairs. Inspect the aggregate step and checks.')
+    return 0
 
 
 if __name__ == '__main__':

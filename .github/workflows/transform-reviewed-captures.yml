@@ -106,6 +106,58 @@ jobs:
           echo "code_revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "robot_state_revision=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
 
+  successors:
+    needs: freeze-inputs
+    if: >-
+      github.event_name == 'workflow_run' ||
+      (github.event_name == 'push' && contains(github.event.head_commit.message, 'Measure reviewed successors'))
+    runs-on: ubuntu-latest
+    environment: evidence-archive
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.freeze-inputs.outputs.code_revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Set up the document readers
+        run: |
+          set -euo pipefail
+          while IFS= read -r source_file; do
+            [ -n "$source_file" ] && sudo rm -f "$source_file"
+          done < <(grep -rlE 'dl\.google\.com/linux/chrome|packages\.google\.com/chrome' /etc/apt/sources.list.d 2>/dev/null || true)
+          if [ -f /etc/apt/sources.list ]; then
+            sudo sed -i '\|dl\.google\.com/linux/chrome|d;\|packages\.google\.com/chrome|d' /etc/apt/sources.list
+          fi
+          for attempt in 1 2 3; do
+            sudo rm -rf /var/lib/apt/lists/*
+            if sudo apt-get update -qq -o Acquire::Retries=3 &&
+               sudo apt-get install -y --no-install-recommends poppler-utils antiword; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo 'Parser dependency installation failed' >&2
+              exit 1
+            fi
+            sleep $((attempt * 3))
+          done
+          python -m pip install -e '.[publication,storage,database]' pytest
+      - name: Measure reviewed successor pairs from independent archive receipts
+        env:
+          EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+          EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
+          EVIDENCE_REGION: ${{ vars.EVIDENCE_REGION }}
+          EVIDENCE_POLICY_EVIDENCE: ${{ vars.EVIDENCE_POLICY_EVIDENCE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.EVIDENCE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
+          ROBOT_STATE_REVISION: ${{ needs.freeze-inputs.outputs.robot_state_revision }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: python scripts/reviewed_successors.py
+
   transform:
     needs: freeze-inputs
     runs-on: ubuntu-latest
@@ -170,17 +222,6 @@ jobs:
         env:
           EVIDENCE_DATABASE_URL: ''
         run: python scripts/coverage_census.py
-      - name: Measure reviewed successor pairs from independent archive receipts
-        if: >-
-          matrix.shard == 0 && (github.event_name == 'workflow_run' ||
-          (github.event_name == 'push' && contains(github.event.head_commit.message, 'Measure reviewed successors')))
-        timeout-minutes: 5
-        continue-on-error: true
-        env:
-          EVIDENCE_DATABASE_URL: ''
-        run: |
-          git fetch --no-tags origin robot-state:refs/remotes/origin/robot-state
-          python scripts/reviewed_successors.py
       # One bounded TLS/SELECT probe per existing protected shard. Keep
       # archive-only work independent; an unavailable DB is a final failure.
       - name: Check private database availability without exposing provider details

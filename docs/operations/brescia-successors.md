@@ -16,3 +16,17 @@ una revisione puntuale e le impronte congiunte di originale e profilo, seguite d
 Il riepilogo contiene soltanto misure aggregate e impronte di intere serie. Riprendere la prova già
 registrata in caso di identità degli originali. Se cambia una pagina, un ruolo, un documento o il
 formato, verificare di nuovo gli elementi interessati prima di procedere.
+
+## Esiti separati
+
+Il [primo controllo](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50794770228/job/156759718977)
+ha riconciliato 997 righe delle richiedenti in 996 domande e ha fermato le iscritte sulle date.
+Le nuove anomalie di forma restano nel dato originario riservato. Si contano le sole forme
+numeriche, senza valori individuali. Il lettore rifiuta testo, campi obbligatori vuoti e
+identificativi numerici al posto delle date. Un riscontro ambiguo non completa una data.
+Il profilo e il file devono entrambi coincidere con la revisione prima di una prova nazionale.
+
+Leggere il risultato per ogni coppia nel job `successors`. Solo `review_private_draft`
+con impronta riprodotta permette di preparare la richiesta. L'esito del job da solo non basta.
+Per i PDF sospesi, i conteggi della griglia e i riscontri di struttura aiutano il riesame.
+Non stimano il numero di imprese e non possono autorizzare il rilascio.
