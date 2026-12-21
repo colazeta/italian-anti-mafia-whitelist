@@ -247,7 +247,7 @@ window.createCompanyIndex=function(data){
     const total=[...selected.values()].reduce((sum,s)=>sum+s.presences,0);
     view.innerHTML=`<div class="toolbar">
       <label for="pos-query">Cerca società</label><input id="pos-query" type="search" autocomplete="off" placeholder="Denominazione o codice societario">
-      <label for="pos-kind">Schede</label><select id="pos-kind"><option value="all">Tutte</option><option value="company">Societarie</option><option value="minimal">Minimizzate</option></select>
+      <label for="pos-kind">Schede</label><select id="pos-kind"><option value="all">Tutte</option><option value="company">Societarie</option><option value="minimal">Minimizzate</option><option value="grouped">Minimizzate raggruppate</option></select>
       <label for="pos-state">Stato</label><select id="pos-state"><option value="">Tutti</option>${Object.entries(labelsByStatus).map(([v,l])=>option(v,l,'')).join('')}</select>
       <button class="btn" id="pos-clear">Azzera</button></div>
       <p id="pos-coverage">${fmt(available.length)} schede societarie · ${fmt(anonymous.length)} minimizzate · ${fmt(total)} presenze. La ricerca per nome o codice riguarda solo le società. Le schede minimizzate con gli stessi dati sono indistinguibili e non seguono l’ordine della fonte.</p>
@@ -259,14 +259,14 @@ window.createCompanyIndex=function(data){
     function drawPositions(){
       const q=fold(el('query').value.trim()),status=el('state').value;
       const kind=el('kind').value;
-      const matches=kind==='minimal'?[]:available.filter(e=>(!q||e.query.includes(q))&&(!status||e.row.status===status));
-      if(!q&&kind!=='company')for(const e of anonymous)if(!status||e.row.status===status)matches.push(e);
+      const matches=kind==='minimal'||kind==='grouped'?[]:available.filter(e=>(!q||e.query.includes(q))&&(!status||e.row.status===status));
+      if(!q&&kind!=='company')for(const e of (kind==='grouped'?new Set(anonymous):anonymous))if(!status||e.row.status===status)matches.push(e);
       const pages=Math.max(1,Math.ceil(matches.length/pageSize));
-      el('count').textContent=fmt(matches.length)+' risultati · '+(page+1)+' / '+pages;
+      el('count').textContent=fmt(matches.length)+(kind==='grouped'?' gruppi · ':' risultati · ')+(page+1)+' / '+pages;
       el('prev').disabled=page===0;
       el('next').disabled=page>=pages-1;
       el('list').innerHTML=matches.slice(page*pageSize,(page+1)*pageSize).map(({series:s,row:r,anonymous,n})=>{
-        if(anonymous)return `<details class="minimal-card"><summary><strong>Presenza minimizzata · ${esc(s.label)}</strong>
+        if(anonymous)return `<details class="minimal-card"><summary><strong>${kind==='grouped'?fmt(n)+' presenze':'Presenza minimizzata'} · ${esc(s.label)}</strong>
           <span>${esc(labelsByStatus[r.status])} · ${esc(datePrefix(s)+displayDate(s.date))}</span></summary>
           <div class="pos-fields"><span>${esc(seriesLabel(s))}</span><span>${esc(s.key)}</span>
           <span>${fmt(n)} presenze con questi stessi campi. Nessun identificativo individuale.</span>
