@@ -181,6 +181,8 @@ def measure(path, cfg, classify):
                                            r'pag(?:ina)?\.|codice fiscale|data di|sede legale|n[.°]|provincia)',blob,re.I):
                             flags['unclassified_text'] += 1
                             exceptions.append((number, grid, 'unclassified_text'))
+                        elif owner == 'brindisi' and kind == 'review_other':
+                            exceptions.append((number, grid, 'unclassified_text'))
                         continue
                     if kind not in {'matches_prior_shape','review_column_bands'}:
                         flags['unclassified_layout'] += 1
@@ -294,18 +296,17 @@ def measure(path, cfg, classify):
         hold = ReviewHold(flags, administrative)
         if owner == 'brindisi':
             from white_list_archive.acquisition.partial_reconciliation import reconcile
-            other = counts['review_other'] - administrative['applicant_labels'] - sum(
-                row > 0 for _, row, _ in exceptions)
-            # Do not silently convert an unmatched label into an empty row.
-            if other >= 0:
-                try:
-                    hold.partial = reconcile(slots=sum(expected), parsed=actual,
-                        excluded=counts['empty'] + counts['review_header'] +
-                        administrative['applicant_labels'] + other,
-                        exceptions=exceptions, flags=flags, pages=len(expected),
-                        chronology={'edition': cfg['reference_date']})
-                except ValueError:
-                    pass
+            local_flags = flags.copy()
+            local_flags['unclassified_text'] = sum(
+                reason == 'unclassified_text' for _, _, reason in exceptions)
+            try:
+                hold.partial = reconcile(slots=sum(expected), parsed=actual,
+                    excluded=counts['empty'] + counts['review_header'] +
+                    administrative['applicant_labels'],
+                    exceptions=exceptions, flags=+local_flags, pages=len(expected),
+                    chronology={'edition': cfg['reference_date']})
+            except ValueError:
+                pass
         raise hold
     rows = []
     for g in groups.values():
