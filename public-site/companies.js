@@ -225,7 +225,7 @@ window.createCompanyIndex=function(data){
       seen.add(s.key);
       const n=selected.get(s.key);
       if(n&&n.authority_key===s.authority&&n.register_key===s.register&&n.population_scope===s.population&&
-         n.reference_date===s.date&&n.presences===s.total)allowed.add(s.key);
+         n.reference_date===s.date&&n.presences===(n.coverage==='corporate_only'?s.rows.length:s.total))allowed.add(s.key);
     }
     const available=entries.filter(e=>allowed.has(e.series.key));
     if(minimal.schema_version!==1||allowed.size!==selected.size)throw Error();
@@ -242,7 +242,7 @@ window.createCompanyIndex=function(data){
         const card={series:s,row:{status},anonymous:true,n};
         for(let i=0;i<n;i++)anonymous.push(card);
       }
-      if(anonymous.length-before+s.rows.length!==s.total)throw Error();
+      if(anonymous.length-before+s.rows.length!==selected.get(s.key).presences)throw Error();
     }
     const total=[...selected.values()].reduce((sum,s)=>sum+s.presences,0);
     view.innerHTML=`<div class="toolbar">

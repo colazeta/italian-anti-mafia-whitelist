@@ -8,7 +8,7 @@ const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const selectedSeries=nationalData.series.map(n=>{
   const s=corporateSeries.find(item=>item.key===n.source_key);
   assert.equal(s.date,n.reference_date);
-  assert.equal(s.total,n.presences);
+  assert.equal(n.coverage==='corporate_only'?s.rows.length:s.total,n.presences);
   assert.equal(s.rows.length+Object.values(minimalData.series[s.key].cells).reduce((a,b)=>a+b,0),n.presences);
   return s;
 });
@@ -200,7 +200,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#pos-query').fill('zz_no_position_xyz');
       assert.equal(await page.locator('.minimal-card').count(),0);
       await page.locator('#pos-clear').click();
-      for(const authority of ['biella','como','potenza','taranto','brindisi','cagliari','lucca']){
+      for(const authority of ['oristano','savona','venezia','biella','como','potenza','taranto','brindisi','cagliari','lucca']){
         const count=selectedSeries.filter(s=>s.authority===authority).reduce((n,s)=>n+s.rows.length,0);
         await page.locator('#national-authority').selectOption(authority);
         assert.equal(dateNumber((await page.locator('#pos-coverage').innerText()).split(' ')[0]),count);
@@ -223,7 +223,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(registryRequests,0,'National positions must not load the historical registry');
       await page.locator('#open-archive').click();
       await page.locator('#open-archive[data-retry]').waitFor();
-      assert.equal(await page.locator('.national-series li').count(),142);
+      assert.equal(await page.locator('.national-series li').count(),148);
       await page.getByRole('button',{name:'Prefetture',exact:true}).click();
       await page.locator('#pref-q').waitFor();
       await page.getByRole('button',{name:'Qualità dei dati',exact:true}).click();
@@ -236,8 +236,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#open-archive').click();
       await page.locator('#reg-q').waitFor({timeout:60000});
       assert.equal(await page.locator('#reg-status').inputValue(),'listed');
-      assert.match(await page.locator('#view-registry .public-banner').innerText(),/74.538 presenze.*18\/12\/2026/);
-      for(const [key,total] of [['biella',248],['como',413],['taranto',628],['potenza',1063],['brescia',3187],['brindisi',448],['cagliari',837],['lucca',463]]){
+      assert.match(await page.locator('#view-registry .public-banner').innerText(),/75.460 presenze.*18\/12\/2026/);
+      for(const [key,total] of [['oristano',125],['savona',135],['venezia',662],['biella',248],['como',413],['taranto',628],['potenza',1063],['brescia',3187],['brindisi',448],['cagliari',837],['lucca',463]]){
         await page.locator('#national-authority').selectOption(key);
         const label=await page.locator('#national-count').innerText();
         assert.equal(label.replace(/\.(?=\d{3} presenze)/,''),String(total)+(key==='potenza'?' presenze · 1 elenco':' presenze · 2 elenchi'));
@@ -279,6 +279,9 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.getByRole('button',{name:'Prefetture',exact:true}).click();
       await page.locator('#pref-q').waitFor();
       const directory=JSON.parse(fs.readFileSync('public-site/data/prefectures.json')).prefectures;
+      const partial=new Set(nationalData.series.filter(s=>s.coverage==='corporate_only').map(s=>s.authority_key));
+      assert.deepEqual([...partial].sort(),['oristano','savona','venezia']);
+      for(const row of directory)if(partial.has(row.authority_key)){row.published=true;row.mapping_status='partial'}
       const onlyMapped=directory.filter(p=>p.mapping_status==='source_mapped');
       const missing=directory.filter(p=>!p.published);
       const n=directory.length-missing.length;

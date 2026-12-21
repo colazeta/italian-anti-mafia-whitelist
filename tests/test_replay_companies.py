@@ -130,3 +130,18 @@ def test_national_research_uses_same_selector_and_never_falls_back(monkeypatch, 
         study.research_series(entry['source_key'])
     captured = capsys.readouterr()
     assert 'RESTRICTED TEST' not in captured.out + captured.err
+
+
+def test_partial_research_never_reads_quarantines(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path('scripts').resolve()))
+    import national_research as study
+    def forbidden(*args):
+        pytest.fail('must not replay quarantined trials')
+    monkeypatch.setattr(study, '_verified_pair', forbidden)
+    monkeypatch.setattr(study.snapshot, 'download', lambda *args: b'{}')
+    with pytest.raises(ValueError, match='unavailable'):
+        study.research_series('oristano-listed')
+    monkeypatch.setattr(study, '_partial_rows', lambda series: series['presences'])
+    assert study.research_series('oristano-listed') == 117
+    assert study.research_series('savona-applicants') == 0
+    assert study.research_series('venezia-listed') == 496

@@ -40,11 +40,19 @@ def render(folder, archive, companies):
     for row in national['series']:
         key = row['source_key']
         info = by_key[key]
+        partial = row.get('coverage') == 'corporate_only'
+        if partial and len(info['rows']) != row['presences']:
+            raise ValueError('Partial corporate readback changed')
         if any(info[k] != row[f] for k, f in (
-                ('date','reference_date'),('total','presences'),('population','population_scope'),
+                ('date','reference_date'),('population','population_scope'),
                 ('register','register_key'),('authority','authority_key'))):
             raise ValueError('Corporate and national selection out of sync')
         public += len(info['rows'])
+        if partial:
+            result[key] = dict(date=info['date'], cells={})
+            continue
+        if info['total'] != row['presences']:
+            raise ValueError('Full series size changed')
         result[key] = dict(date=info['date'], cells=minimise(statuses[key], info['rows'], info['total']))
     residual = sum(sum(item['cells'].values()) for item in result.values())
     if public + residual != national['total']:

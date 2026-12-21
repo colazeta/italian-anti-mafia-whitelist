@@ -13,10 +13,28 @@ from company_index import SELECTOR, reviews, snapshot
 from replay_companies import _verified_pair
 
 
+# Exact post-conflict public projection verified by Pages job 157125126269.
+# Renew this pin after corporate releases. Never fall back to quarantined data.
+ADMITTED = {'bytes': 7704566, 'sha256': '3462438304358dff10489e98e68e977efa603167a095c299d1f10c5f79921cd3'}
+
+
+def _partial_rows(series):
+    from company_index import public_positions
+    body = snapshot.download(snapshot.PAGES_URL+'data/companies.json', ADMITTED['bytes'])
+    snapshot.verify(body, ADMITTED, 'approved corporate positions')
+    positions = public_positions({'series': [series]}, json.loads(body))
+    rows = positions[series['source_key']]
+    if len(rows) != series['presences']:
+        raise ValueError
+    return [dict(row, **series) for row in rows]
+
+
 def _read(source_key, historical):
     folder = SELECTOR.parent
     national = json.loads(presences.exports(folder)['presenze.json'])
     series = next(s for s in national['series'] if s['source_key'] == source_key)
+    if series.get('coverage') == 'corporate_only':
+        return _partial_rows(series)
     selected = {}
     for stem, pin in presences.SELECTION.items():
         trial = json.loads((folder/'archive_trials'/(stem+'.json')).read_bytes())
