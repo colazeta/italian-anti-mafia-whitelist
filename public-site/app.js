@@ -15,7 +15,7 @@ const STATUS={
   cancellation_related:'Cancellazione / cessazione',
   other_or_unknown:'Altro / non classificato'
 };
-const MAP_STATUS={partial:'Solo società verificate',published:'Dati pubblicati',source_mapped:'Fonte individuata',discovered:'Elenchi da verificare'};
+const MAP_STATUS={partial:'Copertura parziale',published:'Dati pubblicati',source_mapped:'Fonte individuata',discovered:'Elenchi da verificare'};
 let statisticsAuthority='all';
 let statisticsPeriod=null;
 const registryState={query:'',status:'listed',authority:'all',register:'all',page:1,size:50,latestOnly:false};
@@ -42,10 +42,12 @@ function loadData(key){
 }
 
 async function activate(name,{replace=false,selection=null}={}){
+  const nationalRoute=/^registry\/([a-z0-9-]+)$/.exec(name);
+  if(nationalRoute){name='registry';presenceAuthority=nationalRoute[1]}
   const companyRoute=/^societa\/([a-z0-9-]+)$/.exec(name);
   if(companyRoute){name='societa';selection=companyRoute[1]}
   if(name!=='taranto'&&!$$('.tab').some(tab=>tab.dataset.view===name)){name='registry';replace=true}
-  const route=companyRoute?companyRoute[0]:name;
+  const route=nationalRoute?nationalRoute[0]:companyRoute?companyRoute[0]:name;
   const sectionName=name==='taranto'?'prefectures':name;
   const version=++navigationVersion;
   if(location.hash!==`#${route}`)history[replace||!location.hash?'replaceState':'pushState'](null,'',`#${route}`);
@@ -208,7 +210,7 @@ function presencePanel(){
     .sort((a,b)=>b.reference_date.localeCompare(a.reference_date)||a.authority_name.localeCompare(b.authority_name,'it'));
   const total=rows.reduce((n,r)=>n+r.presences,0);
   const detail=STATUS_TOTALS.find(r=>r.authority===presenceAuthority&&r.total===total&&rows.every(x=>x.reference_date===(r.dates?.[x.population_scope]||r.day)));
-  const html=rows.map(r=>`<li><span><b>${esc(r.authority_name)}</b> · ${esc(roles[r.population_scope])}<br><small>${esc(r.source_key)} · ${r.coverage==='corporate_only'?'Solo società · ':''}${r.source_key==="potenza-combined"?"Osservato il ":""}${esc(displayDate(r.reference_date))}</small></span><strong>${fmt(r.presences)}</strong></li>`).join('');
+  const html=rows.map(r=>`<li><span><b>${esc(r.authority_name)}</b> · ${esc(r.coverage==='documentary_only'&&r.population_scope==='listed'?'Iscrizioni riportate':roles[r.population_scope])}<br><small>${esc(r.source_key)} · ${r.coverage==='corporate_only'?'Solo società · ':''}${r.coverage==='documentary_only'?'Parziale · Osservato il ':r.source_key==="potenza-combined"?"Osservato il ":""}${esc(displayDate(r.reference_date))}</small></span><strong>${fmt(r.presences)}</strong></li>`).join('');
   return section('REGISTRO NAZIONALE DELLE PRESENZE',`<div class="toolbar"><label for="national-authority">Prefettura</label>
     <select id="national-authority">${option('all','Tutte',presenceAuthority)}${options.map(([k,v])=>option(k,v,presenceAuthority)).join('')}</select>
     <b id="national-count" aria-live="polite">${fmt(total)} presenze · ${rows.length} ${rows.length===1?'elenco':'elenchi'}</b>
@@ -217,6 +219,7 @@ function presencePanel(){
     ${detail?`<p>${fmt(detail.listed)} iscritte · ${fmt(detail.renewal_update_in_progress)} aggiornamenti in corso · ${fmt(detail.pending)} domande</p>`:''}
     <div id="national-positions"><button class="btn" id="pos-open">Consulta le singole posizioni</button></div>
     ${rows.some(r=>r.coverage==='corporate_only')?'<p class="small">Copertura parziale per Oristano, Savona e Venezia. Sono conteggiate solo le posizioni societarie verificate. Zero schede pubblicabili non significa nessuna domanda.</p>':''}
+    ${rows.some(r=>r.coverage==='documentary_only')?'<p class="small">Le fonti osservate il 21/12/2026 coprono solo le righe con data verificata di un elenco per Prefettura. Le schede sono anonime. La data di osservazione non indica l’edizione. Non si presume che le domande siano pendenti o le iscrizioni ancora valide.</p>':''}
     <details class="national-sources"><summary>Elenchi e date delle fonti</summary><ul class="national-series" tabindex="0" aria-label="Elenchi per data">${html}</ul></details>
     <small>Ogni presenza è conteggiata nell’elenco di origine. Una stessa impresa può comparire più volte. Le domande non attestano un’iscrizione. Le schede mostrano solo i campi societari ammessi. Gli originali delle nuove edizioni restano nell’archivio riservato.</small>`);
 }
@@ -358,10 +361,10 @@ function closeDetail(){
 }
 
 function nationalDirectory(){
-  const partial=new Map((PRESENCES?.series||[]).filter(s=>s.coverage==='corporate_only').map(s=>[s.authority_key,s]));
+  const partial=new Map((PRESENCES?.series||[]).filter(s=>['documentary_only','corporate_only'].includes(s.coverage)).map(s=>[s.authority_key,s]));
   return PREFECTURES.prefectures.map(r=>{
     const item=partial.get(r.authority_key);
-    return item?{...r,mapping_status:'partial',last_source_update:item.reference_date,published_registers:['Copertura parziale']}:r;
+    return item?{...r,mapping_status:'partial',documentary:item.coverage==='documentary_only',last_source_update:item.coverage==='documentary_only'?null:item.reference_date,published_registers:['Copertura parziale']}:r;
   });
 }
 function prefectureRows(){
@@ -524,7 +527,7 @@ function drawPrefectures(){
   $('#rowstatus').textContent=`${fmt(all.length)} autorità nell’indice`;
   const rows=shown.map(r=>{
     const url=prefecturePage(r);
-    const companies=['published','partial'].includes(r.mapping_status)?`<div class="small"><a href="#societa/${esc(r.authority_key)}">Società</a></div>`:'';
+    const companies=r.documentary?`<div class="small"><a href="#registry/${esc(r.authority_key)}">Presenze</a></div>`:['published','partial'].includes(r.mapping_status)?`<div class="small"><a href="#societa/${esc(r.authority_key)}">Società</a></div>`:'';
     return `<tr><td><b>${esc(r.jurisdiction_name)}</b>${companies}${hasCheck&&r.authority_key==='taranto'?'<div class="small"><a id="taranto-verifica" href="#taranto">Verifica documentale</a></div>':''}</td><td>${mapBadge(r.mapping_status)}</td><td>${esc((r.published_registers||[]).join(' · ')||'—')}</td><td class="nowrap">${esc(displayDate(r.last_source_update,'Non disponibile'))}</td><td class="nowrap">${esc(displayDate(r.last_project_check,'Non registrata'))}</td><td>${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Consulta la fonte ufficiale</a>`:'—'}</td></tr>`;
   }).join('');
   const counts=nationalDirectory().reduce((a,r)=>(a[r.mapping_status]=(a[r.mapping_status]||0)+1,a),{});
