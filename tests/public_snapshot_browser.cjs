@@ -191,7 +191,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.match(await page.locator('#view-registry .public-banner').innerText(),/74.492 presenze.*18\/12\/2026/);
       for(const [key,total] of [['brescia',3187],['brindisi',448],['cagliari',837],['lucca',463]]){
         await page.locator('#national-authority').selectOption(key);
-        assert.equal(await page.locator('#national-count').innerText(),total.toLocaleString('it-IT')+' presenze · 2 elenchi');
+        const label=await page.locator('#national-count').innerText();
+        assert.equal(label.replace(/\.(?=\d{3} presenze)/,''),String(total)+' presenze · 2 elenchi');
         assert.equal(await page.locator('.national-series li').count(),2);
       }
       await page.locator('#national-authority').selectOption('all');
