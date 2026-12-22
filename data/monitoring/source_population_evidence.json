@@ -1,0 +1,4838 @@
+{
+  "required_populations": [
+    "listed",
+    "applicant"
+  ],
+  "verified_authority_count": 96,
+  "register_scope_count": 100,
+  "complete_register_scope_count": 100,
+  "incomplete_register_scope_count": 0,
+  "rows": [
+    {
+      "authority_key": "agrigento",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "agrigento-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "agrigento",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "agrigento-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "alessandria",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "alessandria-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "alessandria",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "alessandria-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "ancona",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "ancona-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "ancona",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "ancona-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "aosta",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "aosta-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "aosta",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "aosta-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "arezzo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "arezzo-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "arezzo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "arezzo-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "ascoli-piceno",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "ascoli-piceno-listed-by-sector",
+        "ascoli-piceno-listed-comprehensive"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "ascoli-piceno",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "ascoli-piceno-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "asti",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "asti-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "asti",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "asti-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "avellino",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "avellino-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "avellino",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "avellino-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "bari",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "bari-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "bari",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "bari-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "barletta-andria-trani",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "barletta-andria-trani-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "barletta-andria-trani",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "barletta-andria-trani-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "belluno",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "belluno-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "belluno",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "belluno-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "benevento",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "benevento-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "benevento",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "benevento-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "bergamo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "bergamo-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "bergamo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "bergamo-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "biella",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "biella-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "biella",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "biella-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "bologna",
+      "regime_code": "WL-REGIME-ER-SISMA-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "bologna-post-sisma-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "bologna",
+      "regime_code": "WL-REGIME-ER-SISMA-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "bologna-post-sisma-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "bologna",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "bologna-provincial-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "bologna",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "bologna-provincial-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "bolzano-bozen",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "bolzano-bozen-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "bolzano-bozen",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "bolzano-bozen-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "brescia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "brescia-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "brescia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "brescia-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "brindisi",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "brindisi-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "brindisi",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "brindisi-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "cagliari",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "cagliari-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "cagliari",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "cagliari-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "caltanissetta",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "caltanissetta-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "caltanissetta",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "caltanissetta-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "campobasso",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "campobasso-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "campobasso",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "campobasso-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "caserta",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "caserta-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "caserta",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "caserta-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "catania",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "catania-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "catania",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "catania-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "catanzaro",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "catanzaro-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "catanzaro",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "catanzaro-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "chieti",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "chieti-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "chieti",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "chieti-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "como",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "como-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "como",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "como-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "cosenza",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "cosenza-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "cosenza",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "cosenza-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "cremona",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "cremona-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "cremona",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "cremona-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "crotone",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "crotone-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "crotone",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "crotone-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "cuneo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "cuneo-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "cuneo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "cuneo-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "enna",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "enna-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "enna",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "enna-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "fermo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "fermo-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "fermo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "fermo-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "ferrara",
+      "regime_code": "WL-REGIME-ER-SISMA-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "ferrara-reconstruction-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "ferrara",
+      "regime_code": "WL-REGIME-ER-SISMA-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "ferrara-reconstruction-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "ferrara",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "ferrara-provincial-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "ferrara",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "ferrara-provincial-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "firenze",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "firenze-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "firenze",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "firenze-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "foggia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "foggia-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "foggia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "foggia-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "forli-cesena",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "forli-cesena-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "forli-cesena",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "forli-cesena-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "frosinone",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "frosinone-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "frosinone",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "frosinone-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "genova",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "genova-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "genova",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "genova-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "gorizia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "gorizia-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "gorizia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "gorizia-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "grosseto",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "grosseto-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "grosseto",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "grosseto-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "imperia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "imperia-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "imperia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "imperia-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "la-spezia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "la-spezia-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "la-spezia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "la-spezia-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "laquila",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "laquila-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "laquila",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "laquila-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "latina",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "latina-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "latina",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "latina-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "lecce",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "lecce-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "lecce",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "lecce-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "lecco",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "lecco-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "lecco",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "lecco-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "lodi",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "lodi-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "lodi",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "lodi-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "lucca",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "lucca-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "lucca",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "lucca-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "macerata",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "macerata-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "macerata",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "macerata-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "matera",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "matera-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "matera",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "matera-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "messina",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "messina-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "messina",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "messina-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "milano",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "milano-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "milano",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "milano-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "modena",
+      "regime_code": "WL-REGIME-ER-SISMA-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "modena-post-sisma-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "modena",
+      "regime_code": "WL-REGIME-ER-SISMA-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "modena-post-sisma-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "modena",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "modena-provincial-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "modena",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "modena-provincial-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "napoli",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "napoli-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "napoli",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "napoli-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "novara",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "novara-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "novara",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "novara-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "oristano",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "oristano-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "oristano",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "oristano-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "padova",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "padova-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "padova",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "padova-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "palermo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "palermo-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "palermo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "palermo-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "parma",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "parma-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "parma",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "parma-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "perugia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "perugia-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "perugia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "perugia-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "pesaro-e-urbino",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "pesaro-urbino-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "pesaro-e-urbino",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "pesaro-urbino-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "pescara",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "pescara-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "pescara",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "pescara-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "piacenza",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "piacenza-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "piacenza",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "piacenza-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "pisa",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "pisa-listed",
+        "pisa-renewal-update"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "pisa",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "pisa-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "pistoia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "pistoia-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "pistoia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "pistoia-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "pordenone",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "pordenone-provincial-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "pordenone",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "pordenone-provincial-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "potenza",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "potenza-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "potenza",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "potenza-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "prato",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "prato-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "prato",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "prato-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "ragusa",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "ragusa-listed-by-sector"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "ragusa",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "ragusa-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "ravenna",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "ravenna-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "ravenna",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "ravenna-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "reggio-calabria",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "reggio-calabria-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "reggio-calabria",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "reggio-calabria-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "reggio-emilia",
+      "regime_code": "WL-REGIME-ER-SISMA-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "reggio-emilia-post-sisma-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "reggio-emilia",
+      "regime_code": "WL-REGIME-ER-SISMA-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "reggio-emilia-post-sisma-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "reggio-emilia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "reggio-emilia-provincial-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "reggio-emilia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "reggio-emilia-provincial-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "rieti",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "rieti-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "rieti",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "rieti-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "roma",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "roma-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "roma",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "roma-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "rovigo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "rovigo-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "rovigo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "rovigo-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "salerno",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "salerno-listed-by-sector"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "salerno",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "salerno-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "sassari",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "sassari-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "sassari",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "sassari-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "savona",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "savona-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "savona",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "savona-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "siena",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "siena-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "siena",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "siena-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "siracusa",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "siracusa-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "siracusa",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "siracusa-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "sondrio",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "sondrio-listed-by-sector"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "sondrio",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "sondrio-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "taranto",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "taranto-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "taranto",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "taranto-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "teramo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "teramo-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "teramo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "teramo-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "torino",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "torino-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "torino",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "torino-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "trapani",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "trapani-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "trapani",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "trapani-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "trento",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "trento-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "trento",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "trento-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "treviso",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "treviso-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "treviso",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "treviso-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "trieste",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "trieste-listed-by-sector"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "trieste",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "trieste-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "udine",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "udine-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "udine",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "udine-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "varese",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "varese-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "varese",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "varese-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "venezia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "venezia-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "venezia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "venezia-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "verbano-cusio-ossola",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "verbano-cusio-ossola-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "verbano-cusio-ossola",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "verbano-cusio-ossola-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "verona",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "verona-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "verona",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "verona-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "vibo-valentia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "vibo-valentia-listed-by-sector"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "vibo-valentia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "vibo-valentia-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "vicenza",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "vicenza-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "vicenza",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "vicenza-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "viterbo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "viterbo-listed"
+      ],
+      "note": "A source series explicitly covers the listed population."
+    },
+    {
+      "authority_key": "viterbo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_SEPARATE_SERIES",
+      "covering_series_keys": [
+        "viterbo-applicants"
+      ],
+      "note": "A source series explicitly covers the applicant population."
+    }
+  ],
+  "scopes": [
+    {
+      "authority_key": "agrigento",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "agrigento-applicants",
+        "agrigento-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "alessandria",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "alessandria-applicants",
+        "alessandria-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "ancona",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_COMBINED_SERIES",
+      "applicant_status": "COVERED_COMBINED_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "ancona-combined"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "aosta",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "aosta-applicants",
+        "aosta-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "arezzo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "arezzo-applicants",
+        "arezzo-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "ascoli-piceno",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "PARTIAL_DOCUMENT_EVIDENCE",
+      "next_gate": "RESOLVE_MISSING_POPULATION_AND_CONFIGURATION_KEYS",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "ascoli-piceno-applicants"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Only some logical populations have reconciled approved robot or reviewed capture evidence. Missing evidence is unresolved, not evidence of non-publication."
+    },
+    {
+      "authority_key": "asti",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "asti-applicants",
+        "asti-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "avellino",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "avellino-applicants",
+        "avellino-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "bari",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "bari-applicants",
+        "bari-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "barletta-andria-trani",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "barletta-andria-trani-applicants",
+        "barletta-andria-trani-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "belluno",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_COMBINED_SERIES",
+      "applicant_status": "COVERED_COMBINED_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "belluno-combined"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "benevento",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "benevento-applicants",
+        "benevento-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "bergamo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "bergamo-applicants",
+        "bergamo-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "biella",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "biella-applicants",
+        "biella-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "bologna",
+      "regime_code": "WL-REGIME-ER-SISMA-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "bologna-post-sisma-applicants",
+        "bologna-post-sisma-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "bologna",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "bologna-provincial-applicants",
+        "bologna-provincial-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "bolzano-bozen",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "bolzano-bozen-applicants",
+        "bolzano-bozen-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "brescia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "brescia-applicants",
+        "brescia-listed"
+      ],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "brescia-applicants",
+        "brescia-listed"
+      ],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "brindisi",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "brindisi-applicants",
+        "brindisi-listed"
+      ],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "brindisi-applicants",
+        "brindisi-listed"
+      ],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "cagliari",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "cagliari-applicants",
+        "cagliari-listed"
+      ],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "cagliari-applicants",
+        "cagliari-listed"
+      ],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "caltanissetta",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "caltanissetta-applicants",
+        "caltanissetta-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "campobasso",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "campobasso-applicants",
+        "campobasso-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "caserta",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "caserta-applicants",
+        "caserta-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "catania",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "catania-applicants",
+        "catania-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "catanzaro",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "catanzaro-applicants",
+        "catanzaro-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "chieti",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "chieti-applicants",
+        "chieti-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "como",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "como-applicants",
+        "como-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "cosenza",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_COMBINED_SERIES",
+      "applicant_status": "COVERED_COMBINED_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "cosenza-combined"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "cremona",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_COMBINED_SERIES",
+      "applicant_status": "COVERED_COMBINED_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "cremona-combined"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "crotone",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "crotone-applicants",
+        "crotone-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "cuneo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "cuneo-applicants",
+        "cuneo-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "enna",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_COMBINED_SERIES",
+      "applicant_status": "COVERED_COMBINED_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "enna-combined"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "fermo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "fermo-applicants",
+        "fermo-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "ferrara",
+      "regime_code": "WL-REGIME-ER-SISMA-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "PARTIAL_DOCUMENT_EVIDENCE",
+      "next_gate": "RESOLVE_MISSING_POPULATION_AND_CONFIGURATION_KEYS",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [
+        "listed"
+      ],
+      "approved_robot_source_keys": [
+        "ferrara-reconstruction-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Only some logical populations have reconciled approved robot or reviewed capture evidence. Missing evidence is unresolved, not evidence of non-publication."
+    },
+    {
+      "authority_key": "ferrara",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "ferrara-provincial-applicants",
+        "ferrara-provincial-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "firenze",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "firenze-applicants",
+        "firenze-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "foggia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "foggia-applicants",
+        "foggia-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "forli-cesena",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_COMBINED_SERIES",
+      "applicant_status": "COVERED_COMBINED_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "forli-cesena-combined"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "frosinone",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "frosinone-applicants",
+        "frosinone-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "genova",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "genova-applicants",
+        "genova-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "gorizia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "gorizia-applicants",
+        "gorizia-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "grosseto",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "grosseto-applicants",
+        "grosseto-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "imperia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "imperia-applicants",
+        "imperia-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "la-spezia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "REVIEWED_CAPTURE_PAIR_NOT_APPROVED",
+      "next_gate": "REVIEW_SOURCE_PARSER_AND_APPROVAL",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "la-spezia-applicants",
+        "la-spezia-listed"
+      ],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed capture bindings cover both populations, but no complete approved robot pair is reconciled. Source/parser approval remains open."
+    },
+    {
+      "authority_key": "laquila",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "laquila-applicants",
+        "laquila-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "latina",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "REVIEWED_CAPTURE_PAIR_NOT_APPROVED",
+      "next_gate": "REVIEW_SOURCE_PARSER_AND_APPROVAL",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "latina-applicants",
+        "latina-listed"
+      ],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed capture bindings cover both populations, but no complete approved robot pair is reconciled. Source/parser approval remains open."
+    },
+    {
+      "authority_key": "lecce",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "lecce-applicants",
+        "lecce-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "lecco",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "lecco-applicants",
+        "lecco-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "lodi",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "lodi-applicants",
+        "lodi-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "lucca",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "lucca-applicants",
+        "lucca-listed"
+      ],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "lucca-applicants",
+        "lucca-listed"
+      ],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "macerata",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "macerata-applicants",
+        "macerata-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "matera",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "matera-applicants",
+        "matera-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "messina",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "messina-applicants",
+        "messina-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "milano",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_COMBINED_SERIES",
+      "applicant_status": "COVERED_COMBINED_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "milano-combined"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "modena",
+      "regime_code": "WL-REGIME-ER-SISMA-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "modena-post-sisma-applicants",
+        "modena-post-sisma-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "modena",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "modena-provincial-applicants",
+        "modena-provincial-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "napoli",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "napoli-applicants",
+        "napoli-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "novara",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
+      "authority_key": "oristano",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "REVIEWED_CAPTURE_PAIR_NOT_APPROVED",
+      "next_gate": "REVIEW_SOURCE_PARSER_AND_APPROVAL",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "oristano-applicants",
+        "oristano-listed"
+      ],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed capture bindings cover both populations, but no complete approved robot pair is reconciled. Source/parser approval remains open."
+    },
+    {
+      "authority_key": "padova",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "padova-applicants",
+        "padova-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "palermo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "palermo-applicants",
+        "palermo-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "parma",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
+      "authority_key": "perugia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "perugia-applicants",
+        "perugia-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "pesaro-e-urbino",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_COMBINED_SERIES",
+      "applicant_status": "COVERED_COMBINED_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "pesaro-urbino-combined"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "pescara",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "pescara-applicants",
+        "pescara-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "piacenza",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "piacenza-applicants",
+        "piacenza-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "pisa",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "pisa-applicants",
+        "pisa-listed",
+        "pisa-renewal-update"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "pistoia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "pistoia-applicants",
+        "pistoia-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "pordenone",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "pordenone-provincial-applicants",
+        "pordenone-provincial-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "potenza",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_COMBINED_SERIES",
+      "applicant_status": "COVERED_COMBINED_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "potenza-combined"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "prato",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "prato-applicants",
+        "prato-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "ragusa",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
+      "authority_key": "ravenna",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_COMBINED_SERIES",
+      "applicant_status": "COVERED_COMBINED_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "ravenna-combined"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "reggio-calabria",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "REVIEWED_CAPTURE_PAIR_NOT_APPROVED",
+      "next_gate": "REVIEW_SOURCE_PARSER_AND_APPROVAL",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "reggio-calabria-applicants",
+        "reggio-calabria-listed"
+      ],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed capture bindings cover both populations, but no complete approved robot pair is reconciled. Source/parser approval remains open."
+    },
+    {
+      "authority_key": "reggio-emilia",
+      "regime_code": "WL-REGIME-ER-SISMA-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
+      "authority_key": "reggio-emilia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
+      "authority_key": "rieti",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
+      "authority_key": "roma",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "roma-applicants",
+        "roma-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "rovigo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "REVIEWED_CAPTURE_PAIR_NOT_APPROVED",
+      "next_gate": "REVIEW_SOURCE_PARSER_AND_APPROVAL",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "rovigo-applicants",
+        "rovigo-listed"
+      ],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed capture bindings cover both populations, but no complete approved robot pair is reconciled. Source/parser approval remains open."
+    },
+    {
+      "authority_key": "salerno",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
+      "authority_key": "sassari",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_COMBINED_SERIES",
+      "applicant_status": "COVERED_COMBINED_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "sassari-combined"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "savona",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "REVIEWED_CAPTURE_PAIR_NOT_APPROVED",
+      "next_gate": "REVIEW_SOURCE_PARSER_AND_APPROVAL",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "savona-applicants",
+        "savona-listed"
+      ],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed capture bindings cover both populations, but no complete approved robot pair is reconciled. Source/parser approval remains open."
+    },
+    {
+      "authority_key": "siena",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
+      "authority_key": "siracusa",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "siracusa-applicants",
+        "siracusa-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "sondrio",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
+      "authority_key": "taranto",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "taranto-applicants",
+        "taranto-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "teramo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "REVIEWED_CAPTURE_PAIR_NOT_APPROVED",
+      "next_gate": "REVIEW_SOURCE_PARSER_AND_APPROVAL",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "teramo-applicants",
+        "teramo-listed"
+      ],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed capture bindings cover both populations, but no complete approved robot pair is reconciled. Source/parser approval remains open."
+    },
+    {
+      "authority_key": "torino",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "torino-applicants",
+        "torino-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "trapani",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "trapani-applicants",
+        "trapani-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "trento",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "trento-applicants",
+        "trento-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "treviso",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "REVIEWED_CAPTURE_PAIR_NOT_APPROVED",
+      "next_gate": "REVIEW_SOURCE_PARSER_AND_APPROVAL",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "treviso-applicants",
+        "treviso-listed"
+      ],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed capture bindings cover both populations, but no complete approved robot pair is reconciled. Source/parser approval remains open."
+    },
+    {
+      "authority_key": "trieste",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
+      "authority_key": "udine",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "udine-applicants",
+        "udine-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    },
+    {
+      "authority_key": "varese",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
+      "authority_key": "venezia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "REVIEWED_CAPTURE_PAIR_NOT_APPROVED",
+      "next_gate": "REVIEW_SOURCE_PARSER_AND_APPROVAL",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "venezia-applicants",
+        "venezia-listed"
+      ],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed capture bindings cover both populations, but no complete approved robot pair is reconciled. Source/parser approval remains open."
+    },
+    {
+      "authority_key": "verbano-cusio-ossola",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
+      "authority_key": "verona",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
+      "authority_key": "vibo-valentia",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
+      "authority_key": "vicenza",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "REVIEWED_CAPTURE_PAIR_NOT_APPROVED",
+      "next_gate": "REVIEW_SOURCE_PARSER_AND_APPROVAL",
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "vicenza-applicants",
+        "vicenza-listed"
+      ],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed capture bindings cover both populations, but no complete approved robot pair is reconciled. Source/parser approval remains open."
+    },
+    {
+      "authority_key": "viterbo",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_SEPARATE_SERIES",
+      "applicant_status": "COVERED_SEPARATE_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "approved_robot_pair_complete": true,
+      "approved_robot_populations": [
+        "listed",
+        "applicant"
+      ],
+      "approved_robot_source_keys": [
+        "viterbo-applicants",
+        "viterbo-listed"
+      ],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [
+        "listed",
+        "applicant"
+      ],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion."
+    }
+  ],
+  "evidence_input": "ROBOT_APPROVALS_AND_REVIEWED_CAPTURE_BINDINGS_V1",
+  "evidence_state_counts": {
+    "APPROVED_ROBOT_PAIR": 74,
+    "REVIEWED_CAPTURE_PAIR_NOT_APPROVED": 10,
+    "PARTIAL_DOCUMENT_EVIDENCE": 2,
+    "INVENTORY_ONLY": 14,
+    "INVENTORY_INCOMPLETE": 0,
+    "EVIDENCE_CONFLICT_REQUIRES_REVIEW": 0
+  },
+  "approved_robot_scope_count": 74,
+  "approved_robot_authority_count": 72,
+  "not_approved_robot_scope_count": 26,
+  "configuration_issue_count": 2,
+  "unmatched_source_key_count": 2,
+  "unmatched_source_keys": [
+    "ascoli-piceno-listed",
+    "parma-operational"
+  ],
+  "unmatched_source_entries": [
+    {
+      "input": "robot",
+      "authority_key": "ascoli-piceno",
+      "source_key": "ascoli-piceno-listed",
+      "declared_population_scope": "listed",
+      "reason": "SOURCE_KEY_NOT_IN_INVENTORY"
+    },
+    {
+      "input": "robot",
+      "authority_key": "parma",
+      "source_key": "parma-operational",
+      "declared_population_scope": "operational_mixed",
+      "reason": "SOURCE_KEY_NOT_IN_INVENTORY"
+    }
+  ],
+  "role_conflict_count": 0,
+  "role_conflicts": [],
+  "invalid_evidence_entry_count": 0,
+  "invalid_evidence_entries": [],
+  "unreviewed_robot_source_key_count": 0,
+  "unreviewed_robot_source_keys": []
+}

@@ -1,9 +1,17 @@
+import csv
+import json
 from collections import Counter
 from pathlib import Path
 
 from white_list_archive.acquisition.source_population_coverage import (
+    APPROVED_ROBOT_PAIR,
+    EVIDENCE_CONFLICT_REQUIRES_REVIEW,
+    INVENTORY_ONLY,
+    PARTIAL_DOCUMENT_EVIDENCE,
+    REVIEWED_CAPTURE_PAIR_NOT_APPROVED,
     TARGET_POPULATIONS,
     _read_csv,
+    _scope_csv_rows,
     build_coverage,
 )
 
@@ -241,3 +249,329 @@ def test_ferrara_ordinary_and_reconstruction_registers_are_separate_complete_sco
     assert rows[("WL-REGIME-ER-SISMA-2012", "applicant")]["covering_series_keys"] == [
         "ferrara-reconstruction-applicants"
     ]
+
+
+ORDINARY = "WL-REGIME-L190-2012"
+RECONSTRUCTION = "WL-REGIME-ER-SISMA-2012"
+
+
+def _read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _evidence_report():
+    registry = ROOT / "data/source_registry"
+    return build_coverage(
+        _read_csv(registry / "verified_primary_pages.csv"),
+        _read_csv(registry / "source_series_inventory.csv"),
+        robot_profiles=_read_json(registry / "prefecture_robots.json")["robots"],
+        reviewed_capture_bindings=_read_json(
+            registry / "reviewed_capture_bindings.json"
+        )["bindings"],
+    )
+
+
+def _series(key, population_scope, regime=ORDINARY, authority="fixture"):
+    return {
+        "authority_key": authority,
+        "regime_code": regime,
+        "population_scope": population_scope,
+        "source_series_key": key,
+    }
+
+
+def _robot_source(key, population_scope, **changes):
+    source = {
+        "source_key": key,
+        "population_scope": population_scope,
+        "url": f"https://example.invalid/{key}",
+        "parser": "synthetic_parser",
+        "approved_sha256": "a" * 64,
+    }
+    source.update(changes)
+    return source
+
+
+def _robot(sources, reviewed=True, authority="fixture"):
+    return {
+        "authority_key": authority,
+        "population_mapping_reviewed": reviewed,
+        "sources": sources,
+    }
+
+
+def _binding(key, population_scope, **changes):
+    binding = {
+        "authority_key": "fixture",
+        "source_key": key,
+        "population_scope": population_scope,
+        "landing_url": "https://example.invalid/landing",
+        "url": f"https://example.invalid/{key}",
+        "sha256": "b" * 64,
+        "byte_size": 100,
+        "review_url": "https://example.invalid/review",
+    }
+    binding.update(changes)
+    return binding
+
+
+def _synthetic_report(series, robots=(), bindings=()):
+    return build_coverage(
+        [{"authority_key": "fixture"}],
+        series,
+        robot_profiles=list(robots),
+        reviewed_capture_bindings=list(bindings),
+    )
+
+
+def _expect_value_error(call):
+    try:
+        call()
+    except ValueError:
+        return
+    raise AssertionError("ValueError was not raised")
+
+
+def test_legacy_report_remains_inventory_only_without_evidence_inputs():
+    registry = ROOT / "data/source_registry"
+    pages = _read_csv(registry / "verified_primary_pages.csv")
+    series = _read_csv(registry / "source_series_inventory.csv")
+    legacy = build_coverage(pages, series)
+    assert build_coverage(
+        pages,
+        series,
+        robot_profiles=None,
+        reviewed_capture_bindings=None,
+    ) == legacy
+    assert "evidence_state_counts" not in legacy
+    assert all("evidence_status" not in row for row in legacy["scopes"])
+    _expect_value_error(
+        lambda: build_coverage(pages, series, robot_profiles=[])
+    )
+    _expect_value_error(
+        lambda: build_coverage(pages, series, reviewed_capture_bindings=[])
+    )
+    _expect_value_error(lambda: _scope_csv_rows(legacy))
+
+
+def test_current_evidence_baseline_does_not_conflate_inventory_and_approval():
+    report = _evidence_report()
+    assert report["register_scope_count"] == 100
+    assert report["complete_register_scope_count"] == 100
+    assert report["evidence_state_counts"] == {
+        APPROVED_ROBOT_PAIR: 74,
+        REVIEWED_CAPTURE_PAIR_NOT_APPROVED: 10,
+        PARTIAL_DOCUMENT_EVIDENCE: 2,
+        INVENTORY_ONLY: 14,
+        "INVENTORY_INCOMPLETE": 0,
+        EVIDENCE_CONFLICT_REQUIRES_REVIEW: 0,
+    }
+    assert sum(report["evidence_state_counts"].values()) == 100
+    assert report["approved_robot_scope_count"] == 74
+    assert report["approved_robot_authority_count"] == 72
+    assert report["not_approved_robot_scope_count"] == 26
+    assert report["unmatched_source_keys"] == [
+        "ascoli-piceno-listed",
+        "parma-operational",
+    ]
+    assert report["configuration_issue_count"] == 2
+    assert report["role_conflicts"] == []
+    assert report["invalid_evidence_entries"] == []
+
+    by_state = {
+        state: {
+            (row["authority_key"], row["regime_code"])
+            for row in report["scopes"]
+            if row["evidence_status"] == state
+        }
+        for state in (
+            REVIEWED_CAPTURE_PAIR_NOT_APPROVED,
+            PARTIAL_DOCUMENT_EVIDENCE,
+            INVENTORY_ONLY,
+        )
+    }
+    assert by_state[REVIEWED_CAPTURE_PAIR_NOT_APPROVED] == {
+        (key, ORDINARY)
+        for key in (
+            "la-spezia",
+            "latina",
+            "oristano",
+            "reggio-calabria",
+            "rovigo",
+            "savona",
+            "teramo",
+            "treviso",
+            "venezia",
+            "vicenza",
+        )
+    }
+    assert by_state[PARTIAL_DOCUMENT_EVIDENCE] == {
+        ("ascoli-piceno", ORDINARY),
+        ("ferrara", RECONSTRUCTION),
+    }
+    assert by_state[INVENTORY_ONLY] == {
+        ("novara", ORDINARY),
+        ("parma", ORDINARY),
+        ("ragusa", ORDINARY),
+        ("reggio-emilia", ORDINARY),
+        ("reggio-emilia", RECONSTRUCTION),
+        ("rieti", ORDINARY),
+        ("salerno", ORDINARY),
+        ("siena", ORDINARY),
+        ("sondrio", ORDINARY),
+        ("trieste", ORDINARY),
+        ("varese", ORDINARY),
+        ("verbano-cusio-ossola", ORDINARY),
+        ("verona", ORDINARY),
+        ("vibo-valentia", ORDINARY),
+    }
+    scopes = {
+        (row["authority_key"], row["regime_code"]): row
+        for row in report["scopes"]
+    }
+    assert scopes[("brescia", ORDINARY)]["evidence_status"] == APPROVED_ROBOT_PAIR
+    assert scopes[("brescia", ORDINARY)]["reviewed_capture_pair_complete"] is True
+    assert scopes[("la-spezia", ORDINARY)]["next_gate"] == (
+        "REVIEW_SOURCE_PARSER_AND_APPROVAL"
+    )
+    assert scopes[("ascoli-piceno", ORDINARY)]["documented_populations"] == [
+        "applicant"
+    ]
+    assert scopes[("ferrara", RECONSTRUCTION)]["documented_populations"] == [
+        "listed"
+    ]
+
+
+def test_unmatched_robot_key_cannot_complete_a_population():
+    report = _synthetic_report(
+        [_series("listed", "listed"), _series("applicant", "applicant")],
+        robots=[
+            _robot(
+                [
+                    _robot_source("missing-listed", "listed"),
+                    _robot_source("applicant", "applicant"),
+                ]
+            )
+        ],
+    )
+    scope = report["scopes"][0]
+    assert scope["evidence_status"] == PARTIAL_DOCUMENT_EVIDENCE
+    assert scope["approved_robot_populations"] == ["applicant"]
+    assert scope["approved_robot_pair_complete"] is False
+    assert report["unmatched_source_keys"] == ["missing-listed"]
+    assert report["configuration_issue_count"] == 1
+
+
+def test_role_conflict_blocks_an_otherwise_complete_robot_pair():
+    report = _synthetic_report(
+        [_series("listed", "listed"), _series("applicant", "applicant")],
+        robots=[
+            _robot(
+                [
+                    _robot_source("listed", "listed"),
+                    _robot_source("applicant", "applicant"),
+                    _robot_source("applicant", "listed"),
+                ]
+            )
+        ],
+    )
+    scope = report["scopes"][0]
+    assert scope["approved_robot_pair_complete"] is True
+    assert scope["evidence_status"] == EVIDENCE_CONFLICT_REQUIRES_REVIEW
+    assert scope["evidence_conflict_source_keys"] == ["applicant"]
+    assert scope["next_gate"] == "RESOLVE_ROLE_OR_AUTHORITY_CONFLICT"
+    assert report["role_conflict_count"] == 1
+    assert report["role_conflicts"][0]["conflict_fields"] == ["population_scope"]
+    assert report["approved_robot_scope_count"] == 0
+
+
+def test_authority_conflict_also_fails_closed():
+    report = _synthetic_report(
+        [_series("listed", "listed"), _series("applicant", "applicant")],
+        robots=[
+            _robot(
+                [
+                    _robot_source("listed", "listed"),
+                    _robot_source("applicant", "applicant"),
+                ],
+                authority="another-authority",
+            )
+        ],
+    )
+    assert report["scopes"][0]["evidence_status"] == EVIDENCE_CONFLICT_REQUIRES_REVIEW
+    assert report["role_conflicts"][0]["conflict_fields"] == ["authority_key"]
+
+
+def test_unreviewed_or_incomplete_robot_sources_are_not_promoted():
+    series = [_series("listed", "listed"), _series("applicant", "applicant")]
+    sources = [
+        _robot_source("listed", "listed"),
+        _robot_source("applicant", "applicant"),
+    ]
+    unreviewed = _synthetic_report(series, robots=[_robot(sources, reviewed=False)])
+    assert unreviewed["scopes"][0]["evidence_status"] == INVENTORY_ONLY
+    assert unreviewed["unreviewed_robot_source_keys"] == ["applicant", "listed"]
+    assert unreviewed["approved_robot_scope_count"] == 0
+
+    incomplete_sources = [
+        _robot_source("listed", "listed", parser=None),
+        _robot_source("applicant", "applicant", approved_sha256=None),
+    ]
+    incomplete = _synthetic_report(series, robots=[_robot(incomplete_sources)])
+    assert incomplete["scopes"][0]["evidence_status"] == INVENTORY_ONLY
+    assert incomplete["invalid_evidence_entry_count"] == 2
+    assert incomplete["scopes"][0]["invalid_evidence_source_keys"] == [
+        "applicant",
+        "listed",
+    ]
+
+
+def test_reviewed_capture_pair_is_not_silently_promoted_to_approved():
+    report = _synthetic_report(
+        [_series("listed", "listed"), _series("applicant", "applicant")],
+        bindings=[
+            _binding("listed", "listed"),
+            _binding("applicant", "applicant"),
+        ],
+    )
+    scope = report["scopes"][0]
+    assert scope["evidence_status"] == REVIEWED_CAPTURE_PAIR_NOT_APPROVED
+    assert scope["reviewed_capture_pair_complete"] is True
+    assert scope["approved_robot_pair_complete"] is False
+    assert report["approved_robot_scope_count"] == 0
+
+    invalid = _synthetic_report(
+        [_series("listed", "listed"), _series("applicant", "applicant")],
+        bindings=[
+            _binding("listed", "listed", sha256="not-a-sha"),
+            _binding("applicant", "applicant"),
+        ],
+    )
+    assert invalid["scopes"][0]["evidence_status"] == PARTIAL_DOCUMENT_EVIDENCE
+    assert invalid["invalid_evidence_entry_count"] == 1
+
+
+def test_combined_robot_source_covers_both_populations_without_duplication():
+    report = _synthetic_report(
+        [_series("combined", "listed_and_applicant")],
+        robots=[_robot([_robot_source("combined", "listed_and_applicant")])],
+    )
+    scope = report["scopes"][0]
+    assert scope["evidence_status"] == APPROVED_ROBOT_PAIR
+    assert scope["approved_robot_populations"] == ["listed", "applicant"]
+    assert scope["approved_robot_source_keys"] == ["combined"]
+    assert len(report["rows"]) == 2
+    assert all(row["covering_series_keys"] == ["combined"] for row in report["rows"])
+
+
+def test_persistent_evidence_outputs_match_the_registries():
+    expected = _evidence_report()
+    monitoring = ROOT / "data/monitoring"
+    actual = _read_json(monitoring / "source_population_evidence.json")
+    assert actual == expected
+    with (monitoring / "source_population_evidence.csv").open(
+        encoding="utf-8", newline=""
+    ) as handle:
+        rows = list(csv.DictReader(handle))
+    assert rows == _scope_csv_rows(expected)
+    assert len(rows) == 100
