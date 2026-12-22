@@ -57325,11 +57325,11 @@
     },
     "rovigo": {
       "authority_key": "rovigo",
-      "checked_at": "2026-12-22T16:03:39.924774+00:00",
+      "checked_at": "2026-12-22T20:33:42.677708+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-22T16:03:39.924774+00:00",
+      "last_successful_check_at": "2026-12-22T20:33:42.677708+00:00",
       "requests": 3,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list"
@@ -57404,12 +57404,12 @@
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-wl_1.doc": {
           "first_seen_at": "2026-12-21T08:47:08.066428+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list",
-          "last_seen_at": "2026-12-22T16:03:39.924774+00:00"
+          "last_seen_at": "2026-12-22T20:33:42.677708+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-wl_1.doc": {
           "first_seen_at": "2026-12-21T08:47:08.066428+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list",
-          "last_seen_at": "2026-12-22T16:03:39.924774+00:00"
+          "last_seen_at": "2026-12-22T20:33:42.677708+00:00"
         }
       },
       "discovered_documents": [
@@ -57419,22 +57419,22 @@
       "external_links_for_review": [],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-22T16:03:39.924774+00:00",
+      "cycle_started_at": "2026-12-22T20:33:42.677708+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list": {
-          "sha256": "1a09774346aab07c8825ac28f2ed92c64c9002caab33129153c971edebc3ae8b",
+          "sha256": "ab2b97ecc960d940c4ee830b89ee74021815103f9bccc299fe5b3e4829d23bdd",
           "byte_size": 145350,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list",
-          "etag": "\"1797955420-gzip\"",
-          "last_modified": "Tue, 22 Dec 2026 16:03:40 GMT",
-          "last_checked_at": "2026-12-22T16:03:39.924774+00:00",
+          "etag": "\"1797971392-gzip\"",
+          "last_modified": "Tue, 22 Dec 2026 20:29:52 GMT",
+          "last_checked_at": "2026-12-22T20:33:42.677708+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "1a09774346aab07c8825ac28f2ed92c64c9002caab33129153c971edebc3ae8b",
+          "archived_sha256": "ab2b97ecc960d940c4ee830b89ee74021815103f9bccc299fe5b3e4829d23bdd",
           "capture_ids": [
-            "65b74dff-27ea-414b-85b5-d8080fb35812"
+            "6c60198d-955b-4554-ad0a-d8f223a58356"
           ],
           "capture_history": [
             {
@@ -58454,6 +58454,16 @@
               "byte_size": 145350,
               "content_type": "text/html; charset=UTF-8",
               "captured_at": "2026-12-22T16:03:41.585602+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "6c60198d-955b-4554-ad0a-d8f223a58356",
+              "source_key": "rovigo-robot-discovery",
+              "sha256": "ab2b97ecc960d940c4ee830b89ee74021815103f9bccc299fe5b3e4829d23bdd",
+              "byte_size": 145350,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-22T20:33:43.570583+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -61280,12 +61290,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-wl_1.doc",
           "etag": "\"17c00-6631f1ffb41fe\"",
           "last_modified": "Mon, 21 Dec 2026 06:39:51 GMT",
-          "last_checked_at": "2026-12-22T16:03:39.924774+00:00",
+          "last_checked_at": "2026-12-22T20:33:42.677708+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa",
           "capture_ids": [
-            "26979318-e4fe-4aca-9215-de981397d629"
+            "9b5cb8f0-9a88-4bb7-8731-43c6e0bad3e5"
           ],
           "capture_history": [
             {
@@ -61337,6 +61347,30 @@
               "captured_at": "2026-12-22T16:03:45.333450+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "9b5cb8f0-9a88-4bb7-8731-43c6e0bad3e5",
+              "source_key": "rovigo-robot-discovery",
+              "sha256": "0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa",
+              "byte_size": 97280,
+              "content_type": "application/msword",
+              "captured_at": "2026-12-22T20:33:46.200916+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "79933e2b-5218-4190-b780-e82bb2cb08eb",
+              "source_key": "rovigo-applicants",
+              "sha256": "0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa",
+              "byte_size": 97280,
+              "content_type": "application/msword",
+              "captured_at": "2026-12-22T20:33:47.353501+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-22T20:33:42.677708+00:00",
+              "population_scope": "applicant"
             }
           ]
         },
@@ -61347,12 +61381,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-wl_1.doc",
           "etag": "\"77c00-6631f1ee4153e\"",
           "last_modified": "Mon, 21 Dec 2026 06:39:33 GMT",
-          "last_checked_at": "2026-12-22T16:03:39.924774+00:00",
+          "last_checked_at": "2026-12-22T20:33:42.677708+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e",
           "capture_ids": [
-            "ae28c0a9-b5b6-4b32-afde-dd1c2feec770"
+            "270b4da8-b8b4-4215-9385-0ea0d4c46cb0"
           ],
           "capture_history": [
             {
@@ -61404,13 +61438,37 @@
               "captured_at": "2026-12-22T16:03:48.542640+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "270b4da8-b8b4-4215-9385-0ea0d4c46cb0",
+              "source_key": "rovigo-robot-discovery",
+              "sha256": "35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e",
+              "byte_size": 490496,
+              "content_type": "application/msword",
+              "captured_at": "2026-12-22T20:33:49.764167+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "71441d68-ffca-483b-b38b-05ec21eef5b8",
+              "source_key": "rovigo-listed",
+              "sha256": "35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e",
+              "byte_size": 490496,
+              "content_type": "application/msword",
+              "captured_at": "2026-12-22T20:33:51.336735+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-22T20:33:42.677708+00:00",
+              "population_scope": "listed"
             }
           ]
         }
       },
-      "population_mapping_reviewed": false,
+      "population_mapping_reviewed": true,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51100660117"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51162898328"
     },
     "trento": {
       "authority_key": "trento",
