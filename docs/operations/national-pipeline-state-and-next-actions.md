@@ -2,6 +2,8 @@
 
 **22 December 2026 · [Update debt by register](update-debt-2026-12-22.md)**. The national presence register covers 91 authorities, 17 of them partially. The paragraphs below are earlier checkpoints.
 
+**22 December 2026 · Evidence-aware source checkpoint.** The legacy inventory ledger accounts for both populations in 100/100 known scopes, but the reconciled [evidence report](../../data/monitoring/source_population_evidence.json) records 74 approved robot pairs, 10 reviewed capture pairs not approved, 2 partial-evidence scopes and 14 inventory-only scopes. The [scope ledger](../../data/monitoring/source_population_evidence.csv) is the working queue for the remaining 26: source/parser approval for the 10 captured pairs, missing-population/configuration resolution for the 2 partial scopes, then acquisition and review for the 14 inventory-only scopes. Do not rescan the 10 frozen pairs merely to improve the metric. The unmatched robot keys `ascoli-piceno-listed` and `parma-operational` require configuration reconciliation and count as no evidence. These states remain separate from the selected public release and from edition freshness.
+
 **13 December 2026 · [Coverage queue for all 32 gaps](coverage-106-2026-12-13.md)**. The [live directory](https://colazeta.github.io/italian-anti-mafia-whitelist/#prefectures) has 95 mapped authorities out of 106. Published observations remain at 74 authorities. The latest [five-file readback](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49120795885/job/151102544664) supersedes the [earlier audit checkpoint](publication-outcomes.md).
 
 The [first archive-only rehearsal](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49097433401/job/151027572057) successfully committed and re-read both Taranto populations and compared 621 observations against the national selection with 140 unchanged series. No hosted database or publication approval was involved. Check the [aggregate comparison](../publication/taranto-2026-12-11.json) separately from the row selection. Continue other eligible cases using the [archive delivery procedure](archive-delivery.md) while private SQL recovery remains pending.
@@ -243,3 +245,4 @@ validated family dependencies; avoid a full robot sweep when only one reviewed
 catalogue scope changes; replace opaque backfill error classes with closed
 stage/reason codes; consolidate review metadata into an indexed private operational
 view. None is permission to weaken source, privacy or publication gates.
+

@@ -162,6 +162,36 @@ A register scope is `source_population_complete = true` **only when both target 
 
 This means that finding the listed-company PDF never allows the discovery workflow to declare the Prefecture complete if the applicant population has not also been accounted for.
 
+`source_population_complete` is deliberately an **inventory** flag. It does not prove that original documents were captured, that a parser was approved, or that a public release contains the scope. Calling it without evidence inputs preserves this legacy behaviour and output shape.
+
+### Evidence-aware scope status
+
+Supplying both optional inputs adds a separate reconciliation without redefining the inventory flag:
+
+- `prefecture_robots.json` (`robots`);
+- `reviewed_capture_bindings.json` (`bindings`).
+
+Every evidence entry must reconcile to an inventory `source_series_key` with the same authority and population role. Approved robot evidence additionally requires `population_mapping_reviewed = true`, a URL, a parser and a valid approved SHA-256. Reviewed capture evidence requires the landing/source URLs, capture SHA-256, positive byte size and review URL. Missing or invalid fields do not count as evidence. Unmatched keys and invalid entries remain explicit configuration issues; authority/role conflicts block the affected scope rather than being silently ignored.
+
+Each scope then receives one `evidence_status` and a rule-derived `next_gate`:
+
+- `APPROVED_ROBOT_PAIR`: reviewed robot sources with approved parser/hash evidence cover both populations;
+- `REVIEWED_CAPTURE_PAIR_NOT_APPROVED`: reviewed captures cover both populations, but an approved robot pair is not reconciled;
+- `PARTIAL_DOCUMENT_EVIDENCE`: no complete approved robot or reviewed capture pair is reconciled; evidence is partial or split across inputs;
+- `INVENTORY_ONLY`: the inventory accounts for both populations, but reconciled document evidence does not;
+- `INVENTORY_INCOMPLETE`: the legacy inventory ledger itself remains incomplete;
+- `EVIDENCE_CONFLICT_REQUIRES_REVIEW`: contradictory authority or population-role declarations require resolution.
+
+These states measure source/document readiness only. An approved robot pair is a configuration/approval reconciliation, not a new durable-capture receipt; original-byte readback remains a separate gate. The states do not assert freshness, canonical entity coverage or public dissemination. Generate the deterministic report and scope ledger with:
+
+```bash
+PYTHONPATH=src python -m white_list_archive.acquisition.source_population_coverage \
+  --robot-profiles data/source_registry/prefecture_robots.json \
+  --reviewed-capture-bindings data/source_registry/reviewed_capture_bindings.json \
+  --output-json data/monitoring/source_population_evidence.json \
+  --output-scope-csv data/monitoring/source_population_evidence.csv
+```
+
 ## 9. Combined publications
 
 A source series with `population_scope = listed_and_applicant` satisfies both logical targets.
@@ -186,16 +216,21 @@ Completeness is assessed per register/regime, not merely per authority.
 
 Bologna demonstrates why: the ordinary provincial White List and the post-earthquake regime are distinct scopes. Discovering both populations for the ordinary register cannot silently satisfy the special-register coverage requirement.
 
-## 12. Current baseline effect
+## 12. Current baseline at 22 December 2026
 
-With the current 34 verified authority pages and 59 inventoried source series, the deterministic coverage generator creates **35 register/regime scopes**.
+The current 96 verified authority pages and 192 inventoried source series produce **100 register/regime scopes**. All 100 are inventory-complete for `listed` and `applicant`; the other ten authorities in the 106-authority universe still require primary-page/register discovery.
 
-At the current inventory stage:
+The evidence-aware reconciliation gives a different, deliberately separate result:
 
-- **30 scopes** account for both `listed` and `applicant`;
-- **5 scopes** remain incomplete/unresolved: Bari, Crotone, Milano, Sassari and Udine.
+- **74 scopes in 72 authorities** have an `APPROVED_ROBOT_PAIR`;
+- **10 scopes** have a `REVIEWED_CAPTURE_PAIR_NOT_APPROVED`;
+- **2 scopes** have `PARTIAL_DOCUMENT_EVIDENCE` (Ascoli Piceno ordinary and Ferrara reconstruction);
+- **14 scopes** remain `INVENTORY_ONLY`;
+- **26 scopes** therefore still require evidence work before they can be called approved pairs.
 
-These numbers are a discovery-progress metric, not a statement that applicants are absent in the unresolved authorities.
+The robot keys `ascoli-piceno-listed` and `parma-operational` do not reconcile to the inventory. They are reported as configuration defects and contribute no evidence. The [JSON report](../../data/monitoring/source_population_evidence.json) retains the full issues and per-population details; the [CSV ledger](../../data/monitoring/source_population_evidence.csv) provides the 100-scope queue and next gates.
+
+These numbers are discovery/evidence-progress metrics, not statements that applicants are absent, that editions are current, or that scopes have been published.
 
 ## 13. Scale-out rule
 
@@ -208,6 +243,7 @@ Before a source family is considered production-ready for a Prefecture/register:
 5. inventory all physical source series;
 6. bind each series to a validated parser family;
 7. validate that parser output preserves the population role;
-8. only then mark source-population coverage complete.
+8. reconcile exact source keys, authority/role mappings, original hashes and review evidence;
+9. only then mark the scope `APPROVED_ROBOT_PAIR`, while preserving the separate inventory flag.
 
-This rule is enforced by tests so that national scale-out cannot regress into “we found one White List file, therefore this Prefecture is done”.
+A reviewed capture pair remains `REVIEWED_CAPTURE_PAIR_NOT_APPROVED` until the source/parser approval gate is actually passed. These rules are enforced by tests so that national scale-out cannot regress into “we found one White List file, therefore this Prefecture is done” or “we captured two files, therefore both populations are approved”.

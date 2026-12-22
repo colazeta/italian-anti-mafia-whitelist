@@ -52,7 +52,7 @@ The project currently contains:
 - a live-verified private Cloudflare R2 content-addressed evidence backend for the frozen Cosenza source documents;
 - a data-driven model-population manifest and dense table-first Dataset Explorer;
 - a provenance-aware geography model for coordinates, ISTAT administrative geography and versioned NUTS;
-- a mandatory source-population completeness ledger requiring **both `listed` and `applicant`** populations for every authority/register scope before it can be considered source-complete.
+- a mandatory source-population inventory ledger requiring **both `listed` and `applicant`** populations for every authority/register scope, plus a separate evidence-aware ledger for approved robot pairs and reviewed captures.
 
 ## Validated Cosenza pilot
 
@@ -122,7 +122,11 @@ applicant
 
 A combined `listed_and_applicant` source satisfies both without creating fake duplicate source series. If only one population has been discovered, the other remains `UNRESOLVED_REQUIRES_REVIEW`; it is **never** interpreted as “not published”. Completeness is assessed per register/regime, so special registers such as Bologna post-sisma remain separate.
 
-At the **22 December 2026** review, 96 of 106 authorities have inventoried sources for both populations in all 100 known register scopes. The other 10 require further discovery. The [selected public release](data/publication/public_snapshot.json) contains 74 authorities, 77 registers and 142 sources. The national presence register adds partial observations for 17 more, reaching 91 authorities. Coverage is not freshness: [66 of the 77 registers](docs/operations/update-debt-2026-12-22.md) still show an edition of September or earlier. Run `white-list-source-population-coverage` for the discovery totals. Missing evidence leaves the relevant population unresolved.
+At the **22 December 2026** review, 96 of 106 authorities have inventoried sources for both populations in all 100 known register scopes. The other 10 require further discovery. This **100/100 is inventory coverage only**, not approved source/parser configuration coverage.
+
+The evidence-aware reconciliation currently finds **74 approved robot pairs in 72 authorities**, **10 reviewed capture pairs not yet approved**, **2 scopes with partial document evidence** and **14 inventory-only scopes**. Thus **26 of the 100 scopes still require evidence work**. The robot keys `ascoli-piceno-listed` and `parma-operational` are unreconciled configuration defects and count as no evidence. See the [evidence report](data/monitoring/source_population_evidence.json), the [100-scope ledger](data/monitoring/source_population_evidence.csv) and the [generation rule](docs/architecture/geography-and-population-coverage.md#evidence-aware-scope-status). Missing evidence leaves the relevant population unresolved.
+
+The [selected public release](data/publication/public_snapshot.json) is a separate measure: 74 authorities, 77 registers and 142 sources. The national presence register adds partial observations for 17 more, reaching 91 authorities. Coverage is not freshness: [66 of the 77 registers](docs/operations/update-debt-2026-12-22.md) still show an edition of September or earlier. Run `white-list-source-population-coverage` without optional inputs for the legacy inventory totals.
 
 ## Parser-family strategy
 
@@ -175,10 +179,11 @@ Raw/source evidence, internal row-level data and public releases are separate di
 18. Original bytes used by a production parser should be preserved and hash-verifiable when permitted.
 19. Geography enrichment never rewrites the source-supported address and always carries method/version/provenance.
 20. Administrative and NUTS geography are versioned reference systems, not timeless labels.
-21. Every verified authority/register scope must explicitly account for **listed + applicant** before source-population completeness can be true.
+21. Every verified authority/register scope must explicitly account for **listed + applicant** before inventory completeness can be true.
 22. Missing applicant/listed discovery means unresolved, never automatically “not published”.
 23. Persistent repository data must be represented in the machine-readable catalog.
 24. Product surfaces distinguish source, semantic, canonical, geography and release layers.
+25. Inventory completeness, reviewed capture pairs, approved robot pairs and public releases are separate states; none may be silently promoted into another.
 
 ## Repository layout
 
@@ -217,7 +222,7 @@ See the [27 September audit and evidence](docs/architecture/project-audit-2026-0
 
 ## Robot per Prefettura
 
-Ogni autorità ha un [robot dedicato di acquisizione](docs/architecture/prefecture-robots.md), eseguibile singolarmente o nel controllo nazionale giornaliero. La scheda **Robot** del portale mostra configurazione ed esiti; il workflow **Prefecture robots** controlla aggiornamenti e conserva le versioni acquisite. Le fonti e i parser approvati coprono 74 autorità; per le altre 32 resta esplicita la validazione da completare.
+Ogni autorità ha un [robot dedicato di acquisizione](docs/architecture/prefecture-robots.md), eseguibile singolarmente o nel controllo nazionale giornaliero. La scheda **Robot** del portale mostra configurazione ed esiti; il workflow **Prefecture robots** controlla aggiornamenti e conserva le versioni acquisite. Ci sono 74 profili con mapping delle popolazioni revisionato; dopo la riconciliazione con l'inventario, le coppie approvate complete coprono **74 registri in 72 autorità**. Per gli altri 32 profili il mapping non è revisionato. Il [ledger evidence-aware](data/monitoring/source_population_evidence.csv) separa le coppie approvate, le acquisizioni revisionate non ancora approvate e i registri ancora privi di evidenze riconciliate.
 
 ## Trasformazione automatica delle acquisizioni revisionate
 
