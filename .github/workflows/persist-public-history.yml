@@ -23,10 +23,10 @@ jobs:
     steps:
       # Never check out or execute the workflow artifact's code. Only consume
       # the closed-contract aggregate JSON, using trusted current-main code.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Resolve verified no-op for the exact upstream attempt
@@ -62,7 +62,7 @@ jobs:
           PY
       - name: Download the successful main release
         if: steps.history-mode.outputs.no_delta != 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id }}

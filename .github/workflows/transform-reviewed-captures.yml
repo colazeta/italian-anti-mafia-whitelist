@@ -93,7 +93,7 @@ jobs:
       code_revision: ${{ steps.freeze.outputs.code_revision }}
       robot_state_revision: ${{ steps.freeze.outputs.robot_state_revision }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
           fetch-depth: 1
@@ -128,14 +128,14 @@ jobs:
       AWS_EC2_METADATA_DISABLED: 'true'
     steps:
       - name: Check out frozen trusted main revision
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ needs.freeze-inputs.outputs.code_revision }}
           # Historical Git objects prove whether interpretation code changed.
           # No old code is executed, and absent objects forbid cross-revision reuse.
           fetch-depth: 0
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Prepare parser runtime
@@ -515,7 +515,7 @@ jobs:
             --public-report /tmp/public-actions/white-list-candidate-extract/summary.json
       - name: Retain aggregate candidate-extraction status only
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: white-list-candidate-extract-status-${{ matrix.shard }}-${{ github.run_id }}
           path: /tmp/public-actions/white-list-candidate-extract/summary.json
@@ -549,7 +549,7 @@ jobs:
 
       - name: Retain aggregate public operational verification only
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: white-list-transform-status-${{ matrix.shard }}-${{ github.run_id }}
           path: /tmp/public-actions/white-list-auto-transform/summary.json

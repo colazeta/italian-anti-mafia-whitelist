@@ -27,8 +27,8 @@ jobs:
       EVIDENCE_DATABASE_URL: ${{ secrets.EVIDENCE_DATABASE_URL }}
       AWS_EC2_METADATA_DISABLED: 'true'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install private evidence runtime
@@ -82,7 +82,7 @@ jobs:
                   json.dump(public_receipt, handle, indent=2)
           PY
       - name: Save redacted evidence-store verification receipts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: evidence-store-verification-${{ github.run_id }}-${{ github.run_attempt }}
           path: /tmp/private-evidence-check/*.verification.json

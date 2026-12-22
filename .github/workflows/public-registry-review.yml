@@ -196,10 +196,10 @@ jobs:
     timeout-minutes: 30
     environment: evidence-archive
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install -e '.[publication,storage]'
@@ -251,14 +251,14 @@ jobs:
           AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
           AWS_EC2_METADATA_DISABLED: 'true'
         run: python scripts/coverage_census.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         id: upload
         with:
           name: reviewed-national-${{ github.run_id }}-${{ github.run_attempt }}
           path: /tmp/reviewed-national/
           if-no-files-found: ignore
           retention-days: 30
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: rebased-review-proposals-${{ github.run_id }}-${{ github.run_attempt }}
           path: /tmp/reviewed-national-proposals/
@@ -279,11 +279,11 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: reviewed-national-${{ github.run_id }}-${{ github.run_attempt }}
           path: /tmp/reviewed-national/
@@ -307,9 +307,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Limit package resolution to signed Ubuntu sources
@@ -1145,14 +1145,14 @@ jobs:
         run: python scripts/public_check_receipt.py record
       - name: Save rendered acceptance evidence
         if: always() && steps.proof.outputs.reuse != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: public-rendered-evidence-attempt-${{ github.run_attempt }}
           path: test-results/
           retention-days: 14
       - name: Save link verification report
         if: ${{ !cancelled() && steps.validate_public.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: public-link-audit-attempt-${{ github.run_attempt }}
           path: /tmp/public-link-audit.json
@@ -1162,7 +1162,7 @@ jobs:
         run: echo 'Verified no release delta; no new public history to retain.'
       - name: Save reviewable public build
         if: success() && steps.intent.outputs.decision == 'selector_proposal_ready'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: public-portal-review-attempt-${{ github.run_attempt }}
           path: public-site/
@@ -1176,10 +1176,10 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Resolve the successful build artifact across preserve-only retries
@@ -1197,7 +1197,7 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('artifact_name=' + artifact + '\n')
           PY
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: ${{ steps.public-build.outputs.artifact_name }}
           path: public-site/
@@ -1269,8 +1269,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install source-only workbook QA
@@ -1285,8 +1285,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install -e '.[publication]'
@@ -1300,8 +1300,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install -e '.[publication]'
@@ -1309,7 +1309,7 @@ jobs:
         env:
           ALESSANDRIA_QA_DIR: /tmp/public-actions/alessandria-source-qa
         run: python scripts/qualify_alessandria_candidate.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: alessandria-safe-source-qa
           path: /tmp/public-actions/alessandria-source-qa
@@ -1323,8 +1323,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install -e '.[publication]'

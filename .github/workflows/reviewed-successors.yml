@@ -36,7 +36,7 @@ jobs:
       code_revision: ${{ steps.freeze.outputs.code_revision }}
       robot_state_revision: ${{ steps.freeze.outputs.robot_state_revision }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
           fetch-depth: 1
@@ -54,12 +54,12 @@ jobs:
     environment: evidence-archive
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.freeze-inputs.outputs.code_revision }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Set up the document readers

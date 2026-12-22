@@ -33,7 +33,7 @@ jobs:
       AWS_EC2_METADATA_DISABLED: 'true'
     steps:
       - name: Checkout release catalogue on main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -93,7 +93,7 @@ jobs:
           git ls-files --error-unmatch "$RELEASE_MANIFEST_INPUT" >/dev/null
 
       - name: Checkout exact code revision pinned by release
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ steps.release.outputs.code_revision }}
           clean: true
