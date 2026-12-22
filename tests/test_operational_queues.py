@@ -117,6 +117,11 @@ def test_queue_push_or_dispatch_requires_robot_trigger_and_compatible_inputs(mon
         ops.select_transform()
 
 
+def test_blocked_stage_reports_guard_message(capsys):
+    ops.report_blocked("refresh", ValueError("Changed refresh inputs"))
+    assert "refresh blocked ValueError Changed refresh inputs" in capsys.readouterr().out
+
+
 def test_compatible_inputs_require_ancestor_and_unchanged_review_paths(monkeypatch):
     run = {"head_sha": "b" * 40}
     execute = Mock(side_effect=[SimpleNamespace(returncode=0), SimpleNamespace(returncode=1)])
