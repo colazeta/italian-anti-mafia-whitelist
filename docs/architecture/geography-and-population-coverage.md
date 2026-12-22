@@ -177,7 +177,7 @@ Each scope then receives one `evidence_status` and a rule-derived `next_gate`:
 
 - `APPROVED_ROBOT_PAIR`: reviewed robot sources with approved parser/hash evidence cover both populations;
 - `REVIEWED_CAPTURE_PAIR_NOT_APPROVED`: reviewed captures cover both populations, but an approved robot pair is not reconciled;
-- `PARTIAL_DOCUMENT_EVIDENCE`: only one logical population has reconciled document evidence;
+- `PARTIAL_DOCUMENT_EVIDENCE`: no complete approved robot or reviewed capture pair is reconciled; evidence is partial or split across inputs;
 - `INVENTORY_ONLY`: the inventory accounts for both populations, but reconciled document evidence does not;
 - `INVENTORY_INCOMPLETE`: the legacy inventory ledger itself remains incomplete;
 - `EVIDENCE_CONFLICT_REQUIRES_REVIEW`: contradictory authority or population-role declarations require resolution.

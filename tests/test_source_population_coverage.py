@@ -550,6 +550,18 @@ def test_reviewed_capture_pair_is_not_silently_promoted_to_approved():
     assert invalid["scopes"][0]["evidence_status"] == PARTIAL_DOCUMENT_EVIDENCE
     assert invalid["invalid_evidence_entry_count"] == 1
 
+    mixed = _synthetic_report(
+        [_series("listed", "listed"), _series("applicant", "applicant")],
+        robots=[_robot([_robot_source("listed", "listed")])],
+        bindings=[_binding("applicant", "applicant")],
+    )
+    mixed_scope = mixed["scopes"][0]
+    assert mixed_scope["evidence_status"] == PARTIAL_DOCUMENT_EVIDENCE
+    assert mixed_scope["documented_populations"] == ["listed", "applicant"]
+    assert mixed_scope["approved_robot_pair_complete"] is False
+    assert mixed_scope["reviewed_capture_pair_complete"] is False
+    assert mixed_scope["next_gate"] == "COMPLETE_OR_REVIEW_DOCUMENT_EVIDENCE_PAIR"
+
 
 def test_combined_robot_source_covers_both_populations_without_duplication():
     report = _synthetic_report(

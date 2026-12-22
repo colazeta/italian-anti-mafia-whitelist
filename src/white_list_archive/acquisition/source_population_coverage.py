@@ -28,7 +28,7 @@ EVIDENCE_STATES = (
 NEXT_GATES = {
     APPROVED_ROBOT_PAIR: "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
     REVIEWED_CAPTURE_PAIR_NOT_APPROVED: "REVIEW_SOURCE_PARSER_AND_APPROVAL",
-    PARTIAL_DOCUMENT_EVIDENCE: "RESOLVE_MISSING_POPULATION_AND_CONFIGURATION_KEYS",
+    PARTIAL_DOCUMENT_EVIDENCE: "COMPLETE_OR_REVIEW_DOCUMENT_EVIDENCE_PAIR",
     INVENTORY_ONLY: "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
     INVENTORY_INCOMPLETE: "COMPLETE_SOURCE_SERIES_INVENTORY",
     EVIDENCE_CONFLICT_REQUIRES_REVIEW: "RESOLVE_ROLE_OR_AUTHORITY_CONFLICT",
@@ -245,8 +245,9 @@ def _add_evidence_coverage(
             "pair is reconciled. Source/parser approval remains open."
         ),
         PARTIAL_DOCUMENT_EVIDENCE: (
-            "Only some logical populations have reconciled approved robot or reviewed capture "
-            "evidence. Missing evidence is unresolved, not evidence of non-publication."
+            "Reconciled evidence does not form a complete approved robot or reviewed capture "
+            "pair; it may be missing a population or split across inputs. Missing evidence is "
+            "unresolved, not evidence of non-publication."
         ),
         INVENTORY_ONLY: (
             "Both populations are inventoried, but no reconciled approved robot or reviewed "

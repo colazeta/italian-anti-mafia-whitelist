@@ -2163,7 +2163,7 @@
       "applicant_status": "COVERED_SEPARATE_SERIES",
       "source_population_complete": true,
       "evidence_status": "PARTIAL_DOCUMENT_EVIDENCE",
-      "next_gate": "RESOLVE_MISSING_POPULATION_AND_CONFIGURATION_KEYS",
+      "next_gate": "COMPLETE_OR_REVIEW_DOCUMENT_EVIDENCE_PAIR",
       "approved_robot_pair_complete": false,
       "approved_robot_populations": [
         "applicant"
@@ -2180,7 +2180,7 @@
       "unreviewed_robot_source_keys": [],
       "invalid_evidence_source_keys": [],
       "evidence_conflict_source_keys": [],
-      "evidence_note": "Only some logical populations have reconciled approved robot or reviewed capture evidence. Missing evidence is unresolved, not evidence of non-publication."
+      "evidence_note": "Reconciled evidence does not form a complete approved robot or reviewed capture pair; it may be missing a population or split across inputs. Missing evidence is unresolved, not evidence of non-publication."
     },
     {
       "authority_key": "asti",
@@ -2986,7 +2986,7 @@
       "applicant_status": "COVERED_SEPARATE_SERIES",
       "source_population_complete": true,
       "evidence_status": "PARTIAL_DOCUMENT_EVIDENCE",
-      "next_gate": "RESOLVE_MISSING_POPULATION_AND_CONFIGURATION_KEYS",
+      "next_gate": "COMPLETE_OR_REVIEW_DOCUMENT_EVIDENCE_PAIR",
       "approved_robot_pair_complete": false,
       "approved_robot_populations": [
         "listed"
@@ -3003,7 +3003,7 @@
       "unreviewed_robot_source_keys": [],
       "invalid_evidence_source_keys": [],
       "evidence_conflict_source_keys": [],
-      "evidence_note": "Only some logical populations have reconciled approved robot or reviewed capture evidence. Missing evidence is unresolved, not evidence of non-publication."
+      "evidence_note": "Reconciled evidence does not form a complete approved robot or reviewed capture pair; it may be missing a population or split across inputs. Missing evidence is unresolved, not evidence of non-publication."
     },
     {
       "authority_key": "ferrara",
