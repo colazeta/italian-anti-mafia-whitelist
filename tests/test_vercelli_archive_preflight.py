@@ -129,3 +129,77 @@ def test_successor_exact_landing_and_receipts_fail_closed(monkeypatch):
     blobs[pins[1][1]] = b"wrong bytes"
     failed = check.audit_successor(Store(), state, scanner=lambda _: pytest.fail("unverified input parsed"))
     assert failed["profile_unverified"] and failed["landing_sha_verified"] and not failed["pdf_sha_verified"]
+
+
+def test_dec21_pins_only_exact_new_edition_and_no_old_label(monkeypatch):
+    landing_url = check.DEC21_LANDING[0]
+    pdf_url = check.DEC21_PDF[0]
+    landing = f'<a href="{pdf_url}">AGGIORNAMENTO W.L. AL 21 DICEMBRE 2026</a>'.encode()
+    pdf = b"%PDF- SYNTHETIC PRIVATE PAYLOAD"
+    pins = [(landing_url, sha256(landing).hexdigest(), len(landing)),
+            (pdf_url, sha256(pdf).hexdigest(), len(pdf))]
+    monkeypatch.setattr(check, "DEC21_LANDING", pins[0])
+    monkeypatch.setattr(check, "DEC21_PDF", pins[1])
+    resources, blobs = {}, {}
+    for (url, digest, size), raw, media in zip(pins, (landing, pdf),
+                                               ("text/html", "application/pdf"), strict=True):
+        blobs[digest] = raw
+        resources[url] = {"sha256": digest, "archived_sha256": digest,
+                          "byte_size": size, "content_type": media, "source_keys": [],
+                          "resolved_url": url, "role": "landing" if media == "text/html" else "candidate",
+                          "capture_history": [{"capture_id": "test", "source_key": "vercelli-robot-discovery",
+                                               "sha256": digest, "byte_size": size, "content_type": media,
+                                               "http_status": 200, "reference_date": None}]}
+    state = {"robots": {"vercelli": {"resources": resources}}}
+
+    class Store:
+        def read_digest_verified(self, key):
+            return blobs[key]
+
+    result = check.audit_dec21(Store(), state, scanner=lambda _: {"pages": 1})
+    assert result["scope"] == check.DEC21_SCOPE
+    assert result["robot_revision"] == check.DEC21_REVISION
+    assert result["landing_sha_verified"] and result["pdf_sha_verified"]
+    assert result["candidate_label_anchors"] == 1
+    assert not result["publication_eligible"] and not result["population_approval"]
+    assert not result["official_edition_date_approved"] and result["rows_released"] == 0
+    assert "SYNTHETIC PRIVATE" not in repr(result)
+    assert check.audit_successor(Store(), state)["profile_unverified"]
+    resources[pdf_url]["resolved_url"] = landing_url
+    wrong_route = check.audit_dec21(Store(), state, scanner=lambda _: pytest.fail("unbound source scanned"))
+    assert wrong_route["profile_unverified"] and not wrong_route["landing_sha_verified"]
+    resources[pdf_url]["resolved_url"] = pdf_url
+
+    # Test bad anchor using correct updated metadata and original hash: labels
+    # are an independent gate, not inferred from the URL or candidate date.
+    wrong = landing.replace(b"21 DICEMBRE", b"15 DICEMBRE")
+    digest = sha256(wrong).hexdigest()
+    monkeypatch.setattr(check, "DEC21_LANDING", (landing_url, digest, len(wrong)))
+    row = resources[landing_url]
+    row["sha256"] = row["archived_sha256"] = digest
+    row["capture_history"][0]["sha256"] = digest
+    blobs[digest] = wrong
+    fail = check.audit_dec21(Store(), state, scanner=lambda _: pytest.fail("unbound source scanned"))
+    assert fail["landing_sha_verified"] and not fail["pdf_sha_verified"]
+    assert fail["profile_unverified"] and fail["candidate_label_anchors"] == 0
+
+
+def test_dec21_date_clues_never_accept_old_or_unlabelled_dates():
+    pages = [Page("Aggiornamento al 21 dicembre 2026"),
+             Page("Aggiornamento al 15 dicembre 2026"), Page("21/12/2026")]
+    assert check.profile_pages(pages, date_pattern=check.DEC21_DATE)["pages_with_explicit_date"] == 1
+
+
+def test_dec21_existing_workflow_keeps_protected_path_and_bound_state():
+    from pathlib import Path
+    workflow = Path(".github/workflows/transform-reviewed-captures.yml").read_text()
+    start = workflow.index("      - name: Verify Vercelli 21 December edition clues")
+    end = workflow.index("      - name:", start + 10)
+    step = workflow[start:end]
+    assert "matrix.shard == 0" in step and "steps.load-capture-index.outcome == 'success'" in step
+    assert "steps.transform-contracts.outcome == 'success'" in step
+    assert "github.event_name == 'push'" in step and "Verify Vercelli 21 December source" in step
+    assert f"pin={check.DEC21_REVISION}" in step
+    assert 'git merge-base --is-ancestor "$pin" "$ROBOT_STATE_REVISION"' in step
+    assert '--dec21-state "${RUNNER_TEMP}/vercelli-dec21-state.json"' in step
+    assert "timeout-minutes: 2" in step

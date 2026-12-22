@@ -43,7 +43,7 @@ def indexed_pair(robot, report):
     return pair
 
 
-def _table_review(raw, population, captured_at, expected):
+def _table_review(raw, population, captured_at, expected, *, verified_capture=None):
     """Distinguish identical markup from a reconciled physical and dated population."""
     from .la_spezia_archive_preflight import review_source_content
     from .release_readiness import explicit_update_date
@@ -58,13 +58,34 @@ def _table_review(raw, population, captured_at, expected):
             page_marker = explicit_update_date(raw, captured_at)
         except ValueError:
             page_marker = None
-        return dict(status="diagnostic_only", page_update_marker=page_marker, edition_approved=False,
+        result = dict(status="diagnostic_only", page_update_marker=page_marker, edition_approved=False,
                     header_rows=counts.get("exact_header_rows", 0), blank_rows=counts.get("blank_rows", 0),
                     attributable=counts.get("data_shaped_rows_under_exact_header", 0),
                     unresolved=residual["unresolved_nonblank_rows"],
                     overlap=residual["unresolved_shape_counts"].get("exact_tuple_overlap_with_attributed_rows", 0),
                     other_notes=counts.get("note_other_review_required", 0),
                     outcomes=counts.get("outcome_nonblank_review_required", 0))
+        # Only the protected drift path supplies a verified exact capture.
+        # This second reader never changes the intake state or approves a source.
+        if population == "applicant" and verified_capture is not None:
+            try:
+                from zoneinfo import ZoneInfo
+                from .la_spezia_applicant import inspect_applicant
+
+                instant = rotation.transform._capture_timestamp_utc(verified_capture.get("captured_at"))
+                if (instant is None or verified_capture.get("captured_at") != captured_at
+                        or verified_capture.get("http_status") != 200):
+                    raise ValueError("Unbound capture")
+                independent = inspect_applicant(raw, digest=verified_capture.get("sha256"),
+                    size=verified_capture.get("byte_size"),
+                    observed=instant.astimezone(ZoneInfo("Europe/Rome")).date().isoformat())
+                if (independent["physical_rows"] != expected
+                        or independent["header_rows"] != result["header_rows"]):
+                    raise ValueError("Physical accounts differ")
+                result["independent_applicant_review"] = independent
+            except Exception:
+                result["independent_applicant_review"] = {"status": "unverified", "distribution": False}
+        return result
     except Exception:
         return {"status": "unverified"}
 
@@ -91,7 +112,8 @@ def _drift(robot, report, store, proofs):
         differences[scope] = compare(before, after, scope)
         if robot["authority_key"] == "la-spezia":
             differences[scope]["physical_review"] = _table_review(
-                after, scope, entry["state"]["captured_at"], differences[scope]["after_rows"])
+                after, scope, entry["state"]["captured_at"], differences[scope]["after_rows"],
+                verified_capture=entry["state"])
     return differences
 
 

@@ -636,6 +636,18 @@ def inspect_verona_hubs(report, store, proofs):
             meta = report["resources"][target]
             if str(meta.get("content_type", "")).split(";")[0].strip().lower() != "application/pdf":
                 continue
+            # A subsequent successful check can change the HTML wrapper while
+            # retaining the two exact pinned PDF originals. Re-read the current
+            # immutable landing capture and validate the role/link from scratch;
+            # never transfer a prior approval or accept a changed attachment.
+            current_landing = report["resources"][page_url]
+            item["pinned_landing_matches"] = (current_landing.get("sha256"),
+                                              current_landing.get("byte_size")) == (page_hash, page_size)
+            if start > pinned_start:
+                page_hash, page_size = current_landing.get("sha256"), current_landing.get("byte_size")
+            if (not isinstance(page_hash, str) or not rotation.transform._HEX64.fullmatch(page_hash)
+                    or type(page_size) is not int or not 0 < page_size <= rotation.MAX_HTML):
+                continue
             raw, proof = _read(report, store, start, page_url, "landing", page_hash, page_size,
                                expected_mime="text/html")
             proofs["dec22_"+role+"_landing"] = proof

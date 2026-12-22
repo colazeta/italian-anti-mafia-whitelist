@@ -739,7 +739,7 @@ def verona_hub_trial(monkeypatch):
                 report["captured_urls"].append(full)
     monkeypatch.setattr(review, "VERONA_HUB_PINS", tuple(pins))
     def entry(rep, url, kind, start):
-        assert rep is report and start == review.rotation.transform._capture_timestamp_utc(when)
+        assert rep is report and start == review.rotation.transform._capture_timestamp_utc(rep["checked_at"])
         row = dict(report["resources"][url])
         assert kind == ("landing" if url.split("/")[-1].startswith("hub-") else "candidate")
         return {"url": url, "state": row}
@@ -820,3 +820,33 @@ def test_verona_current_hub_requires_exact_fresh_role_receipts(verona_hub_trial,
     assert result["publications"] == 0 and not result["distribution"]
     if mutation not in {"wrong_pdf_bytes", "wrong_receipt_size"}:
         assert target not in reads
+
+
+@pytest.mark.parametrize("mutation", ["wrapper_only", "changed_attachment", "changed_role", "unverified_wrapper", "bad_size", "not_successful"])
+def test_verona_later_successful_wrapper_requires_fresh_exact_review(verona_hub_trial, mutation):
+    report, bodies, reads = verona_hub_trial
+    later = "2026-12-22T15:59:36.158567+00:00"
+    report["checked_at"] = report["last_successful_check_at"] = later
+    for observation in report["document_observations"].values():
+        observation["last_seen_at"] = later
+    hub, target = review.HOST + "/hub-listed", review.HOST + "/iscritte-21-12-2026.pdf"
+    bodies[hub] += b"<!-- changed wrapper -->"
+    if mutation == "changed_role":
+        bodies[hub] = bodies[hub].replace(b"iscritte</h1>", b"richiedenti</h1>")
+    if mutation != "unverified_wrapper":
+        report["resources"][hub].update(sha256=sha256(bodies[hub]).hexdigest(), byte_size=len(bodies[hub]))
+    if mutation == "changed_attachment":
+        bodies[target] += b"x"
+        report["resources"][target].update(sha256=sha256(bodies[target]).hexdigest(), byte_size=len(bodies[target]))
+    if mutation == "bad_size":
+        report["resources"][hub]["byte_size"] = review.rotation.MAX_HTML + 1
+    if mutation == "not_successful":
+        report["status"] = "partial"
+    result = review.inspect_verona_hubs(report, None, {})
+    assert result["publications"] == 0 and not result["distribution"] and not result["edition_approved"]
+    if mutation == "wrapper_only":
+        assert result["state"] == "diagnostic_role_hubs_verified"
+        assert result["populations"][0]["pinned_landing_matches"] is False
+        assert sorted(reads) == sorted(bodies)
+    else:
+        assert result["state"] != "diagnostic_role_hubs_verified"

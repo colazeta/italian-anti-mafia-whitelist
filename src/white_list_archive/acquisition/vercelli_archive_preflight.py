@@ -125,8 +125,26 @@ SUCCESSOR_DATE = re.compile(
     r"(?:15\s*[/.-]\s*12\s*[/.-]\s*2026|15\s+dicembre\s+2026)(?!\d)", re.I
 )
 
+# The 21 December source is a distinct, immutable successor; do not replace
+# the earlier pins or infer population roles from the filename or landing date.
+DEC21_REVISION = "26201a9ac3c26cc7e6616c206e6840f750fe81d1"
+DEC21_LANDING = (
+    "https://prefettura.interno.gov.it/it/prefetture/vercelli/evidenza/aggiornamento-wl-21-dicembre-2026",
+    "bc8a2bd3a8af50b363c957421e5a89dd67eac8e7b6706adf9c524a04c8d19ce6", 152786,
+)
+DEC21_PDF = (
+    "https://prefettura.interno.gov.it/sites/default/files/15/2026-12/aggiornamento-w.l-al-21-dicembre-2026.pdf",
+    "33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43", 446523,
+)
+DEC21_SCOPE = "vercelli_2026_12_21_pinned_source_only"
+DEC21_DATE = re.compile(
+    r"^(?:aggiornat[oaie]\s+al|aggiornamento\s*(?:al|del|:)|"
+    r"(?:elenco|white\s*list)\s+(?:al|del)|edizione\s*(?:del|:))\s*"
+    r"(?:21\s*[/.-]\s*12\s*[/.-]\s*2026|21\s+dicembre\s+2026)(?!\d)", re.I
+)
 
-def discovery_receipts(state, pin, content_type):
+
+def discovery_receipts(state, pin, content_type, *, exact_role=None):
     """Count matching indexed discovery receipts; not independent series receipts."""
     url, digest, size = pin
     resource = state["robots"]["vercelli"]["resources"][url]
@@ -134,6 +152,9 @@ def discovery_receipts(state, pin, content_type):
             or resource.get("byte_size") != size or resource.get("content_type") != content_type
             or resource.get("source_keys") != []):
         raise ValueError("Frozen resource identity mismatch")
+    if exact_role is not None and (
+            resource.get("resolved_url") != url or resource.get("role") != exact_role):
+        raise ValueError("Frozen resource route mismatch")
     ids = {receipt["capture_id"] for receipt in resource.get("capture_history", [])
            if receipt.get("source_key") == "vercelli-robot-discovery"
            and receipt.get("sha256") == digest and receipt.get("byte_size") == size
@@ -145,11 +166,12 @@ def discovery_receipts(state, pin, content_type):
     return len(ids)
 
 
-def audit_successor(store, state, *, scanner=None):
+def _audit_pinned_pair(store, state, *, scope, revision, landing_pin, pdf_pin,
+                       expected_labels, date_pattern, scanner=None, exact_roles=False):
     """Read exactly two pinned originals, emitting no raw labels, rows or locators."""
     report = {
-        "scope": "vercelli_2026_12_15_pinned_source_only",
-        "robot_revision": SUCCESSOR_REVISION, "review_only": True,
+        "scope": scope,
+        "robot_revision": revision, "review_only": True,
         "landing_sha_verified": False, "pdf_sha_verified": False,
         "population_approval": False, "official_edition_date_approved": False,
         "privacy_approved": False, "publication_eligible": False,
@@ -157,11 +179,11 @@ def audit_successor(store, state, *, scanner=None):
     }
     try:
         report["landing_discovery_receipts"] = discovery_receipts(
-            state, SUCCESSOR_LANDING, "text/html")
+            state, landing_pin, "text/html", exact_role="landing" if exact_roles else None)
         report["pdf_discovery_receipts"] = discovery_receipts(
-            state, SUCCESSOR_PDF, "application/pdf")
-        landing_url, landing_sha, landing_size = SUCCESSOR_LANDING
-        pdf_url, pdf_sha, pdf_size = SUCCESSOR_PDF
+            state, pdf_pin, "application/pdf", exact_role="candidate" if exact_roles else None)
+        landing_url, landing_sha, landing_size = landing_pin
+        pdf_url, pdf_sha, pdf_size = pdf_pin
         landing = _read(store, landing_sha, landing_size, MAX_HTML)
         report["landing_sha_verified"] = True
         parser = _Anchors(landing_url, [pdf_url])
@@ -172,14 +194,13 @@ def audit_successor(store, state, *, scanner=None):
         labels = parser.labels[pdf_url]
         report["exact_target_anchors"] = len(labels)
         report["candidate_label_anchors"] = sum(
-            label in {"agigiornamento w.l. al 15 dicembre 2026",
-                      "aggiornamento w.l. al 15 dicembre 2026"} for label in labels)
+            label in expected_labels for label in labels)
         if not report["candidate_label_anchors"]:
             raise ValueError("Expected attachment label not verified")
         raw = _read(store, pdf_sha, pdf_size, 500000)
         report["pdf_sha_verified"] = True
         if scanner is None:
-            report["pdf_profile"] = pdf_profile(raw, date_pattern=SUCCESSOR_DATE)
+            report["pdf_profile"] = pdf_profile(raw, date_pattern=date_pattern)
         else:
             report["pdf_profile"] = scanner(raw)
     except Exception:
@@ -187,22 +208,50 @@ def audit_successor(store, state, *, scanner=None):
     return report
 
 
+def audit_successor(store, state, *, scanner=None):
+    return _audit_pinned_pair(
+        store, state, scope="vercelli_2026_12_15_pinned_source_only",
+        revision=SUCCESSOR_REVISION, landing_pin=SUCCESSOR_LANDING,
+        pdf_pin=SUCCESSOR_PDF, date_pattern=SUCCESSOR_DATE,
+        expected_labels={"agigiornamento w.l. al 15 dicembre 2026",
+                         "aggiornamento w.l. al 15 dicembre 2026"},
+        scanner=scanner,
+    )
+
+
+def audit_dec21(store, state, *, scanner=None):
+    return _audit_pinned_pair(
+        store, state, scope=DEC21_SCOPE, revision=DEC21_REVISION,
+        landing_pin=DEC21_LANDING, pdf_pin=DEC21_PDF, date_pattern=DEC21_DATE,
+        expected_labels={"aggiornamento w.l. al 21 dicembre 2026",
+                         "agigiornamento w.l. al 21 dicembre 2026",
+                         "aggiornamento w.l. al 21/12/2026"},
+        scanner=scanner, exact_roles=True,
+    )
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--successor-state", type=Path)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--successor-state", type=Path)
+    group.add_argument("--dec21-state", type=Path)
     args = parser.parse_args()
+    state_path = args.dec21_state or args.successor_state
+    scope = DEC21_SCOPE if args.dec21_state else (
+        "vercelli_2026_12_15_pinned_source_only" if args.successor_state else SCOPE)
     try:
         config = StoreConfig.from_env()
         store = EvidenceStore(client_for(config), config)
-        if args.successor_state is not None:
-            if args.successor_state.stat().st_size > 100_000_000:
+        if state_path is not None:
+            if state_path.stat().st_size > 100_000_000:
                 raise ValueError("Frozen state size outside bound")
-            report = audit_successor(store, json.loads(args.successor_state.read_text(encoding="utf-8")))
+            runner = audit_dec21 if args.dec21_state else audit_successor
+            report = runner(store, json.loads(state_path.read_text(encoding="utf-8")))
         else:
             report = audit(store)
     except Exception:
-        report = {"scope": SCOPE if args.successor_state is None else "vercelli_2026_12_15_pinned_source_only",
-                  "protected_readback_unavailable": True, "publication_eligible": False}
+        report = {"scope": scope, "protected_readback_unavailable": True,
+                  "publication_eligible": False}
     print(json.dumps(report, sort_keys=True))
     return 0 if "pdf_profile" in report else 1
 
