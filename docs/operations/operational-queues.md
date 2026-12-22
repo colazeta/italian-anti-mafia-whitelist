@@ -81,6 +81,22 @@ impronte sufficienti a conferirle alla coorte. Con denominatore nullo il rapport
 Riportare separatamente il saldo effettivo delle presenze pubblicate, le nuove edizioni e
 l'avanzamento delle pratiche senza accredito. Le metriche di sola lettura non danno credito.
 
+### Allegato selezionato non più collegato
+
+`watch_selected` richiede che l’allegato pubblicato sia ancora collegato alla pagina ufficiale. Il vecchio indirizzo può
+continuare a rispondere con gli stessi byte dopo la sostituzione. Per le fonti uniche e per le autorità con più regimi,
+escluse dal controllo delle coppie, la coda confronta l’indirizzo selezionato con i collegamenti rilevati nello stesso turno.
+`review_unlinked_selection` indica le popolazioni interessate. Individuare il sostituto, il ruolo e la data dall’originale.
+Un controllo incompleto della pagina produce `recover_original_check`. Le tabelle web e i fogli condivisi restano esclusi,
+perché sono aggiornati nella stessa posizione. Nessuna nuova edizione è dedotta da questo segnale.
+
+### Coorte del 22 dicembre 2026
+
+Il [censimento](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51052804942/job/157629208261) aggiunge quattro versioni, per un totale di 28.
+Brindisi ha entrambe le date. Foggia, Perugia e Prato attendono la prova documentale. Le ricevute di Brindisi del 18 dicembre
+nella versione precedente, Cagliari del 13 e Lucca del 15 sono ora registrate in `edition-progress/`. L’indice societario e
+i totali per stato risultano in linea per quattro versioni su 28. Vedi i [debiti di aggiornamento](update-debt-2026-12-22.md).
+
 ### Prima coorte del 21 dicembre 2026
 
 Il [censimento verificato](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50794209779/job/156751988911) riguarda 106 autorità,

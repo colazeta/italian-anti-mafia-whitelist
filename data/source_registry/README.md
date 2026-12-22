@@ -20,7 +20,7 @@ Current baseline: 106 entries:
 
 White List landing pages that have been independently verified against an official public source. A URL enters this table only after verification; unverified URLs are not inferred from naming conventions.
 
-The 11 December 2026 inventory includes 79 verified primary pages for 106 authorities.
+The 22 December 2026 inventory includes 96 verified primary pages for 106 authorities.
 
 ### `national_index_authority_aliases.csv`
 
@@ -34,7 +34,7 @@ A deliberately heterogeneous pilot sample used to design source-series and parse
 
 Evidence-backed inventory of distinct recurring White List publications discovered inside verified authorities. A source series is more granular than an authority landing page: listed companies, applicants, sector-specific lists and special registers can all be separate series.
 
-The 11 December 2026 inventory includes 156 recurring series across 79 authorities. The [national roadmap](../../docs/operations/national-pipeline-state-and-next-actions.md) documents the paired discovery evidence and separates the 82 inventoried register scopes from the 77 in the selected public release.
+The 22 December 2026 inventory includes 192 recurring series across 96 authorities. The [national roadmap](../../docs/operations/national-pipeline-state-and-next-actions.md) documents the paired discovery evidence and separates the 100 inventoried register scopes from the 77 in the selected public release.
 
 The inventory demonstrates why one-row-per-Prefecture modelling is insufficient. Examples include:
 

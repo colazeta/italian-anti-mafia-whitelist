@@ -218,3 +218,69 @@ def test_partial_review_binds_edition_and_keeps_structural_holds():
                    dict(parsed=True), dict(reasons={'row_reconciliation': 2})):
         modified = dict(data, partial_reconciliation={'listed': dict(counts, **change)})
         assert pipeline.partial_route(item, modified) is None
+
+
+def _unlinked_case():
+    page = 'https://example.org/white-list'
+    source = dict(authority_key='sample', register_key='sample-ordinary', source_key='sample-combined',
+                  population_scope='listed_and_applicant', sha256='1'*64, source_page_url=page,
+                  resource_url='https://example.org/old.pdf', reference_date='2026-09-07')
+    robot = dict(authority_key='sample', landing_pages=[page])
+    snapshot = dict(authority_key='sample', status='changed', checked_at='2026-12-22T11:44:00+00:00',
+                    last_successful_check_at='2026-12-22T11:44:00+00:00',
+                    captured_urls=[page, source['resource_url'], 'https://example.org/new.pdf'],
+                    discovered_documents=['https://example.org/new.pdf'])
+    census = dict(report_verified=True, selector='s', revision='rev', roster=1, gaps=0,
+                  selected_refresh=dict(series_checks=[
+                      dict(source='sample-combined', check='same_bytes_at_selected_url')]),
+                  replacements=dict(results={}))
+    return source, robot, snapshot, census
+
+
+def _only_action(source, robot, snapshot, census):
+    result, packets = pipeline.plan(census, 'rev', dict(release_tag='s'), dict(sources=[source]),
+                                    dict(robots={'sample': snapshot}), dict(robots=[robot]), [], review)
+    assert not packets
+    item, = result['work']
+    return item
+
+
+def test_combined_list_removed_from_its_page_is_not_reported_as_settled():
+    # The superseded file still answers with the approved bytes at its old address.
+    source, robot, snapshot, census = _unlinked_case()
+    item = _only_action(source, robot, snapshot, census)
+    assert item['action'] == 'review_unlinked_selection'
+    assert item['unlinked'] == ['listed_and_applicant']
+    assert item['reconciliation']['distribution'] is False
+    assert 'originals' not in item and 'version' not in item
+    snapshot['discovered_documents'].append(source['resource_url'])
+    assert _only_action(source, robot, snapshot, census)['action'] == 'watch_selected'
+
+
+@pytest.mark.parametrize('url', ['https://example.org/white-list', 'https://example.org/elenco.php',
+                                 'https://sheets.example.org/pub?gid=0&output=csv'])
+def test_a_source_updated_in_place_needs_no_attachment_link(url):
+    source, robot, snapshot, census = _unlinked_case()
+    source['resource_url'] = url
+    assert _only_action(source, robot, snapshot, census)['action'] == 'watch_selected'
+
+
+@pytest.mark.parametrize('bad', [dict(status='partial'), dict(status='error'), dict(checked_at=None),
+                                 dict(last_successful_check_at='2026-12-21T11:44:00+00:00'),
+                                 dict(captured_urls=[]), dict(authority_key='other')])
+def test_incomplete_page_check_never_rests(bad):
+    source, robot, snapshot, census = _unlinked_case()
+    snapshot.update(bad)
+    assert _only_action(source, robot, snapshot, census)['action'] == 'recover_original_check'
+
+
+def test_published_december_pairs_are_credited_once_with_their_live_jobs():
+    docs = pipeline.load_progress()
+    live = {d['trial'] for d in docs if all('live_job' in p for p in d['products'].values())}
+    assert {'brescia-2026-12-15', 'brindisi-2026-12-18',
+            'cagliari-2026-12-13', 'lucca-2026-12-15'} <= live
+    cohort = [dict(authority=c['authority'], register=c['register'], originals=c['originals'],
+                   version=c['version'], verified=c['verified']) for c in pipeline.load_cohorts()]
+    counts = pipeline.progress(cohort, docs)
+    assert counts['companies']['live'] == counts['aggregates']['live'] == len(live)
+    assert counts['register']['live'] == 0

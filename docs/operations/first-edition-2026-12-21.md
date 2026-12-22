@@ -2,6 +2,8 @@
 
 Il [censimento verificato](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50904660296/job/157133649914) esamina le 32 autorità fuori dalla selezione storica. La [verifica online](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50904660170/job/157135681645) conferma 77 autorità con presenze. Oristano (125), Savona (135) e Venezia (662) sono parziali. I tre confronti successivi segnalano conflitti con prove già archiviate. Preservare entrambe le versioni e confrontare configurazione, selettore e impronte prima di estendere la copertura.
 
+> **Aggiornamento del 22 dicembre.** Dopo #659 e #660 le autorità senza presenze sono 15 su 106. L’elenco corrente è nei [debiti di aggiornamento](update-debt-2026-12-22.md). La tabella seguente conserva la fotografia precedente.
+
 ## Le 29 autorità senza posizioni
 
 I collegamenti contati sono quelli riconosciuti per ruolo nel censimento. Lo zero indica che il controllo non ha identificato un collegamento univoco nella categoria. Può esistere una tabella nella pagina. Il prossimo censimento prevale su questa fotografia.

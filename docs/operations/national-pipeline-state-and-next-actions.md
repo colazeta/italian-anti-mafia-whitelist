@@ -1,5 +1,7 @@
 # National pipeline and research roadmap
 
+**22 December 2026 · [Update debt by register](update-debt-2026-12-22.md)**. The national presence register covers 91 authorities, 17 of them partially. The paragraphs below are earlier checkpoints.
+
 **13 December 2026 · [Coverage queue for all 32 gaps](coverage-106-2026-12-13.md)**. The [live directory](https://colazeta.github.io/italian-anti-mafia-whitelist/#prefectures) has 95 mapped authorities out of 106. Published observations remain at 74 authorities. The latest [five-file readback](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49120795885/job/151102544664) supersedes the [earlier audit checkpoint](publication-outcomes.md).
 
 The [first archive-only rehearsal](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49097433401/job/151027572057) successfully committed and re-read both Taranto populations and compared 621 observations against the national selection with 140 unchanged series. No hosted database or publication approval was involved. Check the [aggregate comparison](../publication/taranto-2026-12-11.json) separately from the row selection. Continue other eligible cases using the [archive delivery procedure](archive-delivery.md) while private SQL recovery remains pending.
