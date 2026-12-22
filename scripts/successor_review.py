@@ -113,6 +113,22 @@ PINS = {
 }
 
 
+# Preserve the December 4 Verona pins above as the historical review.
+# Current discovery evidence from robot-state 81508d37038e71d3f59f234dac6aeb0361303246,
+# robot-report-6, run 51048900080. No date is derived from either PDF filename.
+VERONA_HUB_WHEN = "2026-12-22T11:55:43.757782+00:00"
+VERONA_HUB_PINS = (
+    ("listed", "/it/prefetture/verona/white-list-elenco-imprese-iscritte",
+     "d20b0d1e113d18af800c810984a279d05976ea9d17948a02840d5aa9f8b5ff17", 78008,
+     "/sites/default/files/89/2026-12/iscritte-21-12-2026.pdf",
+     "eaf28cd789e67ab24d9f5bb8509df8ed6cf1023ac01dabc5b423eacfc7eee827", 1057355),
+    ("applicant", "/it/prefetture/verona/white-list-elenco-imprese-richiedenti-iscrizione",
+     "a6017ac1aa2178e843775a81476477545c7fdf7ad00e9b93c813bab66853d42f", 77642,
+     "/sites/default/files/89/2026-12/richiedenti-21-12-2026ori.xls_.pdf",
+     "774a31905ccbd3b009020e7652e372be46af216f7dc77d6400d6a053d7db935c", 334446),
+)
+
+
 def link_clues(raw, page, target, role, day, authority=None):
     from coverage_census import Headings, classify
     parser, headings = _Anchors(page, [target]), Headings()
@@ -453,15 +469,204 @@ def document_clues(raw, path, role, day):
         return result
 
 
-def _read(report, store, start, url, role, digest, size):
+def _read(report, store, start, url, role, digest, size, *, expected_mime=None):
     entry = rotation._entry(report, url, role, start)
     if (not entry or report["resources"][url].get("resolved_url") != url
             or entry["state"]["sha256"] != digest or entry["state"]["byte_size"] != size):
         raise ValueError("Pinned check differs")
+    if expected_mime is not None and any(
+            str(meta.get("content_type", "")).split(";")[0].strip().lower() != expected_mime
+            for meta in (entry["state"], report["resources"][url])):
+        raise ValueError("Pinned MIME differs")
     raw, proof = rotation._verify(store, entry)
-    if len(raw) != size or sha256(raw).hexdigest() != digest or proof["sha256"] != digest:
+    if (len(raw) != size or sha256(raw).hexdigest() != digest or proof["sha256"] != digest
+            or expected_mime is not None and proof.get("byte_size") != size):
         raise ValueError("Pinned original differs")
     return raw, proof
+
+
+def _visible_hub_node(node):
+    """Static archived markup only: reject explicit hidden or collapsed context."""
+    hidden_classes = {"hidden", "hide", "d-none", "visually-hidden", "sr-only",
+                      "screen-reader-only", "element-invisible", "element-hidden",
+                      "visuallyhidden", "is-hidden", "u-hidden", "js-hide"}
+    for ancestor in [node, *node.iterancestors()]:
+        if not isinstance(ancestor.tag, str):
+            return False
+        tag = ancestor.tag.casefold()
+        attrib = ancestor.attrib
+        if (tag in {"template", "script", "style", "noscript"}
+                or tag in {"details", "dialog"} and "open" not in attrib
+                or any(k in attrib for k in ("hidden", "inert"))
+                or attrib.get("aria-hidden", "false").strip().casefold() != "false"):
+            return False
+        classes = set(attrib.get("class", "").casefold().split())
+        # Also refuse responsive "d-md-none" etc.; this is not browser
+        # rendering and an indeterminate visibility must not confirm a role.
+        if (classes & hidden_classes
+                or "collapse" in classes and "show" not in classes
+                or any(re.fullmatch(r"d-(?:[a-z]+-)?none|(?:hidden|hide)-(?:xs|sm|md|lg|xl|xxl|mobile|desktop)", cls)
+                       for cls in classes)):
+            return False
+        style = re.sub(r"/\*.*?\*/", "", attrib.get("style", "").casefold(), flags=re.S)
+        style = re.sub(r"\s+", "", style)
+        if re.search(r"(?:^|;)(?:display:none|visibility:(?:hidden|collapse)|opacity:(?:0(?:\.0+)?|\.0+))(?:!important)?(?:;|$)", style):
+            return False
+    return True
+
+
+def verona_hub_link_review(raw, page, target, role):
+    """Strictly bounded H1+direct attachment check for the exact Verona hub.
+
+    Never use a filename to establish a role, and never emit labels or HTML.
+    A static markup result is not a browser visibility or document approval.
+    """
+    from urllib.parse import unquote, urljoin, urlsplit
+    from lxml import html
+    from coverage_census import classify
+    if role not in {"listed", "applicant"} or len(raw) > rotation.MAX_HTML:
+        raise ValueError("Hub bounds")
+    tree = html.fromstring(raw.decode("utf-8", errors="strict"),
+                           parser=html.HTMLParser(no_network=True))
+    headings = tree.xpath("//h1")
+    anchors = tree.xpath("//a[@href]")
+    if len(anchors) > 10_000 or tree.xpath("//base[@href]"):
+        raise ValueError("Hub link bounds")
+    historical = re.compile(r"\b(?:archivio|storic[oaie]|precedent[ei]|sostituit[oaie]|"
+                            r"superat[oaie]|modul[oi]|facsimile)\b")
+    def text(node):
+        # Do not let a hidden descendant supply the role or label.
+        for child in node.iterdescendants():
+            if (isinstance(child.tag, str) and not _visible_hub_node(child)
+                    and child.text_content().strip()):
+                raise ValueError("Hidden role text")
+        value = " ".join(node.text_content().casefold().split())
+        if len(value) > 2_000:
+            raise ValueError("Hub label bound")
+        return value
+
+    title_matches = False
+    if len(headings) == 1 and _visible_hub_node(headings[0]):
+        title = text(headings[0])
+        title_matches = (classify(title, "verona") == role
+                         and bool(re.search(r"\belenc(?:o|hi)\b", title))
+                         and bool(re.search(r"\bwhite[\s-]*list\b", title))
+                         and not historical.search(title))
+
+    attachment_anchors, exact_anchors = [], []
+    for anchor in anchors:
+        href = anchor.get("href")
+        if not isinstance(href, str) or len(href) > 2_000:
+            raise ValueError("Hub link bound")
+        resolved = urljoin(page, href)
+        if resolved == target:
+            exact_anchors.append(anchor)
+        # Extra documents, even hidden, older or off-host, veto the proof.
+        if re.search(r"\.(?:pdf|docx?|xlsx?|ods|zip)$",
+                     unquote(urlsplit(resolved).path), re.IGNORECASE):
+            attachment_anchors.append(anchor)
+    visible_exact = len(exact_anchors) == 1 and _visible_hub_node(exact_anchors[0])
+    conflict = False
+    if visible_exact:
+        anchor = exact_anchors[0]
+        # File-like text never supplies a positive role. An opposite role
+        # token or historical/form wording is merely a conservative veto.
+        label = text(anchor)
+        visible_exact = bool(label)
+        # Reject explicit archived sections around this anchor, without
+        # treating an unrelated navigation menu as its document title.
+        for ancestor in [anchor, *anchor.iterancestors()]:
+            for attr in ("id", "class", "aria-label"):
+                context = re.sub(r"[-_.]+", " ", ancestor.get(attr, "").casefold())
+                conflict |= bool(historical.search(context))
+        for sibling in anchor.itersiblings(preceding=True):
+            if isinstance(sibling.tag, str) and sibling.tag in {"h2", "h3", "h4"}:
+                conflict |= bool(historical.search(text(sibling)))
+                break
+        for value in (label, anchor.get("title", ""), anchor.get("aria-label", "")):
+            value = " ".join(value.casefold().split())
+            if len(value) > 2_000:
+                raise ValueError("Hub label bound")
+            veto = re.sub(r"[-_.]+", " ", value)
+            hint = _population_label(veto)
+            conflict |= (hint not in (None, role) or bool(historical.search(veto))
+                         or bool(re.search(r"\b(?:domanda di iscrizione|come iscriversi)\b", veto)))
+    return dict(unique_role_heading=title_matches, exact_links=len(exact_anchors),
+                visible_exact_link=visible_exact, document_links=len(attachment_anchors),
+                conflicting_role_or_history=conflict,
+                accepted=bool(title_matches and visible_exact and not conflict
+                              and attachment_anchors == exact_anchors))
+
+
+def inspect_verona_hubs(report, store, proofs):
+    """Only the fixed December 22 pair, same successful frozen robot check.
+
+    Retain the December 4 review separately. A later check is allowed only if
+    every exact original still matches, the two discoveries remain current,
+    and the current immutable capture receipts are re-read. Nothing here
+    binds a series, feeds a trial or changes the existing delivery route.
+    """
+    result = dict(state="not_current", populations=[], candidate_date_clue=None,
+                  edition_approved=False, parser_binding_approved=False,
+                  privacy_approved=False, distribution=False, publications=0)
+    checked = report.get("checked_at")
+    start = rotation.transform._capture_timestamp_utc(checked)
+    pinned_start = rotation.transform._capture_timestamp_utc(VERONA_HUB_WHEN)
+    if (report.get("authority_key") != "verona" or start is None or pinned_start is None
+            or start < pinned_start or report.get("last_successful_check_at") != checked
+            or report.get("status") not in ("baseline", "changed", "unchanged")):
+        return result
+    expected = {HOST + pin[4] for pin in VERONA_HUB_PINS}
+    if (len(report.get("discovered_documents", [])) != 2
+            or set(report["discovered_documents"]) != expected
+            or not expected.issubset(report.get("captured_urls", []))):
+        return result
+    result["state"] = "incomplete_review"
+    for role, page, page_hash, page_size, path, digest, size in VERONA_HUB_PINS:
+        item = dict(population=role, sha256=digest, bytes=size,
+                    original_verified=False, landing_verified=False)
+        result["populations"].append(item)
+        try:
+            page_url, target = HOST + page, HOST + path
+            obs = report["document_observations"][target]
+            if (obs.get("landing_page") != page_url
+                    or obs.get("first_seen_at") != VERONA_HUB_WHEN
+                    or obs.get("last_seen_at") != checked):
+                continue
+            meta = report["resources"][target]
+            if str(meta.get("content_type", "")).split(";")[0].strip().lower() != "application/pdf":
+                continue
+            raw, proof = _read(report, store, start, page_url, "landing", page_hash, page_size,
+                               expected_mime="text/html")
+            proofs["dec22_"+role+"_landing"] = proof
+            item["landing_verified"] = True
+            item["links"] = verona_hub_link_review(raw, page_url, target, role)
+            if not item["links"]["accepted"]:
+                continue
+            documents, _, _ = rotation.robots.discover_links(raw, page_url,
+                                                              ["prefettura.interno.gov.it"], "verona")
+            if set(documents) != {target}:
+                continue
+            raw, proof = _read(report, store, start, target, "candidate", digest, size,
+                               expected_mime="application/pdf")
+            if not raw.startswith(b"%PDF-"):
+                continue
+            proofs["dec22_"+role+"_original"] = proof
+            item["original_verified"] = True
+            # Reuse the ordinary bounded PDF heading profile. This is not a
+            # verified edition date or full logical/table census.
+            item["document"] = document_clues(raw, path, role, None)
+        except Exception:
+            # Closed outcome only: do not log any source values.
+            continue
+    if (len(result["populations"]) == 2 and all(
+            item["original_verified"] and item["landing_verified"]
+            and item.get("links", {}).get("accepted")
+            and item.get("document", {}).get("matching_heading_role")
+            and not item["document"].get("conflicting_heading_role", True)
+            for item in result["populations"])):
+        result["state"] = "diagnostic_role_hubs_verified"
+    return result
 
 
 def inspect(ledger, state, store):
@@ -491,6 +696,13 @@ def inspect(ledger, state, store):
         proofs, cache = {}, {}
         private[key] = proofs
         result["state"] = "incomplete_review"
+        if key == "verona" and start >= rotation.transform._capture_timestamp_utc(VERONA_HUB_WHEN):
+            # Do not let the December 4 review (or its date clue) silently
+            # transfer to the December 22 pair. The nested diagnostic cannot
+            # produce linked_originals_for_review or an intake packet.
+            result["state"] = "not_current"
+            result["current_role_hubs"] = inspect_verona_hubs(report, store, proofs)
+            continue
         for role, page, page_hash, page_size, path, digest, size in pins:
             item = dict(population=role, sha256=digest, bytes=size,
                         original_verified=False, landing_verified=False)
@@ -576,4 +788,9 @@ def inspect(ledger, state, store):
                         .get("margins", {}).get("margin_counts", {}).get("opposite_title_pages", 0))))
                for i in result["populations"]):
             result["state"] = "linked_originals_for_review"
+    if "vibo-valentia" in rows and not rows["vibo-valentia"]:
+        from vibo_successor_review import inspect as inspect_vibo
+        vibo_proofs, vibo_result = inspect_vibo(state["robots"].get("vibo-valentia", {}), store)
+        private["vibo-valentia"] = vibo_proofs
+        results.append(vibo_result)
     return private, dict(results=results, approvals=0, publications=0)

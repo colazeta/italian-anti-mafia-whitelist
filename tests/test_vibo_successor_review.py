@@ -1,0 +1,150 @@
+from hashlib import sha256
+from uuid import uuid4
+
+import pytest
+
+from test_reviewed_publication_isolation import script
+
+vibo = script("vibo_successor_review")
+
+
+def html(role, *, label=None, hidden='', other='', duplicate=False):
+    page, original = vibo.PINS[role]
+    h={'listed':'Aziende iscritte','applicant':'Elenco aziende richiedenti l’iscrizione','combined_check_only':'Stampa generica'}[role]
+    target=original[0]
+    label=label or ('Aziende che hanno fatto richiesta di iscrizione' if role=='applicant' else h)
+    a=f'<a href="{target}" {hidden}>{label}</a>'
+    return (f'<html><h1>{h}</h1>{a}{a if duplicate else ""}{other}</html>').encode()
+
+
+def pdf(role, *, footer='aggiornata al 14/12/2026', extra_unresolved=False, heading=None):
+    w,h=840,600
+    body=[]
+    def write(x,y,txt,size=12):
+        if txt:
+            txt=txt.replace("\\","\\\\").replace("(","\\(").replace(")","\\)")
+            body.append(f"BT /F1 {size} Tf {x} {y} Td ({txt}) Tj ET")
+    write(40,h-35,'Prefettura di Vibo Valentia')
+    write(40,h-55,heading or {'listed':'AZIENDE ISCRITTE','applicant':'AZIENDE CHE HANNO FATTO RICHIESTA DI ISCRIZIONE','combined_check_only':'STAMPA GENERICA'}[role])
+    headers=['RAGIONE SOCIALE','SEDE LEGALE','SEDE SECONDARIA','CFIS-PIVA','SEZIONE','DATA RICHIESTA']+(['DATA ISCRIZIONE','DATA SCADENZA'] if role=='listed' else [])+['STATO','NUN TRIB','DATA PROVV']
+    values=['SYNTHETIC PRIVATE','Comune','','00000000001','01','01/01/2026']+(['01/02/2026','01/02/2027'] if role=='listed' else [])+['ISCRITTA' if role=='listed' else 'ISTRUTTORIA','','']
+    if role!='combined_check_only':
+        rows=[headers,values]+([[None]*len(headers)] if extra_unresolved else [])
+        for i,row in enumerate(rows):
+            for j,text in enumerate(row):
+                body.append(f"{25+j*70} {430-i*30} 70 30 re S")
+                write(28+j*70,440-i*30,text,6)
+    write(40,40,footer,10)
+    stream=("\n".join(body)+"\n").encode()
+    objects=(b"<< /Type /Catalog /Pages 2 0 R >>", b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+             f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>".encode(),
+             b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+             f"<< /Length {len(stream)} >>\nstream\n".encode()+stream+b"endstream")
+    raw=bytearray(b"%PDF-1.4\n")
+    offsets=[]
+    for i, obj in enumerate(objects,1):
+        offsets.append(len(raw));raw+=f"{i} 0 obj\n".encode()+obj+b"\nendobj\n"
+    xref=len(raw);raw+=b"xref\n0 6\n0000000000 65535 f \n"
+    for off in offsets: raw+=f"{off:010d} 00000 n \n".encode()
+    raw+=f"trailer << /Root 1 0 R /Size 6 >>\nstartxref\n{xref}\n%%EOF\n".encode()
+    return bytes(raw)
+
+
+@pytest.mark.parametrize('role',vibo.PINS)
+def test_visible_hub_role_is_exact(role):
+    page, doc=vibo.PINS[role]
+    x=vibo.landing_clues(html(role),vibo.HOST+page[0],vibo.HOST+doc[0],role)
+    assert x['role_association']
+    hidden=vibo.landing_clues(html(role,hidden='aria-hidden="true"'),vibo.HOST+page[0],vibo.HOST+doc[0],role)
+    assert not hidden['role_association']
+    dup=vibo.landing_clues(html(role,duplicate=True),vibo.HOST+page[0],vibo.HOST+doc[0],role)
+    assert not dup['role_association']
+
+
+def test_ambiguous_label_and_competing_document_refused():
+    role='applicant'; page, doc=vibo.PINS[role]
+    for kw in [dict(label='Aziende iscritte'),dict(other='<a href="/sites/default/files/17/2026-12/historical.pdf">Aziende che hanno fatto richiesta di iscrizione</a>')]:
+        assert not vibo.landing_clues(html(role,**kw),vibo.HOST+page[0],vibo.HOST+doc[0],role)['role_association']
+    raw=f'<h1>White List</h1><a href="{doc[0]}">aziende_richiesta.pdf</a>'.encode()
+    assert not vibo.landing_clues(raw,vibo.HOST+page[0],vibo.HOST+doc[0],role)['role_association']
+
+
+@pytest.mark.parametrize('role',['listed','applicant'])
+def test_pdf_explicit_update_and_physical_rows(role):
+    x=vibo.document_profile(pdf(role),role)
+    assert x['explicit_update_date_clue']=='2026-12-14'
+    assert x['population_heading_agreement']
+    assert x['candidate_rows']==1 and x['physical_partition_reviewable']
+    assert 'SYNTHETIC PRIVATE' not in str(x) and '00000000001' not in str(x)
+    assert not vibo.document_profile(pdf(role,extra_unresolved=True),role)['physical_partition_reviewable']
+    assert vibo.document_profile(pdf(role,footer='14/12/2026'),role)['explicit_update_date_clue'] is None
+    assert not vibo.document_profile(pdf(role,heading='STAMPA GENERICA'),role)['population_heading_agreement']
+
+
+def test_combined_is_never_an_extra_population():
+    x=vibo.document_profile(pdf('combined_check_only'),'combined_check_only')
+    assert x['candidate_rows']==0 and not x['physical_partition_reviewable']
+
+
+def test_bound_sweep_reads_all_six_then_marks_only_private_review(monkeypatch):
+    # Simulate the protected archive I/O only; every actual receipt/byte gate
+    # below is still exercised with six distinct locally generated originals.
+    raw={};pins={};resources={};when=vibo.CHECKED
+    for role,original in vibo.PINS.items():
+        pairs=[]
+        for idx,b in enumerate((html(role),pdf(role))):
+            path=original[idx][0];url=vibo.HOST+path;digest=sha256(b).hexdigest();cid=str(uuid4());mime='text/html' if idx==0 else 'application/pdf'
+            payload={'capture_id':cid,'source_key':vibo.KEY+'-robot-discovery','sha256':digest,'byte_size':len(b),'content_type':mime,'captured_at':when,'reference_date':None,'http_status':200}
+            resources[url]={'role':'landing' if idx==0 else 'candidate','last_checked_at':when,'resolved_url':url,'sha256':digest,'archived_sha256':digest,'byte_size':len(b),'capture_history':[payload],'capture_ids':[cid],'content_type':mime}
+            pairs.append((path,digest,len(b)));raw[url]=b
+        pins[role]=tuple(pairs)
+    monkeypatch.setattr(vibo,'PINS',pins)
+    monkeypatch.setattr(vibo.rotation,'_verify',lambda store,e:(raw[e['url']],{k:e['state'][k] for k in ('capture_id','sha256','byte_size')}))
+    report={'authority_key':vibo.KEY,'checked_at':when,'last_successful_check_at':when,'status':'changed','resources':resources,'captured_urls':list(resources)}
+    proofs, result=vibo.inspect(report,None)
+    assert len(proofs)==6 and result['state']=='paired_physical_review_only'
+    assert result['same_explicit_update_clue'] and not result['publication_approved'] and not result['distribution']
+    assert 'SYNTHETIC PRIVATE' not in str(result) and 'capture_id' not in str(result)
+    for u in list(resources):
+        prior=resources[u]['sha256'];resources[u]['sha256']='f'*64
+        assert vibo.inspect(report,None)[1]['state']=='incomplete_review'
+        resources[u]['sha256']=prior
+    report['checked_at']='2026-12-23T11:56:07.235154+00:00'
+    assert vibo.inspect(report,None)[1]['state']=='not_current'
+    later=report['checked_at'];report['last_successful_check_at']=later
+    for u,x in resources.items():
+        x['last_checked_at']=later;x['capture_history'][0]['captured_at']=later
+    wrapper=vibo.HOST+pins['listed'][0][0]
+    raw[wrapper]+=b'<!-- new wrapper -->'
+    x=resources[wrapper];digest=sha256(raw[wrapper]).hexdigest()
+    x.update(sha256=digest,archived_sha256=digest,byte_size=len(raw[wrapper]))
+    x['capture_history'][0].update(sha256=digest,byte_size=len(raw[wrapper]))
+    result=vibo.inspect(report,None)[1]
+    assert result['state']=='paired_physical_review_only'
+    assert not result['roles']['listed']['pinned_landing_matches']
+    changed=vibo.HOST+pins['applicant'][1][0]
+    raw[changed]+=b'new original not enrolled'
+    x=resources[changed];digest=sha256(raw[changed]).hexdigest()
+    x.update(sha256=digest,archived_sha256=digest,byte_size=len(raw[changed]))
+    x['capture_history'][0].update(sha256=digest,byte_size=len(raw[changed]))
+    assert vibo.inspect(report,None)[1]['state']=='incomplete_review'
+
+
+def test_existing_protected_successor_worker_routes_only_uncovered_vibo(monkeypatch):
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / 'scripts'))
+    import successor_review as current
+    import vibo_successor_review as actual
+    monkeypatch.setattr(current,'PINS',{})
+    called=[]
+    def inspect(report,store):
+        called.append(report)
+        return {'proof':'private'}, {'authority':'vibo-valentia','state':'paired_physical_review_only','distribution':False}
+    monkeypatch.setattr(actual,'inspect',inspect)
+    state={'robots':{'vibo-valentia':{'authority_key':'vibo-valentia'}}}
+    rows={'prefectures':[{'authority_key':'vibo-valentia','selected_public_sources':[]}]}
+    private,summary=current.inspect(rows,state,None)
+    assert len(called)==1 and private['vibo-valentia']=={'proof':'private'}
+    assert summary['approvals']==summary['publications']==0 and 'private' not in str(summary)
+    rows['prefectures'][0]['selected_public_sources']=[{'sha256':'a'*64}]
+    assert not current.inspect(rows,state,None)[1]['results'] and len(called)==1

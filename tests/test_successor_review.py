@@ -646,3 +646,177 @@ def test_treviso_successor_independent_comparison_is_role_gated(monkeypatch):
     _, rejected = review.inspect(ledger, state, None)
     assert not physical_calls and not comparison_calls
     assert rejected["results"][0]["state"] == "incomplete_review"
+
+
+def test_verona_current_hub_pins_preserve_the_old_review():
+    old_when, old_day, _, old = review.PINS["verona"]
+    assert old_when.startswith("2026-12-13") and old_day == "2026-12-04"
+    assert review.VERONA_HUB_WHEN == "2026-12-22T11:55:43.757782+00:00"
+    by_role = {p[0]: p for p in review.VERONA_HUB_PINS}
+    assert set(by_role) == {"listed", "applicant"}
+    assert len({p[2] for p in by_role.values()}) == 2
+    assert len({p[5] for p in by_role.values()}) == 2
+    assert not {p[5] for p in by_role.values()} & {p[5] for p in old}
+    assert by_role["listed"][5:] == (
+        "eaf28cd789e67ab24d9f5bb8509df8ed6cf1023ac01dabc5b423eacfc7eee827", 1057355)
+    assert by_role["applicant"][5:] == (
+        "774a31905ccbd3b009020e7652e372be46af216f7dc77d6400d6a053d7db935c", 334446)
+
+
+@pytest.mark.parametrize("role,title,label", [
+    ("listed", "White List - elenco imprese iscritte", "iscritte-21-12-2026.pdf"),
+    ("applicant", "White List - elenco imprese richiedenti iscrizione", "Scarica il PDF"),
+])
+def test_verona_current_hub_role_is_from_heading_not_filename(role, title, label):
+    page, target = review.HOST + "/hub", review.HOST + "/source.pdf"
+    good = f'<h1>{title}</h1><a href="/source.pdf">{label}</a>'.encode()
+    got = review.verona_hub_link_review(good, page, target, role)
+    assert got["accepted"] and got["visible_exact_link"] and got["unique_role_heading"]
+    bad = f'<h1>White List</h1><a href="/source.pdf">{label}</a>'.encode()
+    assert not review.verona_hub_link_review(bad, page, target, role)["accepted"]
+
+
+@pytest.mark.parametrize("html", [
+    '<h1>White List elenco imprese iscritte</h1><a hidden href="/source.pdf">PDF</a>',
+    '<h1>White List elenco imprese iscritte</h1><div aria-hidden="true"><a href="/source.pdf">PDF</a></div>',
+    '<h1>White List elenco imprese iscritte</h1><a style="display: none !important" href="/source.pdf">PDF</a>',
+    '<h1>White List elenco imprese iscritte</h1><details><a href="/source.pdf">PDF</a></details>',
+    '<h1>White List elenco imprese iscritte</h1><a class="d-md-none" href="/source.pdf">PDF</a>',
+    '<h1>White List elenco imprese iscritte</h1><a style="display: /* hidden */ none" href="/source.pdf">PDF</a>',
+    '<h1>White List elenco imprese iscritte</h1><a href="/source.pdf"> </a>',
+    '<h1>White List elenco imprese iscritte</h1><section id="archivio"><a href="/source.pdf">PDF</a></section>',
+    '<h1>White List elenco imprese iscritte</h1><section><h2>Archivio precedente</h2><a href="/source.pdf">PDF</a></section>',
+    '<h1 hidden>White List elenco imprese iscritte</h1><a href="/source.pdf">PDF</a>',
+    '<h1>White List elenco imprese iscritte</h1><h1 hidden>Old</h1><a href="/source.pdf">PDF</a>',
+    '<h1>White List elenco imprese iscritte</h1><a href="/source.pdf">PDF</a><a href="/source.pdf">duplicate</a>',
+    '<h1>White List elenco imprese iscritte</h1><a href="/source.pdf">PDF</a><a hidden href="/old.pdf">old</a>',
+    '<h1>White List elenco imprese iscritte</h1><a href="/source.pdf">PDF</a><a href="https://other.test/x%2Epdf">other</a>',
+    '<h1>White List elenco imprese iscritte</h1><a href="/source.pdf?old=1">PDF</a>',
+    '<h1>White List elenco imprese iscritte</h1><a href="/source.pdf">Elenco imprese richiedenti</a>',
+    '<h1>White List elenco imprese iscritte</h1><a title="Archivio" href="/source.pdf">PDF</a>',
+    '<h1>White List elenco imprese iscritte</h1><a aria-label="domanda di iscrizione" href="/source.pdf">PDF</a>',
+    '<h1>Archivio White List elenco imprese iscritte</h1><a href="/source.pdf">PDF</a>',
+    '<h1>White List elenco imprese richiedenti</h1><a href="/source.pdf">iscritte.pdf</a>',
+])
+def test_verona_current_hub_rejects_conflicting_extra_or_hidden_evidence(html):
+    page, target = review.HOST + "/hub", review.HOST + "/source.pdf"
+    assert not review.verona_hub_link_review(html.encode(), page, target, "listed")["accepted"]
+
+
+def test_verona_current_hub_does_not_read_hidden_role_text_or_base_override():
+    page, target = review.HOST + "/hub", review.HOST + "/source.pdf"
+    for html in (
+        '<h1>White List elenco<span hidden> imprese iscritte</span></h1><a href="/source.pdf">PDF</a>',
+        '<base href="https://other.test"><h1>White List elenco imprese iscritte</h1><a href="/source.pdf">PDF</a>',
+    ):
+        with pytest.raises(ValueError):
+            review.verona_hub_link_review(html.encode(), page, target, "listed")
+
+
+@pytest.fixture
+def verona_hub_trial(monkeypatch):
+    when = review.VERONA_HUB_WHEN
+    bodies, pins, reads = {}, [], []
+    report = {"authority_key": "verona", "checked_at": when,
+              "last_successful_check_at": when, "status": "changed",
+              "resources": {}, "discovered_documents": [],
+              "captured_urls": [], "document_observations": {}}
+    for role, wording in (("listed", "iscritte"), ("applicant", "richiedenti")):
+        page, path = f"/hub-{role}", f"/{wording}-21-12-2026.pdf"
+        raw = f'<h1>White List elenco imprese {wording}</h1><a href="{path}">PDF</a>'.encode()
+        pdf = b"%PDF-FAKE-SYNTHETIC-PRIVATE-" + role.encode()
+        pin = (role, page, sha256(raw).hexdigest(), len(raw), path, sha256(pdf).hexdigest(), len(pdf))
+        pins.append(pin)
+        for sub, body, kind in ((page, raw, "text/html"), (path, pdf, "application/pdf")):
+            full = review.HOST + sub
+            bodies[full] = body
+            report["resources"][full] = {"resolved_url": full, "sha256": sha256(body).hexdigest(),
+                                         "byte_size": len(body), "content_type": kind}
+            if kind == "application/pdf":
+                report["document_observations"][full] = {"landing_page": review.HOST+page,
+                                                         "first_seen_at": when, "last_seen_at": when}
+                report["discovered_documents"].append(full)
+                report["captured_urls"].append(full)
+    monkeypatch.setattr(review, "VERONA_HUB_PINS", tuple(pins))
+    def entry(rep, url, kind, start):
+        assert rep is report and start == review.rotation.transform._capture_timestamp_utc(when)
+        row = dict(report["resources"][url])
+        assert kind == ("landing" if url.split("/")[-1].startswith("hub-") else "candidate")
+        return {"url": url, "state": row}
+    def verify(store, entry):
+        url = entry["url"]
+        reads.append(url)
+        body = bodies[url]
+        return body, {"sha256": sha256(body).hexdigest(), "byte_size": len(body),
+                      "capture_id": "SYNTHETIC-PRIVATE-RECEIPT"}
+    monkeypatch.setattr(review.rotation, "_entry", entry)
+    monkeypatch.setattr(review.rotation, "_verify", verify)
+    def pdf_profile(raw, path, role, day):
+        assert day is None and raw.startswith(b"%PDF-")
+        return {"pdf_pages": 2, "matching_heading_role": True,
+                "conflicting_heading_role": False, "explicit_heading_date": False}
+    monkeypatch.setattr(review, "document_clues", pdf_profile)
+    return report, bodies, reads
+
+
+def test_verona_current_hub_four_verified_reads_only_diagnostic(verona_hub_trial):
+    report, bodies, reads = verona_hub_trial
+    proofs, result = review.inspect(
+        {"prefectures": [{"authority_key": "verona", "selected_public_sources": []}]},
+        {"robots": {"verona": report}}, None)
+    row = next(r for r in result["results"] if r["authority"] == "verona")
+    assert row["state"] == "not_current" and row["populations"] == []
+    diagnostic = row["current_role_hubs"]
+    assert diagnostic["state"] == "diagnostic_role_hubs_verified"
+    assert diagnostic["candidate_date_clue"] is None
+    assert not diagnostic["distribution"] and not diagnostic["edition_approved"]
+    assert not diagnostic["parser_binding_approved"] and not diagnostic["privacy_approved"]
+    assert result["approvals"] == result["publications"] == diagnostic["publications"] == 0
+    assert sorted(reads) == sorted(bodies) and len(proofs["verona"]) == 4
+    assert "SYNTHETIC-PRIVATE" not in repr(result) and "capture_id" not in repr(result)
+
+
+@pytest.mark.parametrize("mutation", ["drift", "wrong_hub", "extra_link", "old_observation",
+                                     "mixed_check", "wrong_pdf_bytes", "redirect", "wrong_type",
+                                     "wrong_archive_type", "wrong_receipt_size"])
+def test_verona_current_hub_requires_exact_fresh_role_receipts(verona_hub_trial, mutation, monkeypatch):
+    report, bodies, reads = verona_hub_trial
+    target = review.HOST + "/iscritte-21-12-2026.pdf"
+    hub = review.HOST + "/hub-listed"
+    if mutation == "drift":
+        bodies[hub] += b"<!-- changed -->"
+    elif mutation == "wrong_hub":
+        report["document_observations"][target]["landing_page"] = review.HOST + "/hub-applicant"
+    elif mutation == "extra_link":
+        report["discovered_documents"].append(review.HOST + "/old.pdf")
+    elif mutation == "old_observation":
+        report["document_observations"][target]["last_seen_at"] = "2026-12-21T11:55:43+00:00"
+    elif mutation == "mixed_check":
+        report["last_successful_check_at"] = "2026-12-21T11:55:43+00:00"
+    elif mutation == "wrong_pdf_bytes":
+        bodies[target] += b"x"
+    elif mutation == "redirect":
+        report["resources"][target]["resolved_url"] = review.HOST + "/elsewhere.pdf"
+    elif mutation == "wrong_type":
+        report["resources"][target]["content_type"] = "application/octet-stream"
+    elif mutation == "wrong_archive_type":
+        entry = review.rotation._entry
+        def wrong_archive(*args):
+            result = entry(*args)
+            if result["url"] == target:
+                result["state"]["content_type"] = "application/octet-stream"
+            return result
+        monkeypatch.setattr(review.rotation, "_entry", wrong_archive)
+    elif mutation == "wrong_receipt_size":
+        verify = review.rotation._verify
+        def wrong_receipt(*args):
+            body, proof = verify(*args)
+            if args[1]["url"] == target:
+                proof["byte_size"] -= 1
+            return body, proof
+        monkeypatch.setattr(review.rotation, "_verify", wrong_receipt)
+    result = review.inspect_verona_hubs(report, None, {})
+    assert result["state"] != "diagnostic_role_hubs_verified"
+    assert result["publications"] == 0 and not result["distribution"]
+    if mutation not in {"wrong_pdf_bytes", "wrong_receipt_size"}:
+        assert target not in reads
