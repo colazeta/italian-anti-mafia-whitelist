@@ -44,7 +44,7 @@ jobs:
       count: ${{ steps.plan.outputs.count }}
       intake: ${{ steps.plan.outputs.intake }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: plan
         env:
           BEFORE: ${{ github.event.before }}
@@ -106,8 +106,8 @@ jobs:
       AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
       AWS_EC2_METADATA_DISABLED: 'true'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install capture runtime
@@ -144,7 +144,7 @@ jobs:
           python -m white_list_archive.acquisition.prefecture_robots "${args[@]}"
       - name: Preserve safe check metadata
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: robot-report-${{ matrix.shard }}
           path: /tmp/public-actions/robot-report/report.json
@@ -158,8 +158,8 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           pattern: robot-report-*
           path: /tmp/robot-reports
@@ -181,7 +181,7 @@ jobs:
           from pathlib import Path
           from collections import Counter
           state = json.load(open('/tmp/robot-previous.json'))
-          reports = list(Path('/tmp/robot-reports').glob('*/report.json'))
+          reports = list(Path('/tmp/robot-reports').rglob('report.json'))
           if not reports:
               raise SystemExit('No robot reached the check boundary; previous state is preserved')
           seen = set()

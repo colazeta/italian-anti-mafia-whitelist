@@ -33,7 +33,7 @@ jobs:
       AWS_EC2_METADATA_DISABLED: 'true'
     steps:
       - name: Checkout reviewed release catalogue on main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -92,7 +92,7 @@ jobs:
           PY
 
       - name: Checkout exact code revision pinned by release
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ steps.release.outputs.code_revision }}
           clean: true
@@ -237,7 +237,7 @@ jobs:
 
       - name: Save rendered acceptance evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: frozen-public-rendered-evidence-attempt-${{ github.run_attempt }}
           path: test-results/
@@ -249,7 +249,7 @@ jobs:
 
       - name: Save link verification report
         if: ${{ !cancelled() && steps.validate_public.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: frozen-public-link-audit-attempt-${{ github.run_attempt }}
           path: /tmp/public-link-audit.json
@@ -257,7 +257,7 @@ jobs:
 
       - name: Save reviewable frozen public candidate
         if: ${{ !cancelled() && steps.validate_public.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: frozen-public-review-${{ steps.release.outputs.release_id }}-attempt-${{ github.run_attempt }}
           path: public-site/

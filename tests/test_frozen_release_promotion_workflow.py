@@ -43,11 +43,11 @@ def test_frozen_staging_requires_observation_database_and_public_gates() -> None
 def test_frozen_staging_does_not_create_a_second_pages_publisher() -> None:
     text = WORKFLOW.read_text(encoding="utf-8")
     legacy = LEGACY_WORKFLOW.read_text(encoding="utf-8")
-    assert "actions/upload-pages-artifact@v4" not in text
-    assert "actions/deploy-pages@v4" not in text
+    assert "actions/upload-pages-artifact@v5" not in text
+    assert "actions/deploy-pages@v5" not in text
     assert "environment:\n      name: github-pages" not in text
-    assert "actions/upload-pages-artifact@v4" in legacy
-    assert "actions/deploy-pages@v4" in legacy
+    assert "actions/upload-pages-artifact@v5" in legacy
+    assert "actions/deploy-pages@v5" in legacy
 
 
 def test_frozen_staging_never_uploads_private_source_workspace() -> None:

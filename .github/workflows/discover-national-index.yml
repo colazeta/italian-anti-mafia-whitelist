@@ -7,8 +7,8 @@ jobs:
   discover:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - name: Install project
@@ -26,7 +26,7 @@ jobs:
           for row in rows[:5]:
               print(row['jurisdiction_name'], row['white_list_url'])
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: national-white-list-index
           path: national-white-list-index.csv
