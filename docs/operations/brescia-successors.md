@@ -47,3 +47,10 @@ rimangono vuoti. Contare le assenze per colonna e i possibili disallineamenti. C
 i valori nelle colonne originali. Se un campo non è utilizzabile, non completarlo con altre righe.
 Verificare il numero di record e il profilo nel loro insieme. I conteggi della griglia da soli
 non sono una prova nazionale.
+
+## Edizione del 22 dicembre 2026
+
+Il [censimento](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51104975564/job/157810184878) ha attribuito due nuovi fogli, entrambi con etichetta
+del 22 dicembre e contenuti diversi dalla selezione del 10 settembre. La proposta di acquisizione è stata riprodotta con la stessa
+impronta `715e736ff44cf16a2d902cf6751071bdce4abcaf9546a339265263f2dbabc32e`. L’aggancio riguarda soltanto l’acquisizione.
+L’edizione del 15 dicembre resta in linea finché la nuova non supera misura, riesame delle eccezioni e prova nazionale.

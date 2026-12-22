@@ -1,0 +1,16 @@
+{
+  "revision": "e99b9a2a61e6a5ed6268ee75f641793498833c0c",
+  "release_tag": "public-data-50489731937-1",
+  "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51104975564/job/157810184878",
+  "editions": [
+    {
+      "authority": "brescia",
+      "register": "brescia-ordinary",
+      "originals": {
+        "applicant": "5fd71c724e4714e417a8901d3af8c5f3b70f73b16bfbfb7baadba3b2c52c3663",
+        "listed": "77e3f9df6c455caf06aee43555124efc2ddb8c75ebfabdf282446c2f2c73f8ad"
+      },
+      "verified": true
+    }
+  ]
+}

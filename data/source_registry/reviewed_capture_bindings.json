@@ -206,10 +206,10 @@
       "source_key": "brescia-listed",
       "population_scope": "listed",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/brescia/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-white-list-15-dicembre-2026.xlsx",
-      "sha256": "f2eb5b454dbd6d761fff1a44153c2c75fe9cabdc8f7ab7fe19f9fc6913ff0730",
-      "byte_size": 298430,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50763948614/job/156650074931",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-white-list-22-dicembre-2026.xlsx",
+      "sha256": "77e3f9df6c455caf06aee43555124efc2ddb8c75ebfabdf282446c2f2c73f8ad",
+      "byte_size": 299355,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51104975564/job/157810184878",
       "replaces_sha256": "509e6724de2d4d63f403e254236ec2c5b77077d676ee8c17382464d5c9da07a7"
     },
     {
@@ -217,10 +217,10 @@
       "source_key": "brescia-applicants",
       "population_scope": "applicant",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/brescia/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-white-list-15-dicembre-2026.xlsx",
-      "sha256": "eb08f4d579cae4416d7015d7b4f53250764e505fbf942555ba2c70b72537d8c6",
-      "byte_size": 107571,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50763948614/job/156650074931",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-white-list-22-dicembre-2026.xlsx",
+      "sha256": "5fd71c724e4714e417a8901d3af8c5f3b70f73b16bfbfb7baadba3b2c52c3663",
+      "byte_size": 105581,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51104975564/job/157810184878",
       "replaces_sha256": "0ab15af0f0f2838aa162177cbc07b91f3d7d80b561ca490611b8ec368c595f34"
     },
     {
