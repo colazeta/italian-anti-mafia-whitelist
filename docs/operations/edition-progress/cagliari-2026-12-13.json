@@ -1,0 +1,31 @@
+{
+  "trial": "cagliari-2026-12-13",
+  "trial_sha256": "4c05146bb905c1a92162ba0abf0f8ba11c13680b1e6254b51f31ffc926d1f9ef",
+  "trial_job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744",
+  "version": "0f7162d19a7a976317239b9f8022fd034e22f32dcd106f374fde6da7c40621cc",
+  "release_tag": "public-data-50489731937-1",
+  "products": {
+    "companies": {
+      "decision": "https://github.com/colazeta/italian-anti-mafia-whitelist/pull/652",
+      "live_job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50875586598/job/157036353141",
+      "verified_files": 5,
+      "sha256": "9ec056a4a3dc31682a2e7eaf43eea4957ec963e63e75fd93caf8285bd61fe706"
+    },
+    "aggregates": {
+      "decision": "https://github.com/colazeta/italian-anti-mafia-whitelist/pull/652",
+      "live_job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50875586598/job/157036353141",
+      "verified_files": 5,
+      "sha256": "550e764ac2457a2f73d936a6680f5bb4346086d484fff7aeaf64acc6480bd0a9",
+      "aggregate": {
+        "authority": "cagliari",
+        "basis": "edizione",
+        "day": "2026-12-13",
+        "proof": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744",
+        "total": 837,
+        "listed": 750,
+        "renewal_update_in_progress": 56,
+        "pending": 31
+      }
+    }
+  }
+}

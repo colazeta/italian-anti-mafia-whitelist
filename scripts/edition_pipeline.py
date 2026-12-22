@@ -114,6 +114,30 @@ def selected_route(group, checks):
     return 'watch_selected'
 
 
+_ATTACHMENT = re.compile(r'\.(?:pdf|docx?|xlsx?|ods|zip)\Z', re.I)
+
+
+def unlinked_selection(group, robot, snapshot):
+    """Populations whose selected attachment has left its own official page.
+
+    The old address usually keeps answering with the approved bytes, so the
+    fixed-URL check alone cannot support `watch_selected`. Return None when the
+    page check is incomplete. No replacement, role or edition date is inferred.
+    """
+    pages = {s['source_page_url'] for s in group}
+    if (not isinstance(snapshot, dict) or snapshot.get('authority_key') != robot['authority_key']
+            or snapshot.get('status') not in {'baseline', 'changed', 'unchanged'}
+            or not snapshot.get('checked_at')
+            or snapshot['checked_at'] != snapshot.get('last_successful_check_at')
+            or not pages <= set(robot['landing_pages'])
+            or not pages <= set(snapshot['captured_urls'])):
+        return None
+    # A web table or shared sheet is updated in place and has no link to lose.
+    current = set(snapshot['discovered_documents']) | set(robot['landing_pages'])
+    return sorted({s['population_scope'] for s in group
+                   if _ATTACHMENT.search(s['resource_url']) and s['resource_url'] not in current})
+
+
 def plan(census, revision, selector, national, state, catalog, gaps, review_url, trials=()):
     robots = {r['authority_key']: r for r in catalog['robots']}
     if (census.get('report_verified') is not True or census['selector'] != selector['release_tag']
@@ -166,6 +190,15 @@ def plan(census, revision, selector, national, state, catalog, gaps, review_url,
             states = [comparisons.get(s['source_key'],{}).get('state') for s in group]
             if states and all(x == 'same_trial_records' for x in states):
                 item['action'] = 'resume_register_review'
+        # The replacement census covers one ordinary pair per authority. Combined
+        # lists and multiple regimes need this check before they can rest.
+        if item['action'] == 'watch_selected' and key not in census['replacements']['results']:
+            unlinked = unlinked_selection(group, robot, state['robots'][key])
+            if unlinked is None:
+                item['action'] = 'recover_original_check'
+            elif unlinked:
+                item.update(action='review_unlinked_selection', unlinked=unlinked)
+            continue
         if item['action'] not in ('watch_selected','recheck_current_links') or len(group) != 2:
             continue
         if item['action'] == 'recheck_current_links':

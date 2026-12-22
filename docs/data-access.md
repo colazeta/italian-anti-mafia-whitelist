@@ -45,7 +45,7 @@ builds a deterministic ledger with statuses such as:
 - `COVERED_COMBINED_SERIES`;
 - `UNRESOLVED_REQUIRES_REVIEW`.
 
-On 11 December 2026 the discovery ledger covers 79 verified authorities, 156 series and 82 known register scopes. Both populations are mapped in each of these scopes. The 27 other authorities remain outside that denominator. Keep missing populations unresolved. Bologna, Ferrara and Modena have separate ordinary and reconstruction scopes.
+On 22 December 2026 the discovery ledger covers 96 verified authorities, 192 series and 100 known register scopes. Both populations are mapped in each of these scopes. The 10 other authorities remain outside that denominator. Keep missing populations unresolved. Bologna, Ferrara and Modena have separate ordinary and reconstruction scopes.
 
 The **Copertura nazionale** tab of the internal Explorer shows this matrix directly.
 

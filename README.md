@@ -4,7 +4,7 @@ A national, standardised, longitudinal and provenance-aware data infrastructure 
 
 ## Start here
 
-- [National roadmap, evidence and next decisions](docs/operations/national-pipeline-state-and-next-actions.md) · [selected snapshot](data/publication/public_snapshot.json) · [public archive](https://colazeta.github.io/italian-anti-mafia-whitelist/)
+- [Update debt at 22 December 2026](docs/operations/update-debt-2026-12-22.md) · [National roadmap, evidence and next decisions](docs/operations/national-pipeline-state-and-next-actions.md) · [selected snapshot](data/publication/public_snapshot.json) · [public archive](https://colazeta.github.io/italian-anti-mafia-whitelist/)
 
 - **See what data/model objects exist:** [`docs/data-access.md`](docs/data-access.md) and [`data/catalog.csv`](data/catalog.csv).
 - **Understand geography and listed/applicant source completeness:** [`docs/architecture/geography-and-population-coverage.md`](docs/architecture/geography-and-population-coverage.md).
@@ -43,8 +43,8 @@ The project currently contains:
 - an audited PostgreSQL 18 schema with tri-temporal canonical state;
 - immutable source capture, SHA-256 content identity and parser provenance;
 - **106** territorial authorities in the national universe;
-- **79** verified primary White List pages;
-- **156** inventoried recurring source series across **82** register scopes;
+- **96** verified primary White List pages;
+- **192** inventoried recurring source series across **100** register scopes;
 - reusable parser families with deterministic source-series/fingerprint routing;
 - stable parser record contracts and semantic profiles;
 - automatic semantic projection and guarded canonicalisation;
@@ -122,7 +122,7 @@ applicant
 
 A combined `listed_and_applicant` source satisfies both without creating fake duplicate source series. If only one population has been discovered, the other remains `UNRESOLVED_REQUIRES_REVIEW`; it is **never** interpreted as “not published”. Completeness is assessed per register/regime, so special registers such as Bologna post-sisma remain separate.
 
-At the **11 December 2026** review, 79 of 106 authorities have inventoried sources for both populations in all 82 known register scopes. The other 27 require further discovery. The [selected public release](data/publication/public_snapshot.json) contains 74 authorities, 77 registers and 142 sources. Five authorities have paired source mappings awaiting further work before publication. Run `white-list-source-population-coverage` for the discovery totals. Missing evidence leaves the relevant population unresolved.
+At the **22 December 2026** review, 96 of 106 authorities have inventoried sources for both populations in all 100 known register scopes. The other 10 require further discovery. The [selected public release](data/publication/public_snapshot.json) contains 74 authorities, 77 registers and 142 sources. The national presence register adds partial observations for 17 more, reaching 91 authorities. Coverage is not freshness: [66 of the 77 registers](docs/operations/update-debt-2026-12-22.md) still show an edition of September or earlier. Run `white-list-source-population-coverage` for the discovery totals. Missing evidence leaves the relevant population unresolved.
 
 ## Parser-family strategy
 
