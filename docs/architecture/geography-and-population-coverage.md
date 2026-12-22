@@ -182,7 +182,13 @@ Each scope then receives one `evidence_status` and a rule-derived `next_gate`:
 - `INVENTORY_INCOMPLETE`: the legacy inventory ledger itself remains incomplete;
 - `EVIDENCE_CONFLICT_REQUIRES_REVIEW`: contradictory authority or population-role declarations require resolution.
 
-These states measure source/document readiness only. An approved robot pair is a configuration/approval reconciliation, not a new durable-capture receipt; original-byte readback remains a separate gate. The states do not assert freshness, canonical entity coverage or public dissemination. Generate the deterministic report and scope ledger with:
+These states measure source/document readiness only. An approved robot pair is a configuration/approval reconciliation, not a new durable-capture receipt; original-byte readback remains a separate gate. The states do not assert freshness, canonical entity coverage or public dissemination.
+
+`next_gate` preserves the gate implied by the evidence state. `automation_next_gate` is the separate routing instruction for automation: role/authority conflicts keep their specific gate, while invalid or unmatched evidence receives `RESOLVE_EVIDENCE_CONFIGURATION` before any acquisition or approval work. This routing priority never rewrites `evidence_status`, an approved-pair count or a documentary approval. Per-scope `configuration_issues` include conflicts, invalid entries and unmatched entries, so their counts reconcile with the top-level totals.
+
+Conflicts and invalid entries reconciled to an inventory row have an exact scope. An unmatched source key is assigned to a scope only when its authority has exactly one resolved register/regime scope. A missing source key, an invalid entry without an exact inventory scope, an authority outside coverage, multiple regimes, or only `UNRESOLVED_REGISTER` leaves the issue in top-level `unscoped_configuration_issues` and sets `automation_routing_complete` to `false`. The flag is repeated on every scope and CSV row: unattended routing must stop rather than guess a regime, even when the consumer reads only the ledger. `scoped_configuration_issue_count + unscoped_configuration_issue_count` always reconciles to `configuration_issue_count`, and the sum of per-scope issue counts equals the scoped total.
+
+Generate the deterministic report and scope ledger with:
 
 ```bash
 PYTHONPATH=src python -m white_list_archive.acquisition.source_population_coverage \
@@ -228,7 +234,7 @@ The evidence-aware reconciliation gives a different, deliberately separate resul
 - **14 scopes** remain `INVENTORY_ONLY`;
 - **26 scopes** therefore still require evidence work before they can be called approved pairs.
 
-The robot keys `ascoli-piceno-listed` and `parma-operational` do not reconcile to the inventory. They are reported as configuration defects and contribute no evidence. The [JSON report](../../data/monitoring/source_population_evidence.json) retains the full issues and per-population details; the [CSV ledger](../../data/monitoring/source_population_evidence.csv) provides the 100-scope queue and next gates.
+The robot keys `ascoli-piceno-listed` and `parma-operational` do not reconcile to the inventory. They are reported as configuration defects and contribute no evidence. Both have one resolved authority scope, so their `automation_next_gate` is `RESOLVE_EVIDENCE_CONFIGURATION`, not a new acquisition. The baseline has two scoped issues, zero unscoped issues and `automation_routing_complete = true`; this makes the queue deterministic but does not resolve the defects or reduce the 26 evidence gaps. The [JSON report](../../data/monitoring/source_population_evidence.json) retains the full issues and per-population details; the [CSV ledger](../../data/monitoring/source_population_evidence.csv) provides the 100-scope queue, evidence gates and automation gates.
 
 These numbers are discovery/evidence-progress metrics, not statements that applicants are absent, that editions are current, or that scopes have been published.
 

@@ -9,6 +9,7 @@ from white_list_archive.acquisition.source_population_coverage import (
     INVENTORY_ONLY,
     PARTIAL_DOCUMENT_EVIDENCE,
     REVIEWED_CAPTURE_PAIR_NOT_APPROVED,
+    RESOLVE_EVIDENCE_CONFIGURATION,
     TARGET_POPULATIONS,
     _read_csv,
     _scope_csv_rows,
@@ -345,6 +346,8 @@ def test_legacy_report_remains_inventory_only_without_evidence_inputs():
     ) == legacy
     assert "evidence_state_counts" not in legacy
     assert all("evidence_status" not in row for row in legacy["scopes"])
+    assert all("automation_next_gate" not in row for row in legacy["scopes"])
+    assert all("configuration_issues" not in row for row in legacy["scopes"])
     _expect_value_error(
         lambda: build_coverage(pages, series, robot_profiles=[])
     )
@@ -375,6 +378,12 @@ def test_current_evidence_baseline_does_not_conflate_inventory_and_approval():
         "parma-operational",
     ]
     assert report["configuration_issue_count"] == 2
+    assert report["scoped_configuration_issue_count"] == 2
+    assert report["unscoped_configuration_issue_count"] == 0
+    assert report["unscoped_configuration_issues"] == []
+    assert report["automation_routing_complete"] is True
+    assert all(row["automation_routing_complete"] is True for row in report["scopes"])
+    assert sum(row["configuration_issue_count"] for row in report["scopes"]) == 2
     assert report["role_conflicts"] == []
     assert report["invalid_evidence_entries"] == []
 
@@ -440,6 +449,20 @@ def test_current_evidence_baseline_does_not_conflate_inventory_and_approval():
     assert scopes[("ferrara", RECONSTRUCTION)]["documented_populations"] == [
         "listed"
     ]
+    for key in (("ascoli-piceno", ORDINARY), ("parma", ORDINARY)):
+        assert scopes[key]["automation_next_gate"] == RESOLVE_EVIDENCE_CONFIGURATION
+        assert scopes[key]["configuration_issue_count"] == 1
+    assert scopes[("ascoli-piceno", ORDINARY)]["configuration_issue_source_keys"] == [
+        "ascoli-piceno-listed"
+    ]
+    assert scopes[("parma", ORDINARY)]["configuration_issue_source_keys"] == [
+        "parma-operational"
+    ]
+    assert {
+        (row["authority_key"], row["regime_code"])
+        for row in report["scopes"]
+        if row["automation_next_gate"] != row["next_gate"]
+    } == {("ascoli-piceno", ORDINARY), ("parma", ORDINARY)}
 
 
 def test_unmatched_robot_key_cannot_complete_a_population():
@@ -460,6 +483,12 @@ def test_unmatched_robot_key_cannot_complete_a_population():
     assert scope["approved_robot_pair_complete"] is False
     assert report["unmatched_source_keys"] == ["missing-listed"]
     assert report["configuration_issue_count"] == 1
+    assert report["scoped_configuration_issue_count"] == 1
+    assert report["unscoped_configuration_issue_count"] == 0
+    assert report["automation_routing_complete"] is True
+    assert scope["automation_next_gate"] == RESOLVE_EVIDENCE_CONFIGURATION
+    assert scope["configuration_issue_source_keys"] == ["missing-listed"]
+    assert scope["configuration_issues"][0]["scope_assignment"] == "UNAMBIGUOUS_AUTHORITY"
 
 
 def test_role_conflict_blocks_an_otherwise_complete_robot_pair():
@@ -483,6 +512,12 @@ def test_role_conflict_blocks_an_otherwise_complete_robot_pair():
     assert report["role_conflict_count"] == 1
     assert report["role_conflicts"][0]["conflict_fields"] == ["population_scope"]
     assert report["approved_robot_scope_count"] == 0
+    assert scope["automation_next_gate"] == "RESOLVE_ROLE_OR_AUTHORITY_CONFLICT"
+    assert scope["configuration_issue_count"] == 1
+    assert scope["configuration_issue_source_keys"] == ["applicant"]
+    assert scope["configuration_issues"][0]["scope_assignment"] == "EXACT_INVENTORY_SCOPE"
+    assert report["scoped_configuration_issue_count"] == 1
+    assert report["unscoped_configuration_issue_count"] == 0
 
 
 def test_authority_conflict_also_fails_closed():
@@ -498,8 +533,118 @@ def test_authority_conflict_also_fails_closed():
             )
         ],
     )
-    assert report["scopes"][0]["evidence_status"] == EVIDENCE_CONFLICT_REQUIRES_REVIEW
+    scope = report["scopes"][0]
+    assert scope["evidence_status"] == EVIDENCE_CONFLICT_REQUIRES_REVIEW
     assert report["role_conflicts"][0]["conflict_fields"] == ["authority_key"]
+    assert scope["configuration_issue_count"] == 2
+    assert report["scoped_configuration_issue_count"] == 2
+    assert sum(row["configuration_issue_count"] for row in report["scopes"]) == 2
+
+
+def test_unmatched_key_with_multiple_regimes_blocks_automatic_routing():
+    series = [
+        _series("ordinary-listed", "listed"),
+        _series("ordinary-applicant", "applicant"),
+        _series("reconstruction-listed", "listed", regime=RECONSTRUCTION),
+        _series("reconstruction-applicant", "applicant", regime=RECONSTRUCTION),
+    ]
+    report = _synthetic_report(
+        series,
+        robots=[_robot([_robot_source("missing-listed", "listed")])],
+    )
+    assert report["configuration_issue_count"] == 1
+    assert report["scoped_configuration_issue_count"] == 0
+    assert report["unscoped_configuration_issue_count"] == 1
+    assert report["automation_routing_complete"] is False
+    assert report["unscoped_configuration_issues"][0]["scope_assignment"] == (
+        "AMBIGUOUS_REGISTER_REGIME"
+    )
+    assert all(row["configuration_issue_count"] == 0 for row in report["scopes"])
+    assert all(row["automation_routing_complete"] is False for row in report["scopes"])
+    assert all(
+        row["automation_next_gate"] == row["next_gate"] for row in report["scopes"]
+    )
+    assert {
+        row["automation_routing_complete"] for row in _scope_csv_rows(report)
+    } == {"false"}
+
+
+def test_unmatched_key_with_unresolved_register_blocks_automatic_routing():
+    report = _synthetic_report(
+        [],
+        robots=[_robot([_robot_source("missing-listed", "listed")])],
+    )
+    assert report["scopes"][0]["regime_code"] == "UNRESOLVED_REGISTER"
+    assert report["scoped_configuration_issue_count"] == 0
+    assert report["unscoped_configuration_issue_count"] == 1
+    assert report["automation_routing_complete"] is False
+    assert report["unscoped_configuration_issues"][0]["scope_assignment"] == (
+        "REGISTER_REGIME_UNRESOLVED"
+    )
+    assert report["scopes"][0]["automation_next_gate"] == "COMPLETE_SOURCE_SERIES_INVENTORY"
+    assert report["scopes"][0]["automation_routing_complete"] is False
+
+
+def test_unmatched_key_outside_coverage_blocks_automatic_routing():
+    report = _synthetic_report(
+        [_series("listed", "listed"), _series("applicant", "applicant")],
+        robots=[
+            _robot(
+                [_robot_source("missing-listed", "listed")],
+                authority="another-authority",
+            )
+        ],
+    )
+    assert report["configuration_issue_count"] == 1
+    assert report["scoped_configuration_issue_count"] == 0
+    assert report["unscoped_configuration_issue_count"] == 1
+    assert report["automation_routing_complete"] is False
+    assert report["unscoped_configuration_issues"][0]["scope_assignment"] == (
+        "AUTHORITY_NOT_IN_COVERAGE"
+    )
+    assert all(row["automation_routing_complete"] is False for row in report["scopes"])
+
+
+def test_missing_source_key_blocks_automatic_routing_without_guessing_scope():
+    report = _synthetic_report(
+        [_series("listed", "listed"), _series("applicant", "applicant")],
+        robots=[_robot([_robot_source("", "listed")])],
+    )
+    assert report["configuration_issue_count"] == 1
+    assert report["scoped_configuration_issue_count"] == 0
+    assert report["unscoped_configuration_issue_count"] == 1
+    assert report["automation_routing_complete"] is False
+    issue = report["unscoped_configuration_issues"][0]
+    assert issue["reason"] == "MISSING_SOURCE_KEY"
+    assert issue["scope_assignment"] == "EXACT_INVENTORY_SCOPE_UNAVAILABLE"
+    assert all(row["configuration_issue_count"] == 0 for row in report["scopes"])
+    assert all(row["automation_routing_complete"] is False for row in report["scopes"])
+    assert {
+        row["automation_routing_complete"] for row in _scope_csv_rows(report)
+    } == {"false"}
+
+
+def test_configuration_gate_does_not_rewrite_an_approved_evidence_state():
+    report = _synthetic_report(
+        [_series("listed", "listed"), _series("applicant", "applicant")],
+        robots=[
+            _robot(
+                [
+                    _robot_source("listed", "listed"),
+                    _robot_source("applicant", "applicant"),
+                    _robot_source("missing-extra", "listed"),
+                ]
+            )
+        ],
+    )
+    scope = report["scopes"][0]
+    assert scope["evidence_status"] == APPROVED_ROBOT_PAIR
+    assert scope["approved_robot_pair_complete"] is True
+    assert scope["next_gate"] == "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS"
+    assert scope["automation_next_gate"] == RESOLVE_EVIDENCE_CONFIGURATION
+    assert scope["configuration_issue_source_keys"] == ["missing-extra"]
+    assert report["approved_robot_scope_count"] == 1
+    assert report["automation_routing_complete"] is True
 
 
 def test_unreviewed_or_incomplete_robot_sources_are_not_promoted():
@@ -524,6 +669,11 @@ def test_unreviewed_or_incomplete_robot_sources_are_not_promoted():
         "applicant",
         "listed",
     ]
+    assert incomplete["scopes"][0]["automation_next_gate"] == RESOLVE_EVIDENCE_CONFIGURATION
+    assert incomplete["scopes"][0]["configuration_issue_count"] == 2
+    assert incomplete["scoped_configuration_issue_count"] == 2
+    assert incomplete["unscoped_configuration_issue_count"] == 0
+    assert incomplete["automation_routing_complete"] is True
 
 
 def test_reviewed_capture_pair_is_not_silently_promoted_to_approved():

@@ -33,6 +33,7 @@ NEXT_GATES = {
     INVENTORY_INCOMPLETE: "COMPLETE_SOURCE_SERIES_INVENTORY",
     EVIDENCE_CONFLICT_REQUIRES_REVIEW: "RESOLVE_ROLE_OR_AUTHORITY_CONFLICT",
 }
+RESOLVE_EVIDENCE_CONFIGURATION = "RESOLVE_EVIDENCE_CONFIGURATION"
 SCOPE_CSV_FIELDS = [
     "authority_key",
     "regime_code",
@@ -41,6 +42,10 @@ SCOPE_CSV_FIELDS = [
     "applicant_status",
     "evidence_status",
     "next_gate",
+    "automation_next_gate",
+    "automation_routing_complete",
+    "configuration_issue_count",
+    "configuration_issue_source_keys",
     "approved_robot_pair_complete",
     "approved_robot_populations",
     "approved_robot_source_keys",
@@ -234,6 +239,71 @@ def _add_evidence_coverage(
         capture_populations[scope].update(_populations(population_scope))
         capture_sources[scope].add(source_key)
 
+    # Conflicts and invalid entries reconciled to an inventory row have an exact
+    # scope. An unmatched or incomplete key does not: assign it only when the
+    # authority has one resolved coverage scope. Otherwise the issue remains
+    # unscoped and automatic routing must stop rather than guess a register/regime.
+    configuration_by_scope: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(
+        list
+    )
+    for scope, issues in conflicts_by_scope.items():
+        configuration_by_scope[scope].extend(
+            {**issue, "scope_assignment": "EXACT_INVENTORY_SCOPE"}
+            for issue in issues
+        )
+
+    scopes_by_authority: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    scope_keys: set[tuple[str, str]] = set()
+    for scope_row in report["scopes"]:
+        authority = str(scope_row["authority_key"])
+        regime = str(scope_row["regime_code"])
+        scopes_by_authority[authority].append(scope_row)
+        scope_keys.add((authority, regime))
+    unscoped_configuration_issues: list[dict[str, Any]] = []
+    for issue in invalid_entries:
+        scope = (
+            str(issue.get("authority_key") or ""),
+            str(issue.get("regime_code") or ""),
+        )
+        if (
+            not issue.get("source_key")
+            or not issue.get("regime_code")
+            or scope not in scope_keys
+        ):
+            unscoped_configuration_issues.append(
+                {**issue, "scope_assignment": "EXACT_INVENTORY_SCOPE_UNAVAILABLE"}
+            )
+            continue
+        configuration_by_scope[scope].append(
+            {**issue, "scope_assignment": "EXACT_INVENTORY_SCOPE"}
+        )
+
+    for issue in unmatched_entries:
+        authority = str(issue.get("authority_key") or "")
+        candidates = scopes_by_authority.get(authority, [])
+        if (
+            len(candidates) == 1
+            and candidates[0]["regime_code"] != UNRESOLVED_REGISTER
+        ):
+            regime = str(candidates[0]["regime_code"])
+            configuration_by_scope[(authority, regime)].append(
+                {**issue, "regime_code": regime, "scope_assignment": "UNAMBIGUOUS_AUTHORITY"}
+            )
+        else:
+            if not candidates:
+                assignment = "AUTHORITY_NOT_IN_COVERAGE"
+            elif len(candidates) == 1:
+                assignment = "REGISTER_REGIME_UNRESOLVED"
+            else:
+                assignment = "AMBIGUOUS_REGISTER_REGIME"
+            unscoped_configuration_issues.append(
+                {**issue, "scope_assignment": assignment}
+            )
+    for issues in configuration_by_scope.values():
+        issues.sort(key=_issue_sort_key)
+    unscoped_configuration_issues.sort(key=_issue_sort_key)
+    automation_routing_complete = not unscoped_configuration_issues
+
     evidence_notes = {
         APPROVED_ROBOT_PAIR: (
             "Reviewed robot sources with parsers and approved SHA-256 identities cover both "
@@ -279,10 +349,28 @@ def _add_evidence_coverage(
         else:
             evidence_status = INVENTORY_ONLY
         documented = approved_populations[scope] | capture_populations[scope]
+        configuration_issues = configuration_by_scope[scope]
+        if conflicts_by_scope[scope]:
+            automation_next_gate = NEXT_GATES[EVIDENCE_CONFLICT_REQUIRES_REVIEW]
+        elif configuration_issues:
+            automation_next_gate = RESOLVE_EVIDENCE_CONFIGURATION
+        else:
+            automation_next_gate = NEXT_GATES[evidence_status]
         scope_row.update(
             {
                 "evidence_status": evidence_status,
                 "next_gate": NEXT_GATES[evidence_status],
+                "automation_next_gate": automation_next_gate,
+                "automation_routing_complete": automation_routing_complete,
+                "configuration_issue_count": len(configuration_issues),
+                "configuration_issue_source_keys": sorted(
+                    {
+                        str(issue["source_key"])
+                        for issue in configuration_issues
+                        if issue.get("source_key")
+                    }
+                ),
+                "configuration_issues": configuration_issues,
                 "approved_robot_pair_complete": approved_complete,
                 "approved_robot_populations": _ordered_populations(approved_populations[scope]),
                 "approved_robot_source_keys": sorted(approved_sources[scope]),
@@ -307,6 +395,19 @@ def _add_evidence_coverage(
         {key for keys in unreviewed_sources.values() for key in keys}
     )
     approved_scope_count = ordered_state_counts[APPROVED_ROBOT_PAIR]
+    scoped_configuration_issue_count = sum(
+        len(issues) for issues in configuration_by_scope.values()
+    )
+    configuration_issue_count = (
+        len(unmatched_entries) + len(role_conflicts) + len(invalid_entries)
+    )
+    if (
+        scoped_configuration_issue_count + len(unscoped_configuration_issues)
+        != configuration_issue_count
+        or sum(row["configuration_issue_count"] for row in report["scopes"])
+        != scoped_configuration_issue_count
+    ):
+        raise ValueError("Configuration issues were lost during scope assignment")
     report.update(
         {
             "evidence_input": "ROBOT_APPROVALS_AND_REVIEWED_CAPTURE_BINDINGS_V1",
@@ -321,9 +422,11 @@ def _add_evidence_coverage(
             ),
             "not_approved_robot_scope_count": report["register_scope_count"]
             - approved_scope_count,
-            "configuration_issue_count": len(unmatched_entries)
-            + len(role_conflicts)
-            + len(invalid_entries),
+            "configuration_issue_count": configuration_issue_count,
+            "scoped_configuration_issue_count": scoped_configuration_issue_count,
+            "unscoped_configuration_issue_count": len(unscoped_configuration_issues),
+            "unscoped_configuration_issues": unscoped_configuration_issues,
+            "automation_routing_complete": automation_routing_complete,
             "unmatched_source_key_count": len(unmatched_keys),
             "unmatched_source_keys": unmatched_keys,
             "unmatched_source_entries": unmatched_entries,
