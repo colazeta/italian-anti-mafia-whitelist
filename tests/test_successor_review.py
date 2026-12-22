@@ -850,3 +850,31 @@ def test_verona_later_successful_wrapper_requires_fresh_exact_review(verona_hub_
         assert sorted(reads) == sorted(bodies)
     else:
         assert result["state"] != "diagnostic_role_hubs_verified"
+
+
+@pytest.mark.parametrize("line,expected", [
+    ("Aggiornato al 21/12/2026", {"2026-12-21"}),
+    ("Data di aggiornamento: 21 dicembre 2026", {"2026-12-21"}),
+    ("21 dicembre 2026", set()), ("iscritte-21-12-2026.pdf", set()),
+    ("Data iscrizione 21/12/2026", set()), ("Aggiornato al 31/02/2026", set()),
+    ("row value aggiornato al 21/12/2026", set()),
+])
+def test_verona_update_date_clues_only_explicit_margins(line, expected):
+    assert review._verona_labelled_margin_dates(line) == expected
+
+
+def test_verona_pdf_comparison_requires_exact_pinned_original():
+    with pytest.raises(ValueError):
+        review.verona_independent_pdf_clues(b"%PDF-synthetic", "listed")
+
+
+def test_verona_two_independent_margin_readers_and_private_aggregate(monkeypatch):
+    from test_vibo_successor_review import pdf
+    raw = pdf("listed", footer="Aggiornato al 21/12/2026")
+    role, page, ph, ps, dest, digest, size = review.VERONA_HUB_PINS[0]
+    monkeypatch.setattr(review, "VERONA_HUB_PINS", ((role, page, ph, ps, dest, sha256(raw).hexdigest(), len(raw)),))
+    result = review.verona_independent_pdf_clues(raw, "listed")
+    assert result["state"] == "compared" and result["counts"]["pages"] == 1
+    assert result["unique_agreed_margin_date_clue"] == "2026-12-21"
+    assert not result["official_edition_date_approved"] and not result["logical_record_census_approved"]
+    assert "SYNTHETIC PRIVATE" not in repr(result) and "00000000001" not in repr(result)
