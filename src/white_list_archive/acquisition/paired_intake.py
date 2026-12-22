@@ -24,7 +24,7 @@ PAIRS = {
 
 def _word(raw, role):
     from . import rovigo_intake as word
-    result = word._inspect(raw, role)
+    result = word._inspect(raw, role, _dated_word_intersection)
     # Keep only structural counts. The reusable reader also contains hard-coded
     # Rovigo location and December 7/11 hypotheses, inapplicable to Latina.
     for name in ("native", "docbook"):
@@ -33,6 +33,61 @@ def _word(raw, role):
                     or key.endswith(("_dec07", "_dec11"))):
                 del result[name][key]
     return result
+
+
+
+def _dated_word_intersection(native, docbook, role):
+    """Strict positional, deduplicated common dated rows, diagnostic only.
+
+    Inputs are the private candidate tuples of the two independent DOC readers.
+    No row, key, date, hash of identity, or source status leaves this function.
+    """
+    from . import rovigo_intake as word
+    date_role = {"applicant": "application_date", "listed": "listing_date"}[role]
+
+    def eligible(candidates):
+        by_position = {}
+        variants = {}
+        for position, raw, columns in candidates:
+            secondary_role = "identifier" if "identifier" in columns else "address"
+            fields = ("name", secondary_role, date_role)
+            if any(len(columns.get(field, [])) != 1 for field in fields):
+                continue
+            indices = tuple(columns[field][0] for field in fields)
+            if len(set(indices)) != 3 or any(not 0 <= i < len(raw) for i in indices):
+                continue
+            cells = list(map(word._normal, raw))
+            name, secondary, day_text = (cells[i] for i in indices)
+            if not name or not secondary or (secondary_role == "identifier"
+                    and not word._IDS.fullmatch(secondary)):
+                continue
+            if not word._DATE.fullmatch(day_text):
+                continue
+            days = list(word._dates(day_text))
+            if len(days) != 1 or days[0][0] is None:
+                continue
+            day = days[0][0]
+            cells[indices[2]] = day
+            # A tuple avoids delimiter collisions; other cell differences are
+            # never silently merged, even for the same key and position.
+            key = (name, secondary_role, secondary, day)
+            row = (indices, tuple(cells))
+            if position in by_position:
+                raise ValueError("Duplicate physical position")
+            by_position[position] = (key, row)
+            variants.setdefault(key, set()).add(row)
+        return by_position, variants
+
+    left, lv = eligible(native)
+    right, rv = eligible(docbook)
+    conflicts = {key for key in lv.keys() | rv.keys()
+                 if len(lv.get(key, set()) | rv.get(key, set())) > 1}
+    common = {key for pos, (key, row) in left.items()
+              if key not in conflicts and right.get(pos) == (key, row)}
+    return dict(native_eligible_rows=len(left), docbook_eligible_rows=len(right),
+                native_unique_keys=len(lv), docbook_unique_keys=len(rv),
+                native_duplicate_rows=len(left)-len(lv), docbook_duplicate_rows=len(right)-len(rv),
+                conflicting_keys=len(conflicts), common_dated_keys=len(common))
 
 
 # These are explicit review hypotheses for the pinned Treviso pair, not
