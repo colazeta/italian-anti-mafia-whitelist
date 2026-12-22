@@ -81075,25 +81075,22 @@
     },
     "brescia": {
       "authority_key": "brescia",
-      "checked_at": "2026-12-22T15:56:05.950502+00:00",
+      "checked_at": "2026-12-22T16:23:34.076610+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-22T15:56:05.950502+00:00",
+      "last_successful_check_at": "2026-12-22T16:23:34.076610+00:00",
       "requests": 5,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/brescia/evidenza/white-list"
       ],
-      "new_urls": [
-        "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-white-list-22-dicembre-2026.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-white-list-22-dicembre-2026.xlsx"
-      ],
+      "new_urls": [],
       "captured_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/brescia/evidenza/white-list",
-        "https://prefettura.interno.gov.it/sites/default/files/0/2026-09/elenco-ditte-richiedenti-l-iscrizione-10-settembre-2026.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/0/2026-09/elenco-ditte-iscritte-10-settembre-2026.xlsx",
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-white-list-22-dicembre-2026.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-white-list-22-dicembre-2026.xlsx"
+        "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-white-list-22-dicembre-2026.xlsx",
+        "https://prefettura.interno.gov.it/sites/default/files/0/2026-09/elenco-ditte-richiedenti-l-iscrizione-10-settembre-2026.xlsx",
+        "https://prefettura.interno.gov.it/sites/default/files/0/2026-09/elenco-ditte-iscritte-10-settembre-2026.xlsx"
       ],
       "document_observations": {
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-11/elenco-ditte-iscritte-2-novembre-2026.xlsx": {
@@ -81149,12 +81146,12 @@
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-white-list-22-dicembre-2026.xlsx": {
           "first_seen_at": "2026-12-22T15:56:05.950502+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/brescia/evidenza/white-list",
-          "last_seen_at": "2026-12-22T15:56:05.950502+00:00"
+          "last_seen_at": "2026-12-22T16:23:34.076610+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-white-list-22-dicembre-2026.xlsx": {
           "first_seen_at": "2026-12-22T15:56:05.950502+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/brescia/evidenza/white-list",
-          "last_seen_at": "2026-12-22T15:56:05.950502+00:00"
+          "last_seen_at": "2026-12-22T16:23:34.076610+00:00"
         }
       },
       "discovered_documents": [
@@ -81164,22 +81161,22 @@
       "external_links_for_review": [],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-22T15:56:05.950502+00:00",
+      "cycle_started_at": "2026-12-22T16:23:34.076610+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/brescia/evidenza/white-list": {
-          "sha256": "b020d9ca570328d3994c38f60a2f2b9d9cb16feffc6c3b391df5eef90481a4d0",
+          "sha256": "e4d7ef66ffff4a73d3140196c5baffb15601421b9d0e9b17da81dba98fe7a40e",
           "byte_size": 121992,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/brescia/evidenza/white-list",
-          "etag": "\"1797954911-gzip\"",
-          "last_modified": "Tue, 22 Dec 2026 15:55:11 GMT",
-          "last_checked_at": "2026-12-22T15:56:05.950502+00:00",
+          "etag": "\"1797956614-gzip\"",
+          "last_modified": "Tue, 22 Dec 2026 16:23:34 GMT",
+          "last_checked_at": "2026-12-22T16:23:34.076610+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "b020d9ca570328d3994c38f60a2f2b9d9cb16feffc6c3b391df5eef90481a4d0",
+          "archived_sha256": "e4d7ef66ffff4a73d3140196c5baffb15601421b9d0e9b17da81dba98fe7a40e",
           "capture_ids": [
-            "7450370c-d195-4d27-a0a5-38b3f169cdc7"
+            "d25dae65-4fc6-4cd3-b7ec-098724658671"
           ],
           "capture_history": [
             {
@@ -82171,6 +82168,16 @@
               "captured_at": "2026-12-22T15:56:07.110919+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "d25dae65-4fc6-4cd3-b7ec-098724658671",
+              "source_key": "brescia-robot-discovery",
+              "sha256": "e4d7ef66ffff4a73d3140196c5baffb15601421b9d0e9b17da81dba98fe7a40e",
+              "byte_size": 121992,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-22T16:23:35.694779+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -82181,14 +82188,14 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-09/elenco-ditte-iscritte-10-settembre-2026.xlsx",
           "etag": "\"45cd6-65b1fe8e75570\"",
           "last_modified": "Thu, 10 Sep 2026 12:14:29 GMT",
-          "last_checked_at": "2026-12-22T15:56:05.950502+00:00",
+          "last_checked_at": "2026-12-22T16:23:34.076610+00:00",
           "role": "source",
           "source_keys": [
             "brescia-listed"
           ],
           "archived_sha256": "509e6724de2d4d63f403e254236ec2c5b77077d676ee8c17382464d5c9da07a7",
           "capture_ids": [
-            "c8a5113f-a6a3-4564-935b-b5bca86a27be"
+            "9fe3cc31-8382-49aa-8ec2-5b9a4c23f810"
           ],
           "capture_history": [
             {
@@ -83250,6 +83257,16 @@
               "captured_at": "2026-12-22T15:56:13.083456+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "9fe3cc31-8382-49aa-8ec2-5b9a4c23f810",
+              "source_key": "brescia-listed",
+              "sha256": "509e6724de2d4d63f403e254236ec2c5b77077d676ee8c17382464d5c9da07a7",
+              "byte_size": 285910,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-22T16:23:48.375322+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -83260,14 +83277,14 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-09/elenco-ditte-richiedenti-l-iscrizione-10-settembre-2026.xlsx",
           "etag": "\"1e992-65b1fed1da44d\"",
           "last_modified": "Thu, 10 Sep 2026 12:15:40 GMT",
-          "last_checked_at": "2026-12-22T15:56:05.950502+00:00",
+          "last_checked_at": "2026-12-22T16:23:34.076610+00:00",
           "role": "source",
           "source_keys": [
             "brescia-applicants"
           ],
           "archived_sha256": "0ab15af0f0f2838aa162177cbc07b91f3d7d80b561ca490611b8ec368c595f34",
           "capture_ids": [
-            "40845183-3f36-4379-b5e1-4762823b1f7d"
+            "aadbd72d-c1e9-4572-990e-ae31fe38a9c8"
           ],
           "capture_history": [
             {
@@ -84317,6 +84334,16 @@
               "byte_size": 125330,
               "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
               "captured_at": "2026-12-22T15:56:09.991975+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "aadbd72d-c1e9-4572-990e-ae31fe38a9c8",
+              "source_key": "brescia-applicants",
+              "sha256": "0ab15af0f0f2838aa162177cbc07b91f3d7d80b561ca490611b8ec368c595f34",
+              "byte_size": 125330,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-22T16:23:45.883183+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -86903,12 +86930,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-white-list-22-dicembre-2026.xlsx",
           "etag": "\"19c6d-66337f827eb67\"",
           "last_modified": "Tue, 22 Dec 2026 12:18:17 GMT",
-          "last_checked_at": "2026-12-22T15:56:05.950502+00:00",
+          "last_checked_at": "2026-12-22T16:23:34.076610+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "5fd71c724e4714e417a8901d3af8c5f3b70f73b16bfbfb7baadba3b2c52c3663",
           "capture_ids": [
-            "2e8388f5-f155-4bc3-9826-c365caea91c9"
+            "f3d47226-a2e4-41cb-8ad7-d1e5903b433e"
           ],
           "capture_history": [
             {
@@ -86920,6 +86947,30 @@
               "captured_at": "2026-12-22T15:56:16.695632+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "f3d47226-a2e4-41cb-8ad7-d1e5903b433e",
+              "source_key": "brescia-robot-discovery",
+              "sha256": "5fd71c724e4714e417a8901d3af8c5f3b70f73b16bfbfb7baadba3b2c52c3663",
+              "byte_size": 105581,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-22T16:23:38.362063+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "7ef31d31-6c6f-4769-87a1-2abc1aa5790c",
+              "source_key": "brescia-applicants",
+              "sha256": "5fd71c724e4714e417a8901d3af8c5f3b70f73b16bfbfb7baadba3b2c52c3663",
+              "byte_size": 105581,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-22T16:23:39.562210+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-22T16:23:34.076610+00:00",
+              "population_scope": "applicant"
             }
           ]
         },
@@ -86930,12 +86981,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-white-list-22-dicembre-2026.xlsx",
           "etag": "\"4915b-66337f5104b29\"",
           "last_modified": "Tue, 22 Dec 2026 12:17:26 GMT",
-          "last_checked_at": "2026-12-22T15:56:05.950502+00:00",
+          "last_checked_at": "2026-12-22T16:23:34.076610+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "77e3f9df6c455caf06aee43555124efc2ddb8c75ebfabdf282446c2f2c73f8ad",
           "capture_ids": [
-            "3ae6255c-a441-49e8-b979-c04df57028d8"
+            "d021e291-47bd-4dca-941f-f5fba0e4e822"
           ],
           "capture_history": [
             {
@@ -86947,13 +86998,37 @@
               "captured_at": "2026-12-22T15:56:19.939630+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "d021e291-47bd-4dca-941f-f5fba0e4e822",
+              "source_key": "brescia-robot-discovery",
+              "sha256": "77e3f9df6c455caf06aee43555124efc2ddb8c75ebfabdf282446c2f2c73f8ad",
+              "byte_size": 299355,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-22T16:23:42.009168+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "80f4134e-731e-4bff-bc2e-a9a023a96ac3",
+              "source_key": "brescia-listed",
+              "sha256": "77e3f9df6c455caf06aee43555124efc2ddb8c75ebfabdf282446c2f2c73f8ad",
+              "byte_size": 299355,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-22T16:23:43.409721+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-22T16:23:34.076610+00:00",
+              "population_scope": "listed"
             }
           ]
         }
       },
-      "population_mapping_reviewed": false,
+      "population_mapping_reviewed": true,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51100660117"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51108481242"
     },
     "crotone": {
       "authority_key": "crotone",
