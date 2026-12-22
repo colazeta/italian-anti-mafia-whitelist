@@ -198,6 +198,27 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#pos-open').click();
       await page.locator('#pos-query').waitFor();
       assert.deepEqual((await page.locator('#pos-coverage').innerText()).match(/[\d.]+(?= )/g).slice(0,3).map(dateNumber),[corporateCount,residualCount,nationalData.total]);
+      assert.equal(await page.locator('#pos-list summary').count(),25);
+      assert.equal(await page.locator('#pos-list .pos-row-summary').first().locator('strong, span').count(),4);
+      assert.match(await page.locator('#pos-list .pos-row-summary').first().getAttribute('aria-label'),/Prefettura:.*Stato:.*Data della fonte:/);
+      assert.match(await page.locator('#pos-count').innerText(),/Righe 1–25/);
+      assert.equal(await page.locator('#pos-count').innerText(),await page.locator('#pos-range-bottom').innerText());
+      await page.locator('#pos-size').selectOption('100');
+      assert.equal(await page.locator('#pos-list summary').count(),100);
+      await page.locator('#pos-page').fill('2');
+      await page.locator('#pos-go').click();
+      assert.match(await page.locator('#pos-count').innerText(),/Righe 101–200/);
+      await page.locator('#pos-prev-bottom').click();
+      assert.match(await page.locator('#pos-count').innerText(),/Righe 1–100/);
+      const lastPositionPage=Math.ceil(nationalData.total/100);
+      await page.locator('#pos-page').fill(String(lastPositionPage));
+      await page.locator('#pos-go').click();
+      assert.equal(await page.locator('#pos-list summary').count(),nationalData.total-(lastPositionPage-1)*100);
+      assert.equal(await page.locator('#pos-next-bottom').isDisabled(),true);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      await page.locator('#pos-clear').click();
+      assert.equal(await page.locator('#pos-list summary').count(),25);
+      assert.equal(await page.locator('#pos-size').inputValue(),'25');
       await page.locator('#pos-kind').selectOption('minimal');
       assert.equal(dateNumber((await page.locator('#pos-count').innerText()).split(' ')[0]),residualCount);
       await page.locator('.minimal-card summary').first().click();
@@ -303,6 +324,37 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.locator('#pref-ratio').innerText(),`${n}/${directory.length} (${share}%)`);
       const linked=directory.filter(p=>p.verified_primary_page||p.official_white_list_urls.length);
       assert.equal(await page.locator('#pref-linked').innerText(),`${linked.length}/${directory.length}`);
+      // The deep-link test deliberately retains the Taranto filter across views.
+      // Reset before asserting the complete default directory.
+      await page.locator('#pref-reset').click();
+      assert.equal(await page.locator('#pref-size').inputValue(),'0');
+      const names=page.locator('.prefecture-grid tbody td:first-child b');
+      assert.deepEqual(await names.allTextContents(),directory.map(p=>p.jurisdiction_name));
+      assert.equal(await page.locator('.prefecture-wrap').evaluate(el=>el.scrollWidth>el.clientWidth),false);
+      for(const [key,expected] of [
+        ['documentary',new Set(documents.map(s=>s.authority_key))],
+        ['corporate',new Set(nationalData.series.filter(s=>s.coverage==='corporate_only').map(s=>s.authority_key))]
+      ]){
+        const filter=page.locator(`[data-pref-filter="${key}"]`);
+        await filter.click();
+        assert.equal(await filter.getAttribute('aria-pressed'),'true');
+        assert.deepEqual(await names.allTextContents(),directory.filter(p=>expected.has(p.authority_key)).map(p=>p.jurisdiction_name));
+      }
+      await page.locator('#pref-reset').click();
+      await page.locator('#pref-size').selectOption('25');
+      assert.equal(await names.count(),25);
+      await page.locator('#pref-next-top').click();
+      assert.deepEqual(await names.allTextContents(),directory.slice(25,50).map(p=>p.jurisdiction_name));
+      await page.locator('#pref-reset').click();
+      assert.equal(await names.count(),directory.length);
+      for(const query of ['forli cesena','verbano cusio ossola']){
+        await page.locator('#pref-q').fill(query);
+        const expected=directory.filter(p=>p.authority_key.replace(/-/g,' ')===query);
+        assert.equal(expected.length,1);
+        assert.deepEqual(await names.allTextContents(),expected.map(p=>p.jurisdiction_name));
+      }
+      await page.locator('#pref-reset').click();
+      assert.equal(await names.count(),directory.length);
       const priorRequests=background.length;
       if(missing.length){
         await page.locator('#pref-gaps summary').click();
@@ -315,7 +367,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         await page.locator('#pref-gaps summary').click();
         await page.locator('#pref-q').fill('');
         await page.locator('#pref-status').selectOption('missing');
-        assert.deepEqual(await page.locator('.prefecture-grid tbody td:first-child b').allTextContents(),missing.slice(0,50).map(p=>p.jurisdiction_name));
+        assert.deepEqual(await page.locator('.prefecture-grid tbody td:first-child b').allTextContents(),missing.map(p=>p.jurisdiction_name));
         await page.locator('#pref-status').selectOption('all');
       }else assert.equal(await page.locator('#pref-gaps').count(),0);
       assert.equal(background.length,priorRequests);
