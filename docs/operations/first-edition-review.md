@@ -267,3 +267,15 @@ Le [pagine istituzionali delle richiedenti](https://prefettura.interno.gov.it/it
 Le due forme nominali non soddisfano la regola lessicale generica se il testo del collegamento coincide con il nome dell'allegato. La nuova eccezione riconosce esclusivamente collegamenti PDF effettivamente presenti nelle due pagine territoriali indicate, nell'origine HTTPS e nella directory ministeriale /17/ già osservata negli altri allegati di Vibo. Non costruisce URL da scaricare e non interpreta la data del nome. I test sintetici coprono i percorsi esclusi, gli host, le due pagine distinte e la modulistica. La causa esatta della mancata acquisizione deve essere confermata sul prossimo controllo protetto degli originali; l'HTML del collegamento non è stato riletto in questo riesame.
 
 Conservare distinti l'elenco generale delle iscritte, le dieci sezioni, l'elenco delle richieste e la stampa combinata. Non sommare versioni sovrapposte. Dopo l'acquisizione, verificare gli originali, le ricevute indipendenti, i ruoli e la data per ciascuna popolazione e riconciliare la stampa combinata con le viste separate. Nessuna approvazione, modifica della selezione o pubblicazione deriva dalla sola scoperta.
+
+
+### Rovigo: successor pair observed on 21 December 2026
+
+The protected [coverage census](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50904660296/job/157133649914) identifies two distinct labelled originals, but returns `review_changed_inputs`. The [immutable robot state](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/540d2355d9cfdda1878f6a063d78ceb8c73428bd), checked 21 December 22:02 UTC, records the same digests, durable archive hashes and exact new URLs; its population mapping is still false.
+
+| Population | SHA-256 | Bytes |
+| --- | --- | ---: |
+| Listed | `35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e` | 490496 |
+| Applicant | `0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa` | 97280 |
+
+Re-enrol only this exact pair, preserve both older diagnostic pairs, and reject mismatched or tampered inputs. HTTP dates are not edition dates. A future ordinary, authorised sweep must independently establish both series receipts and reconcile both physical readings, population-specific dates and public-safe fields. No approvals, publication or selected-release changes follow from this change.

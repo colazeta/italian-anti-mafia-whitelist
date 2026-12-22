@@ -66,20 +66,20 @@
       "source_key": "rovigo-listed",
       "population_scope": "listed",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-wl_0.doc",
-      "sha256": "d45a19f74d465c6ed1507adbf8109504965582b48653fafb6716d84e7bd73c5f",
-      "byte_size": 493568,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49837599513/job/153562337753"
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-wl_1.doc",
+      "sha256": "35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e",
+      "byte_size": 490496,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50904660296/job/157133649914"
     },
     {
       "authority_key": "rovigo",
       "source_key": "rovigo-applicants",
       "population_scope": "applicant",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-wl_0.doc",
-      "sha256": "eef1510b0ee4a9a2bdfd99b82002b8d19f1a9b22a38a334208d153c3516fd2c3",
-      "byte_size": 101888,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49837599513/job/153562337753"
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-wl_1.doc",
+      "sha256": "0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa",
+      "byte_size": 97280,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50904660296/job/157133649914"
     },
     {
       "authority_key": "savona",

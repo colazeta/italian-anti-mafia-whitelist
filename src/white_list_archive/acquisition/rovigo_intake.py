@@ -31,6 +31,13 @@ _SUCCESSOR_PINS = {
 }
 
 
+# Distinct labelled originals read back on 21 December; dates not approved.
+_DEC21_PINS = {
+    "listed": ("35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e", 490496),
+    "applicant": ("0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa", 97280),
+}
+
+
 def _span(data, offset, size):
     if offset < 0 or size < 0 or offset + size > len(data):
         raise ValueError('Truncated DOC structure')
@@ -545,15 +552,15 @@ def _docbook(raw):
         return _docbook_rows(output.read(MAX_DOCBOOK_BYTES+1))
 
 
-def _inspect(raw, population):
-    report, physical = {}, {}
+def _inspect(raw, population, dated_intersection=None):
+    report, physical, candidates_by_reader = {}, {}, {}
     # Converters are independent. Failure of either never confirms absence.
     for key, reader in (('native',_native),('docbook',_docbook)):
         stage='io'
         try:
             rows, paragraphs = reader(raw)
             stage='reconciliation'
-            census, _, _ = _reconcile(rows,paragraphs,population)
+            census, candidates, _ = _reconcile(rows,paragraphs,population)
             if key=='native':
                 try:
                     word, table, _ = _streams(raw)
@@ -562,6 +569,8 @@ def _inspect(raw, population):
                     census['header_footer_unresolved']=True
             report[key] = census
             physical[key] = [tuple(map(_normal,row)) for row in rows]
+            if dated_intersection is not None:
+                candidates_by_reader[key] = candidates
         except Exception as exc:
             report[key+'_unresolved'] = True
             if key=='docbook':
@@ -576,6 +585,9 @@ def _inspect(raw, population):
         report['same_geometry'] = bool(left) and list(map(len,left))==list(map(len,right))
         report['exact_rows_same_position'] = sum(a==b for a,b in zip(left,right))
         report['intersection_rows'] = sum((Counter(left)&Counter(right)).values())
+        if dated_intersection is not None:
+            report['dated_intersection'] = dated_intersection(
+                candidates_by_reader['native'], candidates_by_reader['docbook'], population)
     return report
 
 
@@ -587,6 +599,6 @@ def inspect_pair(originals):
         raise ValueError('Unexpected Rovigo original')
     identities = {role: (sha256(raw).hexdigest(), len(raw)) for role, raw in originals.items()}
     previous = {role: (checksum, size) for role, _, checksum, size, _ in PINS}
-    if identities not in (previous, _SUCCESSOR_PINS):
+    if identities not in (previous, _SUCCESSOR_PINS, _DEC21_PINS):
         raise ValueError('Unexpected Rovigo original')
     return {role:_inspect(originals[role],role) for role in ('listed','applicant')}

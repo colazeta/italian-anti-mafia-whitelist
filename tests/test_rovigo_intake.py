@@ -193,11 +193,19 @@ def test_successor_pair_and_previous_pair_cannot_be_mixed(monkeypatch):
                                       for k, v in previous.items()])
     monkeypatch.setattr(ri, "_SUCCESSOR_PINS", {k: (sha256(v).hexdigest(), len(v))
                                                for k, v in successor.items()})
+    latest = {"listed": b"latest listed", "applicant": b"latest applicant"}
+    monkeypatch.setattr(ri, "_DEC21_PINS", {k: (sha256(v).hexdigest(), len(v))
+                                            for k, v in latest.items()})
     monkeypatch.setattr(ri, "_inspect", lambda raw, role: {"read": True})
-    for docs in (previous, successor):
+    for docs in (previous, successor, latest):
         assert all(r["read"] for r in ri.inspect_pair(docs).values())
+    for listed in (previous, successor, latest):
+        for applicant in (previous, successor, latest):
+            if listed is not applicant:
+                with pytest.raises(ValueError):
+                    ri.inspect_pair({"listed": listed["listed"], "applicant": applicant["applicant"]})
     with pytest.raises(ValueError):
-        ri.inspect_pair({"listed": previous["listed"], "applicant": successor["applicant"]})
+        ri.inspect_pair({"listed": latest["listed"] + b"!", "applicant": latest["applicant"]})
 
 
 

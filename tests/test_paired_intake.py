@@ -116,3 +116,86 @@ def test_treviso_date_hypotheses_do_not_transfer_across_populations():
     assert counts["above_other_edition_wording"] == 1
     assert counts["above_expected_long_edition_wording"] == 0
     assert paired._treviso_residual_class(["2", None], 1) == "unclassified"
+
+
+def test_latina_dated_intersection_deduplicates_and_fails_closed():
+    fields = {"name": [0], "identifier": [1], "application_date": [2]}
+    def row(pos, name, ident, day, note=""):
+        return pos, (name, ident, day, note), fields
+    good = [row(0, "SYNTHETIC-A", "12345678901", "1/12/2026"),
+            row(1, "SYNTHETIC-A", "12345678901", "01-12-2026"),
+            row(2, "SYNTHETIC-B", "12345678902", ""),
+            row(3, "SYNTHETIC-C", "12345678903", "31/02/2026"),
+            row(4, "SYNTHETIC-D", "12345678904", "02/12/2026"),
+            row(5, "SYNTHETIC-E", "12345678905", "01/12/2026", "one"),
+            row(6, "SYNTHETIC-E", "12345678905", "01/12/2026", "two"),
+            row(7, "SYNTHETIC-F", "12345678906", "01/12/2026"),
+            row(8, "SYNTHETIC-G", "12345678907", "01/12/2026")]
+    other = list(good)
+    other[0] = row(0, "SYNTHETIC-A", "12345678901", "01.12.2026")
+    other[4] = row(4, "SYNTHETIC-D", "12345678904", "03/12/2026")
+    other[7] = row(9, "SYNTHETIC-F", "12345678906", "01/12/2026")
+    other[8] = row(8, "SYNTHETIC-G", "12345678907", "01/12/2026", "diff")
+    result = paired._dated_word_intersection(good, other, "applicant")
+    assert result == {"native_eligible_rows": 7, "docbook_eligible_rows": 7,
+        "native_unique_keys": 5, "docbook_unique_keys": 5,
+        "native_duplicate_rows": 2, "docbook_duplicate_rows": 2,
+        "conflicting_keys": 2, "common_dated_keys": 1}
+    projected = first_edition._population(dict(dated_intersection=dict(result, secret="raw")))
+    assert projected == {"dated_intersection": result}
+    assert all(v not in json.dumps(projected) for v in ("SYNTHETIC", "12345678901", "2026", "raw"))
+
+
+def test_latina_dated_intersection_blocks_ambiguous_columns_and_missing_minimum():
+    fields = {"name": [0], "address": [1], "listing_date": [2]}
+    rows = [(0, ("A|B", "C", "01/12/2026"), fields),
+            (1, ("A", "B|C", "01/12/2026"), fields),
+            (2, ("D", "", "01/12/2026"), fields),
+            (3, ("E", "F", "not a date 01/12/2026"), fields),
+            (4, ("G", "H", "01/12/2026"), dict(fields, listing_date=[1, 2]))]
+    result = paired._dated_word_intersection(rows, rows, "listed")
+    assert result["common_dated_keys"] == 2  # no delimiter-based collision
+    assert result["native_eligible_rows"] == result["docbook_eligible_rows"] == 2
+    assert paired._dated_word_intersection([], rows, "listed")["common_dated_keys"] == 0
+    assert paired._dated_word_intersection(rows, rows, "applicant")["common_dated_keys"] == 0
+
+
+def test_latina_requires_exact_both_source_bytes_before_two_readers(monkeypatch):
+    from white_list_archive.acquisition import rovigo_intake as word
+    matched = {'listed': b'one', 'applicant': b'two'}
+    monkeypatch.setitem(paired.PAIRS, 'latina', {
+        k: (sha256(v).hexdigest(), len(v)) for k, v in matched.items()})
+    calls = []
+    monkeypatch.setattr(word, '_inspect', lambda *args: calls.append(args) or {})
+    for wrong in ({'listed': b'one'}, dict(matched, applicant=b'bad'),
+                  {'listed': b'two', 'applicant': b'one'}):
+        with pytest.raises(ValueError):
+            paired.inspect_pair(wrong, 'latina')
+    assert not calls
+    assert paired.inspect_pair(matched, 'latina') == {'listed': {}, 'applicant': {}}
+    assert [call[:2] for call in calls] == [(b'one', 'listed'), (b'two', 'applicant')]
+    assert all(call[2] is paired._dated_word_intersection for call in calls)
+
+
+def test_latina_diagnostic_only_after_both_existing_readers(monkeypatch):
+    from white_list_archive.acquisition import rovigo_intake as word
+    rows = [('Ragione sociale', 'Codice fiscale', 'Data richiesta iscrizione'),
+            ('SYNTHETIC', '12345678901', '01/12/2026')]
+    calls = []
+    def reader(raw):
+        calls.append(raw)
+        return rows, []
+    monkeypatch.setattr(word, '_native', reader)
+    monkeypatch.setattr(word, '_docbook', reader)
+    fields = {'name': [0], 'identifier': [1], 'application_date': [2]}
+    monkeypatch.setattr(word, '_reconcile', lambda *args: ({}, [(1, rows[1], fields)], []))
+    result = paired._word(b'opaque', 'applicant')
+    assert calls == [b'opaque', b'opaque']
+    assert result['dated_intersection']['common_dated_keys'] == 1
+    assert 'SYNTHETIC' not in json.dumps(result)
+    def fail(raw):
+        raise ValueError('private')
+    monkeypatch.setattr(word, '_docbook', fail)
+    result = paired._word(b'opaque', 'applicant')
+    assert result['docbook_unresolved'] is True and 'dated_intersection' not in result
+    assert 'private' not in json.dumps(result)
