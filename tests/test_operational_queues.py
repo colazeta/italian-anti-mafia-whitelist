@@ -130,3 +130,146 @@ def test_compatible_inputs_require_ancestor_and_unchanged_review_paths(monkeypat
     execute.side_effect = [SimpleNamespace(returncode=0)] * 2
     ops.require_compatible_inputs(run)
     assert execute.call_count == 2
+
+
+def test_blocked_stage_reports_only_known_guards(capsys):
+    ops.report_blocked("refresh", ValueError("Changed refresh inputs"))
+    ops.report_blocked("national", ValueError("Live national register mismatch"))
+    ops.report_blocked("reuse", ValueError("Changed refresh inputs\nprivate-row"))
+    ops.report_blocked("coverage", KeyError("https://example.test/secret"))
+    ops.report_blocked("refresh", RuntimeError("Stale robot state", "secret"))
+    assert capsys.readouterr().out.splitlines() == [
+        "refresh blocked ValueError Changed refresh inputs",
+        "national blocked ValueError Live national register mismatch",
+        "reuse blocked ValueError unclassified",
+        "coverage blocked KeyError unclassified",
+        "refresh blocked RuntimeError unclassified",
+    ]
+
+
+def test_no_completed_robot_run_and_stale_shard_stop_before_log_access(monkeypatch):
+    import json
+    monkeypatch.delenv("SOURCE_RUN", raising=False)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/project")
+    api = Mock(return_value=b'{"workflow_runs":[]}')
+    monkeypatch.setattr(ops, "api", api)
+    with pytest.raises(ValueError, match="No completed robot transform"):
+        ops.select_transform()
+    run = dict(path=".github/workflows/" + ops.WORKFLOW, head_branch="main", event="workflow_run",
+               head_repository={"full_name": "owner/project"}, status="completed",
+               id=10, run_attempt=2, head_sha="abc")
+    api.reset_mock()
+    api.return_value = json.dumps({"jobs": [
+        {"id": 1, "name": "transform (0)", "head_sha": "abc", "run_attempt": 1},
+        {"id": 2, "name": "transform (1)", "head_sha": "abc", "run_attempt": 2},
+    ]})
+    with pytest.raises(ValueError, match="Missing or ambiguous transform job"):
+        ops.jobs_for(run, "current")
+    api.assert_called_once_with("runs/10/attempts/2/jobs?per_page=100")
+
+
+def test_national_queue_verifies_both_exports_before_splitting_archive_gaps(monkeypatch):
+    import json
+    from pathlib import Path
+    from white_list_archive.publishing.presences import exports
+
+    monkeypatch.syspath_prepend("scripts")
+    import verify_documentary_publication as documentary
+
+    expected = exports(Path("data/publication"))
+    rows = json.loads(expected["presenze.json"])
+    robots = json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes())["robots"]
+    archive = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
+    all_keys = {r["authority_key"] for r in robots}
+    national = {r["authority_key"] for r in rows["series"]}
+    selected = {r["authority_key"] for r in archive}
+    calls = []
+
+    def fetch(url, size):
+        assert url.startswith(ops.public_snapshot.PAGES_URL + "data/")
+        name = url.partition("?")[0].split("/")[-1]
+        assert len(expected[name]) == size
+        calls.append(name)
+        return expected[name]
+
+    monkeypatch.setattr(documentary, "download", fetch)
+    queue = ops.verify_national()
+    assert sorted(calls) == ["presenze.csv", "presenze.json"]
+    assert queue["national_presences_verified"]["total"] == rows["total"]
+    assert queue["delivery_credit"] is None
+    assert {r["authority"] for r in queue["first_presence"]} == all_keys - national
+    assert {r["authority"] for r in queue["extend_coverage"]} == national - selected
+    assert queue["absent"] + queue["partial"] + queue["archive_selected"] == len(all_keys)
+    assert not any(token in json.dumps(queue) for token in ("https:", "source_url", "records"))
+
+    monkeypatch.setattr(documentary.time, "sleep", lambda _: None)
+    for stale in ("presenze.csv", "presenze.json"):
+        monkeypatch.setattr(documentary, "download",
+                            lambda url, size: b"old" if stale in url else fetch(url, size))
+        with pytest.raises(ValueError, match="Live national register mismatch"):
+            ops.verify_national()
+
+
+def test_national_review_keeps_separate_regimes_and_rejects_bad_evidence():
+    import json
+    from hashlib import sha256
+
+    rows = [{"authority_key": "a", "source_key": "one", "presences": 20},
+            {"authority_key": "b", "source_key": "two", "presences": 10, "coverage": "corporate_only"},
+            {"authority_key": "b", "source_key": "three", "presences": 0, "coverage": "corporate_only"}]
+    data = dict(series=rows, authorities=2, total=30, partial_authorities=1, latest="2026-10-12")
+    files = {"presenze.csv": b"csv", "presenze.json": json.dumps(data).encode()}
+    receipt = dict(files={k: sha256(v).hexdigest() for k, v in files.items()},
+                   authorities=2, total=30, latest=data["latest"], series=3)
+    robots = [dict(authority_key=k) for k in "abcd"]
+    archive = [dict(authority_key="a")]
+    first = dict(authority_key="d", regime_code="one", automation_next_gate="REVIEW_SOURCE_PARSER_AND_APPROVAL",
+                 next_gate="untrusted", automation_routing_complete=True)
+    second = dict(first, regime_code="two", automation_next_gate="RESOLVE_EVIDENCE_CONFIGURATION")
+    ledger = dict(scopes=[first, second], register_scope_count=2, automation_routing_complete=True)
+
+    def review():
+        return ops.national_review(files, receipt, robots, archive, ledger)
+
+    q = review()
+    assert q["first_presence"] == [
+        dict(authority="d", coverage="absent", automation_next_gate={
+            "one": first["automation_next_gate"], "two": second["automation_next_gate"]}),
+        dict(authority="c", coverage="absent", automation_next_gate={}),
+    ]
+    assert q["extend_coverage"] == [dict(authority="b", coverage="corporate_only", automation_next_gate={})]
+    for obj, key, wrong in ((ledger, "automation_routing_complete", False),
+                            (first, "automation_routing_complete", False),
+                            (first, "automation_next_gate", None),
+                            (second, "regime_code", "one"),
+                            (receipt, "files", {"presenze.csv": "stale"}),
+                            (receipt, "total", 29),
+                            (robots[-1], "authority_key", "b")):
+        old = obj[key]
+        obj[key] = wrong
+        with pytest.raises(ValueError):
+            review()
+        obj[key] = old
+
+
+def test_national_mismatch_does_not_skip_other_checks(monkeypatch, capsys):
+    import json
+    from pathlib import Path
+    selector = json.loads(Path("data/publication/public_snapshot.json").read_bytes())
+    monkeypatch.setitem(sys.modules, "edition_pipeline", SimpleNamespace(
+        load_cohorts=lambda: [], load_progress=lambda: [], progress=lambda *_: {}))
+    monkeypatch.setattr(ops, "verify_national", Mock(side_effect=ValueError("Live national register mismatch")))
+    checks = Mock(side_effect=["revision", json.dumps(dict(
+        robot_revision="revision", selector=selector["release_tag"])), b"{}"])
+    monkeypatch.setattr(ops.subprocess, "check_output", checks)
+    refresh = Mock()
+    monkeypatch.setattr(ops, "prepare", refresh)
+    pages = Mock(return_value={"live_files_verified": selector["files"]})
+    monkeypatch.setattr(ops.public_snapshot, "verify_live", pages)
+    assert ops.main() == 1
+    assert checks.call_count == 3
+    refresh.assert_called_once()
+    pages.assert_called_once_with(selector)
+    lines = capsys.readouterr().out.splitlines()
+    assert not any("national_review" in line for line in lines)
+    assert json.loads(lines[-1]) == dict(mode="review_only", blocked=["national"], delivery_credit=None)
