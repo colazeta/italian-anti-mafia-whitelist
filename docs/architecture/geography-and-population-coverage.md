@@ -173,6 +173,10 @@ Supplying both optional inputs adds a separate reconciliation without redefining
 
 Every evidence entry must reconcile to an inventory `source_series_key` with the same authority and population role. Approved robot evidence additionally requires `population_mapping_reviewed = true`, a URL, a parser and a valid approved SHA-256. Reviewed capture evidence requires the landing/source URLs, capture SHA-256, positive byte size and review URL. Missing or invalid fields do not count as evidence. Unmatched keys and invalid entries remain explicit configuration issues; authority/role conflicts block the affected scope rather than being silently ignored.
 
+The optional `--publication-config` provides the frozen descriptor for one exact comparison. The [Ascoli Piceno check](../sources/ascoli-piceno-operational-check-2026-09-10.md) identifies the registered-company input as the comprehensive PDF for 11 August. The [protected check](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51864901770/job/160348362309) on 25 December at 23:37:31 UTC confirms its immutable provenance, SHA-256 and 544 source observations. The same run reports zero publication or database writes for this check.
+
+The ledger records `coverage_key_match` only for `ascoli-piceno-listed` against `ascoli-piceno-listed-comprehensive`. It checks the unique robot source, registered scope and selected descriptor against the pinned authority, URLs, parser, role, date, digest and row count. The ten sector files remain outside this match. Missing publication input, conflicting keys, duplicates or changed descriptors prevent this match. Both original keys remain intact. No binding, stored capture, parser snapshot or release is created or relabelled.
+
 Each scope then receives one `evidence_status` and a rule-derived `next_gate`:
 
 - `APPROVED_ROBOT_PAIR`: reviewed robot sources with approved parser/hash evidence cover both populations;
@@ -194,6 +198,7 @@ Generate the deterministic report and scope ledger with:
 PYTHONPATH=src python -m white_list_archive.acquisition.source_population_coverage \
   --robot-profiles data/source_registry/prefecture_robots.json \
   --reviewed-capture-bindings data/source_registry/reviewed_capture_bindings.json \
+  --publication-config data/publication/multi_prefecture_pilot.json \
   --output-json data/monitoring/source_population_evidence.json \
   --output-scope-csv data/monitoring/source_population_evidence.csv
 ```
@@ -226,15 +231,11 @@ Bologna demonstrates why: the ordinary provincial White List and the post-earthq
 
 The 97 verified authority pages and 193 inventoried source series cover **101 register/regime scopes**. Each scope accounts for `listed` and `applicant`. Nine of the 106 authorities still require discovery. The [Massa-Carrara review](../sources/massa-carrara-directory-2026-12-26.md) adds one combined series.
 
-The evidence-aware reconciliation gives a different, deliberately separate result:
+The [evidence report](../../data/monitoring/source_population_evidence.json) identifies 75 approved robot pairs in 73 authorities. The other 26 scopes comprise 10 reviewed capture pairs awaiting approval, one scope with partial evidence (Ferrara reconstruction) and 15 with inventory only.
 
-- **74 scopes in 72 authorities** have an `APPROVED_ROBOT_PAIR`;
-- **10 scopes** have a `REVIEWED_CAPTURE_PAIR_NOT_APPROVED`;
-- **2 scopes** have `PARTIAL_DOCUMENT_EVIDENCE` (Ascoli Piceno ordinary and Ferrara reconstruction);
-- **15 scopes** remain `INVENTORY_ONLY`;
-- **27 scopes** therefore still require evidence work before they can be called approved pairs.
+The sole remaining configuration issue concerns `parma-operational`. The [selected descriptor](../../data/publication/multi_prefecture_pilot.json) records two PDFs with distinct byte digests but identical extracted text. The one operational table uses row outcomes. Its `operational_mixed` scope cannot satisfy either source role by itself. Parma retains `INVENTORY_ONLY` and the `RESOLVE_EVIDENCE_CONFIGURATION` gate with reason `MIXED_SCOPE_REQUIRES_POPULATION_REVIEW`. Compare the two labelled inputs and reconcile the populations without duplicating observations. One scoped issue and zero unscoped issues leave `automation_routing_complete = true`.
 
-The robot keys `ascoli-piceno-listed` and `parma-operational` do not reconcile to the inventory. They are reported as configuration defects and contribute no evidence. Both have one resolved authority scope, so their `automation_next_gate` is `RESOLVE_EVIDENCE_CONFIGURATION`, not a new acquisition. The baseline has two scoped issues, zero unscoped issues and `automation_routing_complete = true`; this makes the queue deterministic but does not resolve the defects or reduce the 27 evidence gaps. The [JSON report](../../data/monitoring/source_population_evidence.json) retains the full issues and per-population details; the [CSV ledger](../../data/monitoring/source_population_evidence.csv) provides the 101-scope queue, evidence gates and automation gates.
+The [JSON report](../../data/monitoring/source_population_evidence.json) retains the full issues and per-population details; the [CSV ledger](../../data/monitoring/source_population_evidence.csv) provides the 101-scope queue, evidence gates and automation gates.
 
 These numbers are discovery/evidence-progress metrics, not statements that applicants are absent, that editions are current, or that scopes have been published.
 

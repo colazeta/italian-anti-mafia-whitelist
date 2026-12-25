@@ -266,6 +266,7 @@ def _evidence_report():
         _read_csv(registry / "verified_primary_pages.csv"),
         _read_csv(registry / "source_series_inventory.csv"),
         robot_profiles=_read_json(registry / "prefecture_robots.json")["robots"],
+        publication_sources=_read_json(ROOT / "data/publication/multi_prefecture_pilot.json")["sources"],
         reviewed_capture_bindings=_read_json(
             registry / "reviewed_capture_bindings.json"
         )["bindings"],
@@ -362,28 +363,27 @@ def test_current_evidence_baseline_does_not_conflate_inventory_and_approval():
     assert report["register_scope_count"] == 101
     assert report["complete_register_scope_count"] == 101
     assert report["evidence_state_counts"] == {
-        APPROVED_ROBOT_PAIR: 74,
+        APPROVED_ROBOT_PAIR: 75,
         REVIEWED_CAPTURE_PAIR_NOT_APPROVED: 10,
-        PARTIAL_DOCUMENT_EVIDENCE: 2,
+        PARTIAL_DOCUMENT_EVIDENCE: 1,
         INVENTORY_ONLY: 15,
         "INVENTORY_INCOMPLETE": 0,
         EVIDENCE_CONFLICT_REQUIRES_REVIEW: 0,
     }
     assert sum(report["evidence_state_counts"].values()) == 101
-    assert report["approved_robot_scope_count"] == 74
-    assert report["approved_robot_authority_count"] == 72
-    assert report["not_approved_robot_scope_count"] == 27
+    assert report["approved_robot_scope_count"] == 75
+    assert report["approved_robot_authority_count"] == 73
+    assert report["not_approved_robot_scope_count"] == 26
     assert report["unmatched_source_keys"] == [
-        "ascoli-piceno-listed",
         "parma-operational",
     ]
-    assert report["configuration_issue_count"] == 2
-    assert report["scoped_configuration_issue_count"] == 2
+    assert report["configuration_issue_count"] == 1
+    assert report["scoped_configuration_issue_count"] == 1
     assert report["unscoped_configuration_issue_count"] == 0
     assert report["unscoped_configuration_issues"] == []
     assert report["automation_routing_complete"] is True
     assert all(row["automation_routing_complete"] is True for row in report["scopes"])
-    assert sum(row["configuration_issue_count"] for row in report["scopes"]) == 2
+    assert sum(row["configuration_issue_count"] for row in report["scopes"]) == 1
     assert report["role_conflicts"] == []
     assert report["invalid_evidence_entries"] == []
 
@@ -415,7 +415,6 @@ def test_current_evidence_baseline_does_not_conflate_inventory_and_approval():
         )
     }
     assert by_state[PARTIAL_DOCUMENT_EVIDENCE] == {
-        ("ascoli-piceno", ORDINARY),
         ("ferrara", RECONSTRUCTION),
     }
     assert by_state[INVENTORY_ONLY] == {
@@ -448,18 +447,20 @@ def test_current_evidence_baseline_does_not_conflate_inventory_and_approval():
     assert scopes[("la-spezia", ORDINARY)]["next_gate"] == (
         "REVIEW_SOURCE_PARSER_AND_APPROVAL"
     )
-    assert scopes[("ascoli-piceno", ORDINARY)]["documented_populations"] == [
-        "applicant"
-    ]
+    ascoli = scopes[("ascoli-piceno", ORDINARY)]
+    assert ascoli["documented_populations"] == ["listed", "applicant"]
+    assert ascoli["evidence_status"] == APPROVED_ROBOT_PAIR
+    assert ascoli["approved_robot_source_keys"] == ["ascoli-piceno-applicants", "ascoli-piceno-listed"]
+    assert ascoli["coverage_key_match"]["source_series_key"] == "ascoli-piceno-listed-comprehensive"
+    assert ascoli["configuration_issue_count"] == 0
     assert scopes[("ferrara", RECONSTRUCTION)]["documented_populations"] == [
         "listed"
     ]
-    for key in (("ascoli-piceno", ORDINARY), ("parma", ORDINARY)):
-        assert scopes[key]["automation_next_gate"] == RESOLVE_EVIDENCE_CONFIGURATION
-        assert scopes[key]["configuration_issue_count"] == 1
-    assert scopes[("ascoli-piceno", ORDINARY)]["configuration_issue_source_keys"] == [
-        "ascoli-piceno-listed"
-    ]
+    parma = scopes[("parma", ORDINARY)]
+    assert parma["automation_next_gate"] == RESOLVE_EVIDENCE_CONFIGURATION
+    assert parma["documented_populations"] == []
+    assert parma["configuration_issue_count"] == 1
+    assert parma["configuration_issues"][0]["reason"] == "MIXED_SCOPE_REQUIRES_POPULATION_REVIEW"
     assert scopes[("parma", ORDINARY)]["configuration_issue_source_keys"] == [
         "parma-operational"
     ]
@@ -467,7 +468,7 @@ def test_current_evidence_baseline_does_not_conflate_inventory_and_approval():
         (row["authority_key"], row["regime_code"])
         for row in report["scopes"]
         if row["automation_next_gate"] != row["next_gate"]
-    } == {("ascoli-piceno", ORDINARY), ("parma", ORDINARY)}
+    } == {("parma", ORDINARY)}
 
 
 def test_unmatched_robot_key_cannot_complete_a_population():
@@ -742,3 +743,61 @@ def test_persistent_evidence_outputs_match_the_registries():
         rows = list(csv.DictReader(handle))
     assert rows == _scope_csv_rows(expected)
     assert len(rows) == 101
+
+
+def test_ascoli_coverage_match_is_single_edition_and_robot_only():
+    from copy import deepcopy
+    from white_list_archive.acquisition.approved_source_alias_audit import (
+        LEGACY_KEY, REGISTERED_KEY, APPROVED_SHA256,
+    )
+
+    registry = ROOT / "data/source_registry"
+    inventory = [r for r in _read_csv(registry / "source_series_inventory.csv")
+                 if r["authority_key"] == "ascoli-piceno"]
+    robot, = [r for r in _read_json(registry / "prefecture_robots.json")["robots"]
+              if r["authority_key"] == "ascoli-piceno"]
+    selected, = [r for r in _read_json(ROOT / "data/publication/multi_prefecture_pilot.json")["sources"]
+                 if r["source_key"] == LEGACY_KEY]
+    listed, = [r for r in robot["sources"] if r["source_key"] == LEGACY_KEY]
+    registered, = [r for r in inventory if r["source_series_key"] == REGISTERED_KEY]
+    baseline = deepcopy((robot, inventory, selected))
+
+    def scope(sources=None, profiles=None, entries=None, bindings=None):
+        report = build_coverage(
+            [{"authority_key": "ascoli-piceno"}], entries or inventory,
+            robot_profiles=profiles if profiles is not None else [robot],
+            reviewed_capture_bindings=bindings or [], publication_sources=sources,
+        )
+        return report["scopes"][0]
+
+    assert scope()["evidence_status"] == PARTIAL_DOCUMENT_EVIDENCE
+    assert scope([selected])["coverage_key_match"] == {
+        "robot_source_key": LEGACY_KEY, "source_series_key": REGISTERED_KEY,
+        "approved_sha256": APPROVED_SHA256, "reference_date": "2026-08-11",
+    }
+    assert baseline == (robot, inventory, selected)
+    for record, field, value in (
+        (listed, "approved_sha256", "a" * 64), (listed, "url", "https://example.invalid/sector"),
+        (listed, "population_scope", "listed_and_applicant"), (listed, "part", "extra"),
+        (listed, "parser", "unreviewed"), (robot, "landing_pages", []),
+        (robot, "population_mapping_reviewed", False),
+        (selected, "sha256", "b" * 64), (selected, "register_key", "different"),
+        (selected, "reference_date", "2026-12-01"), (selected, "expected_source_rows", 543),
+        (registered, "sector_scope", "per_sector"), (registered, "series_url", "https://example.invalid/"),
+    ):
+        before = record[field]
+        record[field] = value
+        result = scope([selected])
+        assert "coverage_key_match" not in result
+        assert "listed" not in result["documented_populations"]
+        assert result["automation_next_gate"] == RESOLVE_EVIDENCE_CONFIGURATION
+        record[field] = before
+    for result in (
+        scope([selected, selected]), scope([selected], profiles=[robot, robot]),
+        scope([selected], entries=inventory + [registered]),
+        scope([selected], entries=[r for r in inventory if r is not registered]),
+        scope([selected], profiles=[], bindings=[_binding(LEGACY_KEY, "listed", authority_key="ascoli-piceno")]),
+    ):
+        assert "coverage_key_match" not in result
+        assert "listed" not in result["documented_populations"]
+        assert result["automation_next_gate"] == RESOLVE_EVIDENCE_CONFIGURATION
