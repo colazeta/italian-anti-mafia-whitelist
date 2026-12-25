@@ -113,6 +113,33 @@ def fingerprint(value):
     return hashlib.sha256(encode(value)).hexdigest()
 
 
+# The trial approval pins cover the historical rows. The directory-only
+# handoff for Massa-Carrara updates the tag and both prefectures files.
+# Its public CSV is deterministic. Its JSON also carries the build time.
+_TRIAL_BASE = 'ed46578abb6ca1a44d2820013d0010535646ec1a83594aaef2d7d94f8b3373f0'
+_DIRECTORY_CSV = {'bytes': 25169, 'sha256': 'ed54354a00fa771bb69807c8a5039ca418401f90415d885aa3ad3fac695c2fa9'}
+_HISTORICAL_FILES = '2f5a5fca71126797743373bd5a64a53ebfc9c384aaa394019e1fdb837cbc1f20'
+_SOURCE_CONFIG = 'd36860ead30810f7b02c40653d6707c43b872fe5d6794acb9c650a73401fa282'
+
+
+def _trial_baseline(manifest, config):
+    """Reuse the reviewed trials only on the pinned directory transition."""
+    selected = fingerprint(manifest)
+    if selected == _TRIAL_BASE:
+        return selected
+
+    from .public_snapshot import validate_manifest
+    validate_manifest(manifest)
+    files = manifest['files']
+    history = {key: files[key] for key in ('registry.csv', 'registry.json', 'history.json')}
+    if (files['prefectures.csv'] == _DIRECTORY_CSV
+            and fingerprint(history) == _HISTORICAL_FILES
+            and fingerprint(config) == _SOURCE_CONFIG):
+        return _TRIAL_BASE
+    # A different selection still requires each trial to match its own baseline.
+    return selected
+
+
 def project(sources, trials, baseline):
     current = {s['source_key']: s for s in sources}
     if len(current) != len(sources) or set(trials) != set(SELECTION):
@@ -122,9 +149,8 @@ def project(sources, trials, baseline):
     # historical registry and all seven input series have identical bytes.
     prior = 'cb82e24c9785df4a8974ae8fb477084f48dc8c7d9a20173236d47af18550a150'
     rebased = {'biella-2026-12-14', 'como-2026-12-15', 'taranto-2026-12-18-rcb6684e66ff7aa35'}
-    active = 'ed46578abb6ca1a44d2820013d0010535646ec1a83594aaef2d7d94f8b3373f0'
     for stem, trial in trials.items():
-        expected = prior if stem in rebased and baseline == active else baseline
+        expected = prior if stem in rebased and baseline == _TRIAL_BASE else baseline
         if fingerprint(trial) != SELECTION[stem] or trial['trial']['baseline_manifest_sha256'] != expected:
             raise ValueError('Unverified trial or baseline')
         pair = trial['config']['sources']
@@ -203,7 +229,8 @@ def add_partial(data, folder):
 
 def exports(folder, registry=None):
     folder = Path(folder)
-    sources = json.loads((folder/'multi_prefecture_pilot.json').read_bytes())['sources']
+    config = json.loads((folder/'multi_prefecture_pilot.json').read_bytes())
+    sources = config['sources']
     manifest = json.loads((folder/'public_snapshot.json').read_bytes())
     if registry is not None:
         if hashlib.sha256(registry).hexdigest() != manifest['files']['registry.json']['sha256']:
@@ -212,7 +239,7 @@ def exports(folder, registry=None):
         if counts != {(s['source_key'], s['reference_date']): s['expected_source_rows'] for s in sources}:
             raise ValueError('Historical series mismatch')
     trials = {k: json.loads((folder/'archive_trials'/(k+'.json')).read_bytes()) for k in SELECTION}
-    data = project(sources, trials, fingerprint(manifest))
+    data = project(sources, trials, _trial_baseline(manifest, config))
     from .observations import append_observations
     selection = append_observations(add_partial(data, folder))
     _check_selection(selection)

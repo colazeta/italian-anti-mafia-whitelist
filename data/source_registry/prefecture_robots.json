@@ -1441,6 +1441,7 @@
       "name": "Isernia",
       "region": "Molise",
       "landing_pages": [
+        "https://prefettura.interno.gov.it/it/prefetture/isernia/elenco-imprese-iscritte",
         "https://prefettura.interno.gov.it/it/prefetture/isernia/evidenza/white-list"
       ],
       "allowed_hosts": [

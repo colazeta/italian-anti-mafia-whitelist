@@ -43,8 +43,8 @@ The project currently contains:
 - an audited PostgreSQL 18 schema with tri-temporal canonical state;
 - immutable source capture, SHA-256 content identity and parser provenance;
 - **106** territorial authorities in the national universe;
-- **96** verified primary White List pages;
-- **192** inventoried recurring source series across **100** register scopes;
+- **97** verified primary White List pages;
+- **193** inventoried recurring source series across **101** register scopes;
 - reusable parser families with deterministic source-series/fingerprint routing;
 - stable parser record contracts and semantic profiles;
 - automatic semantic projection and guarded canonicalisation;
@@ -122,9 +122,9 @@ applicant
 
 A combined `listed_and_applicant` source satisfies both without creating fake duplicate source series. If only one population has been discovered, the other remains `UNRESOLVED_REQUIRES_REVIEW`; it is **never** interpreted as “not published”. Completeness is assessed per register/regime, so special registers such as Bologna post-sisma remain separate.
 
-At the **22 December 2026** review, 96 of 106 authorities have inventoried sources for both populations in all 100 known register scopes. The other 10 require further discovery. This **100/100 is inventory coverage only**, not approved source/parser configuration coverage.
+The [26 December 2026 review](docs/sources/massa-carrara-directory-2026-12-26.md) identifies both populations in **101 register scopes across 97 of 106 authorities**. Nine authorities still need population evidence. The inventory includes combined sources and remains independent of parser approval and public release.
 
-The evidence-aware reconciliation currently finds **74 approved robot pairs in 72 authorities**, **10 reviewed capture pairs not yet approved**, **2 scopes with partial document evidence** and **14 inventory-only scopes**. Thus **26 of the 100 scopes still require evidence work**. The robot keys `ascoli-piceno-listed` and `parma-operational` are unreconciled configuration defects and count as no evidence. Their `automation_next_gate` is `RESOLVE_EVIDENCE_CONFIGURATION`, so automation must not respond with another acquisition; missing, ambiguous or unresolved key assignments set `automation_routing_complete = false` on every scope and CSV row and block unattended routing. This routing safeguard does not change the 26-gap baseline or approve any source/parser. See the [evidence report](data/monitoring/source_population_evidence.json), the [100-scope ledger](data/monitoring/source_population_evidence.csv) and the [generation rule](docs/architecture/geography-and-population-coverage.md#evidence-aware-scope-status). Missing evidence leaves the relevant population unresolved.
+The evidence-aware reconciliation currently finds **74 approved robot pairs in 72 authorities**, **10 reviewed capture pairs not yet approved**, **2 scopes with partial document evidence** and **15 inventory-only scopes**. Thus **27 of the 101 scopes still require evidence work**. The robot keys `ascoli-piceno-listed` and `parma-operational` are unreconciled configuration defects and count as no evidence. Their `automation_next_gate` is `RESOLVE_EVIDENCE_CONFIGURATION`, so automation must not respond with another acquisition; missing, ambiguous or unresolved key assignments set `automation_routing_complete = false` on every scope and CSV row and block unattended routing. This routing safeguard does not close any evidence gaps or approve any source/parser. See the [evidence report](data/monitoring/source_population_evidence.json), the [scope ledger](data/monitoring/source_population_evidence.csv) and the [generation rule](docs/architecture/geography-and-population-coverage.md#evidence-aware-scope-status). Missing evidence leaves the relevant population unresolved.
 
 The [selected public release](data/publication/public_snapshot.json) is a separate measure: 74 authorities, 77 registers and 142 sources. The national presence register adds partial observations for 17 more, reaching 91 authorities. Coverage is not freshness: [66 of the 77 registers](docs/operations/update-debt-2026-12-22.md) still show an edition of September or earlier. Run `white-list-source-population-coverage` without optional inputs for the legacy inventory totals.
 

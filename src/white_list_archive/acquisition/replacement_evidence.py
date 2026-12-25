@@ -151,7 +151,8 @@ def _compare(before, after):
 # Document-level scouting. A caption, a date field and a narrative mention
 # are distinct signals. None of them authorises a population or a date.
 SECTION_KEYS = {"parts", "with_text", "listed_caption", "applicant_caption", "application_field",
-                "listing_field", "applicant_word", "renewal_word", "application_field_and_caption"}
+                "listing_field", "applicant_word", "renewal_word", "application_field_and_caption",
+                "applicant_row_status", "listed_row_status", "updating_row_status"}
 _SUBJECT = r"(?:imprese|ditte|aziende|operatori economici|soggetti|fornitori)"
 _PREFIX = r"^(?:white\s*list\s*)?(?:elenco\s+(?:generale\s+)?(?:(?:delle|dei|degli|delle sole)\s+)?)?"
 _WAITING = (r"(?:richiedenti|in attesa di iscrizione|in fase di iscrizione|con istanza"
@@ -162,6 +163,16 @@ _APPLICANT = re.compile(_PREFIX + r"(?:(?:" + _SUBJECT + r"\s+)?" + _WAITING +
 _DATEFIELD = re.compile(r"\bdata (?:(?:di |della )?(?:presentazione |ricezione |protocollazione )?)"
                         r"(?:(?:dell|della|di) )?(?:richiesta|istanza|domanda)\b")
 _ENROLMENT = re.compile(r"\bdata (?:(?:di|della|dell|d) )?(?:prima )?(?:iscrizione|scadenza)\b")
+
+
+# In combined rolls the roles may only appear at the end of data rows.
+# Examine the terminal cell on the same line as the protocol. Never feed an
+# identifier-bearing line into the caption, date or free-text recognisers.
+_ROW_STATUS = re.compile(
+    r"\bPR_[A-Z]{2}UTG_INGRESSO_[0-9]{1,12}_[0-9]{8}\b[0-9\s./|–—-]{0,80}"
+    r"(?:\s|\|)(?:(?P<applicant>richiedente\s+iscrizione)|(?P<listed>iscritta)|"
+    r"(?P<updating>in\s+aggiornamento))[\s|]*$", re.I | re.ASCII
+)
 
 
 def section_counts(parts, *, join_lines=True):
@@ -179,7 +190,13 @@ def section_counts(parts, *, join_lines=True):
                 prior = ""
                 continue
             flags.add("with_text")
-            if len(line) > 400 or re.search(r"\d{5}", line):
+            if len(line) > 400:
+                prior = ""
+                continue
+            if re.search(r"\d{5}", line):
+                status = _ROW_STATUS.search(line)
+                if status:
+                    flags.add(status.lastgroup + "_row_status")
                 prior = ""
                 continue
             line = " ".join(re.sub(r"[\W_]+", " ", line.casefold()).split())
