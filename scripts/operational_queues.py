@@ -236,6 +236,11 @@ def prepare(root, revision, report=None):
         print("potenza hold_for_review")
 
 
+def report_blocked(name, exc):
+    # Guard messages are static strings; they never contain URLs, bytes or row data.
+    print(name, "blocked", type(exc).__name__, exc)
+
+
 def main():
     selector = json.loads(Path("data/publication/public_snapshot.json").read_bytes())
     revision = subprocess.check_output(["git", "rev-parse", "refs/remotes/origin/robot-state"], text=True).strip()
@@ -273,7 +278,7 @@ def main():
                 operation()
             except Exception as exc:
                 failed.append(name)
-                print(name, "blocked", type(exc).__name__)
+                report_blocked(name, exc)
     print(json.dumps(dict(mode="review_only", blocked=failed, delivery_credit=None)))
     return int(bool(failed))
 
