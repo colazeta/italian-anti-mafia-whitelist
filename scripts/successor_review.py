@@ -191,7 +191,12 @@ def _teramo_id_shape(value):
         re.fullmatch(r"[A-Za-z0-9]{16}", value) and re.search(r"[A-Za-z]", value)))
 
 
-def _teramo_page_reader_comparison(page, rendered, textpage, counts):
+def _embedded_position_tokens(text):
+    return Counter(m.group() for m in _TERAMO_TOKEN.finditer(text)
+                   if _teramo_id_shape(m.group()) and not m.group().isalpha())
+
+
+def _teramo_page_reader_comparison(page, rendered, textpage, counts, *, embedded_positions=False):
     """Compare exact occurrences in memory; never export a token or locator."""
     if (not 0 < page.width <= 5000 or not 0 < page.height <= 5000
             or not 0 <= textpage.count_chars() <= 250_000):
@@ -215,6 +220,7 @@ def _teramo_page_reader_comparison(page, rendered, textpage, counts):
             if counts["table_rows"] > 20_000 or counts["table_cells"] > 200_000:
                 raise ValueError("Teramo PDF census bounds")
             layout = getattr(geometry[index], "cells", ()) if index < len(geometry) else ()
+            embedded_row = Counter()
             for j, cell in enumerate(row):
                 value = str(cell or "").strip()
                 if len(value) > 10_000:
@@ -222,6 +228,27 @@ def _teramo_page_reader_comparison(page, rendered, textpage, counts):
                 if not _teramo_id_shape(value):
                     embedded.update(m.group() for m in _TERAMO_TOKEN.finditer(value)
                                     if _teramo_id_shape(m.group()))
+                    if embedded_positions:
+                        # Compare multiplicities in the same cell, not across
+                        # cells or pages. Exclude sixteen-letter prose.
+                        tokens = _embedded_position_tokens(value)
+                        if tokens:
+                            bbox = layout[j] if len(layout) == len(row) else None
+                            outcome = "unavailable"
+                            if aligned and bbox is not None:
+                                x0, top, x1, bottom = bbox
+                                if 0 <= x0 < x1 <= width and 0 <= top < bottom <= height:
+                                    other = textpage.get_text_bounded(x0, height - bottom, x1,
+                                                                     height - top, errors="strict")
+                                    if len(other) > 250_000:
+                                        raise ValueError("Embedded PDF cell text bounds")
+                                    outcome = ("exact" if tokens == _embedded_position_tokens(other)
+                                               else "disagrees")
+                            counts["embedded_position_cells"] += 1
+                            counts["embedded_position_occurrences"] += sum(tokens.values())
+                            counts["embedded_position_cells_" + outcome] += 1
+                            counts["embedded_position_occurrences_" + outcome] += sum(tokens.values())
+                            embedded_row[outcome] += 1
                     continue
                 table_tokens[value] += 1
                 bbox = layout[j] if len(layout) == len(row) else None
@@ -237,6 +264,11 @@ def _teramo_page_reader_comparison(page, rendered, textpage, counts):
                 other = textpage.get_text_bounded(x0, height - bottom, x1, height - top,
                                                  errors="strict").strip()
                 counts["position_exact" if other == value else "position_disagrees"] += 1
+            if embedded_row:
+                counts["embedded_position_rows"] += 1
+                outcome = ("unavailable" if embedded_row["unavailable"] else
+                           "disagrees" if embedded_row["disagrees"] else "exact")
+                counts["embedded_position_rows_" + outcome] += 1
     # Preserve the original broad comparison. Partition every surplus occurrence
     # on the same page, including 16-letter words that match the old pattern.
     # An embedded match is lexical evidence only, never a row assignment.
@@ -279,6 +311,10 @@ def _bounded_identifier_pdf_clues(raw, role, authority):
         "position_exact", "position_disagrees", "position_unavailable"), 0))
     # Verona has no filename-derived edition date: collect only explicitly
     # labelled update lines independently in the header/footer margins.
+    if authority == "verona":
+        for unit in ("cells", "occurrences", "rows"):
+            for suffix in ("", "_exact", "_disagrees", "_unavailable"):
+                counts["embedded_position_" + unit + suffix] = 0
     margin_reader_dates = {"plumber": set(), "pdfium": set()}
     date_comparison_unavailable = 0
     with pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as document:
@@ -286,7 +322,8 @@ def _bounded_identifier_pdf_clues(raw, role, authority):
             raise ValueError("Independent PDF reader page-count mismatch")
         for index, page in enumerate(pdf.pages):
             with closing(document[index]) as rendered, closing(rendered.get_textpage()) as textpage:
-                _teramo_page_reader_comparison(page, rendered, textpage, counts)
+                _teramo_page_reader_comparison(page, rendered, textpage, counts,
+                                                embedded_positions=authority == "verona")
                 if authority == "verona":
                     width, height = rendered.get_size()
                     if (page.rotation != 0 or rendered.get_rotation() != 0
@@ -313,6 +350,11 @@ def _bounded_identifier_pdf_clues(raw, role, authority):
               "logical_record_census_approved": False,
               "official_edition_date_approved": False}
     if authority == "verona":
+        for unit in ("cells", "occurrences", "rows"):
+            key = "embedded_position_" + unit
+            if counts[key] != sum(counts[key + "_" + outcome]
+                                  for outcome in ("exact", "disagrees", "unavailable")):
+                raise ValueError("Embedded PDF positions not reconciled")
         a, b = margin_reader_dates["plumber"], margin_reader_dates["pdfium"]
         result["margin_update_date_clues"] = sorted(a & b)
         result["margin_update_dates_disagree"] = a != b
