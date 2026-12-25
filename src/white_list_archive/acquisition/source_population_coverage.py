@@ -98,11 +98,55 @@ def _issue_sort_key(issue: dict[str, Any]) -> tuple[str, ...]:
     )
 
 
+def _ascoli_coverage_match(
+    source_series: list[dict[str, str]],
+    robot_profiles: list[dict[str, Any]],
+    publication_sources: list[dict[str, Any]] | None,
+) -> dict[str, str] | None:
+    """Check one frozen source at the coverage layer only. Never relabel a capture."""
+    if not publication_sources:
+        return None
+    from white_list_archive.acquisition.approved_source_alias_audit import (
+        LEGACY_KEY, REGISTERED_KEY, APPROVED_SHA256, APPROVED_DATE, EXPECTED_ROWS,
+    )
+
+    authority = "ascoli-piceno"
+    landing = "https://prefettura.interno.gov.it/it/prefetture/ascoli-piceno/elenco-iscritti-white-list"
+    url = "https://prefettura.interno.gov.it/sites/default/files/31/2026-08/elenco-degli-iscritti.pdf"
+    keys = {LEGACY_KEY, REGISTERED_KEY}
+    inventory = [r for r in source_series if r["source_series_key"] in keys]
+    selected = [r for r in publication_sources if r.get("source_key") in keys]
+    robots = [(profile, s) for profile in robot_profiles for s in profile.get("sources", [])
+              if s.get("source_key") in keys]
+    if len(inventory) != 1 or len(selected) != 1 or len(robots) != 1:
+        return None
+    profile, source = robots[0]
+    if (profile.get("authority_key") != authority or profile.get("population_mapping_reviewed") is not True
+            or profile.get("landing_pages") != [landing]):
+        return None
+
+    listed = dict(source_key=LEGACY_KEY, population_scope="listed", parser="ascoli_piceno_listed")
+    expected = (
+        (source, dict(listed, part="main", url=url, approved_sha256=APPROVED_SHA256)),
+        (selected[0], dict(listed, authority_key=authority, register_key="ascoli-piceno-ordinary",
+                           resource_url=url, source_page_url=landing, reference_date=APPROVED_DATE,
+                           sha256=APPROVED_SHA256, expected_source_rows=EXPECTED_ROWS)),
+        (inventory[0], dict(source_series_key=REGISTERED_KEY, authority_key=authority,
+                            regime_code="WL-REGIME-L190-2012", population_scope="listed",
+                            sector_scope="all", publication_model="periodic_attachment", series_url=landing)),
+    )
+    if any(row.get(k) != v for row, fields in expected for k, v in fields.items()):
+        return None
+    return dict(robot_source_key=LEGACY_KEY, source_series_key=REGISTERED_KEY,
+                approved_sha256=APPROVED_SHA256, reference_date=APPROVED_DATE)
+
+
 def _add_evidence_coverage(
     report: dict[str, Any],
     source_series: list[dict[str, str]],
     robot_profiles: list[dict[str, Any]],
     reviewed_capture_bindings: list[dict[str, Any]],
+    publication_sources: list[dict[str, Any]] | None,
 ) -> dict[str, Any]:
     """Add reconciled document evidence without redefining inventory completeness."""
     inventory: dict[str, dict[str, str]] = {}
@@ -112,6 +156,7 @@ def _add_evidence_coverage(
             raise ValueError(f"Conflicting inventory rows for source series {key}")
         inventory[key] = row
 
+    match = _ascoli_coverage_match(source_series, robot_profiles, publication_sources)
     entries: list[dict[str, Any]] = []
     for robot in robot_profiles:
         for source in robot.get("sources", []):
@@ -159,10 +204,13 @@ def _add_evidence_coverage(
             continue
 
         inventoried = inventory.get(source_key)
+        if match and entry["input"] == "robot" and source_key == match["robot_source_key"]:
+            inventoried = inventory[match["source_series_key"]]
         if inventoried is None:
-            unmatched_entries.append(
-                {**base_issue, "reason": "SOURCE_KEY_NOT_IN_INVENTORY"}
-            )
+            reason = ("MIXED_SCOPE_REQUIRES_POPULATION_REVIEW"
+                      if source.get("population_scope") == "operational_mixed"
+                      else "SOURCE_KEY_NOT_IN_INVENTORY")
+            unmatched_entries.append({**base_issue, "reason": reason})
             continue
 
         scope = (inventoried["authority_key"], inventoried["regime_code"])
@@ -385,6 +433,18 @@ def _add_evidence_coverage(
             }
         )
 
+        if match and match["robot_source_key"] in approved_sources[scope]:
+            scope_row["coverage_key_match"] = match
+            scope_row["evidence_note"] += (
+                " The frozen ascoli-piceno-listed input matches ascoli-piceno-listed-comprehensive"
+                " for coverage only. Sector files are excluded."
+            )
+        if any(i["reason"] == "MIXED_SCOPE_REQUIRES_POPULATION_REVIEW" for i in configuration_issues):
+            scope_row["evidence_note"] += (
+                " Review the mixed table against the two source roles separately."
+                " It contributes no population evidence."
+            )
+
     state_counts = Counter(row["evidence_status"] for row in report["scopes"])
     ordered_state_counts = {state: state_counts[state] for state in EVIDENCE_STATES}
     unmatched_entries.sort(key=_issue_sort_key)
@@ -447,11 +507,14 @@ def build_coverage(
     *,
     robot_profiles: list[dict[str, Any]] | None = None,
     reviewed_capture_bindings: list[dict[str, Any]] | None = None,
+    publication_sources: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
     if (robot_profiles is None) != (reviewed_capture_bindings is None):
         raise ValueError(
             "robot_profiles and reviewed_capture_bindings must be supplied together"
         )
+    if publication_sources is not None and robot_profiles is None:
+        raise ValueError("Publication reconciliation requires both evidence inputs")
     verified_authorities = {row["authority_key"] for row in verified_pages}
     by_authority_regime: dict[tuple[str, str], list[dict[str, str]]] = defaultdict(list)
 
@@ -552,6 +615,7 @@ def build_coverage(
             source_series,
             robot_profiles,
             reviewed_capture_bindings,
+            publication_sources,
         )
     return report
 
@@ -628,6 +692,8 @@ def main() -> None:
     )
     parser.add_argument("--robot-profiles", type=Path)
     parser.add_argument("--reviewed-capture-bindings", type=Path)
+    parser.add_argument("--publication-config", type=Path,
+                        help="Require the exact approved publication descriptor for the Ascoli key match")
     parser.add_argument("--output-json", type=Path)
     parser.add_argument("--output-csv", type=Path)
     parser.add_argument("--output-scope-csv", type=Path)
@@ -638,6 +704,8 @@ def main() -> None:
     if args.output_scope_csv and not args.robot_profiles:
         parser.error("--output-scope-csv requires both evidence inputs")
 
+    if args.publication_config and not args.robot_profiles:
+        parser.error("--publication-config requires both evidence inputs")
     robot_profiles = None
     reviewed_capture_bindings = None
     if args.robot_profiles and args.reviewed_capture_bindings:
@@ -651,6 +719,8 @@ def main() -> None:
         _read_csv(args.source_series),
         robot_profiles=robot_profiles,
         reviewed_capture_bindings=reviewed_capture_bindings,
+        publication_sources=(_payload_entries(_read_json(args.publication_config), "sources")
+                             if args.publication_config else None),
     )
     if args.output_json:
         args.output_json.parent.mkdir(parents=True, exist_ok=True)

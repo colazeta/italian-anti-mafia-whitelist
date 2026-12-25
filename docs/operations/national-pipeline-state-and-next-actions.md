@@ -1,6 +1,6 @@
 # National pipeline and research roadmap
 
-**26 December 2026 · [Massa-Carrara](../sources/massa-carrara-directory-2026-12-26.md)**. The inventory now covers 97 of 106 authorities, 193 series and 101 register scopes. The [scope ledger](../../data/monitoring/source_population_evidence.csv) includes one additional inventory-only scope. The 74 approved robot pairs and 10 reviewed capture pairs remain unchanged. The earlier checkpoints below retain their original counts.
+**26 December 2026 · [Massa-Carrara](../sources/massa-carrara-directory-2026-12-26.md)**. The inventory now covers 97 of 106 authorities, 193 series and 101 register scopes. The [scope ledger](../../data/monitoring/source_population_evidence.csv) includes one additional inventory-only scope. The separate [Ascoli Piceno reconciliation](../architecture/geography-and-population-coverage.md#evidence-aware-scope-status) brings approved robot pairs to 75. A further 10 reviewed capture pairs await approval. Ferrara reconstruction has partial evidence and 15 scopes have inventory only. Resolve Parma’s mixed-table roles before considering another acquisition. The earlier checkpoints below retain their original counts.
 
 **22 December 2026 · [Update debt by register](update-debt-2026-12-22.md)**. The national presence register covers 91 authorities, 17 of them partially. The paragraphs below are earlier checkpoints.
 

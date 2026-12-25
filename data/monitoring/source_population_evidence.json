@@ -2207,42 +2207,39 @@
       "listed_status": "COVERED_SEPARATE_SERIES",
       "applicant_status": "COVERED_SEPARATE_SERIES",
       "source_population_complete": true,
-      "evidence_status": "PARTIAL_DOCUMENT_EVIDENCE",
-      "next_gate": "COMPLETE_OR_REVIEW_DOCUMENT_EVIDENCE_PAIR",
-      "automation_next_gate": "RESOLVE_EVIDENCE_CONFIGURATION",
+      "evidence_status": "APPROVED_ROBOT_PAIR",
+      "next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
+      "automation_next_gate": "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS",
       "automation_routing_complete": true,
-      "configuration_issue_count": 1,
-      "configuration_issue_source_keys": [
-        "ascoli-piceno-listed"
-      ],
-      "configuration_issues": [
-        {
-          "input": "robot",
-          "authority_key": "ascoli-piceno",
-          "source_key": "ascoli-piceno-listed",
-          "declared_population_scope": "listed",
-          "reason": "SOURCE_KEY_NOT_IN_INVENTORY",
-          "regime_code": "WL-REGIME-L190-2012",
-          "scope_assignment": "UNAMBIGUOUS_AUTHORITY"
-        }
-      ],
-      "approved_robot_pair_complete": false,
+      "configuration_issue_count": 0,
+      "configuration_issue_source_keys": [],
+      "configuration_issues": [],
+      "approved_robot_pair_complete": true,
       "approved_robot_populations": [
+        "listed",
         "applicant"
       ],
       "approved_robot_source_keys": [
-        "ascoli-piceno-applicants"
+        "ascoli-piceno-applicants",
+        "ascoli-piceno-listed"
       ],
       "reviewed_capture_pair_complete": false,
       "reviewed_capture_populations": [],
       "reviewed_capture_source_keys": [],
       "documented_populations": [
+        "listed",
         "applicant"
       ],
       "unreviewed_robot_source_keys": [],
       "invalid_evidence_source_keys": [],
       "evidence_conflict_source_keys": [],
-      "evidence_note": "Reconciled evidence does not form a complete approved robot or reviewed capture pair; it may be missing a population or split across inputs. Missing evidence is unresolved, not evidence of non-publication."
+      "evidence_note": "Reviewed robot sources with parsers and approved SHA-256 identities cover both populations. This is not a new durable-capture receipt, public-release or freshness assertion. The frozen ascoli-piceno-listed input matches ascoli-piceno-listed-comprehensive for coverage only. Sector files are excluded.",
+      "coverage_key_match": {
+        "robot_source_key": "ascoli-piceno-listed",
+        "source_series_key": "ascoli-piceno-listed-comprehensive",
+        "approved_sha256": "5c1e7e6145929162207721d79302a5267524e5b35429234a961eee504b75c43b",
+        "reference_date": "2026-08-11"
+      }
     },
     {
       "authority_key": "asti",
@@ -4165,7 +4162,7 @@
           "authority_key": "parma",
           "source_key": "parma-operational",
           "declared_population_scope": "operational_mixed",
-          "reason": "SOURCE_KEY_NOT_IN_INVENTORY",
+          "reason": "MIXED_SCOPE_REQUIRES_POPULATION_REVIEW",
           "regime_code": "WL-REGIME-L190-2012",
           "scope_assignment": "UNAMBIGUOUS_AUTHORITY"
         }
@@ -4180,7 +4177,7 @@
       "unreviewed_robot_source_keys": [],
       "invalid_evidence_source_keys": [],
       "evidence_conflict_source_keys": [],
-      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them. Review the mixed table against the two source roles separately. It contributes no population evidence."
     },
     {
       "authority_key": "perugia",
@@ -5366,40 +5363,32 @@
   ],
   "evidence_input": "ROBOT_APPROVALS_AND_REVIEWED_CAPTURE_BINDINGS_V1",
   "evidence_state_counts": {
-    "APPROVED_ROBOT_PAIR": 74,
+    "APPROVED_ROBOT_PAIR": 75,
     "REVIEWED_CAPTURE_PAIR_NOT_APPROVED": 10,
-    "PARTIAL_DOCUMENT_EVIDENCE": 2,
+    "PARTIAL_DOCUMENT_EVIDENCE": 1,
     "INVENTORY_ONLY": 15,
     "INVENTORY_INCOMPLETE": 0,
     "EVIDENCE_CONFLICT_REQUIRES_REVIEW": 0
   },
-  "approved_robot_scope_count": 74,
-  "approved_robot_authority_count": 72,
-  "not_approved_robot_scope_count": 27,
-  "configuration_issue_count": 2,
-  "scoped_configuration_issue_count": 2,
+  "approved_robot_scope_count": 75,
+  "approved_robot_authority_count": 73,
+  "not_approved_robot_scope_count": 26,
+  "configuration_issue_count": 1,
+  "scoped_configuration_issue_count": 1,
   "unscoped_configuration_issue_count": 0,
   "unscoped_configuration_issues": [],
   "automation_routing_complete": true,
-  "unmatched_source_key_count": 2,
+  "unmatched_source_key_count": 1,
   "unmatched_source_keys": [
-    "ascoli-piceno-listed",
     "parma-operational"
   ],
   "unmatched_source_entries": [
     {
       "input": "robot",
-      "authority_key": "ascoli-piceno",
-      "source_key": "ascoli-piceno-listed",
-      "declared_population_scope": "listed",
-      "reason": "SOURCE_KEY_NOT_IN_INVENTORY"
-    },
-    {
-      "input": "robot",
       "authority_key": "parma",
       "source_key": "parma-operational",
       "declared_population_scope": "operational_mixed",
-      "reason": "SOURCE_KEY_NOT_IN_INVENTORY"
+      "reason": "MIXED_SCOPE_REQUIRES_POPULATION_REVIEW"
     }
   ],
   "role_conflict_count": 0,
