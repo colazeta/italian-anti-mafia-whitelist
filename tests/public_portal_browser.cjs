@@ -785,6 +785,7 @@ const statusCounts=records=>Object.fromEntries([...records.reduce((m,r)=>m.set(r
       if(isSeptemberBaseline)assert.equal(alessandriaStats.total,434);
       assert.equal((await bars.allTextContents()).reduce((n,t)=>n+numeric(t),0),alessandriaStats.total);
       await page.getByRole('button',{name:'Registro',exact:true}).click();
+      await page.locator('#open-archive').click();
       await page.locator('#reg-latest').uncheck();
       await page.locator('#reg-authority').selectOption('alessandria');
       await page.locator('#reg-status').selectOption('pending');
@@ -810,6 +811,7 @@ const statusCounts=records=>Object.fromEntries([...records.reduce((m,r)=>m.set(r
       await page.locator('#reg-latest').uncheck();
       await page.locator('#reg-status').selectOption('listed');
       await page.getByRole('button',{name:'Registro',exact:true}).click();
+      await page.locator('#open-archive').click();
       await page.locator('#reg-authority').selectOption('bologna');
       await page.locator('#reg-register').selectOption('bologna-post-sisma');
       const registerIdentity=page.locator('#view-registry tbody tr').first().locator('td').nth(4);

@@ -213,7 +213,7 @@ def append_observations(data):
             register_key=key+'-white-list', source_key=key+'-observed-20261221',
             population_scope=meta['role'], reference_date='2026-12-21',
             presences=meta['count'], coverage='documentary_only',
-            date_basis='observation', source_url=meta['url'], sha256=meta['sha256']))
+            date_basis='observation', source_url=meta['url'], sha256=meta['sha256'], digest_basis='raw'))
         data['total'] += meta['count']
     data['series'].sort(key=lambda s: s['source_key'])
     data['authorities'] += len(OBSERVATIONS)

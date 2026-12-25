@@ -53,15 +53,17 @@ async function checkCsv(page,series){
       assert.equal(local.length,2);
       assert.ok(rows.length>25&&national>rows.length);
       await page.locator('#company-title:focus').waitFor();
-      assert.equal(page.url(),baseURL+'#societa');
+      assert.equal(page.url(),baseURL+'#societa/taranto');
+      assert.equal(await page.locator('.tab[data-view="societa"]').count(),0);
+      assert.equal(await page.locator('[aria-current=page]').getAttribute('data-view'),'registry');
       assert.deepEqual(background,[projectionURL]);
       const loaded=requests;
-      const authority=page.locator('#company-authority');
-      const status=page.locator('#company-status');
-      const query=page.locator('#company-q');
-      const total=async()=>Number((await page.locator('#company-total').textContent()).replaceAll('.',''));
+      const authority=page.locator('#national-authority');
+      const status=page.locator('#pos-state');
+      const query=page.locator('#pos-query');
+      const total=async()=>Number((await page.locator('#pos-count').textContent()).split(' ')[0].replaceAll('.',''));
       const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
-      const table=page.locator('#company-table tbody tr');
+      const table=page.locator('#pos-list details');
       assert.equal(await authority.inputValue(),'taranto');
       assert.equal(await total(),rows.length);
       assert.equal(await table.count(),25);
@@ -72,32 +74,33 @@ async function checkCsv(page,series){
       assert.equal(await link.evaluate(a=>a.href),projectionURL);
       assert.ok(await fits());
       stage='pagination and CSV';
-      await page.locator('#company-next').click();
-      await page.locator('#company-results:focus').waitFor();
-      assert.ok(await page.locator('#company-prev').isEnabled());
+      await page.locator('#pos-next').click();
+      await page.locator('#pos-results-title:focus').waitFor();
+      assert.ok(await page.locator('#pos-prev').isEnabled());
       await checkCsv(page,local);
       stage='status and local search';
       const pending=rows.filter(r=>r.status==='pending');
       await status.selectOption('pending');
       assert.equal(await total(),pending.length);
-      assert.ok(await page.locator('#company-prev').isDisabled());
+      assert.ok(await page.locator('#pos-prev').isDisabled());
       const item=pending.find(r=>!r.name)||pending[0];
       await query.fill(item.identifier);
       assert.equal(await total(),pending.filter(r=>r.identifier===item.identifier).length);
       const first=table.first();
-      assert.equal(await first.locator('td:nth-child(2)').textContent(),item.identifier);
+      await first.locator('summary').click();
+      assert.equal(await first.locator('.pos-fields b').first().textContent(),item.identifier);
       assert.equal(await first.locator('strong').textContent(),item.name||'Denominazione omessa');
       const source=local.find(s=>s.rows.includes(item));
       assert.equal(await first.locator('a').getAttribute('href'),source.url);
-      assert.ok((await first.locator('td:last-child').textContent()).includes(displayDate(source.date)));
+      assert.ok((await first.locator('.pos-date').textContent()).includes(displayDate(source.date)));
       assert.ok(await fits());
       await query.fill('nessun-risultato-12345678901234567890');
       assert.equal(await total(),0);
       assert.ok(await page.locator('#company-csv').isDisabled());
       stage='national index';
-      await page.locator('#company-reset').click();
+      await page.locator('#pos-clear').click();
       assert.equal(await authority.inputValue(),'all');
-      assert.equal(await status.inputValue(),'all');
+      assert.equal(await status.inputValue(),'');
       assert.equal(await query.inputValue(),'');
       assert.equal(await total(),national);
       assert.ok(await fits());
@@ -109,9 +112,9 @@ async function checkCsv(page,series){
       await query.fill(name.toLocaleLowerCase('it'));
       assert.ok(await total()>0);
       assert.ok((await table.locator('strong').allTextContents()).includes(name));
-      assert.equal(page.url(),baseURL+'#societa');
+      assert.equal(page.url(),baseURL+'#societa/'+other.authority);
       stage='privacy and back navigation';
-      await page.locator('#view-societa a[href="#privacy"]').click();
+      await page.locator('#view-registry a[href="#privacy"]').click();
       await page.locator('#privacy-title:focus').waitFor();
       await page.goBack();
       await page.locator('#company-title:focus').waitFor();
@@ -120,14 +123,14 @@ async function checkCsv(page,series){
       stage='observation dates for mutable sources';
       for(const key of ['potenza','milano','lodi']){
         await page.goto(baseURL+'#societa/'+key);
-        await page.locator(`#company-authority option[value="${key}"]:checked`).waitFor({state:'attached'});
+        await page.locator(`#national-authority option[value="${key}"]:checked`).waitFor({state:'attached'});
         const observed=series.filter(s=>s.authority===key);
         assert.equal(observed.length,key==='lodi'?2:1);
         const info=await page.locator('#company-coverage').textContent();
         assert.match(info,/Data di osservazione|Osservazioni dal/);
         for(const s of observed)assert.ok(info.includes('Osservata il '+displayDate(s.date)));
         assert.equal(await total(),observed.reduce((sum,s)=>sum+s.rows.length,0));
-        assert.match(await table.first().locator('td').last().textContent(),/Osservata il/);
+        assert.match(await table.first().locator('.pos-date').textContent(),/Osservata il/);
         assert.ok(await fits());
         if(width===1440&&key==='potenza')await checkCsv(page,observed);
       }
@@ -136,10 +139,11 @@ async function checkCsv(page,series){
         // A PR preview cannot retrieve new private inputs. Main tests the released bytes.
         if(['oristano','savona'].includes(key)&&!series.some(s=>s.authority===key))continue;
         await page.goto(baseURL+'#societa/'+key);
-        await page.locator(`#company-authority option[value="${key}"]:checked`).waitFor({state:'attached'});
+        await page.locator(`#national-authority option[value="${key}"]:checked`).waitFor({state:'attached'});
         const editions=series.filter(s=>s.authority===key);
         assert.equal(editions.length,2);
         if(editions.some(s=>(key==='oristano'&&s.date==='2026-12-09')||(key==='savona'&&['2026-12-03','2026-12-18'].includes(s.date)))){
+          await page.locator('#company-info summary').click();
           assert.match(await page.locator('#company-coverage').innerText(),/Selezione parziale/);
           assert.ok(editions.some(s=>s.rows.length>0));
           if(key==='savona'){
@@ -166,7 +170,7 @@ async function checkCsv(page,series){
       await authority.selectOption('biella');
       assert.equal(page.url(),baseURL+'#societa/biella');
       assert.equal(await page.locator('#company-series').inputValue(),'all');
-      await page.locator('#company-reset').click();
+      await page.locator('#pos-clear').click();
       assert.equal(page.url(),baseURL+'#societa');
       assert.equal(await total(),national);
       assert.ok(await page.locator('#company-series').isHidden());
