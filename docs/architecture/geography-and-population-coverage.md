@@ -222,19 +222,19 @@ Completeness is assessed per register/regime, not merely per authority.
 
 Bologna demonstrates why: the ordinary provincial White List and the post-earthquake regime are distinct scopes. Discovering both populations for the ordinary register cannot silently satisfy the special-register coverage requirement.
 
-## 12. Current baseline at 22 December 2026
+## 12. Current baseline at 26 December 2026
 
-The current 96 verified authority pages and 192 inventoried source series produce **100 register/regime scopes**. All 100 are inventory-complete for `listed` and `applicant`; the other ten authorities in the 106-authority universe still require primary-page/register discovery.
+The 97 verified authority pages and 193 inventoried source series cover **101 register/regime scopes**. Each scope accounts for `listed` and `applicant`. Nine of the 106 authorities still require discovery. The [Massa-Carrara review](../sources/massa-carrara-directory-2026-12-26.md) adds one combined series.
 
 The evidence-aware reconciliation gives a different, deliberately separate result:
 
 - **74 scopes in 72 authorities** have an `APPROVED_ROBOT_PAIR`;
 - **10 scopes** have a `REVIEWED_CAPTURE_PAIR_NOT_APPROVED`;
 - **2 scopes** have `PARTIAL_DOCUMENT_EVIDENCE` (Ascoli Piceno ordinary and Ferrara reconstruction);
-- **14 scopes** remain `INVENTORY_ONLY`;
-- **26 scopes** therefore still require evidence work before they can be called approved pairs.
+- **15 scopes** remain `INVENTORY_ONLY`;
+- **27 scopes** therefore still require evidence work before they can be called approved pairs.
 
-The robot keys `ascoli-piceno-listed` and `parma-operational` do not reconcile to the inventory. They are reported as configuration defects and contribute no evidence. Both have one resolved authority scope, so their `automation_next_gate` is `RESOLVE_EVIDENCE_CONFIGURATION`, not a new acquisition. The baseline has two scoped issues, zero unscoped issues and `automation_routing_complete = true`; this makes the queue deterministic but does not resolve the defects or reduce the 26 evidence gaps. The [JSON report](../../data/monitoring/source_population_evidence.json) retains the full issues and per-population details; the [CSV ledger](../../data/monitoring/source_population_evidence.csv) provides the 100-scope queue, evidence gates and automation gates.
+The robot keys `ascoli-piceno-listed` and `parma-operational` do not reconcile to the inventory. They are reported as configuration defects and contribute no evidence. Both have one resolved authority scope, so their `automation_next_gate` is `RESOLVE_EVIDENCE_CONFIGURATION`, not a new acquisition. The baseline has two scoped issues, zero unscoped issues and `automation_routing_complete = true`; this makes the queue deterministic but does not resolve the defects or reduce the 27 evidence gaps. The [JSON report](../../data/monitoring/source_population_evidence.json) retains the full issues and per-population details; the [CSV ledger](../../data/monitoring/source_population_evidence.csv) provides the 101-scope queue, evidence gates and automation gates.
 
 These numbers are discovery/evidence-progress metrics, not statements that applicants are absent, that editions are current, or that scopes have been published.
 

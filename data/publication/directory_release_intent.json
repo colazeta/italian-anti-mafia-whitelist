@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
-  "baseline_manifest_sha256": "cb82e24c9785df4a8974ae8fb477084f48dc8c7d9a20173236d47af18550a150",
+  "baseline_manifest_sha256": "ed46578abb6ca1a44d2820013d0010535646ec1a83594aaef2d7d94f8b3373f0",
   "source_config_sha256": "d36860ead30810f7b02c40653d6707c43b872fe5d6794acb9c650a73401fa282",
-  "review_document": "docs/sources/varese-directory-2026-12-19.md",
+  "review_document": "docs/sources/massa-carrara-directory-2026-12-26.md",
   "mapped_authorities": [
-    "varese"
+    "massa-carrara"
   ],
-  "directory_rows_sha256": "adcbb8aff790f91e1bb1a9fa3388355533e3037fb9c028d36e9d30fc92fc0be8",
-  "csv_sha256": "9b8e6eecd37202748532d3be016d1f466a347d4aced80afb0781832fd49456fc"
+  "directory_rows_sha256": "ee78fed23e1f686ea5a955ca7ad97515dda331767e719f14cf1c8a15ab4c784a",
+  "csv_sha256": "ed54354a00fa771bb69807c8a5039ca418401f90415d885aa3ad3fac695c2fa9"
 }

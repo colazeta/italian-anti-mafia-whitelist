@@ -359,20 +359,20 @@ def test_legacy_report_remains_inventory_only_without_evidence_inputs():
 
 def test_current_evidence_baseline_does_not_conflate_inventory_and_approval():
     report = _evidence_report()
-    assert report["register_scope_count"] == 100
-    assert report["complete_register_scope_count"] == 100
+    assert report["register_scope_count"] == 101
+    assert report["complete_register_scope_count"] == 101
     assert report["evidence_state_counts"] == {
         APPROVED_ROBOT_PAIR: 74,
         REVIEWED_CAPTURE_PAIR_NOT_APPROVED: 10,
         PARTIAL_DOCUMENT_EVIDENCE: 2,
-        INVENTORY_ONLY: 14,
+        INVENTORY_ONLY: 15,
         "INVENTORY_INCOMPLETE": 0,
         EVIDENCE_CONFLICT_REQUIRES_REVIEW: 0,
     }
-    assert sum(report["evidence_state_counts"].values()) == 100
+    assert sum(report["evidence_state_counts"].values()) == 101
     assert report["approved_robot_scope_count"] == 74
     assert report["approved_robot_authority_count"] == 72
-    assert report["not_approved_robot_scope_count"] == 26
+    assert report["not_approved_robot_scope_count"] == 27
     assert report["unmatched_source_keys"] == [
         "ascoli-piceno-listed",
         "parma-operational",
@@ -419,6 +419,7 @@ def test_current_evidence_baseline_does_not_conflate_inventory_and_approval():
         ("ferrara", RECONSTRUCTION),
     }
     assert by_state[INVENTORY_ONLY] == {
+        ("massa-carrara", ORDINARY),
         ("novara", ORDINARY),
         ("parma", ORDINARY),
         ("ragusa", ORDINARY),
@@ -438,6 +439,10 @@ def test_current_evidence_baseline_does_not_conflate_inventory_and_approval():
         (row["authority_key"], row["regime_code"]): row
         for row in report["scopes"]
     }
+    combined = [row for row in report["rows"] if row["authority_key"] == "massa-carrara"]
+    assert {row["population_target"] for row in combined} == {"listed", "applicant"}
+    assert all(row["covering_series_keys"] == ["massa-carrara-combined"] for row in combined)
+    assert scopes[("massa-carrara", ORDINARY)]["documented_populations"] == []
     assert scopes[("brescia", ORDINARY)]["evidence_status"] == APPROVED_ROBOT_PAIR
     assert scopes[("brescia", ORDINARY)]["reviewed_capture_pair_complete"] is True
     assert scopes[("la-spezia", ORDINARY)]["next_gate"] == (
@@ -736,4 +741,4 @@ def test_persistent_evidence_outputs_match_the_registries():
     ) as handle:
         rows = list(csv.DictReader(handle))
     assert rows == _scope_csv_rows(expected)
-    assert len(rows) == 100
+    assert len(rows) == 101
