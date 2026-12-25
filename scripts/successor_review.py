@@ -261,12 +261,13 @@ def _teramo_page_reader_comparison(page, rendered, textpage, counts):
 
 def _bounded_identifier_pdf_clues(raw, role, authority):
     """Compare identifier occurrences only on the exact reviewed successor pins."""
-    if authority not in {"teramo", "treviso"}:
+    if authority not in {"teramo", "treviso", "verona"}:
         raise ValueError("Unreviewed independent reader scope")
     import pdfplumber
     import pypdfium2
 
-    pins = [p for p in PINS[authority][3] if p[0] == role]
+    source_pins = VERONA_HUB_PINS if authority == "verona" else PINS[authority][3]
+    pins = [p for p in source_pins if p[0] == role]
     if (len(pins) != 1 or not isinstance(raw, bytes) or not raw.startswith(b"%PDF-")
             or len(raw) != pins[0][6] or len(raw) > 3_000_000
             or sha256(raw).hexdigest() != pins[0][5]):
@@ -276,12 +277,29 @@ def _bounded_identifier_pdf_clues(raw, role, authority):
         "independent_text_occurrences", "page_multiset_common_occurrences",
         "table_only_occurrences", "text_only_occurrences", "pages_with_disagreement",
         "position_exact", "position_disagrees", "position_unavailable"), 0))
+    # Verona has no filename-derived edition date: collect only explicitly
+    # labelled update lines independently in the header/footer margins.
+    margin_reader_dates = {"plumber": set(), "pdfium": set()}
+    date_comparison_unavailable = 0
     with pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as document:
         if not 1 <= len(pdf.pages) == len(document) <= 300:
             raise ValueError("Independent PDF reader page-count mismatch")
         for index, page in enumerate(pdf.pages):
             with closing(document[index]) as rendered, closing(rendered.get_textpage()) as textpage:
                 _teramo_page_reader_comparison(page, rendered, textpage, counts)
+                if authority == "verona":
+                    width, height = rendered.get_size()
+                    if (page.rotation != 0 or rendered.get_rotation() != 0
+                            or tuple(page.bbox) != (0, 0, page.width, page.height)
+                            or abs(width - page.width) > .25 or abs(height - page.height) > .25):
+                        date_comparison_unavailable += 1
+                    else:
+                        for top, bottom in ((0, height / 4), (height * .8, height)):
+                            margin_reader_dates["plumber"].update(_verona_labelled_margin_dates(
+                                page.crop((0, top, page.width, bottom)).extract_text() or ""))
+                            margin_reader_dates["pdfium"].update(_verona_labelled_margin_dates(
+                                textpage.get_text_bounded(0, height - bottom, width, height - top,
+                                                         errors="strict")))
             page.close()
     if (counts["table_identifier_occurrences"] != counts["position_exact"]
             + counts["position_disagrees"] + counts["position_unavailable"]
@@ -291,9 +309,42 @@ def _bounded_identifier_pdf_clues(raw, role, authority):
             + counts["text_only_occurrences"]
             or counts["text_only_occurrences"] != sum(n for k, n in counts.items() if k.startswith("surplus_"))):
         raise ValueError("Independent PDF identifier comparison not reconciled")
-    return {"state": "compared", "counts": dict(counts),
-            "logical_record_census_approved": False,
-            "official_edition_date_approved": False}
+    result = {"state": "compared", "counts": dict(counts),
+              "logical_record_census_approved": False,
+              "official_edition_date_approved": False}
+    if authority == "verona":
+        a, b = margin_reader_dates["plumber"], margin_reader_dates["pdfium"]
+        result["margin_update_date_clues"] = sorted(a & b)
+        result["margin_update_dates_disagree"] = a != b
+        result["margin_comparison_unavailable_pages"] = date_comparison_unavailable
+        result["unique_agreed_margin_date_clue"] = next(iter(a)) if a == b and len(a) == 1 and not date_comparison_unavailable else None
+    return result
+
+
+_VERONA_UPDATE_LINE = re.compile(
+    r"(?:elenco\s+aggiornat[oaie]\s+al|aggiornat[oaie]\s+al|data\s+di\s+aggiornamento\s*:?|aggiornamento\s*(?:al|del|:)|edizione\s*(?:del|:))\s*(?P<day>\d{1,2})"
+    r"(?:[./-](?P<month_number>\d{1,2})[./-]|\s+(?P<month_word>" + "|".join(_FOOTER_MONTHS) + r")\s+)(?P<year>20\d{2})\.?")
+
+
+def _verona_labelled_margin_dates(text):
+    """Strict complete line only: no naked dates, filename, row or metadata."""
+    if len(text) > 250_000:
+        raise ValueError("PDF margin text bounds")
+    dates = set()
+    for line in text.splitlines():
+        match = _VERONA_UPDATE_LINE.fullmatch(" ".join(line.casefold().split()))
+        if not match:
+            continue
+        try:
+            month = int(match["month_number"]) if match["month_number"] else _FOOTER_MONTHS.index(match["month_word"]) + 1
+            dates.add(date(int(match["year"]), month, int(match["day"])).isoformat())
+        except ValueError:
+            continue
+    return dates
+
+
+def verona_independent_pdf_clues(raw, role):
+    return _bounded_identifier_pdf_clues(raw, role, "verona")
 
 
 def teramo_independent_pdf_clues(raw, role):
@@ -373,6 +424,10 @@ def savona_independent_position_clues(raw, role, expected_candidates):
                                     "candidate_rows", "rows_exact", "rows_different",
                                     "rows_unavailable", "cells_exact", "cells_different",
                                     "cells_unavailable"), 0))
+    # Verona has no filename-derived edition date: collect only explicitly
+    # labelled update lines independently in the header/footer margins.
+    margin_reader_dates = {"plumber": set(), "pdfium": set()}
+    date_comparison_unavailable = 0
     with pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as document:
         if not 1 <= len(pdf.pages) == len(document) <= 300:
             raise ValueError("Savona reader page-count mismatch")
@@ -668,6 +723,10 @@ def inspect_verona_hubs(report, store, proofs):
             # Reuse the ordinary bounded PDF heading profile. This is not a
             # verified edition date or full logical/table census.
             item["document"] = document_clues(raw, path, role, None)
+            try:
+                item["independent_pdf_comparison"] = verona_independent_pdf_clues(raw, role)
+            except Exception:
+                item["independent_pdf_comparison"] = {"state": "unverified"}
         except Exception:
             # Closed outcome only: do not log any source values.
             continue
