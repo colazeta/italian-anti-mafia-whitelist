@@ -3,10 +3,12 @@ Never export identifiers, document positions, dates of individual events or text
 """
 from collections import Counter
 import csv
+from datetime import date
 import hashlib
 import io
 import json
 from pathlib import Path
+import re
 
 
 SELECTION = {
@@ -22,6 +24,85 @@ SELECTION = {
 FIELDS = ('authority_key', 'authority_name', 'register_key', 'source_key',
           'population_scope', 'reference_date', 'presences')
 FILES = ('presenze.json', 'presenze.csv')
+
+# These selected reference dates document a capture/check only. Keep the
+# exceptions edition-specific: a successor may carry an explicit date.
+# Evidence: last_source_update_basis in the pilot or the pinned trial.
+OBSERVED = {
+    'aosta-listed': '2026-09-17', 'aosta-applicants': '2026-09-17',
+    'arezzo-listed': '2026-09-10', 'arezzo-applicants': '2026-09-10',
+    'cremona-combined': '2026-09-18',
+    'crotone-listed': '2026-09-11', 'crotone-applicants': '2026-09-11',
+    'ferrara-provincial-listed': '2026-09-20', 'ferrara-provincial-applicants': '2026-09-20',
+    'ferrara-reconstruction-listed': '2026-09-20',
+    'gorizia-listed': '2026-09-13', 'gorizia-applicants': '2026-09-13',
+    'grosseto-listed': '2026-09-19', 'grosseto-applicants': '2026-09-19',
+    'lodi-listed': '2026-09-27', 'lodi-applicants': '2026-09-21',
+    'milano-combined': '2026-09-21',
+    'piacenza-listed': '2026-09-21', 'piacenza-applicants': '2026-09-21',
+    'potenza-combined': '2026-12-20',
+}
+
+
+def _digest(value):
+    if not isinstance(value, str) or not re.fullmatch('[a-f0-9]{64}', value):
+        raise ValueError('Invalid source digest')
+    return value
+
+
+def _provenance(source):
+    """Only public landing pages and the actual approval key, never parser notes."""
+    mode = source.get('approval_mode', 'raw_sha256')
+    if mode == 'semantic_sha256':
+        basis, digest = 'semantic', source.get('semantic_sha256')
+    elif mode == 'raw_sha256' and 'resources' in source:
+        members = source['resources']
+        if not members:
+            raise ValueError('Empty source bundle')
+        # Same ordered member contract as public_national_registry._bundle_digest.
+        payload = ''.join(_digest(members[k]['sha256']) for k in sorted(members))
+        basis, digest = 'bundle', hashlib.sha256(payload.encode('ascii')).hexdigest()
+        if source['sha256'] != 'bundle:' + digest:
+            raise ValueError('Source bundle mismatch')
+    elif mode == 'raw_sha256':
+        basis, digest = 'raw', source.get('sha256')
+    else:
+        raise ValueError('Unknown approval mode')
+    observed = OBSERVED.get(source['source_key']) == source['reference_date']
+    return dict(source_url=source['source_page_url'], sha256=_digest(digest), digest_basis=basis,
+                date_basis='observation' if observed else 'source_reference')
+
+
+def _check_selection(data):
+    """Reconcile the disjoint projections before writing either serialization."""
+    rows = data['series']
+    if len({s['source_key'] for s in rows}) != len(rows):
+        raise ValueError('Duplicate national series')
+    for row in rows:
+        if type(row['presences']) is not int or row['presences'] < 0:
+            raise ValueError('Invalid series count')
+        if date.fromisoformat(row['reference_date']).isoformat() != row['reference_date']:
+            raise ValueError('Non-ISO source date')
+        _digest(row['sha256'])
+        authority = row['authority_key']
+        if not re.fullmatch('[a-z0-9-]+', authority):
+            raise ValueError('Invalid authority key')
+        if row.get('coverage') == 'documentary_only':
+            prefix = 'https://prefettura.interno.gov.it/sites/default/files/'
+        elif authority == 'aosta':
+            prefix = 'https://www.regione.vda.it/prefettura/Antimafia/white_list/'
+        else:
+            slug = {'bolzano-bozen': 'bolzano', 'pesaro-e-urbino': 'pesaro-urbino'}.get(authority, authority)
+            prefix = f'https://prefettura.interno.gov.it/it/prefetture/{slug}/'
+        url = row['source_url']
+        if (not url.startswith(prefix) or '..' in url or
+                not re.fullmatch('[A-Za-z0-9._/-]+', url[len(prefix):])):
+            raise ValueError('Unexpected public source URL')
+    if (sum(s['presences'] for s in rows) != data['total']
+            or len({s['authority_key'] for s in rows}) != data['authorities']
+            or len({s['authority_key'] for s in rows if s.get('coverage', 'national') != 'national'})
+            != data['partial_authorities']):
+        raise ValueError('National totals mismatch')
 
 
 def encode(value):
@@ -72,10 +153,10 @@ def project(sources, trials, baseline):
         row = {k: s[k] for k in FIELDS[:-1]}
         if any(not v or v.lstrip().startswith(('=', '+', '-', '@')) for v in row.values()):
             raise ValueError('Unsafe series metadata')
-        rows.append(dict(row, presences=s['expected_source_rows']))
-    editions = [r['reference_date'] for r in rows if r['source_key'] != 'potenza-combined']
+        rows.append(dict(row, presences=s['expected_source_rows'], **_provenance(s)))
+    editions = [r['reference_date'] for r in rows if r['date_basis'] == 'source_reference']
     return dict(schema_version=1, series=rows, authorities=len({r['authority_key'] for r in rows}),
-                total=sum(r['presences'] for r in rows), latest=max(editions))
+                total=sum(r['presences'] for r in rows), latest=max(editions, default=''))
 
 
 # Only independently released corporate rows. No quarantine counts as presence.
@@ -109,13 +190,14 @@ def add_partial(data, folder):
                     or not 0 <= n <= trial['changes'][key]['count']):
                 raise ValueError('Unsafe partial population')
             row = {k:s[k] for k in FIELDS[:-1]}
-            data['series'].append(dict(row, presences=n, coverage='corporate_only'))
+            data['series'].append(dict(row, presences=n, coverage='corporate_only', **_provenance(s)))
             data['total'] += n
         occupied.add(authority)
     data['series'].sort(key=lambda s:s['source_key'])
     data['authorities'] = len(occupied)
     data['partial_authorities'] = len(PARTIAL)
-    data['latest'] = max(data['latest'], *(r['reference_date'] for r in data['series'] if r.get('coverage')))
+    data['latest'] = max((r['reference_date'] for r in data['series']
+                          if r['date_basis'] == 'source_reference'), default='')
     return data
 
 
@@ -132,7 +214,9 @@ def exports(folder, registry=None):
     trials = {k: json.loads((folder/'archive_trials'/(k+'.json')).read_bytes()) for k in SELECTION}
     data = project(sources, trials, fingerprint(manifest))
     from .observations import append_observations
-    return render(append_observations(add_partial(data, folder)))
+    selection = append_observations(add_partial(data, folder))
+    _check_selection(selection)
+    return render(selection)
 
 
 def preview(registry):
@@ -153,7 +237,7 @@ def preview(registry):
 
 def render(data):
     out = io.StringIO()
-    writer = csv.DictWriter(out, fieldnames=(*FIELDS, "coverage", "date_basis", "source_url", "sha256"))
+    writer = csv.DictWriter(out, fieldnames=(*FIELDS, "coverage", "date_basis", "source_url", "sha256", "digest_basis"))
     writer.writeheader()
     writer.writerows({'coverage': 'national', **r} for r in data['series'])
     return dict(zip(FILES, (encode(data), out.getvalue().encode())))

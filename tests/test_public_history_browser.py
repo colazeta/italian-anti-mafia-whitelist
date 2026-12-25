@@ -95,5 +95,7 @@ def test_unavailable_history_does_not_disable_current_registry():
         page.locator('[data-view="history"]').click()
         assert 'non disponibile' in page.locator('#view-history').inner_text().lower()
         page.locator('[data-view="registry"]').click()
+        page.locator('#open-archive').click()
+        page.wait_for_selector('#reg-authority')
         assert page.locator('#reg-authority').is_visible()
         browser.close()

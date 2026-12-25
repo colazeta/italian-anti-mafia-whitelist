@@ -41,13 +41,20 @@ function loadData(key){
   return loadingData.get(key);
 }
 
-async function activate(name,{replace=false,selection=null}={}){
-  const nationalRoute=/^registry\/([a-z0-9-]+)$/.exec(name);
-  if(nationalRoute){name='registry';presenceAuthority=nationalRoute[1]}
-  const companyRoute=/^societa\/([a-z0-9-]+)$/.exec(name);
-  if(companyRoute){name='societa';selection=companyRoute[1]}
-  if(name!=='taranto'&&!$$('.tab').some(tab=>tab.dataset.view===name)){name='registry';replace=true}
-  const route=nationalRoute?nationalRoute[0]:companyRoute?companyRoute[0]:name;
+async function activate(name,{replace=false}={}){
+  const match=/^(registry|societa)(?:\/([a-z0-9-]+))?$/.exec(name);
+  if(!match&&name!=='archive'&&name!=='taranto'&&!$$('.tab').some(tab=>tab.dataset.view===name)){name='registry';replace=true}
+  const route=name;
+  const companiesOnly=match?.[1]==='societa';
+  showArchive=name==='archive';
+  if(match||showArchive)name='registry';
+  if(name==='registry'&&!showArchive){
+    if(positionRoute!==route){
+      positionFilters=positionDefaults();
+      presenceAuthority=match?.[2]||'all';
+      positionRoute=route;
+    }
+  }
   const sectionName=name==='taranto'?'prefectures':name;
   const version=++navigationVersion;
   if(location.hash!==`#${route}`)history[replace||!location.hash?'replaceState':'pushState'](null,'',`#${route}`);
@@ -61,7 +68,7 @@ async function activate(name,{replace=false,selection=null}={}){
   if(name==='taranto'){
     const panel=robotDocumentaryPanel(DOCUMENTARY_CHECKS,true);
     view.innerHTML=(panel||'<p class="note bad">Confronto non disponibile.</p>')+
-      '<p class="comparison-nav"><a id="taranto-companies" href="#societa" data-company-authority="taranto">Società di Taranto</a> · <a href="#prefectures">Indice delle Prefetture</a> · <a href="#privacy">Privacy</a> · <a href="#robots">Monitoraggio nazionale</a></p>';
+      '<p class="comparison-nav"><a id="taranto-companies" href="#societa/taranto">Società di Taranto</a> · <a href="#prefectures">Indice delle Prefetture</a> · <a href="#privacy">Privacy</a> · <a href="#robots">Monitoraggio nazionale</a></p>';
     $('#status').textContent=panel?'Taranto · confronto delle fonti':'Confronto non disponibile';
     $('#asof').textContent='';
     const title=$('#taranto-title')||$('#main-content');
@@ -79,16 +86,8 @@ async function activate(name,{replace=false,selection=null}={}){
   }
   view.innerHTML='<div class="note" role="status">Caricamento dei dati della sezione… Puoi già usare il menu.</div>';
   try{
-    if(name==='societa'){
-      if(!companyIndex){
-        await import('./companies.js');
-        if(version!==navigationVersion)return;
-        const data=await loadData('companies');
-        if(version!==navigationVersion)return;
-        try{companyIndex=window.createCompanyIndex(data)}
-        catch{loadingData.delete('companies');throw new Error('Dati societari non verificabili')}
-      }
-      companyIndex.show(view,selection);
+    if(companiesOnly){
+      showPositions(true);
       $('#status').textContent='Indice delle società';
       $('#asof').textContent='';
       return;
@@ -103,20 +102,21 @@ async function activate(name,{replace=false,selection=null}={}){
     }
     if(version!==navigationVersion)return;
     $('#status').textContent=name==='registry'?'Registro caricato':'Sezione caricata';
-    $('#asof').textContent=REGISTRY?`${fmt(REGISTRY.meta.authority_count)} Prefetture · ${fmt(REGISTRY.meta.register_count)} registri`:'';
+    $('#asof').textContent=REGISTRY&&(showArchive||['history','statistics','method'].includes(name))?`${fmt(REGISTRY.meta.authority_count)} Prefetture · ${fmt(REGISTRY.meta.register_count)} registri`:'';
   }catch(error){
     if(version!==navigationVersion)return;
     $('#status').textContent='Sezione non disponibile';
     if(name==='registry'&&PRESENCES&&showArchive){
       showArchive=false;
-      drawRegistry();
+      history.replaceState(null,'','#'+(positionRoute||'registry'));
+      showPositions(positionRoute.startsWith('societa'));
       $('#open-archive').dataset.retry='archive';
       $('#open-archive').textContent='Archivio storico non disponibile · Riprova';
       $('#status').textContent='Registro nazionale disponibile';
       return;
     }
-    view.innerHTML=`<div class="note bad" role="alert">Sezione non disponibile: ${esc(error.message)}. Le altre sezioni restano accessibili. <button class="btn" data-retry>Riprova</button></div>`;
-    view.querySelector('[data-retry]').addEventListener('click',()=>activate(route,{selection}));
+    view.innerHTML=`<div class="note bad" role="alert">Sezione non disponibile: ${esc(error.message)}. Le altre sezioni restano accessibili. <button class="btn" data-retry>Riprova</button>${name==='registry'&&!companiesOnly?' <a href="#societa">Consulta solo le società</a>':''}</div>`;
+    view.querySelector('[data-retry]').addEventListener('click',()=>activate(route));
   }
 }
 function listText(values){
@@ -197,75 +197,82 @@ function sourceDate(r){
   return value?`<span class="nowrap">${esc(displayDate(value))}</span>${label?`<div class="muted small">${esc(label)}</div>`:''}`:'—';
 }
 let showArchive=false;
-function nationalHeader(){
-  return `<div class="public-banner"><div>${fmt(PRESENCES.authorities)} Prefetture con dati pubblicati${PRESENCES.partial_authorities?` (${PRESENCES.partial_authorities} parziali)`:''} · ${fmt(PRESENCES.total)} presenze negli elenchi · Edizione più recente nel dataset pubblico: ${esc(displayDate(PRESENCES.latest))}${PRESENCES.series.some(r=>r.source_key==='potenza-combined'&&r.reference_date>PRESENCES.latest)?' · Potenza osservata il '+esc(displayDate(PRESENCES.series.find(r=>r.source_key==='potenza-combined').reference_date)):''}</div><div class="public-freshness-note">Le Prefetture possono avere pubblicato edizioni successive. Le acquisizioni automatiche non aggiornano questo registro prima delle verifiche e dell’approvazione della release. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a>.</div></div>`+
-    `<div id="national-panel">${presencePanel()}</div>`;
-}
 let presenceAuthority='all';
+const positionDefaults=()=>({query:'',state:'',series:'all',kind:'all',sort:'name',size:25,page:0});
+let positionFilters=positionDefaults();
+let positionRoute='';
+
+function nationalHeader(){
+  const data=PRESENCES;
+  return `<div class="public-banner">
+    <strong>${fmt(data.authorities)} Prefetture${data.partial_authorities?` · ${fmt(data.partial_authorities)} parziali`:''} · ${fmt(data.total)} presenze negli elenchi</strong>
+    <span>Edizione più recente nel dataset pubblico: ${esc(displayDate(data.latest))}</span>
+  </div>`;
+}
+
 function presencePanel(){
   const data=PRESENCES;
-  const options=uniqueOptions(data.series,'authority_key','authority_name');
   const roles={listed:'Iscritte e rinnovi',applicant:'Domande',listed_and_applicant:'Elenco congiunto',operational_mixed:'Elenco misto'};
   const rows=data.series.filter(r=>presenceAuthority==='all'||r.authority_key===presenceAuthority)
     .sort((a,b)=>b.reference_date.localeCompare(a.reference_date)||a.authority_name.localeCompare(b.authority_name,'it'));
   const total=rows.reduce((n,r)=>n+r.presences,0);
   const detail=STATUS_TOTALS.find(r=>r.authority===presenceAuthority&&r.total===total&&rows.every(x=>x.reference_date===(r.dates?.[x.population_scope]||r.day)));
-  const html=rows.map(r=>`<li><span><b>${esc(r.authority_name)}</b> · ${esc(r.coverage==='documentary_only'&&r.population_scope==='listed'?'Iscrizioni riportate':roles[r.population_scope])}<br><small>${esc(r.source_key)} · ${r.coverage==='corporate_only'?'Solo società · ':''}${r.coverage==='documentary_only'?'Parziale · Osservato il ':r.source_key==="potenza-combined"?"Osservato il ":""}${esc(displayDate(r.reference_date))}</small></span><strong>${fmt(r.presences)}</strong></li>`).join('');
-  return section('REGISTRO NAZIONALE DELLE PRESENZE',`<p class="registry-directory-link"><a href="#prefectures">Indice completo delle Prefetture →</a><span>Consulta anche le autorità senza dati pubblicati.</span></p><div class="toolbar"><label for="national-authority">Prefettura</label>
-    <select id="national-authority">${option('all','Tutte con dati pubblicati',presenceAuthority)}${options.map(([k,v])=>option(k,v,presenceAuthority)).join('')}</select>
-    <b id="national-count" aria-live="polite">${fmt(total)} presenze · ${rows.length} ${rows.length===1?'elenco':'elenchi'}</b>
-    <a class="btn linkbtn" download href="data/presenze.csv">CSV nazionale</a>
-    <a class="btn linkbtn" download href="data/presenze.json">JSON nazionale</a></div>
+  const html=rows.map(r=>{
+    const observed=r.date_basis==='observation'||r.coverage==='documentary_only';
+    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?'Iscrizioni riportate':roles[r.population_scope]||r.population_scope;
+    const url=prefecturePage({verified_primary_page:r.source_url});
+    const digest={raw:'File originale',bundle:'Insieme di file',semantic:'Contenuto normalizzato'}[r.digest_basis];
+    return `<li><span><b>${esc(r.authority_name)}</b> · ${esc(label)} · ${r.coverage==='corporate_only'?'Solo società · ':r.coverage==='documentary_only'?'Parziale · ':''}${observed?'Osservato il ':''}${esc(displayDate(r.reference_date))}
+      ${url?` · <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Fonte ufficiale</a>`:''}
+      <br><small>${esc(r.source_key)}${r.sha256&&digest?` · ${esc(digest)} · SHA-256 <code>${esc(r.sha256)}</code>`:''}</small></span><strong>${fmt(r.presences)}</strong></li>`;
+  }).join('');
+  return `<details class="national-sources"><summary>Elenchi e date delle fonti · <span id="national-count">${fmt(total)} presenze · ${rows.length} ${rows.length===1?'elenco':'elenchi'}</span></summary>
     ${detail?`<p>${fmt(detail.listed)} iscritte · ${fmt(detail.renewal_update_in_progress)} aggiornamenti in corso · ${fmt(detail.pending)} domande</p>`:''}
-    <div id="national-positions"><button class="btn" id="pos-open">Consulta le singole posizioni</button></div>
-    ${rows.some(r=>r.coverage==='corporate_only')?'<p class="small">Copertura parziale per Oristano, Savona e Venezia. Sono conteggiate solo le posizioni societarie verificate. Zero schede pubblicabili non significa nessuna domanda.</p>':''}
-    ${rows.some(r=>r.coverage==='documentary_only')?'<p class="small">Le fonti osservate il 21/12/2026 coprono solo le righe con data verificata di un elenco per Prefettura. Per Livorno e Pavia sono incluse solo le righe con stato «iscritta» e data di scadenza leggibile. Per Reggio Emilia si considera l’elenco ordinario. Le schede sono anonime. La data di osservazione non indica l’edizione. Non si presume che le domande siano pendenti o le iscrizioni ancora valide.</p>':''}
-    <details class="national-sources"><summary>Elenchi e date delle fonti</summary><ul class="national-series" tabindex="0" aria-label="Elenchi per data">${html}</ul></details>
-    <small>Ogni presenza è conteggiata nell’elenco di origine. Una stessa impresa può comparire più volte. Le domande non attestano un’iscrizione. Le schede mostrano solo i campi societari ammessi. Gli originali delle nuove edizioni restano nell’archivio riservato.</small>`);
+    ${rows.some(r=>r.coverage==='corporate_only')?'<p>Copertura parziale per Oristano, Savona e Venezia. Sono conteggiate solo le posizioni societarie verificate. Zero schede pubblicabili non significa nessuna domanda.</p>':''}
+    ${rows.some(r=>r.coverage==='documentary_only')?'<p>Per le fonti documentali del 21/12/2026 sono incluse solo le righe con data verificata di un elenco per Prefettura. Per Livorno e Pavia sono incluse solo le righe con stato «iscritta» e data di scadenza leggibile. Per Reggio Emilia si considera l’elenco ordinario. La data di osservazione non indica l’edizione. Non si presume che le domande siano pendenti o le iscrizioni ancora valide.</p>':''}
+    <p>Le Prefetture possono avere pubblicato edizioni successive. Le nuove acquisizioni attendono la verifica e l’approvazione. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a></p>
+    <ul class="national-series" tabindex="0" aria-label="Elenchi per data">${html}</ul>
+    <p>Totali nazionali per elenco · <a download href="data/presenze.csv">CSV</a> · <a download href="data/presenze.json">JSON</a></p></details>`;
 }
-let positionsOpen=false;
-async function openPositions(){
+
+async function openPositions(companiesOnly=false){
   const view=$('#national-positions');
-  positionsOpen=true;
-  view.textContent='Caricamento delle posizioni pubbliche…';
+  const version=navigationVersion;
+  view.innerHTML='<p role="status">Caricamento delle posizioni pubbliche…</p>';
   try{
-    if(!companyIndex){
-      await import('./companies.js');
-      const data=await loadData('companies');
-      if(!companyIndex)companyIndex=window.createCompanyIndex(data);
-    }
-    const minimal=await loadData('minime');
-    if(view.isConnected)companyIndex.positions(view,PRESENCES,presenceAuthority,minimal);
+    const [data,minimal]=await Promise.all([loadData('companies'),companiesOnly?null:loadData('minime'),import('./companies.js')]);
+    if(version!==navigationVersion||!view.isConnected)return;
+    if(!companyIndex)companyIndex=window.createCompanyIndex(data);
+    companyIndex.positions(view,companiesOnly?null:PRESENCES,minimal);
   }catch{
-    loadingData.delete('companies');
-    loadingData.delete('minime');
-    positionsOpen=false;
-    view.innerHTML='<p>Posizioni non disponibili. I conteggi restano consultabili.</p><button class="btn">Riprova</button>';
-    view.querySelector('button').onclick=openPositions;
+    if(version!==navigationVersion||!view.isConnected)return;
+    companyIndex=null;
+    for(const key of ['companies','minime','presenze'])loadingData.delete(key);
+    view.innerHTML=`<p class="note bad" role="alert">Posizioni non disponibili. ${companiesOnly?'':'I conteggi restano consultabili.'}</p>
+      <button class="btn" type="button">Riprova</button> <a href="${companiesOnly?'#registry':'#societa'}${presenceAuthority==='all'?'':'/'+esc(presenceAuthority)}">${companiesOnly?'Registro nazionale':'Consulta solo le società'}</a>`;
+    view.querySelector('button').onclick=()=>activate(location.hash.slice(1),{replace:true});
   }
 }
-function bindNational(){
-  $('#pos-open').onclick=openPositions;
-  if(positionsOpen)openPositions();
-  $('#national-authority').onchange=e=>{
-    presenceAuthority=e.target.value;
-    $('#national-panel').innerHTML=presencePanel();
-    bindNational();
-    $('#national-authority').focus();
-  };
+
+function showPositions(companiesOnly=false){
+  $('#view-registry').innerHTML=(companiesOnly?'':nationalHeader())+
+    `<section class="section" id="national-panel">
+      <div class="registry-tools">
+        <h1 id="company-title" tabindex="-1">${companiesOnly?'Società nelle White List':'Registro nazionale'}</h1>
+        <a href="#prefectures">Indice delle Prefetture</a>
+        <button class="btn" type="button" id="open-archive">Archivio nominativo storico (113 MB)</button>
+      </div>
+      <div class="section-body">
+        <div id="national-positions"></div>
+        <div id="national-sources">${companiesOnly?'':presencePanel()}</div>
+      </div>
+    </section>`;
+  $('#open-archive').onclick=()=>activate('archive').then(()=>$('#reg-q')?.focus());
+  openPositions(companiesOnly);
 }
 
 function drawRegistry(){
-  if(!showArchive){
-    $('#view-registry').innerHTML=nationalHeader()+
-      '<button class="btn" id="open-archive">Apri archivio nominativo storico (113 MB)</button>';
-    bindNational();
-    $('#open-archive').onclick=()=>{
-      showArchive=true;
-      activate('registry').then(()=>$('#reg-q')?.focus());
-    };
-    return;
-  }
+  if(!showArchive)return showPositions();
   if(!REGISTRY){
     $('#view-registry').innerHTML='<div class="note bad"><b>Registro non disponibile.</b> I dati non sono disponibili. Riprova più tardi.</div>';
     return;
@@ -302,19 +309,18 @@ function drawRegistry(){
   ].map(([key,label])=>option(key,`${label} (${fmt(counts[key])})`,registryState.status)).join('');
   const summary=archiveSummary(REGISTRY,PREFECTURES);
   $('#view-registry').innerHTML=
-    nationalHeader()+
+    `<div class="registry-tools archive-tools"><h1>Archivio nominativo storico</h1><span class="public-banner">${fmt(REGISTRY.records.length)} presenze</span><a href="#${esc(positionRoute||'registry')}">Torna alle posizioni del registro</a></div>`+
     `<details class="coverage"><summary>Territori coperti (${authorities.length} Prefetture)</summary><p>${authorities.map(([,name])=>esc(name)).join(' · ')}.</p></details>`+
-    section('ARCHIVIO NOMINATIVO · RICERCA STORICA',`<p>${fmt(REGISTRY.records.length)} presenze fino al ${esc(displayDate(summary.latest))}. Questi filtri e i file storici riguardano solo le edizioni precedenti.</p><div class="toolbar registry-filters">
+    section('RICERCA STORICA',`<p>Edizioni fino al ${esc(displayDate(summary.latest))}. Questi filtri e i file storici riguardano solo le edizioni precedenti.</p><div class="toolbar registry-filters">
       <div class="filter-field filter-query"><label for="reg-q">Cerca</label><input id="reg-q" type="search" value="${esc(registryState.query)}" placeholder="Ragione sociale, CF/P.IVA, sede, attività…"></div>
       <div class="filter-field"><label for="reg-authority">Prefettura</label><select id="reg-authority">${option('all','Tutte',registryState.authority)}${authorities.map(([k,v])=>option(k,v,registryState.authority)).join('')}</select></div>
       <div class="filter-field"><label for="reg-status">Stato</label><select id="reg-status">${statusOptions}${option('all',`Tutti gli stati (${fmt(base.length)})`,registryState.status)}</select></div>
       <div class="filter-field"><label for="reg-register">Registro</label><select id="reg-register">${option('all','Tutti',registryState.register)}${availableRegisters.map(([k,v])=>option(k,v,registryState.register)).join('')}</select></div>
       <div class="filter-field"><label for="reg-size">Righe per pagina</label><select id="reg-size">${[25,50,100].map(n=>option(String(n),String(n),String(registryState.size))).join('')}</select></div>
       <label class="filter-latest" for="reg-latest"><input id="reg-latest" type="checkbox" ${registryState.latestOnly?'checked':''}> Solo ultime edizioni nel dataset</label>
-      <div class="filter-actions"><button class="btn" id="reg-reset">Azzera filtri</button><a id="registry-companies" href="#societa" data-company-authority="${esc(registryState.authority)}">Consulta le società</a><a id="registry-reuse" href="#privacy">Condizioni di riuso e privacy</a><span>Archivio storico <a class="btn linkbtn" href="data/registry.csv" download>CSV</a> <a class="btn linkbtn" href="data/registry.json" download>JSON</a></span></div>
+      <div class="filter-actions"><button class="btn" id="reg-reset">Azzera filtri</button><a id="registry-companies" href="#societa${registryState.authority==='all'?'':'/'+esc(registryState.authority)}">Consulta le società</a><a id="registry-reuse" href="#privacy">Condizioni di riuso e privacy</a><span>Archivio storico <a class="btn linkbtn" href="data/registry.csv" download>CSV</a> <a class="btn linkbtn" href="data/registry.json" download>JSON</a></span></div>
     </div><details class="note"><summary>Come leggere i risultati</summary><p><b>Vista predefinita:</b> presenze classificate come iscritte negli elenchi consultati. Usa il filtro Stato per vedere anche le domande e gli altri esiti. La stessa impresa può comparire in più registri: il totale non indica imprese distinte in Italia. Le date di riferimento sono nella scheda; il portale non certifica lo stato attuale dell’impresa.</p></details>`)+
     section(`ARCHIVIO — ${fmt(all.length)} RISULTATI`,`${pagination('',registryState,pages,'top')}<div class="gridwrap registry-grid"><table class="grid"><thead><tr><th>Ragione sociale</th><th>CF / P.IVA</th><th>Stato</th><th>Prefettura</th><th>Registro</th><th>Attività / settori</th><th>Sede pubblicata</th><th>Data riportata per l’impresa</th><th>Scadenza osservata</th></tr></thead><tbody>${rows||'<tr><td colspan="9">Nessun risultato.</td></tr>'}</tbody></table></div>${!all.length?'<p class="note">Nessuna presenza corrisponde ai filtri selezionati. Prova un altro stato o usa “Azzera filtri”. Questo risultato non dimostra l’assenza dell’impresa dagli elenchi ufficiali.</p>':''}${pagination('',registryState,pages,'bottom')}`,'registry-results');
-  bindNational();
   $('#reg-q').addEventListener('input',e=>{registryState.query=e.target.value;registryState.page=1;redrawSearch('#reg-q',drawRegistry,e.target)});
   $('#reg-authority').addEventListener('change',e=>{registryState.authority=e.target.value;registryState.register='all';registryState.page=1;redrawFilter(drawRegistry,e.target)});
   $('#reg-register').addEventListener('change',e=>{registryState.register=e.target.value;registryState.page=1;redrawFilter(drawRegistry,e.target)});
@@ -361,11 +367,29 @@ function closeDetail(){
 }
 
 function nationalDirectory(){
-  const partial=new Map((PRESENCES?.series||[]).filter(s=>['documentary_only','corporate_only'].includes(s.coverage)).map(s=>[s.authority_key,s]));
+  const series=new Map();
+  for(const s of PRESENCES?.series||[]){
+    if(!series.has(s.authority_key))series.set(s.authority_key,[]);
+    series.get(s.authority_key).push(s);
+  }
   return PREFECTURES.prefectures.map(r=>{
-    const item=partial.get(r.authority_key);
-    return item?{...r,mapping_status:'partial',documentary:item.coverage==='documentary_only',last_source_update:item.coverage==='documentary_only'?null:item.reference_date,published_registers:['Copertura parziale']}:r;
+    const local=series.get(r.authority_key);
+    if(!local)return r;
+    const documentary=local.some(s=>s.coverage==='documentary_only');
+    const partial=documentary||local.some(s=>s.coverage==='corporate_only');
+    const dates=local.filter(s=>s.date_basis!=='observation').map(s=>s.reference_date).sort();
+    const observations=local.filter(s=>s.date_basis==='observation').map(s=>s.reference_date).sort();
+    return {...r,mapping_status:partial?'partial':'published',documentary,
+      last_source_update:dates.at(-1),first_reference:dates[0],last_observation:observations.at(-1),
+      published_registers:partial?['Copertura parziale']:r.published_registers};
   });
+}
+function directoryDates(row){
+  const first=row.first_reference,last=row.last_source_update;
+  const dates=first&&first!==last?[first,last]:last?[last]:[];
+  const edition=dates.map(d=>esc(displayDate(d))).join(' – ');
+  const observed=row.last_observation?`<div class="small">Osservata il ${esc(displayDate(row.last_observation))}</div>`:'';
+  return (edition+observed)||'Non disponibile';
 }
 function normalizePrefectureSearch(value){
   return String(value||'').normalize('NFD').replace(/\p{Diacritic}/gu,'')
@@ -538,9 +562,9 @@ function drawPrefectures(){
   $('#rowstatus').textContent=`${fmt(all.length)} autorità nell’indice`;
   const rows=shown.map(r=>{
     const url=prefecturePage(r);
-    const companies=r.documentary?`<div class="small"><a href="#registry/${esc(r.authority_key)}">Presenze</a></div>`:['published','partial'].includes(r.mapping_status)?`<div class="small"><a href="#societa/${esc(r.authority_key)}">Società</a></div>`:'';
+    const companies=['published','partial'].includes(r.mapping_status)?`<div class="small"><a href="#registry/${esc(r.authority_key)}">Apri posizioni</a></div>`:'';
     const availability=r.mapping_status==='partial'?'<span class="badge warn">'+(r.documentary?'Evidenza documentale':'Parziale · solo società')+'</span>':mapBadge(r.mapping_status);
-    return `<tr><td data-label="Prefettura"><b>${esc(r.jurisdiction_name)}</b>${companies}${hasCheck&&r.authority_key==='taranto'?'<div class="small"><a id="taranto-verifica" href="#taranto">Verifica documentale</a></div>':''}</td><td data-label="Disponibilità">${availability}</td><td data-label="Registri">${esc((r.published_registers||[]).join(' · ')||'—')}</td><td data-label="Edizione nota">${esc(displayDate(r.last_source_update,'Non disponibile'))}</td><td data-label="Pagina verificata">${esc(displayDate(r.last_project_check,'Non registrata'))}</td><td data-label="Fonte">${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Consulta la fonte ufficiale</a>`:'—'}</td></tr>`;
+    return `<tr><td data-label="Prefettura"><b>${esc(r.jurisdiction_name)}</b>${companies}${hasCheck&&r.authority_key==='taranto'?'<div class="small"><a id="taranto-verifica" href="#taranto">Verifica documentale</a></div>':''}</td><td data-label="Disponibilità">${availability}</td><td data-label="Registri">${esc((r.published_registers||[]).join(' · ')||'—')}</td><td data-label="Date delle fonti">${directoryDates(r)}</td><td data-label="Pagina verificata">${esc(displayDate(r.last_project_check,'Non registrata'))}</td><td data-label="Fonte">${url?`<a href="${esc(url)}" target="_blank" rel="noopener">Consulta la fonte ufficiale</a>`:'—'}</td></tr>`;
   }).join('');
   const counts=directory.reduce((a,r)=>(a[r.mapping_status]=(a[r.mapping_status]||0)+1,a),{});
   const documentary=directory.filter(r=>r.mapping_status==='partial'&&r.documentary).length;
@@ -554,8 +578,8 @@ function drawPrefectures(){
       <div class="toolbar pref-filters"><label for="pref-q">Cerca</label><input id="pref-q" type="search" value="${esc(prefectureState.query)}" placeholder="Prefettura / provincia…"><label for="pref-status">Disponibilità</label><select id="pref-status">${options.map(([k,label,n])=>option(k,`${label} (${fmt(n)})`,prefectureState.status)).join('')}</select>
       <label for="pref-size">Righe</label><select id="pref-size">${[[0,'Tutte'],[25,'25'],[50,'50']].map(([n,label])=>option(String(n),label,String(prefectureState.size))).join('')}</select>
       <button class="btn" id="pref-reset">Azzera filtri</button></div>`)+
-    section(`PREFETTURE — ${fmt(all.length)} RISULTATI`,`<p class="small">La copertura e le date non certificano la validità attuale di un’iscrizione.</p><div class="pref-visible-count" role="status">${all.length?`Righe ${fmt(start+1)}–${fmt(start+shown.length)} di ${fmt(all.length)}`:'Nessuna riga'}</div>${pagination('pref-',prefectureState,pages,'top')}<div class="gridwrap prefecture-wrap"><table class="grid prefecture-grid"><thead><tr><th scope="col">Prefettura / territorio</th><th scope="col">Disponibilità</th><th scope="col">Registri consultabili</th><th scope="col">Edizione nota nel dataset</th><th scope="col">Pagina verificata il</th><th scope="col">Fonte</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Nessuna Prefettura corrisponde ai filtri selezionati.</td></tr>'}</tbody></table></div>${pagination('pref-',prefectureState,pages,'bottom')}`,'prefecture-results')+
-    section('FONTI E NOTE',`<div class="pref-downloads"><a class="btn linkbtn" href="data/prefectures.csv" download>CSV storico</a> <a class="btn linkbtn" href="data/prefectures.json" download>JSON storico</a> <a class="btn linkbtn" href="data/presenze.csv" download>Registro attuale</a></div><div class="note">Una fonte individuata non significa che i dati siano già consultabili nell’archivio. La data dell’edizione è quella registrata in questa release, non necessariamente la più recente pubblicata dalla Prefettura. La verifica della pagina indica quando il progetto ne ha controllato il percorso ufficiale, non quando ha approvato una nuova edizione. Nessuna di queste date certifica lo stato attuale di un’impresa.</div>`)+sourceTotals()+partialSourceReview()+documentCounts();
+    section(`PREFETTURE — ${fmt(all.length)} RISULTATI`,`<p class="small">La copertura e le date non certificano la validità attuale di un’iscrizione.</p><div class="pref-visible-count" role="status">${all.length?`Righe ${fmt(start+1)}–${fmt(start+shown.length)} di ${fmt(all.length)}`:'Nessuna riga'}</div>${pagination('pref-',prefectureState,pages,'top')}<div class="gridwrap prefecture-wrap"><table class="grid prefecture-grid"><thead><tr><th scope="col">Prefettura / territorio</th><th scope="col">Disponibilità</th><th scope="col">Registri consultabili</th><th scope="col">Date delle fonti</th><th scope="col">Pagina verificata il</th><th scope="col">Fonte</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Nessuna Prefettura corrisponde ai filtri selezionati.</td></tr>'}</tbody></table></div>${pagination('pref-',prefectureState,pages,'bottom')}`,'prefecture-results')+
+    section('FONTI E NOTE',`<div class="pref-downloads"><a class="btn linkbtn" href="data/prefectures.csv" download>CSV storico</a> <a class="btn linkbtn" href="data/prefectures.json" download>JSON storico</a> <a class="btn linkbtn" href="data/presenze.csv" download>Registro attuale</a></div><div class="note">Una fonte individuata non significa che i dati siano già consultabili nell’archivio. Per ciascuna Prefettura mostriamo la data o l’intervallo delle edizioni incluse e, separatamente, l’ultima osservazione delle fonti senza una data accertata. La verifica della pagina indica quando il progetto ne ha controllato il percorso ufficiale, non quando ha approvato una nuova edizione. Nessuna di queste date certifica lo stato attuale di un’impresa.</div>`)+sourceTotals()+partialSourceReview()+documentCounts();
   $('#pref-size').addEventListener('change',e=>{prefectureState.size=Number(e.target.value);prefectureState.page=1;redrawFilter(drawPrefectures,e.target)});
   $('#pref-reset').addEventListener('click',()=>{Object.assign(prefectureState,{query:'',status:'all',page:1,size:0});drawPrefectures();$('#pref-q').focus({preventScroll:true})});
   $('#view-prefectures').querySelectorAll('[data-pref-filter]').forEach(button=>button.addEventListener('click',()=>{
@@ -611,12 +635,6 @@ async function fetchJson(path){
 async function main(){
   new MutationObserver(()=>enhanceTables()).observe($('.content'),{childList:true,subtree:true});
   $$('.tab').forEach(t=>t.addEventListener('click',()=>activate(t.dataset.view)));
-  $('.content').addEventListener('click',event=>{
-    const link=event.target.closest('a[data-company-authority]');
-    if(!link||event.defaultPrevented||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button!==0)return;
-    event.preventDefault();
-    activate('societa',{selection:link.dataset.companyAuthority});
-  });
   $('#detail-close').addEventListener('click',closeDetail);
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDetail()});
   window.addEventListener('hashchange',()=>{if(location.hash==='#main-content'){$('#main-content').focus();return}activate(location.hash.slice(1),{replace:true})});
@@ -727,9 +745,8 @@ function renderStatistics(){
       redrawFilter(renderStatistics,$('#stats-period-reset'));
     });
     view.querySelectorAll('[data-stat-status]').forEach(button=>button.addEventListener('click',()=>{
-      showArchive=true;
       Object.assign(registryState,{authority:button.dataset.statAuthority,status:button.dataset.statStatus,register:'all',query:'',page:1,latestOnly:true});
-      activate('registry').then(()=>$('#reg-q')?.focus());
+      activate('archive').then(()=>$('#reg-q')?.focus());
     }));
   } catch(error) {view.innerHTML=`<div class="note bad">Statistiche non disponibili: ${esc(error.message)}. Il registro resta consultabile.</div>`;}
 }

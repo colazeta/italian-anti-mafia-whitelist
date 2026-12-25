@@ -16,7 +16,31 @@ The current layers are:
 6. **PostgreSQL `geo.*`** — derived geocoding candidates/results and versioned geographic-unit assignments.
 7. **PostgreSQL `mart.*`** — curator/statistical read surfaces, including `mart.address_geography`.
 8. **Dataset Explorer audit package** — private browser with per-table CSVs and preserved original source documents.
-9. The [selected version](../data/publication/public_snapshot.json) identifies the [reviewed public files](https://github.com/colazeta/italian-anti-mafia-whitelist/releases/tag/public-data-44159882124-1). The [public portal](https://colazeta.github.io/italian-anti-mafia-whitelist/) serves five derivatives. Each registry row represents a source-backed observation. Use the selector for current filenames, lengths and SHA-256 values.
+9. The [snapshot selector](../data/publication/public_snapshot.json) identifies the reviewed historical release by tag, filename, length and SHA-256. The [public portal](https://colazeta.github.io/italian-anti-mafia-whitelist/) builds the national register from the historical selection, reviewed replacements and partial series. A new national selection can therefore change the national totals while the historical files stay unchanged.
+
+## National register and source evidence
+
+The [national JSON](https://colazeta.github.io/italian-anti-mafia-whitelist/data/presenze.json)
+and [national CSV](https://colazeta.github.io/italian-anti-mafia-whitelist/data/presenze.csv)
+contain one row per selected series. A presence counts one observation in its
+source. Counts can include the same business in several sources. Use
+`source_key` to join series and keep `population_scope` and `register_key`
+separate. A request alone establishes no enrolment.
+
+| Field | Interpretation |
+|---|---|
+| `coverage` | `national` (default when absent in JSON) includes the full selected series. `corporate_only` includes only the approved company subset. `documentary_only` counts a reviewed partial cohort without identifying its individual members. |
+| `source_url` | Official publication page for national and corporate series, or the reviewed public attachment link for documentary cohorts. Content at a URL can change. |
+| `reference_date`, `date_basis` | `observation` marks a check or capture only. `source_reference` preserves the selected reference date, which can reflect a page update. Neither establishes the date of an administrative event. The national `latest` excludes observation-only dates. |
+| `sha256`, `digest_basis` | `raw` identifies the approved original bytes. `bundle` identifies the SHA-256 of concatenated lowercase member digests in sorted label order. `semantic` identifies the approved parser projection. Verify a downloaded file directly against `raw` only. |
+
+The [national projection](../src/white_list_archive/publishing/presences.py)
+selects the approval key from the reviewed source configuration after replacing
+superseded series. When reviewing a successor, record capture-only reference
+dates against the exact series and date in `OBSERVED`. Documentary cohorts
+always carry an observation date. Candidate previews built from unselected
+registry rows omit the approval metadata. Before deployment the build checks
+unique series, official URL scope, digest format and reconciliation of counts.
 
 ## National source and parser registry
 
