@@ -16,13 +16,53 @@ def test_measured_versions_are_pinned_to_the_reviewed_series():
     assert len(pdf.PINS) == 6
     for key, (day, size, sha, pages, shapes) in pdf.PINS.items():
         pin, = [r for r in rows if r['source_key']==key]
-        assert pin['sha256']==sha and pin['byte_size']==size
-        assert pin['replaces_sha256'] != sha
+        # The reviewed profile is historical evidence. A subsequent acquisition
+        # changes the active binding, not the original measured in the trial.
+        owner = key.split('-')[0]
+        trial = json.loads(Path(f'data/publication/archive_trials/{owner}-{day}.json').read_bytes())
+        cfg, = [r for r in trial['config']['sources'] if r['source_key']==key]
+        assert cfg['sha256'] == sha and cfg['reference_date'] == day
+        assert trial['changes'][key]['sha256'] == sha
+        assert pin['replaces_sha256'] != pin['sha256']
+        if pin['sha256'] == sha:
+            assert pin['byte_size'] == size
         assert sum(pages) == sum(shapes.values())
-        cfg = dict(pin,register_key=pin['authority_key']+'-ordinary',
-                   parser=key.replace('-','_'),reference_date=day)
         with pytest.raises(ValueError,match='Unbound PDF'):
             pdf.require_binding(cfg,b'different file')
+
+
+@pytest.mark.parametrize('key', ['brindisi-applicants', 'cagliari-listed', 'lucca-listed'])
+def test_new_original_cannot_inherit_reviewed_profile_or_fall_back(key, monkeypatch):
+    monkeypatch.syspath_prepend('scripts')
+    day, _, _, _, _ = pdf.PINS[key]
+    owner = key.split('-')[0]
+    trial = json.loads(Path(f'data/publication/archive_trials/{owner}-{day}.json').read_bytes())
+    cfg, = [r for r in trial['config']['sources'] if r['source_key']==key]
+    new_raw = b'%PDF-new synthetic original'
+    cfg = dict(cfg, sha256=hashlib.sha256(new_raw).hexdigest())
+    with pytest.raises(ValueError, match='Unbound PDF'):
+        pdf.require_binding(cfg, new_raw)
+    def unexpected(*args):
+        pytest.fail('A changed original must not fall back to the old production parser')
+    monkeypatch.setattr(review.registry, '_parse_source', unexpected)
+    with pytest.raises(ValueError, match='unreviewed PDF version') as exc:
+        review.profile(cfg, new_raw)
+    assert review.safe_reason(exc.value) == 'unreviewed_pdf_version'
+
+
+def test_independent_pdf_summary_never_emits_text(monkeypatch):
+    import subprocess
+    def extract(command, **kwargs):
+        assert command[0] == 'pdftotext'
+        assert kwargs['stderr'] == subprocess.DEVNULL
+        assert kwargs['input'] == b'synthetic'
+        return SimpleNamespace(stdout=b'SyntheticName SyntheticCity' + bytes([12, 12]))
+    monkeypatch.setattr(subprocess, 'run', extract)
+    result = review.independent_pdf_page_summary(b'synthetic', 2)
+    assert result == dict(pages=2, page_count_matches=True,
+                          words_per_page=[2, 0], textless_pages=1)
+    assert not review.independent_pdf_page_summary(b'synthetic', 3)['page_count_matches']
+    assert 'SyntheticName' not in json.dumps(result)
 
 
 class Page:

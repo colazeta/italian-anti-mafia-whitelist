@@ -70,6 +70,10 @@ def profile(source, raw):
     from reviewed_pdf_profiles import PINS, measure as pdf_measure
     brescia = source['authority_key'] == 'brescia'
     pinned_pdf = source['source_key'] in PINS and source['sha256'] == PINS[source['source_key']][2]
+    # A new acquisition must not silently fall back to a reader that was
+    # reviewed against a different original, even on the same edition date.
+    if source['source_key'] in PINS and not pinned_pdf:
+        raise ValueError('unreviewed PDF version')
     with tempfile.TemporaryDirectory() as work:
         path = Path(work) / ('source' + suffix)
         path.write_bytes(raw)
@@ -320,6 +324,21 @@ def brindisi_page_evidence(page, rows, role):
     return dict(out)
 
 
+def independent_pdf_page_summary(raw, page_count):
+    """Second extraction using the installed Poppler reader, counts only."""
+    import subprocess
+    result = subprocess.run(
+        ['pdftotext', '-layout', '-enc', 'UTF-8', '-', '-'],
+        input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+        timeout=30, check=True)
+    pages = result.stdout.decode('utf-8', errors='strict').split('\f')
+    if pages and not pages[-1].strip():
+        pages.pop()
+    return dict(pages=len(pages), page_count_matches=len(pages) == page_count,
+                words_per_page=[len(page.split()) for page in pages],
+                textless_pages=sum(not page.strip() for page in pages))
+
+
 def layout(source, raw):
     """Non-distributable page and table counts for a changed PDF template."""
     import io
@@ -332,9 +351,21 @@ def layout(source, raw):
     columns, groups, rows = Counter(), Counter(), []
     page_evidence = []
     brindisi = source['authority_key'] == 'brindisi'
-    if brindisi:
-        # Only the exact reviewed December original is eligible for this second view.
-        from reviewed_pdf_profiles import require_binding
+    from reviewed_pdf_profiles import PINS, require_binding
+    import hashlib
+    series = source['source_key']
+    new_version = series in PINS and source['sha256'] != PINS[series][2]
+    if new_version:
+        # Diagnostic only, after verified archive readback. Do not copy any
+        # reviewed page exceptions or logical row decisions from the old pin.
+        owner, population = series.split('-')
+        role = 'applicant' if population == 'applicants' else 'listed'
+        if (source['authority_key'] != owner or source['register_key'] != owner+'-ordinary'
+                or source['population_scope'] != role or source['parser'] != series.replace('-','_')
+                or source.get('approval_mode','raw_sha256') != 'raw_sha256'
+                or source.get('resources') or hashlib.sha256(raw).hexdigest() != source['sha256']):
+            raise ValueError('Unverified diagnostic original')
+    elif brindisi:
         require_binding(source, raw)
     with pdfplumber.open(io.BytesIO(raw)) as pdf:
         if not 0 < len(pdf.pages) <= 150:
@@ -361,8 +392,15 @@ def layout(source, raw):
         raise ValueError('Incomplete table accounting')
     result = dict(pages=len(rows), grid_rows=sum(rows), rows_per_page=rows,
                   rows_by_columns=dict(columns), structure=dict(groups), qualified=False)
+    if new_version:
+        result['state'] = 'unreviewed_pdf_version'
+        result['independent_extraction'] = independent_pdf_page_summary(raw, len(rows))
+        result['diagnostic_sha256'] = digest(dict(
+            source_sha256=source['sha256'], reference_date=source['reference_date'],
+            role=source['population_scope'],
+            measurement_code_sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+            counts=result))
     if brindisi:
-        import hashlib
         # Bind the second view to the exact original, date, role and measuring code.
         result['residual_page_evidence'] = page_evidence
         result['measurement_code_sha256'] = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
@@ -450,7 +488,7 @@ def compare(robot, snapshot, store, national, selector, revision, out):
 def safe_reason(exc):
     # Static categories only. Messages from the readers can include source cells.
     text = str(exc)
-    for token in ('unreviewed date typography', 'invalid calendar date', 'ambiguous peer',
+    for token in ('unreviewed PDF version', 'unreviewed date typography', 'invalid calendar date', 'ambiguous peer',
                   'reference date', 'required source date', 'section activity', 'worksheet', 'layout', 'header', 'date', 'status', 'section', 'incomplete',
                   'duplicate', 'company name', 'Unbound workbook', 'Record boundary'):
         if token in text:

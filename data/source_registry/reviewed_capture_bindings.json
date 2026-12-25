@@ -231,7 +231,7 @@
       "url": "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white-list-elenco-imprese-iscritte_3.pdf",
       "sha256": "378ac4858b473f62441edbe658c52963121229aae8c587efa0c057fce64ccc6d",
       "byte_size": 2487460,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50794209779/job/156751988911",
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51781119755/job/160080980882",
       "replaces_sha256": "11d33d62f5e40139d4869e5f39752b1a69686bb064e46446161929fd84eeb06a"
     },
     {
@@ -239,10 +239,10 @@
       "source_key": "brindisi-applicants",
       "population_scope": "applicant",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/brindisi/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white_list_della_provincia_di_brindisi-elenco_delle_imprese_richiedenti_l-iscrizione_3.pdf",
-      "sha256": "a359ba6b7c90582aa81f7efb628381420f1af91a49540c0e2dd2ed16852c34b1",
-      "byte_size": 334162,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50794209779/job/156751988911",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white_list_della_provincia_di_brindisi-elenco_delle_imprese_richiedenti_l-iscrizione_4.pdf",
+      "sha256": "4452fabf8e1fc9b27a8403330ab4539a593c1289f46f249547b42b3c29cf42b3",
+      "byte_size": 334164,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51781119755/job/160080980882",
       "replaces_sha256": "1153781d3bf17b6cfc6513c90f8e083edf3a432fe6be382c4a1ffde9845f9e1b"
     },
     {

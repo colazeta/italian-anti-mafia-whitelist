@@ -1,0 +1,61 @@
+{
+  "revision": "b9742f566a48887614ce743835d58507c27126a6",
+  "release_tag": "public-data-50489731937-1",
+  "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51781119755/job/160080980882",
+  "editions": [
+    {
+      "authority": "barletta-andria-trani",
+      "register": "barletta-andria-trani-ordinary",
+      "originals": {
+        "applicant": "ab7b950c26ee982b80859114b5045b5c6956e4c3297ad1145186fb9dc7db7f34",
+        "listed": "29d75851500456d61d32a6714402161b1c450df240eb010814e02ff1cb1cf5d4"
+      },
+      "verified": false
+    },
+    {
+      "authority": "catanzaro",
+      "register": "catanzaro-ordinary",
+      "originals": {
+        "applicant": "29ef75def2521cc4b885ae76781f21fbe845f3c677216b3c34807b93518081fb",
+        "listed": "509c6b7bafb71b55f932e69dfdc7e2e605e3e5f37b2228d633e319a68fcf69f7"
+      },
+      "verified": false
+    },
+    {
+      "authority": "cuneo",
+      "register": "cuneo-ordinary",
+      "originals": {
+        "applicant": "4af52b6bcd0ae2bfc33860c433fe997b7522a13e3d801b3cb3cafcbe694b905d",
+        "listed": "25ad6d28e9f4f6425859af53b50d36a5f95c653f94f320d1fa4b35b48952cd3c"
+      },
+      "verified": false
+    },
+    {
+      "authority": "genova",
+      "register": "genova-ordinary",
+      "originals": {
+        "applicant": "db411830af0781ccdbf54a350a6e7c327cd3fde9526bac614c5d79e509bd8c7d",
+        "listed": "38fbeb109e5179f6685e46252cd9494483c4a8f1642e969c1d7063713cf65ccb"
+      },
+      "verified": false
+    },
+    {
+      "authority": "roma",
+      "register": "roma-ordinary",
+      "originals": {
+        "applicant": "d02b0ac1e9864139264a766c5263268d6720829518e5b000827522d663463cae",
+        "listed": "44509e55e0554deb54d5910e3420b08272f5c22a6ac616208f6f620711821907"
+      },
+      "verified": false
+    },
+    {
+      "authority": "siracusa",
+      "register": "siracusa-ordinary",
+      "originals": {
+        "applicant": "f9b9dc8c28a1fc80409e2d79f9d5f519cd9c8088fae4d3c454692b3f96241e0c",
+        "listed": "0d88fd9040c578f483e6214567270a9848091b8acb54975c0a408b5d0c2b5d1e"
+      },
+      "verified": false
+    }
+  ]
+}
