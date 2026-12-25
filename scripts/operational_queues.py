@@ -64,8 +64,11 @@ def select_transform():
             require_compatible_inputs(run)
             return run
         print("refresh_source_without_census", run["id"], run["event"])
-    run = json.loads(api(f"workflows/{WORKFLOW}/runs?branch=main&status=completed"
-                         "&event=workflow_run&per_page=1"))["workflow_runs"][0]
+    runs = json.loads(api(f"workflows/{WORKFLOW}/runs?branch=main&status=completed"
+                         "&event=workflow_run&per_page=1"))["workflow_runs"]
+    if not runs:
+        raise ValueError("No completed robot transform")
+    run = runs[0]
     require_trusted_transform(run)
     if run["event"] != "workflow_run":
         raise ValueError("Expected robot-triggered transform")
@@ -83,7 +86,11 @@ def jobs_for(run, revision, *, include_summary=False):
     logs = []
     first_job = None
     for name in ("transform (0)", "transform (1)"):
-        job, = [j for j in jobs if j["name"] == name and j["head_sha"] == run["head_sha"]]
+        matches = [j for j in jobs if j["name"] == name and j["head_sha"] == run["head_sha"]
+                   and j.get("run_attempt", run["run_attempt"]) == run["run_attempt"]]
+        if len(matches) != 1:
+            raise ValueError("Missing or ambiguous transform job")
+        job = matches[0]
         if name == 'transform (0)':
             first_job = int(job['id'])
         logs.append(api(f"jobs/{job['id']}/logs").decode("utf-8-sig"))
@@ -236,6 +243,107 @@ def prepare(root, revision, report=None):
         print("potenza hold_for_review")
 
 
+# Only literal, known guard names may leave the job. Other exceptions can
+# contain private capture fields, commands, signed URLs or parser input.
+SAFE_GUARDS = frozenset({
+    "Untrusted transform", "Changed refresh inputs", "Stale robot state",
+    "Expected robot-triggered transform", "No completed robot transform",
+    "Missing or ambiguous transform job", "Different selector, revision or incomplete readback",
+    "Unavailable Actions evidence", "Ambiguous first edition route",
+    "Incomplete first edition routes", "Incomplete readback",
+    "Live national register mismatch", "Incomplete national readback",
+    "Inconsistent national coverage", "Incomplete evidence routing",
+    "Unverified national inputs", "Coverage report has moved",
+    "Incomplete national plan", "Incomplete selected series",
+    "Mismatched first edition evidence", "Not a diagnostic report",
+})
+
+
+def report_blocked(name, exc):
+    reason = "unclassified"
+    if (type(exc) in (ValueError, RuntimeError) and len(exc.args) == 1
+            and type(exc.args[0]) is str and exc.args[0] in SAFE_GUARDS):
+        reason = exc.args[0]
+    print(name, "blocked", type(exc).__name__, reason)
+
+
+def national_review(files, receipt, robots, archive, ledger):
+    """Split the archive backlog using only the two confirmed national exports."""
+    from hashlib import sha256
+    from collections import Counter, defaultdict
+
+    if (set(files) != {"presenze.csv", "presenze.json"}
+            or receipt["files"] != {k: sha256(v).hexdigest() for k, v in files.items()}):
+        raise ValueError("Incomplete national readback")
+    data = json.loads(files["presenze.json"])
+    rows = data["series"]
+    roster = {r["authority_key"] for r in robots}
+    selected = {r["authority_key"] for r in archive}
+    coverage = {}
+    counts = Counter()
+    for row in rows:
+        key, status = row["authority_key"], row.get("coverage", "national")
+        if (key not in roster or status not in {"national", "documentary_only", "corporate_only"}
+                or coverage.setdefault(key, status) != status
+                or type(row["presences"]) is not int or row["presences"] < 0):
+            raise ValueError("Inconsistent national coverage")
+        counts[key] += row["presences"]
+    partial = coverage.keys() - selected
+    absent = roster - coverage.keys()
+    if (len(roster) != len(robots) or {k for k, v in coverage.items() if v == "national"} != selected
+            or len({r["source_key"] for r in rows}) != len(rows)
+            or not counts or min(counts.values()) <= 0
+            or len(partial) != data["partial_authorities"]
+            or not len(coverage) == data["authorities"] == receipt["authorities"]
+            or not sum(counts.values()) == data["total"] == receipt["total"]
+            or receipt["series"] != len(rows) or receipt["latest"] != data["latest"]):
+        raise ValueError("Inconsistent national coverage")
+
+    # Routing evidence is separate from coverage. Retain every regime, even
+    # when the same authority has a second, separately governed population.
+    gates = defaultdict(dict)
+    if (ledger.get("automation_routing_complete") is not True
+            or len(ledger["scopes"]) != ledger["register_scope_count"]):
+        raise ValueError("Incomplete evidence routing")
+    for scope in ledger["scopes"]:
+        key, regime = scope["authority_key"], scope["regime_code"]
+        if (scope.get("automation_routing_complete") is not True or key not in roster
+                or regime in gates[key] or not scope.get("automation_next_gate")):
+            raise ValueError("Incomplete evidence routing")
+        gates[key][regime] = scope["automation_next_gate"]
+
+    def route(key):
+        return dict(authority=key, coverage=coverage.get(key, "absent"),
+                    automation_next_gate=gates.get(key, {}))
+
+    # Order each list by evidence readiness. No mapped scope means the
+    # populations still need discovery, not that the source is unpublished.
+    order = ("RESOLVE_EVIDENCE_CONFIGURATION", "REVIEW_SOURCE_PARSER_AND_APPROVAL",
+             "COMPLETE_OR_REVIEW_DOCUMENT_EVIDENCE_PAIR", "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE")
+
+    def priority(key):
+        return next((i for i, gate in enumerate(order) if gate in gates.get(key, {}).values()),
+                    len(order)), key
+
+    return dict(authorities=len(roster), archive_selected=len(selected),
+                national_presences_verified=receipt, absent=len(absent), partial=len(partial),
+                first_presence=[route(k) for k in sorted(absent, key=priority)],
+                extend_coverage=[route(k) for k in sorted(partial, key=priority)],
+                delivery_credit=None)
+
+
+def verify_national():
+    from verify_documentary_publication import confirm_presences
+    from white_list_archive.publishing.presences import exports
+
+    receipt = confirm_presences(public_snapshot.PAGES_URL)
+    files = exports(Path("data/publication"))
+    robots = json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes())["robots"]
+    archive = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
+    ledger = json.loads(Path("data/monitoring/source_population_evidence.json").read_bytes())
+    return national_review(files, receipt, robots, archive, ledger)
+
+
 def main():
     selector = json.loads(Path("data/publication/public_snapshot.json").read_bytes())
     revision = subprocess.check_output(["git", "rev-parse", "refs/remotes/origin/robot-state"], text=True).strip()
@@ -252,7 +360,8 @@ def main():
         def coverage():
             report = json.loads(subprocess.check_output([sys.executable, "scripts/coverage_queue.py"],
                                                         stderr=subprocess.DEVNULL))
-            assert report["robot_revision"] == revision
+            if report["robot_revision"] != revision or report["selector"] != selector["release_tag"]:
+                raise ValueError("Coverage report has moved")
             current.update(report)
             print(json.dumps(report, separators=(",", ":")))
 
@@ -261,19 +370,23 @@ def main():
                                               "--prepare-in", str(root / "reuse")], stderr=subprocess.DEVNULL)
             print(json.dumps(json.loads(result)))
 
+        def national():
+            print(json.dumps(dict(national_review=verify_national()), sort_keys=True))
+
         def live():
             result = public_snapshot.verify_live(selector)
             if len(result["live_files_verified"]) != 5:
                 raise ValueError("Incomplete readback")
             print(json.dumps(result), "live=5/5")
 
-        for name, operation in (("tracked", published), ("coverage", coverage), ("reuse", reuse),
+        for name, operation in (("tracked", published), ("national", national),
+                                ("coverage", coverage), ("reuse", reuse),
                                 ("refresh", lambda: prepare(root, revision, current or None)), ("pages", live)):
             try:
                 operation()
             except Exception as exc:
                 failed.append(name)
-                print(name, "blocked", type(exc).__name__)
+                report_blocked(name, exc)
     print(json.dumps(dict(mode="review_only", blocked=failed, delivery_credit=None)))
     return int(bool(failed))
 

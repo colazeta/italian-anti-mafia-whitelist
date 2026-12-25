@@ -15,6 +15,36 @@ verified report; never splice reports across attempts or fall back from a failed
 robot-triggered census. Changed inputs block refresh until the next ordinary
 sweep. This is read-only recovery, not another transform or release.
 
+### Priorità per il registro nazionale
+
+La voce `national_review` richiede la rilettura di **entrambi** i file
+`presenze.json` e `presenze.csv` su Pages e il confronto byte per byte con le
+esportazioni ricostruite dalle decisioni correnti. Una discordanza, anche
+durante la propagazione del sito, blocca questa voce. Le altre verifiche
+proseguono. I cinque file dell’archivio nominativo hanno una verifica separata.
+
+- `first_presence` elenca le autorità senza presenze nel prodotto nazionale.
+- `extend_coverage` distingue le autorità con sole presenze documentali
+  (`documentary_only`) da quelle con il solo sottoinsieme societario
+  (`corporate_only`). Nessuna delle due categorie equivale a copertura integrale.
+- `missing` in `edition_pipeline` resta riferito al solo archivio nominativo.
+  Comprende entrambi i gruppi precedenti. Un’autorità presente nell’archivio
+  può ancora richiedere verifiche su una popolazione o un regime.
+
+Per ogni gruppo si esaminano prima i problemi di configurazione, poi le
+coppie già acquisite in attesa di valutazione del lettore, le prove parziali
+e i casi che richiedono acquisizione. Incrociare per autorità
+`automation_next_gate`, distinto per regime, con l’azione documentale di
+`edition_route` del turno verificato. Una mappa vuota richiede il censimento
+dei regimi. Se `automation_routing_complete` manca o è falso, la coda nazionale
+si ferma. Una rilettura riuscita non accredita una nuova edizione.
+
+Ogni blocco riporta il nome del controllo solo se appartiene al vocabolario
+consentito. `unclassified` evita di esporre messaggi arbitrari. Per
+`Changed refresh inputs` o `Stale robot state` attendere il prossimo
+censimento compatibile. Per `Live national register mismatch` controllare
+la pubblicazione Pages e ripetere la verifica dopo la propagazione.
+
 ### Unassigned replacement discovery
 
 When the replacement check stops at `review_link_labels`, it may report `unassigned_candidate_metadata`: two distinct, current discovery SHA-256/size metadata records linked exactly once from verified landing pages. This is diagnostic only: no attachment readback, assigned population, edition date, pair-for-review credit, or approval. A filename is not a role. No URLs, labels, capture IDs or row data are emitted. Missing, stale, redirected, repeated or conflicting evidence stays blocked. Use the same robot revision for subsequent protected documentary review; do not trigger a replay solely to populate this field.
