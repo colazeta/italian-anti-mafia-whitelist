@@ -878,3 +878,59 @@ def test_verona_two_independent_margin_readers_and_private_aggregate(monkeypatch
     assert result["unique_agreed_margin_date_clue"] == "2026-12-21"
     assert not result["official_edition_date_approved"] and not result["logical_record_census_approved"]
     assert "SYNTHETIC PRIVATE" not in repr(result) and "00000000001" not in repr(result)
+
+
+def test_verona_embedded_positions_compare_same_cell_multiplicity_without_values():
+    from collections import Counter
+    from types import SimpleNamespace
+
+    token = "12345678901"
+    mixed = "1BCDEFGHIJKLMNOP"
+
+    class Table:
+        rows = [SimpleNamespace(cells=[(10, 10, 80, 20)]),
+                SimpleNamespace(cells=[(10, 20, 80, 30)]),
+                SimpleNamespace(cells=[None]),
+                SimpleNamespace(cells=[(10, 40, 80, 50)])]
+        def extract(self):
+            return [["SYNTHETIC " + token + " " + token],
+                    ["SYNTHETIC " + mixed + " " + mixed],
+                    ["SYNTHETIC " + token],
+                    ["SYNTHETIC ABCDEFGHIJKLMNOP"]]
+
+    class Page:
+        width, height, rotation, bbox = 200, 300, 0, (0, 0, 200, 300)
+        def find_tables(self):
+            return [Table()]
+
+    class Rendered:
+        def get_size(self):
+            return 200, 300
+        def get_rotation(self):
+            return 0
+
+    class TextPage:
+        def count_chars(self):
+            return 100
+        def get_text_bounded(self, *args, **kwargs):
+            if not args:
+                return " ".join((token, token, mixed, token, "ABCDEFGHIJKLMNOP"))
+            if args == (10, 280, 80, 290):
+                return token + " " + token
+            if args == (10, 270, 80, 280):
+                return mixed
+            raise AssertionError("Unexpected cell crop")
+
+    counts = Counter()
+    review._teramo_page_reader_comparison(Page(), Rendered(), TextPage(), counts,
+                                           embedded_positions=True)
+    for unit in ("cells", "rows"):
+        key = "embedded_position_" + unit
+        assert counts[key] == 3
+        assert [counts[key + "_" + outcome] for outcome in
+                ("exact", "disagrees", "unavailable")] == [1, 1, 1]
+    assert counts["embedded_position_occurrences"] == 5
+    assert [counts["embedded_position_occurrences_" + outcome] for outcome in
+            ("exact", "disagrees", "unavailable")] == [2, 2, 1]
+    assert token not in repr(counts) and mixed not in repr(counts)
+    assert "SYNTHETIC" not in repr(counts)
