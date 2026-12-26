@@ -16,6 +16,9 @@ import check_ragusa_occurrences as census
 _FIRST = ("2026-12-14", "2026-11-25", "2026-12-14", "2026-11-30", "2026-12-14",
           "2026-12-14", "2026-09-29", "2026-12-14", "2026-12-14", "2026-12-14")
 _PREVIOUS = 42
+_BASE = 14
+_ROLES = ("name", "seat", "code", "start", "expiry")
+_POSITIONS = (0, 1, -4, -3, -2)
 
 
 def _check(ok):
@@ -94,6 +97,52 @@ def _header(text):
             and "iscriz" in folded and "scadenz" in folded)
 
 
+def _bands(chars, boxes, top):
+    """Recover letters in the header strip of each actual body column.
+
+    Join physically consecutive lines in reading order within one column,
+    never across a column boundary or into the first company's row.
+    """
+    result = []
+    for position in _POSITIONS:
+        x0, _, x1, _ = boxes[position]
+        letters = sorted((y, x, t) for x, y, t in chars if x0 < x < x1 and 0 <= y < top)
+        lines = []
+        for y, x, text in letters:
+            if not lines or y - lines[-1][0] > 2:
+                lines.append((y, []))
+            lines[-1][1].append((x, text))
+        result.append(_name("".join(t for _, values in lines for _, t in sorted(values))))
+    return result
+
+
+def _signals(labels):
+    name, seat, code, start, end = labels
+    return ("ragione" in name or "denomina" in name, "sede" in seat,
+            any(s in code for s in ("fisc", "partitaiva", "piva", "cfiva")),
+            "iscriz" in start and "scadenz" not in start, "scadenz" in end)
+
+
+def _columns(source, page, boxes, top):
+    import fitz
+
+    # Read unboxed headings as well as merged table headings. The engines
+    # supply their own positions and glyphs. Do not mix partial matches.
+    a = [((c["x0"] + c["x1"])/2, (c["top"] + c["bottom"])/2, c["text"])
+         for c in source.chars if c["top"] < top]
+    b = []
+    for block in page.get_text("rawdict", flags=fitz.TEXTFLAGS_RAWDICT & ~fitz.TEXT_PRESERVE_IMAGES)["blocks"]:
+        for line in block.get("lines", []):
+            for span in line["spans"]:
+                for c in span["chars"]:
+                    x, y, u, v = fitz.Rect(c["bbox"]) * page.rotation_matrix
+                    if y < top:
+                        b.append(((x+u)/2, (y+v)/2, c["c"]))
+    left = _signals(_bands(a, boxes, top))
+    right = _signals(_bands(b, boxes, top))
+    return tuple(x and y for x, y in zip(left, right, strict=True))
+
+
 def _page(source, page, first, applicant):
     import fitz
 
@@ -108,7 +157,7 @@ def _page(source, page, first, applicant):
     img = None
     if not applicant:
         img = page.get_pixmap(matrix=fitz.Matrix(2, 2), colorspace=fitz.csGRAY, alpha=False).pil_image()
-    result, starts = [], []
+    result, starts, sample = [], [], None
     for j, table in enumerate(source.find_tables()):
         for k, (grid, left) in enumerate(zip(table.rows, table.extract(), strict=True)):
             if len(left) == 1 or (first and j == 0 and (k < 2 or (len(left) == 9 and k < 5))):
@@ -119,6 +168,8 @@ def _page(source, page, first, applicant):
             left = tuple((v or "").strip() for v in left)
             geometry = _geometry(boxes, width, height, applicant)
             starts.extend(box[1] for box in boxes if box)
+            if sample is None and geometry:
+                sample = boxes
             agreed = geometry and tuple(map(_text, left)) == tuple(map(_text, right))
             clear = (agreed and (applicant or (not page.first_annot and not page.first_widget
                                                 and _visible(img, boxes))))
@@ -128,7 +179,10 @@ def _page(source, page, first, applicant):
         top = min(starts)
         stamp = source.crop((0, 0, width, top)).extract_text() or ""
         header = _header(stamp) and _header(" ".join(w for _, y, w in words if y < top))
-    return result, header
+    signals = (False,) * len(_ROLES)
+    if first and not applicant and sample is not None:
+        signals = _columns(source, page, sample, top)
+    return result, header, signals
 
 
 def _document(section, raw):
@@ -143,12 +197,14 @@ def _document(section, raw):
     with fitz.open(stream=raw, filetype="pdf") as doc, pdfplumber.open(BytesIO(raw)) as other:
         _check(0 < len(doc) == len(other.pages) <= 150)
         for i, source in enumerate(other.pages):
-            rows, marked = _page(source, doc[i], not i, applicant)
+            rows, marked, signals = _page(source, doc[i], not i, applicant)
+            if not i:
+                columns = signals
             records.extend(rows)
             header |= marked
             source.close()
     _check(len(records) == checked["occurrences"] == census.COUNTS[section])
-    return records, header
+    return records, header, columns
 
 
 def _prior(applications):
@@ -165,7 +221,7 @@ def _prior(applications):
     return len(keys)
 
 
-def _counts(sections, applications):
+def _counts(sections, applications, accepted_keys=None):
     names, codes = Counter(), Counter()
     groups = defaultdict(list)
     counts = dict(listed_rows=sum(len(rows) for rows, _ in sections), applicant_rows=len(applications),
@@ -207,14 +263,29 @@ def _counts(sections, applications):
             if clear:
                 groups[(_text(name), _text(seat), code, start, end)].append(section)
     selected = accepted = 0
-    for (name, _, code, _, _), occurrences in groups.items():
+    for identity, occurrences in groups.items():
+        name, _, code, _, _ = identity
         n = len(occurrences)
         if n == len(set(occurrences)) == names[_name(name)] == codes[code.lstrip("0")]:
+            if accepted_keys is not None:
+                accepted_keys.add(identity)
             accepted += n
             selected += 1
     counts.update(listed=selected, listed_repetitions=accepted-selected,
                   listed_excluded_rows=counts["listed_rows"]-accepted)
     return counts
+
+
+def _expanded(groups, applications):
+    baseline, expanded = set(), set()
+    old = _counts([(rows, legacy) for rows, legacy, _ in groups], applications, baseline)
+    new = _counts([(rows, legacy or all(signals)) for rows, legacy, signals in groups], applications, expanded)
+    _check(len(baseline) == old["listed"] == _BASE and baseline <= expanded and len(expanded) == new["listed"])
+    new.update(legacy_listed=len(baseline), legacy_headers=old["header_sections"],
+               column_headers=sum(all(signals) for _, _, signals in groups))
+    for j, field in enumerate(_ROLES):
+        new[field + "_headers"] = sum(signals[j] for _, _, signals in groups)
+    return new
 
 
 def diagnostics(*docs: bytes) -> dict:
@@ -225,7 +296,7 @@ def diagnostics(*docs: bytes) -> dict:
             _check(type(raw) is bytes and len(raw) == size and sha256(raw).hexdigest() == digest)
         with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
             groups = [_document(k, raw) for k, raw in zip(census.COUNTS, docs, strict=True)]
-            return _counts(groups[:-1], groups[-1][0])
+            return _expanded(groups[:-1], groups[-1][0])
     except Exception:
         raise ValueError("Ragusa private review failed") from None
 
