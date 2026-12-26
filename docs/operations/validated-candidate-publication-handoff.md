@@ -25,6 +25,53 @@ approval mechanism or a promise that a quarantined document will publish.
 
 ## Pre-merge review
 
+### Ripresa automatica fino alla verifica online
+
+Il coordinatore già abilitato controlla prima le consegne aperte. Usa una
+sola PR di selezione alla volta e ricontrolla l'esecuzione di produzione
+anche se il ciclo precedente si è interrotto. Una verifica dell'interfaccia
+o una nuova bozza privata non bastano per contare un'edizione.
+
+1. Leggere le ricevute più recenti di `White List operational queues`.
+   Per `refresh_pending` seguire il numero indicato fino alla successiva
+   coda. Verificare che `archive_refresh_run` o `transform_run` corrisponda
+   alla revisione e al tentativo. Riprendere le prove verificate anche se
+   la persistenza analitica ha un esito separato. Non mescolare esecuzioni.
+2. Esaminare per prima ogni proposta già prodotta su `main` dal job
+   `preserve` di `Public registry candidate`. Riconciliare il suo
+   `proposal.json` con il risultato del job, la selezione corrente, le
+   decisioni di riuso e il ramo verificato. Per `selector_proposal_ready`
+   con `branch_state=verified`, aprire o riprendere la PR dal ramo indicato.
+   Il commit della PR deve essere quello della ricevuta. Nessun nuovo ramo
+   per una versione già selezionata. Rispettare le bozze e le chiusure.
+3. Su `release/select-validated-*`, `Public retro portal` ricostruisce la
+   proposta con la versione di partenza della PR e confronta i byte dei
+   soli due file ammessi. Recuperare dal log del confronto
+   `selector_pr_verified`, `base`, `proposal_identity` e `release_tag`.
+   Devono coincidere con il commit proposto, il commit di base, l'identità
+   della proposta preservata e l'edizione candidata. Se cambia la base
+   verificare gli input interessati e ripetere il confronto sulla nuova
+   base prima di procedere. Una discordanza sospende quella consegna.
+4. Verificare tutti i controlli previsti sul commit esatto, compresi CI e
+   portale. Verificare che la PR sia integrabile e che i rilievi siano
+   risolti. Solo allora effettuare il merge con `expected_head_sha`.
+   Riprendere automaticamente i controlli ancora attivi. Per i prodotti
+   aggregati e societari seguire le rispettive PR di ammissione senza
+   modificare la selezione dell'archivio.
+5. Seguendo il commit di merge, verificare CI, il rilascio di
+   `Public retro portal` e `deployment_readback` con `blocked=[]`.
+   Richiedere i cinque file di archivio, entrambe le esportazioni nazionali
+   e le ricevute del prodotto modificato. Se il rilascio è superato seguire
+   il successore e verificare che includa ancora la modifica. Chiudere solo
+   le richieste effettivamente soddisfatte. In assenza di variazioni
+   registrare zero nuove edizioni.
+
+Il controllo della PR ha accesso in lettura. Non attribuisce approvazioni
+e non distribuisce file. Il coordinatore usa la connessione GitHub già
+autorizzata per aprire e integrare le PR.
+
+### Candidate verification
+
 The existing candidate build also runs the identical five-file/full-record
 intent gate with `--review-only` before browser and link acceptance. It reads the
 exact checked-out PR tree and its SHA-pinned selected baseline; it performs no

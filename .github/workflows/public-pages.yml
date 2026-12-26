@@ -194,6 +194,7 @@ jobs:
         id: compare
         env:
           PREVIOUS_REVISION: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CHECK_SELECTOR_PR: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/select-validated-') }}
         run: |
           set -euo pipefail
           manifest=data/publication/public_snapshot.json

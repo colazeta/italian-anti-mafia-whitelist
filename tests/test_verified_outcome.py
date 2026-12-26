@@ -157,3 +157,73 @@ def test_regressive_comparison_stops_before_upload(tmp_path, monkeypatch):
     with pytest.raises(SystemExit, match="regressed before upload"):
         verified_outcome.main(["--previous", str(tmp_path/"before"), "--manifest", str(tmp_path/"after"),
                                "--prepare-from", str(tmp_path)])
+
+
+def test_selector_pr_reproduces_review_and_exact_commit(tmp_path, monkeypatch):
+    from test_publication_handoff import fixture, _manifest
+    from white_list_archive.publishing import publication_handoff as handoff
+    import subprocess
+
+    args = fixture()
+    proof, files = handoff.prepare_proposal(**args)
+    directory = tmp_path / "assets"
+    directory.mkdir()
+    monkeypatch.chdir(tmp_path)
+
+    def write(path, body):
+        target = Path(path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(body, encoding="utf-8")
+
+    write("data/publication/multi_prefecture_pilot.json", json.dumps(args["config"]))
+    write(handoff.INTENT, json.dumps(args["intent"]))
+    write(args["intent"]["review_document"], "Reviewed fixture only")
+    for path, body in files.items():
+        write(path, body)
+    _, bodies = _manifest(json.loads(args["candidate_bytes"]), args["candidate_manifest"]["release_tag"])
+    for name, body in bodies.items():
+        (directory / name).write_bytes(body)
+
+    changes = list(files)
+
+    def git(command, **kwargs):
+        if command[1] == "diff":
+            assert command[-3:] == ["a"*40, "HEAD", "--"]
+            return "\n".join(changes)
+        assert command == ["git", "show", "a"*40 + ":" + handoff.MONITORING]
+        return json.dumps(args["monitoring"]).encode()
+
+    def restore(manifest, target):
+        assert manifest == args["selected_manifest"]
+        (target / "registry.json").write_bytes(args["selected_bytes"])
+
+    monkeypatch.setattr(subprocess, "check_output", git)
+    monkeypatch.setattr(public_snapshot, "restore", restore)
+    repo = {"full_name": public_snapshot.REPOSITORY}
+    pr = dict(draft=False, base=dict(sha="a"*40, repo=repo, ref="main"),
+              head=dict(sha="b"*40, repo=repo, ref=proof["branch"]))
+
+    def verify(event=pr):
+        return verified_outcome.selector_check(event, "a"*40, args["selected_manifest"],
+                                               args["candidate_manifest"], directory)
+
+    assert verify() == dict(selector_pr_verified="b"*40, base="a"*40,
+                            release_tag="public-data-new", proposal_identity=proof["proposal_identity"],
+                            publications=0, approval_granted=False)
+    for wrong in (dict(pr, draft=True), dict(pr, head=dict(pr["head"], repo={"full_name": "other/repo"})),
+                  dict(pr, base=dict(pr["base"], sha="c"*40)),
+                  dict(pr, head=dict(pr["head"], ref="release/select-validated-" + "0"*24))):
+        with pytest.raises(ValueError):
+            verify(wrong)
+    changes.append("data/another.json")
+    with pytest.raises(ValueError, match="files"):
+        verify()
+    changes.pop()
+    for path, body in files.items():
+        write(path, body + " ")
+        with pytest.raises(ValueError, match="differs"):
+            verify()
+        write(path, body)
+    (directory / "history.json").write_bytes(b"corrupt")
+    with pytest.raises(ValueError, match="integrity"):
+        verify()
