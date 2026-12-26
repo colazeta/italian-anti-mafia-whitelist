@@ -276,11 +276,23 @@ def test_incomplete_page_check_never_rests(bad):
 
 def test_published_december_pairs_are_credited_once_with_their_live_jobs():
     docs = pipeline.load_progress()
-    live = {d['trial'] for d in docs if all('live_job' in p for p in d['products'].values())}
+    live = {product: {d['trial'] for d in docs if 'live_job' in d['products'].get(product, {})}
+            for product in ('companies', 'aggregates', 'register')}
     assert {'brescia-2026-12-15', 'brindisi-2026-12-18',
-            'cagliari-2026-12-13', 'lucca-2026-12-15'} <= live
+            'cagliari-2026-12-13', 'lucca-2026-12-15'} <= live['companies'] & live['aggregates']
     cohort = [dict(authority=c['authority'], register=c['register'], originals=c['originals'],
                    version=c['version'], verified=c['verified']) for c in pipeline.load_cohorts()]
     counts = pipeline.progress(cohort, docs)
-    assert counts['companies']['live'] == counts['aggregates']['live'] == len(live)
+    for product, trials in live.items():
+        assert counts[product]['live'] == len(trials)
     assert counts['register']['live'] == 0
+
+
+def test_product_receipts_do_not_transfer_across_channels():
+    docs = [doc for doc in pipeline.load_progress() if doc['trial'] in {
+        'biella-2026-12-21', 'como-2026-12-24', 'potenza-2026-12-25', 'taranto-2026-12-23'}]
+    assert len(docs) == 4
+    counts = pipeline.progress([], [dict(doc, products={}) for doc in docs])
+    for product in ('companies', 'register', 'aggregates'):
+        assert counts[product]['validated'] == 4
+        assert counts[product]['approved'] == counts[product]['live'] == 0
