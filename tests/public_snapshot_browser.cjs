@@ -6,10 +6,12 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,19);
-assert.equal(nationalData.authorities,96);
-assert.equal(nationalData.partial_authorities,22);
+assert.equal(documents.length,21);
+assert.equal(nationalData.authorities,98);
+assert.equal(nationalData.partial_authorities,24);
 const recentDocuments=new Map([
+  ['mantova',['applicant','2026-12-26',44,'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826',/Per Mantova contiamo 44 domande/]],
+  ['vercelli',['listed','2026-12-26',85,'33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43',/Per Vercelli contiamo 85 iscrizioni/]],
   ['isernia',['listed','2026-12-26',42,'5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b',/Per Isernia contiamo solo le iscrizioni/]],
   ['rovigo',['listed','2026-12-26',285,'35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e',/Per Rovigo contiamo solo le iscrizioni/]],
   ['la-spezia',['applicant','2026-12-26',13,'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7',/Per La Spezia/]],
