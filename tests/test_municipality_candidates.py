@@ -164,3 +164,30 @@ def test_holdout_checks_archive_and_header(reference, tmp_path):
     select()
     with pytest.raises(ValueError, match="repeated office"):
         audit(registry, matcher, selector)
+
+
+def test_combined_validation_preserves_blind_score_and_outputs_counts_only(reference, tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path("scripts").resolve()))
+    from audit_address_enrichment import audit, reviewed_towns
+    import white_list_archive.geocoding.province_holdout as holdout
+
+    matcher = OfficeMatcher(*reference)
+    sample = ["Alta (AA)", "alta (aa)", "Città Alta (AA)", "Private (EE)"]
+    before = holdout.compare(sample, matcher)
+    after = holdout.compare(sample, matcher, restore=True)
+    assert after.pop("restored_disagreements_by_observation") == dict(withheld=2, agrees=0, conflicts=0)
+    assert after == before
+
+    registry, selector = tmp_path / "registry.csv", tmp_path / "selector.json"
+    registry.write_text("registered_office\n" + "\n".join(sample) + "\n")
+    selector.write_text(json.dumps({
+        "repository": REPOSITORY, "schema_version": 1, "release_tag": "public-data-synthetic",
+        "files": {name: pin(registry) for name in FILES},
+    }))
+    report = audit(registry, matcher, selector, validate=True)
+    assert report["pistoia_review"]["reviewed"] == 5
+    assert report["province_holdout"]["restored_disagreements_by_observation"]["withheld"] == 2
+    assert "Alta" not in repr(report) and "Private" not in repr(report)
+    assert "pistoia_review" not in audit(registry, matcher, selector)
+    with pytest.raises(ValueError, match="Changed Pistoia reference"):
+        reviewed_towns(matcher, registry)

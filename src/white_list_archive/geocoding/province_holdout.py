@@ -23,10 +23,11 @@ def _empty():
                 both_matched=0, both_baseline_agree=0, both_candidate_agree=0)
 
 
-def compare(addresses, matcher: OfficeMatcher) -> dict:
+def compare(addresses, matcher: OfficeMatcher, *, restore=False) -> dict:
     """Compare the same masked text. Retain duplicates only in the observation view."""
     plates = {t.municipality.province_plate for t in matcher.units.values()}
     distinct, observations = _empty(), _empty()
+    restored = dict(withheld=0, agrees=0, conflicts=0)
     counts = Counter(" ".join(a.upper().split()) for a in addresses)
     for address, frequency in counts.items():
         marks = list(MARKER.finditer(address))
@@ -47,6 +48,13 @@ def compare(addresses, matcher: OfficeMatcher) -> dict:
                 raise ValueError("Inconsistent municipality-only baseline")
             before = next(iter(choices.values())).municipality.province_plate
         after = new.territory.municipality.province_plate if new.territory else None
+        # Score the masked proposal before restoring the marker. Never change
+        # the denominator, discard a disagreement or promote a suggested town.
+        if restore and after is not None and after != expected:
+            original = matcher.match(address).territory
+            action = ("withheld" if original is None else
+                      "agrees" if original.municipality.province_plate == expected else "conflicts")
+            restored[action] += frequency
         for totals, weight in ((distinct, 1), (observations, frequency)):
             totals["eligible"] += weight
             for key, value in (("baseline", before), ("candidate", after)):
@@ -57,7 +65,10 @@ def compare(addresses, matcher: OfficeMatcher) -> dict:
                 totals["both_matched"] += weight
                 totals["both_baseline_agree"] += weight * (expected == before)
                 totals["both_candidate_agree"] += weight * (expected == after)
-    return dict(observations=observations, distinct_normalised_strings=distinct)
+    result = dict(observations=observations, distinct_normalised_strings=distinct)
+    if restore:
+        result["restored_disagreements_by_observation"] = restored
+    return result
 
 
 def audit(registry: Path, matcher: OfficeMatcher, selector: Path = SELECTOR):
