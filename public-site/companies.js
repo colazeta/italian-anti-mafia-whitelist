@@ -58,8 +58,6 @@ window.createCompanyIndex=function(data){
     a.click();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
-  // Mutable sources for which the reviewed date is the observation day.
-  const observed=new Set(['potenza-combined','milano-combined','lodi-listed','lodi-applicants']);
   const registerLabel=key=>{
     const names={'ordinary':'Ordinaria','provincial':'Provinciale','post-sisma':'Post-sisma','reconstruction':'Ricostruzione','white-list':'White List'};
     const suffix=Object.keys(names).find(s=>key.endsWith('-'+s));
@@ -110,12 +108,21 @@ window.createCompanyIndex=function(data){
     return {sources,groups};
   }
 
-  function positions(view,national,minimal){
+  function positions(view,national,minimal,metadata=national){
     const {sources,groups}=national?reconcile(national,minimal):{sources:data.series,groups:[]};
     const selected=new Set(sources.map(s=>s.key));
     const pool=entries.filter(e=>selected.has(e.series.key));
-    const dates=new Map((national?.series||[]).map(s=>[s.source_key,s.date_basis]));
-    const isObserved=s=>dates.has(s.key)?dates.get(s.key)==='observation':observed.has(s.key);
+    // Never carry date semantics or partial coverage over to another edition.
+    const dates=new Map();
+    if(metadata?.schema_version===1&&Array.isArray(metadata.series)){
+      const byKey=new Map(sources.map(s=>[s.key,s]));
+      for(const row of metadata.series){
+        const s=byKey.get(row?.source_key);
+        if(s&&s.authority===row.authority_key&&s.register===row.register_key&&
+           s.population===row.population_scope&&s.date===row.reference_date)dates.set(s.key,row);
+      }
+    }
+    const isObserved=s=>dates.get(s.key)?.date_basis==='observation';
     const datePrefix=s=>isObserved(s)?'Osservata il ':'';
     const labelsByStatus=national?{...statuses,withheld:'Stato non esposto',
       documented_request:'Domanda documentata',documented_listing:'Iscrizione riportata'}:statuses;
@@ -171,28 +178,38 @@ window.createCompanyIndex=function(data){
       const keys=new Set(scoped.map(s=>s.key));
       const residual=groups.reduce((sum,g)=>sum+(keys.has(g.series.key)?g.n:0),0);
       const current='#registry'+(all?'':'/'+presenceAuthority);
-      el('coverage').innerHTML=(national?`<strong>${fmt(n)} schede societarie · ${fmt(residual)} minimizzate · ${fmt(n+residual)} presenze</strong>`:
-        `<strong>${fmt(n)} schede societarie</strong> · <a href="${esc(current)}">Mostra tutte le posizioni</a>`)+
-        ' · La ricerca per nome o codice riguarda solo le società. Una domanda non attesta un’iscrizione.'+
-        (scoped.some(s=>s.documentary)?' <strong>Copertura documentale parziale. Stato attuale non verificato.</strong>':'');
+      const partial=!all&&scoped.length>0&&scoped.every(s=>dates.get(s.key)?.coverage==='corporate_only');
+      const sourceRows=scoped.reduce((sum,s)=>sum+s.total,0);
+      const unit=scoped.length===1&&scoped[0].population==='applicant'?'domande':'righe nei documenti';
+      const totals=partial?`${fmt(n)} schede pubblicabili su ${fmt(sourceRows)} ${unit} · Copertura parziale`:
+        national?`${fmt(n)} schede societarie · ${fmt(residual)} minimizzate · ${fmt(n+residual)} presenze`:
+        `${fmt(n)} schede societarie`;
+      el('coverage').innerHTML=`<strong>${totals}</strong>`+
+        (national?'':` · <a href="${esc(current)}">Mostra tutte le posizioni</a>`)+
+        (national?' · La ricerca per nome o codice riguarda solo le società.':'')+
+        (!all&&scoped.some(s=>s.documentary)?' <strong>Copertura documentale parziale. Stato attuale non verificato.</strong>':'')+
+        ' Una domanda non attesta un’iscrizione.';
       const corp=local.filter(s=>!s.documentary);
       const sourceDates=[...new Set(corp.map(s=>s.date))].sort();
       const observedOnly=corp.every(isObserved);
+      const unknownDates=corp.some(s=>!['observation','source_reference'].includes(dates.get(s.key)?.date_basis));
+      const referencesOnly=corp.every(s=>dates.get(s.key)?.date_basis==='source_reference');
       const when=!sourceDates.length?'':sourceDates.length===1?
-        (observedOnly?'Data di osservazione ':'Data di riferimento ')+displayDate(sourceDates[0]):
+        (observedOnly?'Data di osservazione ':referencesOnly?'Data di riferimento ':'Data ')+displayDate(sourceDates[0]):
         (observedOnly?'Osservazioni dal ':'Date dal ')+displayDate(sourceDates[0])+' al '+displayDate(sourceDates.at(-1));
       const rows=corp.reduce((sum,s)=>sum+s.rows.length,0);
       const total=corp.reduce((sum,s)=>sum+s.total,0);
       const requests=corp.find(s=>s.population==='applicant'&&!s.rows.length);
       $('#company-coverage').innerHTML=corp.length?
         `<b>${fmt(rows)} presenze societarie</b> su ${fmt(total)} righe delle fonti · ${esc(when)}`+
+        (unknownDates?' <p>Per alcune date non è disponibile la distinzione tra riferimento e osservazione.</p>':'')+
         (presenceAuthority==='oristano'&&corp.some(s=>s.date==='2026-12-09')?
           '<p>Selezione parziale del 9 dicembre. Una società può comparire in più sezioni. Sono escluse le 70 posizioni del foglio senza intestazioni certe.</p>':'')+
         (presenceAuthority==='savona'&&requests&&corp.every(s=>['2026-12-03','2026-12-18'].includes(s.date))?
           `<p>Selezione parziale. Sono escluse le posizioni scadute o dubbie e tutte le ${fmt(requests.total)} richieste con esito da verificare.</p>`:'')+
         (presenceAuthority==='taranto'?' · <a href="#taranto">Confronta le edizioni</a>':'')+
-        (all?'':` · <a id="company-permalink" href="#societa/${esc(presenceAuthority)}">Società della Prefettura</a>
-          <ul class="company-editions">${corp.map(s=>`<li>${source(s,seriesLabel(s))} · ${datePrefix(s)}<time datetime="${esc(s.date)}">${esc(displayDate(s.date))}</time> · ${fmt(s.rows.length)} presenze su ${fmt(s.total)} righe</li>`).join('')}</ul>`):
+        (all||!national?'':` · <a id="company-permalink" href="#societa/${esc(presenceAuthority)}">Società della Prefettura</a>`)+
+        (all?'':`<ul class="company-editions">${corp.map(s=>`<li>${source(s,seriesLabel(s))} · ${datePrefix(s)}<time datetime="${esc(s.date)}">${esc(displayDate(s.date))}</time> · ${fmt(s.rows.length)} presenze su ${fmt(s.total)} righe</li>`).join('')}</ul>`):
         'Nessuna serie societaria disponibile per questa Prefettura.';
     }
     function head(name,s,status){

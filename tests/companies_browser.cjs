@@ -5,6 +5,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
 const projectionURL=new URL('data/companies.json',baseURL).href;
+const metadataURL=new URL('data/presenze.json',baseURL).href;
 const displayDate=iso=>iso.split('-').reverse().join('/');
 let stage='launch',width;
 
@@ -56,7 +57,7 @@ async function checkCsv(page,series){
       assert.equal(page.url(),baseURL+'#societa/taranto');
       assert.equal(await page.locator('.tab[data-view="societa"]').count(),0);
       assert.equal(await page.locator('[aria-current=page]').getAttribute('data-view'),'registry');
-      assert.deepEqual(background,[projectionURL]);
+      assert.deepEqual([...background].sort(),[projectionURL,metadataURL].sort());
       const loaded=requests;
       const authority=page.locator('#national-authority');
       const status=page.locator('#pos-state');
@@ -121,16 +122,16 @@ async function checkCsv(page,series){
       assert.equal(await authority.inputValue(),other.authority);
       assert.equal(await query.inputValue(),name.toLocaleLowerCase('it'));
       stage='observation dates for mutable sources';
-      for(const key of ['potenza','milano','lodi']){
+      for(const key of ['potenza','milano','lodi','aosta']){
         await page.goto(baseURL+'#societa/'+key);
         await page.locator(`#national-authority option[value="${key}"]:checked`).waitFor({state:'attached'});
         const observed=series.filter(s=>s.authority===key);
-        assert.equal(observed.length,key==='lodi'?2:1);
+        assert.equal(observed.length,['lodi','aosta'].includes(key)?2:1);
         const info=await page.locator('#company-coverage').textContent();
         assert.match(info,/Data di osservazione|Osservazioni dal/);
         for(const s of observed)assert.ok(info.includes('Osservata il '+displayDate(s.date)));
         assert.equal(await total(),observed.reduce((sum,s)=>sum+s.rows.length,0));
-        assert.match(await table.first().locator('.pos-date').textContent(),/Osservata il/);
+        if(observed.some(s=>s.rows.length))assert.match(await table.first().locator('.pos-date').textContent(),/Osservata il/);
         assert.ok(await fits());
         if(width===1440&&key==='potenza')await checkCsv(page,observed);
       }
@@ -153,7 +154,8 @@ async function checkCsv(page,series){
           }
         }
         assert.equal(await query.inputValue(),'');
-        assert.equal(await page.locator('#company-permalink').getAttribute('href'),'#societa/'+key);
+        assert.equal(await page.locator('#company-permalink').count(),0,'avoid a link to the current view');
+        assert.equal(await page.locator('#pos-coverage a').getAttribute('href'),'#registry/'+key);
         const items=page.locator('.company-editions li');
         assert.equal(await items.count(),editions.length);
         for(const [index,s] of editions.entries()){
@@ -163,6 +165,9 @@ async function checkCsv(page,series){
           assert.ok((await item.textContent()).includes(s.rows.length.toLocaleString('it-IT')+' presenze su '+s.total.toLocaleString('it-IT')));
           await page.locator('#company-series').selectOption(s.key);
           assert.equal(await total(),s.rows.length);
+          if(key==='savona'&&s.population==='applicant'&&!s.rows.length){
+            assert.ok((await page.locator('#pos-coverage').innerText()).includes(`0 schede pubblicabili su ${s.total} domande`));
+          }
           assert.ok(await fits());
           if(width===1440&&s.rows.length)await checkCsv(page,[s]);
         }
@@ -175,7 +180,29 @@ async function checkCsv(page,series){
       assert.equal(await total(),national);
       assert.ok(await page.locator('#company-series').isHidden());
       assert.equal(requests,loaded);
-      assert.deepEqual(background,[projectionURL]);
+      assert.deepEqual([...background].sort(),[projectionURL,metadataURL].sort());
+      if(width===390){
+        stage='company-only fallback when source metadata is unavailable';
+        await page.route('**/data/presenze.json',route=>route.abort());
+        await page.goto(baseURL+'?missing-metadata#registry/aosta');
+        const fallback=page.locator('#view-registry .bad a');
+        assert.equal(await fallback.getAttribute('href'),'#societa/aosta');
+        await fallback.click();
+        await page.locator('#company-title:focus').waitFor();
+        assert.equal(await authority.inputValue(),'aosta');
+        assert.equal(await total(),series.filter(s=>s.authority==='aosta').reduce((n,s)=>n+s.rows.length,0));
+        assert.match(await page.locator('#company-coverage').textContent(),/non è disponibile la distinzione/);
+        stage='company-only fallback with a pending source request';
+        await page.unroute('**/data/presenze.json');
+        let pending;
+        await page.route('**/data/presenze.json',route=>{pending=route});
+        await page.goto(baseURL+'?pending-metadata#societa/aosta',{waitUntil:'domcontentloaded'});
+        await page.locator('#company-title:focus').waitFor({timeout:15000});
+        assert.ok(pending);
+        assert.equal(await authority.inputValue(),'aosta');
+        assert.match(await page.locator('#company-coverage').textContent(),/non è disponibile la distinzione/);
+        await pending.abort();
+      }
       assert.equal(errors,0);
       await page.close();
     }
