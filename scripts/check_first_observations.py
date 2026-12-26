@@ -83,6 +83,11 @@ def sheet_rows(path, skip, seat, column):
 def count(path, meta):
     if hashlib.sha256(path.read_bytes()).hexdigest() != meta['sha256']:
         raise ValueError()
+    if path.suffix == '.doc':
+        from check_latina_observation import verify
+        if (meta.get('role'), meta.get('observed_on')) != ('applicant', '2026-12-25'):
+            raise ValueError()
+        return verify(path.parent / meta['companion'], path, meta['count'])
     reader = pdf_rows if path.suffix == '.pdf' else sheet_rows
     return len({(clean(row[meta['layout'][3] if len(meta['layout']) > 3 else 0]), clean(row[meta['layout'][1]]), date.date())
                 for row, date in reader(path, *meta['layout'])
