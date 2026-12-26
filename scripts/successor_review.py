@@ -113,6 +113,21 @@ PINS = {
 }
 
 
+# The previous undated Siena pair stays in PINS for historical replays.
+# Exact discovery metadata from robot-state 9135ea0765bf417b1adc0c81efc554b59d288c33.
+SIENA_WHEN = "2026-12-26T00:02:44.915984+00:00"
+SIENA_PINS = (
+    ("listed", "/it/prefetture/siena/elenco-ditte-white-list",
+     "50b3673890dfe14ab64bec7cd0aafbafabad7dd50599198153b0dbf4ec4d2a6a", 77835,
+     "/sites/default/files/94/2026-12/white-nuova-28.pdf",
+     "219f281e59707e60301674589ded240346e462fd5b016a06b77288c07bbc6dc7", 951475),
+    ("applicant", "/it/prefetture/siena/imprese-richiedenti-iscrizione-white-list-0",
+     "713bf6d24487e8281d624e1270116eaafa8088b47fd2200c30cbb6abdeadd693", 77898,
+     "/sites/default/files/94/2026-12/white-list-iscrizione-22.doc",
+     "39903b29dcbfc39319002a146048e84bc5c2853b44406e0c7d9f3682c0b2d693", 356864),
+)
+
+
 # Preserve the December 4 Verona pins above as the historical review.
 # Current discovery evidence from robot-state 81508d37038e71d3f59f234dac6aeb0361303246,
 # robot-report-6, run 51048900080. No date is derived from either PDF filename.
@@ -140,7 +155,7 @@ def link_clues(raw, page, target, role, day, authority=None):
     labels = parser.labels[target]
     # Reuse the exact authority-specific visible-label rules from the census.
     # Other authorities retain the existing successor-review behaviour.
-    roles = [classify(label, authority) if authority in {"latina", "treviso", "teramo"}
+    roles = [classify(label, authority) if authority in {"latina", "treviso", "teramo", "siena"}
              else _population_label(label) for label in labels]
     return dict(exact_links=len(labels), matching_role_labels=roles.count(role),
                 conflicting_role_labels=sum(r not in (None, role) for r in roles),
@@ -196,7 +211,75 @@ def _embedded_position_tokens(text):
                    if _teramo_id_shape(m.group()) and not m.group().isalpha())
 
 
-def _teramo_page_reader_comparison(page, rendered, textpage, counts, *, embedded_positions=False):
+def _verona_application_grid(rows, geometry, width, height, textpage, review):
+    """Compare entire applicant rows at their physical coordinates, within a single table."""
+    from white_list_archive.acquisition.rovigo_intake import _columns, _dates
+    counts, occurrences, verified = review
+    counts["tables"] += 1
+    def clean(cell):
+        return " ".join(str(cell or "").split()).casefold()
+    rows = [tuple(map(clean, row)) for row in rows]
+    headings = [(i, cols) for i, row in enumerate(rows)
+                if "name" in (cols := _columns(row)) and "application_date" in cols]
+    if len(headings) != 1 or len(geometry) != len(rows):
+        return
+    header, columns = headings[0]
+    second = "identifier" if "identifier" in columns else "address"
+    fields = ("name", second, "application_date")
+    if (any(len(columns.get(field, [])) != 1 for field in fields)
+            or "listing_date" in columns or "expiry_date" in columns):
+        return
+    positions = [columns[k][0] for k in fields]
+    if len(set(positions)) != 3:
+        return
+
+    def key(cells):
+        if len(cells) != len(rows[header]):
+            return None
+        name, secondary, stamp = (cells[pos] for pos in positions)
+        if (not name or not secondary or (second == "identifier" and (not _teramo_id_shape(secondary) or secondary.isalpha()))
+                or not re.fullmatch(r"\d{1,2}[./-]\d{1,2}[./-]\d{4}", stamp)):
+            return None
+        day = next(_dates(stamp), (None,))[0]
+        if day and "2012-01-01" <= day <= VERONA_HUB_WHEN[:10]:
+            return "".join(name.split()), second, "".join(secondary.split()), day
+
+    for i in range(header, len(rows)):
+        row, boxes = rows[i], geometry[i].cells
+        other = []
+        if len(row) == len(rows[header]) == len(boxes):
+            for box in boxes:
+                if box is None:
+                    break
+                x0, top, x1, bottom = box
+                if not (0 <= x0 < x1 <= width and 0 <= top < bottom <= height):
+                    break
+                value = textpage.get_text_bounded(x0, height-bottom, x1, height-top, errors="strict")
+                if len(value) > 10_000:
+                    raise ValueError("Verona cell bounds")
+                other.append(clean(value))
+        if i == header:
+            if tuple(other) != row:
+                return
+            counts["verified_headers"] += 1
+            continue
+        primary, alternate = key(row), key(other)
+        occurrences.update({k for k in (primary, alternate) if k is not None})
+        if primary and row == tuple(other):
+            verified.add(primary)
+
+
+def _verona_application_summary(review):
+    counts, occurrences, verified = review
+    n = sum(occurrences[key] == 1 for key in verified)
+    result = dict(tables=counts["tables"], verified_headers=counts["verified_headers"],
+                  threshold_met=n >= 10)
+    if n >= 10:
+        result["candidate_keys"] = n
+    return result
+
+
+def _teramo_page_reader_comparison(page, rendered, textpage, counts, *, embedded_positions=False, applications=None):
     """Compare exact occurrences in memory; never export a token or locator."""
     if (not 0 < page.width <= 5000 or not 0 < page.height <= 5000
             or not 0 <= textpage.count_chars() <= 250_000):
@@ -269,6 +352,8 @@ def _teramo_page_reader_comparison(page, rendered, textpage, counts, *, embedded
                 outcome = ("unavailable" if embedded_row["unavailable"] else
                            "disagrees" if embedded_row["disagrees"] else "exact")
                 counts["embedded_position_rows_" + outcome] += 1
+        if applications is not None and aligned:
+            _verona_application_grid(rows, geometry, width, height, textpage, applications)
     # Preserve the original broad comparison. Partition every surplus occurrence
     # on the same page, including 16-letter words that match the old pattern.
     # An embedded match is lexical evidence only, never a row assignment.
@@ -315,6 +400,7 @@ def _bounded_identifier_pdf_clues(raw, role, authority):
         for unit in ("cells", "occurrences", "rows"):
             for suffix in ("", "_exact", "_disagrees", "_unavailable"):
                 counts["embedded_position_" + unit + suffix] = 0
+    applications = (Counter(), Counter(), set()) if (authority, role) == ("verona", "applicant") else None
     margin_reader_dates = {"plumber": set(), "pdfium": set()}
     date_comparison_unavailable = 0
     with pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as document:
@@ -323,7 +409,8 @@ def _bounded_identifier_pdf_clues(raw, role, authority):
         for index, page in enumerate(pdf.pages):
             with closing(document[index]) as rendered, closing(rendered.get_textpage()) as textpage:
                 _teramo_page_reader_comparison(page, rendered, textpage, counts,
-                                                embedded_positions=authority == "verona")
+                                                embedded_positions=authority == "verona",
+                                                applications=applications)
                 if authority == "verona":
                     width, height = rendered.get_size()
                     if (page.rotation != 0 or rendered.get_rotation() != 0
@@ -356,6 +443,8 @@ def _bounded_identifier_pdf_clues(raw, role, authority):
                                   for outcome in ("exact", "disagrees", "unavailable")):
                 raise ValueError("Embedded PDF positions not reconciled")
         a, b = margin_reader_dates["plumber"], margin_reader_dates["pdfium"]
+        if applications is not None and not date_comparison_unavailable:
+            result["application_review"] = _verona_application_summary(applications)
         result["margin_update_date_clues"] = sorted(a & b)
         result["margin_update_dates_disagree"] = a != b
         result["margin_comparison_unavailable_pages"] = date_comparison_unavailable
@@ -526,7 +615,7 @@ def document_clues(raw, path, role, day):
         # or edition-specific gates. The cross-reader census is diagnostic only.
         from white_list_archive.acquisition import rovigo_intake as doc
         rows, paras = doc._native(raw)
-        census, _, _ = doc._reconcile(rows, paras, role)
+        census, native, _ = doc._reconcile(rows, paras, role)
         titles = [doc._normal(p).casefold() for p in paras if doc._normal(p)][:10]
         hints = [_population_label(p) for p in titles]
         result = dict(doc_physical_rows=census["physical_rows"],
@@ -538,12 +627,20 @@ def document_clues(raw, path, role, day):
                       explicit_heading_date=False,
                       doc_independent_reader_verified=False)
         try:
-            other, _ = doc._docbook(raw)
+            other, outside = doc._docbook(raw)
             left = [tuple(map(doc._normal, row)) for row in rows]
             right = [tuple(map(doc._normal, row)) for row in other]
             result["doc_independent_reader_verified"] = True
             result["doc_independent_rows"] = len(right)
             result["doc_exact_geometry_and_values"] = bool(left) and left == right
+            if (role == "applicant" and path == SIENA_PINS[1][4]
+                    and (sha256(raw).hexdigest(), len(raw)) == SIENA_PINS[1][5:]):
+                from white_list_archive.acquisition.paired_intake import _dated_word_intersection
+                converted, secondary, _ = doc._reconcile(other, outside, role)
+                result["doc_independent_candidates"] = converted["candidate_rows"]
+                if all(c["role_cue"] and not c["explicit_empty_cue"]
+                       and c["header_rows"] == 1 for c in (census, converted)):
+                    result["dated_intersection"] = _dated_word_intersection(native, secondary, role)
         except Exception:
             pass
         return result
@@ -779,6 +876,9 @@ def inspect_verona_hubs(report, store, proofs):
             and not item["document"].get("conflicting_heading_role", True)
             for item in result["populations"])):
         result["state"] = "diagnostic_role_hubs_verified"
+    else:
+        for item in result["populations"]:
+            item.get("independent_pdf_comparison", {}).pop("application_review", None)
     return result
 
 
@@ -799,6 +899,20 @@ def inspect(ledger, state, store):
                 or start < pinned_start or report.get("last_successful_check_at") != checked
                 or report.get("status") not in ("baseline", "changed", "unchanged")):
             continue
+        current_siena = key == "siena" and start >= rotation.transform._capture_timestamp_utc(SIENA_WHEN)
+        if current_siena:
+            when, pins = SIENA_WHEN, SIENA_PINS
+            pinned_start = rotation.transform._capture_timestamp_utc(when)
+            targets = [HOST + p[4] for p in pins]
+            links, captures = report.get("discovered_documents"), report.get("captured_urls")
+            observations = report.get("document_observations")
+            if (not isinstance(links, list) or not isinstance(captures, list)
+                    or len(links) != len(targets) or not isinstance(observations, dict)
+                    or any(url not in links or url not in captures for url in targets)
+                    or any(not isinstance(observations.get(url), dict) for url in targets)
+                    or any(observations[HOST+p[4]].get("landing_page") != HOST+p[1]
+                           or observations[HOST+p[4]].get("last_seen_at") != checked for p in pins)):
+                continue
         result["checked_at"] = checked
         result["pin_checked_at"] = when
         if selected and (any(s["sha256"] in {p[5] for p in pins} for s in selected)
@@ -833,7 +947,8 @@ def inspect(ledger, state, store):
                 page_identity = (page, current_hash, current_size)
                 if page_identity not in cache:
                     cache[page_identity] = _read(report, store, start, HOST+page, "landing",
-                                                 current_hash, current_size)
+                                                 current_hash, current_size,
+                                                 **({"expected_mime": "text/html"} if current_siena else {}))
                 raw, proof = cache[page_identity]
                 proofs[role+"_landing"] = proof
                 item["landing_verified"] = True
@@ -841,7 +956,9 @@ def inspect(ledger, state, store):
                 role_day = ({"listed": "2026-12-17", "applicant": "2026-12-16"}[role]
                             if key == "foggia" else day)
                 item["links"] = link_clues(raw, HOST+page, HOST+path, role, role_day, key)
-                raw, proof = _read(report, store, start, HOST+path, "candidate", digest, size)
+                mime = "application/pdf" if role == "listed" else "application/msword"
+                raw, proof = _read(report, store, start, HOST+path, "candidate", digest, size,
+                                   **({"expected_mime": mime} if current_siena else {}))
                 proofs[role+"_original"] = proof
                 item["original_verified"] = True
                 item["document"] = document_clues(raw, path, role, role_day)
@@ -894,6 +1011,9 @@ def inspect(ledger, state, store):
         if all(i.get("original_verified") and i.get("landing_verified")
                and i.get("links", {}).get("exact_links", 0) > 0
                and not i["links"]["conflicting_role_labels"] and "document" in i
+               and (not current_siena or (
+                   i["links"]["exact_links"] == i["links"]["matching_role_labels"] == 1
+                   and i["document"].get("matching_heading_role") is True))
                and (key not in {"foggia", "latina", "treviso", "teramo", "savona"} or (
                    i["links"]["exact_links"] == i["links"]["matching_role_labels"] == 1
                    and not i["document"].get("conflicting_heading_role", False)
