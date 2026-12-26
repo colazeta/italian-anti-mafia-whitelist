@@ -171,7 +171,12 @@
 .prefecture-grid th:first-child{width:20%}
 .prefecture-grid th:nth-child(2){width:18%}
 .prefecture-grid th:nth-child(4),.prefecture-grid th:nth-child(5){width:13%}
-.prefecture-grid th:last-child{width:17%}
+.prefecture-grid th:last-child{width:19%}
+.pref-scope+.pref-scope{border-top:1px solid var(--line);margin-top:5px;padding-top:5px}
+.pref-review{color:#603b06;margin-top:4px}
+.prefecture-grid td:last-child a{display:inline-block;padding-block:5px;max-width:100%}
+.pref-filters>*{min-width:0;max-width:100%}
+@media(max-width:600px){.prefecture-grid tbody td:nth-child(3){grid-column:1/-1}.prefecture-grid td:last-child a{padding-block:11px}}
 .prefecture-grid tbody td:first-child b{display:block;color:var(--blue)}
 .prefecture-grid a{display:inline-flex;align-items:center;min-height:30px}
 @media(max-width:760px){

@@ -380,6 +380,50 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.locator('#pref-size').inputValue(),'0');
       const names=page.locator('.prefecture-grid tbody td:first-child b');
       assert.deepEqual(await names.allTextContents(),directory.map(p=>p.jurisdiction_name));
+      const sources=new Map(JSON.parse(fs.readFileSync('public-site/data/robots.json')).robots.map(r=>[r.authority_key,r]));
+      const allScopes=[...sources.values()].flatMap(r=>r.source_map);
+      const reviewRows=directory.filter(p=>sources.get(p.authority_key).source_map.some(s=>!s.applicant.length));
+      const rowSource=p=>p.verified_primary_page||sources.get(p.authority_key).source_map.find(s=>s.review)?.listed[0]||p.official_white_list_urls[0];
+      assert.equal(sources.size,directory.length);
+      assert.equal(await page.locator('#pref-roles').innerText(),`${directory.length-reviewRows.length}/${directory.length}`);
+      assert.equal(await page.locator('#pref-scopes').innerText(),`${allScopes.filter(s=>s.applicant.length).length}/${allScopes.length}`);
+      const checkDownload=async expected=>{
+        const link=page.locator('#pref-mapping-csv');
+        const [file]=await Promise.all([page.waitForEvent('download'),link.click()]);
+        assert.equal(file.suggestedFilename(),'mappatura-fonti.csv');
+        const csv=fs.readFileSync(await file.path(),'utf8').trim().split(/\r?\n/);
+        assert.match(csv.shift(),/fonti_richiedenti/);
+        const scopeRows=expected.flatMap(r=>sources.get(r.authority_key).source_map.map(s=>[r,s]));
+        assert.equal(csv.length,scopeRows.length);
+        for(const [index,[r,s]] of scopeRows.entries()){
+          const line=csv[index];
+          assert.ok(line.includes(';"'+r.authority_key+'";'));
+          assert.ok(line.includes(';"'+s.regime_code+'";'));
+          for(const url of [...s.listed,...s.applicant])assert.ok(line.includes(url));
+          if(!s.applicant.length)assert.ok(line.includes(';"da verificare";'));
+          if(s.sha256)assert.ok(line.includes(s.sha256));
+        }
+      };
+      await checkDownload(directory);
+      await page.locator('[data-pref-filter="review"]').click();
+      assert.deepEqual(await names.allTextContents(),reviewRows.map(p=>p.jurisdiction_name));
+      if(reviewRows.length){
+        await checkDownload(reviewRows);
+        for(const row of reviewRows){
+          const tr=page.locator('.prefecture-grid tbody tr').filter({hasText:row.jurisdiction_name}).first();
+          const item=sources.get(row.authority_key).source_map.find(s=>s.review);
+          assert.equal(await tr.locator('.pref-review').first().textContent(),item.review);
+          assert.match(await tr.innerText(),/Richiedenti da verificare/);
+          const urls=await tr.locator('td:last-child a').evaluateAll(as=>as.map(a=>a.href));
+          assert.ok(urls.includes(item.listed[0]));
+          if(item.document)assert.ok(urls.includes(item.document));
+          assert.equal(new Set(urls).size,urls.length);
+        }
+      }
+      await page.locator('#pref-reset').click();
+      await page.locator('#pref-q').fill('calabria');
+      assert.deepEqual(await names.allTextContents(),directory.filter(r=>sources.get(r.authority_key).region==='Calabria').map(r=>r.jurisdiction_name));
+      await page.locator('#pref-reset').click();
       const lodiDates=await page.locator('.prefecture-grid tbody tr').filter({has:page.locator('a[href="#registry/lodi"]')}).locator('td').nth(3).innerText();
       for(const row of nationalData.series.filter(s=>s.authority_key==='lodi')){
         assert.ok(lodiDates.includes(row.reference_date.split('-').reverse().join('/')));
@@ -415,7 +459,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         for(const [key,group] of [['mapped',onlyMapped],['pending',missing.filter(p=>!p.mapped)]]){
           const links=page.locator(`#pref-gaps [data-group="${key}"] a`);
           assert.deepEqual(await links.allTextContents(),group.map(p=>p.jurisdiction_name));
-          assert.deepEqual(await links.evaluateAll(xs=>xs.map(a=>a.getAttribute('href'))),group.map(p=>p.verified_primary_page||p.official_white_list_urls[0]));
+          assert.deepEqual(await links.evaluateAll(xs=>xs.map(a=>a.getAttribute('href'))),group.map(rowSource));
         }
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
         await page.locator('#pref-gaps summary').click();

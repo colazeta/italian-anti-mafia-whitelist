@@ -15,6 +15,10 @@ on:
       - 'tests/companies_browser.cjs'
       - 'tests/test_company_index.py'
       - 'data/source_registry/prefecture_robots.json'
+      - 'data/source_registry/verified_primary_pages.csv'
+      - 'data/source_registry/source_series_inventory.csv'
+      - 'data/source_registry/pending_source_reviews.csv'
+      - 'tests/test_public_robot_source_map.py'
       - 'data/monitoring/national_coverage.json'
       - 'src/white_list_archive/acquisition/prefecture_robots.py'
       - 'src/white_list_archive/publishing/public_robots.py'
@@ -43,6 +47,10 @@ on:
       - 'tests/companies_browser.cjs'
       - 'tests/test_company_index.py'
       - 'data/source_registry/prefecture_robots.json'
+      - 'data/source_registry/verified_primary_pages.csv'
+      - 'data/source_registry/source_series_inventory.csv'
+      - 'data/source_registry/pending_source_reviews.csv'
+      - 'tests/test_public_robot_source_map.py'
       - 'data/monitoring/national_coverage.json'
       - 'src/white_list_archive/acquisition/prefecture_robots.py'
       - 'src/white_list_archive/publishing/public_robots.py'
@@ -179,7 +187,7 @@ jobs:
           python -m white_list_archive.publishing.public_artifact public-site --companies
           python -m white_list_archive.acquisition.reuse_sheet taranto-2026-12-11 --check
           python scripts/verify_documentary_publication.py
-          python -m pytest -q tests/test_documentary_publication.py tests/test_electoral_public.py tests/test_public_snapshot.py tests/test_public_presentation.py
+          python -m pytest -q tests/test_documentary_publication.py tests/test_electoral_public.py tests/test_public_snapshot.py tests/test_public_presentation.py tests/test_public_robot_source_map.py
       - name: Compare verified public assets and block regressions before upload
         id: compare
         env:
