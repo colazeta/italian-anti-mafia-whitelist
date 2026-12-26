@@ -6,7 +6,9 @@ non scrive dati. Non inserire originali o percorsi riservati nel repository.
 
 Per conoscere le chiavi e i nomi dei file attesi, senza aprire documenti,
 usare il primo comando. Il secondo ripete la verifica delle sole due
-prefetture indicate. Il terzo verifica tutte le osservazioni.
+prefetture indicate. Il terzo verifica le osservazioni iniziali. Per i gruppi sostitutivi del
+26 dicembre sono necessari anche i [confronti su più documenti](documentary-depth-2026-12-26.md).
+Il solo riscontro della prima sezione non basta a riprodurre le dieci sezioni.
 
 ```sh
 PYTHONPATH=src python scripts/check_first_observations.py --list

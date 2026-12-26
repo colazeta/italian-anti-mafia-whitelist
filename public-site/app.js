@@ -261,24 +261,30 @@ function nationalHeader(){
 }
 
 function documentaryNote(rows){
-  if(rows.length!==1||rows[0].coverage!=='documentary_only')return '';
   const row=rows[0];
+  if(!row||!rows.every(r=>r.coverage==='documentary_only'&&r.authority_key===row.authority_key))return '';
+  const scope={
+    'latina':'Iscrizioni e domande provengono da due elenchi distinti. Le iscrizioni ripetute in più settori contano una volta.',
+    'mantova':'Lo stesso foglio riporta iscrizioni e prime domande. Sono escluse le scadenze calcolate con formule.',
+    'novara':'Le iscrizioni ripetute in più settori contano una volta. Le domande provengono da un foglio separato.',
+    'salerno':'Ogni iscrizione verificata nelle dieci sezioni conta una volta. Per le prime domande la colonna «Stato attuale» è vuota.',
+    'sondrio':'Due fogli distinti per iscrizioni e domande. Le iscrizioni ripetute in più settori contano una volta.',
+    'varese':'Iscrizioni distinte nelle dieci sezioni. Domande escluse.',
+    'vicenza':'Iscrizioni distinte nelle dieci sezioni. Le domande provengono da un elenco separato.',
+  };
+  if(Object.hasOwn(scope,row.authority_key))return scope[row.authority_key];
+  if(rows.length!==1)return '';
   const notes={
-    'salerno-observed-20261226':'215 iscrizioni riportate nella sezione I, terra e materiali inerti.',
-    'sondrio-observed-20261226':'27 domande verificate nel foglio delle richiedenti.',
-    'varese-observed-20261226':'79 iscrizioni riportate nella sezione I, terra e materiali inerti.',
     'siena-observed-20261226':'Per Siena contiamo 14 iscrizioni riportate nel PDF, anche con scadenza trascorsa. Le domande restano escluse.',
     'verona-observed-20261226':'Per Verona contiamo 214 domande con data e identificativo verificati.',
     'verbano-cusio-ossola-observed-20261226':'73 domande nell’elenco del 12 agosto 2025. Lo stato attuale può essere cambiato.',
     'trieste-observed-20261226':'Per Trieste contiamo 39 iscrizioni nella sola sezione I (terra e materiali inerti).',
     'monza-e-della-brianza-observed-20261226':'Per Monza e della Brianza contiamo 49 domande con data della prima istanza e con le celle di permanenza e iscrizione vuote. Sono escluse le righe ambigue.',
-    'mantova-observed-20261226':'Per Mantova contiamo 44 domande con nota di nuova iscrizione e data di istruttoria, senza date di iscrizione o scadenza. Sono escluse le chiavi ambigue o ripetute.',
     'vercelli-observed-20261226':'Per Vercelli contiamo 85 iscrizioni con date e identificativi concordanti. Sono escluse le righe in aggiornamento, scadute o dubbie. Le prime domande restano da verificare.',
     'isernia-observed-20261226':'Per Isernia contiamo solo le iscrizioni datate nelle tabelle con intestazione verificata. La fonte delle prime domande resta da individuare.',
     'rovigo-observed-20261226':'Per Rovigo contiamo solo le iscrizioni datate concordanti nelle due letture del documento. Le domande e le righe dubbie restano escluse.',
     'la-spezia-observed-20261226':'Per La Spezia contiamo le 13 domande datate nella tabella della Prefettura.',
     'vibo-valentia-observed-20261226':'Per Vibo Valentia contiamo solo le domande datate e concordanti tra le due letture. Le righe ripetute o dubbie e l’elenco delle iscritte restano fuori dal conteggio.',
-    'latina-observed-20261225':'Per Latina includiamo solo le domande datate che coincidono nelle due letture del documento. Le imprese iscritte restano da verificare.'
   };
   if(['livorno','pavia'].includes(row.authority_key))return 'Per Livorno e Pavia contiamo le sole righe con stato «iscritta» e data di scadenza leggibile.';
   if(row.authority_key==='reggio-emilia')return 'Per Reggio Emilia si considera l’elenco ordinario.';
@@ -530,9 +536,12 @@ function nationalDirectory(){
     const partial=documentary||local.some(s=>s.coverage==='corporate_only');
     const dates=local.filter(s=>s.date_basis!=='observation').map(s=>s.reference_date).sort();
     const observations=local.filter(s=>s.date_basis==='observation').map(s=>s.reference_date).sort();
-    const populations=new Set(local.filter(s=>s.presences).map(s=>s.population_scope));
-    const population_labels=[...populations].map(role=>({listed:'Iscritte',applicant:'Richiedenti',
-      listed_and_applicant:'Elenco congiunto',operational_mixed:'Elenco misto'})[role]||role).join(' · ');
+    const population_labels=partial?['listed','applicant'].map(role=>{
+      const n=local.reduce((sum,s)=>sum+(s.population_scope===role?s.presences:0),0);
+      const label=documentary?(role==='listed'?' iscrizioni':' domande'):
+        (role==='listed'?' nell’elenco iscritte':' nell’elenco richiedenti');
+      return n?fmt(n)+label:'';
+    }).filter(Boolean).join(' · '):'';
     return {...r,population_labels,presences:local.reduce((n,s)=>n+s.presences,0),mapping_status:partial?'partial':'published',documentary,
       last_source_update:dates.at(-1),first_reference:dates[0],
       first_observation:observations[0],last_observation:observations.at(-1),
@@ -792,7 +801,7 @@ function renderMethod(D){
     if(!url)continue;
     if(!sources.has(url))sources.set(url,{name:s.authority_name,labels:new Set()});
     const register=regimes[s.register_key.slice(s.authority_key.length+1)];
-    const role=s.coverage==='documentary_only'?'documento consultato':roles[s.population_scope]||'elenco';
+    const role=roles[s.population_scope]||'elenco';
     sources.get(url).labels.add(register?role+' ('+register+')':role);
   }
   const links=[...sources].sort((a,b)=>a[1].name.localeCompare(b[1].name,'it'))
@@ -800,7 +809,7 @@ function renderMethod(D){
   $('#view-method').innerHTML=`<h1 class="section-title">Metodo e fonti</h1>
     <p class="intro">${esc(D.meta.disclaimer)}</p>
     <details class="coverage"><summary>Come leggere il registro</summary>
-      <p>Una presenza corrisponde a una riga di un elenco. La stessa impresa può comparire più volte. La vista compatta raggruppa le schede minimizzate con gli stessi dati.</p>
+      <p>Le presenze si contano per elenco. Nei gruppi documentali che riuniscono più settori, la stessa iscrizione conta una volta. Un’impresa può comparire in elenchi diversi. La vista compatta raggruppa le schede minimizzate con gli stessi dati.</p>
       <p>Una domanda in istruttoria non attesta un’iscrizione. Lo stato si riferisce alla fonte consultata. Un campo vuoto indica un dato non disponibile.</p>
       <p>Le date complete seguono il formato giorno/mese/anno. I file scaricabili conservano i valori della fonte. Per i dati storici apri la scheda nell’<a href="#archive">archivio nominativo (113 MB)</a>.</p>
     </details>

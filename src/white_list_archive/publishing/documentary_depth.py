@@ -1,0 +1,101 @@
+"""Exact replacement groups. See docs/operations/documentary-depth-2026-12-26.md.
+
+A partial release is selected as a unit for each authority. The original
+one-group decisions remain reproducible via check_first_observations.
+"""
+
+# One exact record per source and role. A retained group keeps its
+# original observation date and identity. The URL can differ by role.
+DECISIONS = {
+    'latina': {
+        'listed': (
+            'latina-listed-observed-20261226', '2026-12-26', 41, 'raw',
+            'd9adc0f12df6ae0426b59768548bba1d7a7c9be976472393dfe9d94eee957d64',
+            'https://prefettura.interno.gov.it/sites/default/files/3/2026-12/el_gen_fornitori_rinnovi.doc'),
+        'applicant': (
+            'latina-observed-20261225', '2026-12-25', 202, 'raw',
+            '46d88a802bac3664f30bcff6f714f02420cdd987523db03517a480561ca9f764',
+            'https://prefettura.interno.gov.it/sites/default/files/3/2026-12/el_impr_richiedenti_prime-iscrizioni.doc'),
+    },
+    'mantova': {
+        'listed': (
+            'mantova-listed-observed-20261226', '2026-12-26', 222, 'raw',
+            'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826',
+            'https://prefettura.interno.gov.it/sites/default/files/53/2026-11/wl-mn_agg-30-ottobre-2026.xlsx'),
+        'applicant': (
+            'mantova-observed-20261226', '2026-12-26', 44, 'raw',
+            'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826',
+            'https://prefettura.interno.gov.it/sites/default/files/53/2026-11/wl-mn_agg-30-ottobre-2026.xlsx'),
+    },
+    'novara': {
+        'listed': (
+            'novara-listed-observed-20261226', '2026-12-26', 10, 'raw',
+            'db8376d3a4fc4994e77f1f6261b482753eba7d2325b66513df6b04e0cd09c6e4',
+            'https://prefettura.interno.gov.it/sites/default/files/0/2026-12/imprese-iscritte-white-list.xlsx'),
+        'applicant': (
+            'novara-observed-20261221', '2026-12-21', 244, 'raw',
+            '7374d30bc6d5b7391bc19782b1c0890cfd9cd5a26176bda4739b335b04709edc',
+            'https://prefettura.interno.gov.it/sites/default/files/0/2026-12/richiesta_di_iscrizione_white_list.xlsx'),
+    },
+    'salerno': {
+        'listed': (
+            'salerno-listed-observed-20261226', '2026-12-26', 696, 'bundle',
+            '72cc151ba02288a13a553fb4cc232da08d38c8fa8ba807dbd97d31fbd8c2389c',
+            'https://prefettura.interno.gov.it/it/prefetture/salerno/evidenza/white-list'),
+        'applicant': (
+            'salerno-applicant-observed-20261226', '2026-12-26', 352, 'bundle',
+            'ebffc7d8bffb3f05ba9f70dc494119d94ded535bf499a9287ffaa36d6f8b333e',
+            'https://prefettura.interno.gov.it/it/prefetture/salerno/evidenza/white-list'),
+    },
+    'sondrio': {
+        'listed': (
+            'sondrio-listed-observed-20261226', '2026-12-26', 132, 'raw',
+            '2536401fdb6a8991060dd62fa34988d616a9ed50f5fa4530fca61d35aaf25532',
+            'https://prefettura.interno.gov.it/it/prefetture/sondrio/evidenza/white-list'),
+        'applicant': (
+            'sondrio-observed-20261226', '2026-12-26', 27, 'raw',
+            'ffe38a0973a4a2842a9cdd1d625d197cb76e65bbd74f7a23cb3afdb7784a9325',
+            'https://prefettura.interno.gov.it/it/prefetture/sondrio/evidenza/white-list'),
+    },
+    'varese': {
+        'listed': (
+            'varese-listed-observed-20261226', '2026-12-26', 199, 'semantic',
+            '887fc1b34da457f43db23409250e9e3c4e228e5e3065435eac119b572886a2b0',
+            'https://prefettura.interno.gov.it/it/prefetture/varese/evidenza/white-list'),
+    },
+    'vicenza': {
+        'listed': (
+            'vicenza-listed-observed-20261221', '2026-12-21', 266, 'raw',
+            '1742e122f107470d29257734722175ad02aa6dc7b036e2dc4f432d3bac53ef89',
+            'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_3.xlsx'),
+        'applicant': (
+            'vicenza-observed-20261221', '2026-12-21', 91, 'raw',
+            '00c791dac8791a7b48c0aec05154f3bc23793d68f885dfc7c8ab54b6166a3916',
+            'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_5.xlsx'),
+    },
+}
+
+
+def groups(key):
+    result = []
+    for role, (source, day, count, basis, digest, url) in DECISIONS[key].items():
+        if role not in ('listed', 'applicant') or type(count) is not int or count < 10:
+            raise ValueError('Unsafe documentary cohort')
+        result.append(dict(
+            authority_key=key, authority_name='Prefettura di ' + key.title(),
+            register_key=key + '-white-list', source_key=source,
+            population_scope=role, reference_date=day, presences=count,
+            coverage='documentary_only', date_basis='observation', digest_basis=basis,
+            source_url=url, sha256=digest))
+    return result
+
+
+def validate(rows):
+    expected = {s['source_key']: s for key in DECISIONS for s in groups(key)}
+    for row in rows:
+        key = row['source_key']
+        if row['authority_key'] in DECISIONS or key in expected:
+            if row != expected.pop(key, None):
+                raise ValueError('Unreviewed external observation')
+    if expected:
+        raise ValueError('Incomplete documentary selection')

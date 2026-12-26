@@ -6,25 +6,30 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,29);
+assert.equal(documents.length,35);
+assert.equal(new Set(documents.map(n=>n.authority_key)).size,29);
+const expanded=new Map([
+  ['latina',{listed:[41,'2026-12-26'],applicant:[202,'2026-12-25']}],
+  ['mantova',{listed:[222,'2026-12-26'],applicant:[44,'2026-12-26']}],
+  ['novara',{listed:[10,'2026-12-26'],applicant:[244,'2026-12-21']}],
+  ['salerno',{listed:[696,'2026-12-26'],applicant:[352,'2026-12-26']}],
+  ['sondrio',{listed:[132,'2026-12-26'],applicant:[27,'2026-12-26']}],
+  ['varese',{listed:[199,'2026-12-26']}],
+  ['vicenza',{listed:[266,'2026-12-21'],applicant:[91,'2026-12-21']}],
+]);
 assert.equal(nationalData.authorities,106);
 assert.equal(nationalData.partial_authorities,32);
 const recentDocuments=new Map([
-  ['salerno',['listed','2026-12-26',215,'000b4155ad1c636c997e870a0e9c339f41964ffc1c47468467db16eabef695b1',/215 iscrizioni riportate nella sezione I, terra e materiali inerti/]],
-  ['sondrio',['applicant','2026-12-26',27,'ffe38a0973a4a2842a9cdd1d625d197cb76e65bbd74f7a23cb3afdb7784a9325',/27 domande verificate nel foglio delle richiedenti/]],
-  ['varese',['listed','2026-12-26',79,'48de2eebe40eaf0611e12b24b549fbd49d1751e3c0e91ee07092273b9559bf6a',/79 iscrizioni riportate nella sezione I, terra e materiali inerti/]],
   ['trieste',['listed','2026-12-26',39,'a3dcb7c53d445acccdd5aea389f170d376be327257f16588de8a80b03f9ecfeb',/Per Trieste contiamo 39 iscrizioni nella sola sezione I/]],
   ['verbano-cusio-ossola',['applicant','2026-12-26',73,'b4b778d73dc4c9fe785af68b48317b3a18397302b02020f0d52abe642a1890e5',/73 domande nell’elenco del 12 agosto 2025/]],
   ['verona',['applicant','2026-12-26',214,'774a31905ccbd3b009020e7652e372be46af216f7dc77d6400d6a053d7db935c',/Per Verona contiamo 214 domande/]],
   ['siena',['listed','2026-12-26',14,'219f281e59707e60301674589ded240346e462fd5b016a06b77288c07bbc6dc7',/Per Siena contiamo 14 iscrizioni/]],
   ['monza-e-della-brianza',['applicant','2026-12-26',49,'6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090',/Per Monza e della Brianza contiamo 49 domande/]],
-  ['mantova',['applicant','2026-12-26',44,'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826',/Per Mantova contiamo 44 domande/]],
   ['vercelli',['listed','2026-12-26',85,'33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43',/Per Vercelli contiamo 85 iscrizioni/]],
   ['isernia',['listed','2026-12-26',42,'5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b',/Per Isernia contiamo solo le iscrizioni/]],
   ['rovigo',['listed','2026-12-26',285,'35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e',/Per Rovigo contiamo solo le iscrizioni/]],
   ['la-spezia',['applicant','2026-12-26',13,'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7',/Per La Spezia/]],
   ['vibo-valentia',['applicant','2026-12-26',218,'b394df6b6bb28e6268cfa5678741605e3189b9b04010b1a9884fc2debfdb8361',/Per Vibo Valentia/]],
-  ['latina',['applicant','2026-12-25',202,'46d88a802bac3664f30bcff6f714f02420cdd987523db03517a480561ca9f764',/Latina includiamo solo le domande datate/]]
 ]);
 for(const [key,[role,day,count,digest]] of recentDocuments){
   const found=documents.filter(n=>n.authority_key===key);
@@ -34,7 +39,7 @@ for(const [key,[role,day,count,digest]] of recentDocuments){
 }
 for(const n of documents){
   assert.equal(n.date_basis,'observation');
-  assert.equal(n.reference_date,recentDocuments.get(n.authority_key)?.[1]||'2026-12-21');
+  assert.equal(n.reference_date,expanded.get(n.authority_key)?.[n.population_scope]?.[1]||recentDocuments.get(n.authority_key)?.[1]||'2026-12-21');
   assert.match(n.sha256,/^[a-f0-9]{64}$/);
   assert.deepEqual(minimalData.series[n.source_key].cells,{[n.population_scope==='listed'?'documented_listing':'documented_request']:n.presences});
 }
@@ -278,8 +283,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.locator('#view-registry .national-sources').count(),1);
       const positions=page.locator('#pos-list details');
       await page.locator('#national-authority').selectOption('latina');
-      assert.equal(await positions.count(),1);
-      assert.match(await page.locator('#pos-count').innerText(),/202 presenze · 1 riga/);
+      assert.equal(await positions.count(),2);
+      assert.match(await page.locator('#pos-count').innerText(),/243 presenze · 2 righe/);
       await positions.first().locator('summary').click();
       await positions.first().locator('[data-expand-group]').click();
       assert.equal(await positions.count(),25);
@@ -293,7 +298,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#pos-recover').click();
       assert.ok(await page.locator('#national-authority').evaluate(el=>el===document.activeElement));
       assert.equal(await page.locator('#national-authority').inputValue(),'latina');
-      assert.equal(await positions.count(),1);
+      assert.equal(await positions.count(),2);
       await page.locator('#pos-clear').click();
       await page.locator('#pos-extra summary').click();
       await page.locator('#pos-form').selectOption('SRL');
@@ -344,8 +349,10 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.locator('.minimal-card').count(),0);
       await page.locator('#pos-clear').click();
       for(const doc of documents){
+        if(expanded.has(doc.authority_key))continue;
         await page.locator('#national-authority').selectOption(doc.authority_key);
-        assert.equal(await page.locator('#pos-coverage').innerText().then(s=>s.split(' minimizzate')[0].replaceAll('.','')),'0 schede societarie · '+doc.presences);
+        assert.equal(dateNumber((await page.locator('#pos-count').innerText()).split(' ')[0]),doc.presences);
+        assert.match(await page.locator('#pos-coverage').innerText(),/Copertura parziale.*Stato attuale non verificato/);
         const observed=doc.reference_date.split('-').reverse().join('/');
         assert.ok((await page.locator('.minimal-card summary').first().innerText()).includes('Osservata il '+observed));
       }
@@ -403,6 +410,37 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#national-sources summary').click();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       assert.equal(await page.locator('.documentary-note').count(),0);
+      for(const [key,expected] of expanded){
+        await page.locator('#national-authority').selectOption(key);
+        const groups=documents.filter(s=>s.authority_key===key);
+        assert.equal(await page.locator('#pos-state').isVisible(),false);
+        assert.equal(groups.length,Object.keys(expected).length);
+        const sum=Object.values(expected).reduce((a,[n])=>a+n,0);
+        const countLabel=async()=>dateNumber((await page.locator('#national-count').innerText()).split(' ')[0]);
+        assert.equal(await countLabel(),sum);
+        assert.equal(await page.locator('#pos-list summary').count(),groups.length);
+        assert.equal(await page.locator('#company-series-filter').isVisible(),groups.length>1);
+        assert.equal(await page.locator('#pos-query').isVisible(),false);
+        assert.equal(await page.locator('.documentary-note').count(),1);
+        for(const row of groups){
+          const role=row.population_scope;
+          const [count,day]=expected[role];
+          assert.equal(row.reference_date,day);
+          assert.equal(row.presences,count);
+          if(groups.length>1)await page.locator('#company-series').selectOption(row.source_key);
+          assert.equal(await countLabel(),count);
+          assert.equal(await page.locator('.national-series code').textContent(),row.sha256);
+          assert.equal(await page.locator('.national-series li a').getAttribute('href'),row.source_url);
+          assert.equal(await page.locator('#pos-list summary').count(),1);
+          const summary=await page.locator('#pos-list summary').innerText();
+          assert.ok(summary.includes(role==='listed'?'Iscrizione riportata':'Domanda documentata'));
+          assert.ok(summary.includes('Osservata il '+day.split('-').reverse().join('/')));
+          assert.ok(await page.locator('#company-csv').isDisabled());
+          assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+        }
+        if(groups.length>1)await page.locator('#company-series').selectOption('all');
+        assert.equal(await countLabel(),sum);
+      }
       for(const [key,[role,,count,digest,description]] of recentDocuments){
         const source=documents.find(n=>n.authority_key===key);
         await page.locator('#national-authority').selectOption(key);
@@ -509,6 +547,12 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         }
       };
       await checkDownload(directory);
+      for(const [key,expected] of expanded){
+        const tr=page.locator('.prefecture-grid tr').filter({has:page.locator('a[href="#registry/'+key+'"]')});
+        const split=Object.entries(expected).map(([role,[n]])=>n.toLocaleString('it-IT')+
+          (role==='listed'?' iscrizioni':' domande')).join(' · ');
+        assert.equal(await tr.locator('td[data-label="Disponibilità"] .small').textContent(),split);
+      }
       await page.locator('#pref-status').selectOption('unmapped');
       assert.deepEqual(await names.allTextContents(),reviewRows.map(p=>p.jurisdiction_name));
       if(reviewRows.length){

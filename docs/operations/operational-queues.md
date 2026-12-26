@@ -27,6 +27,11 @@ proseguono. I cinque file dell’archivio nominativo hanno una verifica separata
 - `extend_coverage` distingue le autorità con sole presenze documentali
   (`documentary_only`) da quelle con il solo sottoinsieme societario
   (`corporate_only`). Nessuna delle due categorie equivale a copertura integrale.
+- `partial_counts` riporta per ogni autorità parziale le presenze pubblicate
+  per ruolo. L’assenza di una chiave indica che quel gruppo non è pubblicato.
+  Uno zero indica una serie senza presenze ammesse. `partial_with_both_roles`
+  conta solo autorità con presenze in entrambi i gruppi. Le differenze rispetto
+  alle fonti vanno verificate nella [ricognizione delle 32 autorità](documentary-depth-2026-12-26.md).
 - `missing` in `edition_pipeline` resta riferito al solo archivio nominativo.
   Comprende entrambi i gruppi precedenti. Un’autorità presente nell’archivio
   può ancora richiedere verifiche su una popolazione o un regime.

@@ -207,6 +207,13 @@ def test_national_queue_verifies_both_exports_before_splitting_archive_gaps(monk
     assert all(r["next_action"] for r in review["pending"])
     assert {r["authority"] for r in queue["first_presence"]} == all_keys - national
     assert {r["authority"] for r in queue["extend_coverage"]} == national - selected
+    assert set(queue["partial_counts"]) == national - selected
+    assert queue["partial_counts"]["salerno"] == {"listed": 696, "applicant": 352}
+    assert queue["partial_counts"]["varese"] == {"listed": 199}
+    assert queue["partial_counts"]["savona"]["applicant"] == 0
+    assert queue["partial_with_both_roles"] == sum(
+        min(roles.get("listed", 0), roles.get("applicant", 0)) > 0
+        for roles in queue["partial_counts"].values())
     assert queue["absent"] + queue["partial"] + queue["archive_selected"] == len(all_keys)
     assert not any(token in json.dumps(queue) for token in ("https:", "source_url", "records"))
 
@@ -223,8 +230,8 @@ def test_national_review_keeps_separate_regimes_and_rejects_bad_evidence():
     from hashlib import sha256
 
     rows = [{"authority_key": "a", "source_key": "one", "presences": 20},
-            {"authority_key": "b", "source_key": "two", "presences": 10, "coverage": "corporate_only"},
-            {"authority_key": "b", "source_key": "three", "presences": 0, "coverage": "corporate_only"}]
+            {"authority_key": "b", "source_key": "two", "population_scope": "listed", "presences": 10, "coverage": "corporate_only"},
+            {"authority_key": "b", "source_key": "three", "population_scope": "applicant", "presences": 0, "coverage": "corporate_only"}]
     data = dict(series=rows, authorities=2, total=30, partial_authorities=1, latest="2026-10-12")
     files = {"presenze.csv": b"csv", "presenze.json": json.dumps(data).encode()}
     receipt = dict(files={k: sha256(v).hexdigest() for k, v in files.items()},
@@ -245,6 +252,9 @@ def test_national_review_keeps_separate_regimes_and_rejects_bad_evidence():
         dict(authority="a", coverage="national", next_action="review_documentary_roles"),
         dict(authority="b", coverage="corporate_only", next_action="review_documentary_roles")])
     assert ops.review_summary(q).count("| Prima presenza |") == 2
+    assert q["partial_counts"] == {"b": {"listed": 10, "applicant": 0}}
+    assert q["partial_with_both_roles"] == 0
+    assert "| b | corporate_only | 10 | 0 |" in ops.review_summary(q)
     assert q["selected_reviews"] == [dict(authority="a", coverage="national", automation_next_gate={})]
     assert q["first_presence"] == [
         dict(authority="d", coverage="absent", automation_next_gate={
@@ -373,6 +383,7 @@ def test_superseded_only_on_new_export_inputs(monkeypatch):
             assert ops.deployment_superseded("b"*40) is bool(code)
         assert git.call_args_list[0].kwargs["check"] is True
         assert "src/white_list_archive/publishing/observations.py" in git.call_args.args[0]
+        assert "src/white_list_archive/publishing/documentary_depth.py" in git.call_args.args[0]
         paths = git.call_args.args[0]
         assert "data/publication/archive_trials" not in paths
         assert "data/publication/archive_trials/potenza-2026-12-16.json" not in paths

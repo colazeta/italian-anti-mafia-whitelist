@@ -400,10 +400,17 @@ OBSERVATIONS = {
 
 
 def append_observations(data):
+    from .documentary_depth import DECISIONS, groups
+
     occupied = {s['authority_key'] for s in data['series']}
     for key, meta in OBSERVATIONS.items():
         if key in occupied or meta['count'] < 10 or meta['role'] not in ('applicant', 'listed'):
             raise ValueError('Replace the observation before promoting a successor')
+        if key in DECISIONS:
+            replacement = groups(key)
+            data['series'].extend(replacement)
+            data['total'] += sum(s['presences'] for s in replacement)
+            continue
         observed = meta['observed_on']
         data['series'].append(dict(
             authority_key=key, authority_name=AUTHORITY_NAMES.get(key, 'Prefettura di '+key.title()),
