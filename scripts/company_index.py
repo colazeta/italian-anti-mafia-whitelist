@@ -261,6 +261,9 @@ def build(preview=False, site=SITE):
     snapshot.verify(dest.read_bytes(),result,dest.name)
     from white_list_archive.publishing.minimal_positions import render
     minimal = render(SELECTOR.parent, body, data)
+    from white_list_archive.publishing.access_audit import partition
+    from white_list_archive.publishing.presences import exports
+    partition(json.loads(exports(SELECTOR.parent)['presenze.json']), data, json.loads(minimal))
     output('companies', dict(result, minimal_file=dict(bytes=len(minimal), sha256=digest(minimal))))
     print(encode(result).decode())
 
@@ -323,10 +326,15 @@ def confirm(expected, attempts=6):
                 raw = read('data/minime.json', minimal_file['bytes'])
                 snapshot.verify(raw, minimal_file, 'minimal positions')
                 report_min = json.loads(raw)
+                from white_list_archive.publishing.access_audit import dashboard
+                table = dashboard(json.loads(national), json.loads(body), report_min)
                 print(encode(dict(minimal_verified=minimal_file, corporate=report_min['corporate'],
                                   minimal=report_min['minimal'], series=len(report_min['series']))).decode())
             print(encode(dict(national_access=access_report(json.loads(national), json.loads(body)))).decode())
             print(encode(dict(verified_online=True,companies=expected)).decode())
+            if minimal_file and os.environ.get('GITHUB_STEP_SUMMARY'):
+                with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a', encoding='utf-8') as out:
+                    out.write('\n' + table)
             return
         except (URLError, OSError, ValueError):
             if attempt+1 == attempts:
