@@ -23,6 +23,7 @@ on:
       - 'src/white_list_archive/acquisition/first_edition.py'
       - 'src/white_list_archive/acquisition/intake_evidence.py'
       - 'src/white_list_archive/acquisition/*_intake.py'
+      - 'src/white_list_archive/acquisition/siena_presence_audit.py'
       - 'data/publication/archive_trials/**'
       - 'data/publication/reuse_requests/**'
       - 'docs/publication/societa/checks/**'
@@ -151,6 +152,7 @@ on:
       - 'src/white_list_archive/acquisition/first_edition.py'
       - 'src/white_list_archive/acquisition/intake_evidence.py'
       - 'src/white_list_archive/acquisition/*_intake.py'
+      - 'src/white_list_archive/acquisition/siena_presence_audit.py'
       - 'data/publication/archive_trials/**'
       - 'data/publication/reuse_requests/**'
       - 'docs/publication/societa/checks/**'
@@ -241,6 +243,7 @@ jobs:
                 src/white_list_archive/parsers/oristano_ods.py \
                 src/white_list_archive/acquisition/{first_edition,first_delivery,intake_evidence}.py \
                 src/white_list_archive/acquisition/{milano,potenza}_refresh.py \
+                src/white_list_archive/acquisition/siena_presence_audit.py \
                 'src/white_list_archive/acquisition/*_intake.py'; then exit 0; fi
           fi
           if ! command -v antiword >/dev/null; then
