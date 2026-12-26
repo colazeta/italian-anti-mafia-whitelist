@@ -1,0 +1,45 @@
+name: Temporal evidence
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/temporal-evidence.yml'
+      - 'scripts/review_temporal_evidence.py'
+      - 'src/white_list_archive/semantic/date_coordinates.py'
+      - 'src/white_list_archive/semantic/applicant_pages.py'
+      - 'src/white_list_archive/semantic/pordenone_dates.py'
+      - 'src/white_list_archive/semantic/temporal_review.py'
+      - 'tests/test_temporal_review.py'
+      - 'tests/test_date_coordinates.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/temporal-evidence.yml'
+      - 'scripts/review_temporal_evidence.py'
+      - 'src/white_list_archive/semantic/date_coordinates.py'
+      - 'src/white_list_archive/semantic/applicant_pages.py'
+      - 'src/white_list_archive/semantic/pordenone_dates.py'
+      - 'src/white_list_archive/semantic/temporal_review.py'
+      - 'data/publication/public_snapshot.json'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install 'pdfplumber>=0.11,<0.12' 'openpyxl>=3.1,<4'
+      - run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Cross-check selected and historical observations against pinned sources
+        run: python scripts/review_temporal_evidence.py
