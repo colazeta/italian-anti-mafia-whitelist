@@ -2,64 +2,80 @@
 
 ## Che cosa è consultabile
 
-La [verifica delle 01.08 UTC](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51874815186/job/160381939225)
-e la [rilettura indipendente](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51875438180/job/160382177568)
-fissano lo stato osservato a quell’ora. Per i risultati successivi consultare
-la ricevuta della distribuzione più recente e il [registro](https://colazeta.github.io/italian-anti-mafia-whitelist/#registry).
+La [verifica delle 01.34 UTC](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51877740755/job/160391036963)
+e la [rilettura delle code operative](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51878249222/job/160391250557)
+documentano questa versione. Per lo stato successivo consultare il
+[registro](https://colazeta.github.io/italian-anti-mafia-whitelist/#registry)
+e l'ultimo [controllo di produzione](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/workflows/public-pages.yml).
 Una presenza è una riga di fonte ammessa nel prodotto. Un’impresa può avere
 più presenze. L’assenza di una posizione non dimostra l’esclusione o la revoca.
 
-| Misura | Valore verificato | Che cosa resta da fare |
+| Misura | Valore verificato | Lavoro residuo |
 | --- | ---: | --- |
-| Mappa delle fonti sul portale | 102 autorità su 106 | Confermare la fonte delle prime domande in quattro territori |
-| Regimi nella mappa | 106 su 110 | Verificare entrambi i ruoli in ciascun ambito |
-| Registro nazionale | 80.153 presenze in 165 serie, 94 autorità | Ottenere la prima osservazione per 12 autorità |
+| Mappa delle fonti e indice scaricabile | 102 autorità su 106 | Documentare le prime domande in quattro territori |
+| Regimi nella mappa | 106 su 110 | Verificare entrambi i ruoli per ogni ambito |
+| Registro nazionale | 80.658 presenze in 170 serie, 99 autorità | Ottenere la prima osservazione per sette autorità |
 | Storico selezionato | 74.505 presenze in 142 serie di 74 autorità | Aggiornare le edizioni separatamente dalla mappa |
-| Copertura aggiuntiva | 3 autorità con sole società e 17 con sole osservazioni documentali | Estendere le 20 coperture parziali |
-| Accesso per scheda | 47.585 societarie e 32.568 minimizzate | Mantenere separate ricerca nominativa e osservazioni senza identificativo |
+| Copertura aggiuntiva | 3 autorità con sole società e 22 con sole osservazioni documentali | Estendere le 25 coperture parziali |
+| Accesso per scheda | 47.585 societarie e 33.073 minimizzate | Mantenere separate ricerca nominativa e osservazioni senza identificativo |
 
 Lo storico arriva al 12 novembre. Nel registro nazionale la data di edizione
 più recente è il 18 dicembre. Per le stesse 74 autorità il registro sostituisce
 le versioni precedenti con quelle ammesse in [otto verifiche](../../src/white_list_archive/publishing/presences.py).
 Il saldo è di 33 presenze in più. Il totale nazionale si ricostruisce sommando
 74.538 presenze per queste autorità, 922 societarie per le tre parziali e
-4.693 documentali per le altre 17.
+5.198 documentali per le altre 22.
 
-Le [218 domande di
-Vibo Valentia](observations-2026-12-26.md) e le [13 della Spezia](la-spezia-applications-2026-12-26.md)
-hanno data di osservazione 26 dicembre. Insieme portano il totale da 79.922
-a 80.153 senza aggiungere righe alla ricerca societaria. Nel registro la
-vista compatta conserva il totale anche se mostra una sola riga per gruppo
-indistinguibile. Ogni gruppo si può espandere. I filtri per forma e sezione
-si applicano alle sole schede societarie.
+### Che cosa ha modificato i totali
 
-La mappa operativa e l’indice congelato hanno ricevute distinte. Alle 01.08 UTC
-la mappa mostrava già [Mantova e Monza e della Brianza](../sources/mantova-monza-directory-2026-12-26.md).
-L’indice della versione `public-data-51873348473-1` si fermava a 100 dopo
-[Terni](../sources/terni-directory-2026-12-26.md). La selezione dell’indice
-successivo deve conservare i due file del registro storico e lo storico delle
-edizioni senza cambiare un byte. Non attribuire nuove presenze a questo passaggio.
+| Riscontro del 26 dicembre | Prime osservazioni ammesse | Totale ricostruito |
+| --- | ---: | ---: |
+| Prima delle sette aggiunte | | 79.922 |
+| [Vibo Valentia](observations-2026-12-26.md) e [La Spezia](la-spezia-applications-2026-12-26.md) | 218 e 13 | [80.153](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51874815186/job/160381939225) |
+| [Rovigo](rovigo-observations-2026-12-26.md) e [Isernia](isernia-observations-2026-12-26.md) | 285 e 42 | [80.480](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51876750838/job/160387406089) |
+| [Mantova](mantova-applications-2026-12-26.md) e [Vercelli](vercelli-listings-2026-12-26.md) | 44 e 85 | [80.609](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51877175602/job/160389792720) |
+| [Monza e della Brianza](monza-applications-2026-12-26.md) | 49 | [80.658](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51877740755/job/160391036963) |
+
+Le 736 osservazioni hanno data di verifica 26 dicembre. Nessuna aggiunge una
+scheda nominativa o certifica lo stato attuale di un'impresa. Ogni gruppo va
+sostituito quando entra una nuova edizione. Il [controllo locale per autorità](verify-first-observations.md)
+consente di ripetere una verifica sui soli originali interessati.
+
+La [verifica dell'indice](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51876857440/job/160388719210) per la versione `public-data-51875676598-1` ha confermato il passaggio da 100 a 102 autorità. Il repertorio ha
+aggiunto [Mantova e Monza e della Brianza](../sources/mantova-monza-directory-2026-12-26.md)
+dopo [Terni](../sources/terni-directory-2026-12-26.md). Cambiano i due
+file delle Prefetture. Lo storico e i due file del registro di archivio
+conservano le impronte precedenti. Questo passaggio da solo vale zero presenze.
 
 ## Dove riprendere
 
 L’elenco delle [verifiche aperte](../../data/source_registry/pending_source_reviews.csv)
 riguarda le fonti. Sul [controllo dei robot](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/1b6985648a8e56cbe7a7276d70c76b37b4bd4249)
-risultano 84 controlli invariati, 10 con modifiche e 12 incompleti. Il numero
-delle autorità senza presenze coincide per caso con quello dei controlli
-incompleti. Solo Trieste appartiene a entrambi i gruppi.
+risultano 84 controlli invariati, 10 con modifiche e 12 incompleti.
+Le quattro autorità senza mappatura completa hanno ora presenze parziali.
+Manca per ciascuna la verifica di una fonte corrente delle prime domande.
 
-| Autorità | Presenze nel registro | Passaggio necessario per la mappa |
-| --- | --- | --- |
-| Isernia | Assenti | Verificare una fonte corrente delle richiedenti. La pagina storica è del 2024. |
-| Nuoro | Parziali | Ripetere il controllo ordinario interrotto da due risposte HTTP 403. Distinguere le nuove domande dagli aggiornamenti. |
-| Rimini | Parziali | Cercare le prime domande. I dieci allegati di sezione ripetono 1.077 combinazioni già verificate nel documento generale. |
-| Vercelli | Assenti | Individuare una pubblicazione delle domande o una colonna che ne identifichi il ruolo. La descrizione della procedura non basta. |
+| Autorità | Passaggio necessario per la mappa |
+| --- | --- |
+| Isernia | Verificare una fonte corrente delle richiedenti. La pagina storica è del 2024. |
+| Nuoro | Ripetere il controllo ordinario interrotto da due risposte HTTP 403. Distinguere le nuove domande dagli aggiornamenti. |
+| Rimini | Cercare le prime domande. I dieci allegati di sezione ripetono 1.077 combinazioni già verificate nel documento generale. |
+| Vercelli | Individuare una pubblicazione delle domande o una colonna che ne identifichi il ruolo. La descrizione della procedura non basta. |
 
-Le altre dieci autorità in attesa di una prima presenza sono Mantova,
-Monza e della Brianza, Rovigo, Salerno, Siena, Sondrio, Trieste, Varese,
-Verbano-Cusio-Ossola e Verona. Ricalcolare sempre questi gruppi da
-`national_review` dopo la distribuzione. Gli allegati verificati per la
-mappa richiedono un’istruttoria separata per il registro.
+Le sette autorità senza presenze richiedono un lavoro diverso. Ricalcolarle
+da `national_review.first_presence` a ogni distribuzione. Gli indizi del
+[censimento protetto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51875676598/job/160382935474)
+vanno ricontrollati se cambia la revisione dei robot o il selettore.
+
+| Autorità | Verifica per una prima presenza |
+| --- | --- |
+| [Salerno](../sources/salerno-linked-web-lists-2026-12-08.md) | Verificare paginazione e conteggi a inizio e fine acquisizione. Riconciliare i dieci settori senza sommare le ripetizioni. |
+| [Siena](siena-2026-12-26.md) | Confrontare il DOC delle domande con la seconda estrazione. Controllare separatamente il PDF delle iscritte. |
+| [Sondrio](sondrio-archived-landing-links-2026-12-07.md) | Verificare le destinazioni dei due collegamenti esterni e la disponibilità degli originali. |
+| [Trieste](trieste-isernia-2026-12-26.md) | Ripristinare la verifica di entrambe le pagine e identificare le copie correnti prima di riutilizzare i documenti storici. |
+| [Varese](../sources/varese-directory-2026-12-19.md) | Controllare che entrambe le viste siano operative, esaminare la paginazione e distinguere le prime istanze dai rinnovi. |
+| [Verbano-Cusio-Ossola](../sources/coverage-pairs-2026-12-13.md) | Accertare i due collegamenti e le impronte per ruolo. Escludere la relazione annuale. |
+| [Verona](verona-applications-2026-12-26.md) | Ricostruire la continuità fra pagine con 18 tabelle e una sola intestazione riconosciuta. Escludere le griglie autonome. |
 
 ## Controlli ripetibili
 
@@ -85,5 +101,12 @@ mappa richiedono un’istruttoria separata per il registro.
    distribuzione dal censimento dei nuovi documenti. Se gli input di
    trasformazione sono cambiati, usare il successivo censimento compatibile.
 
-Per gli indirizzi usare la [verifica con provincia nascosta](../architecture/address-normalisation.md#withholding-the-reported-province).
-Le proposte di comune rimangono private e non modificano le sedi originali.
+Per gli indirizzi eseguire il [controllo unico](../architecture/address-normalisation.md#running-the-three-offline-checks-together)
+con `--validate`. Su 74.505 righe la proposta di comune è disponibile in 61.295
+casi, contro i 54.473 iniziali. Con la provincia nascosta, fra le 15.632
+righe per le quali entrambi i metodi propongono un comune, le discordanze
+rispetto alla provincia indicata scendono da 120 a 3. Sull'insieme più
+ampio delle 18.230 proposte del nuovo metodo le discordanze sono cinque.
+Ripristinando la sigla, il programma sospende tutti e cinque gli abbinamenti.
+Questa prova verifica la coerenza con la provincia. Le proposte di comune
+rimangono private e gli indirizzi originali restano invariati.

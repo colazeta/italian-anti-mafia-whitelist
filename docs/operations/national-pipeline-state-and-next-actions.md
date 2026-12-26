@@ -1,5 +1,7 @@
 # National pipeline and research roadmap
 
+**26 December 2026 · [National register, source map and next checks by authority](registry-review-2026-12-26.md)**. The live register covers 99 authorities including 25 with partial observations. The seven with no observations and the four with an outstanding source role are separate groups. Recompute both from the latest verified national review.
+
 **26 December 2026 · [Massa-Carrara](../sources/massa-carrara-directory-2026-12-26.md), [Livorno and Pavia](../sources/livorno-pavia-directory-2026-12-26.md), [Terni](../sources/terni-directory-2026-12-26.md), [Mantova and Monza e della Brianza](../sources/mantova-monza-directory-2026-12-26.md)**. The inventory covers 102 of 106 authorities, 198 series and 106 register scopes. The [scope ledger](../../data/monitoring/source_population_evidence.csv) includes all six newly documented combined series. The separate [Ascoli Piceno reconciliation](../architecture/geography-and-population-coverage.md#evidence-aware-scope-status) brings approved robot pairs to 75. A further 10 reviewed capture pairs await approval. Ferrara reconstruction has partial evidence and 20 scopes have inventory only. Resolve Parma’s mixed-table roles before considering another acquisition. The earlier checkpoints below retain their original counts.
 
 **22 December 2026 · [Update debt by register](update-debt-2026-12-22.md)**. The national presence register covers 91 authorities, 17 of them partially. The paragraphs below are earlier checkpoints.
