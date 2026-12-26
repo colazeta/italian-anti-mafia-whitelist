@@ -271,15 +271,45 @@ def reason(row, number, form, variants):
     return "admitted"
 
 
+def review_form(name):
+    """Recognise an explicit trailing qualifier only in the research replay."""
+    if not companies._ALLOWED_NAME.fullmatch(name):
+        return None
+    match = re.fullmatch(r"(.+?) +(?:UNIPERSONALE|A SOCIO UNICO)", name, re.I | re.ASCII)
+    if not match:
+        return None
+    form = companies.corporate_name(match[1])
+    if not form or form[0] not in {"SRL", "SRLS", "SPA"}:
+        return None
+    # Compare identities without inventing a shorter display name.
+    return form[0], "", form[2]
+
+
+def suffix_group(name):
+    folded = companies._fold(name)
+    if re.search(r"\b(?:S *N *C|S *A *S|S *A *P *A|S *S)$", folded):
+        return "partnership_marker"
+    if re.search(r"\b(?:INDIVIDUALE|TITOLARE|PERSONA FISICA)\b", folded):
+        return "individual_marker"
+    if review_form(name):
+        return "single_member"
+    return "unresolved"
+
+
 def diagnose(registry, base, merged, national):
     """Match the historic filter context, but count only still-selected editions."""
     identities = defaultdict(set)
+    qualified = defaultdict(set)
+    detail = Counter()
+    candidates = 0
     analysed = defaultdict(list)
     for row in registry["records"]:
         number = companies._identifier(row)
         form = companies.corporate_name(row["name"]) if number else None
         if number:
             identities[number].add(form[2] if form else None)
+            alternative = form or review_form(row["name"])
+            qualified[number].add(alternative[2] if alternative else None)
         analysed[row["source_key"]].append((row, number, form))
     previous = {s["key"]: s for s in base["series"]}
     current = {s["key"]: s for s in merged["series"]}
@@ -296,8 +326,15 @@ def diagnose(registry, base, merged, national):
         if old["date"] != active["date"]:
             totals["replacement_requires_replay"] += gap
             continue
-        counts = Counter(reason(row, number, form, identities[number])
-                         for row, number, form in analysed[key])
+        counts = Counter()
+        for row, number, form in analysed[key]:
+            cause = reason(row, number, form, identities[number])
+            counts[cause] += 1
+            if cause == "unrecognised_suffix":
+                detail[suffix_group(row["name"])] += 1
+                alternative = review_form(row["name"])
+                if alternative and reason(row, number, alternative, qualified[number]) == "admitted":
+                    candidates += 1
         admitted = counts.pop("admitted", 0)
         if (admitted != len(old["rows"]) or admitted < len(active["rows"])
                 or sum(counts.values()) + admitted != series["presences"]):
@@ -306,7 +343,10 @@ def diagnose(registry, base, merged, national):
         totals["combined_conflicts"] += admitted - len(active["rows"])
     if sum(totals.values()) != residual:
         raise ValueError("Residual diagnostic drift")
-    return dict(total=residual, first_failure=dict(totals))
+    report = dict(total=residual, first_failure=dict(totals))
+    if detail:
+        report.update(suffix_detail=dict(detail), qualified_for_review=candidates)
+    return report
 
 
 def build(preview=False, site=SITE):

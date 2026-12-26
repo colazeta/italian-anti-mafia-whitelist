@@ -16,3 +16,23 @@ class TestResidual(unittest.TestCase):
             "missing_id": 1, "replacement_requires_replay": 1, "combined_conflicts": 0}))
         national["series"][0]["presences"] = 2
         self.assertRaises(ValueError, diagnose, dict(records=rows), base, merged, national)
+
+
+def test_single_member_review_preserves_original_and_checks_conflicts():
+    module = script("company_index")
+    assert module.review_form("ALFA S.R.L. UNIPERSONALE") == ("SRL", "", ("SRL", "ALFA"))
+    assert module.review_form("ALFA SPA a socio unico")[0] == "SPA"
+    for name in ("ALFA SAS UNIPERSONALE", "ALFA UNIPERSONALE", "ALFA SRL SOCIO UNICO X",
+                 "DITTA ALFA SRL UNIPERSONALE", "ALFA SPA SRL UNIPERSONALE"):
+        assert module.review_form(name) is None
+    original = "ALFA SRL UNIPERSONALE"
+    row = dict(name=original, identifiers=["12345678903"], identifier_field_raw="12345678903",
+               source_key="a", source_status="listed")
+    base = dict(series=[dict(key="a", date="2026-01-01", rows=[])])
+    national = dict(series=[dict(source_key="a", presences=1)])
+    records = [row]
+    result = diagnose(dict(records=records), base, base, national)
+    assert result["qualified_for_review"] == 1 and row["name"] == original
+    assert result["suffix_detail"] == {"single_member": 1}
+    records.append(dict(row, source_key="b", name="BETA SPA"))
+    assert diagnose(dict(records=records), base, base, national)["qualified_for_review"] == 0
