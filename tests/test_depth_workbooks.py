@@ -64,3 +64,30 @@ def test_new_replays_bound_to_prior_role_and_originals(check):
         assert len({p["sha256"] for p in pins}) == len({p["url"] for p in pins}) == n
         for field in ("sha256", "byte_size", "url"):
             assert pins[pos][field] == check.OBSERVATIONS[key][field]
+
+
+def test_page_change_cannot_grant_delivery_credit(check, monkeypatch, tmp_path):
+    import depth_nuoro
+    values = dict.fromkeys(check.PAGE_COUNTS, 1)
+    assert check.pins("nuoro")[0]["url"] == check.pins("nuoro")[1]["url"]
+    assert check.pins("nuoro")[0]["sha256"] != check.pins("nuoro")[1]["sha256"]
+    monkeypatch.setattr(depth_nuoro, "diagnostics", lambda: values)
+    monkeypatch.setattr(check, "pins", lambda _: [])
+    result = check.analyze("nuoro", tmp_path)
+    assert not result["candidate"] and result["counts"] == values
+    for changes in ({"listed": 20}, {"raw": "private"}, {"links_before": True}):
+        with pytest.raises(ValueError):
+            check.validate(values | changes, "nuoro")
+
+
+def test_cohorts_and_rovigo_pin(check, monkeypatch, tmp_path):
+    import depth_rieti
+    current, old = check.pins("rieti-26"), check.pins("rieti")
+    assert current[-1]["sha256"] == old[-1]["sha256"]
+    assert len({p["sha256"] for p in current + old}) == 4
+    assert check.pins("rovigo")[0]["sha256"] == check.OBSERVATIONS["rovigo"]["sha256"]
+    measures = dict(listed_rows=40, applicant_rows=30, listed=22, applicant=12)
+    monkeypatch.setattr(depth_rieti, "diagnostics_26", lambda: measures)
+    monkeypatch.setattr(check, "pins", lambda _: [])
+    result = check.analyze("rieti-26", tmp_path)
+    assert not result["candidate"] and result["counts"] == measures

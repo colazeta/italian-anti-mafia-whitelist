@@ -46,8 +46,21 @@ def test_incomplete_row_still_blocks_collision(reader, monkeypatch):
 
 
 def test_legacy_and_held_accounting(reader):
-    good = dict(listed=172, applicant=49, held_rows=200)
+    good = dict(legacy_retained=106, listed=172, applicant=49, held_rows=200)
     assert reader.review_metrics(good) == good
-    for changes in (dict(listed=1, held_rows=371), dict(applicant=48), dict(held_rows=0)):
+    for changes in (dict(legacy_retained=105), dict(listed=1, held_rows=371), dict(applicant=48), dict(held_rows=0)):
         with pytest.raises(ValueError):
             reader.review_metrics(good | changes)
+
+
+def test_later_separate_renewal_never_supplies_a_listing_date(reader, monkeypatch):
+    cells = row()
+    cells[5] = "25/10/2026"
+    monkeypatch.setattr(reader.grid, "_blank", lambda page, i: i == 4)
+    assert reader._listing(None, range(7), cells, cells, True)
+    cells[6] = ""
+    assert not reader._listing(None, range(7), cells, cells, True)
+    cells[6] = "26/10/2026"
+    assert not reader._listing(None, range(7), cells, cells, True)
+    cells[6], cells[5] = "23/10/2026", "in corso"
+    assert not reader._listing(None, range(7), cells, cells, True)
