@@ -6,6 +6,7 @@ establish an enterprise, a change of legal status or an edition date.
 from collections import Counter
 from datetime import date
 from io import BytesIO
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -52,11 +53,20 @@ def labelled(text):
         return "ambiguous"
 
 
-def _pages(raw, kind):
+# The large-format diagnostic is available to this exact verified original only.
+# Keep the normal cap for replacements, approvals and every unrecognised PDF.
+_MONZA_SECTIONS = "6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090"
+
+
+def _section_limit(raw):
+    return 540 if sha256(raw).hexdigest() == _MONZA_SECTIONS else 180
+
+
+def _pages(raw, kind, *, max_pages=180):
     if kind == "pdf" and raw.startswith(b"%PDF-"):
         import pypdfium2 as pdf
         with pdf.PdfDocument(raw) as document:
-            if not 0 < len(document) <= 180:
+            if not 0 < len(document) <= max_pages:
                 raise ValueError
             for page in document:
                 try:
@@ -175,13 +185,13 @@ _ROW_STATUS = re.compile(
 )
 
 
-def section_counts(parts, *, join_lines=True):
+def section_counts(parts, *, join_lines=True, max_parts=180):
     counts = dict.fromkeys(SECTION_KEYS, 0)
     size = 0
     for lines in parts:
         counts["parts"] += 1
         size += sum(len(line) for line in lines)
-        if size > MAX_TEXT or counts["parts"] > 180:
+        if size > MAX_TEXT or counts["parts"] > max_parts:
             raise ValueError("Text limits")
         flags = set()
         prior = ""
@@ -236,7 +246,7 @@ def section_profile(raw):
                           input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
                           check=True, timeout=9, env={"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"})
     parsed = json.loads(done.stdout)
-    if (set(parsed) != SECTION_KEYS or not 1 <= parsed["parts"] <= 180
+    if (set(parsed) != SECTION_KEYS or not 1 <= parsed["parts"] <= _section_limit(raw)
             or any(type(n) is not int or not 0 <= n <= parsed["parts"] for n in parsed.values())):
         raise ValueError("Incomplete diagnostic")
     return parsed
@@ -252,7 +262,8 @@ def _worker():
         raw = sys.stdin.buffer.read(MAX_BYTES+1)
         if not 0 < len(raw) <= MAX_BYTES:
             raise ValueError
-        print(json.dumps(section_counts(_pages(raw, "pdf"))))
+        limit = _section_limit(raw)
+        print(json.dumps(section_counts(_pages(raw, "pdf", max_pages=limit), max_parts=limit)))
         return
     first = int(sys.argv[2])
     raw = sys.stdin.buffer.read(2*MAX_BYTES+1)
