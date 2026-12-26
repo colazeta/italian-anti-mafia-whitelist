@@ -14,7 +14,8 @@ PUBLICATION = Path(__file__).resolve().parents[1] / 'data/publication'
 @pytest.fixture(params=[
     {'bytes': 25169, 'sha256': 'ed54354a00fa771bb69807c8a5039ca418401f90415d885aa3ad3fac695c2fa9'},
     {'bytes': 25374, 'sha256': '8c529f1bca565b10d838ca0c671875fb2bb9a3d0f4d9c4167455d36bb6f541e9'},
-], ids=['massa-carrara', 'livorno-pavia'])
+    {'bytes': 25479, 'sha256': '4ded6e41b5bb177c58d4ec8d6bd3122329017c3f2f74d9502d569e42db160189'},
+], ids=['massa-carrara', 'livorno-pavia', 'terni'])
 def directory_candidate(tmp_path, request):
     folder = tmp_path / 'data/publication'
     (folder / 'archive_trials').mkdir(parents=True)

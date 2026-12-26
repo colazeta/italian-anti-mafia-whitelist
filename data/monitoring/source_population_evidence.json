@@ -3,9 +3,9 @@
     "listed",
     "applicant"
   ],
-  "verified_authority_count": 99,
-  "register_scope_count": 103,
-  "complete_register_scope_count": 103,
+  "verified_authority_count": 100,
+  "register_scope_count": 104,
+  "complete_register_scope_count": 104,
   "incomplete_register_scope_count": 0,
   "rows": [
     {
@@ -1809,6 +1809,26 @@
         "teramo-applicants"
       ],
       "note": "A source series explicitly covers the applicant population."
+    },
+    {
+      "authority_key": "terni",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "listed",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "terni-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
+    },
+    {
+      "authority_key": "terni",
+      "regime_code": "WL-REGIME-L190-2012",
+      "population_target": "applicant",
+      "coverage_status": "COVERED_COMBINED_SERIES",
+      "covering_series_keys": [
+        "terni-combined"
+      ],
+      "note": "A combined source series explicitly covers both logical populations."
     },
     {
       "authority_key": "torino",
@@ -5054,6 +5074,31 @@
       "evidence_note": "Reviewed capture bindings cover both populations, but no complete approved robot pair is reconciled. Source/parser approval remains open."
     },
     {
+      "authority_key": "terni",
+      "regime_code": "WL-REGIME-L190-2012",
+      "listed_status": "COVERED_COMBINED_SERIES",
+      "applicant_status": "COVERED_COMBINED_SERIES",
+      "source_population_complete": true,
+      "evidence_status": "INVENTORY_ONLY",
+      "next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "automation_next_gate": "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE",
+      "automation_routing_complete": true,
+      "configuration_issue_count": 0,
+      "configuration_issue_source_keys": [],
+      "configuration_issues": [],
+      "approved_robot_pair_complete": false,
+      "approved_robot_populations": [],
+      "approved_robot_source_keys": [],
+      "reviewed_capture_pair_complete": false,
+      "reviewed_capture_populations": [],
+      "reviewed_capture_source_keys": [],
+      "documented_populations": [],
+      "unreviewed_robot_source_keys": [],
+      "invalid_evidence_source_keys": [],
+      "evidence_conflict_source_keys": [],
+      "evidence_note": "Both populations are inventoried, but no reconciled approved robot or reviewed capture evidence covers them."
+    },
+    {
       "authority_key": "torino",
       "regime_code": "WL-REGIME-L190-2012",
       "listed_status": "COVERED_SEPARATE_SERIES",
@@ -5456,13 +5501,13 @@
     "APPROVED_ROBOT_PAIR": 75,
     "REVIEWED_CAPTURE_PAIR_NOT_APPROVED": 10,
     "PARTIAL_DOCUMENT_EVIDENCE": 1,
-    "INVENTORY_ONLY": 17,
+    "INVENTORY_ONLY": 18,
     "INVENTORY_INCOMPLETE": 0,
     "EVIDENCE_CONFLICT_REQUIRES_REVIEW": 0
   },
   "approved_robot_scope_count": 75,
   "approved_robot_authority_count": 73,
-  "not_approved_robot_scope_count": 28,
+  "not_approved_robot_scope_count": 29,
   "configuration_issue_count": 1,
   "scoped_configuration_issue_count": 1,
   "unscoped_configuration_issue_count": 0,

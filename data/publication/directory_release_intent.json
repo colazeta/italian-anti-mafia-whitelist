@@ -1,12 +1,11 @@
 {
   "schema_version": 1,
-  "baseline_manifest_sha256": "ccb240f54b17cce586a3b39fe8c0a7b0b35d08dc4ee6b93e6ab5e98560f0da37",
+  "baseline_manifest_sha256": "4987ed38200c2a7fef1b878b1d24032347e65170e3e51980d6eba2fe7c1a3121",
   "source_config_sha256": "d36860ead30810f7b02c40653d6707c43b872fe5d6794acb9c650a73401fa282",
-  "review_document": "docs/sources/livorno-pavia-directory-2026-12-26.md",
+  "review_document": "docs/sources/terni-directory-2026-12-26.md",
   "mapped_authorities": [
-    "livorno",
-    "pavia"
+    "terni"
   ],
-  "directory_rows_sha256": "7e2883f6575e55950a8b683ff531804dec41b302556e97a7fdce4b13b6de370c",
-  "csv_sha256": "8c529f1bca565b10d838ca0c671875fb2bb9a3d0f4d9c4167455d36bb6f541e9"
+  "directory_rows_sha256": "232c22cc40ef3d38283d426e9cf0d5da30c7838f4b863bf906df6437585f6466",
+  "csv_sha256": "4ded6e41b5bb177c58d4ec8d6bd3122329017c3f2f74d9502d569e42db160189"
 }
