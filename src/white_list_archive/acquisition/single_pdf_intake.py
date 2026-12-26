@@ -1,0 +1,148 @@
+"""Private cross-reader counts for two individually labelled originals.
+
+These are incomplete populations. No paired receipt, edition, business status
+or public position can be inferred from this diagnostic.
+"""
+from collections import Counter
+from contextlib import closing
+from hashlib import sha256
+from io import BytesIO
+import re
+
+from .first_edition import _PDFIUM
+from .rovigo_intake import _columns, _dates, _IDS
+
+HOST = "https://prefettura.interno.gov.it"
+# Robot-state baab1ea5b6373919326ecb2a1b2a49f72af80d97. The date is a
+# calendar ceiling from the first observed link, never an edition date.
+PINS = {
+    "trieste": ("applicant",
+        HOST + "/it/prefetture/trieste/elenco-imprese-richiedenti-iscrizione-white-list-29-dl-240614-n",
+        HOST + "/sites/default/files/99/2026-12/elenco-ditte-richiedenti-l-iscrizione_3.pdf",
+        "0817116de8a8cfcba7c685799b2fa3d4ee015d3d9bafc7afa6bab4fc23fad1be", 160737,
+        "2026-12-23T11:42:42.060599+00:00"),
+    "isernia": ("listed",
+        HOST + "/it/prefetture/isernia/elenco-imprese-iscritte",
+        HOST + "/sites/default/files/11/2026-11/elenco_ditte_iscritte_alla_w-25.11.2026.pdf",
+        "5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b", 2428389,
+        "2026-11-26T14:05:56.619678+00:00"),
+}
+
+
+def review(report, links, raw, receipt, captured):
+    """Call only after the census has verified every landing and labelled target."""
+    key = report["authority_key"]
+    role, page, url, digest, size, first = PINS[key]
+    obs = report["document_observations"][url]
+    meta = report["resources"][url]
+    if (links != [(page, url, role)] or obs.get("landing_page") != page
+            or obs.get("first_seen_at") != first or obs.get("last_seen_at") != report["checked_at"]
+            or url not in report["discovered_documents"] or url not in report["captured_urls"]
+            or meta.get("resolved_url") != url or receipt.get("sha256") != digest
+            or receipt.get("byte_size") != size
+            or any(str(source.get("content_type", "")).split(";")[0].strip().lower() != "application/pdf"
+                   for source in (meta, captured))):
+        raise ValueError("Unbound PDF")
+    return profile(key, raw)
+
+
+def _clean(value):
+    if len(value or "") > 10_000:
+        raise ValueError("Oversized PDF cell")
+    return " ".join((value or "").casefold().split())
+
+
+def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified):
+    rows = [tuple(map(_clean, row)) for row in rows]
+    day, opposite = (("application_date", "listing_date") if role == "applicant"
+                     else ("listing_date", "application_date"))
+    headers = [(i, cols) for i, row in enumerate(rows)
+               if "name" in (cols := _columns(row)) and day in cols]
+    if len(headers) != 1 or len(geometry) != len(rows):
+        return
+    start, cols = headers[0]
+    secondary = "identifier" if "identifier" in cols else "address"
+    fields = ("name", secondary, day)
+    if opposite in cols or any(len(cols.get(k, [])) != 1 for k in fields):
+        return
+    indices = tuple(cols[k][0] for k in fields)
+    if len(set(indices)) != 3:
+        return
+
+    def identity(row):
+        if len(row) != len(rows[start]):
+            return
+        name, code, stamp = (row[i] for i in indices)
+        if (not name or not code or (secondary == "identifier" and
+                (not _IDS.fullmatch(code) or code.isalpha()))
+                or not re.fullmatch(r"\d{1,2}[./-]\d{1,2}[./-]\d{4}", stamp)):
+            return
+        value = next(_dates(stamp), (None,))[0]
+        if value and "2012-01-01" <= value <= ceiling:
+            return "".join(name.split()), secondary, "".join(code.split()), value
+
+    for i in range(start, len(rows)):
+        row, boxes = rows[i], geometry[i].cells
+        other = []
+        if len(row) == len(rows[start]) == len(boxes):
+            for box in boxes:
+                if box is None:
+                    break
+                x0, top, x1, bottom = box
+                if not (0 <= x0 < x1 <= width and 0 <= top < bottom <= height):
+                    break
+                other.append(_clean(text.get_text_bounded(x0, height-bottom, x1, height-top,
+                                                          errors="strict")))
+        if i == start:
+            if row != tuple(other):
+                return
+            counts["verified_headers"] += 1
+            continue
+        counts["bound_rows"] += 1
+        left, right = identity(row), identity(other)
+        occurrences.update({k for k in (left, right) if k is not None})
+        if row == tuple(other):
+            counts["aligned_rows"] += 1
+            if left:
+                verified.add(left)
+
+
+def profile(key, raw):
+    import pdfplumber
+    import pypdfium2
+
+    role, _, _, digest, size, first = PINS[key]
+    if len(raw) != size or sha256(raw).hexdigest() != digest or not raw.startswith(b"%PDF-"):
+        raise ValueError("Unsupported original")
+    counts = dict.fromkeys(("tables", "physical_rows", "physical_cells", "unavailable_pages",
+                            "verified_headers", "bound_rows", "aligned_rows"), 0)
+    occurrences, verified = Counter(), set()
+    with _PDFIUM, pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as document:
+        if not 1 <= len(pdf.pages) == len(document) <= 64:
+            raise ValueError("PDF page count")
+        for i, page in enumerate(pdf.pages):
+            with closing(document[i]) as rendered, closing(rendered.get_textpage()) as text:
+                width, height = rendered.get_size()
+                if not (0 < width <= 5000 and 0 < height <= 5000 and 0 <= text.count_chars() <= 250_000):
+                    raise ValueError("PDF page bounds")
+                if (page.rotation or rendered.get_rotation()
+                        or tuple(page.bbox) != (0, 0, page.width, page.height)
+                        or abs(width - page.width) > .25 or abs(height - page.height) > .25):
+                    counts["unavailable_pages"] += 1
+                    continue
+                for table in page.find_tables():
+                    rows = table.extract()
+                    counts["tables"] += 1
+                    counts["physical_rows"] += len(rows)
+                    counts["physical_cells"] += sum(map(len, rows))
+                    if counts["physical_rows"] > 20_000 or counts["physical_cells"] > 200_000:
+                        raise ValueError("PDF grid bounds")
+                    _table(rows, table.rows, width, height, text, role, first[:10],
+                           counts, occurrences, verified)
+        counts["pages"] = len(pdf.pages)
+    n = sum(occurrences[k] == 1 for k in verified)
+    result = dict(status="diagnostic_only", role=role, **counts,
+                  threshold_met=n >= 10 and not counts["unavailable_pages"])
+    if result["threshold_met"]:
+        result.update(candidate_keys=n, held_bound_rows=counts["bound_rows"] - n)
+    return result
