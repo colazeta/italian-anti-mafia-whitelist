@@ -2,6 +2,18 @@
 
 **Uso riservato per ricerca indipendente.** L’unità di analisi è la presenza di un codice societario ammesso in una serie a una data. Si può studiare la continuità documentale senza collegamenti a fornitori commerciali. Il perimetro geografico è nazionale ma la profondità temporale varia fra territori. Evitare stime per l’intero Paese a partire dal sottoinsieme ripetuto.
 
+## Riconciliazione storica per osservazione
+
+[Controllo su GitHub Actions](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/workflows/identity-history.yml) · [Roadmap #723](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/723)
+
+La regola `national-corporate-candidate-v1` lavora sulle selezioni nazionali verificate lungo la prima linea di discendenza di Git. Esclude i supplementi societari e le sole osservazioni documentali. Lo storico include la selezione corrente. Non sommare i due risultati. Vengono contati una volta ciascun file nazionale distinto e ciascuna versione di serie e data con le stesse righe. Le varianti concorrenti della stessa giornata restano sospese.
+
+Per il primo perimetro societario occorrono un solo numero strutturato, undici cifre comprese eventuali cifre iniziali nulle, controllo formale positivo, conferma nel campo grezzo, coerenza di forma e denominazione, ammissione dell'intero gruppo da parte dei controlli societari. Un conflitto fra edizioni sospende anche i collegamenti precedenti. Il numero non viene classificato automaticamente come partita IVA o codice fiscale. I campi grezzi privi di riscontro rimangono in revisione. Nessun abbinamento per sola denominazione.
+
+In ambiente privato `semantic.identity_panel.build_panel(inputs, secret)` riceve coppie di manifest e byte verificati di registry.json e la stessa chiave di studio di 32 byte. Restituisce edizioni, impronte, riferimenti pseudonimi alle osservazioni e decisioni versionate. La chiave WL1 è compatibile con il panel. Ogni riferimento di revisione raggruppa possibili conflitti senza assegnare un’identità. Le relazioni in `edges` si collegano alle edizioni tramite `version`. La funzione `changes(previous, current)` espone entrambe le versioni delle decisioni cambiate e rifiuta confronti fra studi o regole diverse. Mantenere chiave e risultati di riga esclusivamente in ambiente privato.
+
+Per riprodurre le sole misure aggregate da una copia completa del repository eseguire `PYTHONPATH=src python scripts/verify_identity_history.py`. Il job verifica dimensione, impronta, contratto e perimetro. Usa una chiave temporanea per ciascun conteggio e non conserva il grafo di riga. I conteggi piccoli sono oscurati insieme a una classe complementare. La misura delle chiavi ripetute richiede almeno due date della stessa serie. I codici candidati non certificano la titolarità fiscale.
+
 ## Come leggere i risultati
 
 1. Per esplorare i conteggi aprire `White_List_longitudinale.html` in un browser anche offline. Aprire `manifest.json` per i conteggi della versione e le impronte SHA-256. I CSV sono UTF-8 con virgole, intestazioni e date ISO. `panel.sqlite` contiene le stesse tabelle. Aprirlo in sola lettura con SQLite 3.37 o successivo. Le tabelle prive di righe non vengono materializzate.

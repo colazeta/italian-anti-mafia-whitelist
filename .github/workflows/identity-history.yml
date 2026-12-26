@@ -1,0 +1,41 @@
+name: Historical identity audit
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'src/white_list_archive/semantic/identity_panel.py'
+      - 'scripts/verify_identity_history.py'
+      - '.github/workflows/identity-history.yml'
+      - 'tests/test_identity_panel.py'
+      - 'data/publication/public_snapshot.json'
+      - 'src/white_list_archive/publishing/companies.py'
+      - 'src/white_list_archive/resolution/company_panel.py'
+  push:
+    branches: [main]
+    paths:
+      - 'src/white_list_archive/semantic/identity_panel.py'
+      - 'scripts/verify_identity_history.py'
+      - '.github/workflows/identity-history.yml'
+      - 'tests/test_identity_panel.py'
+      - 'data/publication/public_snapshot.json'
+      - 'src/white_list_archive/publishing/companies.py'
+      - 'src/white_list_archive/resolution/company_panel.py'
+permissions:
+  contents: read
+
+jobs:
+  identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Reconcile reviewed historical editions in memory
+        env:
+          PYTHONPATH: src
+        run: python scripts/verify_identity_history.py
