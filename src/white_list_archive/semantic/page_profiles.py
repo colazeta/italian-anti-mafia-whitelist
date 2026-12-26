@@ -12,7 +12,8 @@ blank cells and other non-company lines. It is not a PDF table-row index.
   sorted company anchors on each page. Section headings are separate.
 * messina_tables and lucca_tables check _EXPECTED_LISTED_PAGE_ROWS and
   _EXPECTED_APPLICANT_PAGE_ROWS after header handling. Messina can skip blank
-  lines. Lucca skips the first row of the first page when it is a header.
+  lines. For both Messina editions the selected public signature is @1 in
+  data/history/public_history.json, despite module version 2. Lucca skips the first row of the first page when it is a header.
 * viterbo_pages verifies one numbered company per page. The source ordinal
   is the page itself, so no additional rank is derived.
 
@@ -36,6 +37,14 @@ def _counts(text):
 
 
 _PROFILES = {
+    # Temporal evidence job 51952285122. The first page is a cover.
+    "agrigento-applicants": Profile(
+        "2026-09-04",
+        "agrigento_applicants",
+        "1",
+        "cfbf0dc1f9059437eb0d7801ff9867f9243f2fb83a91f2342e88ec9ed75416e9",
+        _counts("0 16 21 21 20 20 19 19 23 20 23 23 21 22 22 16"),
+    ),
     "bari-listed": Profile(
         "2026-08-31",
         "bari_listed",
@@ -71,14 +80,14 @@ _PROFILES = {
     "messina-listed": Profile(
         "2026-09-11",
         "messina_listed",
-        "2",
+        "1",
         "cf1219ccdfb4f6abafd1bb23edf325fdb8dc16d5611a7498378aeed51754644e",
         _counts("88 101 102 102 102 102 101 102 80"),
     ),
     "messina-applicants": Profile(
         "2026-09-11",
         "messina_applicants",
-        "2",
+        "1",
         "852f8f59db96f134fae8e2f95ef3b75b041699a1eb4115639d5eb3a0c5e699e4",
         _counts("44 69 41"),
     ),

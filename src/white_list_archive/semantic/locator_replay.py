@@ -7,6 +7,8 @@ from collections import Counter
 
 MODULES = {
     "roma": "roma_positioned",
+    "caserta": "caserta_tables",
+    "agrigento": "agrigento_positioned",
     "napoli": "napoli_tables",
     "foggia": "foggia_tables",
     "genova": "genova_tables",
@@ -108,6 +110,22 @@ def reconcile(parsed, selected):
     return result
 
 
+def _attach_positions(rows, anchors):
+    """Enrich copies only where the parser orders every source record by ordinal."""
+    bound = []
+    if len(anchors) != len(rows):
+        raise ReplayMismatch("Anchor denominator mismatch")
+    for n, (row, anchor) in enumerate(zip(rows, anchors, strict=True), 1):
+        if row["source_row_ordinal"] != n or anchor["index"] != n:
+            raise ReplayMismatch("Anchor ordinal mismatch")
+        fields = {"source_page": _positive(anchor["page"])}
+        if "row" in anchor:
+            fields["source_table"] = _positive(anchor["table"])
+            fields["source_table_row"] = _positive(anchor["row"])
+        bound.append({**row, "source_fields": fields})
+    return bound
+
+
 def replay(path, cfg, selected):
     if hashlib.sha256(path.read_bytes()).hexdigest() != cfg["sha256"]:
         raise ReplayMismatch("Different capture")
@@ -117,7 +135,25 @@ def replay(path, cfg, selected):
         raise ReplayMismatch("Unexpected source")
     module = importlib.import_module("white_list_archive.parsers." + MODULES[authority])
     parser = getattr(module, "parse_" + authority + "_" + kind)
-    return reconcile(parser(path, cfg).records, selected)
+    batch = parser(path, cfg)
+    parsed = batch.records
+    if authority == "caserta":
+        pages, width = (89, 9) if kind == "listed" else (68, 8)
+        anchors = module._data_rows(path, pages=pages, width=width, population=kind)
+        parsed = _attach_positions(parsed, anchors)
+    elif authority == "agrigento":
+        counts = batch.diagnostics["page_rows"]
+        if (
+            len(counts) != (63 if kind == "listed" else 16)
+            or counts[0] != 0
+            or any(type(n) is not int or n < 0 for n in counts)
+        ):
+            raise ReplayMismatch("Agrigento page profile mismatch")
+        pages = [p for p, count in enumerate(counts, 1) for _ in range(count)]
+        parsed = _attach_positions(
+            parsed, [{"index": n, "page": p} for n, p in enumerate(pages, 1)]
+        )
+    return reconcile(parsed, selected)
 
 
 def coverage(result):
