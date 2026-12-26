@@ -1019,3 +1019,56 @@ def test_verona_dated_applications_require_a_shared_header_and_agreement_in_ever
     assert run()["verified_headers"] == 0
     secondary[0] = primary[0] = ("Denominazione", "Sede", "Data iscrizione", "Note")
     assert run()["verified_headers"] == 0
+
+
+@pytest.mark.parametrize("problem", [None, "secondary", "position", "date", "second_header",
+                                     "opposite", "repeat", "no_witness", "gap", "nonkey", "seed",
+                                     "seed_opposite", "seed_alternate", "second_alternate"])
+def test_verona_continuation_does_not_change_direct_reading_or_use_width_alone(problem):
+    from collections import Counter
+    from types import SimpleNamespace
+    header = ("Denominazione", "Sede legale", "Data istanza", "Note")
+    data = [(f"PRIVATE {i}", "Town", "22/12/2026", "-") for i in range(12)]
+    first, second = [header, *data[:4]], data[4:]
+    incompatible = ("Denominazione", "Sede legale", "Data iscrizione", "Note")
+    if problem == "seed_opposite":
+        first.insert(2, incompatible)
+    if problem == "second_header":
+        second.insert(0, header)
+    if problem == "opposite":
+        second.insert(0, (header[0], header[1], "Data iscrizione", header[3]))
+    if problem == "repeat":
+        second[-1] = first[1]
+    if problem == "date":
+        second[1] = (*second[1][:2], "23/12/2026", "-")
+    if problem == "seed":
+        first = [header, ("Other", "", "21/12/2026", "")]
+    if problem == "no_witness":
+        second = [(*r[:2], "31/02/2026", "-") for r in second]
+    chain = {}
+    primary = (Counter(), Counter(), set())
+    for i, rows in enumerate([first, second], 1):
+        alternate = list(rows)
+        if (i, problem) in {(1, "seed_alternate"), (2, "second_alternate")}:
+            alternate[2] = incompatible
+        if i == 2 and problem == "secondary":
+            alternate[1] = (rows[1][0], "Different", *rows[1][2:])
+        if i == 2 and problem == "nonkey":
+            alternate[1] = (*rows[1][:3], "variation")
+        offset = 1 if i == 2 and problem == "position" else 0
+        boxes = [SimpleNamespace(cells=[(j+offset, k, j+offset+1, k+1) for j in range(4)])
+                 for k in range(len(rows))]
+        reader = SimpleNamespace(get_text_bounded=lambda x,y,X,Y,**kwargs: alternate[20-Y][x-offset])
+        review._verona_application_grid(rows, boxes, 5, 20, reader, primary, chain=chain,
+                                        page=i+int(i == 2 and problem == "gap"))
+    direct = review._verona_application_summary(primary)
+    assert direct["threshold_met"] == (problem == "second_header")
+    result = review._verona_continuation_summary(chain, 2, direct["verified_headers"])
+    assert "PRIVATE" not in repr(result) and "22/12/2026" not in repr(result)
+    if problem in {"position", "gap", "opposite", "second_header", "no_witness", "seed",
+                   "seed_opposite", "seed_alternate", "second_alternate"}:
+        assert result["complete"] is False and "candidate_keys" not in result
+    else:
+        expected = 12 if problem is None else 10 if problem == "repeat" else 11
+        assert result == dict(complete=True, seed_verified=True, consecutive_pages=2, bound_rows=12,
+                              threshold_met=True, candidate_keys=expected, held_bound_rows=12-expected)

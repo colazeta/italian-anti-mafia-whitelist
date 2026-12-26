@@ -211,7 +211,7 @@ def _embedded_position_tokens(text):
                    if _teramo_id_shape(m.group()) and not m.group().isalpha())
 
 
-def _verona_application_grid(rows, geometry, width, height, textpage, review):
+def _verona_application_grid(rows, geometry, width, height, textpage, review, *, chain=None, page=1):
     """Compare entire applicant rows at their physical coordinates, within a single table."""
     from white_list_archive.acquisition.rovigo_intake import _columns, _dates
     counts, occurrences, verified = review
@@ -221,9 +221,25 @@ def _verona_application_grid(rows, geometry, width, height, textpage, review):
     rows = [tuple(map(clean, row)) for row in rows]
     headings = [(i, cols) for i, row in enumerate(rows)
                 if "name" in (cols := _columns(row)) and "application_date" in cols]
-    if len(headings) != 1 or len(geometry) != len(rows):
+    if not rows or len(geometry) != len(rows):
         return
-    header, columns = headings[0]
+    # Any role change invalidates the entire grid, including a second
+    # heading after valid applicants on the first page.
+    def header_clue(row):
+        return bool(set(_columns(row)) & {"name", "application_date", "listing_date", "expiry_date"})
+    inherited = not headings
+    header = -1 if inherited else headings[0][0]
+    if len(headings) > 1 or any(i != header and header_clue(row) for i, row in enumerate(rows)):
+        if chain is not None:
+            chain["blocked"] = True
+        return
+    if inherited:
+        if (chain is None or chain.get("last") != page - 1
+                or len(rows[0]) != chain["size"]):
+            return
+        columns = chain["columns"]
+    else:
+        columns = headings[0][1]
     second = "identifier" if "identifier" in columns else "address"
     fields = ("name", second, "application_date")
     if (any(len(columns.get(field, [])) != 1 for field in fields)
@@ -233,8 +249,19 @@ def _verona_application_grid(rows, geometry, width, height, textpage, review):
     if len(set(positions)) != 3:
         return
 
+    size = chain["size"] if inherited else len(rows[header])
+    explicit = not inherited and chain is not None and page == 1
+    signature = None
+    if inherited or explicit:
+        source = geometry[max(header, 0)].cells
+        if len(source) == size and all(box is not None for box in source):
+            signature = (width, height, *((x, right) for x, _, right, _ in source))
+        if inherited and signature != chain["signature"]:
+            chain["blocked"] = True
+            return
+
     def key(cells):
-        if len(cells) != len(rows[header]):
+        if len(cells) != size:
             return None
         name, secondary, stamp = (cells[pos] for pos in positions)
         if (not name or not secondary or (second == "identifier" and (not _teramo_id_shape(secondary) or secondary.isalpha()))
@@ -244,10 +271,12 @@ def _verona_application_grid(rows, geometry, width, height, textpage, review):
         if day and "2012-01-01" <= day <= VERONA_HUB_WHEN[:10]:
             return "".join(name.split()), second, "".join(secondary.split()), day
 
-    for i in range(header, len(rows)):
+    paired = Counter()
+    direct, accepted = set(), set()
+    for i in range(max(header, 0), len(rows)):
         row, boxes = rows[i], geometry[i].cells
         other = []
-        if len(row) == len(rows[header]) == len(boxes):
+        if len(row) == size == len(boxes):
             for box in boxes:
                 if box is None:
                     break
@@ -261,12 +290,45 @@ def _verona_application_grid(rows, geometry, width, height, textpage, review):
         if i == header:
             if tuple(other) != row:
                 return
-            counts["verified_headers"] += 1
             continue
+        if row != tuple(other) and header_clue(other):
+            if chain is not None:
+                chain["blocked"] = True
+            return
         primary, alternate = key(row), key(other)
-        occurrences.update({k for k in (primary, alternate) if k is not None})
+        paired.update({k for k in (primary, alternate) if k is not None})
         if primary and row == tuple(other):
-            verified.add(primary)
+            direct.add(primary)
+        if (primary and row == tuple(other) and signature is not None
+                and signature[2:] == tuple((x, right) for x, _, right, _ in boxes)):
+            accepted.add(primary)
+    if not inherited:
+        counts["verified_headers"] += 1
+        occurrences.update(paired)
+        verified.update(direct)
+    if explicit and signature is not None and accepted:
+        chain.update(signature=signature, last=page, size=size, columns=columns,
+                     occurrences=paired, accepted=accepted, rows=len(rows)-header-1)
+    elif inherited:
+        if not accepted:
+            chain["blocked"] = True
+            return
+        chain["occurrences"].update(paired)
+        chain["accepted"].update(accepted)
+        chain["rows"] += len(rows)
+        chain["last"] = page
+
+
+def _verona_continuation_summary(chain, pages, headers):
+    result = dict(seed_verified="signature" in chain, consecutive_pages=chain.get("last", 0),
+                  complete=False)
+    if headers != 1 or chain.get("blocked") or chain.get("last") != pages or pages < 2:
+        return result
+    n = sum(chain["occurrences"][key] == 1 for key in chain["accepted"])
+    result.update(complete=True, threshold_met=n >= 10, bound_rows=chain["rows"])
+    if n >= 10:
+        result.update(candidate_keys=n, held_bound_rows=chain["rows"]-n)
+    return result
 
 
 def _verona_application_summary(review):
@@ -279,7 +341,7 @@ def _verona_application_summary(review):
     return result
 
 
-def _teramo_page_reader_comparison(page, rendered, textpage, counts, *, embedded_positions=False, applications=None):
+def _teramo_page_reader_comparison(page, rendered, textpage, counts, *, embedded_positions=False, applications=None, chain=None):
     """Compare exact occurrences in memory; never export a token or locator."""
     if (not 0 < page.width <= 5000 or not 0 < page.height <= 5000
             or not 0 <= textpage.count_chars() <= 250_000):
@@ -294,7 +356,10 @@ def _teramo_page_reader_comparison(page, rendered, textpage, counts, *, embedded
     aligned = (getattr(page, "rotation", None) == 0 and rendered.get_rotation() == 0
                and tuple(page.bbox) == (0, 0, page.width, page.height)
                and abs(width - page.width) <= .25 and abs(height - page.height) <= .25)
-    for table in page.find_tables():
+    tables = page.find_tables()
+    if chain is not None and sum(len(table.columns) >= 3 for table in tables) != 1:
+        chain["blocked"] = True
+    for table in tables:
         rows = table.extract() or []
         geometry = getattr(table, "rows", ())
         for index, row in enumerate(rows):
@@ -353,7 +418,8 @@ def _teramo_page_reader_comparison(page, rendered, textpage, counts, *, embedded
                            "disagrees" if embedded_row["disagrees"] else "exact")
                 counts["embedded_position_rows_" + outcome] += 1
         if applications is not None and aligned:
-            _verona_application_grid(rows, geometry, width, height, textpage, applications)
+            _verona_application_grid(rows, geometry, width, height, textpage, applications,
+                                     chain=chain, page=counts["pages"]+1)
     # Preserve the original broad comparison. Partition every surplus occurrence
     # on the same page, including 16-letter words that match the old pattern.
     # An embedded match is lexical evidence only, never a row assignment.
@@ -401,6 +467,7 @@ def _bounded_identifier_pdf_clues(raw, role, authority):
             for suffix in ("", "_exact", "_disagrees", "_unavailable"):
                 counts["embedded_position_" + unit + suffix] = 0
     applications = (Counter(), Counter(), set()) if (authority, role) == ("verona", "applicant") else None
+    chain = {} if applications is not None else None
     margin_reader_dates = {"plumber": set(), "pdfium": set()}
     date_comparison_unavailable = 0
     with pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as document:
@@ -410,7 +477,7 @@ def _bounded_identifier_pdf_clues(raw, role, authority):
             with closing(document[index]) as rendered, closing(rendered.get_textpage()) as textpage:
                 _teramo_page_reader_comparison(page, rendered, textpage, counts,
                                                 embedded_positions=authority == "verona",
-                                                applications=applications)
+                                                applications=applications, chain=chain)
                 if authority == "verona":
                     width, height = rendered.get_size()
                     if (page.rotation != 0 or rendered.get_rotation() != 0
@@ -445,6 +512,8 @@ def _bounded_identifier_pdf_clues(raw, role, authority):
         a, b = margin_reader_dates["plumber"], margin_reader_dates["pdfium"]
         if applications is not None and not date_comparison_unavailable:
             result["application_review"] = _verona_application_summary(applications)
+            result["continuation_review"] = _verona_continuation_summary(
+                chain, counts["pages"], applications[0]["verified_headers"])
         result["margin_update_date_clues"] = sorted(a & b)
         result["margin_update_dates_disagree"] = a != b
         result["margin_comparison_unavailable_pages"] = date_comparison_unavailable
@@ -879,6 +948,7 @@ def inspect_verona_hubs(report, store, proofs):
     else:
         for item in result["populations"]:
             item.get("independent_pdf_comparison", {}).pop("application_review", None)
+            item.get("independent_pdf_comparison", {}).pop("continuation_review", None)
     return result
 
 
