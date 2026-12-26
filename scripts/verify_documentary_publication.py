@@ -54,20 +54,34 @@ def expected():
 # Finite clearance for one-dimensional counts only, separate from the company
 # derivative. The three values cover all documentary observations in one register,
 # including outcomes of applications. Never publish the cross-tabulation by series.
-STATUS_TRIALS = {
-    # stem: (canonical SHA-256 in the private readback, run, job, date basis)
+# Prior decisions stay bound to the exact earlier trials, including Taranto's split dates.
+PREVIOUS_STATUS_TRIALS = {
     'biella-2026-12-14': ('ddc1f895a89b949a6a490713150300e9eb086e331d1279033a38910f60547c5b',
-                        49868998091, 153673823028, 'edizione'),
-    'brescia-2026-12-15': ('13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629',
-                        50800509268, 156773142108, 'edizione'),
-    'brindisi-2026-12-18': ('d0755f8ab2aa98ee39c9837401c4913c28dd3ca9cf9ee432828e1b09a5628a04', 50869912362, 157013758227, 'edizione'),
-    'cagliari-2026-12-13': ('4c05146bb905c1a92162ba0abf0f8ba11c13680b1e6254b51f31ffc926d1f9ef', 50874622713, 157030133744, 'edizione'),
-    'lucca-2026-12-15': ('b5ab85243db42cfaa91d15c4935d2f05e6840fd1524df9b0fde1746d3f180a9e', 50874622713, 157030133744, 'edizione'),
+                       49868998091, 153673823028, 'edizione'),
     'como-2026-12-15': ('8d3ee6fa42d8eb9d1539308a41c5cb3a3b65d890a2a66d2ebd44d42696933197',
-                        49868998091, 153673823028, 'edizione'),
+                       49868998091, 153673823028, 'edizione'),
+    'potenza-2026-12-20': ('96bf18534c1025858fd3257c18a50a01eba9d000d935b9b704326d45d55f096e',
+                       50615579148, 156181492219, 'osservazione'),
     'taranto-2026-12-18-rcb6684e66ff7aa35': ('0505fcb1ead73199b12a07f98a949a225b0325097fc520c206cecba97a5cda8b',
-                        50484870932, 155774606352, 'edizioni_distinte'),
-    'potenza-2026-12-20': ('96bf18534c1025858fd3257c18a50a01eba9d000d935b9b704326d45d55f096e', 50615579148, 156181492219, 'osservazione'),
+                       50484870932, 155774606352, 'edizioni_distinte'),
+}
+STATUS_TRIALS = {
+    'biella-2026-12-21': ('7c20c28bc0a581a89e33a0d1fef503ea2acf186accb85a06b8622a151bc3241b',
+                       51965307510, 160667589610, 'edizione'),
+    'brescia-2026-12-15': ('13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629',
+                       50800509268, 156773142108, 'edizione'),
+    'brindisi-2026-12-18': ('d0755f8ab2aa98ee39c9837401c4913c28dd3ca9cf9ee432828e1b09a5628a04',
+                       50869912362, 157013758227, 'edizione'),
+    'cagliari-2026-12-13': ('4c05146bb905c1a92162ba0abf0f8ba11c13680b1e6254b51f31ffc926d1f9ef',
+                       50874622713, 157030133744, 'edizione'),
+    'como-2026-12-24': ('b2bda0c622fd944975f7023bbed78038e04e5fcf45b4c9c294386b8c87cf7f49',
+                       51965307510, 160667589610, 'edizione'),
+    'lucca-2026-12-15': ('b5ab85243db42cfaa91d15c4935d2f05e6840fd1524df9b0fde1746d3f180a9e',
+                       50874622713, 157030133744, 'edizione'),
+    'potenza-2026-12-25': ('68ced3224dcd04764dd34b0544c4881f21da55deb0308d58142e737e5b128b9d',
+                       51965307510, 160667589610, 'osservazione'),
+    'taranto-2026-12-23': ('d71e3f9fde9e630f7c7ed92e9c823bc55351a1744bd8e24ada8bd5ffad152315',
+                       51965307510, 160667589610, 'edizione'),
 }
 STATUS_DATA = re.compile(rb"^const STATUS_TOTALS = (.+); // documentary counts$", re.M)
 CATEGORIES = ('listed', 'renewal_update_in_progress', 'pending')
@@ -89,7 +103,7 @@ def status_row(stem, trial, pin):
     dates = {s['population_scope']: date.fromisoformat(s['reference_date']).isoformat() for s in sources}
     split = basis == 'edizioni_distinte'
     if split:
-        if (stem != 'taranto-2026-12-18-rcb6684e66ff7aa35' or pin != STATUS_TRIALS[stem]
+        if (stem != 'taranto-2026-12-18-rcb6684e66ff7aa35' or pin != PREVIOUS_STATUS_TRIALS[stem]
                 or dates != {'listed': '2026-12-16', 'applicant': '2026-12-18'}):
             raise ValueError('Unreviewed source date combination')
     elif len(set(dates.values())) != 1:
@@ -147,10 +161,14 @@ def potenza_history():
                                          (stem+'.json')).read_bytes()), pin)
     middle = status_row('potenza-2026-12-16', json.loads((ROOT/'data/publication/archive_trials/potenza-2026-12-16.json').read_bytes()), ('e0dc7abc234679e7e60481519fcdf0b86c8c9101a03d0eff01f24e1a83505647',
                            50041753211, 154265424534, 'osservazione'))
+    previous_stem = 'potenza-2026-12-20'
+    previous = status_row(previous_stem, json.loads((ROOT/'data/publication/archive_trials'/
+                         (previous_stem+'.json')).read_bytes()), PREVIOUS_STATUS_TRIALS[previous_stem])
     current, = [r for r in status_totals() if r['authority'] == 'potenza']
-    if current['basis'] != 'osservazione' or not prior['day'] < middle['day'] < current['day']:
+    if (any(row['basis'] != 'osservazione' for row in (prior, middle, previous, current))
+            or not prior['day'] < middle['day'] < previous['day'] < current['day']):
         raise ValueError('Unverified Potenza chronology')
-    return [prior, middle, current]
+    return [prior, middle, previous, current]
 
 
 def status_identities():

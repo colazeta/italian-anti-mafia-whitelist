@@ -77,31 +77,32 @@ def test_status_counts_are_independent_from_registry_and_company_coverage():
     assert set(result['status_totals_verified']) == {'biella','brescia','brindisi','cagliari','como','lucca','potenza','taranto'}
     assert result['registry_publications_attributed'] == 0
     rows = audit.status_totals()
-    assert [r['total'] for r in rows] == [248, 3187, 448, 837, 413, 463, 1063, 628]
+    assert [r['total'] for r in rows] == [248, 3187, 448, 837, 418, 463, 1068, 629]
     assert rows[1]['authority'] == 'brescia' and rows[1]['day'] == '2026-12-15'
     assert [rows[1][k] for k in audit.CATEGORIES] == [2011, 180, 996]
-    assert rows[-1]['day'] is None and rows[-1]['basis'] == 'edizioni_distinte'
-    assert rows[-1]['dates'] == {'listed': '2026-12-16', 'applicant': '2026-12-18'}
+    assert rows[-1]['day'] == '2026-12-23' and rows[-1]['basis'] == 'edizione'
+    assert 'dates' not in rows[-1] and [rows[-1][k] for k in audit.CATEGORIES] == [229, 176, 224]
+    assert rows[4]['day'] == '2026-12-24' and [rows[4][k] for k in audit.CATEGORIES] == [358, 41, 19]
     assert [r['authority'] for r in rows if r['basis']=='osservazione'] == ['potenza']
     assert all(r['total']==sum(r[k] for k in audit.CATEGORIES) for r in rows)
     # Biella's second document includes outcomes, not only pending applications.
-    assert rows[0]['pending'] == 20 and rows[0]['listed'] == 205
-    for new in (b'"listed":206', b'"listed":205,"unexpected":1'):
+    assert rows[0]['day'] == '2026-12-21' and [rows[0][k] for k in audit.CATEGORIES] == [206, 22, 20]
+    for new in (b'"listed":205', b'"listed":206,"unexpected":1'):
         with pytest.raises(ValueError,match='aggregate'):
-            audit.validate({**files,'app.js':files['app.js'].replace(b'"listed":205', new)})
+            audit.validate({**files,'app.js':files['app.js'].replace(b'"listed":206', new)})
 
 
 @pytest.mark.parametrize('case', ['unbound','unknown','small','missing','date','role','inconsistent'])
 def test_unqualified_evidence_cannot_enter_aggregate_comparison(case):
     import json
-    stem = 'como-2026-12-15'
+    stem = 'como-2026-12-24'
     trial = json.loads((audit.ROOT/'data/publication/archive_trials'/(stem+'.json')).read_bytes())
     proof = audit.STATUS_TRIALS[stem]
     applicants = trial['changes']['como-applicants']
     if case == 'unbound':
         trial['robot_revision'] = '0'*40
     if case == 'unknown':
-        applicants['statuses'] = {'unknown': 17}
+        applicants['statuses'] = {'unknown': 19}
     if case == 'small':
         applicants.update(count=9, statuses={'pending': 9})
         trial['config']['sources'][1]['expected_source_rows'] = 9
@@ -136,7 +137,9 @@ def test_mixed_dates_cannot_be_flattened_or_inferred_from_the_last_update():
     import json
     stem = 'taranto-2026-12-18-rcb6684e66ff7aa35'
     trial = json.loads((audit.ROOT/'data/publication/archive_trials'/(stem+'.json')).read_bytes())
-    proof = audit.STATUS_TRIALS[stem]
+    proof = audit.PREVIOUS_STATUS_TRIALS[stem]
+    previous = audit.status_row(stem, trial, proof)
+    assert previous['day'] is None and previous['dates'] == {'listed': '2026-12-16', 'applicant': '2026-12-18'}
     with pytest.raises(ValueError):
         audit.status_row(stem, trial, (*proof[:3], 'edizione'))
     trial['changes']['taranto-listed']['reference_date'] = '2026-12-18'
@@ -147,9 +150,22 @@ def test_mixed_dates_cannot_be_flattened_or_inferred_from_the_last_update():
 
 def test_potenza_history_rejects_stale_counts():
     files = shell()
-    old, middle, current = audit.potenza_history()
-    assert middle['day'] == '2026-12-16' and current['day'] == '2026-12-20'
+    old, middle, previous, current = audit.potenza_history()
+    assert middle['day'] == '2026-12-16' and previous['day'] == '2026-12-20'
+    assert previous['total'] == 1063 and current['day'] == '2026-12-25' and current['total'] == 1068
     assert old['total'] == 1058 and current['day'] > old['day']
     files['app.js'] = files['app.js'].replace(audit.canonical(old), audit.canonical(dict(old, total=999)))
     with pytest.raises(ValueError):
         audit.validate(files)
+
+
+def test_preceding_status_decisions_stay_reproducible():
+    import json
+    current = {row['authority']: row for row in audit.status_totals()}
+    assert len(audit.PREVIOUS_STATUS_TRIALS) == 4
+    for stem, pin in audit.PREVIOUS_STATUS_TRIALS.items():
+        trial = json.loads((audit.ROOT/'data/publication/archive_trials'/(stem+'.json')).read_bytes())
+        prior = audit.status_row(stem, trial, pin)
+        row = current[prior['authority']]
+        assert row['day'] > (prior['day'] or max(prior['dates'].values()))
+        assert row['proof'] != prior['proof']
