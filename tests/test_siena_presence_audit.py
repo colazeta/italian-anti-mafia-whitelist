@@ -57,3 +57,20 @@ def test_rendered_audit_holds_globally_repeated_names_without_exposing_them():
     assert "candidate_keys" not in result and "PRIVATE" not in repr(result)
     with pytest.raises(ValueError):
         review._audit(raw+b"!", sha256(raw).hexdigest(), len(raw), review.FIRST)
+
+
+def test_margin_partition_covers_inter_table_gap_and_overlapping_grids():
+    from types import SimpleNamespace
+    grids = [SimpleNamespace(bbox=b) for b in
+             ((10, 10, 90, 40), (10, 60, 90, 90), (50, 20, 95, 35))]
+    regions = review._margins(grids, 100, 100)
+    for y in range(100):
+        for x in range(100):
+            inside = lambda b: b[0] <= x + .5 < b[2] and b[1] <= y + .5 < b[3]
+            assert sum(inside(r) for r in regions) == int(not any(inside(g.bbox) for g in grids))
+    gap = next(r for r in regions if r[0] <= 50 < r[2] and r[1] <= 50 < r[3])
+    with Image.new("L", (200, 200), 255) as image:
+        ImageDraw.Draw(image).rectangle((98, 98, 102, 102), fill=0)
+        assert not review._ink_matches(image, gap, 100, 100, "")
+    with pytest.raises(ValueError):
+        review._margins([SimpleNamespace(bbox=(-1, 0, 10, 10))], 100, 100)

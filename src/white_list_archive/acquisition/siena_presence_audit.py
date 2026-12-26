@@ -80,16 +80,27 @@ def _ink_matches(image, box, width, height, value):
 
 
 def _margins(tables, width, height):
-    if not tables:
-        return [(0, 0, width, height)]
-    boxes = [table.bbox for table in tables]
-    if not all(_inside(box, width, height) for box in boxes):
-        raise ValueError("Invalid table boundary")
-    left, top = min(b[0] for b in boxes), min(b[1] for b in boxes)
-    right, bottom = max(b[2] for b in boxes), max(b[3] for b in boxes)
-    strips = [(0, 0, width, top), (0, bottom, width, height),
-              (0, top, left, bottom), (right, top, width, bottom)]
-    return [b for b in strips if _inside(b, width, height) and b[2]-b[0] > 2 and b[3]-b[1] > 2]
+    """Disjoint complement of the individual grids, including inter-table gaps."""
+    regions = [(0, 0, width, height)]
+    for table in tables:
+        box = table.bbox
+        if not _inside(box, width, height):
+            raise ValueError("Invalid table boundary")
+        next_regions = []
+        for left, top, right, bottom in regions:
+            x0, y0 = max(left, box[0]), max(top, box[1])
+            x1, y1 = min(right, box[2]), min(bottom, box[3])
+            if x0 >= x1 or y0 >= y1:
+                next_regions.append((left, top, right, bottom))
+                continue
+            next_regions.extend(
+                r for r in ((left, top, right, y0), (left, y1, right, bottom),
+                            (left, y0, x0, y1), (x1, y0, right, y1))
+                if _inside(r, width, height))
+        if len(next_regions) > 1024:
+            raise ValueError("Margin region bound")
+        regions = next_regions
+    return regions
 
 
 def _audit(raw, digest, size, first):
