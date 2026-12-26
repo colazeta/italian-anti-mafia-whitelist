@@ -2,12 +2,25 @@
 import argparse
 import datetime as dt
 import hashlib
+from importlib import import_module
 import logging
 import re
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
+
+
+# Lazy imports keep --list independent of PDF and spreadsheet readers.
+# Only these reviewed filenames can select a dedicated verifier.
+REPLAYS = {
+    'mantova-combined.xlsx': ('check_mantova_observation', 'applicant', 'review'),
+    'monza-combined.pdf': ('check_monza_observation', 'applicant', 'application'),
+    'siena-listed.pdf': ('check_siena_observation', 'listed', 'listing'),
+    'verbano-applicants.pdf': ('check_verbano_observation', 'applicant', 'application'),
+    'vercelli-listed.pdf': ('check_vercelli_observation', 'listed', 'listing'),
+    'verona-applicants.pdf': ('check_verona_observation', 'applicant', 'application'),
+}
 
 
 def clean(value):
@@ -89,16 +102,9 @@ def count(path, meta):
         original = source.read(meta['byte_size'] + 1)
     if len(original) != meta['byte_size'] or hashlib.sha256(original).hexdigest() != meta['sha256']:
         raise ValueError()
-    if meta.get('file') in ('mantova-combined.xlsx', 'vercelli-listed.pdf', 'monza-combined.pdf'):
-        if meta['file'] == 'mantova-combined.xlsx':
-            import check_mantova_observation as check
-            role, field = 'applicant', 'review'
-        elif meta['file'] == 'monza-combined.pdf':
-            import check_monza_observation as check
-            role, field = 'applicant', 'application'
-        else:
-            import check_vercelli_observation as check
-            role, field = 'listed', 'listing'
+    if meta.get('file') in REPLAYS:
+        module, role, field = REPLAYS[meta['file']]
+        check = import_module(module)
         if (meta.get('role'), meta.get('date_field'), meta.get('observed_on'), meta.get('url'),
                 meta.get('sha256'), meta.get('byte_size')) != (
                 role, field, check.OBSERVED, check.URL, check.DIGEST, check.SIZE):
@@ -148,7 +154,7 @@ def main(args):
                         help='Check a specific authority. Repeat for more. Default is all.')
     parser.add_argument('--list', action='store_true', help='List required files without opening them')
     parser.add_argument('--candidate-siena', action='store_true',
-                        help='Private diagnostic on the unadmitted Siena listed pin only')
+                        help='Private diagnostic on the exact Siena listed original')
     selected = parser.parse_args(args)
     if selected.candidate_siena:
         if selected.authority or selected.list or selected.directory is None:

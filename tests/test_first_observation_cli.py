@@ -60,3 +60,27 @@ def test_replay_rejects_length_and_digest_before_starting_any_reader(cli, tmp_pa
         path.write_bytes(raw)
         with pytest.raises(ValueError):
             cli.count(path, meta)
+
+
+def test_dedicated_replays_bind_each_original_to_its_own_role_and_reader(monkeypatch, tmp_path):
+    module = script("check_first_observations")
+    selected = {meta["file"]: meta for meta in observations.OBSERVATIONS.values()
+                if meta["file"] in module.REPLAYS}
+    assert set(selected) == set(module.REPLAYS)
+    for filename, (reader, role, field) in module.REPLAYS.items():
+        check = script(reader)
+        meta = selected[filename]
+        assert (meta["role"], meta["date_field"], meta["observed_on"],
+                meta["url"], meta["sha256"], meta["byte_size"]) == (
+            role, field, check.OBSERVED, check.URL, check.DIGEST, check.SIZE)
+        path = tmp_path / filename
+        raw = b"synthetic"
+        path.write_bytes(raw)
+        monkeypatch.setitem(sys.modules, reader, check)
+        monkeypatch.setattr(check, "DIGEST", sha256(raw).hexdigest())
+        monkeypatch.setattr(check, "SIZE", len(raw))
+        monkeypatch.setattr(check, "verify", lambda path, count: count)
+        pin = dict(meta, byte_size=len(raw), sha256=check.DIGEST)
+        assert module.count(path, pin) == meta["count"]
+        with pytest.raises(ValueError):
+            module.count(path, dict(pin, role="unknown"))

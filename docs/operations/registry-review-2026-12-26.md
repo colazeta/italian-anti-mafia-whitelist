@@ -1,42 +1,48 @@
 # Registro nazionale e mappa delle fonti · 26 dicembre 2026
 
-## Che cosa è consultabile
+## Registro ricostruito
 
-La [verifica delle 01.34 UTC](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51877740755/job/160391036963)
-e la [rilettura delle code operative](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51878249222/job/160391250557)
-documentano questa versione. Per lo stato successivo consultare il
+I valori seguenti derivano dalla ricostruzione locale del registro con i tre nuovi
+[controlli documentali](verify-first-observations.md). Le cinque impronte
+dell'[archivio selezionato](../../data/publication/public_snapshot.json) coincidono.
+Escludendo soltanto le tre nuove serie si riproducono integralmente i file
+`presenze.csv`, `presenze.json` e `minime.json` della
+[verifica delle 01.34 UTC](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51877740755/job/160391036963).
+Per confermare la versione pubblicata confrontare il
 [registro](https://colazeta.github.io/italian-anti-mafia-whitelist/#registry)
 e l'ultimo [controllo di produzione](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/workflows/public-pages.yml).
+
 Una presenza è una riga di fonte ammessa nel prodotto. Un’impresa può avere
 più presenze. L’assenza di una posizione non dimostra l’esclusione o la revoca.
 
-| Misura | Valore verificato | Lavoro residuo |
+| Misura | Valore ricostruito | Lavoro residuo |
 | --- | ---: | --- |
 | Mappa delle fonti e indice scaricabile | 102 autorità su 106 | Documentare le prime domande in quattro territori |
 | Regimi nella mappa | 106 su 110 | Verificare entrambi i ruoli per ogni ambito |
-| Registro nazionale | 80.658 presenze in 170 serie, 99 autorità | Ottenere la prima osservazione per sette autorità |
+| Registro nazionale | 80.959 presenze in 173 serie, 102 autorità | Ottenere la prima osservazione per quattro autorità |
 | Storico selezionato | 74.505 presenze in 142 serie di 74 autorità | Aggiornare le edizioni separatamente dalla mappa |
-| Copertura aggiuntiva | 3 autorità con sole società e 22 con sole osservazioni documentali | Estendere le 25 coperture parziali |
-| Accesso per scheda | 47.585 societarie e 33.073 minimizzate | Mantenere separate ricerca nominativa e osservazioni senza identificativo |
+| Copertura aggiuntiva | 3 autorità con sole società e 25 con sole osservazioni documentali | Estendere le 28 coperture parziali |
+| Accesso per scheda | 47.585 societarie e 33.374 minimizzate | Mantenere separate ricerca nominativa e osservazioni senza identificativo |
 
 Lo storico arriva al 12 novembre. Nel registro nazionale la data di edizione
 più recente è il 18 dicembre. Per le stesse 74 autorità il registro sostituisce
 le versioni precedenti con quelle ammesse in [otto verifiche](../../src/white_list_archive/publishing/presences.py).
 Il saldo è di 33 presenze in più. Il totale nazionale si ricostruisce sommando
 74.538 presenze per queste autorità, 922 societarie per le tre parziali e
-5.198 documentali per le altre 22.
+5.499 documentali per le altre 25.
 
 ### Che cosa ha modificato i totali
 
 | Riscontro del 26 dicembre | Prime osservazioni ammesse | Totale ricostruito |
 | --- | ---: | ---: |
-| Prima delle sette aggiunte | | 79.922 |
+| Prima delle dieci aggiunte | | 79.922 |
 | [Vibo Valentia](observations-2026-12-26.md) e [La Spezia](la-spezia-applications-2026-12-26.md) | 218 e 13 | [80.153](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51874815186/job/160381939225) |
 | [Rovigo](rovigo-observations-2026-12-26.md) e [Isernia](isernia-observations-2026-12-26.md) | 285 e 42 | [80.480](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51876750838/job/160387406089) |
 | [Mantova](mantova-applications-2026-12-26.md) e [Vercelli](vercelli-listings-2026-12-26.md) | 44 e 85 | [80.609](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51877175602/job/160389792720) |
 | [Monza e della Brianza](monza-applications-2026-12-26.md) | 49 | [80.658](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51877740755/job/160391036963) |
+| [Siena](siena-listings-2026-12-26.md), [Verona](verona-first-observation-2026-12-26.md) e [Verbano Cusio Ossola](verbano-applications-2026-12-26.md) | 14 iscrizioni, 214 e 73 domande | 80.959 |
 
-Le 736 osservazioni hanno data di verifica 26 dicembre. Nessuna aggiunge una
+Le 1.037 osservazioni hanno data di verifica 26 dicembre. Nessuna aggiunge una
 scheda nominativa o certifica lo stato attuale di un'impresa. Ogni gruppo va
 sostituito quando entra una nuova edizione. Il [controllo locale per autorità](verify-first-observations.md)
 consente di ripetere una verifica sui soli originali interessati.
@@ -49,8 +55,8 @@ conservano le impronte precedenti. Questo passaggio da solo vale zero presenze.
 
 ## Dove riprendere
 
-L’elenco delle [verifiche aperte](../../data/source_registry/pending_source_reviews.csv)
-riguarda le fonti. Sul [controllo dei robot](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/1b6985648a8e56cbe7a7276d70c76b37b4bd4249)
+La [rilettura delle code operative](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51878249222/job/160391250557) e l’elenco delle [verifiche aperte](../../data/source_registry/pending_source_reviews.csv)
+riguardano le fonti. Sul [controllo dei robot](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/1b6985648a8e56cbe7a7276d70c76b37b4bd4249)
 risultano 84 controlli invariati, 10 con modifiche e 12 incompleti.
 Le quattro autorità senza mappatura completa hanno ora presenze parziali.
 Manca per ciascuna la verifica di una fonte corrente delle prime domande.
@@ -62,7 +68,8 @@ Manca per ciascuna la verifica di una fonte corrente delle prime domande.
 | Rimini | Cercare le prime domande. I dieci allegati di sezione ripetono 1.077 combinazioni già verificate nel documento generale. |
 | Vercelli | Individuare una pubblicazione delle domande o una colonna che ne identifichi il ruolo. La descrizione della procedura non basta. |
 
-Le sette autorità senza presenze richiedono un lavoro diverso. Ricalcolarle
+Il confronto tra le 106 autorità dell’indice e le 102 con presenze lascia aperte
+quattro autorità diverse da quelle della tabella precedente. Ricalcolarle
 da `national_review.first_presence` a ogni distribuzione. Gli indizi del
 [censimento protetto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51875676598/job/160382935474)
 vanno ricontrollati se cambia la revisione dei robot o il selettore.
@@ -70,12 +77,9 @@ vanno ricontrollati se cambia la revisione dei robot o il selettore.
 | Autorità | Verifica per una prima presenza |
 | --- | --- |
 | [Salerno](../sources/salerno-linked-web-lists-2026-12-08.md) | Verificare paginazione e conteggi a inizio e fine acquisizione. Riconciliare i dieci settori senza sommare le ripetizioni. |
-| [Siena](siena-2026-12-26.md) | Confrontare il DOC delle domande con la seconda estrazione. Controllare separatamente il PDF delle iscritte. |
 | [Sondrio](sondrio-archived-landing-links-2026-12-07.md) | Verificare le destinazioni dei due collegamenti esterni e la disponibilità degli originali. |
 | [Trieste](trieste-isernia-2026-12-26.md) | Ripristinare la verifica di entrambe le pagine e identificare le copie correnti prima di riutilizzare i documenti storici. |
 | [Varese](../sources/varese-directory-2026-12-19.md) | Controllare che entrambe le viste siano operative, esaminare la paginazione e distinguere le prime istanze dai rinnovi. |
-| [Verbano-Cusio-Ossola](../sources/coverage-pairs-2026-12-13.md) | Accertare i due collegamenti e le impronte per ruolo. Escludere la relazione annuale. |
-| [Verona](verona-applications-2026-12-26.md) | Ricostruire la continuità fra pagine con 18 tabelle e una sola intestazione riconosciuta. Escludere le griglie autonome. |
 
 ## Controlli ripetibili
 
