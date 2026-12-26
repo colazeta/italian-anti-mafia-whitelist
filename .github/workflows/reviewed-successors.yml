@@ -136,3 +136,21 @@ jobs:
           python scripts/coverage_census.py
           python -m white_list_archive.acquisition.release_readiness \
             --state "$state" --source-config data/publication/multi_prefecture_pilot.json
+      - name: Audit replacement cohorts on a change to the diagnostic
+        if: github.event_name == 'push'
+        timeout-minutes: 7
+        env:
+          EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+          EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
+          EVIDENCE_REGION: ${{ vars.EVIDENCE_REGION }}
+          EVIDENCE_POLICY_EVIDENCE: ${{ vars.EVIDENCE_POLICY_EVIDENCE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.EVIDENCE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
+          ROBOT_STATE_REVISION: ${{ needs.freeze-inputs.outputs.robot_state_revision }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: |
+          set -euo pipefail
+          if git diff --name-only HEAD^ HEAD -- scripts/audit_replacements.py | grep -Fxq scripts/audit_replacements.py; then
+            python scripts/audit_replacements.py
+          fi
