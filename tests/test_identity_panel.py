@@ -11,7 +11,7 @@ SECOND = "00234567899"
 KEY = b"\x01" * 32
 
 
-def fixture(*rows, day="2026-03-01", tag="one", authority="a"):
+def fixture(*rows, day="2026-03-01", tag="one", authority="a", digest="a" * 64):
     source = {
         "authority_key": authority,
         "register_key": "main",
@@ -28,7 +28,7 @@ def fixture(*rows, day="2026-03-01", tag="one", authority="a"):
             "record_locator": f"synthetic-location-{i}",
             "source_row_ordinal": i,
             "source_status": "listed",
-            "capture_sha256": "a" * 64,
+            "capture_sha256": digest,
             "identifier_field_raw": FIRST,
             "identifiers": [FIRST],
             **row,
@@ -44,7 +44,7 @@ def fixture(*rows, day="2026-03-01", tag="one", authority="a"):
         "source_count": 1,
         "record_count": n,
         "status_counts": {"listed": n},
-        "sources": [{**source, "sha256": "a" * 64}],
+        "sources": [{**source, "sha256": digest}],
     }
     raw = companies.encode({"meta": meta, "records": records})
     spec = {"bytes": len(raw), "sha256": companies.digest(raw)}
@@ -206,3 +206,32 @@ class IdentityTests(unittest.TestCase):
         decisions = audit([inputs])["decisions"]
         self.assertNotIn("missing", decisions)
         self.assertNotIn("corporate_filter_hold", decisions)
+
+    def test_short_fields_require_another_date_and_capture_and_stay_held(self):
+        def pending(day="2026-04-04", sha="b" * 64, **edit):
+            return fixture(
+                {"identifiers": [], "identifier_field_raw": FIRST[1:], **edit},
+                day=day,
+                tag="later",
+                digest=sha,
+            )
+
+        eligible = build_panel([fixture(), pending()], KEY)
+        self.assertEqual(eligible["summary"]["short_numeric_with_evidence"], 1)
+        full, short = eligible["edges"]
+        self.assertEqual(short["decision"], "raw_only")
+        self.assertIsNone(short["study_id"])
+        self.assertIsNone(short["alias_ref"])
+        self.assertEqual(
+            short["review_evidence"],
+            [{"version": full["version"], "row_ref": full["row_ref"]}],
+        )
+        for held in [
+            pending(sha="a" * 64),
+            pending(day="2026-03-01"),
+            pending(name="Different SRL"),
+            pending(identifier_field_raw=SECOND[2:]),
+        ]:
+            result = build_panel([fixture(), held], KEY)
+            self.assertEqual(result["summary"]["short_numeric_with_evidence"], 0)
+            self.assertFalse(any("review_evidence" in e for e in result["edges"]))

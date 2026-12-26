@@ -76,6 +76,27 @@ def _reference(secret, kind, value):
     return hmac.digest(secret, message, "sha256").hex()
 
 
+def _review_key(row, number, shape, secret):
+    """Match only the significant digits already present on both sources.
+
+    Review hints are scoped separately from study IDs. No padding, code
+    validation of a guessed value, or recovery of an absent identifier.
+    """
+    if not number and shape != "short_numeric":
+        return None
+    digits = number.lstrip("0") if number else row["identifier_field_raw"].strip()
+    if not re.fullmatch(r"[1-9][0-9]{8,9}", digits):
+        return None
+    form = companies.corporate_name(row["name"])
+    if not form or not form[1]:
+        return None
+    return _reference(
+        secret,
+        "review-hint",
+        [row["authority_key"], row["register_key"], digits, form[2]],
+    )
+
+
 def _collect(inputs, secret):
     versions = defaultdict(dict)
     signatures = defaultdict(set)
@@ -145,7 +166,8 @@ def _collect(inputs, secret):
                         # Only names admitted by the same corporate field filter.
                         # Bind to this code so identical names cannot form links.
                         alias = _reference(secret, "alias", [number, form[1]])
-                candidates.append((locator, number, reason, raw_shape, alias))
+                hint = _review_key(row, number, raw_shape, secret)
+                candidates.append((locator, number, reason, raw_shape, alias, hint))
             choices[version] = {
                 "capture": capture,
                 "rows": sorted(candidates),
@@ -173,6 +195,8 @@ def build_panel(inputs, secret):
     series_dates = defaultdict(set)
     aliases = defaultdict(set)
     decisions, raw_only = Counter(), Counter()
+    witnesses = defaultdict(list)
+    pending = []
     for (key, day), choices in sorted(versions.items()):
         authority, register, population = scopes[key]
         for version, batch in sorted(choices.items()):
@@ -189,7 +213,7 @@ def build_panel(inputs, secret):
                     "rows": len(batch["rows"]),
                 }
             )
-            for locator, number, reason, shape, alias in batch["rows"]:
+            for locator, number, reason, shape, alias, hint in batch["rows"]:
                 token = None
                 if shape:
                     raw_only[shape] += 1
@@ -208,6 +232,10 @@ def build_panel(inputs, secret):
                         series_dates[token, key].add(day)
                         if alias:
                             aliases[token].add(alias)
+                if hint and token:
+                    witnesses[hint].append((day, batch["capture"], version, locator))
+                elif hint and reason == "raw_only" and len(choices) == 1:
+                    pending.append((len(edges), day, batch["capture"], hint))
                 decisions[reason] += 1
                 edges.append(
                     {
@@ -226,6 +254,18 @@ def build_panel(inputs, secret):
                 )
     if len({(e["version"], e["row_ref"]) for e in edges}) != len(edges):
         raise ValueError("Duplicate observation reference")
+    # Another date and another source fingerprint are both necessary.
+    # Record only references to evidence, never give the held row an ID.
+    supported = 0
+    for index, day, capture, hint in pending:
+        evidence = [
+            {"version": version, "row_ref": ref}
+            for when, digest, version, ref in witnesses[hint]
+            if when != day and digest != capture
+        ]
+        if evidence:
+            edges[index]["review_evidence"] = evidence
+            supported += 1
     linked = decisions["candidate_link"]
     summary = {
         "rule": RULE,
@@ -241,6 +281,7 @@ def build_panel(inputs, secret):
             {k for (k, _), days in series_dates.items() if len(days) > 1}
         ),
         "raw_only_rows": sum(raw_only.values()),
+        "short_numeric_with_evidence": supported,
         "raw_only": dict(raw_only),
         "decisions": dict(decisions),
     }
@@ -293,12 +334,16 @@ def audit(inputs):
         "keys_with_name_variants",
         "repeated_same_series",
         "raw_only_rows",
+        "short_numeric_with_evidence",
     ):
         if 0 < summary[key] < 10:
             summary[key] = None
     if summary["held_rows"] is None or summary["linked_rows"] is None:
         summary["linked_rows"] = summary["held_rows"] = None
         summary["decisions"] = {}
+    short = summary["raw_only"].get("short_numeric", 0)
+    if not short or 0 < short - (summary["short_numeric_with_evidence"] or 0) < 10:
+        summary["short_numeric_with_evidence"] = None
     if summary["raw_only_rows"] is None:
         summary["raw_only"] = {}
     return summary
