@@ -6,10 +6,13 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,26);
-assert.equal(nationalData.authorities,103);
-assert.equal(nationalData.partial_authorities,29);
+assert.equal(documents.length,29);
+assert.equal(nationalData.authorities,106);
+assert.equal(nationalData.partial_authorities,32);
 const recentDocuments=new Map([
+  ['salerno',['listed','2026-12-26',215,'000b4155ad1c636c997e870a0e9c339f41964ffc1c47468467db16eabef695b1',/215 iscrizioni riportate nella sezione I, terra e materiali inerti/]],
+  ['sondrio',['applicant','2026-12-26',27,'ffe38a0973a4a2842a9cdd1d625d197cb76e65bbd74f7a23cb3afdb7784a9325',/27 domande verificate nel foglio delle richiedenti/]],
+  ['varese',['listed','2026-12-26',79,'48de2eebe40eaf0611e12b24b549fbd49d1751e3c0e91ee07092273b9559bf6a',/79 iscrizioni riportate nella sezione I, terra e materiali inerti/]],
   ['trieste',['listed','2026-12-26',39,'a3dcb7c53d445acccdd5aea389f170d376be327257f16588de8a80b03f9ecfeb',/Per Trieste contiamo 39 iscrizioni nella sola sezione I/]],
   ['verbano-cusio-ossola',['applicant','2026-12-26',73,'b4b778d73dc4c9fe785af68b48317b3a18397302b02020f0d52abe642a1890e5',/73 domande nell’elenco del 12 agosto 2025/]],
   ['verona',['applicant','2026-12-26',214,'774a31905ccbd3b009020e7652e372be46af216f7dc77d6400d6a053d7db935c',/Per Verona contiamo 214 domande/]],
@@ -281,8 +284,14 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await positions.first().locator('[data-expand-group]').click();
       assert.equal(await positions.count(),25);
       assert.ok(await positions.first().locator('summary').evaluate(e=>e===document.activeElement));
+      assert.equal(await page.locator('#pos-query').isVisible(),false);
+      // A filter entered nationally remains visible when changing territory.
+      await page.locator('#national-authority').selectOption('all');
       await page.locator('#pos-query').fill('zz_no_position_xyz');
+      await page.locator('#national-authority').selectOption('latina');
+      assert.ok(await page.locator('#pos-query').isVisible());
       await page.locator('#pos-recover').click();
+      assert.ok(await page.locator('#national-authority').evaluate(el=>el===document.activeElement));
       assert.equal(await page.locator('#national-authority').inputValue(),'latina');
       assert.equal(await positions.count(),1);
       await page.locator('#pos-clear').click();
@@ -399,6 +408,9 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         await page.locator('#national-authority').selectOption(key);
         assert.equal(await page.locator('#national-count').innerText(),count+' presenze · 1 elenco');
         assert.match(await page.locator('.documentary-note').innerText(),description);
+        assert.equal(await page.locator('#pos-query').isVisible(),false);
+        assert.equal(await page.locator('#company-information').innerText(),'');
+        assert.equal(await page.locator('#pos-tools').textContent(),'Ordina e impagina');
         assert.equal(await page.locator('.national-series li a').getAttribute('href'),source.source_url);
         assert.equal(await page.locator('.national-series code').textContent(),digest);
         assert.equal(await page.locator('#pos-list summary').count(),1);
@@ -408,6 +420,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       }
       for(const [key,total] of [['oristano',125],['savona',135],['venezia',662],['biella',248],['como',413],['taranto',628],['potenza',1063],['brescia',3187],['brindisi',448],['cagliari',837],['lucca',463]]){
         await page.locator('#national-authority').selectOption(key);
+        assert.ok(await page.locator('#pos-query').isVisible());
         const label=await page.locator('#national-count').innerText();
         assert.equal(label.replace(/\.(?=\d{3} presenze)/,''),String(total)+(key==='potenza'?' presenze · 1 elenco':' presenze · 2 elenchi'));
         assert.equal(await page.locator('.national-series li').count(),key==='potenza'?1:2);
@@ -560,7 +573,10 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         await page.locator('#pref-status').selectOption('unmapped');
         assert.deepEqual(await names.allTextContents(),missing.filter(p=>!mapped(p)).map(p=>p.jurisdiction_name));
         await page.locator('#pref-reset').click();
-      }else assert.equal(await page.locator('#pref-gaps').count(),0);
+      }else{
+        assert.equal(await page.locator('#pref-gaps,[data-pref-filter="missing"]').count(),0);
+        assert.equal(await page.locator('.prefecture-grid a[href^="#registry/"]').count(),directory.length);
+      }
       assert.equal(background.length,priorRequests);
       if(onlyMapped.length){
         await page.locator('[data-pref-filter="missing"]').click();

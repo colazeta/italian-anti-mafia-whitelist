@@ -244,6 +244,7 @@ def test_national_review_keeps_separate_regimes_and_rejects_bad_evidence():
         dict(authority="c", coverage="absent", next_action="review_documentary_roles"),
         dict(authority="a", coverage="national", next_action="review_documentary_roles"),
         dict(authority="b", coverage="corporate_only", next_action="review_documentary_roles")])
+    assert ops.review_summary(q).count("| Prima presenza |") == 2
     assert q["selected_reviews"] == [dict(authority="a", coverage="national", automation_next_gate={})]
     assert q["first_presence"] == [
         dict(authority="d", coverage="absent", automation_next_gate={
@@ -337,8 +338,21 @@ def test_deploy_readback_keeps_all_seven_files_and_never_uses_stale_census(tmp_p
     assert ops.main() == 0
     assert "deployment_readback" in capsys.readouterr().out
     table = summary.read_text()
-    assert "Prima presenza" in table and "Estensione" in table and "https:" not in table
-    assert str(json.loads(expected["presenze.json"])["total"]) in table
+    data = json.loads(expected["presenze.json"])
+    robots = json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes())["robots"]
+    roster = {r["authority_key"] for r in robots}
+    covered = {r["authority_key"] for r in data["series"] if r["presences"]}
+    partial = {r["authority_key"] for r in data["series"]
+               if r.get("coverage") in {"documentary_only", "corporate_only"}}
+    # Empty first-presence queues have no placeholder row. Keep the extension
+    # queue for every partial authority, including those without both sources.
+    for title, keys in (("Prima presenza", roster - covered), ("Estensione", partial)):
+        rows = [line.split("|")[2].strip() for line in table.splitlines()
+                if line.startswith(f"| {title} |")]
+        assert sorted(rows) == sorted(keys)
+    assert f"{len(covered)}/{len(roster)} autorità" in table
+    assert f"{len(roster - covered)} senza presenze" in table
+    assert str(data["total"]) in table and "https:" not in table
     pages.assert_called_once()
     monkeypatch.setattr(ops, "verify_national", Mock(side_effect=ValueError("Live national register mismatch")))
     assert ops.main() == 1

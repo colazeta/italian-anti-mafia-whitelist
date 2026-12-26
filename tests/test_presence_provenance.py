@@ -36,7 +36,11 @@ def test_national_exports_share_the_selected_source_and_population():
         assert row['date_basis'] in {'observation', 'source_reference'}
         if row.get('coverage') == 'documentary_only':
             assert row['date_basis'] == 'observation'
-            assert row['digest_basis'] == 'raw'
+            if row['source_key'] == 'varese-observed-20261226':
+                assert row['digest_basis'] == 'semantic'
+                assert row['sha256'] == '48de2eebe40eaf0611e12b24b549fbd49d1751e3c0e91ee07092273b9559bf6a'
+            else:
+                assert row['digest_basis'] == 'raw'
             continue
         source = selected.pop(row['source_key'])
         assert row['reference_date'] == source['reference_date']

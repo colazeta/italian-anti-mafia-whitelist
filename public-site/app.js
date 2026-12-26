@@ -264,6 +264,9 @@ function documentaryNote(rows){
   if(rows.length!==1||rows[0].coverage!=='documentary_only')return '';
   const row=rows[0];
   const notes={
+    'salerno-observed-20261226':'215 iscrizioni riportate nella sezione I, terra e materiali inerti.',
+    'sondrio-observed-20261226':'27 domande verificate nel foglio delle richiedenti.',
+    'varese-observed-20261226':'79 iscrizioni riportate nella sezione I, terra e materiali inerti.',
     'siena-observed-20261226':'Per Siena contiamo 14 iscrizioni riportate nel PDF, anche con scadenza trascorsa. Le domande restano escluse.',
     'verona-observed-20261226':'Per Verona contiamo 214 domande con data e identificativo verificati.',
     'verbano-cusio-ossola-observed-20261226':'73 domande nell’elenco del 12 agosto 2025. Lo stato attuale può essere cambiato.',
@@ -305,7 +308,7 @@ function presencePanel(seriesKey='all',companies=null){
     <strong id="national-count">${fmt(total)} presenze · ${rows.length} ${rows.length===1?'elenco':'elenchi'}</strong>
     ${detail?`<p>${fmt(detail.listed)} iscritte · ${fmt(detail.renewal_update_in_progress)} aggiornamenti in corso · ${fmt(detail.pending)} domande</p>`:''}
     ${rows.some(r=>r.coverage==='corporate_only')?'<p>Copertura societaria parziale. Sono conteggiate solo le posizioni societarie verificate. Zero schede pubblicabili non significa nessuna domanda.</p>':''}
-    ${rows.some(r=>r.coverage==='documentary_only')?'<p>Per gli elenchi parziali documentali contiamo solo le righe verificate. La data indica quando abbiamo consultato la fonte.</p>':''}
+    ${!note&&rows.some(r=>r.coverage==='documentary_only')?'<p>Negli elenchi parziali la data di osservazione indica la consultazione della fonte.</p>':''}
     ${note?`<p class="documentary-note">${esc(note)}</p>`:''}
     <p>La Prefettura può avere pubblicato edizioni successive. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a></p>
     <div id="company-information"></div>
@@ -593,10 +596,10 @@ function nationalCoverage(directory){
     }).join('')}</ul></section>`;
   }
   return `<div class="public-banner" id="pref-coverage">
-      <div>Registro <span id="pref-ratio">${fmt(published)}/${fmt(total)} (${percent})</span></div>
+      <div>Autorità con dati <span id="pref-ratio">${fmt(published)}/${fmt(total)} (${percent})</span></div>
       <progress aria-label="Autorità con dati pubblicati" value="${published}" max="${total||1}"></progress>
       <div>Pagina ufficiale <span id="pref-linked">${fmt(linked)}/${fmt(total)}</span></div>
-      ${available?`<div>Iscritte e richiedenti <span id="pref-roles">${fmt(complete)}/${fmt(total)}</span> autorità · <span id="pref-scopes">${fmt(scopes.filter(scopeComplete).length)}/${fmt(scopes.length)}</span> registri</div>`:'<div>Dettaglio delle fonti temporaneamente non disponibile.</div>'}
+      ${available?`<div>Fonti per entrambi gli elenchi <span id="pref-roles">${fmt(complete)}/${fmt(total)}</span> autorità · <span id="pref-scopes">${fmt(scopes.filter(scopeComplete).length)}/${fmt(scopes.length)}</span> registri</div>`:'<div>Dettaglio delle fonti temporaneamente non disponibile.</div>'}
     </div>`+(missing.length?`<details class="pref-gaps" id="pref-gaps">
         <summary>${fmt(missing.length)} autorità senza dati nel registro</summary>
         ${group(mapped,'mapped','Fonti individuate, dati da pubblicare')}
@@ -731,7 +734,8 @@ function drawPrefectures(){
   const documentary=directory.filter(r=>r.mapping_status==='partial'&&r.documentary).length;
   const corporate=(counts.partial||0)-documentary;
   const missing=directory.length-(counts.published||0)-(counts.partial||0);
-  const coverageFilters=[['all','Tutte',directory.length],['published','In archivio',counts.published||0],['corporate','Solo società',corporate],['documentary','Documentale',documentary],['missing','Senza dati',missing]];
+  const coverageFilters=[['all','Tutte',directory.length],['published','In archivio',counts.published||0],['corporate','Solo società',corporate],['documentary','Documentale',documentary]];
+  if(missing)coverageFilters.push(['missing','Senza dati',missing]);
   const coverageButtons=coverageFilters.map(([k,label,n])=>`<button class="pref-quick-filter" data-pref-filter="${k}" aria-pressed="${prefectureState.status===k}"><strong>${fmt(n)}</strong><span>${label}</span></button>`).join('');
   const mapped=directory.filter(authorityComplete).length;
   const options=[['all','Tutte'],['mapped',`Iscritte e richiedenti (${mapped})`],['unmapped',`Da verificare (${directory.length-mapped})`]];
