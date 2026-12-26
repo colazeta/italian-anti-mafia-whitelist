@@ -1,0 +1,48 @@
+from pathlib import Path
+import pytest
+
+
+@pytest.fixture
+def check(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    import depth_workbooks
+    return depth_workbooks
+
+
+def test_bindings(check):
+    for key in ("vicenza", "terni", "mantova"):
+        pins = check.pins(key)
+        assert len(pins) == len(check.PAIRS[key]) == (2 if key == "vicenza" else 1)
+        assert all(len(p["sha256"]) == 64 and 0 < p["byte_size"] < 125000 for p in pins)
+    assert check.pins("vicenza")[1]["sha256"] == check.OBSERVATIONS["vicenza"]["sha256"]
+
+
+def test_report_is_closed(check, monkeypatch, capsys):
+    counts = dict(listed=123, listed_rows=200, applicant_rows=30)
+    assert check.validate(dict(counts, name="private", unknown=12)) == counts
+    for value in (True, "private", 10001, -1):
+        with pytest.raises(ValueError):
+            check.validate(dict(counts, listed=value))
+    with pytest.raises(ValueError):
+        check.checked(b"", check.pins("mantova")[0])
+
+    def fail(*args):
+        print("private")
+        raise ValueError("private")
+
+    monkeypatch.setattr(check, "analyze", fail)
+    assert check.main(["terni", "."]) == 0
+    out, err = capsys.readouterr()
+    assert "private" not in err + out and '"refused": 20' in out
+    monkeypatch.setattr(check, "process", fail)
+    assert check.main(["mantova"]) == 1
+    out, err = capsys.readouterr()
+    assert "private" not in err + out and "blocked" in out
+
+
+def test_terni_diagnostics_not_approval(check, tmp_path, monkeypatch):
+    import depth_terni
+    monkeypatch.setattr(check, "pins", lambda key: [])
+    monkeypatch.setattr(depth_terni, "diagnostics", lambda: dict(listed=50, listed_rows=55, applicant_rows=25))
+    result = check.analyze("terni", tmp_path)
+    assert not result["candidate"] and "applicant" not in result["counts"]
