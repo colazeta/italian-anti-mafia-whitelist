@@ -68,3 +68,7 @@ La [verifica protetta #509](https://github.com/colazeta/italian-anti-mafia-white
 
 Nello stesso controllo Asti, sulle due copie esatte già verificate con data di pagina 11 novembre, il censimento di geometrie delle celle è distinto dagli ancoraggi testuali del parser posizionale. Le righe fisiche sono separate in categorie strutturali, incluse le celle unite o le eccezioni irrisolte; per le richiedenti si verifica la funzione di ciascuna delle sette intestazioni. Il risultato è diagnostico, non un denominatore logico approvato. Il parser in produzione e i suoi gate restano invariati.
 
+
+### Mantova's abbreviated workbooks
+
+On 26 December 2026 the national robot state for Mantova had two HTML resources and no workbook. The [official White List page](https://prefettura.interno.gov.it/it/prefetture/mantova/evidenza/white-list) uses labels such as `WL MN_agg. 28 AGOSTO 2026` and an Excel file named `wl-mn_agg-28-agosto-2026_1.xlsx`. Discovery now accepts this label and file family together, on that page and in the ministry's directory 53 only. It follows actual links and keeps the workbook in review. Neither the file name nor the label settles which populations the workbook contains or dates a register edition.
