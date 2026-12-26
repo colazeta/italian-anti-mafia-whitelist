@@ -42,6 +42,8 @@ Per ogni coppia si contano quattro casi disgiunti nella stessa riga. Sono presen
 
 Un valore presente su un lato solo può dipendere dalla proiezione pubblica. Serve una verifica della fonte per attribuire la causa. Il localizzatore fisico può rimandare a una pagina, una riga di foglio o un riferimento nativo. Una segnalazione di conflitto data e una coppia malformata sono conteggi separati, anche sulla stessa riga.
 
+Per le righe con solo identificativo grezzo il rapporto distingue undici cifre ASCII, sedici caratteri alfanumerici ASCII, soli caratteri non alfanumerici e altre forme. La classificazione riguarda il testo dopo aver eliminato gli spazi esterni e non valida alcun codice. Il log riporta fino a cinque serie con il maggior numero assoluto di casi per ogni controllo. Il confronto non corregge per la dimensione delle edizioni.
+
 La verifica delle ripetizioni confronta soltanto righe con denominazione e identificativo estratto nella medesima edizione. Verifica uguaglianza esatta di denominazione, identificativi, sedi, stato, esito, date selezionate, attività richieste e sezioni. Conserva l'ordine degli elenchi e distingue stringhe differenti. Si contano righe eleggibili, gruppi ripetuti e tutte le righe dei gruppi ripetuti. I valori confrontati restano in memoria. Questa verifica non identifica imprese uniche e non elimina osservazioni.
 
 ### Controlli interni su PostgreSQL 18
@@ -50,7 +52,7 @@ Il modulo `semantic.internal_census` espone `audit(conn)` per una connessione ps
 
 `semantic.edition_census.edition_audit(conn)` usa un'altra transazione di sola lettura. Raggruppa le osservazioni effettivamente proiettate per serie, edizione e singola proiezione riuscita. Le edizioni prive di proiezione non ricevono uno zero. Aggrega separatamente identificativi, sedi, rapporti, procedimenti e settori prima di collegarli. Più esecuzioni riuscite della riconciliazione sulla stessa osservazione rimangono distinte dalle decisioni univoche. Non sommare versioni alternative. Confrontare i due rapporti soltanto su una base stabile.
 
-La CI verifica il caso sintetico con una chiave composta. Il [pilota di Cosenza](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/workflows/cosenza-content-capture.yml) applica entrambe le letture alle due edizioni congelate, dopo il controllo di idempotenza e prima dell'esportazione. Il log riporta solo misure aggregate. Il confronto con le tabelle globali vale unicamente nel database effimero isolato del pilota. Non estendere i risultati alle altre autorità. Nessuna nuova connessione al database nazionale o esportazione di dati individuali.
+La CI verifica il caso sintetico con una chiave composta. Il [pilota di Cosenza](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/workflows/cosenza-content-capture.yml) applica entrambe le letture alle due edizioni congelate, dopo il controllo di idempotenza e prima dell'esportazione. Il riepilogo del job mostra per ogni oggetto il numero di righe, gli attributi con almeno un valore SQL non nullo e i vincoli con corrispondenze. Il log riporta solo misure aggregate. Il confronto con le tabelle globali vale unicamente nel database effimero isolato del pilota. Non estendere i risultati alle altre autorità. Nessuna nuova connessione al database nazionale o esportazione di dati individuali.
 
 ## Prima rilevazione offline
 

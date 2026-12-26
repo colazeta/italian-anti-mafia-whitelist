@@ -168,7 +168,17 @@ jobs:
           from white_list_archive.semantic.internal_census import audit
           from white_list_archive.semantic.edition_census import edition_audit, check_pilot
           with psycopg.connect(os.environ["TEST_DSN"]) as conn:
-              report = check_pilot(audit(conn)["objects"], edition_audit(conn))
+              objects = audit(conn)["objects"]
+              report = check_pilot(objects, edition_audit(conn))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print("### Frozen Cosenza pilot only\n", file=out)
+              print("Object | Rows | Columns with values | Columns | FK with matches | Declared FK", file=out)
+              print("---|---:|---:|---:|---:|---:", file=out)
+              for item in objects:
+                  attrs, links = item["attributes"], item["foreign_keys"]
+                  values = (item["table"], item["rows"], sum(a["non_null"] > 0 for a in attrs.values()),
+                            len(attrs), sum(k["check"] == "MEASURED" for k in links), len(links))
+                  print(" | ".join(map(str, values)), file=out)
           print("Cosenza pilot census", json.dumps(report, sort_keys=True))
           PY
       - name: Export real database population manifest

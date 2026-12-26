@@ -201,6 +201,8 @@ class CensusTest(unittest.TestCase):
         )
         self.assertEqual(totals["application_date.both"], 6)
         self.assertEqual(totals["malformed_date_pairs"], 6)
+        self.assertEqual(totals["raw_shape.other"], 1)
+        self.assertEqual(totals["both_date_flags"], 6)
         self.assertEqual(totals["conflict_flags"], 6)
         self.assertEqual(totals["without_physical_locator"], 0)
         self.assertEqual(totals["rows_in_repeated_groups"], 2)

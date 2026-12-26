@@ -87,6 +87,9 @@ def check_pilot(objects, editions):
         e["series_code"] != "cosenza-combined" for e in editions
     ):
         raise ValueError("Unexpected pilot scope")
+    observed = {e["edition_code"]: e["observations"] for e in editions}
+    if observed != {"2026-06-28": 1327, "2026-08-03": 1334}:
+        raise ValueError("Frozen edition denominators changed")
     tables = {t["table"]: t["rows"] for t in objects}
     for metric, name in (
         ("observations", "entity"),
@@ -109,12 +112,16 @@ def check_pilot(objects, editions):
     return {
         "objects": len(objects),
         "populated": sum(o["rows"] > 0 for o in objects),
+        "empty_tables": sorted(o["table"] for o in objects if o["rows"] == 0),
+        "attributes_with_values": sum(
+            a["non_null"] > 0 for o in objects for a in o["attributes"].values()
+        ),
         "attributes": sum(len(o["attributes"]) for o in objects),
         "declared_links": len(links),
         "links_in_scope": sum(k["target"] in tables for k in links),
         "links_with_matches": sum(k["check"] == "MEASURED" for k in links),
         "editions": [
-            {k: v for k, v in e.items() if isinstance(v, int)}
-            for e in sorted(editions, key=lambda e: e["observations"])
+            {k: v for k, v in e.items() if isinstance(v, int) or k == "edition_code"}
+            for e in sorted(editions, key=lambda e: e["edition_code"])
         ],
     }

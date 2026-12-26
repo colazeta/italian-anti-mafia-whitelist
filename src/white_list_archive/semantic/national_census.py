@@ -115,6 +115,20 @@ def _diagnostics(row, present):
         else:
             cell = "structured_only" if structured else "neither"
         result[feature + "." + cell] += 1
+    if result["identifiers.raw_only"]:
+        token = row["identifier_field_raw"].strip()
+        if token.isascii() and token.isdecimal() and len(token) == 11:
+            shape = "eleven_digits"
+        elif token.isascii() and token.isalnum() and len(token) == 16:
+            shape = "sixteen_alphanumeric"
+        elif not any(c.isalnum() for c in token):
+            shape = "punctuation_only"
+        else:
+            shape = "other"
+        result["raw_shape." + shape] += 1
+    result["both_date_flags"] += int(
+        present["date_conflict"] and has_text(fields.get("malformed_date_pairs"))
+    )
     result["malformed_date_pairs"] += int(has_text(fields.get("malformed_date_pairs")))
     result["conflict_flags"] += int(present["date_conflict"])
     result["without_physical_locator"] += int(not present["physical_locator"])
@@ -128,6 +142,11 @@ def _check_counts(metrics, denominator):
             raise ValueError("Field cross-tab denominators do not reconcile")
         for c in CELLS:
             metrics.setdefault(feature + "." + c, 0)
+    if (
+        sum(n for k, n in metrics.items() if k.startswith("raw_shape."))
+        != metrics["identifiers.raw_only"]
+    ):
+        raise ValueError("Unclassified raw identifier field")
     if metrics["rows"] != denominator:
         raise ValueError("Audit denominator mismatch")
 
