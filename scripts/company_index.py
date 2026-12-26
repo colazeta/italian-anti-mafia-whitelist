@@ -272,7 +272,7 @@ def reason(row, number, form, variants):
 
 
 def review_form(name):
-    """Recognise an explicit trailing qualifier only in the research replay."""
+    """Recognise only a trailing qualifier on an otherwise accepted corporate name."""
     if not companies._ALLOWED_NAME.fullmatch(name):
         return None
     match = re.fullmatch(r"(.+?) +(?:UNIPERSONALE|A SOCIO UNICO)", name, re.I | re.ASCII)
@@ -296,7 +296,7 @@ def suffix_group(name):
     return "unresolved"
 
 
-def diagnose(registry, base, merged, national):
+def diagnose(registry, base, merged, national, *, collect=None):
     """Match the historic filter context, but count only still-selected editions."""
     identities = defaultdict(set)
     qualified = defaultdict(set)
@@ -331,10 +331,21 @@ def diagnose(registry, base, merged, national):
             cause = reason(row, number, form, identities[number])
             counts[cause] += 1
             if cause == "unrecognised_suffix":
-                detail[suffix_group(row["name"])] += 1
+                group = suffix_group(row["name"])
+                if collect is not None:
+                    from suffix_markers import classify
+                    group = classify(row["name"], group)
+                detail[group] += 1
                 alternative = review_form(row["name"])
                 if alternative and reason(row, number, alternative, qualified[number]) == "admitted":
                     candidates += 1
+                    if collect is not None:
+                        collect[key].append((alternative[2], dict(
+                            name="", identifier=number, form=alternative[0], status=row["source_status"],
+                            listed=companies._date(row.get("observed_listing_date")),
+                            expiry=companies._date(row.get("observed_expiry_date")),
+                            application=companies._date(row.get("application_date")),
+                            sections=companies._sections(row.get("requested_activities", [])))))
         admitted = counts.pop("admitted", 0)
         if (admitted != len(old["rows"]) or admitted < len(active["rows"])
                 or sum(counts.values()) + admitted != series["presences"]):
@@ -347,6 +358,64 @@ def diagnose(registry, base, merged, national):
     if detail:
         report.update(suffix_detail=dict(detail), qualified_for_review=candidates)
     return report
+
+
+REVIEWED_COHORT = "436c2ac1efd44f286c25935028d68c84a9752645791e0c7d92fdad4527f83646"
+REVIEWED_REGISTRY = "c1f935b54d1cd49729ce7b6b81824af9379e1fc674c0ae52ac144867072225b7"
+
+
+# These series had already been superseded at review. Never restore their old rows.
+SUPERSEDED = frozenset("""
+biella-applicants biella-listed
+brescia-applicants brescia-listed
+brindisi-applicants brindisi-listed
+cagliari-applicants cagliari-listed
+como-applicants como-listed
+lucca-applicants lucca-listed
+potenza-combined taranto-applicants
+taranto-listed
+""".split())
+
+
+def reviewed_additions(registry, base, data, additions):
+    """Authenticate the original set even when later editions displace a subset."""
+    dates = {s["key"]: s["date"] for s in data["series"]}
+    original = [s for s in base["series"] if s["key"] not in SUPERSEDED]
+    if any(dates[s["key"]] != s["date"] for s in original):
+        frozen = dict(series=[dict(source_key=s["key"], presences=s["total"]) for s in original])
+        additions = defaultdict(list)
+        diagnose(registry, base, base, frozen, collect=additions)
+    reviewed = [[s["key"], s["date"], item] for s in original
+                for _, item in additions.get(s["key"], [])]
+    if len(reviewed) != 373 or digest(encode(sorted(reviewed, key=encode))) != REVIEWED_COHORT:
+        raise ValueError("Unrecognised single-member cohort")
+    return {s["key"]: additions[s["key"]] for s in original
+            if s["key"] in additions and dates[s["key"]] == s["date"]}
+
+
+def recover(data, additions):
+    """Only add observations in the active, unchanged editions. Reject collisions."""
+    existing = defaultdict(set)
+    for series in data["series"]:
+        for item in series["rows"]:
+            identity = companies.corporate_name(item["name"])[2] if item["name"] else (item["form"], "")
+            existing[item["identifier"]].add(identity)
+    updated = []
+    accepted = []
+    for series in data["series"]:
+        key = series["key"]
+        rows = list(series["rows"])
+        for identity, item in additions.get(key, []):
+            if existing.get(item["identifier"]):
+                raise ValueError("Additional corporate identity needs reconciliation")
+            rows.append(item)
+            accepted.append([key, series["date"], item])
+        updated.append(dict(series, rows=sorted(rows, key=encode)))
+    if len(accepted) != sum(map(len, additions.values())):
+        raise ValueError("Unselected company series")
+    result = dict(data, series=updated)
+    validate(result)
+    return result, digest(encode(sorted(accepted, key=encode)))
 
 
 def build(preview=False, site=SITE):
@@ -368,6 +437,16 @@ def build(preview=False, site=SITE):
                 supplements.append(pending)
             print('Preview only. The new corporate release is pending protected replay.')
     data = combine(base, supplements)
+    from white_list_archive.publishing.presences import exports
+    national = json.loads(exports(SELECTOR.parent)['presenze.json'])
+    additions = defaultdict(list)
+    baseline = diagnose(registry, base, data, national, collect=additions)
+    print(encode(dict(before_recovery=baseline)).decode())
+    if digest(body) == REVIEWED_REGISTRY:
+        additions = reviewed_additions(registry, base, data, additions)
+        data, cohort = recover(data, additions)
+        count = sum(map(len, additions.values()))
+        print(encode(dict(recovered=count, cohort_sha256=cohort, residual=baseline["total"]-count)).decode())
     result = report(data)
     dest = site/'data/companies.json'
     if dest.is_symlink():
@@ -377,10 +456,7 @@ def build(preview=False, site=SITE):
     from white_list_archive.publishing.minimal_positions import render
     minimal = render(SELECTOR.parent, body, data)
     from white_list_archive.publishing.access_audit import partition
-    from white_list_archive.publishing.presences import exports
-    national = json.loads(exports(SELECTOR.parent)['presenze.json'])
     partition(national, data, json.loads(minimal))
-    print(encode(dict(residual_diagnosis=diagnose(registry, base, data, national))).decode())
     output('companies', dict(result, minimal_file=dict(bytes=len(minimal), sha256=digest(minimal))))
     print(encode(result).decode())
 
