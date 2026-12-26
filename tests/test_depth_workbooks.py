@@ -46,3 +46,11 @@ def test_terni_diagnostics_not_approval(check, tmp_path, monkeypatch):
     monkeypatch.setattr(depth_terni, "diagnostics", lambda: dict(listed=50, listed_rows=55, applicant_rows=25))
     result = check.analyze("terni", tmp_path)
     assert not result["candidate"] and "applicant" not in result["counts"]
+
+
+def test_all_ragusa_members(check):
+    pins = check.pins("ragusa")
+    assert len(set(check.PAIRS["ragusa"])) == len(pins) == 11
+    assert len({p["sha256"] for p in pins}) == len({p["url"] for p in pins}) == 11
+    assert pins[-1]["sha256"] == check.OBSERVATIONS["ragusa"]["sha256"]
+    assert pins[-1]["url"] == check.OBSERVATIONS["ragusa"]["url"]
