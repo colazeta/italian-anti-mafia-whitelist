@@ -55,6 +55,8 @@ GROUPS = {
         shared_variants divergent_variants one_reader_variants same_position_date_disagreements""",
     "rovigo_listing_review": """header_verified aligned_rows threshold_met candidate_keys
         held_native held_docbook""",
+    "rovigo_ordered_review": """shared_candidates contiguous order_verified prefix_matches
+        suffix_matches ambiguous_gap aligned_rows threshold_met candidate_keys held_native held_docbook""",
     "latina_application_review": "threshold_met candidate_keys held_or_repeated_keys",
     "flat_applicant_text": """native_candidates eligible_rows unique_anchors literal_rows overlaps
         all_text_in_order""",
