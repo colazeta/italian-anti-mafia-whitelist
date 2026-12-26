@@ -1,7 +1,7 @@
 name: White List operational queues
 on:
   workflow_run:
-    workflows: ["Transform reviewed captures into private observations"]
+    workflows: ["Transform reviewed captures into private observations", "Public retro portal"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -10,7 +10,6 @@ on:
     paths:
       - '.github/workflows/operational-queues.yml'
       - 'scripts/operational_queues.py'
-      - 'data/publication/public_snapshot.json'
       - 'data/publication/reuse_requests/**'
 
 permissions:
@@ -22,7 +21,16 @@ concurrency:
 
 jobs:
   reconcile:
-    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository)
+    # A selector push starts Pages first. Do not compare it with the previous live release.
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+        (github.event.workflow_run.head_repository.full_name == github.repository &&
+         github.event.workflow_run.head_branch == 'main' &&
+         (github.event.workflow_run.name == 'Transform reviewed captures into private observations' ||
+          (github.event.workflow_run.name == 'Public retro portal' &&
+           github.event.workflow_run.event == 'push' &&
+           github.event.workflow_run.conclusion == 'success'))))
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -38,5 +46,5 @@ jobs:
       - name: Reconcile selected data and prepare private reviews
         env:
           GH_TOKEN: ${{ github.token }}
-          SOURCE_RUN: ${{ github.event.workflow_run.id }}
+          SOURCE_RUN: ${{ github.event.workflow_run.name == 'Transform reviewed captures into private observations' && github.event.workflow_run.id || '' }}
         run: python scripts/operational_queues.py
