@@ -1,4 +1,5 @@
 """Synthetic workbooks only. A complete label is still only a review signal."""
+from datetime import date
 from hashlib import sha256
 from io import BytesIO
 import json
@@ -56,6 +57,74 @@ def test_in_review_is_neither_a_first_application_nor_a_renewal():
     counts = labels.label_counts(buf.getvalue(), "terni")
     assert counts["in_review_tabs"] == 1 and counts["in_review_cells"] == 3
     assert not any(n for k, n in counts.items() if k.startswith(("initial_application", "applicant", "renewal")))
+
+
+def mantova_workbook(*rows, change=None):
+    book = Workbook()
+    sheet = book.active
+    header = ["N O T E", "CODICE FISCALE - PARTITA IVA", "Data di iscrizione",
+              "Data di scadenza", "Istruttoria in corso"]
+    for i, row in enumerate([header, *rows], start=16):
+        for j, value in enumerate(row, start=14):
+            sheet.cell(i, j, value)
+    if change:
+        change(sheet)
+    payload = BytesIO()
+    book.save(payload)
+    return payload.getvalue()
+
+
+def test_mantova_same_row_signals_are_distinct_from_unique_typed_subset(monkeypatch):
+    day, note = date(2026, 8, 1), "NUOVA ISCRIZIONE"
+    raw = mantova_workbook(
+        [note, "01234567890", None, None, day],
+        ["Nuova\niscrizione", 12345678901, None, None, day],
+        [note, "REQUEST", None, None, day],
+        [note, "12345678902", None, None, "01/08/2026"],
+        [None, "12345678901", day, day, None],
+        [note, None, day, day, day],
+        ["RINNOVO", None, None, None, day],
+        [note, None, None, None, "31/02/2026"],
+        [note, None, None, None, '=TODAY()'],
+        [note, None, '=""', None, day],
+        [note, None, None, day, day],
+        [note, None, None, None, None],
+        [None, None, None, None, day],
+    )
+    monkeypatch.setitem(labels._MANTOVA, sha256(raw).hexdigest(), len(raw))
+    out = labels.label_counts(raw, "mantova")
+    assert out["mantova_header_matches"] == out["mantova_reviewed_original"] == 1
+    assert out["new_registration_note_cells"] == 10
+    assert out["review_field_cells"] == out["listing_date_field_cells"] == out["expiry_date_field_cells"] == 1
+    assert out["mantova_date_pair_rows"] == out["mantova_date_pair_with_review_rows"] == 1
+    assert out["mantova_review_only_rows"] == 6
+    assert out["mantova_new_review_only_rows"] == 4
+    assert out["mantova_new_review_typed_rows"] == 3
+    assert out["mantova_new_review_unique_id_rows"] == 1
+    assert out["formula_cells"] == out["mantova_formula_rows"] == 2
+    assert out["initial_application_cells"] == 0
+    assert all(type(count) is int and count >= 0 for count in out.values())
+    assert all(value not in json.dumps(out) for value in ("01234567890", "12345678901", "REQUEST", note, "2026"))
+
+
+@pytest.mark.parametrize("case", ["digest", "size", "header", "shift", "hidden", "territory"])
+def test_mantova_layout_requires_exact_reviewed_bytes_visible_sheet_and_header(monkeypatch, case):
+    def change(sheet):
+        if case == "header":
+            sheet["R16"] = "Istruttoria conclusa"
+        elif case == "shift":
+            sheet.insert_cols(14)
+        elif case == "hidden":
+            sheet.parent.create_sheet("Other")
+            sheet.sheet_state = "hidden"
+
+    raw = mantova_workbook(["NUOVA ISCRIZIONE", "01234567890", None, None, date(2026, 8, 1)], change=change)
+    if case != "digest":
+        monkeypatch.setitem(labels._MANTOVA, sha256(raw).hexdigest(), len(raw) + (case == "size"))
+    out = labels.label_counts(raw, "terni" if case == "territory" else "mantova")
+    assert "mantova_new_review_only_rows" not in out
+    assert not out.get("mantova_header_matches")
+    assert out["new_registration_note_cells"] == int(case != "hidden")
 
 
 @pytest.mark.parametrize("value", ["non iscritta", "nessuna impresa richiedente", "in attesa", "prima", "prima iscrizione",
