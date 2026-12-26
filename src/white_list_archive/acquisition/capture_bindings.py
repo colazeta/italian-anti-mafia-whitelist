@@ -206,6 +206,10 @@ def reviewed_label(authority, normal):
     if (authority, normal) == (
             'treviso', 'elenco delle imprese in attesa di iscrizione nella white list'):
         return 'applicant'
+    if (authority, normal) == (
+            'siena', 'elenco dei fornitori, prestatori di servizi ed esecutori di lavori '
+                     'non soggetti a tentativo di infiltrazione mafiosa'):
+        return 'listed'
     if (authority, normal) in {('latina', 'elenco generale dei fornitori'),
                                 ('teramo', 'elenco dei fornitori')}:
         return 'listed'

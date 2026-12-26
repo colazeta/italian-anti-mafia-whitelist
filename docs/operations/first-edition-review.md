@@ -318,8 +318,9 @@ i controlli di pubblicazione.
 
 La [pagina di Siena](https://prefettura.interno.gov.it/it/prefetture/siena/elenco-ditte-white-list)
 presenta un allegato il cui titolo inizia con «Elenco dei fornitori».
-Il controllo delle diciture ora riconosce sia «elenco» sia «elenchi».
-La verifica del ruolo sui fogli di Oristano usa la stessa regola e conserva
-i vincoli territoriali e di unicità. Una dicitura che indica insieme iscritti
-e richiedenti resta ambigua. Il testo del collegamento, da solo, non attribuisce
-una data e non autorizza la pubblicazione.
+La verifica richiede l’intero titolo del collegamento di Siena e la Prefettura
+corrispondente. La forma breve «Elenco dei fornitori» rimane riservata a
+Teramo. Il plurale «Elenchi dei fornitori» resta un indizio generico.
+Il controllo sui fogli di Oristano conserva i vincoli territoriali e di
+unicità. Il testo del collegamento, da solo, non attribuisce una data
+e non autorizza la pubblicazione.

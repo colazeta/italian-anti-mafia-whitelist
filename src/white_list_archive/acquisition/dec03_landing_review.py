@@ -159,7 +159,8 @@ def _population_label(label):
     if re.search(r"\.(?:pdf|xlsx?|docx?|ods)\s*$", label):
         return None
     applicant = bool(re.search(r"\brichiedent[ie]\b|\brichieste?\s+(?:di\s+)?iscrizion[ei]\b", label))
-    listed = bool(re.search(r"\biscritt[ei]\b|\belenc(?:o|hi)\s+dei\s+fornitori\b", label))
+    # The singular alone is authority-specific. See capture_bindings.reviewed_label.
+    listed = bool(re.search(r"\biscritt[ei]\b|\belenchi\s+dei\s+fornitori\b", label))
     if applicant and listed:
         return "ambiguous_combined"
     return "applicant" if applicant else "listed" if listed else None

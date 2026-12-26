@@ -547,7 +547,7 @@ def test_oristano_successor_is_role_origin_and_uniqueness_bounded():
         return f'<a href="{url}">{label}</a>'
     def docs(raw, source=page, authority='oristano'):
         return discover_links(raw.encode(), source, [host], authority)[0]
-    assert docs(anchor(new, "Elenco dei fornitori")) == [new]
+    assert docs(anchor(new, "Elenco dei fornitori")) == []
     assert docs(anchor(new, "Elenchi dei fornitori")) == [new]
     assert docs(anchor(new, "Elenco dei fornitori richiedenti")) == []
     assert docs(anchor(new, "Elenco dei fornitori.ods")) == []
