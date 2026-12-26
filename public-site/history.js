@@ -330,8 +330,7 @@
         section('EDIZIONI ARCHIVIATE',`<p>Una riga per ciascuna edizione di dati distinta. Le versioni del file e le verifiche restano conteggiate separatamente.</p>${editionsTable(editions)}`);
       bind();
     }
-    function renderUpdates() { /* Kept as a no-op for backwards compatibility with app initialisation. */ }
-    return {renderHistory,renderUpdates,state};
+    return {renderHistory,state};
   }
 
   return {scope,count,days,median,events,asOf,frequency,comparison,csv,createController,latestComparablePair,logicalEditions};

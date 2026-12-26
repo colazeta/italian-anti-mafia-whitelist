@@ -204,7 +204,39 @@
 .registry-tools h1{color:var(--blue);font-size:19px;margin:0 auto 0 0}
 .archive-tools{margin-bottom:10px}
 #national-panel .section-body{display:flex;flex-direction:column;padding:10px}
-#national-sources{order:2}
+#national-sources:empty{display:none}
+#national-sources .national-sources{margin:0 0 8px;padding:0;border-top:0;border-bottom:1px solid #aac1d2}
+#national-sources summary,.pos-extra summary{display:list-item;padding:7px 4px;line-height:1.4;color:#184767}
+#view-registry .public-banner a{color:inherit;text-underline-offset:3px}
+#national-panel [hidden]{display:none!important}
+#national-panel .pos-extra{font-size:14px;min-width:0}
+#national-panel .pos-extra summary{font-weight:bold;cursor:pointer}
+#pos-active{font-weight:normal;color:#07534a}
+.pos-extra .toolbar{background:#f1f5f7;border:1px solid #a9b5bd;gap:12px}
+.pos-extra label{min-width:0}
+.pos-extra .toolbar span{flex:1 1 270px;color:#364652;font-size:13px}
+#pos-recover{margin:0 8px 8px}
+#pos-list .minimal-card summary{border-left:3px solid #478681}
+#pos-list details[open] summary{background:#e8eff7}
+#national-panel .pos-filters{margin-bottom:0}
+#national-panel .pos-fields button{font-size:14px;color:#153a62}
+#national-panel .pos-row-summary{scroll-margin-block:12px}
+@media(min-width:981px){
+  #national-positions .pos-table-head{position:sticky;top:50px;z-index:2}
+}
+@media(max-width:600px){
+  #national-sources summary,.pos-extra summary{min-height:44px;padding:11px 2px}
+  .pos-extra .toolbar{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .pos-extra .toolbar span{grid-column:1/-1}
+  .pos-extra label{display:grid;align-content:space-between;font-size:13px}
+  .pos-extra select{margin-top:5px}
+  #app-title{line-height:1.15}
+  .menubar .secondary{grid-column:span 2}
+  #national-panel .pos-filters .pos-search{grid-column:1/-1}
+  #national-panel .pos-filters label:has(#national-authority){grid-column:1/-1}
+  #national-panel .pos-filters #pos-clear{grid-column:1/-1}
+  #national-panel .pos-filters:has(label[hidden] #pos-kind) #pos-clear{grid-column:2}
+}
 #national-positions{display:flex;flex-direction:column}
 #national-panel .pos-filters{
   display:grid;align-items:end;gap:8px;
@@ -226,7 +258,6 @@
 .pos-options select{padding:4px 6px;max-width:100%;min-height:36px;background:white}
 .pos-options a{margin-left:auto}
 #company-csv:not(:disabled){background:#e2f1ed;color:#004e47}
-#company-info{order:2}
 #national-positions #pos-results-title{font-size:14px;margin:0}
 #national-positions .pos-pager{font-size:14px;margin:6px 0}
 #national-positions .pos-page-actions .btn,#national-positions .pos-page-actions input{min-height:36px;font-size:14px}
