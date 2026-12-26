@@ -105,3 +105,44 @@ def test_incomplete_or_duplicate_pending_reviews_are_rejected(inventory):
     reviews.clear()
     with pytest.raises(ValueError):
         directory._source_maps(robots)
+
+
+def test_live_map_compares_both_files_and_retries_only_the_public_origin(tmp_path, monkeypatch):
+    from white_list_archive.publishing import public_snapshot
+    import hashlib
+
+    folder = tmp_path / "public-site"
+    folder.mkdir()
+    reader = b"/* reader */"
+    (folder / "robots.js").write_bytes(reader)
+    monkeypatch.setattr(directory, "ROOT", tmp_path)
+    body = directory.render_directory()
+    profiles = json.loads(body)["robots"]
+    pending = sorted(r["authority_key"] for r in profiles if any(not e["applicant"] for e in r["source_map"]))
+    calls = []
+
+    def fetch(url, size):
+        assert url.startswith(public_snapshot.PAGES_URL)
+        calls.append(url)
+        expected = reader if "/robots.js?" in url else body
+        assert size == len(expected)
+        return b"old" if len(calls) == 1 else expected
+
+    monkeypatch.setattr(public_snapshot, "download", fetch)
+    monkeypatch.setattr(directory.time, "sleep", lambda delay: None)
+    with pytest.raises(ValueError, match="Unexpected public portal"):
+        directory.verify_live("https://example.invalid/")
+    assert not calls
+    receipt = directory.verify_live(public_snapshot.PAGES_URL)
+    assert len(calls) == 3
+    assert receipt["pending"] == pending
+    assert receipt["mapped"] == len(profiles) - len(pending)
+    assert receipt["scopes"] == sum(len(r["source_map"]) for r in profiles)
+    assert receipt["complete_scopes"] == sum(bool(s["applicant"]) for r in profiles for s in r["source_map"])
+    assert receipt["files"] == {"data/robots.json": hashlib.sha256(body).hexdigest(),
+                                "robots.js": hashlib.sha256(reader).hexdigest()}
+    for failed in ("robots.js?", "data/robots.json?"):
+        monkeypatch.setattr(public_snapshot, "download",
+                            lambda url, size: b"old" if failed in url else fetch(url, size))
+        with pytest.raises(ValueError, match="Live source directory mismatch"):
+            directory.verify_live(public_snapshot.PAGES_URL)
