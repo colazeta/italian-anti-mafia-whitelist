@@ -1,0 +1,131 @@
+"""Replay selected PDFs without a production database or a public row export."""
+
+import argparse
+import json
+import os
+import tempfile
+import urllib.error
+from collections import Counter, defaultdict
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+from urllib.parse import urlparse
+
+from white_list_archive.publishing import public_contract, public_snapshot
+from white_list_archive.semantic.field_repair import review
+from white_list_archive.semantic.locator_replay import (
+    MODULES,
+    ReplayMismatch,
+    combined_coverage,
+    coverage,
+    replay,
+)
+
+
+def run(cfg, rows, directory):
+    key = cfg["source_key"]
+    pending = {
+        r["record_locator"]
+        for r in rows
+        if review(r)["locator"]["state"] == "unavailable"
+    }
+    if not pending:
+        return key, {"already_covered": len(rows)}
+    url = cfg["resource_url"]
+    target = urlparse(url)
+    if (
+        target.scheme != "https"
+        or target.netloc != "prefettura.interno.gov.it"
+        or not target.path.lower().endswith(".pdf")
+        or target.query
+        or target.fragment
+    ):
+        return key, {"unsupported_resource": len(pending)}
+    if len(rows) != cfg["expected_source_rows"] or any(
+        r["capture_sha256"] != cfg["sha256"] for r in rows
+    ):
+        raise ValueError("Selected edition mismatch")
+    with tempfile.TemporaryDirectory() as work:
+        path = Path(work) / "source.pdf"
+        if directory is not None:
+            path = directory / cfg["sha256"]
+            if not path.is_file():
+                return key, {"missing_original": len(pending)}
+        else:
+            try:
+                path.write_bytes(public_snapshot.download(url, 32 * 1024 * 1024))
+            except (urllib.error.URLError, TimeoutError, ConnectionError):
+                return key, {"unavailable": len(pending)}
+        import hashlib
+
+        if hashlib.sha256(path.read_bytes()).hexdigest() != cfg["sha256"]:
+            return key, {"changed_or_unverified": len(pending)}
+        try:
+            bound = replay(path, cfg, rows)
+        except ReplayMismatch as exc:
+            return key, {"failure": str(exc)}
+        except Exception as exc:  # noqa: BLE001 - prevent individual source text in parser exceptions
+            return key, {"failure": type(exc).__name__}
+        return key, coverage({k: bound[k] for k in pending})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("registry", type=Path)
+    parser.add_argument(
+        "--originals", type=Path, help="Local directory of originals named by SHA-256"
+    )
+    args = parser.parse_args()
+    base = Path("data/publication")
+    manifest = json.loads((base / "public_snapshot.json").read_bytes())
+    public_snapshot.validate_manifest(manifest)
+    raw = args.registry.read_bytes()
+    public_snapshot.verify(raw, manifest["files"]["registry.json"], "registry.json")
+    registry = json.loads(raw)
+    public_contract.validate_registry(registry)
+    groups = defaultdict(list)
+    for row in registry["records"]:
+        groups[row["source_key"]].append(row)
+    configs = [
+        cfg
+        for cfg in json.loads((base / "multi_prefecture_pilot.json").read_bytes())[
+            "sources"
+        ]
+        if cfg["authority_key"] in MODULES
+    ]
+    if len({c["source_key"] for c in configs}) != len(configs):
+        raise ValueError("Duplicate replay configuration")
+    baseline = Counter(review(r)["locator"]["state"] for r in registry["records"])
+    # Two independent series at a time. Never log individual source coordinates.
+    with ProcessPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(run, c, groups[c["source_key"]], args.originals)
+            for c in configs
+        ]
+        totals = Counter()
+        failed = []
+        for f in futures:
+            key, result = f.result()
+            if "failure" in result:
+                failed.append(key)
+            else:
+                totals.update(result)
+            print("Source replay", key, json.dumps(result, sort_keys=True), flush=True)
+    if failed:
+        raise ValueError("Source replay failed for " + ", ".join(sorted(failed)))
+    print("New source pointers and holds", json.dumps(totals, sort_keys=True))
+    combined = combined_coverage(baseline, totals)
+    if sum(combined.values()) != len(registry["records"]):
+        raise ValueError("Combined coverage denominator mismatch")
+    print("Combined position coverage", json.dumps(combined, sort_keys=True))
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+            print("### Combined position coverage\n\n```json", file=out)
+            print(json.dumps(combined, indent=2, sort_keys=True), file=out)
+            print(
+                "```\nEach observation counts once. Page evidence alone does not identify a row.",
+                file=out,
+            )
+
+
+if __name__ == "__main__":
+    main()

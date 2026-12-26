@@ -10,6 +10,7 @@ from pathlib import Path
 
 from white_list_archive.acquisition.source_population_coverage import build_coverage
 from white_list_archive.publishing import presences, public_contract, public_snapshot
+from white_list_archive.semantic import field_repair, repeat_review
 from white_list_archive.semantic.ferrara_sections import section_link, verify_links
 
 
@@ -103,7 +104,7 @@ CELLS = ("both", "raw_only", "structured_only", "neither")
 
 def _diagnostics(row, present):
     fields = row.get("source_fields", {})
-    result = Counter()
+    result = Counter(field_repair.metrics(row))
     for feature, raw_key in PAIRS.items():
         raw = (
             present[raw_key]
@@ -148,6 +149,16 @@ def _check_counts(metrics, denominator):
         != metrics["identifiers.raw_only"]
     ):
         raise ValueError("Unclassified raw identifier field")
+    if (
+        sum(n for k, n in metrics.items() if k.startswith("date_review.state."))
+        != metrics["date_review.flagged"]
+    ):
+        raise ValueError("Unclassified date flag")
+    if (
+        sum(metrics["locator." + k] for k in ("derived", "observed", "unavailable"))
+        != denominator
+    ):
+        raise ValueError("Position coverage does not reconcile")
     if metrics["rows"] != denominator:
         raise ValueError("Audit denominator mismatch")
 
@@ -163,7 +174,7 @@ def _audit_archive(registry, sources):
     parsers = defaultdict(Counter)
     repeats = defaultdict(Counter)
     ferrara_edges = []
-    qualified = defaultdict(Counter)
+    qualified = defaultdict(lambda: defaultdict(list))
     for row in registry["records"]:
         key = row["source_key"], row["reference_date"]
         if key not in expected or any(
@@ -205,7 +216,7 @@ def _audit_archive(registry, sources):
             ] + [row.get("source_fields", {}).get("sections")]
             original = json.dumps(signature, sort_keys=True)
             repeats[key][original] += 1
-            qualified[key][original, link["section"] if link else None] += 1
+            qualified[key][original, link["section"] if link else None].append(row)
 
     overall = Counter()
     for key, source in expected.items():
@@ -215,9 +226,15 @@ def _audit_archive(registry, sources):
         m["repeat_eligible"] = sum(values)
         m["repeated_groups"] = sum(n > 1 for n in values)
         m["rows_in_repeated_groups"] = sum(n for n in values if n > 1)
-        m["rows_still_repeated_after_sections"] = sum(
-            n for n in qualified[key].values() if n > 1
-        )
+        remaining = [g for g in qualified[key].values() if len(g) > 1]
+        m["rows_still_repeated_after_sections"] = sum(map(len, remaining))
+        for group in remaining:
+            m.update(repeat_review.metrics(group))
+        if (
+            sum(n for k, n in m.items() if k.startswith("repeat_review."))
+            != m["rows_still_repeated_after_sections"]
+        ):
+            raise ValueError("Unclassified repetition")
         m["rows_distinguished_by_section"] = (
             m["rows_in_repeated_groups"] - m["rows_still_repeated_after_sections"]
         )
