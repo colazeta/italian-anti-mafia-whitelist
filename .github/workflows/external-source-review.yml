@@ -7,6 +7,12 @@ on:
       - 'scripts/check_external_tables.py'
       - 'scripts/survey_external_tables.py'
       - 'scripts/preserve_salerno_review.py'
+      - 'scripts/depth_monza.py'
+      - 'scripts/depth_la_spezia.py'
+      - 'scripts/depth_trieste.py'
+      - 'scripts/depth_rieti.py'
+      - 'scripts/depth_siena.py'
+      - 'scripts/check_monza_observation.py'
       - 'scripts/depth_ragusa.py'
       - 'scripts/depth_novara.py'
       - 'scripts/depth_latina.py'
@@ -30,7 +36,7 @@ on:
         description: Source to verify
         required: true
         type: choice
-        options: [all, sondrio, varese, salerno, observations, depth, workbooks]
+        options: [all, sections, sondrio, varese, salerno, observations, depth, workbooks]
         default: all
 
 permissions:
@@ -67,6 +73,12 @@ jobs:
           survey=yes
           review=no
           depth=no
+          sections=no
+          if [ "$REQUESTED" = sections ]; then
+            selected=all
+            sections=yes
+            survey=no
+          fi
           workbooks=no
           if [ "$REQUESTED" = workbooks ]; then
             selected=all
@@ -90,6 +102,12 @@ jobs:
             if grep -Eq '^scripts/(check_external_tables|survey_external_tables)\.py$' <<<"$changes"; then
               selected=all
             fi
+            if grep -Eq '^scripts/(depth_(monza|la_spezia|trieste|rieti|siena|workbooks)|check_monza_observation)\.py$' <<<"$changes"; then
+              sections=yes
+              if ! grep -Eq '^scripts/(check_external_tables|survey_external_tables|preserve_salerno_review)\.py$' <<<"$changes"; then
+                survey=no
+              fi
+            fi
             if grep -Eq '^scripts/depth_(ragusa|novara|latina|workbooks|mantova|vicenza|terni)\.py$' <<<"$changes"; then
               workbooks=yes
               if ! grep -Eq '^scripts/(check_external_tables|survey_external_tables|preserve_salerno_review)\.py$' <<<"$changes"; then
@@ -110,6 +128,7 @@ jobs:
               fi
             fi
           fi
+          echo "sections=$sections" >> "$GITHUB_OUTPUT"
           echo "workbooks=$workbooks" >> "$GITHUB_OUTPUT"
           echo "depth=$depth" >> "$GITHUB_OUTPUT"
           echo "survey=$survey" >> "$GITHUB_OUTPUT"
@@ -118,7 +137,7 @@ jobs:
           printf 'authority=%s\n' "$selected" >> "$GITHUB_OUTPUT"
       - name: Validate offline fixtures
         id: fixtures
-        run: python -m pytest -q tests/test_check_external_tables.py tests/test_preserve_salerno_review.py tests/test_review_sondrio.py tests/test_review_varese.py tests/test_review_salerno.py tests/test_review_external_observations.py tests/test_depth_{replay,sondrio,salerno,varese,workbooks,mantova,vicenza,terni,latina,novara,ragusa}.py
+        run: python -m pytest -q tests/test_check_external_tables.py tests/test_preserve_salerno_review.py tests/test_review_sondrio.py tests/test_review_varese.py tests/test_review_salerno.py tests/test_review_external_observations.py tests/test_depth_{replay,sondrio,salerno,varese,workbooks,mantova,vicenza,terni,latina,novara,ragusa,monza,la_spezia,trieste,rieti,siena}.py tests/test_check_monza_observation.py
       - name: Verify documentary subset of sondrio
         if: ${{ !cancelled() && steps.targets.outputs.review == 'yes' && steps.fixtures.outcome == 'success' && (steps.targets.outputs.authority == 'all' || steps.targets.outputs.authority == 'sondrio') }}
         env: &storage
@@ -191,6 +210,58 @@ jobs:
           set -euo pipefail
           umask 077
           python scripts/depth_replay.py varese
+
+      - name: Install second reader for Siena
+        id: writer
+        if: ${{ !cancelled() && steps.targets.outputs.sections == 'yes' && steps.fixtures.outcome == 'success' }}
+        run: |
+          set -euo pipefail
+          if ! command -v libreoffice >/dev/null; then
+            sudo apt-get -o Acquire::Retries=2 update -qq
+            package=libreoffice-writer
+            if apt-cache show libreoffice-writer-nogui >/dev/null 2>&1; then package=libreoffice-writer-nogui; fi
+            sudo apt-get install -y --no-install-recommends "$package"
+          fi
+
+      - name: Reconcile archived tables for monza-e-della-brianza
+        if: ${{ !cancelled() && steps.targets.outputs.sections == 'yes' && steps.fixtures.outcome == 'success' }}
+        env: *storage
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/depth_workbooks.py monza-e-della-brianza
+
+      - name: Reconcile archived tables for la-spezia
+        if: ${{ !cancelled() && steps.targets.outputs.sections == 'yes' && steps.fixtures.outcome == 'success' }}
+        env: *storage
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/depth_workbooks.py la-spezia
+
+      - name: Reconcile archived tables for rieti
+        if: ${{ !cancelled() && steps.targets.outputs.sections == 'yes' && steps.fixtures.outcome == 'success' }}
+        env: *storage
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/depth_workbooks.py rieti
+
+      - name: Reconcile archived tables for trieste
+        if: ${{ !cancelled() && steps.targets.outputs.sections == 'yes' && steps.fixtures.outcome == 'success' }}
+        env: *storage
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/depth_workbooks.py trieste
+
+      - name: Reconcile archived tables for siena
+        if: ${{ !cancelled() && steps.targets.outputs.sections == 'yes' && steps.writer.outcome == 'success' }}
+        env: *storage
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/depth_workbooks.py siena
 
       - name: Replay archived workbooks for mantova
         if: ${{ !cancelled() && steps.targets.outputs.workbooks == 'yes' && steps.fixtures.outcome == 'success' }}

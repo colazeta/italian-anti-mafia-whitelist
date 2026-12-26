@@ -54,3 +54,13 @@ def test_all_ragusa_members(check):
     assert len({p["sha256"] for p in pins}) == len({p["url"] for p in pins}) == 11
     assert pins[-1]["sha256"] == check.OBSERVATIONS["ragusa"]["sha256"]
     assert pins[-1]["url"] == check.OBSERVATIONS["ragusa"]["url"]
+
+
+def test_new_replays_bound_to_prior_role_and_originals(check):
+    for key, n, pos in (("la-spezia", 2, 1), ("trieste", 10, 0), ("monza-e-della-brianza", 1, 0),
+                        ("rieti", 2, 1), ("siena", 2, 0)):
+        pins = check.pins(key)
+        assert len(pins) == len(set(check.PAIRS[key])) == n
+        assert len({p["sha256"] for p in pins}) == len({p["url"] for p in pins}) == n
+        for field in ("sha256", "byte_size", "url"):
+            assert pins[pos][field] == check.OBSERVATIONS[key][field]

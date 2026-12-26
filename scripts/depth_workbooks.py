@@ -17,6 +17,25 @@ from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, clie
 
 
 PAIRS = {
+    "monza-e-della-brianza": (("monza-e-della-brianza-robot-discovery", "a480373a-b6e7-41db-b8e3-540b00c2e202"),),
+    "la-spezia": (("la-spezia-robot-discovery", "a96b6816-b35b-44ec-9c4a-abe3759e4547"),
+                  ("la-spezia-robot-discovery", "ab7d2385-eb80-423a-8f97-f3201084328a")),
+    "rieti": (("rieti-robot-discovery", "f989d348-df13-4f7d-b7ad-3794ca634cb9"),
+              ("rieti-robot-discovery", "f7bdb919-4b96-4c39-bdc4-806e2c0759de")),
+    "siena": (("siena-robot-discovery", "64756382-aab4-48d7-b729-777513f0448b"),
+              ("siena-robot-discovery", "e38658a4-e3b9-4421-b43c-88ca4c97876a")),
+    "trieste": tuple(("trieste-robot-discovery", cid) for cid in (
+        "c0c510dd-f3bb-41cf-b03d-233a75a5f935",
+        "11233027-da68-41ab-83a4-4da4d8967d8b",
+        "3a9fa876-6a70-4e79-9771-02f813eac5d0",
+        "6b2cf02e-17bb-422b-a403-b75e3f0fbe00",
+        "a0c51c22-9020-4414-8c4c-1231a5d8c44b",
+        "9475a873-b037-43fb-b92e-2916432363c0",
+        "f3438454-72ba-478c-9960-45ca0d2c889c",
+        "00eb3f15-901d-44e8-afc9-a78d3f5de368",
+        "5a714b08-3100-4c7f-855c-6cc4eefe98fd",
+        "cb39db21-fe75-431f-b821-d87bbf11e6a5",
+    )),
     "ragusa": tuple(("ragusa-robot-discovery", cid) for cid in (
         "19eba952-ad2b-4ce0-b504-c52a04767fbb",  # i
         "34dba60e-faa8-402d-a816-f1d479414ef8",  # ii
@@ -43,6 +62,10 @@ METRICS = set(("listed applicant applicant_strict listed_rows applicant_rows rev
                "valid_code unique_code named formulas sections listed_excluded_rows listed_agree_rows listed_repetitions "
                "legacy_listed legacy_headers column_headers name_headers seat_headers code_headers start_headers expiry_headers "
                "combined_rows unassigned_rows header_sections aligned_geometry applicant_agree_rows").split())
+METRICS.update(("legacy_overlap legacy_retained active_sections pages dated_listing_rows renewal_rows held_rows "
+                "doc_header_rows doc_native_columns doc_other_columns doc_other_rows doc_layout_equal doc_roles "
+                "doc_date_headers doc_name_headers doc_address_headers doc_id_headers doc_dated_rows doc_complete_rows "
+                "doc_unclassified_rows doc_duplicate_rows doc_overlap_rows doc_reader_ready doc_body_rows").split())
 METRICS.update(role + "_" + reason for role in ("listed", "applicant")
                for reason in ("collision", "repeated", "status", "sector", "date", "identifier",
                               "unusable", "secondary", "overlap"))
@@ -54,6 +77,20 @@ def require(ok):
 
 
 def pins(key):
+    if key == "la-spezia":
+        from depth_la_spezia import PIN
+        return [PIN, OBSERVATIONS[key]]
+    if key == "trieste":
+        from depth_trieste import PINS
+        return list(PINS)
+    if key == "rieti":
+        from depth_rieti import PINS
+        digest, size = PINS["listed"]
+        return [dict(url="https://prefettura.interno.gov.it/sites/default/files/7/2026-12/iscritti-new.xlsx",
+                     sha256=digest, byte_size=size), OBSERVATIONS[key]]
+    if key == "siena":
+        from white_list_archive.acquisition.siena_presence_audit import PINS
+        return [dict(url=PINS[r][0], sha256=PINS[r][1], byte_size=PINS[r][2]) for r in ("listed", "applicant")]
     if key == "ragusa":
         from white_list_archive.acquisition.ragusa_archive_preflight import PINS, _FILES
         require([s for s, *_ in PINS] == ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "applicant"])
@@ -88,7 +125,22 @@ def analyze(key, folder):
     if key == "terni":
         import depth_terni
         return dict(counts=validate(depth_terni.diagnostics(*docs)), candidate=False)
-    if key == "mantova":
+    if key == "monza-e-della-brianza":
+        import depth_monza as reader
+        values = reader.diagnostics(*docs)
+    elif key == "la-spezia":
+        import depth_la_spezia as reader
+        values = reader.diagnostics(*docs)
+    elif key == "siena":
+        import depth_siena as reader
+        values = reader.diagnostics(*docs)
+    elif key == "rieti":
+        import depth_rieti as reader
+        values = reader.diagnostics(*docs)
+    elif key == "trieste":
+        import depth_trieste as reader
+        values = reader.diagnostics(*docs)
+    elif key == "mantova":
         import depth_mantova as reader
         values = reader.diagnostics(*docs)
     elif key == "latina":
@@ -105,7 +157,8 @@ def analyze(key, folder):
         values = reader.profile(*docs)
     report = validate(values)
     try:
-        decision = reader.review(*docs)
+        decision = (reader.review_metrics(report) if key in {"monza-e-della-brianza", "la-spezia"}
+                    else reader.review(*docs))
     except ValueError:
         return dict(counts=report, candidate=False)
     require(all(report[k] == decision[k] for k in ("listed", "applicant", "listed_rows", "applicant_rows")))
@@ -121,6 +174,9 @@ def process(key, folder, progress):
         manifest, receipt = load_catalogued_capture(CaptureCatalogue(store), source_key=source, capture_id=cid)
         require(manifest["resource_url"] == pin["url"] and manifest["sha256"] == pin["sha256"]
                 and manifest["byte_size"] == pin["byte_size"])
+        if key in {"la-spezia", "trieste", "siena", "monza-e-della-brianza", "rieti"}:
+            day = "2026-12-21" if key == "rieti" else "2026-12-26"
+            require(manifest["captured_at"][:10] == day and manifest["resolved_url"] == pin["url"])
         if key == "ragusa":
             require(manifest["captured_at"][:10] == "2026-12-26" and manifest["resolved_url"] == pin["url"])
         raw = checked(store.read_verified(manifest), pin)
