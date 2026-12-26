@@ -4,6 +4,7 @@ from white_list_archive.semantic.locator_replay import (
     combined_coverage,
     pointers,
     reconcile,
+    series_coverage,
 )
 
 
@@ -105,3 +106,31 @@ class ReplayTest(unittest.TestCase):
         for bad in (anchors[:1], list(reversed(anchors))):
             with self.assertRaises(ValueError):
                 _attach_positions(rows, bad)
+
+    def test_selected_edition_partition_and_explicit_holds(self):
+        before = {"observed": 3, "derived": 2, "unavailable": 7}
+        routed = series_coverage(before, {"row": 4, "page": 3})
+        self.assertEqual(routed, {"denominator": 12, "observed": 3, "derived": 2,
+                                 "replayed_row": 4, "replayed_page": 3,
+                                 "unavailable": 0, "reason": "replayed"})
+        for result, reason in ((None, "not_routed"), ({"failure": "fixed"}, "replay_failed"),
+                               ({"missing_original": 7}, "missing_original"),
+                               ({"changed_or_unverified": 7}, "changed_or_unverified"),
+                               ({"unsupported_resource": 7}, "unsupported_resource"),
+                               ({"unavailable": 7}, "unavailable")):
+            held = series_coverage(before, result)
+            self.assertEqual((held["unavailable"], held["reason"]), (7, reason))
+        self.assertEqual(series_coverage({"observed": 2}, {"already_covered": 2})["reason"], "already_covered")
+        self.assertEqual(series_coverage({"derived": 2})["reason"], "already_covered")
+
+    def test_selected_edition_denominators_fail_closed(self):
+        before = {"observed": 3, "unavailable": 7}
+        for outcome in ({"row": 6}, {"row": 8}, {"row": 8, "page": -1},
+                        {"row": True, "page": 6}, {"already_covered": 10},
+                        {"missing_original": 6}, {"row": 7, "missing_original": 7},
+                        {}, {"arbitrary": 7}):
+            with self.subTest(outcome=outcome), self.assertRaises(ValueError):
+                series_coverage(before, outcome)
+        for invalid in ({"observed": -1}, {"unavailable": True}, {"other": 1}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                series_coverage(invalid)
