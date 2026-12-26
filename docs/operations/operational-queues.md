@@ -192,3 +192,8 @@ Il controllo dopo la raccolta confronta le [verifiche aperte](../../data/source_
 - `seek_applicant_source` mantiene aperta la ricerca di una fonte per le prime domande anche quando il file conosciuto è invariato.
 
 Prima di aggiornare l’inventario, verificare la pagina, il ruolo dell’allegato e la distinzione dai rinnovi. Escludere moduli, istruzioni e copie per sezione. Una volta verificata la serie, rimuovere la voce dalle verifiche aperte e controllare sia la selezione sia la ricevuta `source_directory_verified` sul portale. Quest’ultima confronta i byte della mappa e del lettore pubblicati, separatamente dai cinque file di archivio e dalle due esportazioni nazionali.
+
+Per ricostruire l’indice prima della proposta usare l’[anteprima locale](directory-preview.md).
+La [verifica del 26 dicembre](registry-review-2026-12-26.md) distingue le
+ricevute per mappa, archivio e posizioni e documenta come gestire una
+modifica degli input durante la preparazione del rilascio.
