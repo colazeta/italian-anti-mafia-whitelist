@@ -1,5 +1,6 @@
 """Physical diagnostics for three finite pairs. No status, edition or release decision."""
 from collections import Counter
+from functools import partial
 from hashlib import sha256
 from io import BytesIO
 import re
@@ -22,9 +23,24 @@ PAIRS = {
 }
 
 
-def _word(raw, role):
+# Both raw files verified 2026-12-25 UTC, job 160348362309. A change to
+# the general intake pins must never transfer this review to a successor.
+_LATINA_REVIEW_PAIR = {
+    "listed": ("d9adc0f12df6ae0426b59768548bba1d7a7c9be976472393dfe9d94eee957d64", 1154048),
+    "applicant": ("46d88a802bac3664f30bcff6f714f02420cdd987523db03517a480561ca9f764", 400896),
+}
+
+
+def _word(raw, role, *, review_applications=False):
     from . import rovigo_intake as word
-    result = word._inspect(raw, role, _dated_word_intersection)
+    review = {}
+    compare = _dated_word_intersection
+    if role == "applicant" and review_applications:
+        compare = partial(compare, documentary=review)
+    result = word._inspect(raw, role, compare)
+    if review and result.get("same_geometry") is True and all(
+            _application_layout(result.get(reader, {})) for reader in ("native", "docbook")):
+        result["latina_application_review"] = review
     # Keep only structural counts. The reusable reader also contains hard-coded
     # Rovigo location and December 7/11 hypotheses, inapplicable to Latina.
     for name in ("native", "docbook"):
@@ -36,7 +52,48 @@ def _word(raw, role):
 
 
 
-def _dated_word_intersection(native, docbook, role):
+def _application_layout(report):
+    return (report.get("role_cue") is True and report.get("explicit_empty_cue") is False
+            and report.get("header_cells") == 7
+            and all(report.get(k) == 1 for k in ("header_rows", "header_name",
+                                                  "header_identifier", "header_application_date")))
+
+
+def _documentary_applications(common, left_variants, right_variants, numeric):
+    """Subset only. Apply check_first_observations.clean and its application window.
+
+    Hold variants across both complete candidate pools, even if a variant is
+    absent from the positional intersection. Never use an address in place of
+    the identifier. A position alone is not a deduplication key.
+    """
+    def clean(value):
+        return "".join(value.upper().split())
+
+    def identity(key):
+        name, _, identifier, day = key
+        return clean(name), clean(identifier), day
+
+    variants = {}
+    for readings in (left_variants, right_variants):
+        for key, rows in readings.items():
+            if key[1] != "identifier":
+                continue
+            for indices, cells in rows:
+                # Name and identifier differences removed by the historical
+                # normalisation collapse only if every other cell still agrees.
+                canonical = list(cells)
+                canonical[indices[0]], canonical[indices[1]], _ = identity(key)
+                variants.setdefault(identity(key), set()).add((indices, tuple(canonical)))
+    unique = {identity(k) for k in common & numeric
+              if k[1] == "identifier" and "2012-01-01" <= k[3] <= "2026-12-25"
+              and len(variants[identity(k)]) == 1}
+    if len(unique) < 10:
+        return {"threshold_met": False}
+    return {"threshold_met": True, "candidate_keys": len(unique),
+            "held_or_repeated_keys": len(common) - len(unique)}
+
+
+def _dated_word_intersection(native, docbook, role, *, documentary=None):
     """Strict positional, deduplicated common dated rows, diagnostic only.
 
     Inputs are the private candidate tuples of the two independent DOC readers.
@@ -47,6 +104,7 @@ def _dated_word_intersection(native, docbook, role):
 
     def eligible(candidates):
         by_position = {}
+        numeric_positions = set()
         variants = {}
         for position, raw, columns in candidates:
             secondary_role = "identifier" if "identifier" in columns else "address"
@@ -67,6 +125,9 @@ def _dated_word_intersection(native, docbook, role):
             if len(days) != 1 or days[0][0] is None:
                 continue
             day = days[0][0]
+            if documentary is not None and len(cells) == 7 and re.fullmatch(
+                    r"\d{1,2}[./-]\d{1,2}[./-]\d{4}", "".join(day_text.split())):
+                numeric_positions.add(position)
             cells[indices[2]] = day
             # A tuple avoids delimiter collisions; other cell differences are
             # never silently merged, even for the same key and position.
@@ -76,14 +137,17 @@ def _dated_word_intersection(native, docbook, role):
                 raise ValueError("Duplicate physical position")
             by_position[position] = (key, row)
             variants.setdefault(key, set()).add(row)
-        return by_position, variants
+        return by_position, variants, numeric_positions
 
-    left, lv = eligible(native)
-    right, rv = eligible(docbook)
+    left, lv, left_numeric = eligible(native)
+    right, rv, right_numeric = eligible(docbook)
     conflicts = {key for key in lv.keys() | rv.keys()
                  if len(lv.get(key, set()) | rv.get(key, set())) > 1}
     common = {key for pos, (key, row) in left.items()
               if key not in conflicts and right.get(pos) == (key, row)}
+    if documentary is not None and role == "applicant":
+        numeric = {left[p][0] for p in left_numeric & right_numeric if left[p] == right[p]}
+        documentary.update(_documentary_applications(common, lv, rv, numeric))
     # Preserve the strict conflict exclusion. Distinguish variants shared by
     # both readers (e.g. repeat sections) from divergent conversion results.
     variants = Counter()
@@ -252,5 +316,6 @@ def inspect_pair(originals, authority):
             or sha256(originals[r]).hexdigest() != hashed for r, (hashed, size) in pins.items()):
         raise ValueError("Unexpected document pair")
     if authority == "latina":
-        return {r: _word(originals[r], r) for r in pins}
+        return {r: _word(originals[r], r, review_applications=pins == _LATINA_REVIEW_PAIR)
+                for r in pins}
     return {r: _pdf(originals[r], authority, r) for r in pins}

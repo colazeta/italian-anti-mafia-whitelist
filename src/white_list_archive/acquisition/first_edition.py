@@ -53,6 +53,7 @@ GROUPS = {
     "dated_intersection": """native_eligible_rows docbook_eligible_rows native_unique_keys
         docbook_unique_keys native_duplicate_rows docbook_duplicate_rows conflicting_keys common_dated_keys
         shared_variants divergent_variants one_reader_variants same_position_date_disagreements""",
+    "latina_application_review": "threshold_met candidate_keys held_or_repeated_keys",
     "flat_applicant_text": """native_candidates eligible_rows unique_anchors literal_rows overlaps
         all_text_in_order""",
     "grid": """pages tables tableless_pages multiple_table_pages authority_margin_pages population_margin_pages
