@@ -248,6 +248,20 @@ def vibo_document(url, page_url, hosts, authority_key):
         + r'_20[0-9]{2}-[0-9]{2}-[0-9]{2}\.pdf', url) is not None)
 
 
+def mantova_document(url, label, page_url, hosts, authority_key):
+    """Only discover an actual link. Neither date nor population is assigned."""
+    if (authority_key != 'mantova' or page_url !=
+            'https://prefettura.interno.gov.it/it/prefetture/mantova/evidenza/white-list'
+            or not allowed(page_url, hosts)):
+        return False
+    return (re.fullmatch(r'wl[ _-]+mn[ _-]+agg\.? [0-9]{1,2} [a-z]+ 20[0-9]{2}',
+                         ' '.join(label.casefold().split())) is not None
+            and re.fullmatch(
+                r'https://prefettura\.interno\.gov\.it/sites/default/files/53/'
+                r'20[0-9]{2}-(?:0[1-9]|1[0-2])/wl[-_]mn[-_]agg[-_.a-z0-9]+\.xlsx',
+                url, re.I) is not None)
+
+
 def discover_links(data, page_url, hosts, authority_key=None):
     parser = Links(); parser.feed(data.decode('utf-8', errors='replace'))
     documents, pages, external = set(), set(), set()
@@ -257,6 +271,7 @@ def discover_links(data, page_url, hosts, authority_key=None):
         text = label + ' ' + urlsplit(url).path
         if (_vehicle_register(url) or EXCLUDE.search(text)
                 or (url != successor and not RELEVANT.search(text)
+                    and not mantova_document(url, label, page_url, hosts, authority_key)
                     and not vibo_document(url, page_url, hosts, authority_key)
                     and not vercelli_document(url, label, page_url, hosts, authority_key))):
             continue
