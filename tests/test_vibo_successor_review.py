@@ -148,3 +148,52 @@ def test_existing_protected_successor_worker_routes_only_uncovered_vibo(monkeypa
     assert summary['approvals']==summary['publications']==0 and 'private' not in str(summary)
     rows['prefectures'][0]['selected_public_sources']=[{'sha256':'a'*64}]
     assert not current.inspect(rows,state,None)[1]['results'] and len(called)==1
+
+
+def test_applicant_cell_review_checks_complete_rows_in_their_own_boxes(monkeypatch):
+    x = vibo.document_profile(pdf("applicant", extra_unresolved=True), "applicant")
+    assert x["application_review"] == dict(header_verified=True, exact_candidate_rows=1,
+                                           blank_agreement_rows=1, threshold_met=False)
+    assert x["unresolved_rows"] == 1 and not x["physical_partition_reviewable"]
+    assert "application_review" not in vibo.document_profile(pdf("listed"), "listed")
+    assert "application_review" not in vibo.document_profile(pdf("applicant", footer=""), "applicant")
+    def failed(*args):
+        raise ValueError("unverified")
+    monkeypatch.setattr(vibo, "_applicant_cells", failed)
+    x = vibo.document_profile(pdf("applicant"), "applicant")
+    assert "application_review" not in x and x["candidate_rows"] == 1
+
+
+def test_application_quarantine_and_deduplication_across_pages():
+    header = list(map(str, range(9)))
+    def pair(i, day="14/12/2026"):
+        row = ["example", "town", "", f"{i:011}", "I", day, "status", "", ""]
+        return row, list(row)
+    first = [(header, header), *(pair(i) for i in range(11))]
+    second = [(header, header), pair(10), pair(11), pair(12, "15/12/2026"),
+              pair(13, "31/02/2026"), pair(14, "31/12/2011")]
+    second[2][1][-1] = "change to a non-key cell"
+    def review():
+        return vibo._applicant_review([first, second], header, vibo.date(2026, 12, 14))
+    assert review() == dict(header_verified=True, exact_candidate_rows=15, blank_agreement_rows=0,
+                            threshold_met=True, candidate_keys=10, held_or_repeated_rows=6)
+    # A conflict in just one reader excludes the key, even on a different page.
+    second[2][1][3] = first[1][0][3]
+    assert not review()["threshold_met"] and "candidate_keys" not in review()
+    second[0] = (header, header[::-1])
+    assert review() == {"header_verified": False}
+
+
+def test_merged_cells_are_held_individually_and_bad_coordinates_refuse_page():
+    from types import SimpleNamespace
+    page = SimpleNamespace(rotation=0, width=9, height=2, bbox=(0, 0, 9, 2))
+    other = SimpleNamespace(get_size=lambda: (9, 2), get_rotation=lambda: 0)
+    reader = SimpleNamespace(get_text_bounded=lambda *a, **k: str(a[0]))
+    header = list(map(str, range(9)))
+    boxes = [(i, 0, i+1, 1) for i in range(9)]
+    table = SimpleNamespace(rows=[SimpleNamespace(cells=boxes), SimpleNamespace(cells=[None, *boxes[1:]])])
+    pairs = vibo._applicant_cells(page, other, reader, table, [header, header])
+    assert pairs[0][0] == pairs[0][1] and pairs[1][0] != pairs[1][1]
+    page.rotation = 90
+    with pytest.raises(ValueError):
+        vibo._applicant_cells(page, other, reader, table, [header, header])

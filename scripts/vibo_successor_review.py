@@ -4,6 +4,8 @@ This worker retains no names, identifiers, addresses, record-level statuses or
 raw text in its summary. The six pins identify bytes, not a population binding
 or a published edition. The combined document is never added to pair totals.
 """
+from collections import Counter
+from contextlib import closing
 from datetime import date
 from hashlib import sha256
 from io import BytesIO
@@ -114,6 +116,74 @@ def update_dates(text):
     return dates
 
 
+def _applicant_cells(page, rendered, textpage, table, extracted):
+    """Private, positional second read. Refuse ambiguous page coordinates."""
+    width, height = rendered.get_size()
+    if (page.rotation or rendered.get_rotation()
+            or tuple(page.bbox) != (0, 0, page.width, page.height)
+            or abs(width - page.width) > .25 or abs(height - page.height) > .25):
+        raise ValueError('Unverified geometry')
+    pairs = []
+    for grid, row in zip(table.rows, extracted, strict=True):
+        if len(grid.cells) != 9 or len(row) != 9:
+            raise ValueError('Unverified columns')
+        other = []
+        for box in grid.cells:
+            if box is None:
+                # A merged cell cannot match even an empty value. Quarantine
+                # only this row and keep the other identifier occurrences.
+                other.append(None)
+                continue
+            x0, top, x1, bottom = box
+            if not (0 <= x0 < x1 <= width and 0 <= top < bottom <= height):
+                raise ValueError('Invalid cell')
+            value = textpage.get_text_bounded(x0, height - bottom, x1, height - top, errors='strict')
+            if len(value) > 10_000:
+                raise ValueError('Cell bounds')
+            other.append(normal(value))
+        pairs.append((list(map(normal, row)), other))
+    return pairs
+
+
+def _applicant_review(pages, expected, cutoff):
+    """Never infer identity or status; withhold conflicts and repeated codes."""
+    rows = []
+    for page in pages:
+        if not page or page[0] != (expected, expected):
+            return {'header_verified': False}
+        rows.extend(page[1:])
+    codes = [Counter(''.join((pair[i][3] or '').split()) for pair in rows) for i in (0, 1)]
+    blank = exact = 0
+    keys = set()
+    for primary, other in rows:
+        if primary != other:
+            continue
+        if not any(primary):
+            blank += 1
+            continue
+        if not (primary[0] and primary[3] and primary[6]):
+            continue
+        exact += 1
+        code, stamp = primary[3], primary[5]
+        if (not re.fullmatch(r'[0-9]{11}|[0-9a-z]{16}', code)
+                or any(c[code] != 1 for c in codes)):
+            continue
+        match = re.fullmatch(r'(\d{1,2})[./-](\d{1,2})[./-](20\d{2})', stamp)
+        if not match:
+            continue
+        try:
+            day = date(int(match[3]), int(match[2]), int(match[1]))
+        except ValueError:
+            continue
+        if date(2012, 1, 1) <= day <= cutoff:
+            keys.add((''.join(primary[0].split()), code, day))
+    result = dict(header_verified=True, exact_candidate_rows=exact, blank_agreement_rows=blank,
+                  threshold_met=len(keys) >= 10)
+    if result['threshold_met']:
+        result.update(candidate_keys=len(keys), held_or_repeated_rows=len(rows)-blank-len(keys))
+    return result
+
+
 def document_profile(raw, role):
     """Two independent PDF text readers; no event dates or business values exported."""
     import pdfplumber
@@ -123,6 +193,7 @@ def document_profile(raw, role):
     counts = dict(pages=0, matching_role_pages=0, authority_pages=0, footer_date_agreement_pages=0,
                   table_pages=0, physical_rows=0, header_rows=0, candidate_rows=0, unresolved_rows=0)
     dates = set()
+    applicant_pages = []
     with pdfplumber.open(BytesIO(raw)) as doc:
         other = pdfium.PdfDocument(raw)
         try:
@@ -156,12 +227,21 @@ def document_profile(raw, role):
                 # The combined source is a corroborating view, never a third population.
                 if role == 'combined_check_only':
                     continue
-                tables=p.extract_tables()
+                tables=p.find_tables()
                 if len(tables)!=1:
                     counts['unresolved_rows'] += 1
                     continue
                 counts['table_pages'] += 1
-                table=tables[0]
+                table=tables[0].extract()
+                if len(table) + counts['physical_rows'] > 20_000:
+                    raise ValueError('Row bounds')
+                if role == 'applicant' and applicant_pages is not None:
+                    # An independent cell failure cannot erase the primary census.
+                    try:
+                        with closing(other[i]) as rendered, closing(rendered.get_textpage()) as textpage:
+                            applicant_pages.append(_applicant_cells(p, rendered, textpage, tables[0], table))
+                    except Exception:
+                        applicant_pages = None
                 expected=['ragione sociale','sede legale','sede secondaria','cfis-piva','sezione','data richiesta']+(['data iscrizione','data scadenza'] if role=='listed' else [])+['stato','nun trib','data provv']
                 header_seen=False
                 for row in table:
@@ -174,13 +254,16 @@ def document_profile(raw, role):
                         counts['candidate_rows']+=1
                     else:
                         counts['unresolved_rows']+=1
-                    if counts['physical_rows']>20_000:
-                        raise ValueError('Row bounds')
         finally:
             other.close()
     n=counts['pages']
     result=dict(counts, explicit_update_date_clue=next(iter(dates)) if len(dates)==1 and counts['footer_date_agreement_pages']==n else None,
                 population_heading_agreement=counts['matching_role_pages']==counts['authority_pages']==n)
+    if (role == 'applicant' and result['population_heading_agreement']
+            and result['explicit_update_date_clue'] == '2026-12-14'
+            and counts['header_rows'] == counts['table_pages'] == n
+            and applicant_pages is not None and len(applicant_pages) == n):
+        result['application_review'] = _applicant_review(applicant_pages, expected, date(2026, 12, 14))
     result['physical_partition_reviewable']=(role != 'combined_check_only' and counts['table_pages']==n and counts['header_rows']==n and counts['unresolved_rows']==0 and counts['candidate_rows']>0 and counts['physical_rows']==counts['header_rows']+counts['candidate_rows'])
     return result
 
@@ -221,8 +304,12 @@ def inspect(report, store):
                     raise ValueError('Repeated original')
                 identities.add(digest);capture_ids.add(proof['capture_id']);proofs[f'{role}_{kind}']=proof;raws[role,kind]=raw
         for role,(landing,original) in PINS.items():
-            result['roles'][role]={'pinned_landing_matches':landing_matches[role], 'landing':landing_clues(raws[role,'landing'],HOST+landing[0],HOST+original[0],role),
-                                   'document':document_profile(raws[role,'candidate'],role)}
+            links = landing_clues(raws[role, 'landing'], HOST+landing[0], HOST+original[0], role)
+            document = document_profile(raws[role, 'candidate'], role)
+            if role == 'applicant' and not links['role_association']:
+                document.pop('application_review', None)
+            result['roles'][role] = dict(pinned_landing_matches=landing_matches[role],
+                                         landing=links, document=document)
         pair=[result['roles'][role] for role in ('listed','applicant')]
         if all(x['landing']['role_association'] and x['document']['population_heading_agreement'] and x['document']['physical_partition_reviewable'] for x in pair):
             result['state']='paired_physical_review_only'

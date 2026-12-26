@@ -220,3 +220,42 @@ def test_large_doc_exception_is_exact_not_a_general_limit_increase(monkeypatch):
     assert not ri._doc_size_allowed(synthetic + b"A")
     assert ri._doc_size_allowed(b"A" * 1000000)
     assert not ri._doc_size_allowed(b"A" * 1000001)
+
+
+def test_listed_distinct_preambles_use_one_header_and_never_approve_the_grid(monkeypatch):
+    from white_list_archive.acquisition import first_edition
+
+    docs = {"listed": b"synthetic A", "applicant": b"synthetic B"}
+    pins = {k: (sha256(b).hexdigest(), len(b)) for k, b in docs.items()}
+    monkeypatch.setattr(ri, "_DEC21_PINS", pins)
+    header = ("Denominazione", "Sede legale", "Codice fiscale", "Data iscrizione",
+              "Settore", "", "", "")
+    data = [(f"PRIVATE {i}", "Example", f"{i:011}", "21/12/2026", "Test", "", "", "")
+            for i in range(16)]
+    left, right = [("start",)] * 5 + [header, *data], [("start",), header, *data]
+    # One repeated identifier, a date after observation, an invalid day,
+    # an independent change to a non-key field, and a missing final record.
+    left[16] = right[12] = data[10][:2] + (data[11][2],) + data[10][3:]
+    left[18] = right[14] = data[12][:3] + ("22/12/2026",) + data[12][4:]
+    left[19] = right[15] = data[13][:3] + ("31/02/2026",) + data[13][4:]
+    right[16] = data[14][:-1] + ("variation",)
+    right.pop()
+    monkeypatch.setattr(ri, "_native", lambda raw: (left, ["Ditte iscritte"]))
+    monkeypatch.setattr(ri, "_docbook", lambda raw: (right, ["Ditte iscritte"]))
+    key = "rovigo_listing_review"
+    report = first_edition.inspect({"authority_key": "rovigo"}, {}, None, {}, docs)
+    assert report["state"] == "partial"
+    assert not report["listed"]["same_geometry"] and key not in report["applicant"]
+    assert report["listed"][key] == dict(header_verified=True, aligned_rows=14,
+        threshold_met=True, candidate_keys=10, held_native=6, held_docbook=5)
+    assert not any(token in json.dumps(report) for token in ("PRIVATE", "00000000001", "21/12/2026"))
+    right[2], right[3] = right[3], right[2]
+    assert ri.inspect_pair(docs)["listed"][key] == dict(
+        header_verified=True, aligned_rows=12, threshold_met=False)
+    right[1] = header[:-1] + ("changed",)
+    assert ri.inspect_pair(docs)["listed"][key] == {"header_verified": False}
+    right.append(header)
+    assert ri.inspect_pair(docs)["listed"][key] == {"header_verified": False}
+    monkeypatch.setattr(ri, "_docbook", lambda raw: (left, ["Ditte richiedenti"]))
+    assert ri.inspect_pair(docs)["listed"][key] == {"header_verified": False}
+    assert key not in ri._inspect(b"another pair", "listed")

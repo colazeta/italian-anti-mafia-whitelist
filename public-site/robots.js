@@ -308,7 +308,7 @@ function robotDocumentaryPanel(data,standalone=false){
 }
 
 async function renderRobots(){
-  if(!robotState.data)robotState.data=await fetchJson('./data/robots.json');
+  if(!robotState.data)robotState.data=await (typeof loadData==='function'?loadData('robots'):fetchJson('./data/robots.json'));
   // The published edition date comes from the selected public release, never the robot.
   try{if(typeof loadData==='function'&&!PREFECTURES)await loadData('prefectures');}
   catch{robotState.notice='La data delle edizioni pubblicate non è al momento consultabile.';}
