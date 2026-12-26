@@ -172,3 +172,51 @@ def combined_coverage(baseline, totals):
         "replayed_page": page,
         "unavailable": baseline["unavailable"] - row - page,
     }
+
+
+def series_coverage(baseline, outcome=None):
+    """Partition one selected edition without inferring evidence from a missing run.
+
+    Replay results must account for every previously unlocated observation.
+    Reasons describe the verification path, not defects in the source itself.
+    """
+    states = ("observed", "derived", "unavailable")
+    if set(baseline) - set(states):
+        raise ReplayMismatch("Unknown baseline position state")
+    counts = {k: baseline.get(k, 0) for k in states}
+    if any(type(n) is not int or n < 0 for n in counts.values()):
+        raise ReplayMismatch("Invalid position denominator")
+    denominator = sum(counts.values())
+    pending = counts["unavailable"]
+    row = page = 0
+    reason = "already_covered" if pending == 0 else "not_routed"
+    if outcome is not None:
+        if set(outcome) == {"failure"}:
+            if pending == 0:
+                raise ReplayMismatch("Unexpected replay failure")
+            reason = "replay_failed"
+        elif set(outcome) == {"already_covered"}:
+            if pending or type(outcome["already_covered"]) is not int or outcome["already_covered"] != denominator:
+                raise ReplayMismatch("Already-covered denominator mismatch")
+        elif len(outcome) == 1 and next(iter(outcome)) in {
+            "unsupported_resource", "missing_original", "unavailable", "changed_or_unverified"
+        }:
+            reason, held = next(iter(outcome.items()))
+            if type(held) is not int or held != pending or not pending:
+                raise ReplayMismatch("Held position denominator mismatch")
+        elif outcome and set(outcome) <= {"row", "page"}:
+            row, page = outcome.get("row", 0), outcome.get("page", 0)
+            if any(type(n) is not int or n < 0 for n in (row, page)) or row + page != pending or not pending:
+                raise ReplayMismatch("Replayed position denominator mismatch")
+            reason = "replayed"
+        else:
+            raise ReplayMismatch("Unclassified replay result")
+    return {
+        "denominator": denominator,
+        "observed": counts["observed"],
+        "derived": counts["derived"],
+        "replayed_row": row,
+        "replayed_page": page,
+        "unavailable": pending - row - page,
+        "reason": reason,
+    }
