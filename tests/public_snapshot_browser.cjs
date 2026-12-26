@@ -13,6 +13,7 @@ assert.equal(latina.length,1);
 assert.deepEqual([latina[0].population_scope,latina[0].reference_date,latina[0].presences],['applicant','2026-12-25',202]);
 for(const n of documents){
   assert.equal(n.date_basis,'observation');
+  assert.equal(n.reference_date,n.authority_key==='latina'?'2026-12-25':'2026-12-21');
   assert.match(n.sha256,/^[a-f0-9]{64}$/);
   assert.deepEqual(minimalData.series[n.source_key].cells,{[n.population_scope==='listed'?'documented_listing':'documented_request']:n.presences});
 }
@@ -256,7 +257,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       for(const doc of documents){
         await page.locator('#national-authority').selectOption(doc.authority_key);
         assert.equal(await page.locator('#pos-coverage').innerText().then(s=>s.split(' minimizzate')[0].replaceAll('.','')),'0 schede societarie · '+doc.presences);
-        assert.match(await page.locator('.minimal-card summary').first().innerText(),/Osservata il 21\/12\/2026/);
+        const observed=doc.reference_date.split('-').reverse().join('/');
+        assert.ok((await page.locator('.minimal-card summary').first().innerText()).includes('Osservata il '+observed));
       }
       for(const authority of ['oristano','savona','venezia','biella','como','potenza','taranto','brindisi','cagliari','lucca']){
         const count=selectedSeries.filter(s=>s.authority===authority).reduce((n,s)=>n+s.rows.length,0);
