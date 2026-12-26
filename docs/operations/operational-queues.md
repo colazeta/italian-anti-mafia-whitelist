@@ -259,3 +259,15 @@ Per ricostruire l’indice prima della proposta usare l’[anteprima locale](dir
 La [verifica del 26 dicembre](registry-review-2026-12-26.md) distingue le
 ricevute per mappa, archivio e posizioni e documenta come gestire una
 modifica degli input durante la preparazione del rilascio.
+
+### Consultabilità per elenco
+
+La costruzione dell’indice verifica le tre proiezioni per serie, prima della
+distribuzione. Il riepilogo di verifica di company_index su Pages riporta la
+matrice dopo la rilettura di companies.json, presenze.json e minime.json.
+Il CSV nazionale resta verificato separatamente. La tabella usa solo conteggi
+già pubblici. In corporate_only lo zero residuo riguarda la selezione ammessa.
+In national il residuo è la differenza rispetto alle schede della stessa serie.
+In documentary_only l'intero gruppo è documentale. Nessuna categoria spiega
+da sola la causa individuale. Per #760 occorre ancora confrontare gli originali
+e le esclusioni in ambiente riservato. Nessuna nuova edizione attribuita.
