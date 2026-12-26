@@ -16,8 +16,24 @@ PYTHONPATH=src python scripts/check_first_observations.py "$ORIGINALI"
 
 La variabile `ORIGINALI` indica la cartella privata che contiene i file.
 Installare le dipendenze del gruppo `publication`. I confronti sui DOC
-richiedono anche `antiword`. Per i PDF storici con schema numerico serve
-PyMuPDF. I confronti più recenti con PDFium funzionano separatamente.
+richiedono anche `antiword`. Per i PDF di Verona, del Verbano Cusio Ossola e per
+alcuni PDF storici serve anche PyMuPDF. Per Siena bastano PDFPlumber e
+PDFium con Pillow, inclusi nelle dipendenze di PDFPlumber.
+
+## Controlli del 26 dicembre 2026
+
+| Chiave | Originale | Risultato atteso |
+| --- | --- | --- |
+| [siena](siena-listings-2026-12-26.md) | `siena-listed.pdf` | 14 iscrizioni documentate |
+| [verona](verona-first-observation-2026-12-26.md) | `verona-applicants.pdf` | 214 domande |
+| [verbano-cusio-ossola](verbano-applications-2026-12-26.md) | `verbano-applicants.pdf` | 73 domande |
+
+Per ripetere insieme i tre controlli usare
+
+```sh
+PYTHONPATH=src python scripts/check_first_observations.py "$ORIGINALI" \
+  --authority siena --authority verona --authority verbano-cusio-ossola
+```
 
 Solo a verifica conclusa per tutte le prefetture richieste si ottengono
 le chiavi e i conteggi. Un errore indica la prima chiave da riesaminare,

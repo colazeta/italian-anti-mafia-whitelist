@@ -8,18 +8,52 @@ See docs/operations/rovigo-observations-2026-12-26.md for the protected check.
 See docs/operations/isernia-observations-2026-12-26.md for the protected check.
 For Mantova and Vercelli see the 26 December replay notes in docs/operations/.
 See docs/operations/monza-applications-2026-12-26.md for the Monza table and pixel comparison.
+See docs/operations/siena-listings-2026-12-26.md for the Siena PDF comparison.
+See docs/operations/verona-first-observation-2026-12-26.md for the Verona PDF comparison.
+See docs/operations/verbano-applications-2026-12-26.md for the Verbano Cusio Ossola PDF comparison.
 Layout: grid width (XLSX header rows), secondary field and date (zero based).
 Optional fourth and fifth columns specify name and exact ISCRITTA status.
 For Livorno and Pavia the checked date is expiry, never an edition date.
 """
 
 AUTHORITY_NAMES = {
+    "verbano-cusio-ossola": "Prefettura del Verbano Cusio Ossola",
     "monza-e-della-brianza": "Prefettura di Monza e della Brianza",
     "la-spezia": "Prefettura della Spezia",
     "vibo-valentia": "Prefettura di Vibo Valentia",
 }
 
 OBSERVATIONS = {
+    "verbano-cusio-ossola": {
+        "file": "verbano-applicants.pdf",
+        "observed_on": "2026-12-26",
+        "role": "applicant",
+        "date_field": "application",
+        "count": 73,
+        "url": "https://prefettura.interno.gov.it/sites/default/files/102/2025-08/elencorichiedentiscrizionewhitelist-12ago25.pdf",
+        "sha256": "b4b778d73dc4c9fe785af68b48317b3a18397302b02020f0d52abe642a1890e5",
+        "byte_size": 427560
+    },
+    "verona": {
+        "file": "verona-applicants.pdf",
+        "observed_on": "2026-12-26",
+        "role": "applicant",
+        "date_field": "application",
+        "count": 214,
+        "url": "https://prefettura.interno.gov.it/sites/default/files/89/2026-12/richiedenti-21-12-2026ori.xls_.pdf",
+        "sha256": "774a31905ccbd3b009020e7652e372be46af216f7dc77d6400d6a053d7db935c",
+        "byte_size": 334446
+    },
+    "siena": {
+        "file": "siena-listed.pdf",
+        "observed_on": "2026-12-26",
+        "role": "listed",
+        "date_field": "listing",
+        "count": 14,
+        "url": "https://prefettura.interno.gov.it/sites/default/files/94/2026-12/white-nuova-28.pdf",
+        "sha256": "219f281e59707e60301674589ded240346e462fd5b016a06b77288c07bbc6dc7",
+        "byte_size": 951475
+    },
     "monza-e-della-brianza": {
         "file": "monza-combined.pdf",
         "observed_on": "2026-12-26",

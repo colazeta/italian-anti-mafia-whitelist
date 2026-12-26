@@ -10,6 +10,12 @@ from white_list_archive.publishing import observations, presences, minimal_posit
 
 
 EXPECTED = {
+    'verbano-cusio-ossola': ('applicant', '2026-12-26', 73,
+                            'b4b778d73dc4c9fe785af68b48317b3a18397302b02020f0d52abe642a1890e5'),
+    'verona': ('applicant', '2026-12-26', 214,
+              '774a31905ccbd3b009020e7652e372be46af216f7dc77d6400d6a053d7db935c'),
+    'siena': ('listed', '2026-12-26', 14,
+              '219f281e59707e60301674589ded240346e462fd5b016a06b77288c07bbc6dc7'),
     'monza-e-della-brianza': ('applicant', '2026-12-26', 49,
                              '6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090'),
     'mantova': ('applicant', '2026-12-26', 44,

@@ -221,6 +221,9 @@ function documentaryNote(rows){
   if(rows.length!==1||rows[0].coverage!=='documentary_only')return '';
   const row=rows[0];
   const notes={
+    'siena-observed-20261226':'Per Siena contiamo 14 iscrizioni riportate nel PDF, anche con scadenza trascorsa. Le domande restano escluse.',
+    'verona-observed-20261226':'Per Verona contiamo 214 domande con data e identificativo verificati.',
+    'verbano-cusio-ossola-observed-20261226':'73 domande nell’elenco del 12 agosto 2025. Lo stato attuale può essere cambiato.',
     'monza-e-della-brianza-observed-20261226':'Per Monza e della Brianza contiamo 49 domande con data della prima istanza e con le celle di permanenza e iscrizione vuote. Sono escluse le righe ambigue.',
     'mantova-observed-20261226':'Per Mantova contiamo 44 domande con nota di nuova iscrizione e data di istruttoria, senza date di iscrizione o scadenza. Sono escluse le chiavi ambigue o ripetute.',
     'vercelli-observed-20261226':'Per Vercelli contiamo 85 iscrizioni con date e identificativi concordanti. Sono escluse le righe in aggiornamento, scadute o dubbie. Le prime domande restano da verificare.',
