@@ -400,9 +400,12 @@ def deployment_superseded(sha):
     subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], check=True)
     # Scope the comparison to all inputs of the two exports and the selector.
     # An unrelated commit on main must not invalidate a deploy receipt.
+    from white_list_archive.publishing.presences import PARTIAL, SELECTION
+    trials = [f"data/publication/archive_trials/{key}.json" for key in sorted(SELECTION.keys() | PARTIAL.keys())]
+    decisions = [f"docs/publication/societa/editions/{key}.json" for key in sorted(PARTIAL)]
     result = subprocess.run(["git", "diff", "--quiet", "--no-ext-diff", sha, "HEAD", "--",
                              "data/publication/public_snapshot.json", "data/publication/multi_prefecture_pilot.json",
-                             "data/publication/archive_trials", "docs/publication/societa/editions",
+                             *trials, *decisions,
                              "src/white_list_archive/publishing/presences.py",
                              "src/white_list_archive/publishing/observations.py"])
     if result.returncode not in (0, 1):

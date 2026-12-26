@@ -359,3 +359,8 @@ def test_superseded_only_on_new_export_inputs(monkeypatch):
             assert ops.deployment_superseded("b"*40) is bool(code)
         assert git.call_args_list[0].kwargs["check"] is True
         assert "src/white_list_archive/publishing/observations.py" in git.call_args.args[0]
+        paths = git.call_args.args[0]
+        assert "data/publication/archive_trials" not in paths
+        assert "data/publication/archive_trials/potenza-2026-12-16.json" not in paths
+        assert "data/publication/archive_trials/biella-2026-12-14.json" in paths
+        assert "docs/publication/societa/editions/savona-2026-12-18.json" in paths
