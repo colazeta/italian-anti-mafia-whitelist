@@ -1,0 +1,59 @@
+name: National semantic census
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/national-semantic-census.yml'
+      - 'src/white_list_archive/semantic/national_census.py'
+      - 'tests/test_national_semantic_census.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/national-semantic-census.yml'
+      - 'src/white_list_archive/semantic/national_census.py'
+      - 'src/white_list_archive/acquisition/source_population_coverage.py'
+      - 'src/white_list_archive/publishing/*.py'
+      - 'data/source_registry/**'
+      - 'data/publication/**'
+      - 'docs/publication/societa/editions/**'
+
+permissions:
+  contents: read
+
+jobs:
+  census:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Reconcile national scopes
+        run: python -m white_list_archive.semantic.national_census --summary
+      - name: Check selected public archive and count observed fields
+        run: |
+          python -m white_list_archive.publishing.public_snapshot restore --manifest data/publication/public_snapshot.json --data "$RUNNER_TEMP/selected"
+          python -m white_list_archive.semantic.national_census --registry "$RUNNER_TEMP/selected/registry.json" > "$RUNNER_TEMP/census.json"
+          python - "$RUNNER_TEMP/census.json" <<'PY'
+          import json, os, sys
+          report = json.load(open(sys.argv[1]))
+          summary = report["summary"]
+          print(json.dumps(summary, sort_keys=True))
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print("### National semantic census\n\n```json", file=out)
+              print(json.dumps(summary, sort_keys=True, indent=2), file=out)
+              print("```\n\nHistorical field counts by authority. A dash means unmeasured.\n", file=out)
+              keys = sorted(summary["archive_fields"])
+              print("Authority | National presences | Archive rows | " + " | ".join(keys), file=out)
+              print(" | ".join(["---"]*(3+len(keys))), file=out)
+              for row in report["authorities"]:
+                  fields = row["archive_fields"] or {}
+                  values = [row["authority_key"], row["presences"], row["archive_rows"], *(fields.get(k) for k in keys)]
+                  print(" | ".join("-" if x is None else str(x) for x in values), file=out)
+          PY
