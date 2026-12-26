@@ -6,10 +6,11 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,25);
-assert.equal(nationalData.authorities,102);
-assert.equal(nationalData.partial_authorities,28);
+assert.equal(documents.length,26);
+assert.equal(nationalData.authorities,103);
+assert.equal(nationalData.partial_authorities,29);
 const recentDocuments=new Map([
+  ['trieste',['listed','2026-12-26',39,'a3dcb7c53d445acccdd5aea389f170d376be327257f16588de8a80b03f9ecfeb',/Per Trieste contiamo 39 iscrizioni nella sola sezione I/]],
   ['verbano-cusio-ossola',['applicant','2026-12-26',73,'b4b778d73dc4c9fe785af68b48317b3a18397302b02020f0d52abe642a1890e5',/73 domande nell’elenco del 12 agosto 2025/]],
   ['verona',['applicant','2026-12-26',214,'774a31905ccbd3b009020e7652e372be46af216f7dc77d6400d6a053d7db935c',/Per Verona contiamo 214 domande/]],
   ['siena',['listed','2026-12-26',14,'219f281e59707e60301674589ded240346e462fd5b016a06b77288c07bbc6dc7',/Per Siena contiamo 14 iscrizioni/]],
@@ -64,6 +65,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       page.on('request',req=>{if(/\/data\/|\/robot-state\//.test(req.url()))background.push(req.url())});
       await page.goto(baseURL+'#taranto');
       await page.locator('#taranto-title:focus').waitFor();
+      const comparison=await page.locator('#taranto-summary').textContent();
+      assert.equal(await page.locator('#taranto-summary a').count(),3);
       assert.deepEqual(await page.locator('#taranto-summary tbody td').allTextContents(),['383','401','+18','226','220','-6']);
       const download=page.locator('#view-taranto a[download]');
       assert.equal(await page.locator('.research-table tbody tr').count(),10);
@@ -93,9 +96,19 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#method-quality summary').click();
       assert.match(await page.locator('#method-quality').innerText(),/CONTROLLI E LIMITI/);
       await page.goto(baseURL+'#quality');
-      await page.locator('#view-quality.active .section-title').first().waitFor();
-      await page.locator('#view-quality a[href="#method"]').click();
+      await page.locator('#view-method.active #method-quality[open] summary:focus').waitFor();
+      assert.equal(await page.locator('#view-quality').count(),0);
+      assert.equal(await page.locator('#method-quality').count(),1);
+      await page.getByRole('button',{name:'Metodo e fonti',exact:true}).click();
       await page.locator('#view-method.active #method-sources').waitFor();
+      await page.locator('#method-query').fill('ferrara');
+      const visible=await page.locator('#method-sources li:visible').allTextContents();
+      assert.ok(visible.length&&visible.every(s=>s.includes('Ferrara')));
+      await page.locator('#method-query').fill('inesistente_0');
+      assert.equal(await page.locator('#method-sources li:visible').count(),0);
+      assert.match(await page.locator('#method-count').innerText(),/Nessuna fonte/);
+      await page.locator('#method-query').clear();
+      assert.equal(await page.locator('#method-sources li:visible').count(),await page.locator('#method-sources li').count());
       assert.equal(registryRequests,0,'The method and source index must not fetch the historical file');
       assert.deepEqual(await page.locator('#method-sources a').evaluateAll(links=>links.map(a=>a.getAttribute('href')).sort()),
         [...new Set(nationalData.series.map(s=>s.source_url))].sort());
@@ -131,9 +144,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.screenshot({path:`test-results/electoral-${width}.png`,fullPage:false});
       await page.getByRole('button',{name:'Robot',exact:true}).click();
       await page.locator('#robot-q').waitFor();
-      const panel=page.locator('#documentary-taranto');
-      assert.deepEqual(await panel.locator('tbody td').allTextContents(),['383','401','+18','226','220','-6']);
-      assert.equal(await panel.locator('a').count(),3);
+      assert.equal(await page.locator('#documentary-taranto').count(),0);
+      assert.equal(await page.locator('#view-robots a[href="#taranto"]').count(),1);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await page.getByRole('button',{name:'Prefetture',exact:true}).click();
       const partialReview=page.locator('#partial-source-review');
@@ -208,7 +220,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#taranto-title:focus').waitFor();
       assert.equal(background.length,beforeComparison);
       assert.equal(new URL(page.url()).hash,'#taranto');
-      assert.equal(await page.locator('#taranto-summary').textContent(),await panel.textContent());
+      assert.equal(await page.locator('#taranto-summary').textContent(),comparison);
       await page.goBack();
       assert.equal(await page.locator('#pref-q').inputValue(),'Taranto');
       await page.getByRole('button',{name:'Robot',exact:true}).click();
@@ -243,6 +255,18 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#pos-query').waitFor();
       assert.deepEqual((await page.locator('#pos-coverage').innerText()).match(/[\d.]+(?= )/g).slice(0,3).map(dateNumber),[corporateCount,residualCount,nationalData.total]);
       assert.equal(await page.locator('#pos-list summary').count(),25);
+      const firstRow=page.locator('#pos-list summary').first();
+      assert.ok(await firstRow.evaluate(el=>el.getBoundingClientRect().top<innerHeight-100),'The first result must fit on the initial screen');
+      assert.equal(await page.locator('.view.active h1').count(),1);
+      const controls=page.locator('#pos-tools');
+      assert.equal(await controls.isVisible(),width<=600);
+      if(width<=600){
+        assert.equal(await page.locator('#pos-options').isVisible(),false);
+        await controls.focus();
+        await controls.press('Enter');
+        assert.equal(await controls.getAttribute('aria-expanded'),'true');
+      }
+      assert.equal(await page.locator('#pos-options').isVisible(),true);
       assert.equal(await page.locator('#pos-list .pos-row-summary').first().locator('strong, span').count(),4);
       assert.match(await page.locator('#pos-list .pos-row-summary').first().getAttribute('aria-label'),/Prefettura:.*Stato:.*Data della fonte:/);
       assert.match(await page.locator('#pos-count').innerText(),/Righe 1–25/);
@@ -362,7 +386,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.getByRole('button',{name:'Registro',exact:true}).click();
       await page.locator('#pos-query').waitFor();
       const banner=await page.locator('#view-registry .public-banner').innerText();
-      assert.ok(banner.includes(nationalData.total.toLocaleString('it-IT')+' presenze'));
+      assert.ok(banner.includes(nationalData.authorities+' Prefetture'));
+      assert.ok((await page.locator('#pos-coverage').innerText()).includes(nationalData.total.toLocaleString('it-IT')+' presenze'));
       assert.ok(banner.includes(nationalData.latest.split('-').reverse().join('/')));
       assert.equal(await page.locator('.national-series li a').count(),nationalData.series.length);
       assert.equal(await page.locator('.national-series code').count(),nationalData.series.length);
@@ -388,7 +413,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         assert.equal(await page.locator('.national-series li').count(),key==='potenza'?1:2);
       }
       await page.locator('#national-authority').selectOption('all');
-      assert.match(await page.locator('#view-registry .public-banner').innerText(),/Edizione più recente nel dataset pubblico:/);
+      assert.match(await page.locator('#view-registry .public-banner').innerText(),/Ultima edizione/);
       await page.locator('#open-archive').click();
       await page.locator('#reg-q').waitFor({timeout:60000});
       assert.equal(await page.locator('#reg-status').inputValue(),'listed');

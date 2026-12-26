@@ -3,7 +3,7 @@ const $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
 const fmt=n=>new Intl.NumberFormat('it-IT').format(Number(n||0));
 const pct=n=>`${Number(n).toFixed(2).replace('.',',')}%`;
-const section=(title,body,id='')=>`<div class="section"><div class="section-title"${id?` id="${esc(id)}" tabindex="-1"`:''}>${esc(title)}</div><div class="section-body">${body}</div></div>`;
+const section=(title,body,id='')=>`<div class="section"><div class="section-title" role="heading" aria-level="2"${id?` id="${esc(id)}" tabindex="-1"`:''}>${esc(title)}</div><div class="section-body">${body}</div></div>`;
 const metric=(label,value)=>`<div class="metricline"><span>${esc(label)}</span><span class="value">${esc(value)}</span></div>`;
 const STATUS={
   listed:'Iscritta',
@@ -46,7 +46,9 @@ function loadData(key){
 async function activate(name,{replace=false}={}){
   const match=/^(registry|societa)(?:\/([a-z0-9-]+))?$/.exec(name);
   if(!match&&name!=='quality'&&name!=='archive'&&name!=='taranto'&&!$$('.tab').some(tab=>tab.dataset.view===name)){name='registry';replace=true}
-  const route=name;
+  const openQuality=name==='quality';
+  if(openQuality)name='method';
+  const route=openQuality?'quality':name;
   const companiesOnly=match?.[1]==='societa';
   showArchive=name==='archive';
   if(match||showArchive)name='registry';
@@ -57,10 +59,14 @@ async function activate(name,{replace=false}={}){
       positionRoute=route;
     }
   }
-  const sectionName=name==='taranto'?'prefectures':name==='quality'?'method':name;
+  const sectionName=name==='taranto'?'prefectures':name;
   const version=++navigationVersion;
   if(location.hash!==`#${route}`)history[replace||!location.hash?'replaceState':'pushState'](null,'',`#${route}`);
   closeDetail();
+  const tabName=$$('.tab').find(t=>t.dataset.view===sectionName)?.textContent||'Registro';
+  const pageName=companiesOnly?'Società':showArchive?'Archivio storico':name==='taranto'?'Taranto':tabName;
+  document.title=pageName+' · '+$('#app-title').textContent;
+  window.scrollTo(0,0);
   $$('.tab').forEach(x=>x.classList.toggle('active',x.dataset.view===sectionName));
   $$('.tab').forEach(x=>x.setAttribute('aria-current',x.dataset.view===sectionName?'page':'false'));
   $$('.view').forEach(x=>x.classList.toggle('active',x.id===`view-${name}`));
@@ -68,7 +74,7 @@ async function activate(name,{replace=false}={}){
   $('#status').textContent='Caricamento della sezione…';
   const view=$(`#view-${name}`);
   if(name==='taranto'){
-    const panel=robotDocumentaryPanel(DOCUMENTARY_CHECKS,true);
+    const panel=robotDocumentaryPanel(DOCUMENTARY_CHECKS);
     view.innerHTML=(panel||'<p class="note bad">Confronto non disponibile.</p>')+
       '<p class="comparison-nav"><a id="taranto-companies" href="#societa/taranto">Società di Taranto</a> · <a href="#prefectures">Indice delle Prefetture</a> · <a href="#privacy">Privacy</a> · <a href="#robots">Monitoraggio nazionale</a></p>';
     $('#status').textContent=panel?'Taranto · confronto delle fonti':'Confronto non disponibile';
@@ -86,7 +92,7 @@ async function activate(name,{replace=false}={}){
     $('#asof').textContent='';
     return;
   }
-  view.innerHTML='<div class="note" role="status">Caricamento dei dati della sezione… Puoi già usare il menu.</div>';
+  view.innerHTML='<div class="note" role="status">Caricamento…</div>';
   try{
     if(companiesOnly){
       showPositions(true);
@@ -97,13 +103,18 @@ async function activate(name,{replace=false}={}){
     if(name==='electoral')await renderElectoral();
     else if(name==='robots')await renderRobots();
     else{
-      const dependencies={prefectures:['prefectures','presenze'],quality:['site'],registry:showArchive?['site','registry','prefectures']:['presenze'],statistics:['registry'],history:['site','registry','history'],method:['site','presenze','prefectures']}[name];
+      const dependencies={prefectures:['prefectures','presenze'],registry:showArchive?['site','registry','prefectures']:['presenze'],statistics:['registry'],history:['site','registry','history'],method:['site','presenze','prefectures']}[name];
       const requests=dependencies.map(loadData);
       // The public source map is small. Never fetch the operational report for the directory.
       if(name==='prefectures')requests.push(loadData('robots').catch(()=>{sourceDirectory=new Map()}));
       await Promise.all(requests);
       if(version!==navigationVersion)return;
-      ({registry:drawRegistry,prefectures:drawPrefectures,statistics:renderStatistics,history:()=>renderHistory(SITE),quality:()=>renderQuality(SITE),method:()=>renderMethod(SITE)})[name]();
+      ({registry:drawRegistry,prefectures:drawPrefectures,statistics:renderStatistics,history:()=>renderHistory(SITE),method:()=>renderMethod(SITE)})[name]();
+      if(openQuality){
+        $('#method-quality').open=true;
+        $('#method-quality summary').focus({preventScroll:true});
+        $('#method-quality').scrollIntoView({block:'start'});
+      }
     }
     if(version!==navigationVersion)return;
     $('#status').textContent=name==='registry'?'Registro caricato':'Sezione caricata';
@@ -161,8 +172,9 @@ function redrawSearch(selector,draw,input){
   replacement.setSelectionRange(start,end);
 }
 function pagination(prefix,state,pages,position){
+  if(pages===1&&prefix==='pref-')return '';
   const suffix=position==='top'?'-top':'';
-  return `<nav class="pager" aria-label="${prefix?'Prefetture':'Registro'}: paginazione ${position==='top'?'iniziale':'finale'}"><button class="btn" id="${prefix}prev${suffix}" data-page-step="-1" ${state.page<=1?'disabled':''}>◀ Precedente</button><span>Pagina ${state.page} / ${pages}</span><button class="btn" id="${prefix}next${suffix}" data-page-step="1" ${state.page>=pages?'disabled':''}>Successiva ▶</button></nav>`;
+  return `<nav class="pager" aria-label="${prefix?'Prefetture':'Registro'}: paginazione ${position==='top'?'iniziale':'finale'}"><button class="btn" id="${prefix}prev${suffix}" data-page-step="-1" ${state.page<=1?'disabled':''}>Precedente</button><span>Pagina ${state.page} / ${pages}</span><button class="btn" id="${prefix}next${suffix}" data-page-step="1" ${state.page>=pages?'disabled':''}>Successiva</button></nav>`;
 }
 function bindPagination(view,state,draw,title){
   view.querySelectorAll('[data-page-step]').forEach(button=>button.addEventListener('click',()=>{
@@ -212,8 +224,8 @@ let positionRoute='';
 function nationalHeader(){
   const data=PRESENCES;
   return `<div class="public-banner">
-    <strong><a href="#prefectures">${fmt(data.authorities)} Prefetture${data.partial_authorities?` · ${fmt(data.partial_authorities)} parziali`:''}</a> · ${fmt(data.total)} presenze negli elenchi</strong>
-    <span>Edizione più recente nel dataset pubblico: ${esc(displayDate(data.latest))}</span>
+    <strong><a href="#prefectures">${fmt(data.authorities)} Prefetture${data.partial_authorities?` · ${fmt(data.partial_authorities)} parziali`:''}</a></strong>
+    <span>Ultima edizione ${esc(displayDate(data.latest))}</span>
   </div>`;
 }
 
@@ -224,6 +236,7 @@ function documentaryNote(rows){
     'siena-observed-20261226':'Per Siena contiamo 14 iscrizioni riportate nel PDF, anche con scadenza trascorsa. Le domande restano escluse.',
     'verona-observed-20261226':'Per Verona contiamo 214 domande con data e identificativo verificati.',
     'verbano-cusio-ossola-observed-20261226':'73 domande nell’elenco del 12 agosto 2025. Lo stato attuale può essere cambiato.',
+    'trieste-observed-20261226':'Per Trieste contiamo 39 iscrizioni nella sola sezione I (terra e materiali inerti).',
     'monza-e-della-brianza-observed-20261226':'Per Monza e della Brianza contiamo 49 domande con data della prima istanza e con le celle di permanenza e iscrizione vuote. Sono escluse le righe ambigue.',
     'mantova-observed-20261226':'Per Mantova contiamo 44 domande con nota di nuova iscrizione e data di istruttoria, senza date di iscrizione o scadenza. Sono escluse le chiavi ambigue o ripetute.',
     'vercelli-observed-20261226':'Per Vercelli contiamo 85 iscrizioni con date e identificativi concordanti. Sono escluse le righe in aggiornamento, scadute o dubbie. Le prime domande restano da verificare.',
@@ -257,12 +270,13 @@ function presencePanel(seriesKey='all',companies=null){
       ${corporate?` · ${fmt(corporate.rows.length)} schede societarie su ${fmt(corporate.total)} righe`:''}
       <br><small>${esc(r.source_key)}${r.sha256&&digest?` · ${esc(digest)} · SHA-256 <code>${esc(r.sha256)}</code>`:''}</small></span><strong>${fmt(r.presences)}</strong></li>`;
   }).join('');
-  return `<details class="national-sources"><summary>Fonti e download · <span id="national-count">${fmt(total)} presenze · ${rows.length} ${rows.length===1?'elenco':'elenchi'}</span></summary>
+  return `<details class="national-sources"><summary>Fonti e file</summary>
+    <strong id="national-count">${fmt(total)} presenze · ${rows.length} ${rows.length===1?'elenco':'elenchi'}</strong>
     ${detail?`<p>${fmt(detail.listed)} iscritte · ${fmt(detail.renewal_update_in_progress)} aggiornamenti in corso · ${fmt(detail.pending)} domande</p>`:''}
     ${rows.some(r=>r.coverage==='corporate_only')?'<p>Copertura societaria parziale. Sono conteggiate solo le posizioni societarie verificate. Zero schede pubblicabili non significa nessuna domanda.</p>':''}
-    ${rows.some(r=>r.coverage==='documentary_only')?'<p>La copertura documentale comprende le sole righe verificate di un elenco per Prefettura. Ogni data indica quando abbiamo osservato la fonte. La validità delle iscrizioni e lo stato attuale delle domande restano da verificare.</p>':''}
+    ${rows.some(r=>r.coverage==='documentary_only')?'<p>Per gli elenchi parziali documentali contiamo solo le righe verificate. La data indica quando abbiamo consultato la fonte.</p>':''}
     ${note?`<p class="documentary-note">${esc(note)}</p>`:''}
-    <p>Le Prefetture possono avere pubblicato edizioni successive. Le nuove acquisizioni attendono la verifica e l’approvazione. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a></p>
+    <p>La Prefettura può avere pubblicato edizioni successive. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a></p>
     <div id="company-information"></div>
     <ul class="national-series" tabindex="0" aria-label="Elenchi per data">${html}</ul>
     <p>Totali nazionali per elenco · <a download href="data/presenze.csv">CSV</a> · <a download href="data/presenze.json">JSON</a></p></details>`;
@@ -301,12 +315,13 @@ async function openPositions(companiesOnly=false){
 }
 
 function showPositions(companiesOnly=false){
-  $('#view-registry').innerHTML=(companiesOnly?'':nationalHeader())+
+  $('#view-registry').innerHTML=
     `<section class="section" id="national-panel">
       <div class="registry-tools">
         <h1 id="company-title" tabindex="-1">${companiesOnly?'Società nelle White List':'Registro nazionale'}</h1>
         <button class="btn" type="button" id="open-archive" aria-label="Apri archivio nominativo storico (113 MB)">Archivio · 113 MB</button>
       </div>
+      ${companiesOnly?'':nationalHeader()}
       <div class="section-body">
         <div id="national-sources">${companiesOnly?'':presencePanel()}</div>
         <div id="national-positions"></div>
@@ -358,18 +373,18 @@ function drawRegistry(){
   if(!archiveSummaries.has(REGISTRY))archiveSummaries.set(REGISTRY,archiveSummary(REGISTRY,PREFECTURES));
   const summary=archiveSummaries.get(REGISTRY);
   $('#view-registry').innerHTML=
-    `<div class="registry-tools archive-tools"><h1>Archivio nominativo storico</h1><span class="public-banner">${fmt(REGISTRY.records.length)} presenze</span><a href="#${esc(positionRoute||'registry')}">Torna alle posizioni del registro</a></div>`+
-    `<details class="coverage"><summary>Territori coperti (${authorities.length} Prefetture)</summary><p>${authorities.map(([,name])=>esc(name)).join(' · ')}.</p></details>`+
-    section('RICERCA STORICA',`<p>Edizioni fino al ${esc(displayDate(summary.latest))}. Questi filtri e i file storici riguardano solo le edizioni precedenti.</p><div class="toolbar registry-filters">
-      <div class="filter-field filter-query"><label for="reg-q">Cerca</label><input id="reg-q" type="search" value="${esc(registryState.query)}" placeholder="Ragione sociale, CF/P.IVA, sede, attività…"></div>
+    `<div class="registry-tools archive-tools"><h1>Archivio nominativo storico</h1><span class="public-banner">${fmt(REGISTRY.records.length)} presenze</span><a href="#${esc(positionRoute||'registry')}">Torna al registro</a></div>`+
+    `<details class="coverage"><summary>${authorities.length} Prefetture · edizioni fino al ${esc(displayDate(summary.latest))}</summary><p>${authorities.map(([,name])=>esc(name)).join(' · ')}.</p></details>`+
+    section('Filtri dell’archivio',`<div class="toolbar registry-filters">
+      <div class="filter-field filter-query"><label for="reg-q">Cerca</label><input id="reg-q" type="search" value="${esc(registryState.query)}" placeholder="Nome, CF/P. IVA, sede o attività"></div>
       <div class="filter-field"><label for="reg-authority">Prefettura</label><select id="reg-authority">${option('all','Tutte',registryState.authority)}${authorities.map(([k,v])=>option(k,v,registryState.authority)).join('')}</select></div>
       <div class="filter-field"><label for="reg-status">Stato</label><select id="reg-status">${statusOptions}${option('all',`Tutti gli stati (${fmt(base.length)})`,registryState.status)}</select></div>
       <div class="filter-field"><label for="reg-register">Registro</label><select id="reg-register">${option('all','Tutti',registryState.register)}${availableRegisters.map(([k,v])=>option(k,v,registryState.register)).join('')}</select></div>
       <div class="filter-field"><label for="reg-size">Righe per pagina</label><select id="reg-size">${[25,50,100].map(n=>option(String(n),String(n),String(registryState.size))).join('')}</select></div>
-      <label class="filter-latest" for="reg-latest"><input id="reg-latest" type="checkbox" ${registryState.latestOnly?'checked':''}> Solo ultime edizioni nel dataset</label>
-      <div class="filter-actions"><button class="btn" id="reg-reset">Azzera filtri</button><a id="registry-companies" href="#societa${registryState.authority==='all'?'':'/'+esc(registryState.authority)}">Consulta le società</a><a id="registry-reuse" href="#privacy">Condizioni di riuso e privacy</a><span>Archivio storico <a class="btn linkbtn" href="data/registry.csv" download>CSV</a> <a class="btn linkbtn" href="data/registry.json" download>JSON</a></span></div>
-    </div><details class="note"><summary>Come leggere i risultati</summary><p><b>Vista predefinita:</b> presenze classificate come iscritte negli elenchi consultati. Usa il filtro Stato per vedere anche le domande e gli altri esiti. La stessa impresa può comparire in più registri: il totale non indica imprese distinte in Italia. Le date di riferimento sono nella scheda; il portale non certifica lo stato attuale dell’impresa.</p></details>`)+
-    section(`ARCHIVIO — ${fmt(all.length)} RISULTATI`,`${pagination('',registryState,pages,'top')}<div class="gridwrap registry-grid"><table class="grid"><thead><tr><th>Ragione sociale</th><th>CF / P.IVA</th><th>Stato</th><th>Prefettura</th><th>Registro</th><th>Attività / settori</th><th>Sede pubblicata</th><th>Data riportata per l’impresa</th><th>Scadenza osservata</th></tr></thead><tbody>${rows||'<tr><td colspan="9">Nessun risultato.</td></tr>'}</tbody></table></div>${!all.length?'<p class="note">Nessuna presenza corrisponde ai filtri selezionati. Prova un altro stato o usa “Azzera filtri”. Questo risultato non dimostra l’assenza dell’impresa dagli elenchi ufficiali.</p>':''}${pagination('',registryState,pages,'bottom')}`,'registry-results');
+      <label class="filter-latest" for="reg-latest"><input id="reg-latest" type="checkbox" ${registryState.latestOnly?'checked':''}> Solo ultime edizioni storiche</label>
+      <div class="filter-actions"><button class="btn" id="reg-reset">Azzera filtri</button><a id="registry-companies" href="#societa${registryState.authority==='all'?'':'/'+esc(registryState.authority)}">Società</a><a id="registry-reuse" href="#privacy">Privacy e riuso</a><span>Storico <a class="btn linkbtn" href="data/registry.csv" download>CSV</a> <a class="btn linkbtn" href="data/registry.json" download>JSON</a></span></div>
+    </div><details class="coverage"><summary>Come leggere i risultati</summary><p><b>Il filtro iniziale mostra le iscritte.</b> Scegli un altro stato per vedere le domande e gli altri esiti. La stessa impresa può comparire in più registri: il totale non indica imprese distinte in Italia. Le date di riferimento sono nella scheda; il portale non certifica lo stato attuale dell’impresa.</p></details>`)+
+    section(`Risultati · ${fmt(all.length)}`,`${pagination('',registryState,pages,'top')}<div class="gridwrap registry-grid"><table class="grid"><thead><tr><th>Ragione sociale</th><th>CF / P.IVA</th><th>Stato</th><th>Prefettura</th><th>Registro</th><th>Attività / settori</th><th>Sede pubblicata</th><th>Data riportata per l’impresa</th><th>Scadenza osservata</th></tr></thead><tbody>${rows||'<tr><td colspan="9">Nessun risultato.</td></tr>'}</tbody></table></div>${!all.length?'<p class="note">Nessuna presenza corrisponde ai filtri selezionati. Prova un altro stato o usa “Azzera filtri”. Questo risultato non dimostra l’assenza dell’impresa dagli elenchi ufficiali.</p>':''}${pagination('',registryState,pages,'bottom')}`,'registry-results');
   $('#reg-q').addEventListener('input',e=>{registryState.query=e.target.value;registryState.page=1;redrawSearch('#reg-q',drawRegistry,e.target)});
   $('#reg-authority').addEventListener('change',e=>{registryState.authority=e.target.value;registryState.register='all';registryState.page=1;redrawFilter(drawRegistry,e.target)});
   $('#reg-register').addEventListener('change',e=>{registryState.register=e.target.value;registryState.page=1;redrawFilter(drawRegistry,e.target)});
@@ -554,13 +569,12 @@ function nationalCoverage(directory){
     }).join('')}</ul></section>`;
   }
   return `<div class="public-banner" id="pref-coverage">
-      <div>Copertura del registro nazionale · <span id="pref-ratio">${fmt(published)}/${fmt(total)} (${percent})</span></div>
+      <div>Registro <span id="pref-ratio">${fmt(published)}/${fmt(total)} (${percent})</span></div>
       <progress aria-label="Autorità con dati pubblicati" value="${published}" max="${total||1}"></progress>
-      <div>Pagina ufficiale · <span id="pref-linked">${fmt(linked)}/${fmt(total)}</span></div>
-      ${available?`<div>Fonti per iscritte e richiedenti · <span id="pref-roles">${fmt(complete)}/${fmt(total)}</span> autorità · <span id="pref-scopes">${fmt(scopes.filter(scopeComplete).length)}/${fmt(scopes.length)}</span> registri</div>`:'<div>Dettaglio delle fonti temporaneamente non disponibile.</div>'}
+      <div>Pagina ufficiale <span id="pref-linked">${fmt(linked)}/${fmt(total)}</span></div>
+      ${available?`<div>Iscritte e richiedenti <span id="pref-roles">${fmt(complete)}/${fmt(total)}</span> autorità · <span id="pref-scopes">${fmt(scopes.filter(scopeComplete).length)}/${fmt(scopes.length)}</span> registri</div>`:'<div>Dettaglio delle fonti temporaneamente non disponibile.</div>'}
     </div>`+(missing.length?`<details class="pref-gaps" id="pref-gaps">
-        <summary>${fmt(missing.length)} autorità senza dati nel registro · ${fmt(mapped.length)} con fonte individuata · ${fmt(pending.length)} in verifica</summary>
-        <p>Apri la pagina ufficiale di ciascuna autorità. La disponibilità degli elenchi può variare.</p>
+        <summary>${fmt(missing.length)} autorità senza dati nel registro</summary>
         ${group(mapped,'mapped','Fonti individuate, dati da pubblicare')}
         ${group(pending,'pending','Elenchi da verificare')}
       </details>`:'');
@@ -682,7 +696,7 @@ function drawPrefectures(){
   prefectureState.page=Math.min(prefectureState.page,pages);
   const start=(prefectureState.page-1)*size;
   const shown=all.slice(start,start+size);
-  const hasCheck=typeof robotDocumentaryPanel==='function'&&Boolean(robotDocumentaryPanel(DOCUMENTARY_CHECKS));
+  const hasCheck=typeof robotDocumentaryPanel==='function'&&Boolean(DOCUMENTARY_CHECKS?.checks?.length);
   $('#rowstatus').textContent=`${fmt(all.length)} autorità nell’indice`;
   const rows=shown.map(r=>{
     const companies=['published','partial'].includes(r.mapping_status)?`<div class="small"><a href="#registry/${esc(r.authority_key)}">${fmt(r.presences)} presenze ›</a></div>`:'';
@@ -693,18 +707,19 @@ function drawPrefectures(){
   const documentary=directory.filter(r=>r.mapping_status==='partial'&&r.documentary).length;
   const corporate=(counts.partial||0)-documentary;
   const missing=directory.length-(counts.published||0)-(counts.partial||0);
-  const coverageFilters=[['all','Tutte',directory.length],['published','In archivio',counts.published||0],['corporate','Parziale · società',corporate],['documentary','Documentale',documentary],['missing','Senza dati',missing]];
+  const coverageFilters=[['all','Tutte',directory.length],['published','In archivio',counts.published||0],['corporate','Solo società',corporate],['documentary','Documentale',documentary],['missing','Senza dati',missing]];
   const coverageButtons=coverageFilters.map(([k,label,n])=>`<button class="pref-quick-filter" data-pref-filter="${k}" aria-pressed="${prefectureState.status===k}"><strong>${fmt(n)}</strong><span>${label}</span></button>`).join('');
   const mapped=directory.filter(authorityComplete).length;
-  const options=[['all','Tutte'],['mapped',`Entrambe le popolazioni (${mapped})`],['unmapped',`Da verificare (${directory.length-mapped})`]];
-  $('#view-prefectures').innerHTML=nationalCoverage(directory)+
-    section('CERCA UNA PREFETTURA',`<div class="pref-quick-filters" role="group" aria-label="Filtra per copertura">${coverageButtons}</div>
-      <div class="toolbar pref-filters"><label for="pref-q">Cerca</label><input id="pref-q" type="search" value="${esc(prefectureState.query)}" placeholder="Prefettura o regione…"><label for="pref-status">Fonti</label><select id="pref-status">${options.map(([k,label])=>option(k,label,prefectureState.mapping)).join('')}</select>
+  const options=[['all','Tutte'],['mapped',`Iscritte e richiedenti (${mapped})`],['unmapped',`Da verificare (${directory.length-mapped})`]];
+  $('#view-prefectures').innerHTML='<h1>Prefetture</h1>'+nationalCoverage(directory)+
+    section('Disponibilità dei dati',`<div class="pref-quick-filters" role="group" aria-label="Filtra per copertura">${coverageButtons}</div>
+      <div class="toolbar pref-filters"><label for="pref-q">Cerca</label><input id="pref-q" type="search" value="${esc(prefectureState.query)}" placeholder="Nome o regione"><label for="pref-status">Fonti</label><select id="pref-status">${options.map(([k,label])=>option(k,label,prefectureState.mapping)).join('')}</select>
       <label for="pref-size">Righe</label><select id="pref-size">${[[0,'Tutte'],[25,'25'],[50,'50']].map(([n,label])=>option(String(n),label,String(prefectureState.size))).join('')}</select>
       <button class="btn" id="pref-reset">Azzera filtri</button>
-      ${all.length&&directory.every(r=>r.scopes.length)?`<a class="btn linkbtn" download="mappatura-fonti.csv" id="pref-mapping-csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(sourceMapCsv(all))}">CSV fonti · ${fmt(all.length)} autorità</a>`:''}</div>`)+
-    section(`PREFETTURE — ${fmt(all.length)} RISULTATI`,`<p class="small">Le fonti censite possono precedere la pubblicazione dei dati. Se manca la fonte delle richiedenti, il numero di domande è sconosciuto. La copertura e le date non certificano la validità attuale di un’iscrizione.</p><div class="pref-visible-count" role="status">${all.length?`Righe ${fmt(start+1)}–${fmt(start+shown.length)} di ${fmt(all.length)}`:'Nessuna riga'}</div>${pagination('pref-',prefectureState,pages,'top')}<div class="gridwrap prefecture-wrap"><table class="grid prefecture-grid"><thead><tr><th scope="col">Prefettura / territorio</th><th scope="col">Disponibilità</th><th scope="col">Fonti censite</th><th scope="col">Date delle fonti</th><th scope="col">Controllo fonti</th><th scope="col">Consultazione</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Nessuna Prefettura corrisponde ai filtri selezionati.</td></tr>'}</tbody></table></div>${pagination('pref-',prefectureState,pages,'bottom')}`,'prefecture-results')+
-    section('FONTI E NOTE',`<div class="pref-downloads"><a class="btn linkbtn" href="data/prefectures.csv" download>CSV storico</a> <a class="btn linkbtn" href="data/prefectures.json" download>JSON storico</a> <a class="btn linkbtn" href="data/presenze.csv" download>Registro attuale</a></div><div class="note">Una fonte individuata non significa che i dati siano già consultabili nell’archivio. Per ciascuna Prefettura mostriamo la data o l’intervallo delle edizioni incluse e, separatamente, le date di osservazione delle fonti prive di una data accertata. Il controllo fonti indica la verifica più recente dei percorsi ufficiali. Il CSV segue i filtri e separa il registro ordinario da quello per la ricostruzione. La disponibilità dei dati riguarda l’intero territorio. Nessuna di queste date certifica lo stato attuale di un’impresa.</div>`)+sourceTotals()+partialSourceReview()+documentCounts();
+      ${all.length&&directory.every(r=>r.scopes.length)?`<a class="btn linkbtn" download="mappatura-fonti.csv" id="pref-mapping-csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(sourceMapCsv(all))}">CSV fonti (${fmt(all.length)})</a>`:''}</div>`)+
+    section('Risultati',`<div class="pref-visible-count" role="status">${all.length?`Righe ${fmt(start+1)}–${fmt(start+shown.length)} di ${fmt(all.length)}`:'Nessuna riga'}</div>
+      <p class="pref-key">Il numero di domande resta ignoto se manca la fonte. Le date non attestano la validità dell’iscrizione.</p>${pagination('pref-',prefectureState,pages,'top')}<div class="gridwrap prefecture-wrap"><table class="grid prefecture-grid"><thead><tr><th scope="col">Prefettura / territorio</th><th scope="col">Disponibilità</th><th scope="col">Fonti censite</th><th scope="col">Date delle fonti</th><th scope="col">Controllo fonti</th><th scope="col">Consultazione</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Nessuna Prefettura corrisponde ai filtri selezionati.</td></tr>'}</tbody></table></div>${pagination('pref-',prefectureState,pages,'bottom')}`,'prefecture-results')+
+    section('Fonti e note',`<div class="pref-downloads"><a class="btn linkbtn" href="data/prefectures.csv" download>CSV storico</a> <a class="btn linkbtn" href="data/prefectures.json" download>JSON storico</a> <a class="btn linkbtn" href="data/presenze.csv" download>Registro attuale</a></div><div class="note">Una fonte individuata non significa che i dati siano già consultabili nell’archivio. Per ciascuna Prefettura mostriamo la data o l’intervallo delle edizioni incluse e, separatamente, le date di osservazione delle fonti prive di una data accertata. Il controllo fonti indica la verifica più recente dei percorsi ufficiali. Il CSV segue i filtri e separa il registro ordinario da quello per la ricostruzione. La disponibilità dei dati riguarda l’intero territorio. Nessuna di queste date certifica lo stato attuale di un’impresa.</div>`)+sourceTotals()+partialSourceReview()+documentCounts();
   $('#pref-size').addEventListener('change',e=>{prefectureState.size=Number(e.target.value);prefectureState.page=1;redrawFilter(drawPrefectures,e.target)});
   $('#pref-reset').addEventListener('click',()=>{Object.assign(prefectureState,{query:'',status:'all',mapping:'all',page:1,size:0});drawPrefectures();$('#pref-q').focus({preventScroll:true})});
   $('#view-prefectures').querySelectorAll('[data-pref-filter]').forEach(button=>button.addEventListener('click',()=>{
@@ -736,9 +751,6 @@ function renderHistory(D){
   if(controller)controller.renderHistory();
   else $('#view-history').innerHTML='<div class="note bad">Storico non disponibile. Il registro e le statistiche correnti restano consultabili.</div>';
 }
-function renderQuality(D){
-  $('#view-quality').innerHTML='<p><a href="#method">Metodo e fonti</a></p>'+qualityContent(D);
-}
 function qualityContent(D){
   return section('CONTROLLI E LIMITI',`<p>I controlli verificano che i documenti corrispondano alle copie approvate, che le righe siano lette senza omissioni note e che i dati pubblici rispettino i campi autorizzati.</p><p>La stessa impresa può essere presente in più elenchi. Il numero delle presenze non misura il numero di imprese distinte. Una scadenza riportata o l’assenza da una successiva edizione non dimostrano da sole la perdita dell’iscrizione.</p><p>Le verifiche sulla posizione geografica degli indirizzi sono separate. I risultati del caso Cosenza non dimostrano la qualità dell’intero archivio.</p>`)+section('DOCUMENTAZIONE TECNICA',`<ul><li><a href="${esc(D.audit.validation_url)}" target="_blank" rel="noopener">Verifiche sugli indirizzi di Cosenza: campioni, risultati e limiti</a></li><li><a href="${esc(D.audit.architecture_url)}" target="_blank" rel="noopener">Modello dei dati e conservazione delle fonti</a></li><li><a href="${esc(D.audit.repository_url)}" target="_blank" rel="noopener">Codice e cronologia delle modifiche</a></li></ul>`);
 }
@@ -757,12 +769,36 @@ function renderMethod(D){
   }
   const links=[...sources].sort((a,b)=>a[1].name.localeCompare(b[1].name,'it'))
     .map(([url,s])=>`<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)} — ${esc([...s.labels].join(' e '))}</a></li>`).join('');
-  $('#view-method').innerHTML=section('COME LEGGERE IL REGISTRO',`<p>${esc(D.meta.disclaimer)}</p><p>Ogni riga descrive la presenza di un’impresa in uno specifico elenco. Aprendo la scheda puoi vedere i dati riportati dalla Prefettura, la data dell’edizione e i collegamenti ufficiali. Alcune fonti ripetono l’impresa per ciascuna attività: queste ripetizioni sono riunite solo quando gli altri dati coincidono secondo le regole di lettura della fonte.</p><p>“Iscritta” e “in istruttoria” sono stati diversi. Gli stati visualizzati descrivono gli elenchi alle rispettive date, non certificano la situazione attuale. Un campo vuoto significa che l’informazione non è disponibile nella scheda.</p><p>I registri ordinari appartengono a Prefetture diverse: il filtro indica sia il registro sia la Prefettura. Le date complete sono mostrate come giorno/mese/anno (GG/MM/AAAA); gli orari delle verifiche sono in UTC. Date incomplete o non interpretabili restano riconoscibili come valori della fonte. Le trascrizioni originali e i file scaricabili mantengono i valori pubblicati, senza conversioni di presentazione.</p>`)+
-    section('COME RACCOGLIAMO I DATI',`<ol><li>Individuiamo la pagina e gli elenchi pubblicati dall’autorità competente.</li><li>Identifichiamo il documento e la sua data di riferimento, conservando i riferimenti alla fonte.</li><li>Leggiamo le tabelle e controlliamo i risultati prima della pubblicazione.</li><li>Pubblichiamo i campi autorizzati. Le correzioni e le edizioni successive conservano la traccia delle fonti precedenti.</li></ol>`)+
-    `<details class="coverage" id="method-quality"><summary>Qualità dei dati</summary>${qualityContent(D)}</details>`+
-    section('FONTI UFFICIALI DEGLI ELENCHI PUBBLICATI',`<p><a href="${esc(PREFECTURES.meta.national_index_url)}" target="_blank" rel="noopener">Indice del Ministero dell’Interno</a> · <a href="#prefectures">Copertura per Prefettura</a></p>
-      <p>Questi collegamenti riguardano il registro nazionale. Le pagine ufficiali possono cambiare. Per risalire a una fonte storica, apri la scheda di una presenza nell’<a href="#archive">archivio nominativo storico (113 MB)</a>.</p>
+  $('#view-method').innerHTML=`<h1 class="section-title">Metodo e fonti</h1>
+    <p class="intro">${esc(D.meta.disclaimer)}</p>
+    <details class="coverage"><summary>Come leggere il registro</summary>
+      <p>Una presenza corrisponde a una riga di un elenco. La stessa impresa può comparire più volte. La vista compatta raggruppa le schede minimizzate con gli stessi dati.</p>
+      <p>Una domanda in istruttoria non attesta un’iscrizione. Lo stato si riferisce alla fonte consultata. Un campo vuoto indica un dato non disponibile.</p>
+      <p>Le date complete seguono il formato giorno/mese/anno. I file scaricabili conservano i valori della fonte. Per i dati storici apri la scheda nell’<a href="#archive">archivio nominativo (113 MB)</a>.</p>
+    </details>
+    <details class="coverage" id="method-quality"><summary>Qualità dei dati</summary>
+      <p>Conserviamo il riferimento al documento e la data, verifichiamo la trascrizione e pubblichiamo i campi autorizzati. Riuniamo attività ripetute solo se gli altri dati coincidono secondo le regole della fonte.</p>
+      ${qualityContent(D)}
+    </details>`+
+    section('Fonti ufficiali',`<div class="toolbar source-search"><label for="method-query">Cerca fonte</label>
+      <input id="method-query" type="search" placeholder="Prefettura, elenco o registro" autocomplete="off">
+      <span role="status" id="method-count"></span>
+      <a href="${esc(PREFECTURES.meta.national_index_url)}" target="_blank" rel="noopener">Indice del Ministero dell’Interno</a>
+      <a href="#prefectures">Copertura per Prefettura</a></div>
       <ul id="method-sources">${links}</ul>`);
+  const query=$('#method-query');
+  const items=$$('#method-sources li').map(el=>[el,normalizePrefectureSearch(el.textContent)]);
+  function filterSources(){
+    const term=normalizePrefectureSearch(query.value);
+    let count=0;
+    for(const [el,label] of items){
+      el.hidden=!label.includes(term);
+      if(!el.hidden)count++;
+    }
+    $('#method-count').textContent=count?`${fmt(count)} di ${fmt(items.length)}`:'Nessuna fonte trovata';
+  }
+  query.addEventListener('input',filterSources);
+  filterSources();
 }
 
 async function fetchJson(path){
@@ -789,7 +825,7 @@ main();
 
 function dateDistributionPanel(d,period,scale){
   const pending=d.key==='pending';
-  const title=pending?'IN ISTRUTTORIA · DATA DI INVIO':'AGGIORNAMENTO IN CORSO · DATA DI SCADENZA';
+  const title=pending?'In istruttoria · data di invio':'Aggiornamento in corso · scadenza';
   const axis=pending?'Data di invio dell’istanza':'Data di scadenza riportata';
   const id=`stats-${d.key}`;
   const label=bin=>period.interval==='month'?bin.period.split('-').reverse().join('/'):bin.period;
@@ -815,19 +851,19 @@ function dateDistributionPanel(d,period,scale){
           <div class="timeline-ticks" aria-hidden="true">${ticks}</div>
         </div>
       </div>
-      <p class="small">Asse verticale: numero di presenze. Scala comune ai due grafici. Puoi scorrere il grafico e consultare i valori esatti qui sotto.</p>
+      <p class="small">Presenze su scala comune ai due grafici.</p>
     </figure>`:`<p class="note" data-date-empty>${d.total?'Nessuna presenza con una data interpretabile nel periodo selezionato. Controlla i conteggi e modifica il periodo.':'Nessuna presenza con questo stato nella Prefettura selezionata.'}</p>`;
   return `<div data-date-distribution="${d.key}">${section(title,`
     <p>${count('total',d.total)} presenze con questo stato · ${count('inPeriod',d.inPeriod)} rappresentate nel periodo.</p>
+    ${chart}
+    ${pending&&d.afterReference?`<p class="note">${fmt(d.afterReference)} date di invio successive all’elenco. Valori da verificare, inclusi come riportati.</p>`:''}
+    ${!pending?'<p class="small">La scadenza non implica revoca o rigetto. Sono esclusi i rinnovi richiesti.</p>':''}
+    <details class="date-values"><summary>Valori per ${period.interval==='month'?'mese':'anno'}, date mancanti e fuori periodo</summary>
     <div class="date-coverage" aria-label="Disponibilità delle date">
       ${metric('Data mancante',fmt(d.missing))}${metric('Data non interpretabile',fmt(d.uninterpretable))}
       ${metric('Prima del '+period.fromYear,fmt(d.before))}${metric('Dopo il '+period.toYear,fmt(d.after))}
     </div>
     <p class="small">${fmt(dated)} date complete interpretabili${dated?`, dal ${esc(displayDate(d.min))} al ${esc(displayDate(d.max))}`:''}. Le date mancanti, non interpretabili e fuori periodo non entrano nelle barre.</p>
-    ${pending&&d.afterReference?`<p class="note">${fmt(d.afterReference)} date di invio sono successive alla data del rispettivo elenco: valori da verificare, conservati nei conteggi secondo la data riportata.</p>`:''}
-    ${!pending?'<p class="small">La scadenza riportata non implica perdita di validità, revoca o rigetto. Lo stato «Rinnovo richiesto» resta distinto e non è incluso.</p>':''}
-    ${chart}
-    <details class="date-values"><summary>Valori per ${period.interval==='month'?'mese':'anno'} e date fuori periodo</summary>
       <table class="grid stat-table" data-date-values><caption>Presenze nel periodo selezionato</caption><thead><tr><th scope="col">${period.interval==='month'?'Mese':'Anno'}</th><th scope="col">Presenze</th></tr></thead><tbody>${d.bins.map(bin=>`<tr><th scope="row">${esc(label(bin))}</th><td class="num" data-date-bin="${bin.period}">${fmt(bin.count)}</td></tr>`).join('')}</tbody><tfoot><tr><th scope="row">Totale nel periodo</th><td class="num">${fmt(d.inPeriod)}</td></tr></tfoot></table>
       ${d.outsideYears.length?`<table class="grid stat-table"><caption>Date fuori periodo, conservate senza correzioni</caption><thead><tr><th scope="col">Anno riportato</th><th scope="col">Presenze</th></tr></thead><tbody>${d.outsideYears.map(x=>`<tr><th scope="row">${x.year}</th><td class="num">${fmt(x.count)}</td></tr>`).join('')}</tbody></table>`:'<p>Nessuna data interpretabile fuori periodo.</p>'}
     </details>`,id+'-title')}</div>`;
@@ -840,7 +876,7 @@ function renderDateDistributions(selected,period=statisticsPeriod){
     const unit=10**Math.max(0,Math.floor(Math.log10(Math.max(1,maximum/4))));
     const scale=Math.max(1,Math.ceil(maximum/4/unit))*unit*4;
     target.innerHTML=distributions.map(d=>dateDistributionPanel(d,period,scale)).join('');
-    $('#stats-date-status').textContent=`Nel periodo ${period.fromYear}–${period.toYear}: ${fmt(distributions[0].inPeriod)} presenze in istruttoria con data di invio; ${fmt(distributions[1].inPeriod)} in aggiornamento con data di scadenza.`;
+    $('#stats-date-status').textContent=`${period.fromYear}–${period.toYear} · ${fmt(distributions[0].inPeriod)} in istruttoria con data di invio · ${fmt(distributions[1].inPeriod)} in aggiornamento con scadenza.`;
     $('#stats-period-error').textContent='';
     statisticsPeriod=period;
   } catch(error) {
@@ -862,15 +898,16 @@ function renderStatistics(){
     const editions=new Map();
     for(const r of s.latest)editions.set(JSON.stringify([r.source_key,r.reference_date,r.capture_sha256]),r);
     const scopes={listed:'Imprese iscritte',applicant:'Domande di iscrizione',listed_and_applicant:'Iscrizioni e domande',operational_mixed:'Iscrizioni, domande e altri esiti'};
-    view.innerHTML=`<div class="note">Le statistiche contano le presenze nell’ultima edizione disponibile di ciascun elenco pubblicato nell’archivio. La stessa impresa può comparire più volte. Gli stati descrivono le fonti alle rispettive date: non sono nuove iscrizioni o domande presentate in un periodo, né certificano la situazione attuale.</div>`+
-      `<div class="toolbar"><label for="stats-authority">Prefettura</label><select id="stats-authority">${option('all','Tutte',statisticsAuthority)}${authorityOptions.map(([k,n])=>option(k,n,statisticsAuthority)).join('')}</select><p class="small">Il filtro si applica alle distribuzioni temporali e alle presenze per stato.</p></div>`+
-      section('DISTRIBUZIONI TEMPORALI',`<p>Presenze nelle ultime edizioni pubblicate, raggruppate per la data riportata nella fonte. Non misurano l’evoluzione del numero di pratiche in attesa né i tempi di lavorazione.</p>
+    view.innerHTML=`<h1>Statistiche dell’archivio storico</h1>
+      <p class="intro">Ultima edizione di ciascun elenco storico. Un’impresa può comparire più volte. Gli stati si riferiscono alla data della fonte.</p>`+
+      `<div class="toolbar"><label for="stats-authority">Prefettura</label><select id="stats-authority">${option('all','Tutte',statisticsAuthority)}${authorityOptions.map(([k,n])=>option(k,n,statisticsAuthority)).join('')}</select><p class="small">Filtra i grafici per data e per stato.</p></div>`+
+      section('Date di invio e scadenza',`<p class="small">Le date riportate negli elenchi non misurano i tempi di lavorazione o l’andamento delle pratiche in attesa.</p>
         <form id="stats-period" class="toolbar date-filters"><label for="stats-from-year">Dall’anno</label><input id="stats-from-year" type="number" min="1" max="9999" required value="${statisticsPeriod.fromYear}"><label for="stats-to-year">All’anno</label><input id="stats-to-year" type="number" min="1" max="9999" required value="${statisticsPeriod.toYear}"><label for="stats-interval">Raggruppa per</label><select id="stats-interval">${option('year','Anno',statisticsPeriod.interval)}${option('month','Mese',statisticsPeriod.interval)}</select><button class="btn" type="submit">Applica periodo</button><button class="btn" type="button" id="stats-period-reset">Periodo iniziale</button></form>
-        <p class="small">Periodo iniziale: dieci anni fino all’anno dell’ultima edizione disponibile, più l’anno successivo. I limiti includono gli anni interi e si applicano a entrambi i grafici.</p><p id="stats-period-error" class="bad" role="alert"></p><p id="stats-date-status" role="status"></p>`)+
+        <p id="stats-period-error" class="bad" role="alert"></p><p id="stats-date-status" role="status"></p>`)+
       '<div id="stats-dates"></div>'+
-      section('PRESENZE PER STATO RIPORTATO',`<p>Percentuali su ${fmt(s.total)} presenze nella selezione. Seleziona una barra per consultare le righe corrispondenti.</p><table class="grid stat-table"><thead><tr><th>Stato riportato</th><th>Presenze</th><th>Percentuale</th></tr></thead><tbody>${statuses.map(x=>`<tr><th scope="row">${esc(STATUS[x.status]||x.status)}</th><td>${bar(x.count,Math.max(0,...statuses.map(x=>x.count)),x.status,statisticsAuthority,STATUS[x.status]||x.status)}</td><td>${pct(x.percentage)}</td></tr>`).join('')||'<tr><td colspan="3">Nessuna presenza disponibile.</td></tr>'}</tbody></table>`)+
-      section('PRESENZE PER PREFETTURA E STATO',`<p>Tutte le Prefetture con dati consultabili. La Prefettura è quella che pubblica l’elenco, non necessariamente quella della sede dell’impresa. Le due serie usano la stessa scala; gli altri stati sono rappresentati nel primo grafico.</p><table class="grid stat-table"><thead><tr><th>Prefettura</th><th>Iscritte</th><th>In istruttoria</th></tr></thead><tbody>${s.prefectures.map(p=>`<tr><th scope="row">${esc(p.name)}</th><td>${bar(p.listed,maximum,'listed',p.key,p.name+' — Iscritte')}</td><td>${bar(p.pending,maximum,'pending',p.key,p.name+' — In istruttoria')}</td></tr>`).join('')}</tbody></table>`)+
-      section('EDIZIONI UTILIZZATE',`<p>Le date possono differire tra elenchi e Prefetture. Questa tabella indica tutte le fonti considerate; il filtro Prefettura si applica alle distribuzioni temporali e alle presenze per stato. Il confronto per Prefettura include sempre tutte le autorità.</p><div class="gridwrap"><table class="grid"><thead><tr><th>Prefettura</th><th>Registro</th><th>Contenuto</th><th>Data dell’elenco</th><th>Fonte</th></tr></thead><tbody>${[...editions.values()].sort((a,b)=>a.authority_name.localeCompare(b.authority_name,'it')||a.source_key.localeCompare(b.source_key)).map(r=>`<tr><td>${esc(r.authority_name)}</td><td>${esc(r.register_name)}</td><td>${esc(scopes[r.population_scope]||r.population_scope)}</td><td>${esc(displayDate(r.reference_date))}</td><td><a href="${esc(r.resource_url)}" target="_blank" rel="noopener">Consulta l’elenco ufficiale</a></td></tr>`).join('')}</tbody></table></div>`);
+      section('Presenze per stato',`<p>Su ${fmt(s.total)} presenze. Apri una barra per vedere le righe.</p><table class="grid stat-table"><thead><tr><th>Stato riportato</th><th>Presenze</th><th>Percentuale</th></tr></thead><tbody>${statuses.map(x=>`<tr><th scope="row">${esc(STATUS[x.status]||x.status)}</th><td>${bar(x.count,Math.max(0,...statuses.map(x=>x.count)),x.status,statisticsAuthority,STATUS[x.status]||x.status)}</td><td>${pct(x.percentage)}</td></tr>`).join('')||'<tr><td colspan="3">Nessuna presenza disponibile.</td></tr>'}</tbody></table>`)+
+      section('Presenze per Prefettura e stato',`<p>La Prefettura è quella che pubblica l’elenco. Le due serie usano la stessa scala; gli altri stati sono rappresentati nel primo grafico.</p><table class="grid stat-table"><thead><tr><th>Prefettura</th><th>Iscritte</th><th>In istruttoria</th></tr></thead><tbody>${s.prefectures.map(p=>`<tr><th scope="row">${esc(p.name)}</th><td>${bar(p.listed,maximum,'listed',p.key,p.name+' — Iscritte')}</td><td>${bar(p.pending,maximum,'pending',p.key,p.name+' — In istruttoria')}</td></tr>`).join('')}</tbody></table>`)+
+      section('Edizioni utilizzate',`<p>Tutte le fonti considerate, anche quelle fuori dal filtro. Il confronto per Prefettura include sempre tutte le autorità.</p><div class="gridwrap"><table class="grid"><thead><tr><th>Prefettura</th><th>Registro</th><th>Contenuto</th><th>Data dell’elenco</th><th>Fonte</th></tr></thead><tbody>${[...editions.values()].sort((a,b)=>a.authority_name.localeCompare(b.authority_name,'it')||a.source_key.localeCompare(b.source_key)).map(r=>`<tr><td>${esc(r.authority_name)}</td><td>${esc(r.register_name)}</td><td>${esc(scopes[r.population_scope]||r.population_scope)}</td><td>${esc(displayDate(r.reference_date))}</td><td><a href="${esc(r.resource_url)}" target="_blank" rel="noopener">Consulta l’elenco ufficiale</a></td></tr>`).join('')}</tbody></table></div>`);
     renderDateDistributions(s.selected);
     $('#stats-authority').addEventListener('change',e=>{statisticsAuthority=e.target.value;redrawFilter(renderStatistics,e.target)});
     $('#stats-period').addEventListener('submit',e=>{

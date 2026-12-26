@@ -17,3 +17,45 @@ La pagina per presentare una richiesta e la pagina che pubblica le imprese richi
 | Vercelli | Il [percorso stabile](https://prefettura.interno.gov.it/it/prefetture/vercelli/evidenza/white-list) rimanda all’aggiornamento delle iscritte. Il [PDF collegato](https://github.com/colazeta/italian-anti-mafia-whitelist/blob/9135ea0765bf417b1adc0c81efc554b59d288c33/state.json#L875665) va esaminato separatamente dai precedenti. |
 
 Il controllo sulle fonti è indipendente dalla disponibilità di posizioni consultabili. Nuoro, Rimini e Terni contribuiscono già al registro con una copertura documentale parziale. L’indice mostra le fonti individuate anche quando manca la seconda popolazione e sostituisce la nota provvisoria solo in presenza dell’inventario verificato.
+
+## Secondo controllo dei quattro territori rimasti aperti
+
+Il 26 dicembre 2026 sono stati recuperati di nuovo i quattro PDF indicati nella
+[coda di verifica](../../data/source_registry/pending_source_reviews.csv).
+Tutte le impronte SHA-256 coincidono. Le pagine sono state lette con PyMuPDF e
+PDFium. Per le intestazioni si è applicato il [riconoscimento delle colonne](../../src/white_list_archive/acquisition/rovigo_intake.py)
+alle griglie di PDFPlumber. Le occorrenze delle intestazioni possono ripetersi
+in più pagine e settori.
+
+| Territorio | Byte | Pagine | Intestazioni con data di iscrizione | Intestazioni con data di domanda |
+| --- | ---: | ---: | ---: | ---: |
+| [Isernia](https://prefettura.interno.gov.it/it/prefetture/isernia/elenco-imprese-iscritte) | 2.428.389 | 51 | 10 | 0 |
+| [Nuoro](https://prefettura.interno.gov.it/it/prefetture/nuoro/white-list-elenco-imprese-iscritte) | 319.193 | 84 | 10 | 0 |
+| [Rimini](https://prefettura.interno.gov.it/it/prefetture/rimini/evidenza/white-list) | 118.454 | 8 | 8 | 0 |
+| [Vercelli](https://prefettura.interno.gov.it/it/prefetture/vercelli/evidenza/white-list) | 446.523 | 4 | 1 | 0 |
+
+A **Isernia**, la [pagina del 3 ottobre 2023](https://prefettura.interno.gov.it/it/prefetture/isernia/white-list)
+indica un [elenco delle richiedenti](https://prefettura.interno.gov.it/it/prefetture/isernia/elenco-imprese-richiedenti-iscrizione).
+La destinazione ha restituito HTTP 403. Riprovare il collegamento nel prossimo
+controllo ordinario e verificare documenti, ruolo e data prima di usarlo.
+La [pagina aggiornata il 10 settembre 2025](https://prefettura.interno.gov.it/it/prefetture/isernia/evidenza/white-list)
+rimanda all'elenco delle iscritte e a [procedura e modelli](https://prefettura.interno.gov.it/it/prefetture/isernia/white-list-procedura-e-modelli).
+
+A **Nuoro** la pagina delle iscritte e il relativo PDF erano raggiungibili
+in questo controllo. Il portale per inviare istanze e la
+[modulistica](https://prefettura.interno.gov.it/it/prefetture/nuoro/white-list-disposizioni-e-modulistica)
+non identificano le imprese in attesa di prima iscrizione.
+
+A **Rimini** la pagina distingue l'elenco generale delle iscritte e dieci
+allegati di sezione. Nell'elenco generale PDFPlumber e PyMuPDF concordano
+sull'intestazione «Aggiornamento in corso» in tutte le otto pagine. In 47 righe
+con denominazione ma senza le date di iscrizione e scadenza, i due lettori
+trovano un segno proprio in quella colonna. Non si può interpretare la mancanza
+delle date come prova di una prima domanda.
+
+A **Vercelli** il riferimento alla richiesta riguarda
+il settore di attività, come documentato nel [confronto delle celle](../operations/vercelli-listings-2026-12-26.md).
+
+Lo zero in tabella riguarda le sole intestazioni riconosciute. Da questi
+riscontri non si può dedurre che manchino domande. I quattro ruoli restano
+da verificare.

@@ -225,10 +225,11 @@
     }).sort((a,b)=>b.comparable-a.comparable||b.editions-a.editions||a.name.localeCompare(b.name,'it'));
     const state={authority:authorityScores[0]?.key||'all',series:''};
 
-    const section=(title,body)=>`<div class="section"><div class="section-title">${esc(title)}</div><div class="section-body">${body}</div></div>`;
+    const section=(title,body)=>`<div class="section"><div class="section-title" role="heading" aria-level="2">${esc(title)}</div><div class="section-body">${body}</div></div>`;
     const option=(v,n,current)=>`<option value="${esc(v)}" ${String(v)===String(current)?'selected':''}>${esc(n)}</option>`;
     const link=(url,text)=>url?.startsWith('https://')?`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`:'—';
-    const seriesName=e=>`${e.register_name} · ${e.source_key}`;
+    const roles={listed:'Iscritte',applicant:'Domande',listed_and_applicant:'Iscritte e domande',operational_mixed:'Elenco misto'};
+    const seriesName=e=>`${e.register_name} · ${roles[e.population_scope]||e.source_key}`;
 
     function selectedEditions(){
       return displayEditions.filter(e=>e.authority_key===state.authority);
@@ -266,20 +267,21 @@
           <td><button class="btn" type="button" data-h-series="${esc(key)}">${selected?'Selezionato':'Apri'}</button></td>
         </tr>`;
       }).join('');
-      return `<div class="gridwrap"><table class="grid history-series-table"><thead><tr><th>Registro / elenco</th><th>Edizione precedente</th><th>Ultima edizione</th><th>Giorni</th><th>Presenze A</th><th>Presenze B</th><th>Delta</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8">Nessuna edizione disponibile.</td></tr>'}</tbody></table></div>`;
+      return `<div class="gridwrap"><table class="grid history-series-table"><thead><tr><th>Registro / elenco</th><th>Edizione precedente</th><th>Ultima edizione</th><th>Giorni</th><th>Presenze A</th><th>Presenze B</th><th>Differenza</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8">Nessuna edizione disponibile.</td></tr>'}</tbody></table></div>`;
     }
     function detail(groups) {
       const selected=groups.find(g=>g.key===state.series);
-      if(!selected) return section('DELTA', '<p>Nessun elenco disponibile per la Prefettura selezionata.</p>');
+      if(!selected) return section('Variazioni', '<p>Nessun elenco disponibile per la Prefettura selezionata.</p>');
       const pair=latestComparablePair(selected.series), after=pair.after;
-      if(!after) return section(`DELTA — ${seriesName(selected.series[0])}`, '<p>Non sono disponibili edizioni datate confrontabili.</p>');
+      if(!after) return section(`Variazioni · ${seriesName(selected.series[0])}`, '<p>Non sono disponibili edizioni datate confrontabili.</p>');
       if(!pair.before) {
-        return section(`DELTA — ${seriesName(after)}`, `<div class="note">Per questo elenco è disponibile una sola edizione comparabile. Il delta non viene stimato né sostituito con zero.</div><p class="history-source-line">Ultima fonte: ${link(after.resource_url,'consulta l’elenco ufficiale')}.</p>`);
+        return section(`Variazioni · ${seriesName(after)}`, `<div class="note">Per questo elenco è disponibile una sola edizione comparabile. La variazione resta indeterminata.</div><p class="history-source-line">Ultima fonte: ${link(after.resource_url,'consulta l’elenco ufficiale')}.</p>`);
       }
       const before=pair.before;
+      const interval=days(before.reference_date,after.reference_date);
       const evidence=comparison(history,before,after);
       const type=eventType(before,after);
-      const statusTable=`<div class="gridwrap"><table class="summary history-delta"><thead><tr><th>Indicatore</th><th>Edizione A<br>${esc(dateLabel(before.reference_date))}</th><th>Edizione B<br>${esc(dateLabel(after.reference_date))}</th><th>Delta</th></tr></thead><tbody>${deltaRows(before,after)}</tbody></table></div>`;
+      const statusTable=`<div class="gridwrap"><table class="summary history-delta"><thead><tr><th>Indicatore</th><th>Edizione A<br>${esc(dateLabel(before.reference_date))}</th><th>Edizione B<br>${esc(dateLabel(after.reference_date))}</th><th>Differenza</th></tr></thead><tbody>${deltaRows(before,after)}</tbody></table></div>`;
       let observed;
       if(evidence) {
         observed=`<table class="summary history-delta"><tbody>
@@ -289,13 +291,13 @@
           <tr><th>di cui: cambi di stato</th><td class="num">${fmt(evidence.status_changed)}</td></tr>
         </tbody></table>`;
       } else {
-        observed='<div class="note">Per questa coppia è disponibile il delta delle consistenze, ma non un confronto riga-per-riga approvato. Le entrate e le uscite osservate restano quindi non disponibili.</div>';
+        observed='<div class="note">Sono verificati solo i totali. Le variazioni delle singole righe non sono disponibili.</div>';
       }
-      return section(`DELTA — ${seriesName(after)}`,
-        `<p><b>${esc(TYPES[type])}.</b> Confronto tra le ultime due edizioni comparabili della stessa serie (${fmt(days(before.reference_date,after.reference_date))} giorni).</p>`+
+      return section(`Variazioni · ${seriesName(after)}`,
+        `<p><b>${esc(TYPES[type])}.</b> ${fmt(interval)} ${interval===1?'giorno':'giorni'} fra le due edizioni.</p>`+
         statusTable+
-        `<p><b>Dettaglio osservazionale</b></p>${observed}`+
-        `<div class="note"><b>Come leggere il delta:</b> descrive differenze tra due elenchi pubblicati. “Nuova presenza” e “non più osservata” non equivalgono automaticamente a nuova iscrizione o cancellazione amministrativa. I cambi di stato sono inclusi nelle righe modificate.</div>`+
+        `<p><b>Confronto delle righe</b></p>${observed}`+
+        `<div class="note">Una presenza nuova o assente non dimostra l’iscrizione o la cancellazione di un’impresa.</div>`+
         `<p class="history-source-line">Fonte A: ${link(before.resource_url,'elenco precedente')} · Fonte B: ${link(after.resource_url,'elenco più recente')}.</p>`
       );
     }
@@ -321,13 +323,13 @@
       if(!root) return;
       const editions=selectedEditions(), groups=selectedSeries();
       ensureSeries(groups);
-      const authorityName=authorityMap.get(state.authority)||'Prefettura';
       root.innerHTML=
-        `<div class="note"><b>Storico per Prefettura.</b> La pagina mostra le edizioni di dati distinte per serie e data. File diversi con dati identici restano tracciati come versioni documentali, senza duplicare le edizioni. Il delta riguarda presenze osservate, non provvedimenti amministrativi.</div>`+
-        section('PREFETTURA',`<div class="toolbar history-prefecture-select"><label for="h-authority">Seleziona</label><select id="h-authority">${authorityScores.map(a=>option(a.key,a.name,state.authority)).join('')}</select></div><p>${esc(authorityName)} · ${fmt(editions.length)} edizioni di dati distinte · ${fmt(editions.reduce((n,e)=>n+e.document_versions,0))} versioni documentali · ${fmt(editions.reduce((n,e)=>n+e.check_count,0))} controlli registrati · ${fmt(groups.length)} serie di elenchi.</p>`)+
-        section('ULTIME EDIZIONI E DELTA',`<p>Per ogni elenco viene confrontata l’ultima edizione con la precedente edizione compatibile. Serie diverse non vengono sommate tra loro.</p>${seriesTable(groups)}`)+
+        `<h1>Storico per Prefettura</h1>
+          <p class="intro">Confronto fra edizioni della stessa serie. Più file con dati identici contano come una sola edizione.</p>`+
+        section('Selezione',`<div class="toolbar history-prefecture-select"><label for="h-authority">Prefettura</label><select id="h-authority">${authorityScores.map(a=>option(a.key,a.name,state.authority)).join('')}</select></div><p>${fmt(editions.length)} edizioni · ${fmt(editions.reduce((n,e)=>n+e.document_versions,0))} versioni documentali · ${fmt(editions.reduce((n,e)=>n+e.check_count,0))} controlli registrati · ${fmt(groups.length)} serie di elenchi.</p>`)+
+        section('Ultime due edizioni confrontabili',`${seriesTable(groups)}`)+
         detail(groups)+
-        section('EDIZIONI ARCHIVIATE',`<p>Una riga per ciascuna edizione di dati distinta. Le versioni del file e le verifiche restano conteggiate separatamente.</p>${editionsTable(editions)}`);
+        section('Edizioni archiviate',`${editionsTable(editions)}`);
       bind();
     }
     return {renderHistory,state};

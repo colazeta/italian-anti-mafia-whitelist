@@ -14,6 +14,7 @@ from pathlib import Path
 # Lazy imports keep --list independent of PDF and spreadsheet readers.
 # Only these reviewed filenames can select a dedicated verifier.
 REPLAYS = {
+    'trieste-section-i.pdf': ('check_trieste_observation', 'listed', 'listing'),
     'mantova-combined.xlsx': ('check_mantova_observation', 'applicant', 'review'),
     'monza-combined.pdf': ('check_monza_observation', 'applicant', 'application'),
     'siena-listed.pdf': ('check_siena_observation', 'listed', 'listing'),

@@ -10,6 +10,8 @@ from white_list_archive.publishing import observations, presences, minimal_posit
 
 
 EXPECTED = {
+    'trieste': ('listed', '2026-12-26', 39,
+              'a3dcb7c53d445acccdd5aea389f170d376be327257f16588de8a80b03f9ecfeb'),
     'verbano-cusio-ossola': ('applicant', '2026-12-26', 73,
                             'b4b778d73dc4c9fe785af68b48317b3a18397302b02020f0d52abe642a1890e5'),
     'verona': ('applicant', '2026-12-26', 214,

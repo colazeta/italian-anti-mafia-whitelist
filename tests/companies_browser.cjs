@@ -10,6 +10,8 @@ const displayDate=iso=>iso.split('-').reverse().join('/');
 let stage='launch',width;
 
 async function checkCsv(page,series){
+  const controls=page.locator('#pos-tools');
+  if(await controls.isVisible()&&await controls.getAttribute('aria-expanded')==='false')await controls.click();
   const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#company-csv').click()]);
   assert.equal(file.suggestedFilename(),'societa-white-list.csv');
   const lines=fs.readFileSync(await file.path(),'utf8').trimEnd().split('\r\n');
