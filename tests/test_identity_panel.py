@@ -170,3 +170,39 @@ class IdentityTests(unittest.TestCase):
             else:
                 with self.assertRaisesRegex(ValueError, "fingerprint"):
                     build_panel([(manifest, raw)], KEY)
+
+    def test_scoped_name_variants_only_on_linked_edges(self):
+        first = fixture()
+        later = fixture({"name": "TEST SERVIZI S.R.L."}, day="2026-04-01", tag="later")
+        panel = build_panel([first, later], KEY)
+        self.assertEqual(panel["summary"]["keys_with_name_variants"], 1)
+        self.assertEqual(len({e["alias_ref"] for e in panel["edges"]}), 2)
+        same_name = build_panel(
+            [fixture({}, {"identifiers": [SECOND], "identifier_field_raw": SECOND})],
+            KEY,
+        )
+        self.assertEqual(len({e["alias_ref"] for e in same_name["edges"]}), 2)
+        self.assertEqual(same_name["summary"]["keys_with_name_variants"], 0)
+        conflict = fixture({"name": "Altro SRL"}, day="2026-05-01", tag="conflict")
+        revised = build_panel([first, later, conflict], KEY)
+        self.assertTrue(all(e["alias_ref"] is None for e in revised["edges"]))
+
+    def test_small_decision_hidden_with_an_independent_complement(self):
+        inputs = fixture(
+            *(
+                [{}] * 12
+                + [{"identifiers": [], "identifier_field_raw": "----"}] * 10
+                + [
+                    {
+                        "identifiers": [SECOND],
+                        "identifier_field_raw": SECOND,
+                        "name": "Impresa",
+                    }
+                ]
+                * 35
+                + [{"identifiers": [], "identifier_field_raw": ""}]
+            )
+        )
+        decisions = audit([inputs])["decisions"]
+        self.assertNotIn("missing", decisions)
+        self.assertNotIn("corporate_filter_hold", decisions)

@@ -31,8 +31,16 @@ def _raw_shape(raw):
         {"identifier_field_raw": raw, "identifiers": [last[1]]}
     ):
         return "valid_labelled_numeric"
+    if re.fullmatch(r"[0-9]+", raw):
+        return "short_numeric" if len(raw) < 11 else "long_numeric"
+    if re.fullmatch(r"[0-9 .-]+", raw) and len(re.sub(r"[^0-9]", "", raw)) == 11:
+        return "separated_digits"
     if len(re.findall(r"[0-9]{11}", raw)) > 1:
         return "multiple_numbers"
+    if re.search(r"[0-9]{11}", raw):
+        return "embedded_numeric"
+    if re.search(r"[0-9]", raw):
+        return "mixed_text"
     return "unresolved_text"
 
 
@@ -128,11 +136,16 @@ def _collect(inputs, secret):
                     else None
                 )
                 eligible = companies._identifier(row)
+                alias = None
                 if eligible:
                     possible[eligible] += 1
                     form = companies.corporate_name(row["name"])
                     signatures[eligible].add(form[2] if form else None)
-                candidates.append((locator, number, reason, raw_shape))
+                    if form and form[1] and number:
+                        # Only names admitted by the same corporate field filter.
+                        # Bind to this code so identical names cannot form links.
+                        alias = _reference(secret, "alias", [number, form[1]])
+                candidates.append((locator, number, reason, raw_shape, alias))
             choices[version] = {
                 "capture": capture,
                 "rows": sorted(candidates),
@@ -158,6 +171,7 @@ def build_panel(inputs, secret):
     versions, signatures, scopes, origins = _collect(inputs, secret)
     edges, editions, identity = [], [], {}
     series_dates = defaultdict(set)
+    aliases = defaultdict(set)
     decisions, raw_only = Counter(), Counter()
     for (key, day), choices in sorted(versions.items()):
         authority, register, population = scopes[key]
@@ -175,7 +189,7 @@ def build_panel(inputs, secret):
                     "rows": len(batch["rows"]),
                 }
             )
-            for locator, number, reason, shape in batch["rows"]:
+            for locator, number, reason, shape, alias in batch["rows"]:
                 token = None
                 if shape:
                     raw_only[shape] += 1
@@ -192,12 +206,15 @@ def build_panel(inputs, secret):
                         if identity.setdefault(token, number) != number:
                             raise ValueError("Study key collision")
                         series_dates[token, key].add(day)
+                        if alias:
+                            aliases[token].add(alias)
                 decisions[reason] += 1
                 edges.append(
                     {
                         "version": version,
                         "row_ref": locator,
                         "study_id": token,
+                        "alias_ref": alias if token else None,
                         "decision": reason,
                         "raw_shape": shape,
                         "review_group": (
@@ -219,6 +236,7 @@ def build_panel(inputs, secret):
         "linked_rows": linked,
         "held_rows": len(edges) - linked,
         "distinct_keys": len(identity),
+        "keys_with_name_variants": sum(len(a) > 1 for a in aliases.values()),
         "repeated_same_series": len(
             {k for (k, _), days in series_dates.items() if len(days) > 1}
         ),
@@ -259,7 +277,11 @@ def audit(inputs):
         cells = summary[field]
         hidden = {k for k, n in cells.items() if n < 10}
         if hidden:
+            # Two counts are also disclosed as independent totals and cannot
+            # provide complementary suppression for other decisions.
             visible = set(cells) - hidden
+            if field == "decisions":
+                visible -= {"candidate_link", "raw_only"}
             if visible:
                 hidden.add(min(visible, key=lambda k: (cells[k], k)))
         summary[field] = {k: n for k, n in cells.items() if k not in hidden}
@@ -268,6 +290,7 @@ def audit(inputs):
         "linked_rows",
         "held_rows",
         "distinct_keys",
+        "keys_with_name_variants",
         "repeated_same_series",
         "raw_only_rows",
     ):
