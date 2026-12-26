@@ -1,5 +1,6 @@
 """Private, read-only XLSX label census. No population, status or date is assigned."""
 from collections import Counter
+from datetime import date, datetime
 from hashlib import sha256
 from io import BytesIO
 import re
@@ -10,6 +11,11 @@ from . import worksheet_titles
 
 _MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 _TERNI = "968ea88fe9c5f0e0d011fdb14982d703be2f2075ce21bda1162b33b72f58f494"
+# The N:R layout was independently checked on these two WL MN originals.
+_MANTOVA = {
+    "07b9e35d02ca64910d37105edfc2ea2a400cdd694eaad2257f82243a96025a79": 106250,
+    "a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826": 107129,
+}
 _HOST = "https://prefettura.interno.gov.it"
 _FILES = _HOST + "/sites/default/files/"
 _PATH = {
@@ -27,6 +33,10 @@ _LABELS = {
         r"|che hanno (?:richiesto l|presentato domanda di) iscrizione)")),
     "applicant": re.compile(_PREFIX + r"richiedent[ei]"),
     "in_review": re.compile(_PREFIX + r"in istruttoria"),
+    "new_registration_note": re.compile(r"nuova iscrizione"),
+    "review_field": re.compile(r"istruttoria in corso"),
+    "listing_date_field": re.compile(r"data di iscrizione"),
+    "expiry_date_field": re.compile(r"data di scadenza"),
     "listed": re.compile(_PREFIX + r"iscritt[aeio]"),
     "renewal": re.compile(_PREFIX + (
         r"(?:(?:domand[ae]|istanz[ae]|richiest[ae]|richiedent[ei]) (?:di )?rinnovo"
@@ -42,6 +52,66 @@ def _label(value):
         return None
     normal = " ".join(re.sub(r"[-_'’.,:]+", " ", value.casefold().replace("à", "a")).split())
     return next((name for name, pattern in _LABELS.items() if pattern.fullmatch(normal)), None)
+
+
+def _mantova_counts(ws, height):
+    """Compare fields on one physical row. Never emit cell values or infer dates."""
+    from .new_authority_archive_probe import cached_shape, header_clues
+    rows = ws.iter_rows(min_row=16, max_row=height, min_col=14, max_col=18, values_only=True)
+    header = next(rows, ())
+    if len(header) != 5 or not all(isinstance(v, str) for v in header):
+        return {}
+    note, identifier, listed, expiry, review = (" ".join(v.casefold().split()) for v in header)
+    if (note not in {"n o t e", "note"}
+            or "identifier" not in header_clues((re.sub(r"\s*[/–-]\s*", " / ", identifier),))
+            or (listed, expiry, review) != ("data di iscrizione", "data di scadenza", "istruttoria in corso")):
+        return {}
+
+    counts = Counter(mantova_header_matches=1, mantova_date_pair_rows=0,
+                     mantova_date_pair_with_review_rows=0, mantova_review_only_rows=0,
+                     mantova_new_review_only_rows=0, mantova_new_review_typed_rows=0,
+                     mantova_new_review_unique_id_rows=0, mantova_formula_rows=0)
+    identifiers = Counter()
+    candidates = set()
+    for note, identifier, listed, expiry, review in rows:
+        fields = (note, identifier, listed, expiry, review)
+        if any(isinstance(v, str) and v.startswith("=") for v in fields):
+            counts["mantova_formula_rows"] += 1
+        # Multiplicity is across the entire table, including non-candidate rows.
+        shape = cached_shape(identifier)
+        key = None
+        if shape == "eleven_digit_shape":
+            key = identifier.strip()
+        elif shape == "eleven_digit_numeric_shape":
+            key = str(int(identifier))
+        if key is not None:
+            identifiers[key] += 1
+        if isinstance(listed, date) and isinstance(expiry, date):
+            if review is None:
+                counts["mantova_date_pair_rows"] += 1
+            elif isinstance(review, date):
+                counts["mantova_date_pair_with_review_rows"] += 1
+        if listed is not None or expiry is not None:
+            continue
+        # Keep calendar-valid literal dates distinct from native spreadsheet dates.
+        typed = isinstance(review, date)
+        if not typed:
+            if not isinstance(review, str) or not re.fullmatch(r"[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}", review.strip()):
+                continue
+            try:
+                datetime.strptime(review.strip(), "%d/%m/%Y")
+            except ValueError:
+                continue
+        counts["mantova_review_only_rows"] += 1
+        if _label(note) != "new_registration_note":
+            continue
+        counts["mantova_new_review_only_rows"] += 1
+        if typed:
+            counts["mantova_new_review_typed_rows"] += 1
+            if key is not None:
+                candidates.add(key)
+    counts["mantova_new_review_unique_id_rows"] = sum(identifiers[k] == 1 for k in candidates)
+    return counts
 
 
 def _geometry(raw, key):
@@ -90,6 +160,9 @@ def label_counts(raw, key):
             raise ValueError("Unbound worksheet")
         counts = Counter({role + suffix: 0 for role in _LABELS for suffix in ("_tabs", "_cells")})
         counts.update(visible_sheets=0, hidden_sheets=0, formula_cells=0)
+        if key == "mantova":
+            counts["mantova_reviewed_original"] = int(_MANTOVA.get(sha256(raw).hexdigest()) == len(raw))
+            counts["mantova_header_matches"] = 0
         text_size = 0
         for ws in book.worksheets:
             if ws.sheet_state != "visible":
@@ -102,6 +175,9 @@ def label_counts(raw, key):
             height, width = geometry[ws._worksheet_path]
             if not height or not width:
                 continue
+            if (counts["mantova_reviewed_original"] and ws._worksheet_path == "xl/worksheets/sheet1.xml"
+                    and height >= 16 and width >= 18):
+                counts.update(_mantova_counts(ws, height))
             for row in ws.iter_rows(min_row=1, min_col=1, max_row=height, max_col=width):
                 for cell in row:
                     if cell.data_type == "f":
