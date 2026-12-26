@@ -1,8 +1,8 @@
 # Estensione delle presenze documentali del 26 dicembre 2026
 
-Il registro passa da 81.319 a **82.943 presenze** in 183 serie. L’incremento di 1.624 riguarda solo gruppi senza dati identificativi. Restano 47.585 schede societarie. Le presenze minimizzate passano da 33.734 a 35.358. Il selettore storico rimane invariato.
+Il registro passa da 81.319 a **83.152 presenze** in 184 serie. L’incremento di 1.833 riguarda solo gruppi senza dati identificativi. Restano 47.585 schede societarie. Le presenze minimizzate passano da 33.734 a 35.567. Il selettore storico rimane invariato.
 
-Le 106 autorità comprendono 74 con dati nell’archivio nominativo, 29 con soli conteggi documentali e 3 con sole schede societarie. Tra le 29, sei hanno presenze pubblicate per entrambi i ruoli. Ogni gruppo resta parziale. Le presenze si contano per elenco e possono riferirsi alla stessa impresa.
+Le 106 autorità comprendono 74 con dati nell’archivio nominativo, 29 con soli conteggi documentali e 3 con sole schede societarie. Tra le 29, sette hanno presenze pubblicate per entrambi i ruoli. Ogni gruppo resta parziale. Le presenze si contano per elenco e possono riferirsi alla stessa impresa.
 
 ## Confronti ammessi
 
@@ -11,6 +11,7 @@ Le 106 autorità comprendono 74 con dati nell’archivio nominativo, 29 con soli
 | Latina | 202 | 41 | 202 | +41 |
 | Mantova | 44 | 222 | 44 | +222 |
 | Novara | 244 | 10 | 244 | +10 |
+| Ragusa | 42 | 209 | 42 | +209 |
 | Salerno | 215 | 696 | 352 | +833 |
 | Sondrio | 27 | 132 | 27 | +132 |
 | Varese | 79 | 199 | — | +120 |
@@ -34,15 +35,17 @@ Il [confronto dei fogli](https://github.com/colazeta/italian-anti-mafia-whitelis
 - A [Latina](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51960021411/job/160650930971) sono stati confrontati i dieci blocchi del documento Word. Le due letture coincidono su 857 righe di griglia su 919, incluse intestazioni e righe vuote. Delle 85 righe ammesse, 44 ripetono un’iscrizione presente in altri settori. Riconfermate le 202 domande del 25 dicembre.
 - A [Novara](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51960419292/job/160652169695) le due griglie hanno 380 e 246 righe fisiche comprese le intestazioni e le righe vuote. Dei 239 casi con date leggibili e colonne accessorie vuote restano 26 righe dopo i controlli di identità e sovrapposizione, di cui 16 ripetizioni. Restano invariate le 244 domande verificate il 21 dicembre.
 
+Il [controllo di Ragusa](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51962387083/job/160658368847) ha riletto le dieci sezioni e il PDF delle 42 domande. Su 657 occorrenze settoriali, 257 restano escluse e 191 ripetono un’iscrizione già ammessa. La [prima lettura](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51961711090/job/160656233670) riconosceva quattro intestazioni e 14 iscrizioni. La verifica delle intestazioni su più righe ha confermato le cinque colonne in tutte le sezioni, con due lettori. Concordano 656 righe su 657. Le 209 iscrizioni comprendono tutte le 14 già verificate. Le date delle due osservazioni restano distinte.
+
 ## Riproduzione
 
 Nel flusso [External source review](../../.github/workflows/external-source-review.yml), scegliere `depth` per le due acquisizioni delle fonti esterne o `workbooks` per le coppie di file e i documenti congiunti. I lettori lavorano in un processo privo di credenziali. Il controllo non pubblica dati. Le [decisioni di proiezione](../../src/white_list_archive/publishing/documentary_depth.py) selezionano ogni insieme di gruppi in blocco e mantengono le chiavi e le date dei gruppi rimasti invariati.
 
-Per Salerno l’impronta di ciascun gruppo è lo SHA-256 della concatenazione ASCII delle impronte esadecimali in ordine di settore o di pagina. A Varese l’impronta è sul contenuto concordante fra le due serie di PDF, comprese intestazioni e sezioni. Per Sondrio e per i file ministeriali si usa l’impronta dei byte. Il [registro delle acquisizioni esterne](../../scripts/depth_receipts.json) identifica le copie e le ricevute, senza contenuti individuali.
+Per le iscrizioni di Ragusa e per Salerno l’impronta di ciascun gruppo è lo SHA-256 della concatenazione ASCII delle impronte esadecimali in ordine di settore o di pagina. A Varese l’impronta è sul contenuto concordante fra le due serie di PDF, comprese intestazioni e sezioni. Per Sondrio e per i file ministeriali si usa l’impronta dei byte. Il [registro delle acquisizioni esterne](../../scripts/depth_receipts.json) identifica le copie e le ricevute, senza contenuti individuali.
 
 ## Copertura documentale delle 29 autorità
 
-La [versione precedente](registry-review-2026-12-26.md) riportava 5.859 presenze documentali. La nuova selezione ne conta 7.483. I giorni si riferiscono a dicembre 2026. Per i gruppi ampliati la tabella indica il giorno dell’osservazione per ruolo. Le verifiche successive non riscrivono le date delle domande già documentate.
+La [versione precedente](registry-review-2026-12-26.md) riportava 5.859 presenze documentali. La nuova selezione ne conta 7.692. I giorni si riferiscono a dicembre 2026. Per i gruppi ampliati la tabella indica il giorno dell’osservazione per ruolo. Le verifiche successive non riscrivono le date delle domande già documentate.
 
 | Autorità e riscontro | Giorno | Presenze ammesse | Verifica da completare |
 | --- | ---: | --- | --- |
@@ -56,7 +59,7 @@ La [versione precedente](registry-review-2026-12-26.md) riportava 5.859 presenze
 | [Novara](../sources/novara-rieti-directory-2026-12-13.md) | 26 e 21 | 10 iscrizioni e 244 domande | Riscontrare le occorrenze sovrapposte alle domande e le eventuali differenze tra foglio e PDF. |
 | [Nuoro](../sources/pending-source-reviews-2026-12-26.md) | 21 | 285 iscrizioni | Individuare una fonte corrente delle prime domande. La pagina storica risale al 2022 e la modulistica riguarda l’invio delle istanze. |
 | [Pavia](../sources/livorno-pavia-directory-2026-12-26.md) | 21 | 219 iscrizioni | La verifica usa la scadenza. Controllare la pagina senza testo estratto su 39 e distinguere le prime domande dai rinnovi e dagli aggiornamenti. |
-| [Ragusa](../../scripts/check_ragusa_occurrences.py) | 21 | 42 domande | Riconciliare le occorrenze delle iscritte nelle dieci sezioni. La stessa impresa può figurare in più allegati. |
+| [Ragusa](../../scripts/depth_ragusa.py) | 26 e 21 | 209 iscrizioni e 42 domande | Verificare le celle escluse per date, annotazioni o ripetizioni discordanti nei dieci settori. |
 | [Reggio Calabria](first-edition-review.md) | 21 | 669 domande | Riscontrare separatamente le date di edizione dei due PDF e riesaminare gli esiti prima di includere le iscrizioni. |
 | [Reggio Emilia](../sources/coverage-pairs-2026-12-13.md) | 21 | 1.000 iscrizioni | Distinguere le serie provinciali da quelle post-sisma. Verificare entrambi i ruoli per ciascun regime, anche quando condividono un allegato. |
 | [Rieti](../sources/novara-rieti-directory-2026-12-13.md) | 21 | 277 domande | Verificare le intestazioni ripetute e la funzione delle colonne nei due fogli Excel prima di estendere la lettura alle iscritte. |

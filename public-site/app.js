@@ -267,6 +267,7 @@ function documentaryNote(rows){
     'latina':'Iscrizioni e domande provengono da due elenchi distinti. Le iscrizioni ripetute in più settori contano una volta.',
     'mantova':'Lo stesso foglio riporta iscrizioni e prime domande. Sono escluse le scadenze calcolate con formule.',
     'novara':'Le iscrizioni ripetute in più settori contano una volta. Le domande provengono da un foglio separato.',
+    'ragusa':'Dieci sezioni consultate. Le iscrizioni ripetute contano una volta.',
     'salerno':'Ogni iscrizione verificata nelle dieci sezioni conta una volta. Per le prime domande la colonna «Stato attuale» è vuota.',
     'sondrio':'Due fogli distinti per iscrizioni e domande. Le iscrizioni ripetute in più settori contano una volta.',
     'varese':'Iscrizioni distinte nelle dieci sezioni. Domande escluse.',

@@ -37,6 +37,16 @@ DECISIONS = {
             '7374d30bc6d5b7391bc19782b1c0890cfd9cd5a26176bda4739b335b04709edc',
             'https://prefettura.interno.gov.it/sites/default/files/0/2026-12/richiesta_di_iscrizione_white_list.xlsx'),
     },
+    'ragusa': {
+        'listed': (
+            'ragusa-listed-observed-20261226', '2026-12-26', 209, 'bundle',
+            '82dae9514e4315dc72e7fdf4e136ee1fda480fae55885d08acd88e65dff9089a',
+            'https://prefettura.interno.gov.it/it/prefetture/ragusa/white-list-elenco-imprese-iscritte'),
+        'applicant': (
+            'ragusa-observed-20261221', '2026-12-21', 42, 'raw',
+            'f51cb53be28188402e66bb7c8e6a4a71679af32e2e4e70f83e1ef65057cfe8e5',
+            'https://prefettura.interno.gov.it/sites/default/files/59/2026-12/elenco-imprese-richiedenti_0.pdf'),
+    },
     'salerno': {
         'listed': (
             'salerno-listed-observed-20261226', '2026-12-26', 696, 'bundle',
