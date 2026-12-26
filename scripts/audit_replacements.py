@@ -5,7 +5,8 @@ import json
 import logging
 import os
 
-from company_index import SELECTOR, diagnose, reviews
+from company_index import SELECTOR, diagnose, reviews, suffix_group
+from suffix_markers import classify
 from replay_companies import _verified_pair
 from white_list_archive.publishing.presences import SELECTION, exports
 
@@ -13,6 +14,8 @@ from white_list_archive.publishing.presences import SELECTION, exports
 def measure():
     national = json.loads(exports(SELECTOR.parent)['presenze.json'])
     totals = Counter()
+    detail = Counter()
+    qualified = 0
     seen = set()
     editions = set()
     for path, pin in reviews().values():
@@ -31,11 +34,20 @@ def measure():
         # Match the exact scope of companies.project(registry, trial['changes']).
         scope = {'records': [r for r in registry['records'] if r['source_key'] in keys]}
         stats = diagnose(scope, projection, projection, {'series': selected})
+        qualified += stats.get("qualified_for_review", 0)
+        from white_list_archive.publishing import companies
+        for row in scope["records"]:
+            name = row["name"]
+            if companies._identifier(row) and not companies._FORM.search(companies._fold(name)):
+                detail[classify(name, suffix_group(name))] += 1
         totals.update(stats['first_failure'])
         seen.update(keys)
     if editions != set(SELECTION):
         raise ValueError('Missing reviewed replacement')
-    return dict(replayed_series=len(seen), exclusions=sum(totals.values()),
+    if sum(detail.values()) != totals["unrecognised_suffix"]:
+        raise ValueError("Incomplete suffix census")
+    return dict(suffix_markers=dict(detail), qualified_for_review=qualified,
+                replayed_series=len(seen), exclusions=sum(totals.values()),
                 reasons=dict(totals), publications=0)
 
 
