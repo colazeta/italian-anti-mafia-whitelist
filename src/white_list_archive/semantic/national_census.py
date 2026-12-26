@@ -90,23 +90,142 @@ def flags(row):
     return result
 
 
-def archive_counts(registry, sources):
+PAIRS = {
+    "identifiers": "identifier_field_raw",
+    "requested_activities": "requested_activities_raw",
+    "application_date": ("application_date_raw", "application_date_raw_variants"),
+    "observed_listing_date": ("listing_date_raw_variants",),
+    "observed_expiry_date": ("expiry_date_raw_variants",),
+}
+CELLS = ("both", "raw_only", "structured_only", "neither")
+
+
+def _diagnostics(row, present):
+    fields = row.get("source_fields", {})
+    result = Counter()
+    for feature, raw_key in PAIRS.items():
+        raw = (
+            present[raw_key]
+            if isinstance(raw_key, str)
+            else any(has_text(fields.get(k)) for k in raw_key)
+        )
+        structured = present[feature]
+        if raw:
+            cell = "both" if structured else "raw_only"
+        else:
+            cell = "structured_only" if structured else "neither"
+        result[feature + "." + cell] += 1
+    if result["identifiers.raw_only"]:
+        token = row["identifier_field_raw"].strip()
+        if token.isascii() and token.isdecimal() and len(token) == 11:
+            shape = "eleven_digits"
+        elif token.isascii() and token.isalnum() and len(token) == 16:
+            shape = "sixteen_alphanumeric"
+        elif not any(c.isalnum() for c in token):
+            shape = "punctuation_only"
+        else:
+            shape = "other"
+        result["raw_shape." + shape] += 1
+    result["both_date_flags"] += int(
+        present["date_conflict"] and has_text(fields.get("malformed_date_pairs"))
+    )
+    result["malformed_date_pairs"] += int(has_text(fields.get("malformed_date_pairs")))
+    result["conflict_flags"] += int(present["date_conflict"])
+    result["without_physical_locator"] += int(not present["physical_locator"])
+    result["rows"] += 1
+    return result
+
+
+def _check_counts(metrics, denominator):
+    for feature in PAIRS:
+        if sum(metrics[feature + "." + c] for c in CELLS) != denominator:
+            raise ValueError("Field cross-tab denominators do not reconcile")
+        for c in CELLS:
+            metrics.setdefault(feature + "." + c, 0)
+    if (
+        sum(n for k, n in metrics.items() if k.startswith("raw_shape."))
+        != metrics["identifiers.raw_only"]
+    ):
+        raise ValueError("Unclassified raw identifier field")
+    if metrics["rows"] != denominator:
+        raise ValueError("Audit denominator mismatch")
+
+
+def _audit_archive(registry, sources):
     public_contract.validate_registry(registry)
     counts = defaultdict(Counter)
     expected = index(sources, "source_key", "reference_date")
-    actual = Counter()
+    metadata = index(registry["meta"]["sources"], "source_key", "reference_date")
+    if set(expected) != set(metadata):
+        raise ValueError("Historical edition set mismatch")
+    metrics = defaultdict(Counter)
+    parsers = defaultdict(Counter)
+    repeats = defaultdict(Counter)
     for row in registry["records"]:
         key = row["source_key"], row["reference_date"]
         if key not in expected or any(
-            row[k] != expected[key][k]
+            row[k] != expected[key][k] or row[k] != metadata[key][k]
             for k in ("authority_key", "register_key", "population_scope")
         ):
             raise ValueError("Historical row outside selected scope")
-        actual[key] += 1
-        counts[key].update(flags(row))
-    if actual != {k: s["expected_source_rows"] for k, s in expected.items()}:
-        raise ValueError("Archive denominators do not reconcile")
-    return counts
+        present = flags(row)
+        counts[key].update(present)
+        diagnostics = _diagnostics(row, present)
+        metrics[key].update(diagnostics)
+        parser = (row.get("parser_name", ""), row.get("parser_version", ""))
+        parsers[parser].update(diagnostics)
+        # Compare the selected business values exactly, within one edition only.
+        # Neither the signatures nor any identifier leaves this function.
+        if present["name"] and present["identifiers"]:
+            signature = [
+                row.get(k)
+                for k in (
+                    "name",
+                    "identifiers",
+                    "identifier_field_raw",
+                    "registered_office",
+                    "secondary_office",
+                    "source_status",
+                    "outcome_raw",
+                    "application_date",
+                    "application_dates",
+                    "observed_listing_date",
+                    "registration_date",
+                    "observed_expiry_date",
+                    "decision_date",
+                    "requested_activities_raw",
+                    "requested_activities",
+                )
+            ] + [row.get("source_fields", {}).get("sections")]
+            repeats[key][json.dumps(signature, sort_keys=True)] += 1
+
+    overall = Counter()
+    for key, source in expected.items():
+        m = metrics[key]
+        _check_counts(m, source["expected_source_rows"])
+        values = repeats[key].values()
+        m["repeat_eligible"] = sum(values)
+        m["repeated_groups"] = sum(n > 1 for n in values)
+        m["rows_in_repeated_groups"] = sum(n for n in values if n > 1)
+        overall.update(m)
+    _check_counts(overall, registry["meta"]["record_count"])
+    for group in parsers.values():
+        _check_counts(group, group["rows"])
+    if sum(g["rows"] for g in parsers.values()) != overall["rows"]:
+        raise ValueError("Parser counts do not reconcile")
+    return (
+        counts,
+        metrics,
+        overall,
+        [
+            {"parser_name": name, "parser_version": version, "metrics": group}
+            for (name, version), group in sorted(parsers.items())
+        ],
+    )
+
+
+def archive_counts(registry, sources):
+    return _audit_archive(registry, sources)[0]
 
 
 def census(data=Path("data"), raw=None):
@@ -132,7 +251,11 @@ def census(data=Path("data"), raw=None):
     if raw is not None:
         public_snapshot.verify(raw, manifest["files"]["registry.json"], "registry.json")
     national = json.loads(presences.exports(publication)["presenze.json"])
-    measured = archive_counts(json.loads(raw), sources) if raw is not None else {}
+    measured, audits, overall, parser_audit = (
+        _audit_archive(json.loads(raw), sources)
+        if raw is not None
+        else ({}, {}, None, None)
+    )
     coverage = build_coverage(
         read("verified_primary_pages"),
         list(inventory.values()),
@@ -199,6 +322,7 @@ def census(data=Path("data"), raw=None):
                 "population_scope": row["population_scope"],
                 "expected_rows": row["expected_source_rows"],
                 "fields": measured.get(key),
+                "audit": audits.get(key),
             }
         )
     totals = Counter()
@@ -240,8 +364,24 @@ def census(data=Path("data"), raw=None):
         "archive_authorities": sum(bool(a["archive"]) for a in rows),
         "archive_expected": sum(s["expected_source_rows"] for s in sources),
         "archive_fields": totals if raw is not None else None,
+        "archive_audit": overall,
+        "archive_editions": len(sources),
+        "parser_versions": len(parser_audit) if parser_audit is not None else None,
+        "parser_versions_without_any_locator": (
+            sum(
+                p["metrics"]["without_physical_locator"] == p["metrics"]["rows"]
+                for p in parser_audit
+            )
+            if parser_audit is not None
+            else None
+        ),
     }
-    return {"schema_version": 1, "summary": summary, "authorities": rows}
+    return {
+        "schema_version": 2,
+        "summary": summary,
+        "authorities": rows,
+        "parser_audit": parser_audit,
+    }
 
 
 def main():

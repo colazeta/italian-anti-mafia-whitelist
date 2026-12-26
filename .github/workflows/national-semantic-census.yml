@@ -41,7 +41,8 @@ jobs:
           python -m white_list_archive.publishing.public_snapshot restore --manifest data/publication/public_snapshot.json --data "$RUNNER_TEMP/selected"
           python -m white_list_archive.semantic.national_census --registry "$RUNNER_TEMP/selected/registry.json" > "$RUNNER_TEMP/census.json"
           python - "$RUNNER_TEMP/census.json" <<'PY'
-          import json, os, sys
+          import json, os, sys, re
+          from white_list_archive.semantic.national_census import PAIRS, CELLS
           report = json.load(open(sys.argv[1]))
           summary = report["summary"]
           print(json.dumps(summary, sort_keys=True))
@@ -56,4 +57,22 @@ jobs:
                   fields = row["archive_fields"] or {}
                   values = [row["authority_key"], row["presences"], row["archive_rows"], *(fields.get(k) for k in keys)]
                   print(" | ".join("-" if x is None else str(x) for x in values), file=out)
+              def label(value):
+                  return re.sub(r"[^A-Za-z0-9._-]", "_", value)[:120]
+              editions = [e for a in report["authorities"] for e in a["archive"]]
+              for metric in ("identifiers.raw_only", "rows_in_repeated_groups", "without_physical_locator", "conflict_flags", "malformed_date_pairs"):
+                  ranking = sorted(((e["audit"][metric], label(e["source_key"])) for e in editions if e["audit"][metric]), reverse=True)
+                  print("Edition review", metric, "affected", len(ranking), "first five", ranking[:5])
+              print("\n### Historical editions and parser versions\n", file=out)
+              print("For each field the counts are both / raw only / structured only / neither. Each group uses its own row count.\n", file=out)
+              for dimension, groups in [
+                  ("Series and reference date", [(label(e["source_key"])+" "+label(e["reference_date"]), e["audit"]) for e in editions]),
+                  ("Parser and version", [(label(p["parser_name"])+" "+label(p["parser_version"]), p["metrics"]) for p in report["parser_audit"]]),
+              ]:
+                  print(dimension + " | Rows | Without physical locator | Date conflict | " + " | ".join(PAIRS), file=out)
+                  print(" | ".join(["---"]*(4+len(PAIRS))), file=out)
+                  for name, metrics in sorted(groups):
+                      fields = [" / ".join(str(metrics[f+"."+c]) for c in CELLS) for f in PAIRS]
+                      print(" | ".join([name, str(metrics["rows"]), str(metrics["without_physical_locator"]), str(metrics["conflict_flags"]), *fields]), file=out)
+                  print(file=out)
           PY

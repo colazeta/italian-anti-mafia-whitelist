@@ -135,6 +135,10 @@ jobs:
       - name: Validate parsed-record persistence
         run: psql -h localhost -U whitelist -d whitelist -v ON_ERROR_STOP=1 -f db/tests/003_cosenza_parsed_record_persistence.sql
 
+      - name: Verify the internal census on the synthetic PostgreSQL fixture
+        env:
+          CENSUS_TEST_DSN: ${{ env.TEST_DSN }}
+        run: python -m pytest -q -s tests/test_internal_census.py
       - name: Test evidence storage promotion against PostgreSQL (mock object transport)
         run: python tests/evidence_db_check.py
       - name: Test immutable parse snapshots against PostgreSQL
