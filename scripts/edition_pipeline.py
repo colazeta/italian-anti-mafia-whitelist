@@ -6,7 +6,7 @@ whole editions, review metadata and aggregate counts may leave this module.
 from __future__ import annotations
 
 from collections import Counter, defaultdict
-from datetime import date
+from datetime import date, datetime, timezone
 import json
 from pathlib import Path
 import re
@@ -384,6 +384,65 @@ def load_cohorts(root=Path('.')):
     return history
 
 
+def acquisition_time(robot, originals, as_of):
+    """Earliest complete discovery of these exact bytes, independent of later checks."""
+    owner = robot['authority_key']
+    if (set(originals) != {'listed', 'applicant'} or len(set(originals.values())) != 2
+            or not all(re.fullmatch('[a-f0-9]{64}', sha) for sha in originals.values())):
+        return None
+    earliest = {}
+    for resource in robot.get('resources', {}).values():
+        for event in resource.get('capture_history', ()):
+            sha = event.get('sha256')
+            if (sha not in originals.values() or event.get('source_key') != owner + '-robot-discovery'
+                    or event.get('http_status') != 200 or type(event.get('byte_size')) is not int
+                    or event['byte_size'] <= 0):
+                continue
+            try:
+                when = datetime.fromisoformat(event['captured_at'])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if when.tzinfo is None or when > as_of:
+                continue
+            earliest[sha] = min(when, earliest.get(sha, when))
+    return max(earliest.values()).astimezone(timezone.utc) if len(earliest) == 2 else None
+
+
+def prioritise_waiting(work, robots, as_of):
+    """Keep approved handoffs first. Compare ages only within an operational stage."""
+    waiting = []
+    for item in work:
+        if 'version' not in item or item['action'] == 'watch_selected':
+            continue
+        robot = robots.get(item['authority'], {})
+        start = (acquisition_time(robot, item['originals'], as_of)
+                 if robot.get('authority_key') == item['authority'] else None)
+        item['acquired_pair_at'] = start.isoformat() if start else None
+        item['waiting_hours'] = int((as_of - start).total_seconds() // 3600) if start else None
+        waiting.append(item)
+
+    def priority(item):
+        if 'approved' in item.get('products', {}).values():
+            return 0
+        if item['action'] in ('resume_tracked_review', 'resume_product_review'):
+            return 1
+        if item['action'] in ('review_physical_profile', 'review_binding_packet', 'recover_series_receipt'):
+            return 2
+        return 3
+
+    # Preserve the other queues in their original slots, except for an
+    # already approved handoff which takes precedence over new research.
+    waiting.sort(key=lambda i: (priority(i), i['acquired_pair_at'] is None,
+                                i['acquired_pair_at'] or '', i['version']))
+    work.sort(key=lambda i: priority(i) != 0)
+    positions = iter(waiting)
+    work[:] = [next(positions) if 'waiting_hours' in i else i for i in work]
+    return dict(as_of=as_of.isoformat(), pending_pairs=len(waiting),
+                age_unknown=sum(i['waiting_hours'] is None for i in waiting),
+                at_least_48h_from_discovery=sum((i['waiting_hours'] or 0) >= 48 for i in waiting),
+                approved_pending=sum(priority(i) == 0 for i in waiting))
+
+
 def review(report, inputs, summary, review_url, root=Path('.')):
     national_plan, packets = prepare_all(report, inputs, summary, review_url, root)
     docs = load_progress(root)
@@ -401,6 +460,8 @@ def review(report, inputs, summary, review_url, root=Path('.')):
         item['action'] = ('watch_selected' if item['products']['register'] == 'live'
                           else 'resume_product_review')
     national_plan['actions'] = dict(Counter(i['action'] for i in national_plan['work']))
+    national_plan['acquisition_wait'] = prioritise_waiting(
+        national_plan['work'], inputs[2]['robots'], datetime.now(timezone.utc))
     national_plan['cohort'] = 'documented_replacement_pairs_and_tracked_progress'
     return national_plan, packets
 
