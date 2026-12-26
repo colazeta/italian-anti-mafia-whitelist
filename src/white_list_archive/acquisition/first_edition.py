@@ -51,7 +51,10 @@ row_partition_reconciled duplicate_identifier_occurrences distinct_caption_date_
 GROUPS = {
     "section_memberships": "I II III IV V VI VII VIII IX X",
     "dated_intersection": """native_eligible_rows docbook_eligible_rows native_unique_keys
-        docbook_unique_keys native_duplicate_rows docbook_duplicate_rows conflicting_keys common_dated_keys""",
+        docbook_unique_keys native_duplicate_rows docbook_duplicate_rows conflicting_keys common_dated_keys
+        shared_variants divergent_variants one_reader_variants same_position_date_disagreements""",
+    "flat_applicant_text": """native_candidates eligible_rows unique_anchors literal_rows overlaps
+        all_text_in_order""",
     "grid": """pages tables tableless_pages multiple_table_pages authority_margin_pages population_margin_pages
         labelled_margin_dates other_margin_dates distinct_labelled_dates physical_rows physical_cells blank_rows header_shape_rows
         single_cell_rows multicell_identifier_shape_rows unresolved_multicell_rows

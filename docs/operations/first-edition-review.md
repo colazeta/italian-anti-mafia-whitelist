@@ -279,3 +279,48 @@ The protected [coverage census](https://github.com/colazeta/italian-anti-mafia-w
 | Applicant | `0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa` | 97280 |
 
 Re-enrol only this exact pair, preserve both older diagnostic pairs, and reject mismatched or tampered inputs. HTTP dates are not edition dates. A future ordinary, authorised sweep must independently establish both series receipts and reconcile both physical readings, population-specific dates and public-safe fields. No approvals, publication or selected-release changes follow from this change.
+
+## Rovigo e Latina · verifica dei due lettori del 26 dicembre 2026
+
+Il [censimento protetto del 25 dicembre, ore UTC](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51864901770/job/160348362309)
+individua 42 righe candidate per le richiedenti di Rovigo nel DOC nativo.
+La conversione DocBook restituisce una sola riga di tabella, zero candidate
+e 42 date nei paragrafi esterni. La coincidenza numerica da sola è insufficiente.
+
+Per la sola coppia del 21 dicembre, dopo il controllo delle due impronte,
+`flat_applicant_text` confronta il testo delle righe native con i paragrafi
+DocBook quando la griglia differisce e la conversione perde tutte le candidate.
+Una riga richiede colonne distinte per denominazione, identificativo e data
+di domanda, una data valida e un identificativo univoco in entrambe le letture.
+`literal_rows` conta le sequenze integrali di parole in un singolo paragrafo.
+`all_text_in_order` richiede che ogni candidata sia ritrovata in ordine e
+senza sovrapposizioni. Restano da verificare i confini delle celle e le date
+documentali. Anche una concordanza integrale lascia la pratica in stato `partial`
+se le due griglie divergono.
+
+Per le iscritte di Latina il censimento segnala 19 chiavi con varianti di riga.
+La chiave comprende già la data. Il nuovo confronto separa gli insiemi di
+varianti uguali nei due lettori (`shared_variants`), quelli differenti
+(`divergent_variants`) e quelli presenti in una lettura sola
+(`one_reader_variants`). La somma restituisce `conflicting_keys`.
+`same_position_date_disagreements` conta a parte le date discordanti nella
+stessa posizione a parità di nome e secondo campo. Tutte le varianti restano
+escluse da `common_dated_keys`.
+
+Le prove locali usano documenti sintetici, inclusi casi di duplicazione,
+sovrapposizione, ordine invertito, date impossibili, colonne ambigue e
+sostituzione dell’originale. I nuovi conteggi effettivi richiedono il
+prossimo confronto sugli originali protetti. Nessun campo individuale,
+impronta di identità o testo estratto entra nel rapporto. Restano invariati
+i controlli di pubblicazione.
+
+### Collegamento all’elenco dei fornitori
+
+La [pagina di Siena](https://prefettura.interno.gov.it/it/prefetture/siena/elenco-ditte-white-list)
+presenta un allegato il cui titolo inizia con «Elenco dei fornitori».
+La verifica richiede l’intero titolo del collegamento di Siena e la Prefettura
+corrispondente. La forma breve «Elenco dei fornitori» rimane riservata a
+Teramo. Il plurale «Elenchi dei fornitori» resta un indizio generico.
+Il controllo sui fogli di Oristano conserva i vincoli territoriali e di
+unicità. Il testo del collegamento, da solo, non attribuisce una data
+e non autorizza la pubblicazione.

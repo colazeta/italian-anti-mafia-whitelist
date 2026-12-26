@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urldefrag, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 from white_list_archive.acquisition import capture_bindings
+from white_list_archive.acquisition.dec03_landing_review import _population_label
 from white_list_archive.acquisition.archive_first import archive_payload
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -167,9 +168,7 @@ def oristano_role_document(links, page_url, hosts, authority_key):
                 or not _ORISTANO_ODS_PATH.fullmatch(p.path)):
             return None
         label = ' '.join(text.casefold().split())
-        applicant = bool(re.search(r'\brichiedent[ie]\b|\brichieste?\s+(?:di\s+)?iscrizion[ei]\b', label))
-        listed = bool(re.search(r'\biscritt[ei]\b|\belench[io]\s+dei\s+fornitori\b', label))
-        role = ('applicant' if applicant else 'listed') if applicant != listed else None
+        role = _population_label(label)
         if (EXCLUDE.search(label) or re.search(r'\.(?:pdf|xlsx?|docx?|ods)\s*$', label)
                 or role != expected):
             return None

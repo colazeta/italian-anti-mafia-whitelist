@@ -140,7 +140,9 @@ def test_latina_dated_intersection_deduplicates_and_fails_closed():
     assert result == {"native_eligible_rows": 7, "docbook_eligible_rows": 7,
         "native_unique_keys": 5, "docbook_unique_keys": 5,
         "native_duplicate_rows": 2, "docbook_duplicate_rows": 2,
-        "conflicting_keys": 2, "common_dated_keys": 1}
+        "conflicting_keys": 2, "common_dated_keys": 1,
+        "shared_variants": 1, "divergent_variants": 1, "one_reader_variants": 0,
+        "same_position_date_disagreements": 1}
     projected = first_edition._population(dict(dated_intersection=dict(result, secret="raw")))
     assert projected == {"dated_intersection": result}
     assert all(v not in json.dumps(projected) for v in ("SYNTHETIC", "12345678901", "2026", "raw"))
@@ -199,3 +201,71 @@ def test_latina_diagnostic_only_after_both_existing_readers(monkeypatch):
     result = paired._word(b'opaque', 'applicant')
     assert result['docbook_unresolved'] is True and 'dated_intersection' not in result
     assert 'private' not in json.dumps(result)
+
+
+def test_latina_conflict_causes_partition_keys_without_recovering_any():
+    fields = {"name": [0], "identifier": [1], "listing_date": [2]}
+    def item(pos, suffix, detail):
+        return pos, ("PRIVATE", "1000000000" + suffix, "01/12/2026", detail), fields
+    native = [item(0, "0", "A"), item(1, "0", "B"), item(2, "1", "C"),
+              item(3, "2", "D"), item(4, "2", "E")]
+    docbook = [item(0, "0", "A"), item(1, "0", "B"), item(2, "1", "changed")]
+    result = paired._dated_word_intersection(native, docbook, "listed")
+    assert result["conflicting_keys"] == 3
+    assert result["common_dated_keys"] == 0
+    assert result["shared_variants"] == result["divergent_variants"] == result["one_reader_variants"] == 1
+    assert result["same_position_date_disagreements"] == 0
+    assert set(result.values()) <= set(range(6))
+
+
+def test_rovigo_exact_december_pair_compares_flat_text_but_keeps_grid_hold(monkeypatch):
+    from white_list_archive.acquisition import rovigo_intake as ri
+    pair = {"listed": b"paired listing", "applicant": b"paired requests"}
+    pins = {k: (sha256(v).hexdigest(), len(v)) for k, v in pair.items()}
+    monkeypatch.setattr(ri, "_DEC21_PINS", pins)
+    header = ("Denominazione", "Codice fiscale", "Data presentazione istanza")
+    row = ("PRIVATE COMPANY", "12345678901", "01/12/2026")
+    xml = b"<book><row><entry>heading</entry></row><para>PRIVATE  COMPANY 12345678901 01/12/2026</para></book>"
+    monkeypatch.setattr(ri, "_native", lambda _: ([header, row], []))
+    monkeypatch.setattr(ri, "_docbook", lambda _: ri._docbook_rows(xml))
+    result = first_edition.inspect({"authority_key": "rovigo"}, {}, None, {}, pair)
+    assert result["state"] == "partial"
+    assert result["applicant"]["same_geometry"] is False
+    assert result["applicant"]["exact_rows_same_position"] == 0
+    assert result["applicant"]["docbook"]["candidate_rows"] == 0
+    assert result["applicant"]["flat_applicant_text"] == dict(
+        native_candidates=1, eligible_rows=1, unique_anchors=1, literal_rows=1,
+        overlaps=0, all_text_in_order=True)
+    assert "flat_applicant_text" not in result["listed"]
+    assert not any(token in json.dumps(result) for token in ("PRIVATE", "12345678901", "2026"))
+    changed = dict(pair, listed=b"different")
+    assert first_edition.inspect({"authority_key": "rovigo"}, {}, None, {}, changed) == {"state": "unverified"}
+    monkeypatch.setattr(ri, "_SUCCESSOR_PINS", pins)
+    monkeypatch.setattr(ri, "_DEC21_PINS", {**pins, "applicant": ("a" * 64, 1)})
+    assert "flat_applicant_text" not in ri.inspect_pair(pair)["applicant"]
+
+
+def test_rovigo_flat_text_never_repairs_cell_boundaries_or_deduplicates():
+    from white_list_archive.acquisition import rovigo_intake as ri
+    fields = {"name": [0], "identifier": [1], "application_date": [2]}
+    first = ("PRIVATE", "12345678901", "30/11/2026")
+    second = ("OTHER", "12345678902", "01/12/2026")
+    left, right = " ".join(first), " ".join(second)
+    rows = [(0, first, fields), (1, second, fields)]
+    compare = ri._flat_applicant_text
+    assert compare(rows, [left + " " + right])["all_text_in_order"]
+    for paragraphs in ([right, left], [left, right, right], [left, "OTHER", "12345678902 01/12/2026"],
+                       [left, right.replace("OTHER", "OTHER2")], [left, right.replace("01/", "02/")], []):
+        assert not compare(rows, paragraphs)["all_text_in_order"]
+    assert compare(rows, [left, right, right])["unique_anchors"] == 1
+    assert compare(rows, [left, right, "(12345678902)"])["unique_anchors"] == 1
+    assert compare(rows + [rows[1]], [left, right])["unique_anchors"] == 1
+    bad = ("PRIVATE", "12345678901", "31/11/2026")
+    assert compare([(0, bad, fields)], [" ".join(bad)])["eligible_rows"] == 0
+    clash = [(0, first, dict(fields, application_date=[1, 2]))]
+    assert compare(clash, [left])["eligible_rows"] == 0
+    overlapping = [(0, first + ("OTHER",), fields), (1, second, fields)]
+    overlap = compare(overlapping, [left + " " + right])
+    assert overlap["overlaps"] == 1 and not overlap["all_text_in_order"]
+    report = first_edition._population({"flat_applicant_text": dict(overlap, raw="PRIVATE")})
+    assert report == {"flat_applicant_text": overlap}

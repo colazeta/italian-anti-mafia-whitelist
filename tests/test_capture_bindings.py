@@ -233,14 +233,17 @@ def test_publication_conflicts_cannot_retire_a_binding(tmp_path,bad):
 @pytest.mark.parametrize('key,role,label', [
     ('latina','listed','elenco generale dei fornitori'),
     ('teramo','listed','elenco dei fornitori'),
+    ('siena','listed','elenco dei fornitori, prestatori di servizi ed esecutori di lavori '
+                      'non soggetti a tentativo di infiltrazione mafiosa'),
     ('treviso','applicant','elenco delle imprese in attesa di iscrizione nella white list'),
 ])
 def test_reviewed_attachment_labels_match_in_acquisition_and_census(key, role, label):
     from test_reviewed_publication_isolation import script
     classify = script('coverage_census').classify
     assert classify(label, key) == bindings._role(label, key) == role
-    if key != 'teramo':  # "elenco dei fornitori" already has a general rule
-        assert not bindings._role(label, 'other')
+    assert not bindings._role(label, 'other')
+    if key == 'siena':
+        assert not bindings._role('elenco dei fornitori', key)
     assert not bindings._role(label+'.pdf', key)
     robot = dict(authority_key=key, landing_pages=[INDEX],
                  capture_bindings=[dict(url=FILES+'x.pdf', population_scope=role)])

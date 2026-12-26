@@ -84,7 +84,24 @@ def _dated_word_intersection(native, docbook, role):
                  if len(lv.get(key, set()) | rv.get(key, set())) > 1}
     common = {key for pos, (key, row) in left.items()
               if key not in conflicts and right.get(pos) == (key, row)}
+    # Preserve the strict conflict exclusion. Distinguish variants shared by
+    # both readers (e.g. repeat sections) from divergent conversion results.
+    variants = Counter()
+    for key in conflicts:
+        if key not in lv or key not in rv:
+            variants["one_reader_variants"] += 1
+        elif lv[key] == rv[key]:
+            variants["shared_variants"] += 1
+        else:
+            variants["divergent_variants"] += 1
+    date_disagreements = sum(left[p][0][:-1] == right[p][0][:-1]
+                             and left[p][0][-1] != right[p][0][-1]
+                             for p in left.keys() & right.keys())
     return dict(native_eligible_rows=len(left), docbook_eligible_rows=len(right),
+                shared_variants=variants["shared_variants"],
+                divergent_variants=variants["divergent_variants"],
+                one_reader_variants=variants["one_reader_variants"],
+                same_position_date_disagreements=date_disagreements,
                 native_unique_keys=len(lv), docbook_unique_keys=len(rv),
                 native_duplicate_rows=len(left)-len(lv), docbook_duplicate_rows=len(right)-len(rv),
                 conflicting_keys=len(conflicts), common_dated_keys=len(common))
