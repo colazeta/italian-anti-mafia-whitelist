@@ -93,3 +93,36 @@ eliminare le copie. Nei log rimangono soltanto i risultati di struttura.
 L’esito del job descrive l’esecuzione del controllo. La disponibilità dei dati
 va verificata per ciascuna fonte. Nessun risultato modifica l’archivio privato,
 il registro, i conteggi delle presenze o la mappatura dei ruoli.
+
+
+## Passaggio successivo per Salerno: conservazione protetta
+
+Il percorso del worker esistente **External source review**, per Salerno,
+diventa una doppia acquisizione diretta con conservazione tramite l'archivio
+privato già designato. Il primo passaggio conserva ciascuna risposta sotto
+la chiave di scoperta, verifica il catalogo e rilegge gli originali byte per
+byte dal deposito. Il secondo acquisisce nuovamente tutti i membri. Solo
+i membri che coincidono con la precedente scoperta già verificata, per
+posizione, ruolo, localizzatore, dimensione e SHA-256, ricevono una distinta
+ricevuta di serie. I membri diversi restano sotto la chiave di scoperta:
+sono versioni distinte e non ereditano il binding precedente. Il confronto
+di entrambi i ruoli richiede anche il superamento delle verifiche di struttura,
+paginazione, intestazioni, conteggi dichiarati e rilettura degli estremi.
+
+Ogni passaggio è limitato a 75 risposte, 8 MiB per risposta e 128 MiB
+complessivi. Restano conservate le acquisizioni già riuscite anche se
+un'altra fallisce. Il secondo confronto riparte dagli originali riletti
+dal deposito, non dai soli file temporanei. Non si aggiungono credenziali,
+privilegi, servizi, calendari, dipendenze da Neon o accessi SQL. Il solo
+worker su main utilizza l'ambiente evidence-archive esistente; nessun
+artefatto con originali o righe. I log contengono esclusivamente metadati
+di ricevuta (ruolo, posizione, impronte, dimensione, identità della cattura)
+e l'esito aggregato. Nessuna data di edizione viene inferita.
+
+Una raccolta completa e identica con `complete_role_pairs=true` consente di
+riprendere le ricevute per il controllo documentale delle righe, degli
+identificativi, delle date, degli stati e delle ripetizioni fra settori.
+Non autorizza la pubblicazione, non certifica la validità corrente e non
+alimenta automaticamente il registro. Una difformità o acquisizione parziale
+mantiene aperta la verifica di questa coppia; i due insiemi di originali
+non vanno sommati. Il percorso Sondrio e Varese resta diagnostico e separato.
