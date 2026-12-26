@@ -11,6 +11,7 @@ See docs/operations/monza-applications-2026-12-26.md for the Monza table and pix
 See docs/operations/siena-listings-2026-12-26.md for the Siena PDF comparison.
 See docs/operations/verona-first-observation-2026-12-26.md for the Verona PDF comparison.
 See docs/operations/verbano-applications-2026-12-26.md for the Verbano Cusio Ossola PDF comparison.
+See docs/operations/trieste-section-i-2026-12-26.md for the Trieste PDF comparison.
 Layout: grid width (XLSX header rows), secondary field and date (zero based).
 Optional fourth and fifth columns specify name and exact ISCRITTA status.
 For Livorno and Pavia the checked date is expiry, never an edition date.
@@ -24,6 +25,16 @@ AUTHORITY_NAMES = {
 }
 
 OBSERVATIONS = {
+    "trieste": {
+        "file": "trieste-section-i.pdf",
+        "observed_on": "2026-12-26",
+        "role": "listed",
+        "date_field": "listing",
+        "count": 39,
+        "url": "https://prefettura.interno.gov.it/sites/default/files/99/2026-12/sezione-i-estrazione-fornitura-e-trasporto-di-terra-e-materiali-inerti_4.pdf",
+        "sha256": "a3dcb7c53d445acccdd5aea389f170d376be327257f16588de8a80b03f9ecfeb",
+        "byte_size": 260114
+    },
     "verbano-cusio-ossola": {
         "file": "verbano-applicants.pdf",
         "observed_on": "2026-12-26",

@@ -135,47 +135,50 @@ window.createCompanyIndex=function(data){
     const unknown=()=>!authorities.some(([key])=>key===presenceAuthority)&&presenceAuthority!=='all';
     const pager=(bottom=false)=>`<nav class="pos-pager" aria-label="Paginazione ${bottom?'finale':'iniziale'}">
       <b ${bottom?'id="pos-range-bottom"':'id="pos-count" role="status"'}></b>
-      <div class="pos-page-actions"><button class="btn" id="pos-prev${bottom?'-bottom':''}" type="button">Precedente</button>
+      <div class="pos-page-actions"><button class="btn" id="pos-prev${bottom?'-bottom':''}" type="button" aria-label="Precedente"><span>Precedente</span></button>
       ${bottom?'':'<label for="pos-page">Pagina</label><input id="pos-page" type="number" min="1" value="1" required inputmode="numeric"><button class="btn" id="pos-go" type="button">Vai</button>'}
-      <button class="btn" id="pos-next${bottom?'-bottom':''}" type="button">Successiva</button></div></nav>`;
+      <button class="btn" id="pos-next${bottom?'-bottom':''}" type="button" aria-label="Successiva"><span>Successiva</span></button></div></nav>`;
     view.innerHTML=`
       <div class="toolbar pos-filters" role="search" aria-label="Cerca nel registro">
-        <label class="pos-search">Cerca società<input id="pos-query" type="search" autocomplete="off" spellcheck="false" placeholder="Denominazione, codice o forma giuridica"></label>
+        <label class="pos-search">Cerca società<input id="pos-query" type="search" autocomplete="off" spellcheck="false" placeholder="Nome, codice o forma giuridica"></label>
         <label>Prefettura<select id="national-authority">${option('all','Tutte',presenceAuthority)}
           ${authorities.map(([k,v])=>option(k,v,presenceAuthority)).join('')}
           ${unknown()?option(presenceAuthority,'Fonte non disponibile',presenceAuthority):''}</select></label>
         <label>Stato<select id="pos-state">${option('','Tutti gli stati',filters.state)}${Object.entries(labelsByStatus).map(([v,l])=>option(v,l,filters.state)).join('')}</select></label>
-        <label ${national?'':'hidden'}>Schede<select id="pos-kind"><option value="compact">Vista compatta</option><option value="all">Tutte le singole posizioni</option><option value="company">Societarie</option><option value="minimal">Minimizzate</option><option value="grouped">Minimizzate raggruppate</option></select></label>
+        <label ${national?'':'hidden'}>Schede<select id="pos-kind"><option value="compact">Compatta</option><option value="all">Singole posizioni</option><option value="company">Societarie</option><option value="minimal">Minimizzate</option><option value="grouped">Minimizzate raggruppate</option></select></label>
         <button class="btn" id="pos-clear" type="button">Azzera</button>
         <label id="company-series-filter" hidden>Elenco<select id="company-series"></select></label>
       </div>
+      <div class="pos-more">
       <details class="pos-extra" id="pos-extra">
-        <summary>Filtri societari<span id="pos-active"></span></summary>
+        <summary>Altri filtri<span id="pos-active"></span></summary>
         <div class="toolbar">
           <label>Forma giuridica <select id="pos-form">${option('','Tutte',filters.form)}${forms.map(v=>option(v,v,filters.form)).join('')}</select></label>
           <label>Sezione riportata <select id="pos-section">${option('','Tutte',filters.section)}${sections.map(v=>option(v,v,filters.section)).join('')}</select></label>
-          <span>Solo schede societarie. Le sezioni seguono la numerazione della fonte e possono riferirsi ad attività richieste.</span>
+          <span>Le sezioni seguono la fonte e possono includere attività richieste.</span>
         </div>
       </details>
-      <div id="pos-coverage"></div>
-      <div class="pos-options">
-        <label>Ordina per <select id="pos-sort"><option value="name">Denominazione</option><option value="date">Data più recente</option><option value="authority">Prefettura</option></select></label>
-        <label>Righe <select id="pos-size"><option>25</option><option>50</option><option>100</option></select></label>
-        <button class="btn" id="company-csv" type="button">CSV società filtrate</button>
-        <a href="#privacy">Privacy e rettifiche</a>
+      <button type="button" aria-expanded="false" aria-controls="pos-options" id="pos-tools">Ordina e CSV</button>
       </div>
+      <div class="pos-options" id="pos-options">
+        <label>Ordina per <select id="pos-sort"><option value="name">Nome</option><option value="date">Data più recente</option><option value="authority">Prefettura</option></select></label>
+        <label>Righe <select id="pos-size"><option>25</option><option>50</option><option>100</option></select></label>
+        <button class="btn" id="company-csv" type="button">CSV società</button>
+        <a href="#privacy">Riuso e rettifiche</a>
+      </div>
+      <div id="pos-coverage"></div>
       <div id="pos-results-title" tabindex="-1">${pager()}</div>
       <div class="pos-table-head" aria-hidden="true"><span>Società / posizione</span><span>Prefettura</span><span>Stato riportato</span><span>Data della fonte</span></div>
       <div id="pos-list"></div>${pager(true)}`;
     const info=`
         <div id="company-coverage"></div>
-        <p>La selezione delle società è parziale. Una presenza corrisponde a una riga di un elenco. La stessa impresa può comparire più volte. Un risultato assente non indica esclusione o revoca. Verifica la posizione attuale presso la Prefettura.</p>
-        <p>Una denominazione può essere omessa per tutelare le persone. Il controllo formale del codice non certifica l’identità della società. Le schede minimizzate con gli stessi dati sono indistinguibili e non seguono l’ordine della fonte.</p>
-        <p>Il CSV contiene solo le società filtrate, su tutte le pagine. Importa il codice come testo per conservare gli zeri iniziali. Per le fonti indicate come osservate, la data è quella della verifica, non della pubblicazione.</p>
+        <p>La selezione delle società è parziale. Un’impresa può comparire in più elenchi. Un risultato assente non indica esclusione o revoca. Verifica la posizione attuale presso la Prefettura.</p>
+        <p>Una denominazione può essere omessa per tutelare le persone. Il controllo formale del codice non certifica l’identità della società. La vista compatta raggruppa le schede minimizzate identiche.</p>
+        <p>Il CSV include le società filtrate su tutte le pagine. Importa il codice come testo per conservare gli zeri iniziali. «Osservata» indica la data della verifica.</p>
         <a id="company-json" href="data/companies.json" download>JSON di tutte le società</a> · <a href="#history">Storico</a>
       `;
     const sourcePanel=$('#national-sources');
-    if(!national)sourcePanel.innerHTML=`<details class="national-sources" id="company-info"><summary>Fonti e download</summary>${info}</details>`;
+    if(!national)sourcePanel.innerHTML=`<details class="national-sources" id="company-info"><summary>Fonti e file</summary>${info}</details>`;
     const el=id=>view.querySelector('#pos-'+id);
     const authority=$('#national-authority');
     const seriesSelect=$('#company-series');
@@ -200,7 +203,7 @@ window.createCompanyIndex=function(data){
         `${fmt(n)} schede societarie`;
       el('coverage').innerHTML=`<strong>${totals}</strong>`+
         (national?'':` · <a href="${esc(current)}">Mostra tutte le posizioni</a>`)+
-        (national?' · La ricerca per nome o codice riguarda solo le società.':'')+
+        (national?' · Ricerca per nome solo sulle società.':'')+
         (!all&&scoped.some(s=>s.documentary)?' <strong>Copertura documentale parziale. Stato attuale non verificato.</strong>':'')+
         ' Una domanda non attesta un’iscrizione.';
       const corp=(national?scoped:local).filter(s=>!s.documentary);
@@ -269,7 +272,7 @@ window.createCompanyIndex=function(data){
       presences=matches.reduce((n,e)=>n+(e.anonymous?e.n:1),0);
       count=grouped()?matches.length:presences;
       $('#company-csv').disabled=!companies.length;
-      $('#company-csv').textContent='CSV società filtrate ('+fmt(companies.length)+')';
+      $('#company-csv').textContent='CSV società ('+fmt(companies.length)+')';
       draw();
     }
     const weight=e=>e.anonymous&&!grouped()?e.n:1;
@@ -279,9 +282,10 @@ window.createCompanyIndex=function(data){
       const page=filters.page=Math.max(0,Math.min(filters.page,pages-1));
       const range=count?` · Righe ${fmt(page*limit+1)}–${fmt(Math.min((page+1)*limit,count))}`:'';
       const unit=filters.kind==='grouped'?' gruppi':' righe';
-      const totals=grouped()&&(presences!==count||filters.kind==='grouped')?
+      const compactTotal=grouped()&&presences===national.total&&presences!==count&&filters.kind==='compact';
+      const totals=compactTotal?fmt(count)+' righe compatte':grouped()&&(presences!==count||filters.kind==='grouped')?
         fmt(presences)+' presenze · '+(count===1?'1 '+(filters.kind==='grouped'?'gruppo':'riga'):fmt(count)+unit):fmt(count)+' risultati';
-      el('count').textContent=totals+(pages>1?' · Pagina '+fmt(page+1)+' / '+fmt(pages)+range:'');
+      el('count').textContent=totals+(pages>1?' · Pag. '+fmt(page+1)+'/'+fmt(pages)+range:'');
       el('range-bottom').parentElement.hidden=pages===1;
       el('page').parentElement.hidden=pages===1;
       el('range-bottom').textContent=el('count').textContent;
@@ -359,6 +363,9 @@ window.createCompanyIndex=function(data){
     }
     el('extra').open=Boolean(filters.form||filters.section);
     sync();
+    const tools=el('tools');
+    tools.before(sourcePanel);
+    tools.onclick=()=>tools.setAttribute('aria-expanded',String(tools.getAttribute('aria-expanded')!=='true'));
     if(!national){$('#company-title').focus({preventScroll:true});window.scrollTo(0,0)}
   }
   return {positions};
