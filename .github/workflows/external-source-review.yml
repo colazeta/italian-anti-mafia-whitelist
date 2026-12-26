@@ -7,6 +7,10 @@ on:
       - 'scripts/check_external_tables.py'
       - 'scripts/survey_external_tables.py'
       - 'scripts/preserve_salerno_review.py'
+      - 'scripts/review_sondrio.py'
+      - 'scripts/review_varese.py'
+      - 'scripts/review_salerno.py'
+      - 'scripts/review_external_observations.py'
       - '.github/workflows/external-source-review.yml'
   workflow_dispatch:
     inputs:
@@ -14,7 +18,7 @@ on:
         description: Source to verify
         required: true
         type: choice
-        options: [all, sondrio, varese, salerno]
+        options: [all, sondrio, varese, salerno, observations]
         default: all
 
 permissions:
@@ -39,7 +43,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install report readers and existing evidence runtime
-        run: python -m pip install -e '.[storage]' 'pdfplumber==0.11.9' 'PyMuPDF==1.26.6' 'lxml>=5,<7' 'pytest>=8,<10'
+        run: python -m pip install -e '.[storage]' 'pdfplumber==0.11.9' 'PyMuPDF==1.26.6' 'lxml>=5,<7' 'pytest>=8,<10' 'openpyxl>=3.1,<4'
       - name: Determine independent source targets
         id: targets
         env:
@@ -48,6 +52,13 @@ jobs:
         run: |
           set -euo pipefail
           selected="$REQUESTED"
+          survey=yes
+          review=no
+          if [ "$REQUESTED" = observations ]; then
+            selected=all
+            review=yes
+            survey=no
+          fi
           if [ "$GITHUB_EVENT_NAME" = push ]; then
             [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]]
             if ! git cat-file -e "$BEFORE^{commit}"; then git fetch --no-tags --depth=1 origin "$BEFORE"; fi
@@ -55,27 +66,24 @@ jobs:
             if grep -Eq '^scripts/(check_external_tables|survey_external_tables)\.py$' <<<"$changes"; then
               selected=all
             fi
+            if grep -Eq '^scripts/review_(sondrio|varese|salerno|external_observations)\.py$' <<<"$changes"; then
+              selected=all
+              review=yes
+              if ! grep -Eq '^scripts/(check_external_tables|survey_external_tables|preserve_salerno_review)\.py$' <<<"$changes"; then
+                survey=no
+              fi
+            fi
           fi
+          echo "survey=$survey" >> "$GITHUB_OUTPUT"
+          echo "review=$review" >> "$GITHUB_OUTPUT"
           case "$selected" in all|salerno|sondrio|varese) ;; *) exit 1 ;; esac
           printf 'authority=%s\n' "$selected" >> "$GITHUB_OUTPUT"
       - name: Validate offline fixtures
         id: fixtures
-        run: python -m pytest -q tests/test_check_external_tables.py tests/test_preserve_salerno_review.py
-      - name: Survey Sondrio
-        if: ${{ !cancelled() && steps.fixtures.outcome == 'success' && (steps.targets.outputs.authority == 'all' || steps.targets.outputs.authority == 'sondrio') }}
-        run: |
-          set -euo pipefail
-          umask 077
-          python scripts/survey_external_tables.py sondrio
-      - name: Survey Varese
-        if: ${{ !cancelled() && steps.fixtures.outcome == 'success' && (steps.targets.outputs.authority == 'all' || steps.targets.outputs.authority == 'varese') }}
-        run: |
-          set -euo pipefail
-          umask 077
-          python scripts/survey_external_tables.py varese
-      - name: Preserve and replay Salerno original multipart collections
-        if: ${{ !cancelled() && steps.fixtures.outcome == 'success' && (steps.targets.outputs.authority == 'all' || steps.targets.outputs.authority == 'salerno') }}
-        env:
+        run: python -m pytest -q tests/test_check_external_tables.py tests/test_preserve_salerno_review.py tests/test_review_sondrio.py tests/test_review_varese.py tests/test_review_salerno.py tests/test_review_external_observations.py
+      - name: Verify documentary subset of sondrio
+        if: ${{ !cancelled() && steps.targets.outputs.review == 'yes' && steps.fixtures.outcome == 'success' && (steps.targets.outputs.authority == 'all' || steps.targets.outputs.authority == 'sondrio') }}
+        env: &storage
           EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
           EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
           EVIDENCE_REGION: ${{ vars.EVIDENCE_REGION }}
@@ -84,6 +92,39 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
           AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
           AWS_EC2_METADATA_DISABLED: 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/review_external_observations.py sondrio
+      - name: Verify documentary subset of varese
+        if: ${{ !cancelled() && steps.targets.outputs.review == 'yes' && steps.fixtures.outcome == 'success' && (steps.targets.outputs.authority == 'all' || steps.targets.outputs.authority == 'varese') }}
+        env: *storage
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/review_external_observations.py varese
+      - name: Verify documentary subset of salerno
+        if: ${{ !cancelled() && steps.targets.outputs.review == 'yes' && steps.fixtures.outcome == 'success' && (steps.targets.outputs.authority == 'all' || steps.targets.outputs.authority == 'salerno') }}
+        env: *storage
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/review_external_observations.py salerno
+      - name: Survey Sondrio
+        if: ${{ !cancelled() && steps.targets.outputs.survey == 'yes' && steps.fixtures.outcome == 'success' && (steps.targets.outputs.authority == 'all' || steps.targets.outputs.authority == 'sondrio') }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/survey_external_tables.py sondrio
+      - name: Survey Varese
+        if: ${{ !cancelled() && steps.targets.outputs.survey == 'yes' && steps.fixtures.outcome == 'success' && (steps.targets.outputs.authority == 'all' || steps.targets.outputs.authority == 'varese') }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/survey_external_tables.py varese
+      - name: Preserve and replay Salerno original multipart collections
+        if: ${{ !cancelled() && steps.targets.outputs.survey == 'yes' && steps.fixtures.outcome == 'success' && (steps.targets.outputs.authority == 'all' || steps.targets.outputs.authority == 'salerno') }}
+        env: *storage
         run: |
           set -euo pipefail
           umask 077
