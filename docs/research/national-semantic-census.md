@@ -184,3 +184,18 @@ Su 110 ambiti, 106 hanno entrambe le popolazioni in inventario. Per 75 la coppia
 | vibo-valentia | 1 / 1 | 0 / 2 | Solo documentale | 218 | — |
 | vicenza | 1 / 1 | 0 / 2 | Solo documentale | 91 | — |
 | viterbo | 1 / 1 | 0 / 2 | Nazionale | 260 | 260 |
+
+
+### Denominatore residuo per edizione selezionata
+
+Il riepilogo del replay espone anche una matrice per ogni serie e data della
+selezione verificata, incluse le serie non instradate verso i lettori. Per ogni
+edizione le righe osservate, derivate, rilette con precisione di riga o pagina
+e ancora non localizzabili costituiscono una partizione del denominatore.
+Il controllo distingue `not_routed` (nessun lettore invocato), originale mancante,
+risorsa non supportata, accesso non riuscito, impronta cambiata e replay fallito.
+Non attribuisce assenza di informazione alla fonte. Un esito incoerente con il
+numero di righe mancanti arresta il controllo; un replay fallito continua a
+far fallire il job dopo la rendicontazione delle altre serie. Il totale dei
+residui per causa deve coincidere con il totale nazionale. Il riepilogo contiene
+solo chiavi e date di serie pubbliche e contatori, nessuna posizione individuale.
