@@ -75,3 +75,16 @@ def research_series(source_key, historical=None):
     finally:
         logging.disable(previous)
     raise ValueError('Selected research edition unavailable')
+
+
+def research_office_candidates(source_key, matcher, historical=None):
+    """Pair each selected observation with an optional private Istat candidate.
+
+    Pass a verified OfficeMatcher. Preserve the original records and their
+    multiplicity. A minimised projection without an address remains blank.
+    """
+    rows = research_series(source_key, historical)
+    return [
+        (row, matcher.match(row.get("registered_office", ""), country_code=row.get("source_country_code", "")))
+        for row in rows
+    ]
