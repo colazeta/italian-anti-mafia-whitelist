@@ -108,7 +108,8 @@ def safe(key, result):
     if key == 'salerno':
         for prefix in ('sector_', 'request_'):
             for cause in ('invalid_first', 'ambiguous', 'status_only', 'sector_conflict',
-                          'identity', 'status', 'update', 'dates', 'chronology', 'unmatched'):
+                          'identity', 'status', 'update', 'dates', 'chronology', 'unmatched',
+                          'documented', 'historical'):
                 name = prefix + cause
                 if name in result:
                     require(type(result[name]) is int and 0 <= result[name] <= 10000)
