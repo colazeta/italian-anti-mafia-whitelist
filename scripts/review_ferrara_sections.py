@@ -19,6 +19,7 @@ from white_list_archive.semantic.ferrara_sections import (
     REFERENCE,
     SHA,
     section_link,
+    separate_heading,
     verify_links,
 )
 
@@ -46,27 +47,14 @@ def review():
             (layout,) = page.find_tables()
             table = layout.extract()
             if i == 76:
-                for cells in table[:2]:
-                    flat = " ".join(c or "" for c in cells).upper()
-                    print(
-                        "Boundary type",
-                        {
-                            "columns": [bool(c) for c in cells],
-                            "sector_text": bool(
-                                re.search(
-                                    "AMBIENTAL|RIFIUT|BONIFIC|RISANAMENTO|SMALTIMENTO",
-                                    flat,
-                                )
-                            ),
-                            "header": bool(
-                                re.search("DENOMINAZIONE|RAGIONE SOCIALE", flat)
-                            ),
-                            "data": bool(
-                                cells[3] and cells[5] and re.search(r"\d", cells[3])
-                            ),
-                        },
-                    )
+                description = table[0][0]
+                header = " ".join(c or "" for c in table[1]).upper()
+                if any(table[0][1:]) or not re.search(
+                    "DENOMINAZIONE|RAGIONE SOCIALE", header
+                ):
+                    raise ValueError("Expected section text before the table headings")
             if i == 75:
+                last_data_name = " ".join(table[-1][0].split())
                 title = page.search(r"(?i)\bSEZIONE\s+X\b")
                 if (
                     len(title) != 1
@@ -118,6 +106,12 @@ def review():
         batch = parse_ferrara_ordinary(source, cfg)
     edges = [section_link(dict(r, capture_sha256=SHA)) for r in batch.records]
     audit = verify_links(edges)
+    (record,) = (
+        r for r, e in zip(batch.records, edges, strict=True) if e["detached_heading"]
+    )
+    fixed = separate_heading(record, description)
+    if not fixed["name"].endswith(last_data_name) or audit["data_continuations"] != 27:
+        raise ValueError("Primary row reconciliation failed")
     print("Verified Ferrara coverage", json.dumps(audit, sort_keys=True))
 
 

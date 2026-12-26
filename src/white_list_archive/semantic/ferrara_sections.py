@@ -63,7 +63,7 @@ def section_link(record):
         raise ValueError("Duplicate or unordered continuation")
     evidence = {heading(p) for p in locators}
     boundary = len(evidence) != 1
-    if boundary and not (positions[0][0] == 75 and positions[-1][0] == 76):
+    if boundary and not (positions[-2] == (75, 10) and positions[-1] == (76, 1)):
         raise ValueError("Cross-section continuation")
     # The identifier and expiry are on the primary row. Preserve and isolate
     # any subsequent fragment across the detached title from the section claim.
@@ -73,7 +73,8 @@ def section_link(record):
         "capture_sha256": SHA,
         "section": section,
         "heading": anchor,
-        "boundary_review": boundary,
+        "detached_heading": "p76:r1" if boundary else None,
+        "data_positions": tuple(locators[:-1] if boundary else locators),
         "record_locator": record["record_locator"],
         "physical_locators": tuple(locators),
     }
@@ -98,5 +99,29 @@ def verify_links(edges):
         "physical_rows": len(points),
         "continuations": len(points) - len(edges),
         "section_counts": groups,
-        "boundary_review": sum(e["boundary_review"] for e in edges),
+        "detached_heading_fragments": sum(bool(e["detached_heading"]) for e in edges),
+        "data_continuations": sum(len(e["data_positions"]) - 1 for e in edges),
+    }
+
+
+def separate_heading(record, heading_cell):
+    """Private, reversible amendment. Pass the original p76:r1 cell from the verified PDF."""
+    link = section_link(record)
+    if not link or not link["detached_heading"]:
+        raise ValueError("No matching detached title")
+    description = " ".join(heading_cell.split())
+    if not re.search(
+        "AMBIENTAL|RIFIUT|BONIFIC|RISANAMENTO|SMALTIMENTO", description.upper()
+    ):
+        raise ValueError("Unrecognised section description")
+    original = record["name"]
+    base, sep, tail = original.rpartition(" " + description)
+    if not base.strip() or not sep or tail:
+        raise ValueError("Unverified appended description")
+    return {
+        "link": link,
+        "original": original,
+        "name": base,
+        "description": description,
+        "description_section": "X",
     }

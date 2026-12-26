@@ -6,6 +6,7 @@ from white_list_archive.semantic.ferrara_sections import (
     SHA,
     heading,
     section_link,
+    separate_heading,
     verify_links,
 )
 
@@ -53,4 +54,13 @@ class FerraraTests(unittest.TestCase):
         self.assertIsNone(verify_links([]))
         edge = section_link(self.row("p75:r10", "p76:r1"))
         self.assertEqual(edge["section"], "IX")
-        self.assertTrue(edge["boundary_review"])
+        self.assertEqual(edge["data_positions"], ("p75:r10",))
+        self.assertEqual(edge["detached_heading"], "p76:r1")
+        row = self.row("p75:r10", "p76:r1")
+        row["name"] = "ESEMPIO SRL SERVIZI AMBIENTALI"
+        self.assertEqual(
+            separate_heading(row, "SERVIZI AMBIENTALI")["name"], "ESEMPIO SRL"
+        )
+        self.assertTrue(row["name"].endswith("AMBIENTALI"))
+        with self.assertRaises(ValueError):
+            separate_heading(row, "ALTRI SERVIZI AMBIENTALI")
