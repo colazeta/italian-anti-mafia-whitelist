@@ -1,4 +1,4 @@
-"""Read back the exact joint or paired spreadsheet and Word originals, with no public output rows."""
+"""Read back the exact originals for joint, separate and multi-section documents, with no public output rows."""
 from contextlib import redirect_stderr, redirect_stdout
 from hashlib import sha256
 import io
@@ -17,6 +17,19 @@ from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, clie
 
 
 PAIRS = {
+    "ragusa": tuple(("ragusa-robot-discovery", cid) for cid in (
+        "19eba952-ad2b-4ce0-b504-c52a04767fbb",  # i
+        "34dba60e-faa8-402d-a816-f1d479414ef8",  # ii
+        "3ec84fec-3a14-4156-89f3-f661b0a3351a",  # iii
+        "62e1a358-ab85-47df-8c2f-93e1cd0cc603",  # iv
+        "b6bf96bd-f0e9-47cd-95c6-eaa7b8ae1bd0",  # v
+        "75b9a133-305e-4594-ae29-afdcabdbb0bf",  # vi
+        "4e05063d-f7a1-47f9-b53f-96a1b22a5043",  # vii
+        "6c625845-8ee8-4e14-8a2d-a4f8e7883813",  # viii
+        "ad7fbd9c-042b-4fd5-8647-ecda95b58a44",  # ix
+        "07b901e7-a47f-4949-9a1b-4df3ea1c6bce",  # x
+        "a3143cc5-7d07-4200-bfc3-55bdac2d74a0",  # applicant
+    )),
     "latina": (("latina-robot-discovery", "b2bba382-3921-4461-b839-8f301e2e07c7"),
                ("latina-robot-discovery", "300ddc52-b8ca-42a4-95d9-469263816d9c")),
     "novara": (("novara-robot-discovery", "00dd193f-56ec-4929-a395-884974ad5362"),
@@ -28,7 +41,7 @@ PAIRS = {
 METRICS = set(("listed applicant applicant_strict listed_rows applicant_rows review_distinct extra_listing_candidates "
                "text_listing_rows formula_rows layout_issues no_review no_note complete_dates exact_code "
                "valid_code unique_code named formulas sections listed_excluded_rows listed_agree_rows listed_repetitions "
-               "combined_rows unassigned_rows").split())
+               "combined_rows unassigned_rows header_sections aligned_geometry applicant_agree_rows").split())
 METRICS.update(role + "_" + reason for role in ("listed", "applicant")
                for reason in ("collision", "repeated", "status", "sector", "date", "identifier",
                               "unusable", "secondary", "overlap"))
@@ -40,6 +53,10 @@ def require(ok):
 
 
 def pins(key):
+    if key == "ragusa":
+        from white_list_archive.acquisition.ragusa_archive_preflight import PINS, _FILES
+        require([s for s, *_ in PINS] == ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "applicant"])
+        return [dict(sha256=digest, byte_size=size, url=_FILES + name) for _, name, digest, size in PINS]
     if key in ("vicenza", "latina"):
         source = Path(__file__).parents[1] / "data/source_registry/reviewed_capture_bindings.json"
         pair = [r for r in json.loads(source.read_bytes())["bindings"] if r["authority_key"] == key]
@@ -79,6 +96,9 @@ def analyze(key, folder):
     elif key == "novara":
         import depth_novara as reader
         values = reader.diagnostics(*docs)
+    elif key == "ragusa":
+        import depth_ragusa as reader
+        values = reader.diagnostics(*docs)
     else:
         import depth_vicenza as reader
         values = reader.profile(*docs)
@@ -100,6 +120,8 @@ def process(key, folder, progress):
         manifest, receipt = load_catalogued_capture(CaptureCatalogue(store), source_key=source, capture_id=cid)
         require(manifest["resource_url"] == pin["url"] and manifest["sha256"] == pin["sha256"]
                 and manifest["byte_size"] == pin["byte_size"])
+        if key == "ragusa":
+            require(manifest["captured_at"][:10] == "2026-12-26" and manifest["resolved_url"] == pin["url"])
         raw = checked(store.read_verified(manifest), pin)
         with (folder / f"{i}.bin").open("xb") as target:
             target.write(raw)
