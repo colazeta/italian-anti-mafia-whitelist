@@ -5,6 +5,14 @@ from collections import Counter
 from datetime import date
 
 
+def _iso(value):
+    try:
+        dt = date.fromisoformat(value)
+        return dt if dt.isoformat() == value else None
+    except (ValueError, TypeError):
+        return None
+
+
 def targets(row):
     """Issue 217 checks application and expiry years and pending chronology."""
     result = {}
@@ -12,7 +20,9 @@ def targets(row):
         value = row.get(key)
         if not value:
             continue
-        observed = date.fromisoformat(value)
+        observed = _iso(value)
+        if observed is None:
+            continue
         extreme = not 1900 <= observed.year <= 2100
         future = (
             key == "application_date"
@@ -28,6 +38,12 @@ def census(records):
     counts = Counter()
     for row in records:
         checks = targets(row)
+        counts["unparsed_rows"] += int(
+            any(
+                row.get(k) and _iso(row[k]) is None
+                for k in ("application_date", "observed_expiry_date")
+            )
+        )
         extreme = any(pair[0] for pair in checks.values())
         later = any(pair[1] for pair in checks.values())
         counts.update(

@@ -21,7 +21,8 @@ class TemporalTest(unittest.TestCase):
             for x in ["2204-03-19", "1202-01-03", "2026-01-02", "2026-01-01"]
         ]
         self.assertEqual(
-            census(rows), {"unique": 3, "extreme": 2, "later": 2, "both": 1}
+            census(rows),
+            {"unparsed_rows": 0, "unique": 3, "extreme": 2, "later": 2, "both": 1},
         )
 
     def test_distinct_levels_of_proof(self):
@@ -40,3 +41,12 @@ class TemporalTest(unittest.TestCase):
             evidence(
                 row, dict(row, application_date="2024-03-19"), "", "application_date"
             )
+
+    def test_partial_date_is_a_separate_hold(self):
+        row = {
+            "source_status": "pending",
+            "reference_date": "2026-01-01",
+            "application_date": "202-01-01",
+        }
+        self.assertEqual(census([row])["unparsed_rows"], 1)
+        self.assertEqual(census([row])["unique"], 0)

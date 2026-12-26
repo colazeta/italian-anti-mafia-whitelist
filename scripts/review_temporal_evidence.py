@@ -206,5 +206,10 @@ if __name__ == "__main__":
     try:
         main()
     except Exception as exc:  # noqa: BLE001 - avoid propagating document content
-        print("Review stopped", type(exc).__name__)
+        import traceback
+
+        last = traceback.extract_tb(exc.__traceback__)[-1]
+        print(
+            "Review stopped", type(exc).__name__, Path(last.filename).name, last.lineno
+        )
         raise SystemExit(1) from None
