@@ -6,12 +6,13 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,35);
+assert.equal(documents.length,36);
 assert.equal(new Set(documents.map(n=>n.authority_key)).size,29);
 const expanded=new Map([
   ['latina',{listed:[41,'2026-12-26'],applicant:[202,'2026-12-25']}],
   ['mantova',{listed:[222,'2026-12-26'],applicant:[44,'2026-12-26']}],
   ['novara',{listed:[10,'2026-12-26'],applicant:[244,'2026-12-21']}],
+  ['ragusa',{listed:[209,'2026-12-26'],applicant:[42,'2026-12-21']}],
   ['salerno',{listed:[696,'2026-12-26'],applicant:[352,'2026-12-26']}],
   ['sondrio',{listed:[132,'2026-12-26'],applicant:[27,'2026-12-26']}],
   ['varese',{listed:[199,'2026-12-26']}],

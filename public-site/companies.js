@@ -254,7 +254,7 @@ window.createCompanyIndex=function(data){
       if(anonymous)return `<details class="minimal-card">${head(grouped()?fmt(n)+(n===1?' presenza minimizzata':' presenze minimizzate'):'Presenza minimizzata',s,labelsByStatus[r.status])}
         <div class="pos-fields"><span>${esc(s.documentary?"Copertura parziale · stato attuale non verificato":seriesLabel(s))}</span><span>${esc(s.key)}</span>
         <span>${grouped()?'':fmt(n)+' presenze con questi stessi campi. '}Nessun identificativo individuale.</span>
-        <span>${source(s,s.documentary&&!s.url.endsWith('/evidenza/white-list')?'Documento ufficiale':'Pagina della Prefettura')}</span>
+        <span>${source(s,s.documentary&&s.url.includes('/sites/default/files/')?'Documento ufficiale':'Pagina della Prefettura')}</span>
         ${grouped()&&n>1?'<button class="btn" type="button" data-expand-group>Mostra le singole posizioni</button>':''}</div></details>`;
       const dates=[['Iscrizione',r.listed],['Scadenza',r.expiry],['Domanda',r.application]].filter(([,d])=>d)
         .map(([label,d])=>`<span>${label} <b>${esc(displayDate(d))}</b></span>`).join('');

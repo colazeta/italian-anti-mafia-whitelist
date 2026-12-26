@@ -39,7 +39,7 @@ def test_national_exports_share_the_selected_source_and_population():
             if row['authority_key'] == 'varese':
                 assert row['digest_basis'] == 'semantic'
                 assert row['sha256'] == '887fc1b34da457f43db23409250e9e3c4e228e5e3065435eac119b572886a2b0'
-            elif row['authority_key'] == 'salerno':
+            elif row['authority_key'] == 'salerno' or row['source_key'] == 'ragusa-listed-observed-20261226':
                 assert row['digest_basis'] == 'bundle'
             else:
                 assert row['digest_basis'] == 'raw'
