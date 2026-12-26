@@ -82,7 +82,7 @@ builds a deterministic ledger with statuses such as:
 - `COVERED_COMBINED_SERIES`;
 - `UNRESOLVED_REQUIRES_REVIEW`.
 
-The [public directory](https://colazeta.github.io/italian-anti-mafia-whitelist/#prefectures) covers all 106 authorities. On 26 December 2026 the verified inventory accounts for 195 series across 99 authorities and 103 register scopes. Seven additional authorities have links for listed businesses and require a current source for first applications. Bologna, Ferrara, Modena and Reggio Emilia each have two registers. This gives 110 scopes in the full directory. A missing application series is an unresolved question, never a count of zero.
+The [public directory](https://colazeta.github.io/italian-anti-mafia-whitelist/#prefectures) covers all 106 authorities. On 26 December 2026 the verified inventory accounts for 198 series across 102 authorities and 106 register scopes. Four additional authorities have links for listed businesses and require a current source for first applications. Bologna, Ferrara, Modena and Reggio Emilia each have two registers. This gives 110 scopes in the full directory. A missing application series is an unresolved question, never a count of zero.
 
 Use **Fonti da completare** to find open cases even where the public register already contains some observations. Search by authority or region. **CSV fonti** downloads the filtered selection for all pages, one row per authority and regime, UTF-8 with a BOM and semicolon separators. The coverage column is territorial. The two population columns and the most recent source check refer to the specific regime.
 

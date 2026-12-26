@@ -229,13 +229,13 @@ Bologna demonstrates why: the ordinary provincial White List and the post-earthq
 
 ## 12. Current baseline at 26 December 2026
 
-The 100 verified authority pages and 196 inventoried source series cover **104 register/regime scopes**. Each scope accounts for `listed` and `applicant`. Six of the 106 authorities still require discovery. The reviews of [Massa-Carrara](../sources/massa-carrara-directory-2026-12-26.md), [Livorno and Pavia](../sources/livorno-pavia-directory-2026-12-26.md) and [Terni](../sources/terni-directory-2026-12-26.md) identify four combined series.
+The 102 verified authority pages and 198 inventoried source series cover **106 register/regime scopes**. Each scope accounts for `listed` and `applicant`. Four of the 106 authorities still require discovery. The reviews of [Massa-Carrara](../sources/massa-carrara-directory-2026-12-26.md), [Livorno and Pavia](../sources/livorno-pavia-directory-2026-12-26.md), [Terni](../sources/terni-directory-2026-12-26.md) and [Mantova and Monza e della Brianza](../sources/mantova-monza-directory-2026-12-26.md) identify six combined series.
 
-The [evidence report](../../data/monitoring/source_population_evidence.json) identifies 75 approved robot pairs in 73 authorities. The other 29 scopes comprise 10 reviewed capture pairs awaiting approval, one scope with partial evidence (Ferrara reconstruction) and 18 with inventory only.
+The [evidence report](../../data/monitoring/source_population_evidence.json) identifies 75 approved robot pairs in 73 authorities. The other 31 scopes comprise 10 reviewed capture pairs awaiting approval, one scope with partial evidence (Ferrara reconstruction) and 20 with inventory only.
 
 The sole remaining configuration issue concerns `parma-operational`. The [selected descriptor](../../data/publication/multi_prefecture_pilot.json) records two PDFs with distinct byte digests but identical extracted text. The one operational table uses row outcomes. Its `operational_mixed` scope cannot satisfy either source role by itself. Parma retains `INVENTORY_ONLY` and the `RESOLVE_EVIDENCE_CONFIGURATION` gate with reason `MIXED_SCOPE_REQUIRES_POPULATION_REVIEW`. Compare the two labelled inputs and reconcile the populations without duplicating observations. One scoped issue and zero unscoped issues leave `automation_routing_complete = true`.
 
-The [JSON report](../../data/monitoring/source_population_evidence.json) retains the full issues and per-population details; the [CSV ledger](../../data/monitoring/source_population_evidence.csv) provides the 104-scope queue, evidence gates and automation gates.
+The [JSON report](../../data/monitoring/source_population_evidence.json) retains the full issues and per-population details; the [CSV ledger](../../data/monitoring/source_population_evidence.csv) provides the 106-scope queue, evidence gates and automation gates.
 
 These numbers are discovery/evidence-progress metrics, not statements that applicants are absent, that editions are current, or that scopes have been published.
 
