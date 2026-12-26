@@ -41,6 +41,7 @@ PAIRS = {
 METRICS = set(("listed applicant applicant_strict listed_rows applicant_rows review_distinct extra_listing_candidates "
                "text_listing_rows formula_rows layout_issues no_review no_note complete_dates exact_code "
                "valid_code unique_code named formulas sections listed_excluded_rows listed_agree_rows listed_repetitions "
+               "legacy_listed legacy_headers column_headers name_headers seat_headers code_headers start_headers expiry_headers "
                "combined_rows unassigned_rows header_sections aligned_geometry applicant_agree_rows").split())
 METRICS.update(role + "_" + reason for role in ("listed", "applicant")
                for reason in ("collision", "repeated", "status", "sector", "date", "identifier",
