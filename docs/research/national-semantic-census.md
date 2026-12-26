@@ -1,0 +1,140 @@
+# Censimento semantico nazionale
+
+[Programma in cinque fasi](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/723) · [Esecuzioni](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/workflows/national-semantic-census.yml)
+
+## Riproduzione
+
+Dalla radice del progetto, con Python 3.12 o successivo, eseguire il primo comando per il quadro offline. Gli altri due aggiungono le misure effettive dei campi dello storico selezionato. Usare una directory temporanea locale per i derivati.
+
+```sh
+export PYTHONPATH=src
+python -m white_list_archive.semantic.national_census --summary
+work=$(mktemp -d)
+python -m white_list_archive.publishing.public_snapshot restore --manifest data/publication/public_snapshot.json --data "$work/selected"
+python -m white_list_archive.semantic.national_census --registry "$work/selected/registry.json" > "$work/census.json"
+```
+
+Il workflow ripete il calcolo su modifiche pertinenti di main, sulle PR del censimento e su richiesta. Nel riepilogo del job si trovano i conteggi aggregati e la matrice per autorità. Il JSON completo si rigenera con i comandi sopra alla revisione del job. Nessuna promozione di fonti o pubblicazione di righe.
+
+## Come leggere la matrice
+
+- **Ambiti**. La base è il repertorio territoriale. Per ciascuna coppia autorità e regime si ricalcola il [bilancio delle fonti](../architecture/geography-and-population-coverage.md) da inventario, pagine verificate, robot, acquisizioni riesaminate e configurazione dello storico. Si aggiungono le verifiche pendenti. Una serie combinata copre due popolazioni e vale una sola serie. Una pagina candidata rimane da verificare. Il campo gate descrive il prossimo controllo e non autorizza alcuna operazione. Se automation_routing_complete è falso si ferma ogni instradamento automatico.
+- **Profili**. Si contano le serie con associazione esplicita convalidata fra serie, famiglia e profilo, con lo stesso contratto. Altri percorsi di estrazione possono essere operativi. La configurazione non dimostra l'esecuzione di una proiezione.
+- **Registro nazionale**. Si ricostruiscono le serie ammesse con presences.exports, comprese sostituzioni e coperture parziali. Le date di osservazione restano distinte dalle date di riferimento. Le presenze contano righe, anche ripetute per impresa. Un trattino indica che manca la misura. Lo zero di una serie presente è conservato.
+- **Storico**. Il denominatore offline è la somma attesa per le serie selezionate. Solo dopo verifica di dimensione, SHA-256, contratto, unicità dei localizzatori e quadratura delle edizioni si misurano i campi. Ogni conteggio indica righe con almeno un valore testuale non vuoto, anche se il valore è ambiguo o impreciso. Per identifiers conta il testo o raw_value, per application_date e physical_locator si considerano anche i plurali. date_conflict conta le segnalazioni esplicite. Un campo vuoto può essere inapplicabile o oscurato. I valori null indicano misura indisponibile. Le sezioni originali non dimostrano l'iscrizione per attività richiesta.
+- **Limiti**. L'accostamento tra registro, ambiti e storico avviene solo per autorità. Nessuna equivalenza implicita tra chiavi di serie, regime e registro. Una riga storica non descrive automaticamente l'edizione nazionale più recente. Mancano ancora le misure interne di entità e relazioni canoniche e la verifica delle duplicazioni tra imprese. Nessuna assenza dimostra un esito amministrativo.
+
+## Prima rilevazione offline
+
+Riferimento [6c152bf](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/6c152bf22e9ca825f4a53e7733556e18a91a9f55), 26 dicembre 2026. La tabella è una base di confronto fissa. Per i risultati aggiornati usare il workflow.
+
+Su 110 ambiti, 106 hanno entrambe le popolazioni in inventario. Per 75 la coppia di fonti è approvata per il robot, per 10 ci sono acquisizioni riesaminate, per uno prove parziali e per 20 il solo inventario. Quattro ambiti sono in verifica. Solo 2 serie su 198 hanno un collegamento esplicito convalidato al profilo semantico. Il registro ricostruito conta 80.998 presenze su 174 serie. Lo storico selezionato public-data-51875676598-1 ne prevede 74.505. I due totali si sovrappongono.
+
+| Autorità | Ambiti completi / attesi | Serie con profilo / inventario | Copertura nazionale | Presenze | Righe attese nello storico |
+|---|---:|---:|---|---:|---:|
+| agrigento | 1 / 1 | 0 / 2 | Nazionale | 1161 | 1161 |
+| alessandria | 1 / 1 | 0 / 2 | Nazionale | 455 | 455 |
+| ancona | 1 / 1 | 0 / 1 | Nazionale | 577 | 577 |
+| aosta | 1 / 1 | 0 / 2 | Nazionale | 382 | 382 |
+| arezzo | 1 / 1 | 0 / 2 | Nazionale | 364 | 364 |
+| ascoli-piceno | 1 / 1 | 0 / 3 | Nazionale | 601 | 601 |
+| asti | 1 / 1 | 0 / 2 | Nazionale | 301 | 301 |
+| avellino | 1 / 1 | 0 / 2 | Nazionale | 627 | 627 |
+| bari | 1 / 1 | 0 / 2 | Nazionale | 1670 | 1670 |
+| barletta-andria-trani | 1 / 1 | 0 / 2 | Nazionale | 574 | 574 |
+| belluno | 1 / 1 | 0 / 1 | Nazionale | 402 | 402 |
+| benevento | 1 / 1 | 0 / 2 | Nazionale | 938 | 938 |
+| bergamo | 1 / 1 | 0 / 2 | Nazionale | 2046 | 2046 |
+| biella | 1 / 1 | 0 / 2 | Nazionale | 248 | 243 |
+| bologna | 2 / 2 | 0 / 4 | Nazionale | 2365 | 2365 |
+| bolzano-bozen | 1 / 1 | 0 / 2 | Nazionale | 1222 | 1222 |
+| brescia | 1 / 1 | 0 / 2 | Nazionale | 3187 | 3334 |
+| brindisi | 1 / 1 | 0 / 2 | Nazionale | 448 | 411 |
+| cagliari | 1 / 1 | 0 / 2 | Nazionale | 837 | 801 |
+| caltanissetta | 1 / 1 | 0 / 2 | Nazionale | 806 | 806 |
+| campobasso | 1 / 1 | 0 / 2 | Nazionale | 342 | 342 |
+| caserta | 1 / 1 | 0 / 2 | Nazionale | 2158 | 2158 |
+| catania | 1 / 1 | 0 / 2 | Nazionale | 2037 | 2037 |
+| catanzaro | 1 / 1 | 0 / 2 | Nazionale | 887 | 887 |
+| chieti | 1 / 1 | 0 / 2 | Nazionale | 936 | 936 |
+| como | 1 / 1 | 0 / 2 | Nazionale | 413 | 418 |
+| cosenza | 1 / 1 | 1 / 2 | Nazionale | 1334 | 1334 |
+| cremona | 1 / 1 | 0 / 1 | Nazionale | 187 | 187 |
+| crotone | 1 / 1 | 0 / 2 | Nazionale | 505 | 505 |
+| cuneo | 1 / 1 | 0 / 2 | Nazionale | 516 | 516 |
+| enna | 1 / 1 | 0 / 1 | Nazionale | 515 | 515 |
+| fermo | 1 / 1 | 0 / 2 | Nazionale | 249 | 249 |
+| ferrara | 2 / 2 | 0 / 4 | Nazionale | 1583 | 1583 |
+| firenze | 1 / 1 | 0 / 2 | Nazionale | 664 | 664 |
+| foggia | 1 / 1 | 0 / 2 | Nazionale | 958 | 958 |
+| forli-cesena | 1 / 1 | 0 / 1 | Nazionale | 749 | 749 |
+| frosinone | 1 / 1 | 0 / 2 | Nazionale | 1236 | 1236 |
+| genova | 1 / 1 | 0 / 2 | Nazionale | 762 | 762 |
+| gorizia | 1 / 1 | 0 / 2 | Nazionale | 127 | 127 |
+| grosseto | 1 / 1 | 0 / 2 | Nazionale | 418 | 418 |
+| imperia | 1 / 1 | 0 / 2 | Nazionale | 273 | 273 |
+| isernia | 0 / 1 | 0 / 0 | Solo documentale | 42 | — |
+| la-spezia | 1 / 1 | 0 / 2 | Solo documentale | 13 | — |
+| laquila | 1 / 1 | 0 / 2 | Nazionale | 695 | 695 |
+| latina | 1 / 1 | 0 / 2 | Solo documentale | 202 | — |
+| lecce | 1 / 1 | 0 / 2 | Nazionale | 915 | 915 |
+| lecco | 1 / 1 | 0 / 2 | Nazionale | 256 | 256 |
+| livorno | 1 / 1 | 0 / 1 | Solo documentale | 155 | — |
+| lodi | 1 / 1 | 0 / 2 | Nazionale | 175 | 175 |
+| lucca | 1 / 1 | 0 / 2 | Nazionale | 463 | 402 |
+| macerata | 1 / 1 | 0 / 2 | Nazionale | 1358 | 1358 |
+| mantova | 1 / 1 | 0 / 1 | Solo documentale | 44 | — |
+| massa-carrara | 1 / 1 | 0 / 1 | Solo documentale | 130 | — |
+| matera | 1 / 1 | 0 / 2 | Nazionale | 338 | 338 |
+| messina | 1 / 1 | 0 / 2 | Nazionale | 1034 | 1034 |
+| milano | 1 / 1 | 0 / 1 | Nazionale | 2611 | 2611 |
+| modena | 2 / 2 | 0 / 4 | Nazionale | 3792 | 3792 |
+| monza-e-della-brianza | 1 / 1 | 0 / 1 | Solo documentale | 49 | — |
+| napoli | 1 / 1 | 0 / 2 | Nazionale | 4830 | 4830 |
+| novara | 1 / 1 | 0 / 2 | Solo documentale | 244 | — |
+| nuoro | 0 / 1 | 0 / 0 | Solo documentale | 285 | — |
+| oristano | 1 / 1 | 0 / 2 | Solo società | 125 | — |
+| padova | 1 / 1 | 0 / 2 | Nazionale | 1005 | 1005 |
+| palermo | 1 / 1 | 0 / 2 | Nazionale | 1538 | 1538 |
+| parma | 1 / 1 | 0 / 2 | Nazionale | 1036 | 1036 |
+| pavia | 1 / 1 | 0 / 1 | Solo documentale | 219 | — |
+| perugia | 1 / 1 | 0 / 2 | Nazionale | 2263 | 2263 |
+| pesaro-e-urbino | 1 / 1 | 1 / 1 | Nazionale | 484 | 484 |
+| pescara | 1 / 1 | 0 / 2 | Nazionale | 642 | 642 |
+| piacenza | 1 / 1 | 0 / 2 | Nazionale | 570 | 570 |
+| pisa | 1 / 1 | 0 / 3 | Nazionale | 449 | 449 |
+| pistoia | 1 / 1 | 0 / 2 | Nazionale | 317 | 317 |
+| pordenone | 1 / 1 | 0 / 2 | Nazionale | 433 | 433 |
+| potenza | 1 / 1 | 0 / 1 | Nazionale | 1063 | 1036 |
+| prato | 1 / 1 | 0 / 2 | Nazionale | 160 | 160 |
+| ragusa | 1 / 1 | 0 / 2 | Solo documentale | 42 | — |
+| ravenna | 1 / 1 | 0 / 1 | Nazionale | 706 | 706 |
+| reggio-calabria | 1 / 1 | 0 / 2 | Solo documentale | 669 | — |
+| reggio-emilia | 2 / 2 | 0 / 4 | Solo documentale | 1000 | — |
+| rieti | 1 / 1 | 0 / 2 | Solo documentale | 277 | — |
+| rimini | 0 / 1 | 0 / 0 | Solo documentale | 426 | — |
+| roma | 1 / 1 | 0 / 2 | Nazionale | 4428 | 4428 |
+| rovigo | 1 / 1 | 0 / 2 | Solo documentale | 285 | — |
+| salerno | 1 / 1 | 0 / 2 | Nessuna presenza | — | — |
+| sassari | 1 / 1 | 0 / 1 | Nazionale | 478 | 478 |
+| savona | 1 / 1 | 0 / 2 | Solo società | 135 | — |
+| siena | 1 / 1 | 0 / 2 | Solo documentale | 14 | — |
+| siracusa | 1 / 1 | 0 / 2 | Nazionale | 419 | 419 |
+| sondrio | 1 / 1 | 0 / 2 | Nessuna presenza | — | — |
+| taranto | 1 / 1 | 0 / 2 | Nazionale | 628 | 609 |
+| teramo | 1 / 1 | 0 / 2 | Solo documentale | 282 | — |
+| terni | 1 / 1 | 0 / 1 | Solo documentale | 383 | — |
+| torino | 1 / 1 | 0 / 2 | Nazionale | 1663 | 1663 |
+| trapani | 1 / 1 | 0 / 2 | Nazionale | 555 | 555 |
+| trento | 1 / 1 | 0 / 2 | Nazionale | 1464 | 1464 |
+| treviso | 1 / 1 | 0 / 2 | Solo documentale | 57 | — |
+| trieste | 1 / 1 | 0 / 2 | Solo documentale | 39 | — |
+| udine | 1 / 1 | 0 / 2 | Nazionale | 1450 | 1450 |
+| varese | 1 / 1 | 0 / 2 | Nessuna presenza | — | — |
+| venezia | 1 / 1 | 0 / 2 | Solo società | 662 | — |
+| verbano-cusio-ossola | 1 / 1 | 0 / 2 | Solo documentale | 73 | — |
+| vercelli | 0 / 1 | 0 / 0 | Solo documentale | 85 | — |
+| verona | 1 / 1 | 0 / 2 | Solo documentale | 214 | — |
+| vibo-valentia | 1 / 1 | 0 / 2 | Solo documentale | 218 | — |
+| vicenza | 1 / 1 | 0 / 2 | Solo documentale | 91 | — |
+| viterbo | 1 / 1 | 0 / 2 | Nazionale | 260 | 260 |
