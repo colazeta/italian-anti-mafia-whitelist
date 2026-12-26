@@ -9,11 +9,27 @@ The transform emits `coverage_census` only on its robot-triggered
 census. On such a trigger (or a queue-only push/manual dispatch), select the
 latest completed robot-triggered transform, logging its run, attempt and head
 SHA. Require ancestry and unchanged data, scripts and interpretation inputs
-(the queue runner and standalone Vercelli source-only preflight are not refresh
-inputs). Still require one attempt, exact current robot revision, selector and
+(only the queue runner and individually listed independent diagnostics,
+including the Salerno preservation script, are excluded). Still require one attempt, exact current robot revision, selector and
 verified report; never splice reports across attempts or fall back from a failed
 robot-triggered census. Changed inputs block refresh until the next ordinary
 sweep. This is read-only recovery, not another transform or release.
+
+### Tempi di aggiornamento
+
+Dopo ciascun giro nazionale (04:17 e 16:17 UTC), il censimento e la misura
+dei nuovi documenti procedono in parallelo. Se la misura dello stesso commit
+è ancora in corso, la coda la ricontrolla dopo 20, 40 e 60 secondi successivi.
+Accetta solo l'ultima esecuzione compatibile e lo stesso tentativo, con
+revisione dei robot e selettore identici. Se mancano queste prove, la misura
+resta in attesa. Le altre proposte proseguono. La rilettura di Pages ha una
+coda distinta per evitare che un rilascio sostituisca un censimento in attesa.
+
+Le modifiche ai dati, ai lettori, alle dipendenze, ai due workflow di produzione
+delle prove o a script nuovi bloccano il riuso. Le eccezioni sono puntuali e
+riguardano strumenti autonomi di riscontro documentale e semantico. Il caso
+di riferimento è il [censimento del 26 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51941847269/job/160593949305)
+interrotto dalla sola modifica alla conservazione di Salerno.
 
 ### Priorità per il registro nazionale
 

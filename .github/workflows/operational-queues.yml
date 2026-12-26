@@ -16,7 +16,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: whitelist-operational-queues
+  group: whitelist-operational-queues-${{ github.event.workflow_run.name == 'Public retro portal' && 'readback' || 'refresh' }}
   cancel-in-progress: false
 
 jobs:
