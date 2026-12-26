@@ -30,15 +30,28 @@ def api(path):
     return result.stdout[:-3]
 
 
-def require_trusted_transform(run):
+class CensusInProgress(Exception):
+    """Only the producer's completion event can resume this attempt."""
+
+    def __init__(self, run):
+        self.run_id = run["id"]
+        self.attempt = run["run_attempt"]
+
+
+def require_trusted_transform(run, *, allow_running=False):
     if (run["path"] != ".github/workflows/" + WORKFLOW or run["head_branch"] != "main"
-            or run["status"] != "completed" or run["event"] == "pull_request"
+            or run["event"] not in {"workflow_run", "push", "workflow_dispatch", "schedule"}
+            or (not allow_running and run["status"] != "completed")
+            or any(type(run[k]) is not int or run[k] < 1 for k in ("id", "run_attempt"))
             or run["head_repository"]["full_name"] != os.environ["GITHUB_REPOSITORY"]):
         raise ValueError("Untrusted transform")
+
 
 def require_compatible_inputs(run):
     """Do not reuse a completed census across changed interpretation inputs."""
     head = run["head_sha"]
+    if not re.fullmatch("[0-9a-f]{40}", head):
+        raise ValueError("Untrusted transform")
     # Only independently invoked diagnostics are outside the producer inputs.
     # No directory or wildcard exclusions. New scripts block until reviewed.
     diagnostics = (
@@ -65,24 +78,31 @@ def require_compatible_inputs(run):
 def select_transform():
     # The producer runs coverage_census only for workflow_run (robot sweep).
     # A source-only push can have readiness but cannot supply that census.
-    # Choose one entire completed robot-triggered attempt, never mix shards.
+    # Pin a completion to its own attempt. Other triggers must see the newest
+    # robot run INCLUDING any queued/in-progress one. Filtering to completed
+    # runs previously sent pushes to stale evidence during a new sweep.
     source = os.environ.get("SOURCE_RUN")
     if source:
         run = json.loads(api("runs/" + str(int(source))))
         require_trusted_transform(run)
+        if run["id"] != int(source):
+            raise ValueError("Untrusted transform")
         if run["event"] == "workflow_run":
             require_compatible_inputs(run)
             return run
         print("refresh_source_without_census", run["id"], run["event"])
-    runs = json.loads(api(f"workflows/{WORKFLOW}/runs?branch=main&status=completed"
+    runs = json.loads(api(f"workflows/{WORKFLOW}/runs?branch=main"
                          "&event=workflow_run&per_page=1"))["workflow_runs"]
     if not runs:
         raise ValueError("No completed robot transform")
-    run = runs[0]
-    require_trusted_transform(run)
+    run, = runs
+    require_trusted_transform(run, allow_running=True)
     if run["event"] != "workflow_run":
         raise ValueError("Expected robot-triggered transform")
     require_compatible_inputs(run)
+    if run["status"] in {"requested", "waiting", "pending", "queued", "in_progress"} and run.get("conclusion") is None:
+        raise CensusInProgress(run)
+    require_trusted_transform(run)
     return run
 
 
@@ -95,12 +115,20 @@ def jobs_for(run, revision, *, include_summary=False):
         jobs = [j for j in latest if j["run_attempt"] == run["run_attempt"]]
     logs = []
     first_job = None
-    for name in ("transform (0)", "transform (1)"):
+    for name, required in (
+        ("transform (0)", "Prepare first editions independently of analytical storage"),
+        ("transform (1)", "Prepare bounded archived release-readiness metadata (no approval)"),
+    ):
         matches = [j for j in jobs if j["name"] == name and j["head_sha"] == run["head_sha"]
                    and j.get("run_attempt", run["run_attempt"]) == run["run_attempt"]]
         if len(matches) != 1:
             raise ValueError("Missing or ambiguous transform job")
         job = matches[0]
+        # A separate database stage may fail. Neither evidence step may fail,
+        # be skipped or be inferred from a partial JSON line in the job log.
+        proofs = [step["conclusion"] for step in job.get("steps", []) if step["name"] == required]
+        if proofs != ["success"]:
+            raise ValueError("Incomplete protected refresh step")
         if name == 'transform (0)':
             first_job = int(job['id'])
         logs.append(api(f"jobs/{job['id']}/logs").decode("utf-8-sig"))
@@ -272,7 +300,8 @@ def prepare(root, revision, report=None):
 SAFE_GUARDS = frozenset({
     "Untrusted transform", "Changed refresh inputs", "Stale robot state",
     "Expected robot-triggered transform", "No completed robot transform",
-    "Missing or ambiguous transform job", "Different selector, revision or incomplete readback",
+    "Missing or ambiguous transform job", "Incomplete protected refresh step",
+    "Different selector, revision or incomplete readback",
     "Unavailable Actions evidence", "Ambiguous first edition route",
     "Incomplete first edition routes", "Incomplete readback",
     "Live national register mismatch", "Incomplete national readback",
@@ -489,6 +518,7 @@ def main():
     revision = subprocess.check_output(["git", "rev-parse", "refs/remotes/origin/robot-state"], text=True).strip()
     print("robot_revision", revision, "selector", selector["release_tag"])
     failed = []
+    waiting = None
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         current = {}
@@ -533,10 +563,22 @@ def main():
         for name, operation in checks:
             try:
                 operation()
+            except CensusInProgress as pending:
+                if name != "refresh":
+                    raise
+                waiting = dict(run=pending.run_id, attempt=pending.attempt,
+                               resume_on="transform_completed", approvals=0, publications=0)
+                print(json.dumps(dict(refresh_pending=waiting)))
+                if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+                    with Path(summary).open("a", encoding="utf-8") as file:
+                        file.write(f"\n## Aggiornamento in attesa\n\nCensimento {pending.run_id}, "
+                                   f"tentativo {pending.attempt}. La coda riparte al completamento. "
+                                   "Nessuna nuova pubblicazione.\n")
             except Exception as exc:
                 failed.append(name)
                 report_blocked(name, exc)
-    print(json.dumps(dict(mode="deployment_readback" if deployed else "review_only", blocked=failed, delivery_credit=None)))
+    mode = "deployment_readback" if deployed else "refresh_pending" if waiting else "review_only"
+    print(json.dumps(dict(mode=mode, blocked=failed, delivery_credit=None)))
     return int(bool(failed))
 
 

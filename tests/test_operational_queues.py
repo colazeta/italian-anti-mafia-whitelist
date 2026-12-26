@@ -12,11 +12,17 @@ spec.loader.exec_module(ops)
 
 
 def test_pinned_jobs(monkeypatch):
+    import json
     monkeypatch.setenv("GITHUB_REPOSITORY", "owner/project")
     run = dict(path=".github/workflows/" + ops.WORKFLOW, head_branch="main", event="schedule",
                head_repository={"full_name": "owner/project"}, status="completed",
                id=10, run_attempt=2, head_sha="abc")
-    jobs = b'{"jobs":[{"id":1,"name":"transform (0)","head_sha":"abc"},{"id":2,"name":"transform (1)","head_sha":"abc"}]}'
+    jobs = json.dumps({"jobs": [
+        dict(id=i+1, name=f"transform ({i})", head_sha="abc", run_attempt=2,
+             conclusion="failure", steps=[dict(name=name, conclusion="success")])
+        for i, name in enumerate(("Prepare first editions independently of analytical storage",
+                                  "Prepare bounded archived release-readiness metadata (no approval)"))
+    ]})
     api = Mock(side_effect=[jobs, b"one", b"two"] * 2)
     monkeypatch.setattr(ops, "api", api)
     evidence = Mock(return_value=(None, "current"))
@@ -92,10 +98,11 @@ def test_source_only_push_uses_one_robot_triggered_attempt(monkeypatch):
     compatible.assert_called_once_with(sweep)
 
     # A robot-triggered source remains pinned, even if its reports fail.
+    monkeypatch.setenv("SOURCE_RUN", "19")
     api.side_effect = [json.dumps(sweep)]
     api.reset_mock()
     assert ops.select_transform() == sweep
-    api.assert_called_once_with("runs/20")
+    api.assert_called_once_with("runs/19")
 
 
 def test_queue_push_or_dispatch_requires_robot_trigger_and_compatible_inputs(monkeypatch):
