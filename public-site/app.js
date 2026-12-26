@@ -244,10 +244,18 @@ async function openPositions(companiesOnly=false){
   try{
     // The small national manifest supplies date semantics for both routes.
     // The corporate projection stays usable if that manifest is unavailable.
-    const [data,minimal,metadata]=await Promise.all([
-      loadData('companies'),companiesOnly?null:loadData('minime'),
-      companiesOnly?loadData('presenze').catch(()=>null):PRESENCES,import('./companies.js')
+    const hints=companiesOnly?loadData('presenze').catch(()=>null):null;
+    const [data,minimal]=await Promise.all([
+      loadData('companies'),companiesOnly?null:loadData('minime'),import('./companies.js')
     ]);
+    // Keep an outstanding request available for a later national navigation.
+    let metadata=PRESENCES;
+    if(companiesOnly&&!metadata){
+      let timer;
+      try{
+        metadata=await Promise.race([hints,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),1800)})]);
+      }finally{clearTimeout(timer)}
+    }
     if(version!==navigationVersion||!view.isConnected)return;
     if(!companyIndex)companyIndex=window.createCompanyIndex(data);
     companyIndex.positions(view,companiesOnly?null:PRESENCES,minimal,metadata);
@@ -638,12 +646,18 @@ function renderQuality(D){
 function renderMethod(D){
   const directory=new Map(PREFECTURES.prefectures.map(row=>[row.authority_key,row]));
   const sources=new Map();
+  const regimes={'post-sisma':'post-sisma',provincial:'provinciale',reconstruction:'ricostruzione'};
+  const roles={applicant:'richiedenti',listed:'iscritte',listed_and_applicant:'elenco congiunto',operational_mixed:'elenco misto'};
   for(const s of PRESENCES.series){
     const url=prefecturePage({verified_primary_page:s.source_url})||prefecturePage(directory.get(s.authority_key)||{});
-    if(url&&!sources.has(url))sources.set(url,{name:s.authority_name,documentary:s.coverage==='documentary_only'});
+    if(!url)continue;
+    if(!sources.has(url))sources.set(url,{name:s.authority_name,labels:new Set()});
+    const register=regimes[s.register_key.slice(s.authority_key.length+1)];
+    const role=s.coverage==='documentary_only'?'documento consultato':roles[s.population_scope]||'elenco';
+    sources.get(url).labels.add(register?role+' ('+register+')':role);
   }
   const links=[...sources].sort((a,b)=>a[1].name.localeCompare(b[1].name,'it'))
-    .map(([url,s])=>`<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)} — ${s.documentary?'documento consultato':'pagina degli elenchi'}</a></li>`).join('');
+    .map(([url,s])=>`<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)} — ${esc([...s.labels].join(' e '))}</a></li>`).join('');
   $('#view-method').innerHTML=section('COME LEGGERE IL REGISTRO',`<p>${esc(D.meta.disclaimer)}</p><p>Ogni riga descrive la presenza di un’impresa in uno specifico elenco. Aprendo la scheda puoi vedere i dati riportati dalla Prefettura, la data dell’edizione e i collegamenti ufficiali. Alcune fonti ripetono l’impresa per ciascuna attività: queste ripetizioni sono riunite solo quando gli altri dati coincidono secondo le regole di lettura della fonte.</p><p>“Iscritta” e “in istruttoria” sono stati diversi. Gli stati visualizzati descrivono gli elenchi alle rispettive date, non certificano la situazione attuale. Un campo vuoto significa che l’informazione non è disponibile nella scheda.</p><p>I registri ordinari appartengono a Prefetture diverse: il filtro indica sia il registro sia la Prefettura. Le date complete sono mostrate come giorno/mese/anno (GG/MM/AAAA); gli orari delle verifiche sono in UTC. Date incomplete o non interpretabili restano riconoscibili come valori della fonte. Le trascrizioni originali e i file scaricabili mantengono i valori pubblicati, senza conversioni di presentazione.</p>`)+
     section('COME RACCOGLIAMO I DATI',`<ol><li>Individuiamo la pagina e gli elenchi pubblicati dall’autorità competente.</li><li>Identifichiamo il documento e la sua data di riferimento, conservando i riferimenti alla fonte.</li><li>Leggiamo le tabelle e controlliamo i risultati prima della pubblicazione.</li><li>Pubblichiamo i campi autorizzati. Le correzioni e le edizioni successive conservano la traccia delle fonti precedenti.</li></ol>`)+
     section('FONTI UFFICIALI DEGLI ELENCHI PUBBLICATI',`<p><a href="${esc(PREFECTURES.meta.national_index_url)}" target="_blank" rel="noopener">Indice del Ministero dell’Interno</a> · <a href="#prefectures">Copertura per Prefettura</a></p>

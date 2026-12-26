@@ -71,6 +71,10 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(registryRequests,0,'The method and source index must not fetch the historical file');
       assert.deepEqual(await page.locator('#method-sources a').evaluateAll(links=>links.map(a=>a.getAttribute('href')).sort()),
         [...new Set(nationalData.series.map(s=>s.source_url))].sort());
+      const sourceLabels=await page.locator('#method-sources a').allTextContents();
+      assert.equal(new Set(sourceLabels).size,sourceLabels.length,'Distinct source links require distinct accessible names');
+      assert.ok(sourceLabels.some(s=>s.includes('Bologna')&&s.includes('post-sisma')));
+      assert.ok(sourceLabels.some(s=>s.includes('Ferrara')&&s.includes('ricostruzione')));
       assert.equal(await page.locator('#view-method a[href="#archive"]').count(),1);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await page.goto(baseURL+'#electoral');

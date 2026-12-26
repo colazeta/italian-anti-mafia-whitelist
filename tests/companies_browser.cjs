@@ -192,6 +192,16 @@ async function checkCsv(page,series){
         assert.equal(await authority.inputValue(),'aosta');
         assert.equal(await total(),series.filter(s=>s.authority==='aosta').reduce((n,s)=>n+s.rows.length,0));
         assert.match(await page.locator('#company-coverage').textContent(),/non è disponibile la distinzione/);
+        stage='company-only fallback with a pending source request';
+        await page.unroute('**/data/presenze.json');
+        let pending;
+        await page.route('**/data/presenze.json',route=>{pending=route});
+        await page.goto(baseURL+'?pending-metadata#societa/aosta',{waitUntil:'domcontentloaded'});
+        await page.locator('#company-title:focus').waitFor({timeout:15000});
+        assert.ok(pending);
+        assert.equal(await authority.inputValue(),'aosta');
+        assert.match(await page.locator('#company-coverage').textContent(),/non è disponibile la distinzione/);
+        await pending.abort();
       }
       assert.equal(errors,0);
       await page.close();
