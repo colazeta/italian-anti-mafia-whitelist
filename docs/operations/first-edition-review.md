@@ -324,3 +324,34 @@ Teramo. Il plurale «Elenchi dei fornitori» resta un indizio generico.
 Il controllo sui fogli di Oristano conserva i vincoli territoriali e di
 unicità. Il testo del collegamento, da solo, non attribuisce una data
 e non autorizza la pubblicazione.
+
+### Latina, verifica delle domande osservate il 25 dicembre 2026
+
+Il [censimento del 25 dicembre alle 23:37 UTC](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51864901770/job/160348362309)
+e la [rilettura dopo la PR 678](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51868871601/job/160360950289)
+hanno verificato le stesse due impronte. Le richiedenti hanno 202 chiavi
+comuni datate su 203 e 211 chiavi idonee nei due lettori. Concordano 233
+righe fisiche su 243. Restano 10 righe irrisolte nella lettura nativa e 3
+nella conversione DocBook. Il 25 dicembre è il limite temporale della
+verifica, senza attribuzione di una data di edizione.
+
+Solo per questi due originali, il censimento produce nelle richiedenti
+`latina_application_review`. Le 202 chiavi costituiscono un limite superiore.
+Il conteggio parte dall'intersezione posizionale delle righe complete,
+con le varianti già escluse. Entrambe le letture devono confermare ruolo,
+geometria e intestazione univoca a sette celle. Occorrono un identificativo
+intero nella propria cella e una data di domanda numerica valida, compresa
+fra il 1° gennaio 2012 e il 25 dicembre 2026 inclusi. Come nelle verifiche
+delle [otto](https://github.com/colazeta/italian-anti-mafia-whitelist/pull/659)
+e [sei](https://github.com/colazeta/italian-anti-mafia-whitelist/pull/660)
+osservazioni precedenti, si deduplica per denominazione e secondo campo
+in maiuscolo senza spazi, più giorno. Ulteriori varianti su altre celle
+della chiave normalizzata, anche in un solo lettore, bloccano la chiave.
+
+Se la soglia di dieci non è raggiunta si espone solo `threshold_met=false`.
+Altrimenti `candidate_keys` e `held_or_repeated_keys` ripartiscono le chiavi
+comuni. L'assenza del gruppo indica una verifica indisponibile. Il risultato
+non autorizza il rilascio, non stabilisce lo stato delle domande e non cambia
+la verifica separata delle iscritte. Prima di ogni eventuale uso aggregato
+restano da esaminare la ricevuta protetta, il perimetro documentale e la
+minimizzazione per questa specifica coorte.
