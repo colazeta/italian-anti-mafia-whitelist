@@ -286,3 +286,10 @@ jobs:
         run: |
           set -euo pipefail
           python scripts/company_index.py verify | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Confirm the live source map and report unresolved populations
+        env:
+          PYTHONPATH: src
+          PAGES_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          python -m white_list_archive.publishing.public_robots --verify-live "$PAGES_URL" | tee -a "$GITHUB_STEP_SUMMARY"

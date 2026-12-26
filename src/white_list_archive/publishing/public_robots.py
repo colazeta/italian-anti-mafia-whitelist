@@ -1,9 +1,13 @@
 """Public robot directory: configuration and selected release metadata, no company rows."""
+import argparse
 import csv
+import hashlib
 import json
 import re
+import time
 from datetime import date
 from pathlib import Path
+from urllib.error import URLError
 
 from white_list_archive.acquisition.prefecture_robots import CATALOG
 
@@ -162,7 +166,46 @@ def validate_public_robots(data):
         raise ValueError("Public robot directory differs from reviewed robot and release configuration")
 
 
+def render_directory():
+    data = public_directory(json.loads(CATALOG.read_text()))
+    return (json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
+
+
+def verify_live(base_url):
+    """Confirm the public directory and its reader, independently of company rows."""
+    from . import public_snapshot
+
+    if base_url.rstrip("/") + "/" != public_snapshot.PAGES_URL:
+        raise ValueError("Unexpected public portal")
+    body = render_directory()
+    resources = {"data/robots.json": body, "robots.js": (ROOT / "public-site/robots.js").read_bytes()}
+    digests = {name: hashlib.sha256(raw).hexdigest() for name, raw in resources.items()}
+    for attempt in range(5):
+        try:
+            for name, raw in resources.items():
+                url = public_snapshot.PAGES_URL + name + f"?map={digests[name]}&attempt={attempt}"
+                if public_snapshot.download(url, len(raw)) != raw:
+                    raise ValueError("Live source directory mismatch")
+            break
+        except (URLError, OSError, ValueError):
+            if attempt == 4:
+                raise
+            time.sleep(5 * (attempt + 1))
+    profiles = json.loads(body)["robots"]
+    scoped = {r["authority_key"]: r["source_map"] for r in profiles}
+    pending = sorted(key for key, entries in scoped.items()
+                     if any(not entry["applicant"] or not entry["listed"] for entry in entries))
+    scopes = [entry for entries in scoped.values() for entry in entries]
+    return dict(authorities=len(profiles), mapped=len(profiles)-len(pending), pending=pending,
+                scopes=len(scopes), complete_scopes=sum(bool(s["applicant"] and s["listed"]) for s in scopes),
+                files=digests)
+
+
 if __name__ == "__main__":
-    Path("public-site/data/robots.json").write_text(
-        json.dumps(public_directory(json.loads(CATALOG.read_text())), ensure_ascii=False, separators=(",", ":")) + "\n"
-    )
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--verify-live")
+    args = parser.parse_args()
+    if args.verify_live is not None:
+        print(json.dumps({"source_directory_verified": verify_live(args.verify_live)}, sort_keys=True))
+    else:
+        Path("public-site/data/robots.json").write_bytes(render_directory())
