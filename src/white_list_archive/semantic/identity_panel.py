@@ -314,6 +314,28 @@ def changes(previous, current):
 def audit(inputs):
     """Ephemeral study. Emit only national counts, with primary and complementary holds."""
     summary = build_panel(inputs, secrets.token_bytes(32))["summary"]
+    # With no large independent complement, suppress the linked family of
+    # subtotals too. Otherwise held_rows - raw_only_rows may expose a small
+    # residual even when every sensitive decision category is hidden.
+    linked, held, raw = (
+        summary[k] for k in ("linked_rows", "held_rows", "raw_only_rows")
+    )
+    if any(0 < size < 10 for size in (linked, held, raw, held - raw)):
+        for key in (
+            "linked_rows",
+            "held_rows",
+            "raw_only_rows",
+            "distinct_keys",
+            "repeated_same_series",
+            "keys_with_name_variants",
+            "short_numeric_with_evidence",
+        ):
+            summary[key] = None
+        summary["raw_only"] = {}
+        summary["decisions"] = {}
+        if summary["observations"] < 10:
+            summary["observations"] = None
+        return summary
     for field in ("raw_only", "decisions"):
         cells = summary[field]
         hidden = {k for k, n in cells.items() if n < 10}
@@ -338,12 +360,7 @@ def audit(inputs):
     ):
         if 0 < summary[key] < 10:
             summary[key] = None
-    if summary["held_rows"] is None or summary["linked_rows"] is None:
-        summary["linked_rows"] = summary["held_rows"] = None
-        summary["decisions"] = {}
     short = summary["raw_only"].get("short_numeric", 0)
     if not short or 0 < short - (summary["short_numeric_with_evidence"] or 0) < 10:
         summary["short_numeric_with_evidence"] = None
-    if summary["raw_only_rows"] is None:
-        summary["raw_only"] = {}
     return summary

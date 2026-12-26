@@ -235,3 +235,24 @@ class IdentityTests(unittest.TestCase):
             result = build_panel([fixture(), held], KEY)
             self.assertEqual(result["summary"]["short_numeric_with_evidence"], 0)
             self.assertFalse(any("review_evidence" in e for e in result["edges"]))
+
+    def test_decisions_without_independent_complement_hide_related_subtotals(self):
+        registry = fixture(
+            *(
+                [{}] * 10
+                + [{"identifiers": [], "identifier_field_raw": "----"}] * 20
+                + [{"identifiers": [], "identifier_field_raw": ""}]
+            )
+        )
+        result = audit([registry])
+        self.assertEqual(result["observations"], 31)
+        self.assertEqual(result["decisions"], {})
+        self.assertEqual(result["raw_only"], {})
+        for field in (
+            "linked_rows",
+            "held_rows",
+            "raw_only_rows",
+            "distinct_keys",
+            "short_numeric_with_evidence",
+        ):
+            self.assertIsNone(result[field])
