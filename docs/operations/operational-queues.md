@@ -1,6 +1,6 @@
 # Remote queue review
 
-White List operational queues runs after the main transform, on selected manifest or reuse request changes and via manual dispatch on main. It reads both shards of one completed attempt, even if a separate SQL step failed. Only matching reports verified against the current robot revision and selector qualify. A blocked stage fails the job after the other checks run. Wait for fresh evidence if revisions differ.
+White List operational queues runs after the main transform, after a successful production push deployment, on queue or reuse request changes and via manual dispatch on main. The selector push starts Pages. Waiting for the deployment receipt avoids checking the previous live directory against a new selector. Only transform events supply a transform run ID. A failed deployment cannot earn credit and the deploy job remains the source of its failure details. It reads both shards of one completed attempt, even if a separate SQL step failed. Only matching reports verified against the current robot revision and selector qualify. A blocked stage fails the job after the other checks run. Wait for fresh evidence if revisions differ.
 
 Read the job log for coverage actions, reuse states, refresh digests and the five Pages hashes. Private drafts expire with the runner. Reproduce them from the identified inputs for documentary review under [archive delivery](archive-delivery.md). This job cannot push, release, approve or export private data. A successful readback of an unchanged selector counts as zero. Follow the existing reviewed candidate, selection and Pages workflows and compare the public data before crediting any delivery.
 
@@ -35,8 +35,11 @@ Per ogni gruppo si esaminano prima i problemi di configurazione, poi le
 coppie già acquisite in attesa di valutazione del lettore, le prove parziali
 e i casi che richiedono acquisizione. Incrociare per autorità
 `automation_next_gate`, distinto per regime, con l’azione documentale di
-`edition_route` del turno verificato. Una mappa vuota richiede il censimento
-dei regimi. Se `automation_routing_complete` manca o è falso, la coda nazionale
+`edition_route` del turno verificato. La voce `mapping_review` conta separatamente le autorità e
+gli ambiti dell’inventario. Per ogni autorità senza ambiti indica una verifica
+documentale precisa in `pending`, dando precedenza a quelle senza presenze.
+La coda deriva dal censimento corrente. Alla prima mappatura la voce scompare
+anche se occorre ancora completare l’acquisizione o la pubblicazione. Se `automation_routing_complete` manca o è falso, la coda nazionale
 si ferma. Una rilettura riuscita non accredita una nuova edizione.
 
 Ogni blocco riporta il nome del controllo solo se appartiene al vocabolario

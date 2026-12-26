@@ -267,6 +267,21 @@ def report_blocked(name, exc):
     print(name, "blocked", type(exc).__name__, reason)
 
 
+# Only finite routing labels are emitted. Never infer a population from a
+# renewal, a web form, an older workbook or a repeated sector document.
+MAPPING_ACTIONS = {
+    "isernia": "find_separate_application_evidence",
+    "livorno": "review_combined_status_column",
+    "mantova": "verify_consultation_target",
+    "monza-e-della-brianza": "separate_register_from_portal_manual",
+    "nuoro": "distinguish_application_from_update",
+    "pavia": "review_combined_status_column",
+    "rimini": "compare_full_list_and_sector_copies",
+    "terni": "verify_current_workbook_application_cells",
+    "vercelli": "verify_current_documents_by_role",
+}
+
+
 def national_review(files, receipt, robots, archive, ledger):
     """Split the archive backlog using only the two confirmed national exports."""
     from hashlib import sha256
@@ -325,7 +340,15 @@ def national_review(files, receipt, robots, archive, ledger):
         return next((i for i, gate in enumerate(order) if gate in gates.get(key, {}).values()),
                     len(order)), key
 
-    return dict(authorities=len(roster), archive_selected=len(selected),
+    # A missing regime is not a fabricated regime in the per-register map.
+    # Rebuild from the actual ledger on each run, so a resolved authority
+    # disappears immediately even when its partial coverage stays unchanged.
+    missing_scopes = roster - gates.keys()
+    mapping_review = dict(inventory_authorities=len(gates), register_scopes=len(ledger["scopes"]),
+                          pending=[dict(authority=k, coverage=coverage.get(k, "absent"),
+                                        next_action=MAPPING_ACTIONS.get(k, "review_documentary_roles"))
+                                   for k in sorted(missing_scopes, key=lambda k: (k not in absent, k))])
+    return dict(authorities=len(roster), archive_selected=len(selected), mapping_review=mapping_review,
                 national_presences_verified=receipt, absent=len(absent), partial=len(partial),
                 first_presence=[route(k) for k in sorted(absent, key=priority)],
                 extend_coverage=[route(k) for k in sorted(partial, key=priority)],

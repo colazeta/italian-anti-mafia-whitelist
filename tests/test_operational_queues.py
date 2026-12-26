@@ -197,6 +197,14 @@ def test_national_queue_verifies_both_exports_before_splitting_archive_gaps(monk
     assert sorted(calls) == ["presenze.csv", "presenze.json"]
     assert queue["national_presences_verified"]["total"] == rows["total"]
     assert queue["delivery_credit"] is None
+    review = queue["mapping_review"]
+    ledger = json.loads(Path("data/monitoring/source_population_evidence.json").read_bytes())
+    inventoried = {s["authority_key"] for s in ledger["scopes"]}
+    assert review["inventory_authorities"] == len(inventoried)
+    assert review["register_scopes"] == len(ledger["scopes"])
+    assert [r["authority"] for r in review["pending"]] == sorted(
+        all_keys - inventoried, key=lambda k: (k in national, k))
+    assert all(r["next_action"] for r in review["pending"])
     assert {r["authority"] for r in queue["first_presence"]} == all_keys - national
     assert {r["authority"] for r in queue["extend_coverage"]} == national - selected
     assert queue["absent"] + queue["partial"] + queue["archive_selected"] == len(all_keys)
@@ -232,6 +240,10 @@ def test_national_review_keeps_separate_regimes_and_rejects_bad_evidence():
         return ops.national_review(files, receipt, robots, archive, ledger)
 
     q = review()
+    assert q["mapping_review"] == dict(inventory_authorities=1, register_scopes=2, pending=[
+        dict(authority="c", coverage="absent", next_action="review_documentary_roles"),
+        dict(authority="a", coverage="national", next_action="review_documentary_roles"),
+        dict(authority="b", coverage="corporate_only", next_action="review_documentary_roles")])
     assert q["first_presence"] == [
         dict(authority="d", coverage="absent", automation_next_gate={
             "one": first["automation_next_gate"], "two": second["automation_next_gate"]}),
@@ -273,3 +285,15 @@ def test_national_mismatch_does_not_skip_other_checks(monkeypatch, capsys):
     lines = capsys.readouterr().out.splitlines()
     assert not any("national_review" in line for line in lines)
     assert json.loads(lines[-1]) == dict(mode="review_only", blocked=["national"], delivery_credit=None)
+
+
+def test_production_receipt_precedes_selector_reconciliation():
+    from pathlib import Path
+    raw = Path(".github/workflows/operational-queues.yml").read_text()
+    assert '"Public retro portal"' in raw.partition("  workflow_dispatch:")[0]
+    assert "data/publication/public_snapshot.json" not in raw.split("  push:")[1].split("permissions:")[0]
+    assert "workflow_run.head_repository.full_name == github.repository" in raw
+    assert "workflow_run.head_branch == 'main'" in raw
+    assert "workflow_run.event == 'push'" in raw and "workflow_run.conclusion == 'success'" in raw
+    assert "SOURCE_RUN: ${{ github.event.workflow_run.name == 'Transform reviewed captures into private observations' && github.event.workflow_run.id || '' }}" in raw
+    assert "contents: read" in raw and "actions: read" in raw and ": write" not in raw
