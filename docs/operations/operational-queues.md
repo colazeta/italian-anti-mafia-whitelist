@@ -181,3 +181,14 @@ Le preparazioni private, il controllo dei riusi e le proposte di aggiornamento
 rimangono nelle esecuzioni del trasformatore, della coda e negli avvii manuali.
 La ricezione di una pubblicazione Pages non ripete queste operazioni. Solo un
 censimento compatibile può alimentare una proposta di aggiornamento.
+
+### Verifiche aperte sulle prime domande
+
+Il controllo dopo la raccolta confronta le [verifiche aperte](../../data/source_registry/pending_source_reviews.csv) con la revisione dei robot già caricata. Nel rapporto di copertura, `source_review_alerts` segnala per ciascuna autorità il passaggio utile. Non effettua richieste aggiuntive.
+
+- `recover_incomplete_check` richiede un controllo completo. Il contatore `forbidden` distingue le risposte HTTP 403. Non riutilizzare i vecchi allegati come prova di una verifica corrente.
+- `inspect_document_change` segnala un’impronta cambiata o altri documenti nuovi o modificati fra i collegamenti osservati. `inspect_page_change` indica una modifica della sola pagina in assenza di questi segnali.
+- `verify_document_link` richiede il riscontro del collegamento e della cattura. `await_new_check` indica un controllo anteriore alla verifica registrata.
+- `seek_applicant_source` mantiene aperta la ricerca di una fonte per le prime domande anche quando il file conosciuto è invariato.
+
+Prima di aggiornare l’inventario, verificare la pagina, il ruolo dell’allegato e la distinzione dai rinnovi. Escludere moduli, istruzioni e copie per sezione. Una volta verificata la serie, rimuovere la voce dalle verifiche aperte e controllare sia la selezione sia la ricevuta `source_directory_verified` sul portale. Quest’ultima confronta i byte della mappa e del lettore pubblicati, separatamente dai cinque file di archivio e dalle due esportazioni nazionali.
