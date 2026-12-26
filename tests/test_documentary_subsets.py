@@ -1,0 +1,65 @@
+"""Check the exact documentary totals and the absence of individual data."""
+import csv
+import io
+import json
+from pathlib import Path
+
+import pytest
+
+from white_list_archive.publishing import observations, presences, minimal_positions
+
+
+EXPECTED = {
+    'la-spezia': ('applicant', '2026-12-26', 13,
+                  'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7'),
+    'vibo-valentia': ('applicant', '2026-12-26', 218,
+                      'b394df6b6bb28e6268cfa5678741605e3189b9b04010b1a9884fc2debfdb8361'),
+}
+
+
+@pytest.mark.parametrize("key", EXPECTED)
+def test_one_documentary_group_only_for_the_reviewed_authority(key, monkeypatch):
+    folder = Path(__file__).resolve().parents[1] / "data/publication"
+    role, day, n, digest = EXPECTED[key]
+    output = presences.exports(folder)
+    national = json.loads(output["presenze.json"])
+    [row] = [s for s in national["series"] if s["authority_key"] == key]
+    assert row["authority_name"] == observations.AUTHORITY_NAMES[key]
+    assert row["coverage"] == "documentary_only" and row["date_basis"] == "observation"
+    assert (row["population_scope"], row["reference_date"], row["presences"],
+            row["sha256"]) == (role, day, n, digest)
+    [flat] = [r for r in csv.DictReader(io.StringIO(output["presenze.csv"].decode()))
+              if r["authority_key"] == key]
+    assert flat == {k: str(v) for k, v in row.items()}
+    assert row["source_url"] == observations.OBSERVATIONS[key]["url"]
+    # Reproduce just this series in the residual projection.
+    only = dict(series=[row], total=n)
+    monkeypatch.setattr(presences, "SELECTION", {})
+    monkeypatch.setattr(presences, "exports", lambda *a: {"presenze.json": presences.encode(only)})
+    def render():
+        return json.loads(minimal_positions.render(folder, b'{"records":[]}', {"series": []}))
+    status = "documented_listing" if role == "listed" else "documented_request"
+    assert render() == dict(schema_version=1, minimal=n, corporate=0,
+                            series={row["source_key"]: dict(date=day, cells={status: n})})
+    with pytest.raises(ValueError, match="Replace the observation"):
+        observations.append_observations(dict(series=[row], total=n, authorities=1, partial_authorities=1))
+    row["presences"] = 9
+    with pytest.raises(ValueError, match="Unsafe documentary cohort"):
+        render()
+
+
+@pytest.mark.parametrize('change', [
+    {'source_url': 'https://prefettura.interno.gov.it/it/prefetture/spezia/evidenza/white-list'},
+    {'source_url': 'https://prefettura.interno.gov.it/sites/default/files/example.pdf'},
+    {'source_url': 'https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-iscritte-alla-white-list'},
+    {'sha256': '0' * 64}, {'reference_date': '2026-12-21'}, {'population_scope': 'listed'},
+    {'presences': 12}, {'date_basis': 'source_reference'}, {'digest_basis': 'semantic'},
+    {'authority_key': 'latina'}, {'register_key': 'other'}, {'extra': 'unapproved'},
+])
+def test_documentary_html_does_not_open_a_generic_exception(change):
+    folder = Path(__file__).resolve().parents[1] / 'data/publication'
+    national = json.loads(presences.exports(folder)['presenze.json'])
+    [row] = [s for s in national['series'] if s['authority_key'] == 'la-spezia']
+    row.update(change)
+    with pytest.raises(ValueError, match='Unreviewed La Spezia HTML observation|Unexpected public source URL'):
+        presences._check_selection(national)

@@ -83,9 +83,21 @@ def sheet_rows(path, skip, seat, column):
 def count(path, meta):
     if hashlib.sha256(path.read_bytes()).hexdigest() != meta['sha256']:
         raise ValueError()
+    if path.suffix == '.html':
+        from check_la_spezia_observation import verify, URL, DIGEST, SIZE, OBSERVED
+        if (meta.get('file'), meta.get('role'), meta.get('observed_on'), meta.get('date_field'),
+                meta.get('url'), meta.get('sha256'), meta.get('byte_size')) != (
+                'la-spezia-applicants.html', 'applicant', OBSERVED, 'application', URL, DIGEST, SIZE):
+            raise ValueError()
+        return verify(path, meta['count'])
     if path.suffix == '.doc':
         from check_latina_observation import verify
         if (meta.get('role'), meta.get('observed_on')) != ('applicant', '2026-12-25'):
+            raise ValueError()
+        return verify(path.parent / meta['companion'], path, meta['count'])
+    if meta.get('file') == 'vibo-valentia-applicants.pdf':
+        from check_vibo_observation import verify
+        if (meta.get('role'), meta.get('observed_on')) != ('applicant', '2026-12-26'):
             raise ValueError()
         return verify(path.parent / meta['companion'], path, meta['count'])
     reader = pdf_rows if path.suffix == '.pdf' else sheet_rows

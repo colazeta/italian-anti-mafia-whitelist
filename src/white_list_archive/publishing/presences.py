@@ -87,6 +87,21 @@ def _check_selection(data):
         authority = row['authority_key']
         if not re.fullmatch('[a-z0-9-]+', authority):
             raise ValueError('Invalid authority key')
+        if authority == 'la-spezia' and row.get('coverage') == 'documentary_only':
+            # This observation is the HTML document itself. No wildcard HTML
+            # route or mutable official-page identity applies to later versions.
+            if row != dict(
+                authority_key='la-spezia', authority_name='Prefettura della Spezia',
+                register_key='la-spezia-white-list', source_key='la-spezia-observed-20261226',
+                population_scope='applicant', reference_date='2026-12-26',
+                presences=13, coverage='documentary_only', date_basis='observation',
+                source_url=('https://prefettura.interno.gov.it/it/prefetture/spezia/'
+                            'elenco-ditte-hanno-richiesto-iscrizione-alla-white-list'),
+                sha256='c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7',
+                digest_basis='raw',
+            ):
+                raise ValueError('Unreviewed La Spezia HTML observation')
+            continue
         if row.get('coverage') == 'documentary_only':
             prefix = 'https://prefettura.interno.gov.it/sites/default/files/'
         elif authority == 'aosta':
