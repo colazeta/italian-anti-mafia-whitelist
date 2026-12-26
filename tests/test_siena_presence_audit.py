@@ -74,3 +74,35 @@ def test_margin_partition_covers_inter_table_gap_and_overlapping_grids():
         assert not review._ink_matches(image, gap, 100, 100, "")
     with pytest.raises(ValueError):
         review._margins([SimpleNamespace(bbox=(-1, 0, 10, 10))], 100, 100)
+
+
+def test_margin_readback_uses_native_crop_and_maps_full_page():
+    from collections import Counter
+    from types import SimpleNamespace
+    class Page:
+        width, height = 100.0, 100.0
+
+        def crop(self, box):
+            assert all(0 <= v <= 100 for v in box)
+            return SimpleNamespace(extract_text=lambda: "")
+
+    calls = []
+    def bounded(*coords, errors):
+        calls.append(coords)
+        assert errors == "strict"
+        return ""
+    text = SimpleNamespace(get_text_bounded=bounded)
+    counts = Counter()
+    with Image.new("L", (200, 200), 255) as image:
+        review._margin_readback(Page(), text, image, [], 100.125, 99.875, counts)
+        assert calls == [(0, 0, 100.125, 99.875)]
+        assert counts == {"margin_regions": 1}
+        with pytest.raises(review._MarginReadbackError):
+            review._margin_readback(Page(), text, image, [], 101, 100, counts)
+
+
+def test_margin_failure_is_safe_and_does_not_promote(monkeypatch):
+    def fail(*args):
+        raise review._MarginReadbackError("PRIVATE")
+    monkeypatch.setattr(review, "_audit", fail)
+    assert review.audit(b"") == {"state": "unverified", "failure_stage": "margin_readback"}
