@@ -311,3 +311,35 @@ cases alongside a stratified sample of new matches before any promotion.
 The net increase of 6,822 measures candidate coverage. Accuracy, accepted
 geography and civic coordinates require independent validation. No source,
 canonical address, geocoding result or public release changes in this pass.
+
+### Withholding the reported province
+
+Run the following offline from the project root using the selected registry
+and a verified Istat crosswalk. The output contains totals and input pins only.
+
+```sh
+PYTHONPATH=src python -m white_list_archive.geocoding.province_holdout \
+  --registry public-site/data/registry.csv \
+  --istat-csv "$ISTAT_CSV" --istat-manifest "$ISTAT_MANIFEST"
+```
+
+On 26 December 2026 the input was `public-data-51873348473-1` with the
+21 February 2026 Istat reference. Each eligible registered office contained
+exactly one parenthesised two-letter marker found in the reference. Both
+matchers received the address with that marker removed. The baseline keeps
+its unambiguous town-only matches. The distinct view collapses case and
+whitespace before masking, without linking firms or inferring identity.
+
+| Unit | Eligible | Prefix agreement / proposed | Candidate agreement / proposed | Both proposed | Prefix agreed on both | Candidate agreed on both |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Archive observations | 24,240 | 16,041 / 16,467 | 18,225 / 18,230 | 15,632 | 15,512 | 15,629 |
+| Distinct normalised strings | 14,853 | 7,648 / 8,036 | 9,546 / 9,551 | 7,281 | 7,169 | 7,278 |
+
+The comparison on the same 15,632 observations reduces province disagreements
+from 120 to 3. Across the wider set of 18,230 new proposals, five disagree.
+Abstentions remain visible through the eligible denominator. The marker may
+itself be wrong, missing in specific layouts, or refer to a different
+administrative vintage. Towns in one province share a marker. These results
+cannot establish municipality, street or civic accuracy, or be extrapolated
+to addresses without a marker. Keep all candidates private pending independent
+validation against official address evidence.

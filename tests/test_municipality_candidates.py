@@ -126,3 +126,41 @@ def test_private_projection_preserves_rows_and_has_no_authority_fallback(referen
     assert results[1][1].status == "blank"
     assert row == {"registered_office": "Città Alta Via Roma n.1"}
     assert not any(capsys.readouterr())
+
+
+def test_holdout_blinds_both_readers_and_separates_repeated_addresses(reference):
+    from white_list_archive.geocoding.province_holdout import compare
+    report = compare(["Viale Roma 1, Alta (BB)", "Viale   Roma 1,  ALTA (bb)", "Alta (CC)",
+                      "Centro (EE)", "Città Alta (AA)", "Città Alta (ZZ)", "Alta (BB) (AA)",
+                      "Alta", "", "Unknown road (AA)"], OfficeMatcher(*reference))
+    # No marker can disambiguate Centro after masking. A wrong marker is
+    # a disagreement, not a reason to discard the observation.
+    assert report["observations"] == dict(eligible=6, baseline_matched=4, baseline_agree=1,
+        candidate_matched=4, candidate_agree=3, both_matched=4,
+        both_baseline_agree=1, both_candidate_agree=3)
+    assert report["distinct_normalised_strings"] == dict(eligible=5, baseline_matched=3,
+        baseline_agree=1, candidate_matched=3, candidate_agree=2, both_matched=3,
+        both_baseline_agree=1, both_candidate_agree=2)
+    assert "Roma" not in repr(report) and "Unknown" not in repr(report)
+
+
+def test_holdout_checks_archive_and_header(reference, tmp_path):
+    from white_list_archive.geocoding.province_holdout import audit
+    registry, selector = tmp_path / "registry.csv", tmp_path / "selector.json"
+    registry.write_text("registered_office\nCentro (EE)\nAlta (BB)\n")
+    def select():
+        selector.write_text(json.dumps({
+            "repository": REPOSITORY, "schema_version": 1, "release_tag": "public-data-synthetic",
+            "files": {name: pin(registry) for name in FILES},
+        }))
+    select()
+    matcher = OfficeMatcher(*reference)
+    report = audit(registry, matcher, selector)
+    assert report["observations"]["candidate_matched"] == 1
+    assert report["registry_sha256"] == pin(registry)["sha256"]
+    registry.write_text("registered_office,registered_office\n")
+    with pytest.raises(ValueError, match="integrity mismatch"):
+        audit(registry, matcher, selector)
+    select()
+    with pytest.raises(ValueError, match="repeated office"):
+        audit(registry, matcher, selector)
