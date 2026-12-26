@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 
 from white_list_archive.publishing import public_snapshot
 
@@ -38,14 +39,22 @@ def require_trusted_transform(run):
 def require_compatible_inputs(run):
     """Do not reuse a completed census across changed interpretation inputs."""
     head = run["head_sha"]
-    # The Vercelli preflight is a separate, source-only diagnostic, not an
-    # input to coverage_census or release_readiness.
+    # Only independently invoked diagnostics are outside the producer inputs.
+    # No directory or wildcard exclusions. New scripts block until reviewed.
+    diagnostics = (
+        "preserve_salerno_review", "review_ferrara_sections", "review_temporal_evidence",
+        "replay_field_evidence", "verify_identity_history", "depth_workbooks", "depth_replay",
+        "depth_ragusa", "depth_salerno", "depth_sondrio", "depth_varese", "depth_novara",
+        "depth_latina", "depth_mantova", "depth_terni", "depth_vicenza",
+    )
     for command in (
         ["git", "merge-base", "--is-ancestor", head, "HEAD"],
         ["git", "diff", "--quiet", "--no-ext-diff", head, "HEAD", "--",
          "data", "src", "scripts", "pyproject.toml", "requirements*", "setup.cfg",
          "setup.py", "uv.lock",
+         ".github/workflows/" + WORKFLOW, ".github/workflows/reviewed-successors.yml",
          ":(exclude)scripts/operational_queues.py",
+         *(f":(exclude)scripts/{name}.py" for name in diagnostics),
          ":(exclude)src/white_list_archive/acquisition/vercelli_archive_preflight.py"],
     ):
         if subprocess.run(command, stdout=subprocess.DEVNULL,
@@ -164,28 +173,42 @@ def potenza_draft(summary, inputs):
 
 
 
+def latest_preparation(source):
+    """Wait only for an already running trusted measurement on this head."""
+    workflow = "reviewed-successors.yml"
+    path = (f"workflows/{workflow}/runs?branch=main&event=workflow_run"
+            f"&head_sha={source['head_sha']}&per_page=5")
+    for delay in (0, 20, 40, 60):
+        if delay:
+            time.sleep(delay)
+        matches = [r for r in json.loads(api(path))["workflow_runs"]
+                   if r["head_sha"] == source["head_sha"] and r["head_branch"] == "main"
+                   and r["head_repository"]["full_name"] == os.environ["GITHUB_REPOSITORY"]
+                   and r["path"] == ".github/workflows/" + workflow and r["event"] == "workflow_run"]
+        if not matches:
+            break
+        run = max(matches, key=lambda r: int(r["id"]))
+        if run["status"] == "completed" and run["conclusion"] == "success":
+            return run
+        if run["status"] not in {"queued", "in_progress", "pending", "requested"}:
+            break
+    raise ValueError("No matching protected preparation")
+
+
 def successor_evidence(source, revision, selector):
-    """Only accept a successful job on the same trusted code and frozen acquisition."""
+    """Never borrow an older run or mix attempts when the latest result is unusable."""
     import prepare_refresh_trial as refresh
-    workflow = 'reviewed-successors.yml'
-    runs = json.loads(api(f'workflows/{workflow}/runs?branch=main&event=workflow_run'
-                          '&status=completed&per_page=5'))['workflow_runs']
-    for run in runs:
-        if (run['head_sha'] != source['head_sha'] or run['head_branch'] != 'main'
-                or run['head_repository']['full_name'] != os.environ['GITHUB_REPOSITORY']
-                or run['path'] != '.github/workflows/'+workflow or run['event'] != 'workflow_run'
-                or run['status'] != 'completed' or run['conclusion'] != 'success'):
-            continue
-        jobs = json.loads(api(f"runs/{run['id']}/jobs?filter=latest&per_page=100"))['jobs']
-        job, = [j for j in jobs if j['name']=='successors' and j['conclusion']=='success'
-                and j['head_sha']==run['head_sha'] and j['run_attempt']==run['run_attempt']]
-        data = api(f"jobs/{job['id']}/logs").decode("utf-8-sig")
-        result, = [json.loads(line) for line in refresh._lines(data)
-                   if line.startswith('{') and '"scope": "reviewed_successors"' in line]
-        if result['revision'] == revision and result['selector'] == selector:
-            print("reviewed_successors_run",run["id"],"job",job["id"])
-            return result
-    raise ValueError('No matching protected preparation')
+    run = latest_preparation(source)
+    jobs = json.loads(api(f"runs/{run['id']}/jobs?filter=latest&per_page=100"))["jobs"]
+    job, = [j for j in jobs if j["name"] == "successors" and j["conclusion"] == "success"
+            and j["head_sha"] == run["head_sha"] and j["run_attempt"] == run["run_attempt"]]
+    data = api(f"jobs/{job['id']}/logs").decode("utf-8-sig")
+    result, = [json.loads(line) for line in refresh._lines(data)
+               if line.startswith('{') and '"scope": "reviewed_successors"' in line]
+    if result["revision"] != revision or result["selector"] != selector:
+        raise ValueError("No matching protected preparation")
+    print("reviewed_successors_run", run["id"], "job", job["id"])
+    return result
 
 
 def prepare(root, revision, report=None):
