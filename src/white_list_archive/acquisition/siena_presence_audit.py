@@ -103,6 +103,33 @@ def _margins(tables, width, height):
     return regions
 
 
+class _MarginReadbackError(ValueError):
+    """Fixed diagnostic category; never export the underlying exception."""
+
+
+def _margin_readback(page, text, image, tables, width, height, audit):
+    # PDFium exposes float-sized pages while PDFPlumber uses the source
+    # coordinates. Even an allowed sub-point size difference can put a crop
+    # outside PDFPlumber's strict page bbox. Partition in its own coordinate
+    # system and map the entire complement (including outer edges) to PDFium.
+    pw, ph = page.width, page.height
+    try:
+        if not (pw > 0 and ph > 0 and abs(width-pw) <= .25 and abs(height-ph) <= .25):
+            raise ValueError("Page geometry")
+        for box in _margins(tables, pw, ph):
+            x0, top, x1, bottom = box
+            a = page.crop(box).extract_text()
+            b = text.get_text_bounded(x0*width/pw, (ph-bottom)*height/ph,
+                                      x1*width/pw, (ph-top)*height/ph, errors="strict")
+            audit["margin_regions"] += 1
+            if _compact(a) != _compact(b):
+                audit["margin_text_disagreements"] += 1
+            if not _ink_matches(image, box, pw, ph, b):
+                audit["margin_pixel_disagreements"] += 1
+    except Exception:
+        raise _MarginReadbackError("margin_readback") from None
+
+
 def _audit(raw, digest, size, first):
     import pdfplumber
     import pypdfium2
@@ -134,15 +161,7 @@ def _audit(raw, digest, size, first):
                 with image:
                     audit["rendered_pages"] += 1
                     tables = page.find_tables()
-                    for box in _margins(tables, width, height):
-                        x0, top, x1, bottom = box
-                        a = page.crop(box).extract_text()
-                        b = text.get_text_bounded(x0, height-bottom, x1, height-top, errors="strict")
-                        audit["margin_regions"] += 1
-                        if _compact(a) != _compact(b):
-                            audit["margin_text_disagreements"] += 1
-                        if not _ink_matches(image, box, width, height, b):
-                            audit["margin_pixel_disagreements"] += 1
+                    _margin_readback(page, text, image, tables, width, height, audit)
                     for table in tables:
                         rows = table.extract()
                         counts["tables"] += 1
@@ -189,5 +208,7 @@ def audit(raw):
     try:
         with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
             return _audit(raw, digest, size, FIRST)
+    except _MarginReadbackError:
+        return {"state": "unverified", "failure_stage": "margin_readback"}
     except Exception:
         return {"state": "unverified"}
