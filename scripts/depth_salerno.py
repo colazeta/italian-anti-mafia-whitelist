@@ -118,7 +118,7 @@ def _first(row):
     return day, sectors
 
 
-def _reconcile(sectors, applications):
+def _reconcile(sectors, applications, audit=None):
     # Index every occurrence before screening. Malformed keys and discordant
     # names can veto a candidate but cannot be used to merge two identities.
     listed_by_key = defaultdict(list)
@@ -134,11 +134,22 @@ def _reconcile(sectors, applications):
     for row in applications:
         names[_name(row[1])].add(row[0])
         requests.update(_keys(row[0]))
+    outcomes = {}
+    rejected = Counter()
+
+    def hold(raw, reason):
+        rejected[reason] += 1
+        outcomes[raw] = reason
+
     listed = first = included_rows = prior = 0
     for row in applications:
         facts = _first(row)
         key = row[0].lstrip("0")
-        if facts is None or requests[key] != 1 or names[_name(row[1])] != {row[0]}:
+        if facts is None:
+            hold(row[0], "invalid_first")
+            continue
+        if requests[key] != 1 or names[_name(row[1])] != {row[0]}:
+            hold(row[0], "ambiguous")
             continue
         day, declared = facts
         group = listed_by_key.get(key, [])
@@ -146,27 +157,46 @@ def _reconcile(sectors, applications):
             # Empty status is not a statement of pendency or a decision.
             if row[5] == "":
                 first += 1
+            else:
+                hold(row[0], "status_only")
             continue
         covered = {number for number, _ in group}
         if (len(group) != len(covered) or covered != declared
                 or len({record for _, record in group}) != 1):
+            hold(row[0], "sector_conflict")
             continue
         record = group[0][1]
-        if (not _candidate(record) or row[0] != record[3] or row[1:4] != record[:3]
-                or row[5] != "Iscritta in White List fino al " + record[5]
-                or day > datetime.strptime(record[4], "%d-%m-%Y").date()):
+        if row[0] != record[3] or row[1:4] != record[:3]:
+            hold(row[0], "identity")
             continue
+        if row[5] != "Iscritta in White List fino al " + record[5]:
+            hold(row[0], "status")
+            continue
+        if not _candidate(record):
+            hold(row[0], "update" if record[6] else "dates")
+            continue
+        if day > datetime.strptime(record[4], "%d-%m-%Y").date():
+            hold(row[0], "chronology")
+            continue
+        outcomes[row[0]] = "accepted"
         # The same registration appears in several sectors and in the original
         # application view. Count it once, only in the listing group.
         listed += 1
         included_rows += len(group)
         prior += int(3 in covered)
+    if audit is not None:
+        excluded = Counter(outcomes.get(row[3], 'unmatched') for rows in sectors for row in rows)
+        _check(excluded.pop('accepted', 0) == included_rows)
+        _check(sum(excluded.values()) == physical - included_rows)
+        _check(sum(rejected.values()) == len(applications) - listed - first)
+        audit.update({'sector_' + k: v for k, v in excluded.items()})
+        audit.update({'request_' + k: v for k, v in rejected.items()})
     return dict(listed=listed, applicant=first, listed_rows=physical, applicant_rows=len(applications),
                 listed_repetitions=included_rows - listed, listed_excluded_rows=physical - included_rows,
                 section_i=prior, applicant_excluded_rows=len(applications) - listed - first)
 
 
-def review(sectors: list[bytes], applicants: list[bytes]) -> dict:
+def review(sectors: list[bytes], applicants: list[bytes], *, audit=None) -> dict:
     """Input sector parameters 3–12, then application pages 1–53 in order."""
     try:
         _check(len(sectors) == 10 and len(applicants) == _PAGES)
@@ -176,7 +206,7 @@ def review(sectors: list[bytes], applicants: list[bytes]) -> dict:
         listed = [_table(raw, i, applicants=False) for i, raw in enumerate(sectors, 3)]
         pages = [_table(raw, i, applicants=True) for i, raw in enumerate(applicants, 1)]
         _check(len(set(pages)) == _PAGES and sum(map(len, pages)) == _APPLICATIONS)
-        result = _reconcile(listed, [row for page in pages for row in page])
+        result = _reconcile(listed, [row for page in pages for row in page], audit)
         _check(result["listed"] >= 10 and result["applicant"] >= 10)
         return result
     except Exception:
