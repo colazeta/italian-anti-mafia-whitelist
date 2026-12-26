@@ -284,8 +284,14 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await positions.first().locator('[data-expand-group]').click();
       assert.equal(await positions.count(),25);
       assert.ok(await positions.first().locator('summary').evaluate(e=>e===document.activeElement));
+      assert.equal(await page.locator('#pos-query').isVisible(),false);
+      // A filter entered nationally remains visible when changing territory.
+      await page.locator('#national-authority').selectOption('all');
       await page.locator('#pos-query').fill('zz_no_position_xyz');
+      await page.locator('#national-authority').selectOption('latina');
+      assert.ok(await page.locator('#pos-query').isVisible());
       await page.locator('#pos-recover').click();
+      assert.ok(await page.locator('#national-authority').evaluate(el=>el===document.activeElement));
       assert.equal(await page.locator('#national-authority').inputValue(),'latina');
       assert.equal(await positions.count(),1);
       await page.locator('#pos-clear').click();

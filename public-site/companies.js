@@ -316,7 +316,7 @@ window.createCompanyIndex=function(data){
       if(!html)el('recover').onclick=()=>{
         Object.assign(filters,positionDefaults());
         changeAuthority(unknown()?'all':presenceAuthority);
-        el('query').focus();
+        (el('query').closest('label').hidden?authority:el('query')).focus();
       };
     }
     function sync(){
