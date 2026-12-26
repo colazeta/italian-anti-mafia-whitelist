@@ -11,6 +11,7 @@ import time
 from white_list_archive.publishing import public_snapshot
 
 WORKFLOW = "transform-reviewed-captures.yml"
+ARCHIVE_WORKFLOW = "reviewed-successors.yml"
 
 
 def api(path):
@@ -30,15 +31,38 @@ def api(path):
     return result.stdout[:-3]
 
 
-def require_trusted_transform(run):
-    if (run["path"] != ".github/workflows/" + WORKFLOW or run["head_branch"] != "main"
-            or run["status"] != "completed" or run["event"] == "pull_request"
+class CensusInProgress(Exception):
+    """Only the producer's completion event can resume this attempt."""
+
+    def __init__(self, run):
+        self.run_id = run["id"]
+        self.attempt = run["run_attempt"]
+        self.resume_on = "preparation_completed" if archived(run) else "transform_completed"
+
+
+class SupersededInputs(ValueError):
+    """A real input diff, distinct from a Git error or unrelated history."""
+
+
+def archived(run):
+    return run["path"] == ".github/workflows/" + ARCHIVE_WORKFLOW and run["event"] == "push"
+
+
+def require_trusted_transform(run, *, allow_running=False, archive=False):
+    expected = archived(run) if archive else run["path"] == ".github/workflows/" + WORKFLOW
+    if (not expected or run["head_branch"] != "main"
+            or run["event"] not in {"workflow_run", "push", "workflow_dispatch", "schedule"}
+            or (not allow_running and run["status"] != "completed")
+            or any(type(run[k]) is not int or run[k] < 1 for k in ("id", "run_attempt"))
             or run["head_repository"]["full_name"] != os.environ["GITHUB_REPOSITORY"]):
         raise ValueError("Untrusted transform")
+
 
 def require_compatible_inputs(run):
     """Do not reuse a completed census across changed interpretation inputs."""
     head = run["head_sha"]
+    if not re.fullmatch("[0-9a-f]{40}", head):
+        raise ValueError("Untrusted transform")
     # Only independently invoked diagnostics are outside the producer inputs.
     # No directory or wildcard exclusions. New scripts block until reviewed.
     diagnostics = (
@@ -57,37 +81,73 @@ def require_compatible_inputs(run):
          *(f":(exclude)scripts/{name}.py" for name in diagnostics),
          ":(exclude)src/white_list_archive/acquisition/vercelli_archive_preflight.py"],
     ):
-        if subprocess.run(command, stdout=subprocess.DEVNULL,
-                          stderr=subprocess.DEVNULL).returncode:
+        code = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+        if command[1] == "diff" and code == 1:
+            raise SupersededInputs("Changed refresh inputs")
+        if code:
             raise ValueError("Changed refresh inputs")
+
+
+def ready(run, *, archive=False):
+    require_trusted_transform(run, archive=archive, allow_running=True)
+    if not archive and run["event"] != "workflow_run":
+        raise ValueError("Expected robot-triggered transform")
+    require_compatible_inputs(run)
+    if run["status"] in {"requested", "waiting", "pending", "queued", "in_progress"} and run.get("conclusion") is None:
+        raise CensusInProgress(run)
+    require_trusted_transform(run, archive=archive)
+    if archive and run.get("conclusion") != "success":
+        raise ValueError("Incomplete protected refresh step")
+    return run
+
+
+def current_census(run, *, archive=False):
+    try:
+        return ready(run, archive=archive)
+    except SupersededInputs:
+        # A new protected push must recompute BOTH reports. Never combine a
+        # stale census with newer readiness, retry bad evidence or relax a pin.
+        candidates = json.loads(api(f"workflows/{ARCHIVE_WORKFLOW}/runs?branch=main"
+                                    "&event=push&per_page=1"))["workflow_runs"]
+        if not candidates or candidates[0]["head_sha"] == run["head_sha"]:
+            raise ValueError("Changed refresh inputs") from None
+        replacement, = candidates
+        return ready(replacement, archive=True)
 
 
 def select_transform():
     # The producer runs coverage_census only for workflow_run (robot sweep).
     # A source-only push can have readiness but cannot supply that census.
-    # Choose one entire completed robot-triggered attempt, never mix shards.
+    # Pin a completion to its own attempt. Other triggers must see the newest
+    # robot run INCLUDING any queued/in-progress one. Filtering to completed
+    # runs previously sent pushes to stale evidence during a new sweep.
     source = os.environ.get("SOURCE_RUN")
-    if source:
-        run = json.loads(api("runs/" + str(int(source))))
-        require_trusted_transform(run)
+    replay = os.environ.get("PREPARATION_RUN")
+    if source and replay:
+        raise ValueError("Untrusted transform")
+    if source or replay:
+        requested = int(source or replay)
+        run = json.loads(api("runs/" + str(requested)))
+        require_trusted_transform(run, archive=bool(replay))
+        attempt = os.environ.get("PRODUCER_ATTEMPT")
+        if run["id"] != requested or (attempt and run["run_attempt"] != int(attempt)):
+            raise ValueError("Untrusted transform")
+        if replay:
+            return current_census(run, archive=True)
         if run["event"] == "workflow_run":
-            require_compatible_inputs(run)
-            return run
+            return current_census(run)
         print("refresh_source_without_census", run["id"], run["event"])
-    runs = json.loads(api(f"workflows/{WORKFLOW}/runs?branch=main&status=completed"
+    runs = json.loads(api(f"workflows/{WORKFLOW}/runs?branch=main"
                          "&event=workflow_run&per_page=1"))["workflow_runs"]
     if not runs:
         raise ValueError("No completed robot transform")
-    run = runs[0]
-    require_trusted_transform(run)
-    if run["event"] != "workflow_run":
-        raise ValueError("Expected robot-triggered transform")
-    require_compatible_inputs(run)
-    return run
+    run, = runs
+    return current_census(run)
 
 
 def jobs_for(run, revision, *, include_summary=False):
-    require_trusted_transform(run)
+    replay = archived(run)
+    require_trusted_transform(run, archive=replay)
     try:
         jobs = json.loads(api(f"runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100"))["jobs"]
     except RuntimeError:
@@ -95,17 +155,28 @@ def jobs_for(run, revision, *, include_summary=False):
         jobs = [j for j in latest if j["run_attempt"] == run["run_attempt"]]
     logs = []
     first_job = None
-    for name in ("transform (0)", "transform (1)"):
+    expected = (("successors", "Recompute both archived refresh reports"),) if replay else (
+        ("transform (0)", "Prepare first editions independently of analytical storage"),
+        ("transform (1)", "Prepare bounded archived release-readiness metadata (no approval)"),
+    )
+    for name, required in expected:
         matches = [j for j in jobs if j["name"] == name and j["head_sha"] == run["head_sha"]
                    and j.get("run_attempt", run["run_attempt"]) == run["run_attempt"]]
         if len(matches) != 1:
             raise ValueError("Missing or ambiguous transform job")
         job = matches[0]
-        if name == 'transform (0)':
+        # A separate database stage may fail. Neither evidence step may fail,
+        # be skipped or be inferred from a partial JSON line in the job log.
+        proofs = [step["conclusion"] for step in job.get("steps", []) if step["name"] == required]
+        if proofs != ["success"] or (replay and (run.get("conclusion") != "success" or job.get("conclusion") != "success")):
+            raise ValueError("Incomplete protected refresh step")
+        if first_job is None:
             first_job = int(job['id'])
         logs.append(api(f"jobs/{job['id']}/logs").decode("utf-8-sig"))
     import prepare_refresh_trial as refresh
-    inputs = refresh.evidence(*logs)
+    # In archive recovery the single job carries both reports and the frozen
+    # revision. The same strict one-of-each parser still validates them.
+    inputs = refresh.evidence(logs[0], logs[-1])
     if inputs[1] != revision:
         raise ValueError("Stale robot state")
     if include_summary:
@@ -198,7 +269,7 @@ def latest_preparation(source):
 def successor_evidence(source, revision, selector):
     """Never borrow an older run or mix attempts when the latest result is unusable."""
     import prepare_refresh_trial as refresh
-    run = latest_preparation(source)
+    run = source if archived(source) else latest_preparation(source)
     jobs = json.loads(api(f"runs/{run['id']}/jobs?filter=latest&per_page=100"))["jobs"]
     job, = [j for j in jobs if j["name"] == "successors" and j["conclusion"] == "success"
             and j["head_sha"] == run["head_sha"] and j["run_attempt"] == run["run_attempt"]]
@@ -214,7 +285,8 @@ def successor_evidence(source, revision, selector):
 def prepare(root, revision, report=None):
     import prepare_refresh_trial as refresh
     run = select_transform()
-    print("transform_run", run["id"], "attempt", run["run_attempt"], "head", run["head_sha"])
+    print("archive_refresh_run" if archived(run) else "transform_run",
+          run["id"], "attempt", run["run_attempt"], "head", run["head_sha"])
     inputs, summary = jobs_for(run, revision, include_summary=True)
     if report is not None:
         from edition_pipeline import review
@@ -272,7 +344,8 @@ def prepare(root, revision, report=None):
 SAFE_GUARDS = frozenset({
     "Untrusted transform", "Changed refresh inputs", "Stale robot state",
     "Expected robot-triggered transform", "No completed robot transform",
-    "Missing or ambiguous transform job", "Different selector, revision or incomplete readback",
+    "Missing or ambiguous transform job", "Incomplete protected refresh step",
+    "Different selector, revision or incomplete readback",
     "Unavailable Actions evidence", "Ambiguous first edition route",
     "Incomplete first edition routes", "Incomplete readback",
     "Live national register mismatch", "Incomplete national readback",
@@ -284,6 +357,8 @@ SAFE_GUARDS = frozenset({
 
 
 def report_blocked(name, exc):
+    if type(exc) is SupersededInputs:
+        exc = ValueError("Changed refresh inputs")
     reason = "unclassified"
     if (type(exc) in (ValueError, RuntimeError) and len(exc.args) == 1
             and type(exc.args[0]) is str and exc.args[0] in SAFE_GUARDS):
@@ -489,6 +564,7 @@ def main():
     revision = subprocess.check_output(["git", "rev-parse", "refs/remotes/origin/robot-state"], text=True).strip()
     print("robot_revision", revision, "selector", selector["release_tag"])
     failed = []
+    waiting = None
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         current = {}
@@ -533,10 +609,22 @@ def main():
         for name, operation in checks:
             try:
                 operation()
+            except CensusInProgress as pending:
+                if name != "refresh":
+                    raise
+                waiting = dict(run=pending.run_id, attempt=pending.attempt,
+                               resume_on=pending.resume_on, approvals=0, publications=0)
+                print(json.dumps(dict(refresh_pending=waiting)))
+                if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+                    with Path(summary).open("a", encoding="utf-8") as file:
+                        file.write(f"\n## Aggiornamento in attesa\n\nCensimento {pending.run_id}, "
+                                   f"tentativo {pending.attempt}. La coda riparte al completamento. "
+                                   "Nessuna nuova pubblicazione.\n")
             except Exception as exc:
                 failed.append(name)
                 report_blocked(name, exc)
-    print(json.dumps(dict(mode="deployment_readback" if deployed else "review_only", blocked=failed, delivery_credit=None)))
+    mode = "deployment_readback" if deployed else "refresh_pending" if waiting else "review_only"
+    print(json.dumps(dict(mode=mode, blocked=failed, delivery_credit=None)))
     return int(bool(failed))
 
 

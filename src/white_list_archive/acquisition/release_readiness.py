@@ -859,7 +859,12 @@ def main(argv=None):
         compare_taranto = (bool(re.fullmatch(r"[a-f0-9]{40}", robot_revision))
                            and selected_from_environment(marker=taranto_field_review.MARKER))
 
-        routine_delta = (os.environ.get("GITHUB_EVENT_NAME") == "workflow_run"
+        # A protected archive replay must perform the same comparison against
+        # preceding Taranto originals as a scheduled acquisition.
+        archive_push = (os.environ.get("GITHUB_EVENT_NAME") == "push"
+                        and os.environ.get("GITHUB_REF") == "refs/heads/main"
+                        and os.environ.get("GITHUB_JOB") == "successors")
+        routine_delta = ((os.environ.get("GITHUB_EVENT_NAME") == "workflow_run" or archive_push)
                          and bool(re.fullmatch(r"[a-f0-9]{40}", robot_revision))
                          and taranto_field_review.changed_pair(jobs))
 
