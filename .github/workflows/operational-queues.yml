@@ -1,7 +1,7 @@
 name: White List operational queues
 on:
   workflow_run:
-    workflows: ["Transform reviewed captures into private observations", "Public retro portal"]
+    workflows: ["Transform reviewed captures into private observations", "Reviewed edition preparation", "Public retro portal"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
@@ -16,7 +16,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: whitelist-operational-queues-${{ github.event.workflow_run.name == 'Public retro portal' && 'readback' || 'refresh' }}
+  group: whitelist-operational-queues-${{ github.event.workflow_run.name == 'Public retro portal' && 'readback' || github.event.workflow_run.name == 'Reviewed edition preparation' && github.event.workflow_run.event == 'push' && 'archive' || github.event.workflow_run.name == 'Transform reviewed captures into private observations' && github.event.workflow_run.event == 'workflow_run' && 'census' || 'refresh' }}
   cancel-in-progress: false
 
 jobs:
@@ -28,6 +28,8 @@ jobs:
         (github.event.workflow_run.head_repository.full_name == github.repository &&
          github.event.workflow_run.head_branch == 'main' &&
          (github.event.workflow_run.name == 'Transform reviewed captures into private observations' ||
+          (github.event.workflow_run.name == 'Reviewed edition preparation' &&
+           github.event.workflow_run.event == 'push') ||
           (github.event.workflow_run.name == 'Public retro portal' &&
            github.event.workflow_run.event == 'push' &&
            github.event.workflow_run.conclusion == 'success'))))
@@ -47,4 +49,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN: ${{ github.event.workflow_run.name == 'Transform reviewed captures into private observations' && github.event.workflow_run.id || '' }}
+          PREPARATION_RUN: ${{ github.event.workflow_run.name == 'Reviewed edition preparation' && github.event.workflow_run.id || '' }}
+          PRODUCER_ATTEMPT: ${{ github.event.workflow_run.run_attempt || '' }}
         run: python scripts/operational_queues.py

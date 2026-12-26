@@ -4,16 +4,15 @@ White List operational queues runs after the main transform, after a successful 
 
 Read the job log for coverage actions, reuse states, refresh digests and the five Pages hashes. Private drafts expire with the runner. Reproduce them from the identified inputs for documentary review under [archive delivery](archive-delivery.md). This job cannot push, release, approve or export private data. A successful readback of an unchanged selector counts as zero. Follow the existing reviewed candidate, selection and Pages workflows and compare the public data before crediting any delivery.
 
-The transform emits `coverage_census` only on its robot-triggered
+The full transform emits `coverage_census` only on its robot-triggered
 `workflow_run` event. A source-only push may produce readiness without a
 census. On such a trigger (or a queue-only push/manual dispatch), select the
 latest robot-triggered transform, including queued and running attempts.
 Require ancestry and unchanged data, scripts and interpretation inputs
 (only the queue runner and individually listed independent diagnostics,
 including the Salerno preservation script, are excluded). Still require one attempt, exact current robot revision, selector and
-verified report; never splice reports across attempts or fall back from a failed
-robot-triggered census. Changed inputs block refresh until the next ordinary
-sweep. Recovery is read-only.
+verified report. Never splice reports across attempts or substitute a different
+run for failed evidence. An actual change in inputs requires recomputation.
 
 ### Ripresa dopo aggiornamenti concorrenti
 
@@ -37,6 +36,25 @@ atteso o con quel passaggio fallito si ferma con `Incomplete protected refresh s
 Un errore SQL separato rimane visibile nel suo job. La
 [ripresa sul censimento completo](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51964695079)
 ha confermato 83.152 presenze in 184 serie e i cinque file di archivio.
+
+### Quando cambiano gli input prima della fine del censimento
+
+I push su `main` che modificano dati, codice o dipendenze avviano anche
+`Reviewed edition preparation`. Una modifica alle sole impostazioni dei
+robot continua a passare dalla raccolta ordinaria. Il solo coordinatore
+delle code è escluso. Il job protetto `successors` fissa il commit del push
+e la revisione dei robot, verifica le coppie e ricalcola insieme censimento
+e prontezza sugli originali conservati. Rifiuta una revisione che cambia tra
+le due letture. Non avvia raccolte, connessioni SQL o rilasci.
+
+Alla conclusione del push la coda riceve `PREPARATION_RUN` e il numero
+del tentativo. Registra `archive_refresh_run` solo per il produttore protetto.
+Per il recupero da un censimento superato serve una differenza effettiva
+negli input tra commit della stessa storia. La coda considera unicamente
+l'ultimo push del produttore e ne verifica a sua volta la compatibilità.
+Uno stato in attesa rimanda al completamento. Errori Git, passaggi falliti,
+selettore diverso, revisione diversa e rapporti ambigui bloccano la proposta.
+Nessuna autorizzazione di scrittura passa alla coda.
 
 ### Tempi di aggiornamento
 

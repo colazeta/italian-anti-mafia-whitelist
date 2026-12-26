@@ -5,8 +5,21 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/reviewed-successors.yml'
-      - 'scripts/reviewed_successors.py'
-      - 'src/white_list_archive/parsers/**'
+      - '.github/workflows/transform-reviewed-captures.yml'
+      - 'data/**'
+      - 'scripts/**'
+      - 'src/**'
+      - 'pyproject.toml'
+      - 'requirements*'
+      - 'setup.cfg'
+      - 'setup.py'
+      - 'uv.lock'
+      - '!scripts/operational_queues.py'
+      # These four inputs already trigger a fresh sweep and both reports.
+      - '!data/source_registry/reviewed_capture_bindings.json'
+      - '!data/source_registry/prefecture_robots.json'
+      - '!src/white_list_archive/acquisition/capture_bindings.py'
+      - '!src/white_list_archive/acquisition/prefecture_robots.py'
   workflow_run:
     workflows: ['Prefecture robots']
     types: [completed]
@@ -15,7 +28,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: reviewed-edition-preparation
+  group: reviewed-edition-preparation-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
@@ -23,7 +36,7 @@ jobs:
     # Never execute PR-originated code or consume untrusted run artifacts.
     if: >-
       github.ref == 'refs/heads/main' && (
-      (github.event_name == 'push' && contains(github.event.head_commit.message, 'Measure reviewed successors')) ||
+      github.event_name == 'push' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.head_repository.full_name == github.repository &&
@@ -38,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 1
       - name: Freeze trusted main and acquisition revisions
         id: freeze
@@ -52,7 +65,7 @@ jobs:
     needs: freeze-inputs
     runs-on: ubuntu-latest
     environment: evidence-archive
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
         with:
@@ -96,3 +109,30 @@ jobs:
           ROBOT_STATE_REVISION: ${{ needs.freeze-inputs.outputs.robot_state_revision }}
           AWS_EC2_METADATA_DISABLED: 'true'
         run: python scripts/reviewed_successors.py
+      # For pushes the robot sweep may predate a new trial or selector. Rebuild
+      # both reports from this single protected checkout. Never start a sweep,
+      # access SQL, or retain an intermediate document on the public artifact.
+      - name: Recompute both archived refresh reports
+        if: github.event_name == 'push'
+        timeout-minutes: 17
+        env:
+          EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+          EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
+          EVIDENCE_REGION: ${{ vars.EVIDENCE_REGION }}
+          EVIDENCE_POLICY_EVIDENCE: ${{ vars.EVIDENCE_POLICY_EVIDENCE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.EVIDENCE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
+          ROBOT_STATE_REVISION: ${{ needs.freeze-inputs.outputs.robot_state_revision }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse refs/remotes/origin/robot-state)" = "$ROBOT_STATE_REVISION"
+          state="$RUNNER_TEMP/archive-robot-state.json"
+          trap 'rm -f "$state"' EXIT
+          git show "$ROBOT_STATE_REVISION:state.json" > "$state"
+          test -s "$state"
+          python scripts/coverage_census.py
+          python -m white_list_archive.acquisition.release_readiness \
+            --state "$state" --source-config data/publication/multi_prefecture_pilot.json

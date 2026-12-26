@@ -123,3 +123,81 @@ class Recovery(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Untrusted transform"):
             ops.select_transform()
         self.compatible.assert_not_called()
+
+    def test_only_a_real_input_diff_may_select_a_fresh_archive_replay(self):
+        replay = producer(id=24, head_sha="d"*40, event="push", conclusion="success",
+                          path=".github/workflows/reviewed-successors.yml")
+        self.api.side_effect = [json.dumps(self.push), json.dumps({"workflow_runs": [producer()]}),
+                                json.dumps({"workflow_runs": [replay]})]
+        self.compatible.side_effect = [ops.SupersededInputs("Changed refresh inputs"), None]
+        self.assertEqual(ops.select_transform(), replay)
+        self.assertIn("reviewed-successors.yml/runs?branch=main&event=push", self.api.call_args.args[0])
+        self.assertEqual(self.compatible.call_args.args, (replay,))
+        jobs = [dict(id=80, name="successors", head_sha="d"*40, run_attempt=1,
+                     conclusion="success", steps=[dict(name="Recompute both archived refresh reports",
+                                                       conclusion="success")])]
+        self.api.side_effect = [json.dumps(dict(jobs=jobs)), b"combined"]
+        self.refresh.evidence.return_value = ("proof", "state")
+        self.assertEqual(ops.jobs_for(replay, "state"), ("proof", "state"))
+        self.refresh.evidence.assert_called_once_with("combined", "combined")
+        self.api.side_effect = [json.dumps(dict(jobs=jobs)), b"combined"]
+        with self.assertRaisesRegex(ValueError, "Stale robot state"):
+            ops.jobs_for(replay, "different")
+        self.api.side_effect = [json.dumps(dict(jobs=[dict(jobs[0], run_attempt=2)]))]
+        with self.assertRaisesRegex(ValueError, "Missing or ambiguous"):
+            ops.jobs_for(replay, "state")
+
+    def test_archive_replay_must_be_current_successful_and_its_own_attempt(self):
+        os.environ["SOURCE_RUN"] = ""
+        os.environ["PREPARATION_RUN"] = "23"
+        os.environ["PRODUCER_ATTEMPT"] = "2"
+        replay = producer(id=23, event="push", run_attempt=2, conclusion="success",
+                          path=".github/workflows/reviewed-successors.yml")
+        for wrong in (dict(head_branch="dev"), dict(event="workflow_run"), dict(run_attempt=1),
+                      dict(path=".github/workflows/" + ops.WORKFLOW), dict(status="in_progress"),
+                      dict(conclusion="failure"), dict(conclusion="cancelled"), dict(id=19)):
+            with self.subTest(wrong=wrong):
+                self.api.side_effect = [json.dumps(dict(replay, **wrong))]
+                with self.assertRaises(ValueError):
+                    ops.select_transform()
+        self.api.side_effect = [json.dumps(replay)]
+        self.assertEqual(ops.select_transform(), replay)
+        self.api.side_effect = [json.dumps(replay), json.dumps({"workflow_runs": [
+            dict(replay, id=24, head_sha="e"*40, status="in_progress", conclusion=None)]})]
+        self.compatible.side_effect = [ops.SupersededInputs("Changed refresh inputs"), None]
+        with self.assertRaises(ops.CensusInProgress) as pending:
+            ops.select_transform()
+        self.assertEqual(pending.exception.resume_on, "preparation_completed")
+        self.assertEqual(pending.exception.run_id, 24)
+        self.refresh.evidence.assert_not_called()
+
+    def test_push_recovery_is_a_protected_archive_replay_without_sql_or_new_collector(self):
+        source = Path(".github/workflows/reviewed-successors.yml").read_text()
+        queue = Path(".github/workflows/operational-queues.yml").read_text()
+        self.assertIn("environment: evidence-archive", source)
+        from fnmatch import fnmatchcase
+        patterns = [s.strip()[3:-1] for s in source.split("  workflow_run:")[0].splitlines()
+                    if s.strip().startswith("- '")]
+        def triggered(path):
+            enabled = False
+            for pattern in patterns:
+                if fnmatchcase(path, pattern.lstrip("!")):
+                    enabled = not pattern.startswith("!")
+            return enabled
+        self.assertTrue(triggered("data/publication/archive_trials/example.json"))
+        self.assertTrue(triggered("data/publication/public_snapshot.json"))
+        self.assertTrue(triggered("src/white_list_archive/publishing/observations.py"))
+        self.assertFalse(triggered("data/source_registry/reviewed_capture_bindings.json"))
+        self.assertFalse(triggered("scripts/operational_queues.py"))
+        self.assertNotIn("pull_request", source)
+        self.assertNotIn(": write", source + queue)
+        self.assertNotIn("EVIDENCE_DATABASE_URL", source + queue)
+        self.assertNotIn("EVIDENCE_ACCESS_KEY_ID", queue)
+        self.assertIn("PREPARATION_RUN:", queue)
+        self.assertIn("PRODUCER_ATTEMPT:", queue)
+        step = source.split("- name: Recompute both archived refresh reports")[1]
+        for marker in ("github.event_name == 'push'", "ROBOT_STATE_REVISION", "git rev-parse HEAD",
+                       "scripts/coverage_census.py", "acquisition.release_readiness", "set -euo pipefail"):
+            self.assertIn(marker, step)
+        self.assertNotIn("upload-artifact", step)
+        self.assertNotIn("continue-on-error", step)
