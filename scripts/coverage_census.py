@@ -148,8 +148,8 @@ SPECIAL = {
     # Monza also links an unrelated user manual. Rimini has ten section copies.
     "monza-e-della-brianza": "6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090",
     "rimini": "f87ace18361a4e2b00565eb6fb0c36c4928c5f6fa115ea5706c09f0db33bf2b8",
-    # The November comparison document is historical, never a December date.
-    "vercelli": "c27ada21c2173e915c3bcd0a926aecbce306d2797ba968c1cc96152c4f3acf36",
+    # The PDF linked on the December landing is distinct from the November control.
+    "vercelli": "33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43",
 }
 
 
@@ -183,8 +183,13 @@ def inspect_sections(robot, report, store, proof, verified_pages):
         return {"status": "check_original"}
     raw, receipt = rotation._verify(store, entry)
     proof["section_document"] = receipt
+    # Preserve the verified receipt even if the bounded text reader cannot finish.
+    try:
+        signals = reader.section_profile(raw)
+    except Exception:
+        return {"status": "unverified", "stage": "section_reader", "original": receipt["sha256"]}
     return {"status": "diagnostic_only", "original": receipt["sha256"],
-            "historical_control": key == "vercelli", "page_signals": reader.section_profile(raw)}
+            "historical_control": False, "page_signals": signals}
 
 
 def census(state, store, ledger, selector, catalog, revision, *, root=Path(".")):
@@ -230,6 +235,12 @@ def census(state, store, ledger, selector, catalog, revision, *, root=Path("."))
                         robot, report, store, proof, linked_documents=set().union(*verified_pages.values()))
             except Exception:
                 item['workbooks'] = {'status':'unverified'}
+        if key in {"mantova", "terni"}:
+            try:
+                from white_list_archive.acquisition.worksheet_labels import inspect_labels
+                item["worksheet_labels"] = inspect_labels(robot, report, store, proof, verified_pages)
+            except Exception:
+                item["worksheet_labels"] = {"status": "unverified"}
         return key, proof, item
 
     # No writes or shared mutable ledgers in workers. Retain the deterministic order.
