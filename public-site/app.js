@@ -45,6 +45,7 @@ function loadData(key){
 }
 
 async function activate(name,{replace=false}={}){
+  closeMore();
   const match=/^(registry|societa)(?:\/([a-z0-9-]+))?$/.exec(name);
   if(!match&&name!=='quality'&&name!=='archive'&&name!=='taranto'&&!$$('.tab').some(tab=>tab.dataset.view===name)){name='registry';replace=true}
   const openQuality=name==='quality';
@@ -64,7 +65,7 @@ async function activate(name,{replace=false}={}){
   const version=++navigationVersion;
   if(location.hash!==`#${route}`)history[replace||!location.hash?'replaceState':'pushState'](null,'',`#${route}`);
   closeDetail();
-  const tabName=$$('.tab').find(t=>t.dataset.view===sectionName)?.textContent||'Registro';
+  const tabName=$$('.tab').find(t=>t.dataset.view===sectionName)?.textContent.trim()||'Registro';
   const pageName=companiesOnly?'Società':showArchive?'Archivio storico':name==='taranto'?'Taranto':tabName;
   document.title=pageName+' · '+$('#app-title').textContent;
   window.scrollTo(0,0);
@@ -93,7 +94,7 @@ async function activate(name,{replace=false}={}){
     $('#asof').textContent='';
     return;
   }
-  view.innerHTML='<div class="note" role="status">Caricamento…</div>';
+  view.innerHTML='<div class="loading" role="status">Caricamento…</div>';
   try{
     if(companiesOnly){
       showPositions(true);
@@ -326,7 +327,7 @@ function presencePanel(seriesKey='all',companies=null){
 async function openPositions(companiesOnly=false){
   const view=$('#national-positions');
   const version=navigationVersion;
-  view.innerHTML='<p role="status">Caricamento delle posizioni pubbliche…</p>';
+  view.innerHTML='<p class="loading" role="status">Caricamento delle posizioni pubbliche…</p>';
   try{
     // The small national manifest supplies date semantics for both routes.
     // The corporate projection stays usable if that manifest is unavailable.
@@ -360,7 +361,7 @@ function showPositions(companiesOnly=false){
     `<section class="section" id="national-panel">
       <div class="registry-tools">
         <h1 id="company-title" tabindex="-1">${companiesOnly?'Società nelle White List':'Registro nazionale'}</h1>
-        <button class="btn" type="button" id="open-archive" aria-label="Apri archivio nominativo storico (113 MB)">Archivio · 113 MB</button>
+        <button class="btn" type="button" id="open-archive" aria-label="Apri archivio nominativo storico (113 MB)">Archivio <small>113 MB</small></button>
       </div>
       ${companiesOnly?'':nationalHeader()}
       <div class="section-body">
@@ -410,7 +411,7 @@ function drawRegistry(){
     `<div class="registry-tools archive-tools"><h1>Archivio nominativo storico</h1><span class="public-banner">${fmt(REGISTRY.records.length)} presenze</span><a href="#${esc(positionRoute||'registry')}">Torna al registro</a></div>`+
     `<details class="coverage"><summary>${authorities.length} Prefetture · edizioni fino al ${esc(displayDate(summary.latest))}</summary><p>${authorities.map(([,name])=>esc(name)).join(' · ')}.</p></details>`+
     section('Filtri dell’archivio',`<div class="toolbar registry-filters">
-      <div class="filter-field filter-query"><label for="reg-q">Cerca</label><input id="reg-q" type="search" value="${esc(registryState.query)}" placeholder="Nome, CF/P. IVA, sede o attività"></div>
+      <div class="filter-field filter-query"><label for="reg-q">Cerca</label><input id="reg-q" type="search" value="${esc(registryState.query)}" placeholder="Nome, CF/P. IVA, sede, attività"></div>
       <div class="filter-field"><label for="reg-authority">Prefettura</label><select id="reg-authority">${option('all','Tutte',registryState.authority)}${authorities.map(([k,v])=>option(k,v,registryState.authority)).join('')}</select></div>
       <div class="filter-field"><label for="reg-status">Stato</label><select id="reg-status">${statusOptions}${option('all',`Tutti gli stati (${fmt(base.length)})`,registryState.status)}</select></div>
       <div class="filter-field"><label for="reg-register">Registro</label><select id="reg-register">${option('all','Tutti',registryState.register)}${availableRegisters.map(([k,v])=>option(k,v,registryState.register)).join('')}</select></div>
@@ -418,7 +419,7 @@ function drawRegistry(){
       <label class="filter-latest" for="reg-latest"><input id="reg-latest" type="checkbox" ${registryState.latestOnly?'checked':''}> Solo ultime edizioni storiche</label>
       <div class="filter-actions"><button class="btn" id="reg-reset">Azzera filtri</button><a id="registry-companies" href="#societa${registryState.authority==='all'?'':'/'+esc(registryState.authority)}">Società</a><a id="registry-reuse" href="#privacy">Privacy e riuso</a><span>Storico <a class="btn linkbtn" href="data/registry.csv" download>CSV</a> <a class="btn linkbtn" href="data/registry.json" download>JSON</a></span></div>
     </div><details class="coverage"><summary>Come leggere i risultati</summary><p><b>Il filtro iniziale mostra le iscritte.</b> Scegli un altro stato per vedere le domande e gli altri esiti. La stessa impresa può comparire in più registri: il totale non indica imprese distinte in Italia. Le date di riferimento sono nella scheda; il portale non certifica lo stato attuale dell’impresa.</p></details>`)+
-    section(`Risultati · ${fmt(all.length)}`,`${pagination('',registryState,pages,'top')}<div class="gridwrap registry-grid"><table class="grid"><thead><tr><th>Ragione sociale</th><th>CF / P.IVA</th><th>Stato</th><th>Prefettura</th><th>Registro</th><th>Attività / settori</th><th>Sede pubblicata</th><th>Data riportata per l’impresa</th><th>Scadenza osservata</th></tr></thead><tbody>${rows||'<tr><td colspan="9">Nessun risultato.</td></tr>'}</tbody></table></div>${!all.length?'<p class="note">Nessuna presenza corrisponde ai filtri selezionati. Prova un altro stato o usa “Azzera filtri”. Questo risultato non dimostra l’assenza dell’impresa dagli elenchi ufficiali.</p>':''}${pagination('',registryState,pages,'bottom')}`,'registry-results');
+    section(`Risultati · ${fmt(all.length)}`,`${pagination('',registryState,pages,'top')}<div class="gridwrap registry-grid"><table class="grid archive-grid"><thead><tr><th>Ragione sociale</th><th>CF / P.IVA</th><th>Stato</th><th>Prefettura</th><th>Registro</th><th>Attività / settori</th><th>Sede pubblicata</th><th>Data riportata per l’impresa</th><th>Scadenza osservata</th></tr></thead><tbody>${rows||'<tr><td colspan="9">Nessun risultato.</td></tr>'}</tbody></table></div>${!all.length?'<p class="note">Nessuna presenza corrisponde ai filtri selezionati. Prova un altro stato o usa “Azzera filtri”. Questo risultato non dimostra l’assenza dell’impresa dagli elenchi ufficiali.</p>':''}${pagination('',registryState,pages,'bottom')}`,'registry-results');
   $('#reg-q').addEventListener('input',e=>{registryState.query=e.target.value;registryState.page=1;redrawSearch('#reg-q',drawRegistry,e.target)});
   $('#reg-authority').addEventListener('change',e=>{registryState.authority=e.target.value;registryState.register='all';registryState.page=1;redrawFilter(drawRegistry,e.target)});
   $('#reg-register').addEventListener('change',e=>{registryState.register=e.target.value;registryState.page=1;redrawFilter(drawRegistry,e.target)});
@@ -449,6 +450,7 @@ function openDetail(locator){
     ${r.source_fields&&Object.keys(r.source_fields).length?section('CAMPI SPECIFICI DELLA FONTE',`<div class="raw">${esc(JSON.stringify(r.source_fields,null,2))}</div>`):''}
     ${section('FONTE E RIFERIMENTI',`<table class="summary"><tr><th>Pagina ufficiale</th><td><a href="${esc(r.source_page_url)}" target="_blank" rel="noopener">Consulta la pagina ufficiale</a></td></tr><tr><th>Risorsa ufficiale</th><td><a href="${esc(r.resource_url)}" target="_blank" rel="noopener">Consulta l’elenco ufficiale</a></td></tr><tr><th>Impronta del documento (SHA-256)</th><td class="mono">${esc(r.capture_sha256)}</td></tr><tr><th>Parser</th><td class="mono">${esc(r.parser_name)} ${esc(r.parser_version||'')}</td></tr><tr><th>Audit tecnico</th><td><a href="${esc(SITE.audit.repository_url)}" target="_blank" rel="noopener">Repository</a> · <a href="${esc(SITE.audit.parser_url)}" target="_blank" rel="noopener">Parser</a></td></tr></table>`)}`;
   $('#detail').classList.add('open');
+  $('#detail-body').scrollTop=0;
   $('#detail').setAttribute('aria-hidden','false');
   detailPreviousFocus=document.activeElement;
   $('.window').inert=true;
@@ -844,19 +846,56 @@ async function fetchJson(path){
   if(!response.ok)throw new Error(`${path}: HTTP ${response.status}`);
   return response.json();
 }
+function closeMore(){
+  const button=$('#more-toggle');
+  if(button.getAttribute('aria-expanded')!=='true')return;
+  if($('#more-tabs').contains(document.activeElement))button.focus({preventScroll:true});
+  button.setAttribute('aria-expanded','false');
+}
+function bindNavigation(){
+  const button=$('#more-toggle');
+  const bar=$('.menubar');
+  button.addEventListener('click',()=>{
+    if(button.getAttribute('aria-expanded')==='true')return closeMore();
+    button.setAttribute('aria-expanded','true');
+    $('#more-tabs .tab').focus({preventScroll:true});
+  });
+  for(const event of ['click','focusin']){
+    document.addEventListener(event,e=>{if(!bar.contains(e.target))closeMore()});
+  }
+  matchMedia('(max-width: 760px)').addEventListener('change',closeMore);
+  $$('.tab').forEach(tab=>tab.addEventListener('click',()=>{
+    // Keep an in-progress register search in memory while consulting other sections.
+    let route=tab.dataset.view;
+    if(route==='registry'&&positionRoute.startsWith('registry'))route=positionRoute;
+    if(location.hash==='#'+route&&tab.classList.contains('active')){
+      closeMore();
+      window.scrollTo(0,0);
+      $('#main-content').focus({preventScroll:true});
+      return;
+    }
+    activate(route);
+  }));
+}
 async function main(){
   new MutationObserver(()=>enhanceTables()).observe($('.content'),{childList:true,subtree:true});
-  $$('.tab').forEach(t=>t.addEventListener('click',()=>activate(t.dataset.view)));
+  bindNavigation();
   $('#detail-close').addEventListener('click',closeDetail);
-  document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDetail()});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMore();closeDetail()}});
   window.addEventListener('hashchange',()=>{if(location.hash==='#main-content'){$('#main-content').focus();return}activate(location.hash.slice(1),{replace:true})});
   await activate(location.hash.slice(1)||'registry',{replace:true});
 }
 function enhanceTables(){
   $$('.gridwrap').forEach(wrap=>{wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Tabella consultabile: scorri per vedere tutte le colonne')});
-  $$('.registry-grid table').forEach(table=>{
-    const labels=[...table.querySelectorAll('thead th')].map(th=>th.textContent);
-    table.querySelectorAll('tbody tr').forEach(row=>[...row.cells].forEach((cell,i)=>{cell.dataset.label=labels[i]||''}));
+  $$('.view.active .gridwrap .grid:not(.prefecture-grid)').forEach(table=>{
+    const labels=[...table.querySelectorAll('thead th')].map(th=>th.textContent.trim());
+    table.querySelectorAll('tbody tr').forEach(row=> {
+      let column=0;
+      for(const cell of row.cells){
+        if(!cell.hasAttribute('data-label'))cell.dataset.label=cell.colSpan>1?'':labels[column]||'';
+        column+=cell.colSpan;
+      }
+    });
   });
 }
 main();

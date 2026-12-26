@@ -67,6 +67,17 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
   try{
     for(const width of [1440,768,390,320]){
       const page=await browser.newPage({viewport:{width,height:900}});
+      const more=page.locator('#more-toggle');
+      async function openSection(name){
+        const tab=page.getByRole('button',{name,exact:true});
+        if(width<=760&&['Robot','Tempi elettorali','Metodo e fonti'].includes(name)){
+          await more.click();
+          assert.equal(await more.getAttribute('aria-expanded'),'true');
+        }
+        await tab.click();
+        assert.equal(await more.getAttribute('aria-expanded'),'false');
+        assert.equal(await page.locator('.tab[aria-current=page]').count(),1);
+      }
       const errors=[];
       page.on('pageerror',error=>errors.push(error.message));
       let registryRequests=0;
@@ -99,6 +110,26 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.deepEqual(background,[]);
       assert.equal(registryRequests,0);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      assert.equal(await more.isVisible(),width<=760);
+      if(width<=760){
+        const nav=page.locator('.menubar');
+        assert.ok(await nav.evaluate(bar=>getComputedStyle(bar).position==='fixed'&&
+          Math.abs(bar.getBoundingClientRect().bottom-innerHeight)<2));
+        const tabs=nav.locator(':scope > button');
+        assert.equal(await tabs.count(),5);
+        assert.ok(await tabs.evaluateAll(items=>items.every(tab=>{
+          const {width,height}=tab.getBoundingClientRect();
+          return width>=44&&height>=44&&tab.scrollWidth<=tab.clientWidth+1;
+        })));
+        await more.click();
+        await page.locator('#more-tabs [data-view="robots"]:focus').waitFor();
+        await page.keyboard.press('Escape');
+        assert.ok(await more.evaluate(el=>el===document.activeElement));
+        assert.equal(await page.locator('#more-tabs').isVisible(),false);
+        await more.click();
+        await page.locator('#privacy-title').click();
+        assert.equal(await page.locator('#more-tabs').isVisible(),false);
+      }
       await page.goto(baseURL+'#method');
       await page.locator('#method-sources').waitFor();
       assert.equal(await page.locator('[data-view="quality"],#view-updates').count(),0);
@@ -108,7 +139,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#view-method.active #method-quality[open] summary:focus').waitFor();
       assert.equal(await page.locator('#view-quality').count(),0);
       assert.equal(await page.locator('#method-quality').count(),1);
-      await page.getByRole('button',{name:'Metodo e fonti',exact:true}).click();
+      await openSection('Metodo e fonti');
       await page.locator('#view-method.active #method-sources').waitFor();
       await page.locator('#method-query').fill('ferrara');
       const visible=await page.locator('#method-sources li:visible').allTextContents();
@@ -151,7 +182,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.deepEqual(await page.evaluate(()=>electoralRank([{province:'B',n:1},{province:'A',n:1},{province:'C',n:2}],p=>p.n).map(p=>p.rank)),[1,1,3]);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await page.screenshot({path:`test-results/electoral-${width}.png`,fullPage:false});
-      await page.getByRole('button',{name:'Robot',exact:true}).click();
+      await openSection('Robot');
       await page.locator('#robot-q').waitFor();
       assert.equal(await page.locator('#documentary-taranto').count(),0);
       assert.equal(await page.locator('#view-robots a[href="#taranto"]').count(),1);
@@ -232,10 +263,14 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.locator('#taranto-summary').textContent(),comparison);
       await page.goBack();
       assert.equal(await page.locator('#pref-q').inputValue(),'Taranto');
-      await page.getByRole('button',{name:'Robot',exact:true}).click();
+      await openSection('Robot');
       await page.locator('#robot-q').waitFor();
       assert.equal(registryRequests,0);
       assert.equal(await page.locator('.robot-grid tbody tr').count(),106);
+      if(width<=760){
+        assert.ok(await page.locator('.robot-grid').evaluate(table=>table.scrollWidth<=table.clientWidth));
+        assert.equal(await page.locator('.robot-grid tbody tr').first().locator('td').nth(3).getAttribute('data-label'),'Ultima edizione pubblicata');
+      }
       assert.equal(await page.locator('#robot-sort').inputValue(),'gap');
       assert.match(await page.locator('.robot-grid tbody tr').first().locator('td').first().innerText(),/Cosenza/);
       await page.locator('#robot-sort').selectOption('name');
@@ -267,6 +302,20 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       const firstRow=page.locator('#pos-list summary').first();
       assert.ok(await firstRow.evaluate(el=>el.getBoundingClientRect().top<innerHeight-100),'The first result must fit on the initial screen');
       assert.equal(await page.locator('.view.active h1').count(),1);
+      if(width<=760){
+        assert.ok(await firstRow.evaluate(el=>el.getBoundingClientRect().bottom<
+          document.querySelector('.menubar').getBoundingClientRect().top));
+        await page.locator('#pos-query').fill('zz_no_position_xyz');
+        await page.locator('#pos-query').press('Enter');
+        assert.equal(await page.evaluate(()=>document.activeElement.id),'pos-results-title');
+        await openSection('Metodo e fonti');
+        await openSection('Registro');
+        await page.locator('#pos-recover').waitFor();
+        assert.equal(await page.locator('#pos-query').inputValue(),'zz_no_position_xyz');
+        assert.ok(!page.url().includes('zz_no_position_xyz'));
+        await page.locator('#pos-clear').click();
+        await page.locator('#pos-list summary').first().waitFor();
+      }
       const controls=page.locator('#pos-tools');
       assert.equal(await controls.isVisible(),width<=600);
       if(width<=600){
@@ -316,8 +365,9 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await page.locator('#pos-kind').selectOption('minimal');
       for(const field of ['form','section'])assert.equal(await page.locator('#pos-'+field).inputValue(),'');
-      await page.locator('#pos-extra summary').click();
       await page.locator('#pos-kind').selectOption('all');
+      await page.locator('#pos-extra summary').click();
+      assert.equal(await page.locator('#pos-kind').isVisible(),false);
       await page.locator('#pos-sort').selectOption('date');
       const latest=[...nationalData.series].filter(s=>s.presences).map(s=>s.reference_date).sort().at(-1);
       assert.ok((await page.locator('.pos-date').first().innerText()).includes(latest.split('-').reverse().join('/')));
@@ -338,6 +388,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#pos-clear').click();
       assert.equal(await page.locator('#pos-list summary').count(),25);
       assert.equal(await page.locator('#pos-size').inputValue(),'25');
+      await page.locator('#pos-extra summary').click();
       await page.locator('#pos-kind').selectOption('minimal');
       assert.equal(dateNumber((await page.locator('#pos-count').innerText()).split(' ')[0]),residualCount);
       await page.locator('.minimal-card summary').first().click();
@@ -393,10 +444,10 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.locator('.national-series li').count(),nationalData.series.length);
       await page.getByRole('button',{name:'Prefetture',exact:true}).click();
       await page.locator('#pref-q').waitFor();
-      await page.getByRole('button',{name:'Metodo e fonti',exact:true}).click();
+      await openSection('Metodo e fonti');
       await page.locator('#view-method.active #method-quality summary').click();
       await page.locator('#method-quality .section-title').first().waitFor();
-      await page.getByRole('button',{name:'Tempi elettorali',exact:true}).click();
+      await openSection('Tempi elettorali');
       await page.locator('#electoral-event').waitFor();
       assert.equal(registryRequests,1,'failed registry is not silently refetched by other sections');
       await page.unroute('**/data/registry.json');
@@ -497,7 +548,10 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.evaluate(()=>document.activeElement.id),'registry-results');
       assert.ok(await page.locator('#registry-results').evaluate(el=>{
         const top=el.getBoundingClientRect().top;
-        return top>=document.querySelector('.menubar').getBoundingClientRect().bottom&&top<innerHeight/2;
+        const menu=document.querySelector('.menubar').getBoundingClientRect();
+        const above=menu.top<innerHeight/2;
+        return top>=(above?menu.bottom:0)&&top<innerHeight/2&&
+          el.getBoundingClientRect().bottom<=(above?innerHeight:menu.top);
       }));
       await page.locator('#prev-top').click();
       assert.equal(await page.locator('.registry-grid .clickrow').first().getAttribute('data-record'),firstLocator);
@@ -639,7 +693,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       }
       await page.locator('#pref-q').fill('zzzz_no_prefecture');
       assert.match(await page.locator('.prefecture-grid tbody').innerText(),/Nessuna Prefettura/);
-      await page.getByRole('button',{name:'Metodo e fonti',exact:true}).click();
+      await openSection('Metodo e fonti');
       await page.locator('#view-method.active #method-quality summary').click();
       await page.locator('#method-quality .section-title').first().waitFor();
       await page.goBack();
@@ -737,7 +791,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.locator('#reg-latest').isChecked(),true);
       assert.equal(await page.locator('#reg-status').inputValue(),'pending');
       for(const [name,id] of [['Storico','history'],['Metodo e fonti','method']]){
-        await page.getByRole('button',{name,exact:true}).click();
+        await openSection(name);
         await page.locator(`#view-${id} .section-title`).first().waitFor();
       }
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);

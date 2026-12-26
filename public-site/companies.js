@@ -141,31 +141,33 @@ window.createCompanyIndex=function(data){
       <button class="btn" id="pos-next${bottom?'-bottom':''}" type="button" aria-label="Successiva"><span>Successiva</span></button></div></nav>`;
     view.innerHTML=`
       <div class="toolbar pos-filters" role="search" aria-label="Cerca nel registro">
-        <label class="pos-search">Cerca società<input id="pos-query" type="search" autocomplete="off" spellcheck="false" placeholder="Nome, codice o forma giuridica"></label>
+        <label class="pos-search"><span>Cerca società</span><input id="pos-query" type="search" autocomplete="off" enterkeyhint="search" spellcheck="false" placeholder="Nome o codice"></label>
         <label>Prefettura<select id="national-authority">${option('all','Tutte',presenceAuthority)}
           ${authorities.map(([k,v])=>option(k,v,presenceAuthority)).join('')}
           ${unknown()?option(presenceAuthority,'Fonte non disponibile',presenceAuthority):''}</select></label>
         <label>Stato<select id="pos-state">${option('','Tutti gli stati',filters.state)}${Object.entries(labelsByStatus).map(([v,l])=>option(v,l,filters.state)).join('')}</select></label>
-        <label ${national?'':'hidden'}>Schede<select id="pos-kind"><option value="compact">Compatta</option><option value="all">Singole posizioni</option><option value="company">Societarie</option><option value="minimal">Minimizzate</option><option value="grouped">Minimizzate raggruppate</option></select></label>
         <button class="btn" id="pos-clear" type="button">Azzera</button>
         <label id="company-series-filter" hidden>Elenco<select id="company-series"></select></label>
       </div>
-      <div class="pos-more">
-      <details class="pos-extra" id="pos-extra">
-        <summary>Altri filtri<span id="pos-active"></span></summary>
-        <div class="toolbar">
-          <label>Forma giuridica <select id="pos-form">${option('','Tutte',filters.form)}${forms.map(v=>option(v,v,filters.form)).join('')}</select></label>
-          <label>Sezione riportata <select id="pos-section">${option('','Tutte',filters.section)}${sections.map(v=>option(v,v,filters.section)).join('')}</select></label>
-          <span>Le sezioni seguono la fonte e possono includere attività richieste.</span>
+      <div class="pos-desk">
+        <div class="pos-more">
+          <details class="pos-extra" id="pos-extra">
+            <summary>Altri filtri<span id="pos-active"></span></summary>
+            <div class="toolbar">
+              <label ${national?'':'hidden'}>Schede<select id="pos-kind"><option value="compact">Compatta</option><option value="all">Singole posizioni</option><option value="company">Societarie</option><option value="minimal">Minimizzate</option><option value="grouped">Minimizzate raggruppate</option></select></label>
+              <label>Forma giuridica <select id="pos-form">${option('','Tutte',filters.form)}${forms.map(v=>option(v,v,filters.form)).join('')}</select></label>
+              <label>Sezione riportata <select id="pos-section">${option('','Tutte',filters.section)}${sections.map(v=>option(v,v,filters.section)).join('')}</select></label>
+              <span>Le sezioni seguono la fonte e possono includere attività richieste.</span>
+            </div>
+          </details>
+          <button type="button" aria-expanded="false" aria-controls="pos-options" id="pos-tools">Ordina e CSV</button>
         </div>
-      </details>
-      <button type="button" aria-expanded="false" aria-controls="pos-options" id="pos-tools">Ordina e CSV</button>
-      </div>
-      <div class="pos-options" id="pos-options">
-        <label>Ordina per <select id="pos-sort"><option value="name">Nome</option><option value="date">Data più recente</option><option value="authority">Prefettura</option></select></label>
-        <label>Righe <select id="pos-size"><option>25</option><option>50</option><option>100</option></select></label>
-        <button class="btn" id="company-csv" type="button">CSV società</button>
-        <a href="#privacy">Riuso e rettifiche</a>
+        <div class="pos-options" id="pos-options">
+          <label>Ordina per <select id="pos-sort"><option value="name">Nome</option><option value="date">Data più recente</option><option value="authority">Prefettura</option></select></label>
+          <label>Righe <select id="pos-size"><option>25</option><option>50</option><option>100</option></select></label>
+          <button class="btn" id="company-csv" type="button">CSV società</button>
+          <a href="#privacy">Riuso e rettifiche</a>
+        </div>
       </div>
       <div id="pos-coverage"></div>
       <div id="pos-results-title" tabindex="-1">${pager()}</div>
@@ -216,8 +218,11 @@ window.createCompanyIndex=function(data){
         sourcePanel.querySelector('details').open=Boolean(open);
         $('#company-information').innerHTML=documents?'<div id="company-coverage"></div>':info;
         el('query').closest('label').hidden=documents&&!filters.query;
+        for(const key of ['form','section']){
+          el(key).closest('label').hidden=documents&&!filters.form&&!filters.section;
+        }
+        el('extra').querySelector('.toolbar span').hidden=documents;
         el('state').closest('label').hidden=documents&&!filters.state;
-        el('extra').hidden=documents&&!filters.form&&!filters.section;
         $('#company-csv').hidden=documents;
         el('tools').textContent=documents?'Ordina e impagina':'Ordina e CSV';
         el('kind').querySelector('[value="company"]').disabled=documents&&filters.kind!=='company';
@@ -244,21 +249,22 @@ window.createCompanyIndex=function(data){
         (all||national?'':`<ul class="company-editions">${corp.map(s=>`<li>${source(s,seriesLabel(s))} · ${datePrefix(s)}<time datetime="${esc(s.date)}">${esc(displayDate(s.date))}</time> · ${fmt(s.rows.length)} presenze su ${fmt(s.total)} righe</li>`).join('')}</ul>`):
         scoped.some(s=>s.documentary)?'':'Nessuna serie societaria disponibile per questa Prefettura.';
     }
-    function head(name,s,status){
+    function head(name,s,key){
+      const status=labelsByStatus[key];
       const dateLabel=datePrefix(s)+displayDate(s.date);
       return `<summary class="pos-row-summary" aria-label="${esc(name+' · Prefettura: '+s.label+' · Stato: '+status+' · Data della fonte: '+dateLabel)}">
         <strong class="pos-name">${esc(name)}</strong><span class="pos-authority">${esc(s.label)}</span>
-        <span class="pos-status">${esc(status)}</span><span class="pos-date">${esc(dateLabel)}</span></summary>`;
+        <span class="pos-status" data-status="${esc(key)}">${esc(status)}</span><span class="pos-date">${esc(dateLabel)}</span></summary>`;
     }
     function card({series:s,row:r,anonymous,n}){
-      if(anonymous)return `<details class="minimal-card">${head(grouped()?fmt(n)+(n===1?' presenza minimizzata':' presenze minimizzate'):'Presenza minimizzata',s,labelsByStatus[r.status])}
+      if(anonymous)return `<details class="minimal-card">${head(grouped()?fmt(n)+(n===1?' presenza minimizzata':' presenze minimizzate'):'Presenza minimizzata',s,r.status)}
         <div class="pos-fields"><span>${esc(s.documentary?"Copertura parziale · stato attuale non verificato":seriesLabel(s))}</span><span>${esc(s.key)}</span>
         <span>${grouped()?'':fmt(n)+' presenze con questi stessi campi. '}Nessun identificativo individuale.</span>
         <span>${source(s,s.documentary&&s.url.includes('/sites/default/files/')?'Documento ufficiale':'Pagina della Prefettura')}</span>
         ${grouped()&&n>1?'<button class="btn" type="button" data-expand-group>Mostra le singole posizioni</button>':''}</div></details>`;
       const dates=[['Iscrizione',r.listed],['Scadenza',r.expiry],['Domanda',r.application]].filter(([,d])=>d)
         .map(([label,d])=>`<span>${label} <b>${esc(displayDate(d))}</b></span>`).join('');
-      return `<details>${head(r.name||'Denominazione omessa',s,statuses[r.status])}
+      return `<details>${head(r.name||'Denominazione omessa',s,r.status)}
         <div class="pos-fields"><span>Codice societario <b>${esc(r.identifier)}</b></span><span>${esc(r.form)}</span>
         <span>${esc(seriesLabel(s))}</span>${dates}
         ${r.sections.length?'<span>Sezioni '+esc(r.sections.join(' · '))+'</span>':''}
@@ -274,7 +280,7 @@ window.createCompanyIndex=function(data){
       companies=minimalOnly?[]:pool.filter(e=>keep(e)&&(!filters.form||filters.form===e.row.form)&&
         (!filters.section||e.row.sections.includes(filters.section))&&terms.every(t=>e.query.includes(t)));
       matches=companies.concat(companyFilter||filters.kind==='company'?[]:groups.filter(keep));
-      const active=[filters.form,filters.section?'Sezione '+filters.section:''].filter(Boolean);
+      const active=[national&&filters.kind!=='compact'?el('kind').selectedOptions[0].textContent:'',filters.form,filters.section?'Sezione '+filters.section:''].filter(Boolean);
       el('active').textContent=active.length?' · '+active.join(' · '):'';
       if(filters.sort==='date')matches.sort((a,b)=>b.series.date.localeCompare(a.series.date));
       if(filters.sort==='authority')matches.sort((a,b)=>compare(a.series.label,b.series.label));
@@ -363,14 +369,21 @@ window.createCompanyIndex=function(data){
       row.querySelector('summary').focus();
     };
     $('#company-csv').onclick=()=>download(companies);
-    el('clear').onclick=()=>{Object.assign(filters,positionDefaults());changeAuthority('all');el('query').focus()};
+    el('clear').onclick=()=>{Object.assign(filters,positionDefaults());el('extra').open=false;changeAuthority('all');el('query').focus()};
     function jump(to){filters.page=to;draw();el('results-title').focus({preventScroll:true});el('results-title').scrollIntoView({block:'start'})}
+    el('query').onkeydown=event=>{
+      if(event.key==='Enter'&&!event.isComposing){
+        event.preventDefault();
+        el('results-title').focus({preventScroll:true});
+        el('results-title').scrollIntoView({block:'start'});
+      }
+    };
     el('go').onclick=()=>{const n=el('page').valueAsNumber;if(Number.isInteger(n)&&n>=1&&n<=pages)jump(n-1);else el('page').reportValidity()};
     el('page').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();el('go').click()}};
     for(const suffix of ['', '-bottom']){
       el('prev'+suffix).onclick=()=>jump(filters.page-1);el('next'+suffix).onclick=()=>jump(filters.page+1);
     }
-    el('extra').open=Boolean(filters.form||filters.section);
+    el('extra').open=Boolean(filters.form||filters.section||filters.kind!=='compact');
     sync();
     const tools=el('tools');
     tools.before(sourcePanel);

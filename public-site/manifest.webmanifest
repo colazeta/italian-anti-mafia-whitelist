@@ -1,0 +1,19 @@
+{
+  "name": "Archivio delle White List antimafia",
+  "short_name": "White List",
+  "lang": "it",
+  "id": "./",
+  "start_url": "./#registry",
+  "scope": "./",
+  "display": "standalone",
+  "theme_color": "#102584",
+  "background_color": "#e6e6de",
+  "icons": [
+    {"src": "archivio-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "archivio-512.png", "sizes": "512x512", "type": "image/png"}
+  ],
+  "shortcuts": [
+    {"name": "Prefetture", "url": "./#prefectures"},
+    {"name": "Metodo e fonti", "url": "./#method"}
+  ]
+}

@@ -2,8 +2,14 @@
 <html lang="it">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="description" content="Consulta gli elenchi White List delle Prefetture disponibili nell’archivio, cerca un’impresa e verifica le fonti ufficiali.">
+  <meta name="theme-color" content="#102584">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="White List">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="archivio-192.png">
+  <link rel="apple-touch-icon" href="archivio-192.png">
   <title>Archivio delle White List antimafia</title>
   <link rel="stylesheet" href="styles.css">
   <noscript><style>#view-privacy{display:block}</style></noscript>
@@ -13,22 +19,89 @@
   <div class="desktop">
     <main class="window" aria-labelledby="app-title">
       <header class="titlebar">
-        <svg class="archive-mark" aria-hidden="true" width="30" height="30" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M4 3H26V27H4Z M10 3V27 M14 9H22 M14 14H22 M14 19H19"/>
+        <svg class="archive-mark" viewBox="0 0 24 24" width="32" height="32" aria-hidden="true" shape-rendering="crispEdges">
+          <path fill="#101437" d="M1 5h4V3h4V1h13v17h-2v2h-3v2H1z"/>
+          <path fill="#79e3dc" d="M2 6h4V4h4V2h11v14H2z"/>
+          <path fill="#277985" d="M16 7h2V5h2V4h1v13h-2v2h-3z"/>
+          <path fill="#fff" d="M4 5h12v10H4z"/>
+          <path fill="#283a70" d="M6 7h8v1H6zm0 2h6v1H6z"/>
+          <path fill="#101437" d="M1 11h16v11H1z"/>
+          <path fill="#ffd04a" d="M2 12h14v9H2z"/>
+          <path fill="#fff5a8" d="M2 12h14v1H3v7H2z"/>
+          <path fill="#cf7916" d="M15 13h1v8H2v-1h13z"/>
+          <path fill="#172244" d="M5 14h8v4H5z"/><path fill="#fff" d="M6 15h6v2H6z"/>
         </svg>
-        <span id="app-title">Archivio delle White List antimafia</span>
-
-        <button class="tab" data-view="privacy">Privacy</button>
+        <span id="app-title"><span>Archivio delle </span>White List antimafia</span>
+        <button class="tab" data-view="privacy">
+          <svg class="pixel" aria-hidden="true" viewBox="0 0 16 16">
+            <path d="M4 6V3h1V2h1V1h4v1h1v1h1v3h2v9H2V6zm2 0h4V3H6z" fill="#192242" fill-rule="evenodd"/>
+            <path d="M3 7h10v7H3z" fill="#ffcc44"/><path fill="#fff9ba" d="M3 7h10v1H4v5H3z"/>
+            <path d="M7 9h2v4H7z" fill="#152047"/>
+          </svg>Privacy
+        </button>
       </header>
-
       <nav class="menubar" aria-label="Sezioni del portale">
-        <button class="tab active" data-view="registry">Registro</button>
-        <button class="tab" data-view="prefectures">Prefetture</button>
-        <button class="tab" data-view="robots">Robot</button>
-        <button class="tab" data-view="statistics">Statistiche</button>
-        <button class="tab" data-view="electoral">Tempi elettorali</button>
-        <button class="tab" data-view="history">Storico</button>
-        <button class="tab secondary" data-view="method">Metodo e fonti</button>
+        <button class="tab active" data-view="registry">
+          <svg class="pixel" aria-hidden="true" viewBox="0 0 16 16">
+            <path fill="#101938" d="M0 2h6v1h8v3h2v3h-1v3h-1v2H0z"/>
+            <path fill="#ffb638" d="M1 3h4v1h8v3H3v3H1z"/>
+            <path fill="#fff" d="M3 5h9v3H3z"/>
+            <path fill="#ffda59" d="M4 7h11v2h-1v3h-1v1H2v-2h1V8h1z"/>
+            <path fill="#fffbbc" d="M4 7h11v1H4v3H3V8h1z"/><path fill="#b47218" d="M12 12h1v1H3v-1z"/>
+          </svg>Registro
+        </button>
+        <button class="tab" data-view="prefectures">
+          <svg class="pixel" aria-hidden="true" viewBox="0 0 16 16">
+            <path fill="#152141" d="M0 5h2V4h2V3h2V2h4v1h2v1h2v1h2v2h-1v5h1v3H0v-3h1V7H0z"/>
+            <path fill="#c6d6f1" d="M2 7h2v5H2zm5 0h2v5H7zm5 0h2v5h-2zM1 13h14v1H1z"/>
+            <path fill="white" d="M2 7h1v5H2zm5 0h1v5H7zm5 0h1v5h-1zM2 5h2V4h2V3h4v1h2v1h2v1H2z"/>
+            <path fill="#ed633d" d="M7 4h2v2H7z"/>
+          </svg>Prefetture
+        </button>
+        <button class="tab" data-view="statistics">
+          <svg class="pixel" aria-hidden="true" viewBox="0 0 16 16">
+            <path fill="#101938" d="M0 8h5V1h6v4h4v8h1v2H0z"/>
+            <path fill="#f5894c" d="M1 9h3v4H1z"/><path fill="#27b993" d="M6 2h4v11H6z"/><path fill="#548aff" d="M11 6h3v7h-3z"/>
+            <path fill="#fff" d="M1 9h1v4H1zm5-7h1v11H6zm5 4h1v7h-1z"/>
+          </svg>Statistiche
+        </button>
+        <button class="tab" data-view="history">
+          <svg class="pixel" aria-hidden="true" viewBox="0 0 16 16">
+            <path fill="#151d3d" d="M5 1h6v1h2v1h1v2h1v6h-1v2h-1v1h-2v1H5v-1H3v-1H2v-2H1V5h1V3h1V2h2z"/>
+            <path fill="#75cece" d="M5 2h6v1h2v2h1v6h-1v2h-2v1H5v-1H3v-2H2V5h1V3h2z"/>
+            <path fill="white" d="M5 3h6v2h1v6h-2v1H5v-1H4V5h1z"/>
+            <path fill="#151d3d" d="M7 4h1v4h3v1H7z"/><path fill="#d63f32" d="M7 7h2v2H7z"/>
+          </svg>Storico
+        </button>
+        <button type="button" id="more-toggle" aria-expanded="false" aria-controls="more-tabs">
+          <svg class="pixel" aria-hidden="true" viewBox="0 0 16 16">
+            <path fill="#131b3d" d="M1 2h14v12H1z"/><path fill="white" d="M2 3h12v10H2z"/>
+            <path fill="#164fad" d="M2 3h12v3H2zM3 9h2v2H3zm4 0h2v2H7zm4 0h2v2h-2z"/>
+          </svg>Altro
+        </button>
+        <div id="more-tabs">
+          <button class="tab" data-view="robots">
+            <svg class="pixel" aria-hidden="true" viewBox="0 0 16 16">
+              <path fill="#142142" d="M7 1h2v3h5v2h2v5h-2v3H2v-3H0V6h2V4h5z"/>
+              <path fill="#8cc1db" d="M3 5h10v8H3z"/><path fill="#fff" d="M3 5h10v1H4v6H3z"/>
+              <path fill="#152044" d="M5 7h2v2H5zm4 0h2v2H9zm-4 4h6v1H5z"/><path fill="#eb583a" d="M7 0h2v2H7z"/>
+            </svg>Robot
+          </button>
+          <button class="tab" data-view="electoral">
+            <svg class="pixel" aria-hidden="true" viewBox="0 0 16 16">
+              <path fill="#131a3d" d="M4 0h8v5h2v2h1v8H1V7h1V5h2z"/>
+              <path fill="#fff" d="M5 1h6v6H5zM2 8h12v1H2z"/><path fill="#baa3ed" d="M2 9h12v5H2z"/>
+              <path fill="#415077" d="M6 10h4v2H6z"/><path fill="#188255" d="M6 3h1v1h1V3h1V2h1v2H9v1H8v1H7V5H6z"/>
+            </svg>Tempi elettorali
+          </button>
+          <button class="tab" data-view="method">
+            <svg class="pixel" aria-hidden="true" viewBox="0 0 16 16">
+              <path fill="#172045" d="M1 2h5v1h4V2h5v1h1v11h-6v1H6v-1H0V3h1z"/>
+              <path fill="#fffbd8" d="M2 3h4v1h1v9H6v-1H2zm8 0h4v9h-4v1H9V4h1z"/>
+              <path fill="#277c82" d="M3 5h3v1H3zm0 3h3v1H3zm7-3h3v1h-3zm0 3h3v1h-3z"/>
+            </svg>Metodo e fonti
+          </button>
+        </div>
       </nav>
 
       <div class="content" id="main-content" tabindex="-1">
