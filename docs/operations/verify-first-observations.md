@@ -1,0 +1,26 @@
+# Verificare le osservazioni documentali
+
+Lavorare nella cartella del progetto, in un ambiente riservato. Usare le
+copie archiviate già verificate. Il comando non contatta le Prefetture e
+non scrive dati. Non inserire originali o percorsi riservati nel repository.
+
+Per conoscere le chiavi e i nomi dei file attesi, senza aprire documenti,
+usare il primo comando. Il secondo ripete la verifica delle sole due
+prefetture indicate. Il terzo verifica tutte le osservazioni.
+
+```sh
+PYTHONPATH=src python scripts/check_first_observations.py --list
+PYTHONPATH=src python scripts/check_first_observations.py "$ORIGINALI" --authority isernia --authority rovigo
+PYTHONPATH=src python scripts/check_first_observations.py "$ORIGINALI"
+```
+
+La variabile `ORIGINALI` indica la cartella privata che contiene i file.
+Installare le dipendenze del gruppo `publication`. I confronti sui DOC
+richiedono anche `antiword`. Per i PDF storici con schema numerico serve
+PyMuPDF. I confronti più recenti con PDFium funzionano separatamente.
+
+Solo a verifica conclusa per tutte le prefetture richieste si ottengono
+le chiavi e i conteggi. Un errore indica la prima chiave da riesaminare,
+senza stampare valori individuali o percorsi. La verifica di un sottoinsieme
+vale solo per le chiavi scelte. Questo controllo non autorizza il rilascio
+e non sostituisce le verifiche di pubblicazione.

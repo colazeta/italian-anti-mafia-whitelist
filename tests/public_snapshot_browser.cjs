@@ -6,22 +6,25 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,17);
-assert.equal(nationalData.authorities,94);
-const spezia=documents.filter(n=>n.authority_key==='la-spezia');
-assert.equal(spezia.length,1);
-assert.deepEqual([spezia[0].population_scope,spezia[0].reference_date,spezia[0].presences],['applicant','2026-12-26',13]);
-assert.equal(spezia[0].sha256,'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7');
-const vibo=documents.filter(n=>n.authority_key==='vibo-valentia');
-assert.equal(vibo.length,1);
-assert.deepEqual([vibo[0].population_scope,vibo[0].reference_date,vibo[0].presences],['applicant','2026-12-26',218]);
-assert.equal(vibo[0].sha256,'b394df6b6bb28e6268cfa5678741605e3189b9b04010b1a9884fc2debfdb8361');
-const latina=documents.filter(n=>n.authority_key==='latina');
-assert.equal(latina.length,1);
-assert.deepEqual([latina[0].population_scope,latina[0].reference_date,latina[0].presences],['applicant','2026-12-25',202]);
+assert.equal(documents.length,19);
+assert.equal(nationalData.authorities,96);
+assert.equal(nationalData.partial_authorities,22);
+const recentDocuments=new Map([
+  ['isernia',['listed','2026-12-26',42,'5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b',/Per Isernia contiamo solo le iscrizioni/]],
+  ['rovigo',['listed','2026-12-26',285,'35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e',/Per Rovigo contiamo solo le iscrizioni/]],
+  ['la-spezia',['applicant','2026-12-26',13,'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7',/Per La Spezia/]],
+  ['vibo-valentia',['applicant','2026-12-26',218,'b394df6b6bb28e6268cfa5678741605e3189b9b04010b1a9884fc2debfdb8361',/Per Vibo Valentia/]],
+  ['latina',['applicant','2026-12-25',202,'46d88a802bac3664f30bcff6f714f02420cdd987523db03517a480561ca9f764',/Latina includiamo solo le domande datate/]]
+]);
+for(const [key,[role,day,count,digest]] of recentDocuments){
+  const found=documents.filter(n=>n.authority_key===key);
+  assert.equal(found.length,1);
+  const [item]=found;
+  assert.deepEqual([item.population_scope,item.reference_date,item.presences,item.sha256],[role,day,count,digest]);
+}
 for(const n of documents){
   assert.equal(n.date_basis,'observation');
-  assert.equal(n.reference_date,({latina:'2026-12-25','vibo-valentia':'2026-12-26','la-spezia':'2026-12-26'})[n.authority_key]||'2026-12-21');
+  assert.equal(n.reference_date,recentDocuments.get(n.authority_key)?.[1]||'2026-12-21');
   assert.match(n.sha256,/^[a-f0-9]{64}$/);
   assert.deepEqual(minimalData.series[n.source_key].cells,{[n.population_scope==='listed'?'documented_listing':'documented_request']:n.presences});
 }
@@ -359,21 +362,19 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.locator('.national-series code').count(),nationalData.series.length);
       await page.locator('#national-sources summary').click();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-      await page.locator('#national-authority').selectOption('la-spezia');
-      assert.match(await page.locator('#national-sources').textContent(),/La Spezia/);
-      assert.equal(await page.locator('#national-count').innerText(),'13 presenze · 1 elenco');
-      assert.equal(await page.locator('.national-series li a').getAttribute('href'),spezia[0].source_url);
-      assert.equal(await page.locator('.national-series code').textContent(),spezia[0].sha256);
-      await page.locator('#national-authority').selectOption('vibo-valentia');
-      assert.match(await page.locator('#national-sources').textContent(),/Vibo Valentia/);
-      assert.equal(await page.locator('#national-count').innerText(),'218 presenze · 1 elenco');
-      assert.equal(await page.locator('.national-series li a').getAttribute('href'),vibo[0].source_url);
-      assert.equal(await page.locator('.national-series code').textContent(),vibo[0].sha256);
-      await page.locator('#national-authority').selectOption('latina');
-      assert.equal(await page.locator('#national-count').innerText(),latina[0].presences+' presenze · 1 elenco');
-      assert.match(await page.locator('#national-sources').textContent(),/Latina includiamo solo le domande datate/);
-      assert.equal(await page.locator('.national-series li a').getAttribute('href'),latina[0].source_url);
-      assert.equal(await page.locator('.national-series code').textContent(),latina[0].sha256);
+      assert.equal(await page.locator('.documentary-note').count(),0);
+      for(const [key,[role,,count,digest,description]] of recentDocuments){
+        const source=documents.find(n=>n.authority_key===key);
+        await page.locator('#national-authority').selectOption(key);
+        assert.equal(await page.locator('#national-count').innerText(),count+' presenze · 1 elenco');
+        assert.match(await page.locator('.documentary-note').innerText(),description);
+        assert.equal(await page.locator('.national-series li a').getAttribute('href'),source.source_url);
+        assert.equal(await page.locator('.national-series code').textContent(),digest);
+        assert.equal(await page.locator('#pos-list summary').count(),1);
+        assert.ok((await page.locator('#pos-list summary').innerText()).includes(
+          role==='listed'?'Iscrizione riportata':'Domanda documentata'));
+        assert.ok(await page.locator('#company-csv').isDisabled());
+      }
       for(const [key,total] of [['oristano',125],['savona',135],['venezia',662],['biella',248],['como',413],['taranto',628],['potenza',1063],['brescia',3187],['brindisi',448],['cagliari',837],['lucca',463]]){
         await page.locator('#national-authority').selectOption(key);
         const label=await page.locator('#national-count').innerText();

@@ -217,6 +217,21 @@ function nationalHeader(){
   </div>`;
 }
 
+function documentaryNote(rows){
+  if(rows.length!==1||rows[0].coverage!=='documentary_only')return '';
+  const row=rows[0];
+  const notes={
+    'isernia-observed-20261226':'Per Isernia contiamo solo le iscrizioni datate nelle tabelle con intestazione verificata. La fonte delle prime domande resta da individuare.',
+    'rovigo-observed-20261226':'Per Rovigo contiamo solo le iscrizioni datate concordanti nelle due letture del documento. Le domande e le righe dubbie restano escluse.',
+    'la-spezia-observed-20261226':'Per La Spezia contiamo le 13 domande datate nella tabella della Prefettura.',
+    'vibo-valentia-observed-20261226':'Per Vibo Valentia contiamo solo le domande datate e concordanti tra le due letture. Le righe ripetute o dubbie e l’elenco delle iscritte restano fuori dal conteggio.',
+    'latina-observed-20261225':'Per Latina includiamo solo le domande datate che coincidono nelle due letture del documento. Le imprese iscritte restano da verificare.'
+  };
+  if(['livorno','pavia'].includes(row.authority_key))return 'Per Livorno e Pavia contiamo le sole righe con stato «iscritta» e data di scadenza leggibile.';
+  if(row.authority_key==='reggio-emilia')return 'Per Reggio Emilia si considera l’elenco ordinario.';
+  return Object.hasOwn(notes,row.source_key)?notes[row.source_key]:'';
+}
+
 function presencePanel(seriesKey='all',companies=null){
   const data=PRESENCES;
   const roles={listed:'Iscritte e rinnovi',applicant:'Domande',listed_and_applicant:'Elenco congiunto',operational_mixed:'Elenco misto'};
@@ -224,6 +239,7 @@ function presencePanel(seriesKey='all',companies=null){
     .sort((a,b)=>b.reference_date.localeCompare(a.reference_date)||a.authority_name.localeCompare(b.authority_name,'it'));
   const total=rows.reduce((n,r)=>n+r.presences,0);
   const detail=seriesKey==='all'&&STATUS_TOTALS.find(r=>r.authority===presenceAuthority&&r.total===total&&rows.every(x=>x.reference_date===(r.dates?.[x.population_scope]||r.day)));
+  const note=documentaryNote(rows);
   const html=rows.map(r=>{
     const observed=r.date_basis==='observation'||r.coverage==='documentary_only';
     const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?'Iscrizioni riportate':roles[r.population_scope]||r.population_scope;
@@ -239,11 +255,7 @@ function presencePanel(seriesKey='all',companies=null){
     ${detail?`<p>${fmt(detail.listed)} iscritte · ${fmt(detail.renewal_update_in_progress)} aggiornamenti in corso · ${fmt(detail.pending)} domande</p>`:''}
     ${rows.some(r=>r.coverage==='corporate_only')?'<p>Copertura societaria parziale. Sono conteggiate solo le posizioni societarie verificate. Zero schede pubblicabili non significa nessuna domanda.</p>':''}
     ${rows.some(r=>r.coverage==='documentary_only')?'<p>La copertura documentale comprende le sole righe verificate di un elenco per Prefettura. Ogni data indica quando abbiamo osservato la fonte. La validità delle iscrizioni e lo stato attuale delle domande restano da verificare.</p>':''}
-    ${rows.some(r=>r.coverage==='documentary_only'&&['livorno','pavia'].includes(r.authority_key))?'<p>Per Livorno e Pavia contiamo le sole righe con stato «iscritta» e data di scadenza leggibile.</p>':''}
-    ${rows.some(r=>r.coverage==='documentary_only'&&r.authority_key==='reggio-emilia')?'<p>Per Reggio Emilia si considera l’elenco ordinario.</p>':''}
-    ${rows.some(r=>r.source_key==='la-spezia-observed-20261226')?'<p>Per La Spezia contiamo le 13 domande datate nella tabella della Prefettura. Lo stato attuale delle pratiche resta da verificare.</p>':''}
-    ${rows.some(r=>r.source_key==='vibo-valentia-observed-20261226')?'<p>Per Vibo Valentia contiamo solo le domande datate e concordanti tra le due letture. Le righe ripetute o dubbie e l’elenco delle iscritte restano fuori dal conteggio.</p>':''}
-    ${rows.some(r=>r.source_key==='latina-observed-20261225')?'<p>Per Latina includiamo solo le domande datate che coincidono nelle due letture del documento. Le imprese iscritte restano da verificare.</p>':''}
+    ${note?`<p class="documentary-note">${esc(note)}</p>`:''}
     <p>Le Prefetture possono avere pubblicato edizioni successive. Le nuove acquisizioni attendono la verifica e l’approvazione. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a></p>
     <div id="company-information"></div>
     <ul class="national-series" tabindex="0" aria-label="Elenchi per data">${html}</ul>

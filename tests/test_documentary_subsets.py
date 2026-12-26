@@ -10,6 +10,10 @@ from white_list_archive.publishing import observations, presences, minimal_posit
 
 
 EXPECTED = {
+    'isernia': ('listed', '2026-12-26', 42,
+                  '5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b'),
+    'rovigo': ('listed', '2026-12-26', 285,
+                  '35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e'),
     'la-spezia': ('applicant', '2026-12-26', 13,
                   'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7'),
     'vibo-valentia': ('applicant', '2026-12-26', 218,
@@ -24,7 +28,8 @@ def test_one_documentary_group_only_for_the_reviewed_authority(key, monkeypatch)
     output = presences.exports(folder)
     national = json.loads(output["presenze.json"])
     [row] = [s for s in national["series"] if s["authority_key"] == key]
-    assert row["authority_name"] == observations.AUTHORITY_NAMES[key]
+    assert row["authority_name"] == observations.AUTHORITY_NAMES.get(key, "Prefettura di " + key.title())
+    assert row["source_key"] == key + "-observed-" + day.replace("-", "")
     assert row["coverage"] == "documentary_only" and row["date_basis"] == "observation"
     assert (row["population_scope"], row["reference_date"], row["presences"],
             row["sha256"]) == (role, day, n, digest)
@@ -43,6 +48,8 @@ def test_one_documentary_group_only_for_the_reviewed_authority(key, monkeypatch)
                             series={row["source_key"]: dict(date=day, cells={status: n})})
     with pytest.raises(ValueError, match="Replace the observation"):
         observations.append_observations(dict(series=[row], total=n, authorities=1, partial_authorities=1))
+    with pytest.raises(ValueError, match="Unsafe documentary cohort"):
+        minimal_positions.render(folder, b'{"records":[]}', {"series": [{"key": row["source_key"]}]})
     row["presences"] = 9
     with pytest.raises(ValueError, match="Unsafe documentary cohort"):
         render()

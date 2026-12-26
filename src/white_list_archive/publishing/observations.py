@@ -4,6 +4,8 @@ neither edition dates nor a determination of current administrative status.
 The separately dated, paired Word review is documented in docs/operations/latina-applications-2026-12-25.md.
 The additional protected comparisons are documented in docs/operations/observations-2026-12-26.md.
 The HTML observation is documented in docs/operations/la-spezia-applications-2026-12-26.md.
+See docs/operations/rovigo-observations-2026-12-26.md for the protected check.
+See docs/operations/isernia-observations-2026-12-26.md for the protected check.
 Layout: grid width (XLSX header rows), secondary field and date (zero based).
 Optional fourth and fifth columns specify name and exact ISCRITTA status.
 For Livorno and Pavia the checked date is expiry, never an edition date.
@@ -15,6 +17,27 @@ AUTHORITY_NAMES = {
 }
 
 OBSERVATIONS = {
+    "isernia": {
+        "file": "isernia-listed.pdf",
+        "observed_on": "2026-12-26",
+        "role": "listed",
+        "date_field": "listing",
+        "count": 42,
+        "url": "https://prefettura.interno.gov.it/sites/default/files/11/2026-11/elenco_ditte_iscritte_alla_w-25.11.2026.pdf",
+        "sha256": "5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b",
+        "byte_size": 2428389
+    },
+    "rovigo": {
+        "file": "rovigo-listed.doc",
+        "companion": "rovigo-applicants.doc",
+        "observed_on": "2026-12-26",
+        "role": "listed",
+        "date_field": "listing",
+        "count": 285,
+        "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-wl_1.doc",
+        "sha256": "35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e",
+        "byte_size": 490496
+    },
     "la-spezia": {
         "file": "la-spezia-applicants.html",
         "observed_on": "2026-12-26",
