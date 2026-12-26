@@ -15,3 +15,9 @@ Per Agrigento si rilegge l’elenco delle domande, controllando ordine, numerosi
 La distribuzione del 2026 usata da #217 ha otto anni estremi già segnalati e un’ulteriore scadenza con anno `0027` a Pordenone. Cinque delle nove segnalazioni coincidono con le 23 domande successive all’edizione. Le osservazioni distinte sono 27. I PDF ne documentano 23 e il foglio di Fermo altre tre. Per una domanda di Taranto rimane necessaria l’acquisizione HTML storica del 7 settembre. La selezione `public-data-51875676598-1` comprende invece 25 avvisi cronologici, tutti riscontrati. Un riscontro dimostra cosa è stato pubblicato. L’eventuale errore materiale resta da chiarire con una fonte successiva.
 
 Per riprodurre le verifiche da una copia Git completa con Python, pdfplumber, openpyxl e pdftotext eseguire `PYTHONPATH=src python scripts/review_temporal_evidence.py`. I documenti restano temporanei. I conteggi per le fonti ancora da esaminare restano distinti dai riscontri ottenuti.
+
+## Taranto del 7 settembre 2026
+
+Il [controllo dedicato](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/workflows/taranto-archive-date.yml) verifica nella PR soltanto la distribuzione storica e il perimetro di 212 domande. Su `main`, dopo il controllo pubblico, il processo protetto tenta una singola lettura per l'impronta presente nella distribuzione immutabile. Non accetta parametri di ricerca, non enumera documenti, non usa il database e non scrive nell'archivio. I dati restano temporanei sul runner. Non vengono caricati artefatti.
+
+Il riscontro positivo richiede sia la riproduzione dell'impronta semantica autorizzata per l’intera serie sia il confronto della quinta cella della domanda segnalata. Se la copia manca, il controllo conserva lo stato sospeso. Distinguere il messaggio di conferma dalla semplice conclusione tecnica del job. Un errore di accesso, una discordanza di contenuto o un esito mancante non valgono come verifica.
