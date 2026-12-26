@@ -31,3 +31,27 @@ Il portale ricalcola tutte le serie del registro ad ogni pubblicazione. Verifica
 Per le nuove decisioni con una ricevuta aggregata in `review_receipts/`, il coordinatore autentica il job e conserva solo i campi necessari alla scheda. Il controllo esistente del portale riproduce `company_review.py` sul checkout con la storia Git completa prima del merge e, per un nuovo asset, nel job protetto prima della distribuzione. Verifica che la parte istruttoria sia invariata e che la decisione separata e il suo digest coincidano. Questo controllo non sostituisce il riesame del riuso, non crea un worker e non attribuisce approvazioni.
 
 Per le verifiche di riuso e le richieste di rettifica si applicano i [criteri del progetto](../criteri-riuso.md). Nessun automatismo conferisce una licenza generale sulle fonti o autorizza la pubblicazione dei dati personali esclusi.
+
+
+### Edizione del 27 dicembre 2026 · società unipersonali
+
+Su indicazione del curatore si aggiungono le 373 osservazioni verificate nella
+[prova del portale](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52024958416/job/160857720109).
+La decisione riguarda solo le serie nazionali invariate del registro pubblico
+con impronta `c1f935b54d1cd49729ce7b6b81824af9379e1fc674c0ae52ac144867072225b7`.
+L'impronta delle righe ordinate con chiave e data di edizione è
+`436c2ac1efd44f286c25935028d68c84a9752645791e0c7d92fdad4527f83646`.
+
+La dicitura finale «unipersonale» o «a socio unico» non contraddice una forma
+SRL, SRLS o SPA esplicita e univoca. Si mantengono gli altri controlli sui
+campi e sull'identità. L'identificativo societario consente di collegare la
+presenza alla fonte per ricerca e verifica. Restano consultabili forma,
+stato documentale, date e sezioni riconosciute. La denominazione originale
+resta nella fonte. Il formato dell'indice non ammette questi suffissi nel
+campo nome e rimuoverli falserebbe la denominazione. Non si aggiungono nomi
+di soci, indirizzi, note o recapiti. Non si desume chi sia il socio.
+
+Le 15 serie già sostituite sono escluse. Le ulteriori sostituzioni ritirano
+le righe precedenti senza estendere questa decisione ai nuovi dati. Un diverso
+registro di base richiede un riesame. Si applicano i canali di rettifica e
+le verifiche di riuso dell'indice. Riferimento operativo #759.
