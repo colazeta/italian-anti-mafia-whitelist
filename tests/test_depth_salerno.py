@@ -1,0 +1,180 @@
+"""Synthetic Salerno collections only. No external traffic or original records."""
+from html import escape
+from pathlib import Path
+
+import pytest
+
+
+@pytest.fixture
+def reader(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    import depth_salerno as m
+    return m
+
+
+def key(i):
+    seed = f"01{i:05}123"
+    total = sum(sum(map(int, str(int(n) * (1 + j % 2)))) for j, n in enumerate(seed))
+    return seed + str(-total % 10)
+
+
+def listing(i):
+    return [f"PRIVATE & test {i}", "Comune di prova", "", key(i), "01-08-2026", "01-08-2027", ""]
+
+
+def application(m, i, sections=()):
+    record = listing(i)
+    status = "Iscritta in White List fino al " + record[5] if sections else ""
+    return [key(i), *record[:3], "15-06-2026", status, ". ".join(m._SECTIONS[n - 3] for n in sections or [3])]
+
+
+def reconcile(m, sectors, applicants):
+    return m._reconcile([[tuple(row) for row in table] for table in sectors],
+                        [tuple(row) for row in applicants])
+
+
+def test_identity_per_sector_and_not_per_application(reader):
+    m = reader
+    sector = [[listing(1)], [listing(1), listing(2)]]
+    requests = [application(m, 1, [3, 4]), application(m, 2, [4]), application(m, 3)]
+    result = reconcile(m, sector, requests)
+    assert result == dict(listed=2, applicant=1, listed_rows=3, applicant_rows=3,
+                          section_i=1, listed_repetitions=1, listed_excluded_rows=0,
+                          applicant_excluded_rows=0)
+
+
+@pytest.mark.parametrize(("column", "bad"), [
+    (0, "Other"), (1, "Other"), (2, "Other"), (3, key(1).lstrip("0")), (4, "03-08-2026"),
+    (5, "23-04-2027"), (6, "X"),
+])
+def test_bad_row_in_another_section_disqualifies_the_whole_identity(reader, column, bad):
+    m = reader
+    mismatched = listing(1)
+    mismatched[column] = bad
+    result = reconcile(m, [[listing(1)], [mismatched]], [application(m, 1, [3, 4])])
+    assert result["listed"] == result["applicant"] == 0
+    assert result["listed_excluded_rows"] == 2
+
+
+@pytest.mark.parametrize(("column", "bad"), [
+    (0, "01234567890"), (1, ""), (2, "-"), (4, "12-05-2027"), (4, "01-07-2011"),
+    (4, "31-02-2026"), (4, "01/05/2026"), (5, "In Aggiornamento"), (5, " "),
+    (5, "Iscritta in White List fino al 01-08-2027"), (6, "Other"), (6, ""),
+    (6, "Noli a caldo. Noli a caldo"),
+])
+def test_first_application_requires_explicit_date_identifiers_sections_and_empty_status(reader, column, bad):
+    row = application(reader, 1)
+    row[column] = bad
+    assert reconcile(reader, [], [row])["applicant"] == 0
+
+
+@pytest.mark.parametrize("kind", ["update", "expiry", "name", "date", "section", "repeated", "short",
+                                   "alternate", "also_listed", "same_sector"])
+def test_reject_ambiguous_evidence_even_in_excluded_records(reader, kind):
+    m = reader
+    sectors = [[listing(1)]]
+    requests = [application(m, 1, [3])]
+    if kind == "update":
+        requests[0][5] = "In Aggiornamento"
+    if kind == "expiry":
+        requests[0][5] = "Iscritta in White List fino al 02-08-2027"
+    if kind == "name":
+        requests[0][1] = "A different name"
+    if kind == "date":
+        requests[0][4] = "04-09-2026"
+    if kind == "section":
+        requests[0][6] = m._SECTIONS[3]
+    if kind == "repeated":
+        requests.append(application(m, 1))
+    if kind == "short":
+        other = application(m, 2)
+        other[0] = key(1).lstrip("0")
+        requests.append(other)
+    if kind == "alternate":
+        other = application(m, 2)
+        other[1] = "Private.TEST.1"
+        requests.append(other)
+    if kind == "also_listed":
+        requests[0][5] = ""
+    if kind == "same_sector":
+        sectors[0].append(listing(1))
+    result = reconcile(m, sectors, requests)
+    assert result["listed"] == result["applicant"] == 0
+
+
+def document(m, rows, number, is_page):
+    parts = ['<title>Prefettura di Salerno - White List</title><h4>Prefettura di Salerno</h4>']
+    if is_page:
+        parts.extend(f"<h5>{title}</h5>" for title in m._APPLICANT_TITLE)
+        action, field = "elencorichiedenti.php", ""
+        header, dates, n = m._APPLICANT_HEADER, (4,), m._APPLICATIONS
+        for label, page in (("Prima", 1), ("1", 1), ("2", 2), ("Ultima", 2)):
+            active = "active" if label == str(number) else ""
+            parts.append(f'<li class="{active}"><a href="?action=getfirms&amp;page={page}">{label}</a></li>')
+    else:
+        section = m._SECTIONS[number - 3]
+        parts.append(f"<h5>Sezione {m._NUMERALS[number - 3]}: <strong>{escape(section)}</strong></h5>")
+        action, field = "elencoditteiscritte.php", f'<input name="settore" value="{number}">'
+        header, dates, n = m._HEADER, (4, 5), len(rows)
+    parts.append(f'<form action="{action}"><input name="action" value="search">{field}'
+                 f'<input name="query" value=""></form><p>L’elenco contiene {n} righe</p>')
+    parts.append('<table class="table table-sm"><thead><tr>')
+    parts.extend(f'<th scope="col">{escape(title)}</th>' for title in header)
+    parts.append("</tr></thead><tbody>")
+    for row in rows:
+        parts.append("<tr>")
+        for j, value in enumerate(row):
+            style = ' style="width: 100px;"' if j in dates else ""
+            parts.append(f'<td{style}>{escape(value)}</td>')
+        parts.append("</tr>")
+    return ("".join(parts) + "</tbody></table>").encode()
+
+
+@pytest.fixture
+def sample(reader, monkeypatch):
+    m = reader
+    monkeypatch.setattr(m, "_PAGES", 2)
+    monkeypatch.setattr(m, "_APPLICATIONS", 51)
+    monkeypatch.setattr(m, "_SECTOR_ROWS", (10,) * 10)
+    sectors = [document(m, [listing(i) for i in range(10)], number, False) for number in range(3, 13)]
+    apps = [application(m, i, range(3, 13)) for i in range(10)] + [application(m, i) for i in range(10, 51)]
+    return sectors, [document(m, apps[:40], 1, True), document(m, apps[40:], 2, True)]
+
+
+def test_all_rows_jointly_reconciled_without_raw_output(reader, sample, capsys):
+    values = reader.review(*sample)
+    assert values == dict(listed=10, applicant=41, listed_rows=100, applicant_rows=51,
+                          listed_repetitions=90, listed_excluded_rows=0, section_i=10,
+                          applicant_excluded_rows=0)
+    assert capsys.readouterr() == ("", "")
+
+
+@pytest.mark.parametrize("change", ["order", "page", "missing", "extra", "drift", "query", "total",
+                                    "hidden", "minority", "reader", "trailing"])
+def test_fail_closed_on_drift_or_small_groups(reader, sample, change, capsys, monkeypatch):
+    sectors, pages = sample
+    if change == "order":
+        sectors.reverse()
+    if change == "page":
+        pages.reverse()
+    if change == "missing":
+        pages.pop()
+    if change == "extra":
+        sectors.append(sectors[0])
+    if change == "drift":
+        pages[0] = pages[0].replace(b"Data prima istanza", b"Data di aggiornamento")
+    if change == "query":
+        pages[0] = pages[0].replace(b'value=""', b'value="PRIVATE"')
+    if change == "total":
+        pages[1] = pages[1].replace(b"51 righe", b"52 righe")
+    if change == "hidden":
+        sectors[0] = sectors[0].replace(b"<tr>", b"<tr hidden>", 1)
+    if change == "minority":
+        sectors[0] = sectors[0].replace(b"01-08-2027", b"02-08-2027", 1)
+    if change == "reader":
+        monkeypatch.setattr(reader._Reader, "close", lambda self: self.rows[-1].__setitem__(1, "PRIVATE"))
+    if change == "trailing":
+        pages[-1] = pages[-1].replace(b"<td>", b"<td><a></a>", 1)
+    with pytest.raises(ValueError, match="^Salerno collection verification failed$"):
+        reader.review(sectors, pages)
+    assert capsys.readouterr() == ("", "")
