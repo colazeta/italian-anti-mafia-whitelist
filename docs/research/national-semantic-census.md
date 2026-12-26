@@ -54,6 +54,12 @@ Il modulo `semantic.internal_census` espone `audit(conn)` per una connessione ps
 
 La CI verifica il caso sintetico con una chiave composta. Il [pilota di Cosenza](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/workflows/cosenza-content-capture.yml) applica entrambe le letture alle due edizioni congelate, dopo il controllo di idempotenza e prima dell'esportazione. Il riepilogo del job mostra per ogni oggetto il numero di righe, gli attributi con almeno un valore SQL non nullo e i vincoli con corrispondenze. Il log riporta solo misure aggregate. Il confronto con le tabelle globali vale unicamente nel database effimero isolato del pilota. Non estendere i risultati alle altre autorità. Nessuna nuova connessione al database nazionale o esportazione di dati individuali.
 
+### Ferrara ordinaria · 20 settembre 2026
+
+La regola `ferrara-ordinary-source-section-v1` collega ciascuna osservazione alla precedente intestazione della [tabella originale](../sources/ferrara-operational-check-2026-09-20.md), solo con documento, autorità, registro, popolazione ed edizione corrispondenti. L'intestazione è citata tramite impronta del PDF e coordinate di pagina e riga. La sezione continua su più pagine fino alla successiva intestazione. Le continuazioni devono appartenere alla stessa sezione. La verifica indipendente confronta le nove intestazioni estratte dalle celle con le pagine iniziali rilevate nel testo PDF. I controlli del lettore originale restano invariati.
+
+Il censimento confronta le ripetizioni esatte prima e dopo l'aggiunta della sezione come dimensione separata. Il totale delle righe di fonte rimane invariato. Si mantiene il riferimento originale di ogni appartenenza, senza attribuire un settore canonico, inferire identità o accorpare righe. Le altre edizioni richiedono verifica autonoma. Il workflow Ferrara verifica l'originale, mentre il censimento periodico può applicare i riferimenti verificati al derivato selezionato anche offline.
+
 ## Prima rilevazione offline
 
 Riferimento [6c152bf](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/6c152bf22e9ca825f4a53e7733556e18a91a9f55), 26 dicembre 2026. La tabella è una base di confronto fissa. Per i risultati aggiornati usare il workflow.
