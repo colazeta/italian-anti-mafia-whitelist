@@ -100,9 +100,12 @@ if __name__ == "__main__":
         return public_snapshot.download(url, selector["files"][name]["bytes"])
 
     from refresh_queue import current
+    from white_list_archive.acquisition.source_review_alerts import source_review_alerts
     ledger = json.loads(Path("data/monitoring/national_coverage.json").read_bytes())
     state = frozen_state(revision)
     result = reconcile(ledger, selector, json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes()),
                        state, body("registry.json"), body("prefectures.csv"))
     result["selected_url_checks"] = current(ledger,state)
+    with Path("data/source_registry/pending_source_reviews.csv").open(encoding="utf-8") as reviews:
+        result["source_review_alerts"] = source_review_alerts(csv.DictReader(reviews), state)
     print(json.dumps(dict(result, robot_revision=revision), indent=2))
