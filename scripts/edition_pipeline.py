@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 import re
 
-from white_list_archive.acquisition import capture_bindings as bindings
+from white_list_archive.acquisition import capture_bindings as bindings, changed_pins
 from white_list_archive.acquisition.archive_selection import _indexed_capture
 from white_list_archive.publishing.frozen_release import configuration_sha256 as digest
 
@@ -171,6 +171,7 @@ def plan(census, revision, selector, national, state, catalog, gaps, review_url,
     if first is not None and set(first) != set(missing):
         raise ValueError('Mismatched first edition evidence')
     work = []
+    proposals = {}
     for key, route in sorted(missing.items()):
         delivery = (first or {}).get(key, {})
         item = dict(authority=key, register=None, intake=route, action=delivery.get('next_action',route))
@@ -179,8 +180,14 @@ def plan(census, revision, selector, national, state, catalog, gaps, review_url,
                 if not re.fullmatch('[a-f0-9]{64}',delivery[field]):
                     raise ValueError('Invalid first delivery reference')
                 item[field] = delivery[field]
+        if 'pin_review_sha256' in delivery:
+            if item['action'] != 'review_changed_inputs':
+                raise ValueError('Unexpected acquisition review')
+            rows = changed_pins.reproduce(robots[key], state['robots'][key], revision,
+                                          delivery['pin_review_sha256'], review_url, digest)
+            proposals[key] = rows
+            item['binding_sha256'] = digest(rows)
         work.append(item)
-    proposals = {}
     for (key, register), group in sorted(groups.items()):
         robot = robots[key]
         item = dict(authority=key, register=register, action=selected_route(group, checks))
