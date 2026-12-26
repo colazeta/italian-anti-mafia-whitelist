@@ -118,6 +118,21 @@ def _first(row):
     return day, sectors
 
 
+def _documented_period(record, day):
+    # Called only after exact identity, validated key, sectors and literal
+    # status/expiry agreement. Do not assign a duration or infer a renewal.
+    if record[6] or not all(re.fullmatch(r"[0-9]{2}-[0-9]{2}-[0-9]{4}", s)
+                            for s in record[4:6]):
+        return None
+    try:
+        start, end = (datetime.strptime(s, "%d-%m-%Y").date() for s in record[4:6])
+    except ValueError:
+        return None
+    if not day <= start <= OBSERVED or end <= start:
+        return None
+    return "documented" if OBSERVED <= end else "historical"
+
+
 def _reconcile(sectors, applications, audit=None):
     # Index every occurrence before screening. Malformed keys and discordant
     # names can veto a candidate but cannot be used to merge two identities.
@@ -136,6 +151,7 @@ def _reconcile(sectors, applications, audit=None):
         requests.update(_keys(row[0]))
     outcomes = {}
     rejected = Counter()
+    recovered = Counter()
 
     def hold(raw, reason):
         rejected[reason] += 1
@@ -173,6 +189,10 @@ def _reconcile(sectors, applications, audit=None):
             hold(row[0], "status")
             continue
         if not _candidate(record):
+            period = _documented_period(record, day)
+            if period:
+                recovered["request_" + period] += 1
+                recovered["sector_" + period] += len(group)
             hold(row[0], "update" if record[6] else "dates")
             continue
         if day > datetime.strptime(record[4], "%d-%m-%Y").date():
@@ -189,6 +209,9 @@ def _reconcile(sectors, applications, audit=None):
         _check(excluded.pop('accepted', 0) == included_rows)
         _check(sum(excluded.values()) == physical - included_rows)
         _check(sum(rejected.values()) == len(applications) - listed - first)
+        # Separate documentary cohort within legacy date failures. Keep
+        # the signed edition and its historical accounting reproducible.
+        audit.update(recovered)
         audit.update({'sector_' + k: v for k, v in excluded.items()})
         audit.update({'request_' + k: v for k, v in rejected.items()})
     return dict(listed=listed, applicant=first, listed_rows=physical, applicant_rows=len(applications),

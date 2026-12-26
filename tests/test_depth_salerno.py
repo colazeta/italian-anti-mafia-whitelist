@@ -188,3 +188,25 @@ def test_balance_excluded_occurrences(reader):
                                [tuple(application(reader, 1, [3]))], audit)
     assert result['listed_excluded_rows'] == 2
     assert audit == {'sector_update': 1, 'sector_unmatched': 1, 'request_update': 1}
+
+
+
+@pytest.mark.parametrize("end, expected", [
+    ("02-08-2027", "documented"), ("26-12-2026", "documented"),
+    ("25-12-2026", "historical"), ("31-02-2027", None), ("01-08-2026", None),
+])
+def test_documentary_period_deduplicates_without_rewriting_snapshot(reader, end, expected):
+    record = listing(1)
+    record[5] = end
+    app = application(reader, 1, [3, 4])
+    app[5] = "Iscritta in White List fino al " + end
+    audit = {}
+    sectors = [[tuple(record)], [tuple(record)]]
+    result = reader._reconcile(sectors, [tuple(app)], audit)
+    assert result["listed"] == 0
+    assert audit.pop("sector_dates") == 2 and audit.pop("request_dates") == 1
+    assert audit == ({"request_" + expected: 1, "sector_" + expected: 2} if expected else {})
+    app[4] = "02-08-2026"
+    audit = {}
+    reader._reconcile(sectors, [tuple(app)], audit)
+    assert audit == {"sector_dates": 2, "request_dates": 1}
