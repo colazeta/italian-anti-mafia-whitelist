@@ -326,7 +326,7 @@
       root.innerHTML=
         `<h1>Storico per Prefettura</h1>
           <p class="intro">Confronto fra edizioni della stessa serie. Più file con dati identici contano come una sola edizione.</p>`+
-        section('Selezione',`<div class="toolbar history-prefecture-select"><label for="h-authority">Prefettura</label><select id="h-authority">${authorityScores.map(a=>option(a.key,a.name,state.authority)).join('')}</select></div><p>${fmt(editions.length)} edizioni · ${fmt(editions.reduce((n,e)=>n+e.document_versions,0))} versioni documentali · ${fmt(editions.reduce((n,e)=>n+e.check_count,0))} controlli registrati · ${fmt(groups.length)} serie di elenchi.</p>`)+
+        section('Selezione',`<div class="toolbar history-prefecture-select"><label for="h-authority">Prefettura</label><select id="h-authority">${authorityScores.map(a=>option(a.key,a.name,state.authority)).join('')}</select></div><p>${fmt(editions.length)} edizioni di dati distinte · ${fmt(editions.reduce((n,e)=>n+e.document_versions,0))} versioni documentali · ${fmt(editions.reduce((n,e)=>n+e.check_count,0))} controlli registrati · ${fmt(groups.length)} serie di elenchi.</p>`)+
         section('Ultime due edizioni confrontabili',`${seriesTable(groups)}`)+
         detail(groups)+
         section('Edizioni archiviate',`${editionsTable(editions)}`);
