@@ -7,6 +7,11 @@ on:
       - 'scripts/check_external_tables.py'
       - 'scripts/survey_external_tables.py'
       - 'scripts/preserve_salerno_review.py'
+      - 'scripts/depth_receipts.json'
+      - 'scripts/depth_replay.py'
+      - 'scripts/depth_salerno.py'
+      - 'scripts/depth_sondrio.py'
+      - 'scripts/depth_varese.py'
       - 'scripts/review_sondrio.py'
       - 'scripts/review_varese.py'
       - 'scripts/review_salerno.py'
@@ -18,7 +23,7 @@ on:
         description: Source to verify
         required: true
         type: choice
-        options: [all, sondrio, varese, salerno, observations]
+        options: [all, sondrio, varese, salerno, observations, depth]
         default: all
 
 permissions:
@@ -54,6 +59,12 @@ jobs:
           selected="$REQUESTED"
           survey=yes
           review=no
+          depth=no
+          if [ "$REQUESTED" = depth ]; then
+            selected=all
+            depth=yes
+            survey=no
+          fi
           if [ "$REQUESTED" = observations ]; then
             selected=all
             review=yes
@@ -66,6 +77,12 @@ jobs:
             if grep -Eq '^scripts/(check_external_tables|survey_external_tables)\.py$' <<<"$changes"; then
               selected=all
             fi
+            if grep -Eq '^scripts/depth_((replay|salerno|sondrio|varese)\.py|receipts\.json)$' <<<"$changes"; then
+              depth=yes
+              if ! grep -Eq '^scripts/(check_external_tables|survey_external_tables|preserve_salerno_review)\.py$' <<<"$changes"; then
+                survey=no
+              fi
+            fi
             if grep -Eq '^scripts/review_(sondrio|varese|salerno|external_observations)\.py$' <<<"$changes"; then
               selected=all
               review=yes
@@ -74,13 +91,14 @@ jobs:
               fi
             fi
           fi
+          echo "depth=$depth" >> "$GITHUB_OUTPUT"
           echo "survey=$survey" >> "$GITHUB_OUTPUT"
           echo "review=$review" >> "$GITHUB_OUTPUT"
           case "$selected" in all|salerno|sondrio|varese) ;; *) exit 1 ;; esac
           printf 'authority=%s\n' "$selected" >> "$GITHUB_OUTPUT"
       - name: Validate offline fixtures
         id: fixtures
-        run: python -m pytest -q tests/test_check_external_tables.py tests/test_preserve_salerno_review.py tests/test_review_sondrio.py tests/test_review_varese.py tests/test_review_salerno.py tests/test_review_external_observations.py
+        run: python -m pytest -q tests/test_check_external_tables.py tests/test_preserve_salerno_review.py tests/test_review_sondrio.py tests/test_review_varese.py tests/test_review_salerno.py tests/test_review_external_observations.py tests/test_depth_{replay,sondrio,salerno,varese}.py
       - name: Verify documentary subset of sondrio
         if: ${{ !cancelled() && steps.targets.outputs.review == 'yes' && steps.fixtures.outcome == 'success' && (steps.targets.outputs.authority == 'all' || steps.targets.outputs.authority == 'sondrio') }}
         env: &storage
@@ -129,3 +147,27 @@ jobs:
           set -euo pipefail
           umask 077
           python scripts/preserve_salerno_review.py
+
+      - name: Replay archived collections for sondrio
+        if: ${{ !cancelled() && steps.targets.outputs.depth == 'yes' && steps.fixtures.outcome == 'success' }}
+        env: *storage
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/depth_replay.py sondrio
+
+      - name: Replay archived collections for salerno
+        if: ${{ !cancelled() && steps.targets.outputs.depth == 'yes' && steps.fixtures.outcome == 'success' }}
+        env: *storage
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/depth_replay.py salerno
+
+      - name: Replay archived collections for varese
+        if: ${{ !cancelled() && steps.targets.outputs.depth == 'yes' && steps.fixtures.outcome == 'success' }}
+        env: *storage
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/depth_replay.py varese
