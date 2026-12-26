@@ -46,20 +46,20 @@
       "source_key": "reggio-calabria-listed",
       "population_scope": "listed",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/reggio-calabria/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/white-list-foglio-unico-nuove-attivita-02-dic-2026.pdf",
-      "sha256": "446975a169f90c9d0200be0eaa73965e4d8cec0a4cbef3a40a2f96491c12893b",
-      "byte_size": 283916,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49110160283/job/151067824562"
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/white-list-foglio-unico-nuove-attivita-16-dic-2026.pdf",
+      "sha256": "d6aa0d7d80edca1f0bdb0b1783d39c0f7a8aae3003079e310fcef2800568beab",
+      "byte_size": 286956,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51963581770/job/160662381149"
     },
     {
       "authority_key": "reggio-calabria",
       "source_key": "reggio-calabria-applicants",
       "population_scope": "applicant",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/reggio-calabria/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-richieste-iscrizioni-white-list-foglio-del-02-dic-2026.pdf",
-      "sha256": "d559adfd3b22549b9f617186f7e8b7330af15ae243c86b31180d969ba7e4374c",
-      "byte_size": 351388,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49110160283/job/151067824562"
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-richieste-iscrizioni-white-list-foglio-del-16-dic-2026.pdf",
+      "sha256": "4268aaaeb290cdd78e807b17ce4f32c62ae9c0e435c880fb64ddaf2cb830b791",
+      "byte_size": 378998,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51963581770/job/160662381149"
     },
     {
       "authority_key": "rovigo",
@@ -86,20 +86,20 @@
       "source_key": "savona-listed",
       "population_scope": "listed",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/whitelist-175-3.pdf",
-      "sha256": "2a1cc92579061b2d374db85a9f8f2dbd6d8ed7c2375f1dcc5ead7df9e5bb1ed2",
-      "byte_size": 347003,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50348224020/job/155318315189"
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/whitelist-226-1.pdf",
+      "sha256": "9c836659bdb172982f6f53225de69fd9c356890d1a31687241753af7ed095bfc",
+      "byte_size": 346908,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51963581770/job/160662381149"
     },
     {
       "authority_key": "savona",
       "source_key": "savona-applicants",
       "population_scope": "applicant",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/richieste-175-2.pdf",
-      "sha256": "b8893f4a9ddb8fe092e334c980679957b9d39dffa8b2a6c32efc3f903d2dacf7",
-      "byte_size": 27738,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50348224020/job/155318315189"
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/richieste-226-1.pdf",
+      "sha256": "8aa6a54cf13ace64ae60a4a1376b966a8e8acd7500c8a04942fba824bfe21008",
+      "byte_size": 29524,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51963581770/job/160662381149"
     },
     {
       "authority_key": "venezia",
@@ -186,10 +186,10 @@
       "source_key": "treviso-listed",
       "population_scope": "listed",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/treviso/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/95/2026-12/imprese-iscritte-nella-white-list-15.12.26.pdf",
-      "sha256": "a5927f45ab686a07a51e78ce23c3db76a8e3b0da51bd6050872d0d84be3ad3f8",
-      "byte_size": 812364,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50348224020/job/155318315189"
+      "url": "https://prefettura.interno.gov.it/sites/default/files/95/2026-12/imprese-iscritte-nella-white-list-21.12.26-bis.pdf",
+      "sha256": "99c3111cf95ab1f28ab8aca5fa447d949bfd1de7fe91117364e37bf9880fce35",
+      "byte_size": 1066413,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51963581770/job/160662381149"
     },
     {
       "authority_key": "treviso",
@@ -199,7 +199,7 @@
       "url": "https://prefettura.interno.gov.it/sites/default/files/95/2026-11/imprese-in-attesa-d-iscrizione-nella-white-list-19.11.26.pdf",
       "sha256": "0c6a6caa39ea0d4f954d3855ea5ae4aff87be4e51f27aa87a07b490c530ab20d",
       "byte_size": 220111,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50348224020/job/155318315189"
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51963581770/job/160662381149"
     },
     {
       "authority_key": "brescia",
