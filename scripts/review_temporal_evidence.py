@@ -1,5 +1,6 @@
 """Public logs contain only diagnostics on entire editions. No row artefacts."""
 
+import argparse
 import gzip
 import hashlib
 import importlib
@@ -7,7 +8,6 @@ import io
 import json
 import subprocess
 import tempfile
-import urllib.error
 from collections import Counter, defaultdict
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -23,6 +23,7 @@ from white_list_archive.semantic.temporal_review import (
     projected_date,
     targets,
     verify_projection,
+    verify_temporal_counts,
 )
 
 OLD = "public-data-36342687206-1"
@@ -140,7 +141,7 @@ def check_agrigento(batch, selected):
     )
 
 
-def check(cfg, releases, path):
+def check(cfg, releases, path, originals=None):
     key = cfg["source_key"]
     if key == "pordenone-provincial-listed":
         return {
@@ -164,18 +165,22 @@ def check(cfg, releases, path):
     digests = {r["capture_sha256"] for rows in releases.values() for r in rows}
     if len(digests) != 1 or (not html and cfg["sha256"] not in digests):
         raise ValueError("Unbound capture")
-    try:
+    digest = next(iter(digests))
+    if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
+        raise ValueError("Invalid source fingerprint")
+    local = originals / digest if originals is not None else None
+    if local and local.is_file():
+        body = local.read_bytes()
+    elif html:
+        # Mutable pages are not a replacement for the approved archived HTML.
+        return {
+            tag: Counter(archive_required=sum(len(targets(r)) for r in rows))
+            for tag, rows in releases.items()
+        }
+    else:
         body = public_snapshot.download(cfg["resource_url"], 32 * 1024 * 1024)
-    except (urllib.error.URLError, TimeoutError, ConnectionError):
-        return {
-            tag: Counter(unavailable=sum(bool(targets(r)) for r in rows))
-            for tag, rows in releases.items()
-        }
-    if hashlib.sha256(body).hexdigest() not in digests:
-        return {
-            tag: Counter(replaced=sum(bool(targets(r)) for r in rows))
-            for tag, rows in releases.items()
-        }
+    if hashlib.sha256(body).hexdigest() != digest:
+        raise ValueError("Different source bytes")
     path.write_bytes(body)
     independent = {}
     if key in applicant_pages.PROFILES:
@@ -252,6 +257,13 @@ def check(cfg, releases, path):
 
 
 def main():
+    arg = argparse.ArgumentParser()
+    arg.add_argument(
+        "--originals",
+        type=Path,
+        help="Private directory of immutable originals, named by exact SHA-256",
+    )
+    args = arg.parse_args()
     directory = Path("data/publication")
     current = json.loads((directory / "public_snapshot.json").read_bytes())
     public_snapshot.validate_manifest(current)
@@ -296,7 +308,7 @@ def main():
             groups[row["source_key"]].append(row)
         totals[tag] = Counter(
             pending_review=sum(
-                bool(targets(r)) for r in rows if r["source_key"] not in SOURCES
+                len(targets(r)) for r in rows if r["source_key"] not in SOURCES
             )
         )
         for key in SOURCES:
@@ -317,7 +329,9 @@ def main():
         for slot, releases in tasks.items():
             key = slot[0]
             try:
-                results = check(cfgs[slot], releases, Path(work) / "source.pdf")
+                results = check(
+                    cfgs[slot], releases, Path(work) / "source.pdf", args.originals
+                )
                 for tag, counts in results.items():
                     totals[tag].update(counts)
                     print(
@@ -341,6 +355,9 @@ def main():
                 )
                 failed.append(key)
     print("Temporal evidence", json.dumps(totals, sort_keys=True))
+    for tag, rows in (("historical", historical), ("selected", selected)):
+        verify_temporal_counts(totals[tag], rows, tag == "historical")
+
     if failed:
         raise ValueError("Incomplete source checks")
 

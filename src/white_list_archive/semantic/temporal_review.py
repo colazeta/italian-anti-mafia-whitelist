@@ -126,3 +126,20 @@ def verify_projection(parsed, release):
         raw = index.pop(chosen["record_locator"], None)
         if not raw or any(raw.get(k) != chosen.get(k) for k in fields):
             raise ValueError("Temporal observation changed")
+
+
+def verify_temporal_counts(report, rows, historical):
+    """Require a complete partition and protect the previously verified scope."""
+    expected = sum(len(targets(row)) for row in rows)
+    if sum(report.values()) != expected or any(v < 0 for v in report.values()):
+        raise ValueError("Temporal checks do not reconcile")
+    if (
+        report.get("unconfirmed_cell")
+        or report.get("raw_not_confirmed")
+        or report.get("raw_only")
+    ):
+        raise ValueError("Missing source support")
+    if historical and (
+        report.get("pending_review") or report.get("archive_required", 0) > 1
+    ):
+        raise ValueError("Historical coverage declined")

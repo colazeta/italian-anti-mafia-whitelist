@@ -78,3 +78,17 @@ class TemporalTest(unittest.TestCase):
         self.assertEqual(census([item])["later"], 1)
         self.assertEqual(census([item])["unparsed_rows"], 0)
         self.assertEqual(census([dict(item, source_key="other")])["unparsed_rows"], 1)
+
+    def test_temporal_coverage_cannot_drop_silently(self):
+        from white_list_archive.semantic.temporal_review import verify_temporal_counts
+
+        rows = [{"observed_expiry_date": "0027-01-05"}] * 2
+        verify_temporal_counts({"raw_and_page": 1, "archive_required": 1}, rows, True)
+        for report in [
+            {"raw_and_page": 1},
+            {"raw_only": 2},
+            {"archive_required": 2},
+            {"pending_review": 2},
+        ]:
+            with self.assertRaises(ValueError):
+                verify_temporal_counts(report, rows, True)
