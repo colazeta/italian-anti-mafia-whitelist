@@ -471,6 +471,14 @@ def compare(robot, snapshot, store, national, selector, revision, out):
                 observation = layout(item,raw)
                 if observation is not None:
                     out.setdefault('layout',{})[role] = observation
+                    if series == 'brindisi-applicants' and observation.get('state') == 'unreviewed_pdf_version':
+                        # Separate evidence only. Keep the existing hold, regardless of the comparison.
+                        try:
+                            from brindisi_version_comparison import compare_applicants
+                            out['version_comparison'] = compare_applicants(
+                                item, raw, store, frozen_state, _indexed_capture, _verified_capture, digest)
+                        except Exception:
+                            out['version_comparison'] = {'comparisons_unavailable': 1}
             except Exception:
                 out.setdefault('layout',{})[role] = dict(qualified=False, state='review_document_layout')
     if out['checks']:
