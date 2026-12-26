@@ -24,6 +24,7 @@ class PageProfileTest(unittest.TestCase):
     def test_denominators_and_edges(self):
         # Independent first-page cut, page count, last-page size and total.
         expected = {
+            "agrigento-applicants": (0, 16, 16, 306),
             "bari-listed": (41, 29, 19, 1065),
             "bari-applicants": (40, 14, 23, 605),
             "udine-listed": (20, 64, 22, 1431),
@@ -42,14 +43,16 @@ class PageProfileTest(unittest.TestCase):
                 self.assertEqual(
                     (len(profile.entries), sum(profile.entries)), (pages, count)
                 )
-                self.assertTrue(all(size > 0 for size in profile.entries))
+                self.assertTrue(all(size > 0 for size in profile.entries[1:]))
+                self.assertEqual(profile.entries[0], first)
                 values = [page_pointer(fixture(key, n)) for n in range(1, count + 1)]
                 self.assertEqual(len(set(values)), count)
                 self.assertNotIn(None, values)
                 if key.startswith("viterbo-"):
                     self.assertEqual(values, [f"p{p}" for p in range(1, pages + 1)])
                 else:
-                    self.assertEqual(values[first - 1], f"p1:company{first}")
+                    if first:
+                        self.assertEqual(values[first - 1], f"p1:company{first}")
                     self.assertEqual(values[first], "p2:company1")
                     self.assertEqual(values[-1], f"p{pages}:company{last}")
                 for n in (False, True, 0, -1, count + 1):
@@ -68,3 +71,9 @@ class PageProfileTest(unittest.TestCase):
         self.assertIsNone(
             page_pointer({**fixture("bari-listed", 1), "parser_version": "3"})
         )
+
+    def test_messina_public_revision_not_module_revision(self):
+        for key in ("messina-listed", "messina-applicants"):
+            item = fixture(key, 1)
+            self.assertEqual(item["parser_version"], "1")
+            self.assertIsNone(page_pointer({**item, "parser_version": "2"}))

@@ -88,3 +88,20 @@ class ReplayTest(unittest.TestCase):
         self.assertEqual(sum(outcome.values()), 12)
         with self.assertRaises(ValueError):
             combined_coverage(before, {"row": 7, "page": 1})
+
+    def test_page_and_table_order(self):
+        from white_list_archive.semantic.locator_replay import _attach_positions
+
+        rows = [{"source_row_ordinal": 1}, {"source_row_ordinal": 2}]
+        anchors = [
+            {"page": 2, "index": 1},
+            {"page": 3, "index": 2, "table": 1, "row": 5},
+        ]
+        parsed = _attach_positions(rows, anchors)
+        self.assertEqual(
+            [pointers(r["source_fields"]) for r in parsed], [["p2"], ["p3:t1:r5"]]
+        )
+        self.assertNotIn("source_fields", rows[0])
+        for bad in (anchors[:1], list(reversed(anchors))):
+            with self.assertRaises(ValueError):
+                _attach_positions(rows, bad)
