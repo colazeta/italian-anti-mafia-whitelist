@@ -1,4 +1,4 @@
-"""Read back the exact joint and paired XLSX files, with no public output rows."""
+"""Read back the exact joint or paired spreadsheet and Word originals, with no public output rows."""
 from contextlib import redirect_stderr, redirect_stdout
 from hashlib import sha256
 import io
@@ -17,13 +17,16 @@ from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, clie
 
 
 PAIRS = {
+    "latina": (("latina-robot-discovery", "b2bba382-3921-4461-b839-8f301e2e07c7"),
+               ("latina-robot-discovery", "300ddc52-b8ca-42a4-95d9-469263816d9c")),
     "mantova": (("mantova-robot-discovery", "f3d207ed-d658-42fc-92d5-867704c4c37c"),),
     "terni": (("terni-robot-discovery", "1932dcf5-f04f-4502-aba1-d5df34379480"),),
     "vicenza": (("vicenza-listed", "728ad71f-dfe7-4078-bff6-c6cf85e23291"), ("vicenza-applicants", "f0040a4b-73f4-48e0-9da5-71da54b0c6f2")),
 }
 METRICS = set(("listed applicant applicant_strict listed_rows applicant_rows review_distinct extra_listing_candidates "
                "text_listing_rows formula_rows layout_issues no_review no_note complete_dates exact_code "
-               "valid_code unique_code named formulas combined_rows unassigned_rows").split())
+               "valid_code unique_code named formulas sections listed_excluded_rows listed_agree_rows listed_repetitions "
+               "combined_rows unassigned_rows").split())
 METRICS.update(role + "_" + reason for role in ("listed", "applicant")
                for reason in ("collision", "repeated", "status", "sector", "date", "identifier",
                               "unusable", "secondary", "overlap"))
@@ -35,7 +38,7 @@ def require(ok):
 
 
 def pins(key):
-    if key == "vicenza":
+    if key in ("vicenza", "latina"):
         source = Path(__file__).parents[1] / "data/source_registry/reviewed_capture_bindings.json"
         pair = [r for r in json.loads(source.read_bytes())["bindings"] if r["authority_key"] == key]
         require([r["population_scope"] for r in pair] == ["listed", "applicant"])
@@ -56,12 +59,15 @@ def validate(metrics):
 
 
 def analyze(key, folder):
-    docs = [checked((folder / f"{i}.xlsx").read_bytes(), pin) for i, pin in enumerate(pins(key))]
+    docs = [checked((folder / f"{i}.bin").read_bytes(), pin) for i, pin in enumerate(pins(key))]
     if key == "terni":
         import depth_terni
         return dict(counts=validate(depth_terni.diagnostics(*docs)), candidate=False)
     if key == "mantova":
         import depth_mantova as reader
+        values = reader.diagnostics(*docs)
+    elif key == "latina":
+        import depth_latina as reader
         values = reader.diagnostics(*docs)
     else:
         import depth_vicenza as reader
@@ -85,7 +91,7 @@ def process(key, folder, progress):
         require(manifest["resource_url"] == pin["url"] and manifest["sha256"] == pin["sha256"]
                 and manifest["byte_size"] == pin["byte_size"])
         raw = checked(store.read_verified(manifest), pin)
-        with (folder / f"{i}.xlsx").open("xb") as target:
+        with (folder / f"{i}.bin").open("xb") as target:
             target.write(raw)
         evidence.append(dict(sha256=pin["sha256"], captured_at=manifest["captured_at"],
                              catalogue_sha256=receipt["catalogue_record_sha256"]))
