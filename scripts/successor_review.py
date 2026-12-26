@@ -223,22 +223,23 @@ def _verona_application_grid(rows, geometry, width, height, textpage, review, *,
                 if "name" in (cols := _columns(row)) and "application_date" in cols]
     if not rows or len(geometry) != len(rows):
         return
+    # Any role change invalidates the entire grid, including a second
+    # heading after valid applicants on the first page.
+    def header_clue(row):
+        return bool(set(_columns(row)) & {"name", "application_date", "listing_date", "expiry_date"})
     inherited = not headings
+    header = -1 if inherited else headings[0][0]
+    if len(headings) > 1 or any(i != header and header_clue(row) for i, row in enumerate(rows)):
+        if chain is not None:
+            chain["blocked"] = True
+        return
     if inherited:
         if (chain is None or chain.get("last") != page - 1
                 or len(rows[0]) != chain["size"]):
             return
-        if any(set(_columns(row)) & {"name", "application_date", "listing_date", "expiry_date"}
-               for row in rows):
-            chain["blocked"] = True
-            return
-        header, columns = -1, chain["columns"]
-    elif len(headings) == 1:
-        header, columns = headings[0]
+        columns = chain["columns"]
     else:
-        if chain is not None:
-            chain["blocked"] = True
-        return
+        columns = headings[0][1]
     second = "identifier" if "identifier" in columns else "address"
     fields = ("name", second, "application_date")
     if (any(len(columns.get(field, [])) != 1 for field in fields)
@@ -271,7 +272,7 @@ def _verona_application_grid(rows, geometry, width, height, textpage, review, *,
             return "".join(name.split()), second, "".join(secondary.split()), day
 
     paired = Counter()
-    accepted = set()
+    direct, accepted = set(), set()
     for i in range(max(header, 0), len(rows)):
         row, boxes = rows[i], geometry[i].cells
         other = []
@@ -289,20 +290,22 @@ def _verona_application_grid(rows, geometry, width, height, textpage, review, *,
         if i == header:
             if tuple(other) != row:
                 return
-            counts["verified_headers"] += 1
             continue
+        if row != tuple(other) and header_clue(other):
+            if chain is not None:
+                chain["blocked"] = True
+            return
         primary, alternate = key(row), key(other)
-        keys = {k for k in (primary, alternate) if k is not None}
-        if not inherited:
-            occurrences.update(keys)
-            if primary and row == tuple(other):
-                verified.add(primary)
-        if not (inherited or explicit):
-            continue
-        paired.update(keys)
+        paired.update({k for k in (primary, alternate) if k is not None})
+        if primary and row == tuple(other):
+            direct.add(primary)
         if (primary and row == tuple(other) and signature is not None
                 and signature[2:] == tuple((x, right) for x, _, right, _ in boxes)):
             accepted.add(primary)
+    if not inherited:
+        counts["verified_headers"] += 1
+        occurrences.update(paired)
+        verified.update(direct)
     if explicit and signature is not None and accepted:
         chain.update(signature=signature, last=page, size=size, columns=columns,
                      occurrences=paired, accepted=accepted, rows=len(rows)-header-1)

@@ -1022,13 +1022,17 @@ def test_verona_dated_applications_require_a_shared_header_and_agreement_in_ever
 
 
 @pytest.mark.parametrize("problem", [None, "secondary", "position", "date", "second_header",
-                                     "opposite", "repeat", "no_witness", "gap", "nonkey", "seed"])
+                                     "opposite", "repeat", "no_witness", "gap", "nonkey", "seed",
+                                     "seed_opposite", "seed_alternate", "second_alternate"])
 def test_verona_continuation_does_not_change_direct_reading_or_use_width_alone(problem):
     from collections import Counter
     from types import SimpleNamespace
     header = ("Denominazione", "Sede legale", "Data istanza", "Note")
     data = [(f"PRIVATE {i}", "Town", "22/12/2026", "-") for i in range(12)]
     first, second = [header, *data[:4]], data[4:]
+    incompatible = ("Denominazione", "Sede legale", "Data iscrizione", "Note")
+    if problem == "seed_opposite":
+        first.insert(2, incompatible)
     if problem == "second_header":
         second.insert(0, header)
     if problem == "opposite":
@@ -1045,6 +1049,8 @@ def test_verona_continuation_does_not_change_direct_reading_or_use_width_alone(p
     primary = (Counter(), Counter(), set())
     for i, rows in enumerate([first, second], 1):
         alternate = list(rows)
+        if (i, problem) in {(1, "seed_alternate"), (2, "second_alternate")}:
+            alternate[2] = incompatible
         if i == 2 and problem == "secondary":
             alternate[1] = (rows[1][0], "Different", *rows[1][2:])
         if i == 2 and problem == "nonkey":
@@ -1059,7 +1065,8 @@ def test_verona_continuation_does_not_change_direct_reading_or_use_width_alone(p
     assert direct["threshold_met"] == (problem == "second_header")
     result = review._verona_continuation_summary(chain, 2, direct["verified_headers"])
     assert "PRIVATE" not in repr(result) and "22/12/2026" not in repr(result)
-    if problem in {"position", "gap", "opposite", "second_header", "no_witness", "seed"}:
+    if problem in {"position", "gap", "opposite", "second_header", "no_witness", "seed",
+                   "seed_opposite", "seed_alternate", "second_alternate"}:
         assert result["complete"] is False and "candidate_keys" not in result
     else:
         expected = 12 if problem is None else 10 if problem == "repeat" else 11
