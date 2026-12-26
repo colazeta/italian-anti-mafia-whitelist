@@ -66,6 +66,13 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.deepEqual(background,[]);
       assert.equal(registryRequests,0);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      await page.goto(baseURL+'#method');
+      await page.locator('#method-sources').waitFor();
+      assert.equal(registryRequests,0,'The method and source index must not fetch the historical file');
+      assert.deepEqual(await page.locator('#method-sources a').evaluateAll(links=>links.map(a=>a.getAttribute('href')).sort()),
+        [...new Set(nationalData.series.map(s=>s.source_url))].sort());
+      assert.equal(await page.locator('#view-method a[href="#archive"]').count(),1);
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await page.goto(baseURL+'#electoral');
       await page.locator('#electoral-event').waitFor();
       assert.equal(registryRequests,0,'electoral deep link must not download registry');
@@ -144,6 +151,10 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await totals.locator('summary').click();
       const docs=page.locator('#document-counts');
       await docs.locator('summary').click();
+      assert.deepEqual(await docs.locator('.document-admitted').allTextContents(),['oristano','savona'].map(key=>{
+        const n=nationalData.series.filter(s=>s.authority_key===key).reduce((sum,s)=>sum+s.presences,0);
+        return n.toLocaleString('it-IT')+' schede societarie nel registro';
+      }));
       assert.deepEqual(await docs.locator('dl:first-of-type dd').allTextContents(),['353','19','438','28']);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       const [exported]=await Promise.all([page.waitForEvent('download'),docs.locator('[download="occorrenze-documentali.csv"]').click()]);
@@ -264,6 +275,13 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       }
       await page.locator('#national-authority').selectOption('all');
       assert.equal(registryRequests,0,'National positions must not load the historical registry');
+      await page.locator('#national-authority').selectOption('savona');
+      const requests=selectedSeries.find(s=>s.authority==='savona'&&s.population==='applicant');
+      await page.locator('#company-series').selectOption(requests.key);
+      assert.ok((await page.locator('#pos-coverage').innerText()).includes(`0 schede pubblicabili su ${requests.total} domande`));
+      assert.equal(await page.locator('#pos-list summary').count(),0);
+      assert.equal(await page.locator('#company-permalink').getAttribute('href'),'#societa/savona');
+      await page.locator('#national-authority').selectOption('all');
       await page.locator('#open-archive').click();
       await page.locator('#open-archive[data-retry]').waitFor();
       assert.equal(await page.locator('.national-series li').count(),nationalData.series.length);
@@ -348,6 +366,10 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.locator('#pref-size').inputValue(),'0');
       const names=page.locator('.prefecture-grid tbody td:first-child b');
       assert.deepEqual(await names.allTextContents(),directory.map(p=>p.jurisdiction_name));
+      const lodiDates=await page.locator('.prefecture-grid tbody tr').filter({has:page.locator('a[href="#registry/lodi"]')}).locator('td').nth(3).innerText();
+      for(const row of nationalData.series.filter(s=>s.authority_key==='lodi')){
+        assert.ok(lodiDates.includes(row.reference_date.split('-').reverse().join('/')));
+      }
       assert.equal(await page.locator('.prefecture-wrap').evaluate(el=>el.scrollWidth>el.clientWidth),false);
       for(const [key,expected] of [
         ['documentary',new Set(documents.map(s=>s.authority_key))],

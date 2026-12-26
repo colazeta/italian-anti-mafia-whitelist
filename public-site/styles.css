@@ -254,12 +254,14 @@
   .menubar .tab{margin:0;overflow-wrap:anywhere}
   #national-panel .section-body{padding:6px}
   .registry-tools{font-size:13px;padding:6px;gap:4px 10px}
-  .registry-tools h1{font-size:17px}
-  .registry-tools .btn{width:100%;font-size:13px}
+  #view-registry .public-banner{padding:5px 8px;gap:2px 8px;margin-bottom:5px;line-height:1.35}
+  .registry-tools h1{font-size:16px}
+  .registry-tools .btn{max-width:100%;font-size:13px;padding:6px 8px}
   #national-panel .pos-filters input,#national-panel .pos-filters select,#national-panel .pos-filters .btn,
   .pos-options select,#national-positions .pos-page-actions .btn,#national-positions .pos-page-actions input{min-height:44px}
   #national-panel .pos-filters input,#national-panel .pos-filters select{font-size:16px}
-  #national-panel .pos-filters{padding:6px;gap:5px}
+  #national-panel .pos-filters{padding:6px;gap:5px;margin-bottom:5px}
+  #pos-coverage{line-height:1.35}
   .pos-options{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:5px}
   .pos-options label{display:grid;gap:3px;min-width:0;font-size:13px}
   .pos-options .btn,.pos-options a{font-size:13px}

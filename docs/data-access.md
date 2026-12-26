@@ -42,6 +42,19 @@ always carry an observation date. Candidate previews built from unselected
 registry rows omit the approval metadata. Before deployment the build checks
 unique series, official URL scope, digest format and reconciliation of counts.
 
+The [source directory](https://colazeta.github.io/italian-anti-mafia-whitelist/#method)
+groups the current national selection by official link. It includes partial
+coverage. To see the page and resource used for a historical observation, open
+its detail in the [historical archive](https://colazeta.github.io/italian-anti-mafia-whitelist/#archive).
+The directory loads independently of that large historical file.
+
+The [company view](https://colazeta.github.io/italian-anti-mafia-whitelist/#societa)
+uses the same date and partial-coverage labels as the national register when
+the series, authority, register, population and reference date match. The
+company view remains searchable if the national metadata are unavailable.
+For a partial company series, the numerator counts public cards and the
+denominator counts source rows. Zero cards can coexist with recorded requests.
+
 ## National source and parser registry
 
 The [operational roadmap](operations/national-pipeline-state-and-next-actions.md) separates inventories, checks, current production evidence and release totals. The [registry](../data/source_registry/) also holds versioned parser and semantic profiles and 11 dated Cosenza editions identified for historical recovery.

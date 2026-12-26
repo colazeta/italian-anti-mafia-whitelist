@@ -95,14 +95,14 @@ async function activate(name,{replace=false}={}){
     if(name==='electoral')await renderElectoral();
     else if(name==='robots')await renderRobots();
     else{
-      const dependencies={prefectures:['prefectures','presenze'],quality:['site'],registry:showArchive?['site','registry','prefectures','presenze']:['presenze'],statistics:['registry'],history:['site','registry','history'],method:['site','registry','prefectures']}[name];
+      const dependencies={prefectures:['prefectures','presenze'],quality:['site'],registry:showArchive?['site','registry','prefectures']:['presenze'],statistics:['registry'],history:['site','registry','history'],method:['site','presenze','prefectures']}[name];
       await Promise.all(dependencies.map(loadData));
       if(version!==navigationVersion)return;
       ({registry:drawRegistry,prefectures:drawPrefectures,statistics:renderStatistics,history:()=>renderHistory(SITE),quality:()=>renderQuality(SITE),method:()=>renderMethod(SITE)})[name]();
     }
     if(version!==navigationVersion)return;
     $('#status').textContent=name==='registry'?'Registro caricato':'Sezione caricata';
-    $('#asof').textContent=REGISTRY&&(showArchive||['history','statistics','method'].includes(name))?`${fmt(REGISTRY.meta.authority_count)} Prefetture · ${fmt(REGISTRY.meta.register_count)} registri`:'';
+    $('#asof').textContent=REGISTRY&&(showArchive||['history','statistics'].includes(name))?`${fmt(REGISTRY.meta.authority_count)} Prefetture · ${fmt(REGISTRY.meta.register_count)} registri`:'';
   }catch(error){
     if(version!==navigationVersion)return;
     $('#status').textContent='Sezione non disponibile';
@@ -111,11 +111,13 @@ async function activate(name,{replace=false}={}){
       history.replaceState(null,'','#'+(positionRoute||'registry'));
       showPositions(positionRoute.startsWith('societa'));
       $('#open-archive').dataset.retry='archive';
+      $('#open-archive').removeAttribute('aria-label');
       $('#open-archive').textContent='Archivio storico non disponibile · Riprova';
       $('#status').textContent='Registro nazionale disponibile';
       return;
     }
-    view.innerHTML=`<div class="note bad" role="alert">Sezione non disponibile: ${esc(error.message)}. Le altre sezioni restano accessibili. <button class="btn" data-retry>Riprova</button>${name==='registry'&&!companiesOnly?' <a href="#societa">Consulta solo le società</a>':''}</div>`;
+    const scope=presenceAuthority==='all'?'':'/'+esc(presenceAuthority);
+    view.innerHTML=`<div class="note bad" role="alert">Sezione non disponibile: ${esc(error.message)}. Le altre sezioni restano accessibili. <button class="btn" data-retry>Riprova</button>${name==='registry'&&!companiesOnly?` <a href="#societa${scope}">Consulta solo le società</a>`:''}</div>`;
     view.querySelector('[data-retry]').addEventListener('click',()=>activate(route));
   }
 }
@@ -240,10 +242,15 @@ async function openPositions(companiesOnly=false){
   const version=navigationVersion;
   view.innerHTML='<p role="status">Caricamento delle posizioni pubbliche…</p>';
   try{
-    const [data,minimal]=await Promise.all([loadData('companies'),companiesOnly?null:loadData('minime'),import('./companies.js')]);
+    // The small national manifest supplies date semantics for both routes.
+    // The corporate projection stays usable if that manifest is unavailable.
+    const [data,minimal,metadata]=await Promise.all([
+      loadData('companies'),companiesOnly?null:loadData('minime'),
+      companiesOnly?loadData('presenze').catch(()=>null):PRESENCES,import('./companies.js')
+    ]);
     if(version!==navigationVersion||!view.isConnected)return;
     if(!companyIndex)companyIndex=window.createCompanyIndex(data);
-    companyIndex.positions(view,companiesOnly?null:PRESENCES,minimal);
+    companyIndex.positions(view,companiesOnly?null:PRESENCES,minimal,metadata);
   }catch{
     if(version!==navigationVersion||!view.isConnected)return;
     companyIndex=null;
@@ -259,8 +266,7 @@ function showPositions(companiesOnly=false){
     `<section class="section" id="national-panel">
       <div class="registry-tools">
         <h1 id="company-title" tabindex="-1">${companiesOnly?'Società nelle White List':'Registro nazionale'}</h1>
-        <a href="#prefectures">Indice delle Prefetture</a>
-        <button class="btn" type="button" id="open-archive">Archivio nominativo storico (113 MB)</button>
+        <button class="btn" type="button" id="open-archive" aria-label="Apri archivio nominativo storico (113 MB)">Archivio · 113 MB</button>
       </div>
       <div class="section-body">
         <div id="national-positions"></div>
@@ -271,6 +277,9 @@ function showPositions(companiesOnly=false){
   openPositions(companiesOnly);
 }
 
+// The historical release is immutable for the lifetime of the loaded object.
+// Avoid recomputing the full national summary on every keystroke or page turn.
+const archiveSummaries=new WeakMap();
 function drawRegistry(){
   if(!showArchive)return showPositions();
   if(!REGISTRY){
@@ -307,7 +316,8 @@ function drawRegistry(){
     ['expired_observed','Scadenza osservata'],['rejected_or_denied','Diniego / rigetto'],
     ['cancellation_related','Cancellazione / cessazione'],['other_or_unknown','Altro / non classificato']
   ].map(([key,label])=>option(key,`${label} (${fmt(counts[key])})`,registryState.status)).join('');
-  const summary=archiveSummary(REGISTRY,PREFECTURES);
+  if(!archiveSummaries.has(REGISTRY))archiveSummaries.set(REGISTRY,archiveSummary(REGISTRY,PREFECTURES));
+  const summary=archiveSummaries.get(REGISTRY);
   $('#view-registry').innerHTML=
     `<div class="registry-tools archive-tools"><h1>Archivio nominativo storico</h1><span class="public-banner">${fmt(REGISTRY.records.length)} presenze</span><a href="#${esc(positionRoute||'registry')}">Torna alle posizioni del registro</a></div>`+
     `<details class="coverage"><summary>Territori coperti (${authorities.length} Prefetture)</summary><p>${authorities.map(([,name])=>esc(name)).join(' · ')}.</p></details>`+
@@ -380,7 +390,8 @@ function nationalDirectory(){
     const dates=local.filter(s=>s.date_basis!=='observation').map(s=>s.reference_date).sort();
     const observations=local.filter(s=>s.date_basis==='observation').map(s=>s.reference_date).sort();
     return {...r,mapping_status:partial?'partial':'published',documentary,
-      last_source_update:dates.at(-1),first_reference:dates[0],last_observation:observations.at(-1),
+      last_source_update:dates.at(-1),first_reference:dates[0],
+      first_observation:observations[0],last_observation:observations.at(-1),
       published_registers:partial?['Copertura parziale']:r.published_registers};
   });
 }
@@ -388,7 +399,8 @@ function directoryDates(row){
   const first=row.first_reference,last=row.last_source_update;
   const dates=first&&first!==last?[first,last]:last?[last]:[];
   const edition=dates.map(d=>esc(displayDate(d))).join(' – ');
-  const observed=row.last_observation?`<div class="small">Osservata il ${esc(displayDate(row.last_observation))}</div>`:'';
+  const observed=row.last_observation?`<div class="small">${row.first_observation!==row.last_observation?
+    'Osservazioni dal '+esc(displayDate(row.first_observation))+' al ':'Osservata il '}${esc(displayDate(row.last_observation))}</div>`:'';
   return (edition+observed)||'Non disponibile';
 }
 function normalizePrefectureSearch(value){
@@ -452,7 +464,10 @@ function documentCounts(){
   const lines=['prefettura,data_fonte,occorrenze_elenco_iscritte,occorrenze_elenco_richiedenti,unita,nota,fonte,verifica'];
   const details=['prefettura,data_fonte,elenco,criterio,voce,occorrenze,fonte,verifica'];
   const cards=DOCUMENT_COUNTS.rows.map(row=>{
-    const url='https://prefettura.interno.gov.it/it/prefetture/'+row.name.toLowerCase()+'/evidenza/white-list';
+    const key=row.name.toLowerCase();
+    const url='https://prefettura.interno.gov.it/it/prefetture/'+key+'/evidenza/white-list';
+    const selected=PRESENCES.series.filter(s=>s.authority_key===key&&s.reference_date===row.day&&s.coverage==='corporate_only');
+    const admitted=selected.reduce((sum,s)=>sum+s.presences,0);
     lines.push([row.name,row.day,row.listed,row.applicant,'occorrenze documentali',row.note,url,DOCUMENT_COUNTS.proof].join(','));
     const breakdown=row.groups.map(([label,count])=>{
       details.push([row.name,row.day,'iscritte',row.basis,label,count,url,DOCUMENT_COUNTS.proof].join(','));
@@ -465,12 +480,13 @@ function documentCounts(){
       <h4>Elenco delle iscritte per ${esc(row.basis)}</h4>
       <dl class="document-groups">${breakdown.join('')}</dl>
       <p>${esc(row.note)}</p>
+      ${selected.length?`<p class="document-admitted">${fmt(admitted)} schede societarie nel registro</p>`:''}
       <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Fonte ufficiale di ${esc(row.name)}</a>
     </article>`;
   });
   return `<details class="pref-gaps" id="document-counts">
-    <summary>Oristano e Savona · elenchi in verifica · CSV</summary>
-    <p>Contiamo le occorrenze nei documenti, incluse le ripetizioni. I numeri non indicano imprese distinte, iscrizioni attive o domande pendenti. Le singole posizioni sono escluse dal registro nazionale pubblicato.</p>
+    <summary>Oristano e Savona · righe nei documenti · CSV</summary>
+    <p>Qui contiamo le righe dei documenti, incluse le ripetizioni. Il registro nazionale mostra solo le schede societarie verificate per queste edizioni. I conteggi dei documenti non indicano imprese distinte, iscrizioni attive o domande pendenti.</p>
     <div class="source-cards">${cards.join('')}</div>
     <p><a class="btn linkbtn" download="occorrenze-documentali.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(lines.join('\n')+'\n')}">Scarica i conteggi CSV</a></p>
     <p><a class="btn linkbtn" download="dettaglio-elenchi.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(details.join('\n')+'\n')}">Scarica sezioni ed esiti CSV</a></p>
@@ -579,7 +595,7 @@ function drawPrefectures(){
       <label for="pref-size">Righe</label><select id="pref-size">${[[0,'Tutte'],[25,'25'],[50,'50']].map(([n,label])=>option(String(n),label,String(prefectureState.size))).join('')}</select>
       <button class="btn" id="pref-reset">Azzera filtri</button></div>`)+
     section(`PREFETTURE — ${fmt(all.length)} RISULTATI`,`<p class="small">La copertura e le date non certificano la validità attuale di un’iscrizione.</p><div class="pref-visible-count" role="status">${all.length?`Righe ${fmt(start+1)}–${fmt(start+shown.length)} di ${fmt(all.length)}`:'Nessuna riga'}</div>${pagination('pref-',prefectureState,pages,'top')}<div class="gridwrap prefecture-wrap"><table class="grid prefecture-grid"><thead><tr><th scope="col">Prefettura / territorio</th><th scope="col">Disponibilità</th><th scope="col">Registri consultabili</th><th scope="col">Date delle fonti</th><th scope="col">Pagina verificata il</th><th scope="col">Fonte</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Nessuna Prefettura corrisponde ai filtri selezionati.</td></tr>'}</tbody></table></div>${pagination('pref-',prefectureState,pages,'bottom')}`,'prefecture-results')+
-    section('FONTI E NOTE',`<div class="pref-downloads"><a class="btn linkbtn" href="data/prefectures.csv" download>CSV storico</a> <a class="btn linkbtn" href="data/prefectures.json" download>JSON storico</a> <a class="btn linkbtn" href="data/presenze.csv" download>Registro attuale</a></div><div class="note">Una fonte individuata non significa che i dati siano già consultabili nell’archivio. Per ciascuna Prefettura mostriamo la data o l’intervallo delle edizioni incluse e, separatamente, l’ultima osservazione delle fonti senza una data accertata. La verifica della pagina indica quando il progetto ne ha controllato il percorso ufficiale, non quando ha approvato una nuova edizione. Nessuna di queste date certifica lo stato attuale di un’impresa.</div>`)+sourceTotals()+partialSourceReview()+documentCounts();
+    section('FONTI E NOTE',`<div class="pref-downloads"><a class="btn linkbtn" href="data/prefectures.csv" download>CSV storico</a> <a class="btn linkbtn" href="data/prefectures.json" download>JSON storico</a> <a class="btn linkbtn" href="data/presenze.csv" download>Registro attuale</a></div><div class="note">Una fonte individuata non significa che i dati siano già consultabili nell’archivio. Per ciascuna Prefettura mostriamo la data o l’intervallo delle edizioni incluse e, separatamente, le date di osservazione delle fonti prive di una data accertata. La verifica della pagina indica quando il progetto ne ha controllato il percorso ufficiale, non quando ha approvato una nuova edizione. Nessuna di queste date certifica lo stato attuale di un’impresa.</div>`)+sourceTotals()+partialSourceReview()+documentCounts();
   $('#pref-size').addEventListener('change',e=>{prefectureState.size=Number(e.target.value);prefectureState.page=1;redrawFilter(drawPrefectures,e.target)});
   $('#pref-reset').addEventListener('click',()=>{Object.assign(prefectureState,{query:'',status:'all',page:1,size:0});drawPrefectures();$('#pref-q').focus({preventScroll:true})});
   $('#view-prefectures').querySelectorAll('[data-pref-filter]').forEach(button=>button.addEventListener('click',()=>{
@@ -620,11 +636,19 @@ function renderQuality(D){
   $('#view-quality').innerHTML=section('CONTROLLI E LIMITI',`<p>I controlli verificano che i documenti corrispondano alle copie approvate, che le righe siano lette senza omissioni note e che i dati pubblici rispettino i campi autorizzati.</p><p>La stessa impresa può essere presente in più elenchi. Il numero delle presenze non misura il numero di imprese distinte. Una scadenza riportata o l’assenza da una successiva edizione non dimostrano da sole la perdita dell’iscrizione.</p><p>Le verifiche sulla posizione geografica degli indirizzi sono separate. I risultati del caso Cosenza non dimostrano la qualità dell’intero archivio.</p>`)+section('DOCUMENTAZIONE TECNICA',`<ul><li><a href="${esc(D.audit.validation_url)}" target="_blank" rel="noopener">Verifiche sugli indirizzi di Cosenza: campioni, risultati e limiti</a></li><li><a href="${esc(D.audit.architecture_url)}" target="_blank" rel="noopener">Modello dei dati e conservazione delle fonti</a></li><li><a href="${esc(D.audit.repository_url)}" target="_blank" rel="noopener">Codice e cronologia delle modifiche</a></li></ul>`);
 }
 function renderMethod(D){
+  const directory=new Map(PREFECTURES.prefectures.map(row=>[row.authority_key,row]));
   const sources=new Map();
-  REGISTRY.records.forEach(r=>sources.set(r.source_page_url,r.authority_name));
+  for(const s of PRESENCES.series){
+    const url=prefecturePage({verified_primary_page:s.source_url})||prefecturePage(directory.get(s.authority_key)||{});
+    if(url&&!sources.has(url))sources.set(url,{name:s.authority_name,documentary:s.coverage==='documentary_only'});
+  }
+  const links=[...sources].sort((a,b)=>a[1].name.localeCompare(b[1].name,'it'))
+    .map(([url,s])=>`<li><a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(s.name)} — ${s.documentary?'documento consultato':'pagina degli elenchi'}</a></li>`).join('');
   $('#view-method').innerHTML=section('COME LEGGERE IL REGISTRO',`<p>${esc(D.meta.disclaimer)}</p><p>Ogni riga descrive la presenza di un’impresa in uno specifico elenco. Aprendo la scheda puoi vedere i dati riportati dalla Prefettura, la data dell’edizione e i collegamenti ufficiali. Alcune fonti ripetono l’impresa per ciascuna attività: queste ripetizioni sono riunite solo quando gli altri dati coincidono secondo le regole di lettura della fonte.</p><p>“Iscritta” e “in istruttoria” sono stati diversi. Gli stati visualizzati descrivono gli elenchi alle rispettive date, non certificano la situazione attuale. Un campo vuoto significa che l’informazione non è disponibile nella scheda.</p><p>I registri ordinari appartengono a Prefetture diverse: il filtro indica sia il registro sia la Prefettura. Le date complete sono mostrate come giorno/mese/anno (GG/MM/AAAA); gli orari delle verifiche sono in UTC. Date incomplete o non interpretabili restano riconoscibili come valori della fonte. Le trascrizioni originali e i file scaricabili mantengono i valori pubblicati, senza conversioni di presentazione.</p>`)+
     section('COME RACCOGLIAMO I DATI',`<ol><li>Individuiamo la pagina e gli elenchi pubblicati dall’autorità competente.</li><li>Identifichiamo il documento e la sua data di riferimento, conservando i riferimenti alla fonte.</li><li>Leggiamo le tabelle e controlliamo i risultati prima della pubblicazione.</li><li>Pubblichiamo i campi autorizzati. Le correzioni e le edizioni successive conservano la traccia delle fonti precedenti.</li></ol>`)+
-    section('FONTI UFFICIALI DEGLI ELENCHI PUBBLICATI',`<ul><li><a href="${esc(PREFECTURES.meta.national_index_url)}" target="_blank" rel="noopener">Ministero dell’Interno — indice nazionale White List</a></li>${[...sources].map(([url,name])=>`<li><a href="${esc(url)}" target="_blank" rel="noopener">${esc(name)} — pagina degli elenchi</a></li>`).join('')}</ul><p>Per le altre autorità, consulta la sezione Prefetture.</p>`);
+    section('FONTI UFFICIALI DEGLI ELENCHI PUBBLICATI',`<p><a href="${esc(PREFECTURES.meta.national_index_url)}" target="_blank" rel="noopener">Indice del Ministero dell’Interno</a> · <a href="#prefectures">Copertura per Prefettura</a></p>
+      <p>Questi collegamenti riguardano il registro nazionale. Le pagine ufficiali possono cambiare. Per risalire a una fonte storica, apri la scheda di una presenza nell’<a href="#archive">archivio nominativo storico (113 MB)</a>.</p>
+      <ul id="method-sources">${links}</ul>`);
 }
 
 async function fetchJson(path){
