@@ -45,6 +45,27 @@ def review():
         for i, page in enumerate(pdf.pages, 1):
             (layout,) = page.find_tables()
             table = layout.extract()
+            if i == 76:
+                for cells in table[:2]:
+                    flat = " ".join(c or "" for c in cells).upper()
+                    print(
+                        "Boundary type",
+                        {
+                            "columns": [bool(c) for c in cells],
+                            "sector_text": bool(
+                                re.search(
+                                    "AMBIENTAL|RIFIUT|BONIFIC|RISANAMENTO|SMALTIMENTO",
+                                    flat,
+                                )
+                            ),
+                            "header": bool(
+                                re.search("DENOMINAZIONE|RAGIONE SOCIALE", flat)
+                            ),
+                            "data": bool(
+                                cells[3] and cells[5] and re.search(r"\d", cells[3])
+                            ),
+                        },
+                    )
             if i == 75:
                 title = page.search(r"(?i)\bSEZIONE\s+X\b")
                 if (

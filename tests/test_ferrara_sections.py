@@ -51,3 +51,6 @@ class FerraraTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             verify_links([section_link(self.row("p12:r4"))])
         self.assertIsNone(verify_links([]))
+        edge = section_link(self.row("p75:r10", "p76:r1"))
+        self.assertEqual(edge["section"], "IX")
+        self.assertTrue(edge["boundary_review"])

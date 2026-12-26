@@ -62,14 +62,18 @@ def section_link(record):
     if positions != sorted(set(positions)):
         raise ValueError("Duplicate or unordered continuation")
     evidence = {heading(p) for p in locators}
-    if len(evidence) != 1:
+    boundary = len(evidence) != 1
+    if boundary and not (positions[0][0] == 75 and positions[-1][0] == 76):
         raise ValueError("Cross-section continuation")
-    section, anchor = evidence.pop()
+    # The identifier and expiry are on the primary row. Preserve and isolate
+    # any subsequent fragment across the detached title from the section claim.
+    section, anchor = heading(locators[0])
     return {
         "rule": RULE,
         "capture_sha256": SHA,
         "section": section,
         "heading": anchor,
+        "boundary_review": boundary,
         "record_locator": record["record_locator"],
         "physical_locators": tuple(locators),
     }
@@ -94,4 +98,5 @@ def verify_links(edges):
         "physical_rows": len(points),
         "continuations": len(points) - len(edges),
         "section_counts": groups,
+        "boundary_review": sum(e["boundary_review"] for e in edges),
     }
