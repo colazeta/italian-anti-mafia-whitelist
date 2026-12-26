@@ -42,6 +42,15 @@ def review():
     body = original()
     headers = []
     with pdfplumber.open(io.BytesIO(body)) as pdf:
+        page=pdf.pages[74]
+        layout, = page.find_tables()
+        title, = page.search(r"(?i)\bSEZIONE\s+X\b")
+        print("Heading bounds",round(title["top"]),round(title["bottom"]),"table geometry",[
+              [j+1,round(box.bbox[1]),round(box.bbox[3]),bool(row[3] and row[5] and re.search(r"\d",row[3])),
+               any("SEZIONE" in (v or "").upper() for v in row)]
+              for j,(box,row) in enumerate(zip(layout.rows,layout.extract(), strict=True))])
+        if title['top'] >= layout.bbox[1]:
+            raise ValueError('Check boundary against header')
         for i, page in enumerate(pdf.pages, 1):
             (layout,) = page.find_tables()
             table = layout.extract()
