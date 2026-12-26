@@ -1,5 +1,7 @@
 # Le sette verifiche sulle prime domande · 26 dicembre 2026
 
+Le verifiche successive di [Terni](terni-directory-2026-12-26.md), [Mantova e Monza e della Brianza](mantova-monza-directory-2026-12-26.md) hanno identificato tre serie congiunte. Restano aperte Isernia, Nuoro, Rimini e Vercelli. La tabella conserva il quadro iniziale.
+
 Il [censimento degli allegati](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51869948818/job/160365379263) e lo [stato delle acquisizioni](https://github.com/colazeta/italian-anti-mafia-whitelist/tree/9135ea0765bf417b1adc0c81efc554b59d288c33) permettono di risalire alle pagine provinciali e ai file effettivamente osservati. Le impronte nel [registro delle verifiche aperte](../../data/source_registry/pending_source_reviews.csv) provengono dalle acquisizioni indicate. Non derivano da un nuovo scaricamento sul computer del ricercatore.
 
 La pagina per presentare una richiesta e la pagina che pubblica le imprese richiedenti hanno funzioni diverse. Per chiudere una verifica occorre individuare un elenco corrente delle prime domande o una serie congiunta che le distingua dalle iscritte e dai rinnovi. Un aggiornamento in corso, una data nel nome del file o la mancanza di una dicitura nel testo estratto non risolvono questo controllo.
