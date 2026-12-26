@@ -12,6 +12,7 @@ See docs/operations/siena-listings-2026-12-26.md for the Siena PDF comparison.
 See docs/operations/verona-first-observation-2026-12-26.md for the Verona PDF comparison.
 See docs/operations/verbano-applications-2026-12-26.md for the Verbano Cusio Ossola PDF comparison.
 See docs/operations/trieste-section-i-2026-12-26.md for the Trieste PDF comparison.
+See docs/operations/external-observations-2026-12-26.md for Salerno, Sondrio and Varese.
 Layout: grid width (XLSX header rows), secondary field and date (zero based).
 Optional fourth and fifth columns specify name and exact ISCRITTA status.
 For Livorno and Pavia the checked date is expiry, never an edition date.
@@ -25,6 +26,46 @@ AUTHORITY_NAMES = {
 }
 
 OBSERVATIONS = {
+    "salerno": {
+        "file": "salerno-section-i.html",
+        "companion": "salerno-section-i-second.html",
+        "observed_on": "2026-12-26",
+        "role": "listed",
+        "date_field": "listing",
+        "count": 215,
+        "url": "https://prefettura.interno.gov.it/it/prefetture/salerno/evidenza/white-list",
+        "sha256": "000b4155ad1c636c997e870a0e9c339f41964ffc1c47468467db16eabef695b1",
+        "byte_size": 96812,
+        "companion_sha256": "000b4155ad1c636c997e870a0e9c339f41964ffc1c47468467db16eabef695b1",
+        "companion_size": 96812
+    },
+    "sondrio": {
+        "file": "sondrio-applicants.html",
+        "companion": "sondrio-applicants-second.html",
+        "observed_on": "2026-12-26",
+        "role": "applicant",
+        "date_field": "application",
+        "count": 27,
+        "url": "https://prefettura.interno.gov.it/it/prefetture/sondrio/evidenza/white-list",
+        "sha256": "ffe38a0973a4a2842a9cdd1d625d197cb76e65bbd74f7a23cb3afdb7784a9325",
+        "byte_size": 20510,
+        "companion_sha256": "ffe38a0973a4a2842a9cdd1d625d197cb76e65bbd74f7a23cb3afdb7784a9325",
+        "companion_size": 20510
+    },
+    "varese": {
+        "file": "varese-section-i.pdf",
+        "companion": "varese-section-i-second.pdf",
+        "observed_on": "2026-12-26",
+        "role": "listed",
+        "date_field": "listing",
+        "count": 79,
+        "url": "https://prefettura.interno.gov.it/it/prefetture/varese/evidenza/white-list",
+        "sha256": "7e54b56852d52086523a5b75a1b87b61a254669c3f36670b09e0f328bc94f746",
+        "byte_size": 16735,
+        "companion_sha256": "b44d30737de34899946e8f02d01605ca3008f8b45c2669f50ae95307487bf361",
+        "companion_size": 16734,
+        "semantic_sha256": "48de2eebe40eaf0611e12b24b549fbd49d1751e3c0e91ee07092273b9559bf6a"
+    },
     "trieste": {
         "file": "trieste-section-i.pdf",
         "observed_on": "2026-12-26",
@@ -369,7 +410,9 @@ def append_observations(data):
             register_key=key+'-white-list', source_key=key+'-observed-'+observed.replace('-', ''),
             population_scope=meta['role'], reference_date=observed,
             presences=meta['count'], coverage='documentary_only',
-            date_basis='observation', source_url=meta['url'], sha256=meta['sha256'], digest_basis='raw'))
+            date_basis='observation', source_url=meta['url'],
+            sha256=meta.get('semantic_sha256', meta['sha256']),
+            digest_basis='semantic' if 'semantic_sha256' in meta else 'raw'))
         data['total'] += meta['count']
     data['series'].sort(key=lambda s: s['source_key'])
     data['authorities'] += len(OBSERVATIONS)

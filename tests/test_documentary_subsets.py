@@ -10,6 +10,12 @@ from white_list_archive.publishing import observations, presences, minimal_posit
 
 
 EXPECTED = {
+    'salerno': ('listed', '2026-12-26', 215,
+                 '000b4155ad1c636c997e870a0e9c339f41964ffc1c47468467db16eabef695b1'),
+    'sondrio': ('applicant', '2026-12-26', 27,
+                 'ffe38a0973a4a2842a9cdd1d625d197cb76e65bbd74f7a23cb3afdb7784a9325'),
+    'varese': ('listed', '2026-12-26', 79,
+                 '48de2eebe40eaf0611e12b24b549fbd49d1751e3c0e91ee07092273b9559bf6a'),
     'trieste': ('listed', '2026-12-26', 39,
               'a3dcb7c53d445acccdd5aea389f170d376be327257f16588de8a80b03f9ecfeb'),
     'verbano-cusio-ossola': ('applicant', '2026-12-26', 73,
@@ -84,3 +90,16 @@ def test_documentary_html_does_not_open_a_generic_exception(change):
     row.update(change)
     with pytest.raises(ValueError, match='Unreviewed La Spezia HTML observation|Unexpected public source URL'):
         presences._check_selection(national)
+
+
+@pytest.mark.parametrize('key', ['varese', 'sondrio', 'salerno'])
+@pytest.mark.parametrize('field', ['authority_name', 'reference_date', 'source_url', 'source_key',
+                                   'population_scope', 'date_basis', 'digest_basis', 'sha256', 'presences'])
+def test_exact_linked_group(key, field):
+    folder = Path(__file__).resolve().parents[1] / 'data/publication'
+    data = json.loads(presences.exports(folder)['presenze.json'])
+    row, = [s for s in data['series'] if s['authority_key'] == key]
+    row[field] = {'sha256': '0'*64, 'presences': row['presences'] + 10,
+                  'reference_date': '2026-12-25'}.get(field, 'other')
+    with pytest.raises(ValueError, match='Unreviewed external observation'):
+        presences._check_selection(data)

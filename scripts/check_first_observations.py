@@ -98,11 +98,51 @@ def sheet_rows(path, skip, seat, column):
     book.close()
 
 
-def count(path, meta):
-    with path.open('rb') as source:
-        original = source.read(meta['byte_size'] + 1)
-    if len(original) != meta['byte_size'] or hashlib.sha256(original).hexdigest() != meta['sha256']:
+LINKED = {
+    'salerno-section-i.html': ('salerno', 'listed', 'listing'),
+    'sondrio-applicants.html': ('sondrio', 'applicant', 'application'),
+    'varese-section-i.pdf': ('varese', 'listed', 'listing'),
+}
+
+
+def original_bytes(path, size, digest):
+    if path.is_symlink() or not path.is_file():
         raise ValueError()
+    with path.open('rb') as source:
+        original = source.read(size + 1)
+    if len(original) != size or hashlib.sha256(original).hexdigest() != digest:
+        raise ValueError()
+    return original
+
+
+def linked_count(path, meta, original):
+    from white_list_archive.publishing.presences import _LINKED_GROUPS
+
+    key, role, field = LINKED[meta['file']]
+    expected_role, n, basis, digest = _LINKED_GROUPS[key]
+    if (path.name != meta['file'] or expected_role != role
+            or meta['companion'] != path.stem + '-second' + path.suffix
+            or meta['url'] != f'https://prefettura.interno.gov.it/it/prefetture/{key}/evidenza/white-list'
+            or (meta['role'], meta['date_field'], meta['observed_on'], meta['count']) != (
+                role, field, '2026-12-26', n)):
+        raise ValueError()
+    other = original_bytes(path.parent / meta['companion'], meta['companion_size'], meta['companion_sha256'])
+    if basis == 'raw':
+        if other != original or meta['sha256'] != digest or 'semantic_sha256' in meta:
+            raise ValueError()
+    elif basis != 'semantic' or meta['semantic_sha256'] != digest or other == original:
+        raise ValueError()
+    reader = import_module('review_' + key)
+    result = reader.review([original] if key == 'salerno' else [original, other])
+    if result['sha256'] != digest or result['count'] != n:
+        raise ValueError()
+    return n
+
+
+def count(path, meta):
+    original = original_bytes(path, meta['byte_size'], meta['sha256'])
+    if meta.get('file') in LINKED:
+        return linked_count(path, meta, original)
     if meta.get('file') in REPLAYS:
         module, role, field = REPLAYS[meta['file']]
         check = import_module(module)

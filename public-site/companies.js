@@ -203,15 +203,21 @@ window.createCompanyIndex=function(data){
         `${fmt(n)} schede societarie`;
       el('coverage').innerHTML=`<strong>${totals}</strong>`+
         (national?'':` · <a href="${esc(current)}">Mostra tutte le posizioni</a>`)+
-        (national?' · Ricerca per nome solo sulle società.':'')+
-        (!all&&scoped.some(s=>s.documentary)?' <strong>Copertura documentale parziale. Stato attuale non verificato.</strong>':'')+
-        ' Una domanda non attesta un’iscrizione.';
+        (!all&&scoped.some(s=>s.documentary)?
+          ' <strong>Copertura parziale. Stato attuale non verificato.</strong>'+(scoped.some(s=>s.population==='applicant')?' Una domanda non attesta un’iscrizione.':''):
+          (national?' · Ricerca per nome solo sulle società.':'')+' Una domanda non attesta un’iscrizione.');
       const corp=(national?scoped:local).filter(s=>!s.documentary);
       if(national){
         const open=sourcePanel.querySelector('details')?.open;
         sourcePanel.innerHTML=presencePanel(filters.series,new Map(corp.map(s=>[s.key,s])));
         sourcePanel.querySelector('details').open=Boolean(open);
-        $('#company-information').innerHTML=info;
+        const documents=scoped.length>0&&scoped.every(s=>s.documentary);
+        $('#company-information').innerHTML=documents?'<div id="company-coverage"></div>':info;
+        el('query').closest('label').hidden=documents&&!filters.query;
+        el('extra').hidden=documents&&!filters.form&&!filters.section;
+        $('#company-csv').hidden=documents;
+        el('tools').textContent=documents?'Ordina e impagina':'Ordina e CSV';
+        el('kind').querySelector('[value="company"]').disabled=documents&&filters.kind!=='company';
       }
       const sourceDates=[...new Set(corp.map(s=>s.date))].sort();
       const observedOnly=corp.every(isObserved);
@@ -233,7 +239,7 @@ window.createCompanyIndex=function(data){
         (presenceAuthority==='taranto'?' · <a href="#taranto">Confronta le edizioni</a>':'')+
         (all||!national?'':` · <a id="company-permalink" href="#societa/${esc(presenceAuthority)}">Società della Prefettura</a>`)+
         (all||national?'':`<ul class="company-editions">${corp.map(s=>`<li>${source(s,seriesLabel(s))} · ${datePrefix(s)}<time datetime="${esc(s.date)}">${esc(displayDate(s.date))}</time> · ${fmt(s.rows.length)} presenze su ${fmt(s.total)} righe</li>`).join('')}</ul>`):
-        'Nessuna serie societaria disponibile per questa Prefettura.';
+        scoped.some(s=>s.documentary)?'':'Nessuna serie societaria disponibile per questa Prefettura.';
     }
     function head(name,s,status){
       const dateLabel=datePrefix(s)+displayDate(s.date);
@@ -245,7 +251,7 @@ window.createCompanyIndex=function(data){
       if(anonymous)return `<details class="minimal-card">${head(grouped()?fmt(n)+(n===1?' presenza minimizzata':' presenze minimizzate'):'Presenza minimizzata',s,labelsByStatus[r.status])}
         <div class="pos-fields"><span>${esc(s.documentary?"Copertura parziale · stato attuale non verificato":seriesLabel(s))}</span><span>${esc(s.key)}</span>
         <span>${grouped()?'':fmt(n)+' presenze con questi stessi campi. '}Nessun identificativo individuale.</span>
-        <span>${source(s,s.documentary?'Documento ufficiale':'Pagina della Prefettura')}</span>
+        <span>${source(s,s.documentary&&!s.url.endsWith('/evidenza/white-list')?'Documento ufficiale':'Pagina della Prefettura')}</span>
         ${grouped()&&n>1?'<button class="btn" type="button" data-expand-group>Mostra le singole posizioni</button>':''}</div></details>`;
       const dates=[['Iscrizione',r.listed],['Scadenza',r.expiry],['Domanda',r.application]].filter(([,d])=>d)
         .map(([label,d])=>`<span>${label} <b>${esc(displayDate(d))}</b></span>`).join('');

@@ -84,3 +84,39 @@ def test_dedicated_replays_bind_each_original_to_its_own_role_and_reader(monkeyp
         assert module.count(path, pin) == meta["count"]
         with pytest.raises(ValueError):
             module.count(path, dict(pin, role="unknown"))
+
+
+@pytest.mark.parametrize("key", ["salerno", "sondrio", "varese"])
+def test_linked_groups_require_both_exact_originals(key, monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    from white_list_archive.publishing import presences
+
+    module = script("check_first_observations")
+    meta = observations.OBSERVATIONS[key].copy()
+    a, b = b"first", b"second" if key == "varese" else b"first"
+    path = tmp_path / meta["file"]
+    path.write_bytes(a)
+    pair = tmp_path / meta["companion"]
+    pair.write_bytes(b)
+    meta.update(sha256=sha256(a).hexdigest(), byte_size=len(a),
+                companion_sha256=sha256(b).hexdigest(), companion_size=len(b))
+    role, n, basis, digest = presences._LINKED_GROUPS[key]
+    digest = digest if key == "varese" else meta["sha256"]
+    monkeypatch.setitem(presences._LINKED_GROUPS, key, (role, n, basis, digest))
+    calls = []
+
+    def review(inputs):
+        calls.append(inputs)
+        return dict(count=n, sha256=digest)
+
+    monkeypatch.setitem(sys.modules, "review_" + key, SimpleNamespace(review=review))
+    assert module.count(path, meta) == n
+    assert calls == ([[a]] if key == "salerno" else [[a, b]])
+    for change in (dict(url="other"), dict(role="other"), dict(observed_on="2026-12-25"),
+                   dict(companion="../other"), dict(companion_size=0), dict(companion_sha256="b"*64)):
+        with pytest.raises(ValueError):
+            module.count(path, {**meta, **change})
+    pair.write_bytes(b + b"!")
+    with pytest.raises(ValueError):
+        module.count(path, meta)
+    assert len(calls) == 1
