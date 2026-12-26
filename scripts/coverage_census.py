@@ -12,6 +12,7 @@ from pathlib import Path
 import re
 import subprocess
 
+from white_list_archive.acquisition import changed_pins
 from white_list_archive.acquisition import capture_bindings, intake_evidence, worksheet_titles, first_delivery
 from white_list_archive.acquisition import rotating_coverage as rotation
 from white_list_archive.acquisition import single_pdf_intake
@@ -57,7 +58,7 @@ def classify(label, authority=None):
     return capture_bindings.reviewed_label(authority, normal) or _population_label(normal)
 
 
-def inspect(report, robot, store, private, *, verified_pages=None):
+def inspect(report, robot, store, private, *, verified_pages=None, unique_links=None):
     k = robot['authority_key']
     item = {'authority':k, 'pages':0, 'expected':len(robot['landing_pages']), 'links':{},
             'tables':{}, 'verified':{}, 'status':'incomplete_check'}
@@ -114,7 +115,10 @@ def inspect(report, robot, store, private, *, verified_pages=None):
             if len(hints) != 1 or not hints.issubset(ROLES):
                 ambiguous = True
                 continue
-            roles[next(iter(hints))].add(target)
+            role = next(iter(hints))
+            roles[role].add(target)
+            if unique_links is not None and len(labels) == 1:
+                unique_links[target] = role
         if verified_pages is not None:
             verified_pages[url] = docs
     item['links'] = {r:len(roles[r]) for r in ROLES}
@@ -218,9 +222,10 @@ def census(state, store, ledger, selector, catalog, revision, *, root=Path("."))
         robot, report = robots[key], state['robots'][key]
         # A later failure reading a labelled attachment cannot invalidate
         # independently verified landing pages or the other linked workbooks.
-        verified_pages = {}
+        verified_pages, unique_links = {}, {}
         try:
-            item = inspect(report, robot, store, proof, verified_pages=verified_pages)
+            item = inspect(report, robot, store, proof, verified_pages=verified_pages,
+                           unique_links=unique_links)
         except Exception:
             item = {'authority':key,'status':'archive_or_page_unverified'}
         try:
@@ -228,6 +233,10 @@ def census(state, store, ledger, selector, catalog, revision, *, root=Path("."))
             action, packet = first_delivery.route(item, robot, revision, selector, config)
             if packet:
                 proof['first_delivery'] = packet
+            if action['next_action'] == 'review_changed_inputs':
+                fingerprint = changed_pins.review(item, robot, report, unique_links, revision, first_delivery.digest)
+                if fingerprint:
+                    action['pin_review_sha256'] = fingerprint
             item['delivery'] = action
         except Exception:
             item.setdefault('intake', {'status':'readback_unverified'})
