@@ -116,6 +116,8 @@ PINS = {
 # The previous undated Siena pair stays in PINS for historical replays.
 # Exact discovery metadata from robot-state 9135ea0765bf417b1adc0c81efc554b59d288c33.
 SIENA_WHEN = "2026-12-26T00:02:44.915984+00:00"
+# First observation of the exact listed attachment, not an edition date.
+SIENA_LISTED_FIRST = "2026-12-18T10:42:39.338661+00:00"
 SIENA_PINS = (
     ("listed", "/it/prefetture/siena/elenco-ditte-white-list",
      "50b3673890dfe14ab64bec7cd0aafbafabad7dd50599198153b0dbf4ec4d2a6a", 77835,
@@ -1032,6 +1034,18 @@ def inspect(ledger, state, store):
                 proofs[role+"_original"] = proof
                 item["original_verified"] = True
                 item["document"] = document_clues(raw, path, role, role_day)
+                if current_siena and role == "listed" and (
+                        item["links"]["exact_links"] == item["links"]["matching_role_labels"] == 1
+                        and not item["links"]["conflicting_role_labels"]
+                        and not item["document"].get("conflicting_heading_role", False)
+                        and observations[HOST+path].get("first_seen_at") == SIENA_LISTED_FIRST
+                        and not report.get("errors") and not report.get("pending_urls")):
+                    from white_list_archive.acquisition.single_pdf_intake import profile_pinned
+                    try:
+                        item["listed_observation_review"] = profile_pinned(
+                            role, raw, digest, size, SIENA_LISTED_FIRST, strict_headers=True)
+                    except Exception:
+                        item["listed_observation_review"] = {"status": "unverified"}
                 if key == "savona" and item["links"]["exact_links"] == 1 and (
                         item["links"]["matching_role_labels"] == 1
                         and not item["links"]["conflicting_role_labels"]
