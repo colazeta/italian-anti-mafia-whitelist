@@ -178,3 +178,13 @@ def test_fail_closed_on_drift_or_small_groups(reader, sample, change, capsys, mo
     with pytest.raises(ValueError, match="^Salerno collection verification failed$"):
         reader.review(sectors, pages)
     assert capsys.readouterr() == ("", "")
+
+
+def test_balance_excluded_occurrences(reader):
+    audit = {}
+    changed = listing(1)
+    changed[6] = 'PRIVATE'
+    result = reader._reconcile([[tuple(changed), tuple(listing(2))]],
+                               [tuple(application(reader, 1, [3]))], audit)
+    assert result['listed_excluded_rows'] == 2
+    assert audit == {'sector_update': 1, 'sector_unmatched': 1, 'request_update': 1}
