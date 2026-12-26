@@ -10,6 +10,7 @@ from pathlib import Path
 
 from white_list_archive.acquisition.source_population_coverage import build_coverage
 from white_list_archive.publishing import presences, public_contract, public_snapshot
+from white_list_archive.semantic.ferrara_sections import section_link, verify_links
 
 
 def index(rows, *keys):
@@ -161,6 +162,8 @@ def _audit_archive(registry, sources):
     metrics = defaultdict(Counter)
     parsers = defaultdict(Counter)
     repeats = defaultdict(Counter)
+    ferrara_edges = []
+    qualified = defaultdict(Counter)
     for row in registry["records"]:
         key = row["source_key"], row["reference_date"]
         if key not in expected or any(
@@ -174,6 +177,9 @@ def _audit_archive(registry, sources):
         metrics[key].update(diagnostics)
         parser = (row.get("parser_name", ""), row.get("parser_version", ""))
         parsers[parser].update(diagnostics)
+        link = section_link(row)
+        if link is not None:
+            ferrara_edges.append(link)
         # Compare the selected business values exactly, within one edition only.
         # Neither the signatures nor any identifier leaves this function.
         if present["name"] and present["identifiers"]:
@@ -197,7 +203,9 @@ def _audit_archive(registry, sources):
                     "requested_activities",
                 )
             ] + [row.get("source_fields", {}).get("sections")]
-            repeats[key][json.dumps(signature, sort_keys=True)] += 1
+            original = json.dumps(signature, sort_keys=True)
+            repeats[key][original] += 1
+            qualified[key][original, link["section"] if link else None] += 1
 
     overall = Counter()
     for key, source in expected.items():
@@ -207,6 +215,12 @@ def _audit_archive(registry, sources):
         m["repeat_eligible"] = sum(values)
         m["repeated_groups"] = sum(n > 1 for n in values)
         m["rows_in_repeated_groups"] = sum(n for n in values if n > 1)
+        m["rows_still_repeated_after_sections"] = sum(
+            n for n in qualified[key].values() if n > 1
+        )
+        m["rows_distinguished_by_section"] = (
+            m["rows_in_repeated_groups"] - m["rows_still_repeated_after_sections"]
+        )
         overall.update(m)
     _check_counts(overall, registry["meta"]["record_count"])
     for group in parsers.values():
@@ -221,6 +235,7 @@ def _audit_archive(registry, sources):
             {"parser_name": name, "parser_version": version, "metrics": group}
             for (name, version), group in sorted(parsers.items())
         ],
+        verify_links(ferrara_edges),
     )
 
 
@@ -251,10 +266,10 @@ def census(data=Path("data"), raw=None):
     if raw is not None:
         public_snapshot.verify(raw, manifest["files"]["registry.json"], "registry.json")
     national = json.loads(presences.exports(publication)["presenze.json"])
-    measured, audits, overall, parser_audit = (
+    measured, audits, overall, parser_audit, ferrara = (
         _audit_archive(json.loads(raw), sources)
         if raw is not None
-        else ({}, {}, None, None)
+        else ({}, {}, None, None, None)
     )
     coverage = build_coverage(
         read("verified_primary_pages"),
@@ -365,6 +380,7 @@ def census(data=Path("data"), raw=None):
         "archive_expected": sum(s["expected_source_rows"] for s in sources),
         "archive_fields": totals if raw is not None else None,
         "archive_audit": overall,
+        "ferrara_sections": ferrara,
         "archive_editions": len(sources),
         "parser_versions": len(parser_audit) if parser_audit is not None else None,
         "parser_versions_without_any_locator": (

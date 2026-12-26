@@ -188,7 +188,7 @@ class CensusTest(unittest.TestCase):
             dict(s, expected_source_rows=n)
             for s, n in zip(sources, [5, 1], strict=True)
         ]
-        _, audits, totals, parsers = _audit_archive(
+        _, audits, totals, parsers, _ = _audit_archive(
             {"records": records, "meta": meta}, selected
         )
         first = audits["first", "2026-03-01"]
