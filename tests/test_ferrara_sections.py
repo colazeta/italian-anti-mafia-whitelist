@@ -26,7 +26,9 @@ class FerraraTests(unittest.TestCase):
     def test_header_continuity_and_transitions(self):
         self.assertEqual(heading("p11:r3"), ("I", "p1:r2"))
         self.assertEqual(heading("p12:r3"), ("II", "p12:r1"))
-        self.assertEqual(heading("p87:r2"), ("IX", "p73:r1"))
+        self.assertEqual(heading("p74:r2"), ("IX", "p73:r1"))
+        self.assertEqual(heading("p75:r2"), ("X", "p75:heading"))
+        self.assertEqual(heading("p87:r2"), ("X", "p75:heading"))
         row = self.row("p12:r4", "p13:r1")
         self.assertEqual(section_link(row)["section"], "II")
         self.assertNotIn("sections", row["source_fields"])

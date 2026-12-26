@@ -9,8 +9,8 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from white_list_archive.acquisition.source_population_coverage import build_coverage
-from white_list_archive.semantic.ferrara_sections import section_link, verify_links
 from white_list_archive.publishing import presences, public_contract, public_snapshot
+from white_list_archive.semantic.ferrara_sections import section_link, verify_links
 
 
 def index(rows, *keys):

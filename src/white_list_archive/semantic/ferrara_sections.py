@@ -7,7 +7,7 @@ KEY = "ferrara-provincial-listed"
 REFERENCE = "2026-09-20"
 SHA = "0d631e678b7f85bb84d265b09b8de6fcffa09cc4a49b84be37c6c1d7b9dcd6d9"
 RULE = "ferrara-ordinary-source-section-v1"
-# Verified table-cell anchors (page, row, section). Never apply to successor PDFs.
+# Physical anchors (page, table row or zero for a separate title, section).
 HEADINGS = (
     (1, 2, "I"),
     (12, 1, "II"),
@@ -18,6 +18,7 @@ HEADINGS = (
     (69, 1, "VII"),
     (72, 1, "VIII"),
     (73, 1, "IX"),
+    (75, 0, "X"),
 )
 
 
@@ -34,7 +35,7 @@ def heading(token):
         if point == (page, row):
             raise ValueError("Section header is not a record")
         if point > (page, row):
-            return section, f"p{page}:r{row}"
+            return section, (f"p{page}:r{row}" if row else f"p{page}:heading")
     raise ValueError("No preceding section header")
 
 

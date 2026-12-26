@@ -3,16 +3,16 @@
 import hashlib
 import io
 import json
-from pathlib import Path
 import re
+import subprocess
 import sys
 import tempfile
-import subprocess
 import urllib.request
+from pathlib import Path
 
 import pdfplumber
-
 from white_list_archive.parsers.ferrara_tables import parse_ferrara_ordinary
+
 from white_list_archive.semantic.ferrara_sections import (
     HEADINGS,
     KEY,
@@ -43,7 +43,22 @@ def review():
     headers = []
     with pdfplumber.open(io.BytesIO(body)) as pdf:
         for i, page in enumerate(pdf.pages, 1):
-            (table,) = page.extract_tables()
+            (layout,) = page.find_tables()
+            table = layout.extract()
+            if i == 75:
+                title = page.search(r"(?i)\bSEZIONE\s+X\b")
+                first = next(
+                    j
+                    for j, r in enumerate(table)
+                    if r[3] and r[5] and re.search(r"\d", r[3])
+                )
+                before = (
+                    len(title) == 1 and title[0]["bottom"] < layout.rows[first].bbox[1]
+                )
+                print("Detached section X heading before data", len(title), before)
+                if not before:
+                    raise ValueError("Unverified page boundary")
+                headers.append([i, 0, "X"])
             for j, row in enumerate(table, 1):
                 cell = (row[0] or "").strip().upper()
                 if cell.startswith("SEZIONE "):
@@ -88,7 +103,7 @@ def review():
 if __name__ == "__main__":
     try:
         review()
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 - prevent parser messages leaking source cells
         print(
             "Evidence unavailable or unverified",
             type(exc).__name__,
