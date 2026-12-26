@@ -355,3 +355,47 @@ non autorizza il rilascio, non stabilisce lo stato delle domande e non cambia
 la verifica separata delle iscritte. Prima di ogni eventuale uso aggregato
 restano da esaminare la ricevuta protetta, il perimetro documentale e la
 minimizzazione per questa specifica coorte.
+
+### Rovigo e Vibo Valentia · riscontri del 26 dicembre 2026
+
+Il [censimento verificato](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51869948818/job/160365379263)
+sulla [revisione dei robot](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/9135ea0765bf417b1adc0c81efc554b59d288c33)
+documenta due problemi distinti. I valori che seguono descrivono le letture
+precedenti ai nuovi controlli. L'esito di questi ultimi richiede la rilettura
+protetta sul commit integrato.
+
+**Rovigo.** Sull'originale delle iscritte della coppia del 21 dicembre, la
+lettura nativa rileva 291 candidate, DocBook 290. Le righe residue prima
+delle candidate sono rispettivamente cinque e una. Nessuna riga coincide
+alla stessa posizione assoluta. Per verificare l'ipotesi di uno scarto
+iniziale, il controllo `intake.physical.listed.rovigo_listing_review`
+confronta le otto celle alla stessa distanza dall'unica intestazione
+identica nelle due letture. Mantiene il controllo delle coordinate assolute
+e la classificazione incompleta della griglia. Esclude codici ripetuti anche
+fuori dalle candidate, campi ambigui e date di iscrizione non numeriche,
+impossibili o fuori dall'intervallo 1° gennaio 2012 – 21 dicembre 2026.
+Confrontare `candidate_keys` più `held_native` o `held_docbook` con i due
+totali iniziali. Le richieste restano separate. La conversione non ne
+ricostruisce la tabella.
+
+**Vibo Valentia.** Il controllo delle domande rileva 404 righe fisiche
+su 27 pagine, di cui 27 intestazioni, 376 candidate e una sospesa.
+Il controllo `successors.results` per Vibo, campo
+`roles.applicant.document.application_review`, confronta tutte le nove
+celle nelle stesse coordinate tramite PDFPlumber e PDFium, dopo aver
+verificato gli originali, il collegamento univoco, il ruolo, l'autorità
+e l'indicazione di aggiornamento del 14 dicembre 2026 su ogni pagina.
+I due lettori devono concordare anche sulle intestazioni. Il confronto
+esclude celle unite, codici ripetuti e date di domanda fuori dal periodo
+1° gennaio 2012 – 14 dicembre 2026. Sommare intestazioni, righe bianche
+concordanti, candidate verificate e righe sospese o ripetute per risalire al
+totale fisico. Le righe delle iscritte restano da verificare separatamente,
+inclusa l'attribuzione del ruolo sulla pagina. La stampa generica serve solo
+al confronto.
+
+Entrambi i controlli mantengono le celle in memoria e restituiscono il numero
+di chiavi solo da dieci in su. La data limite delimita il controllo delle
+righe. Per l'eventuale diffusione delle sole presenze minimizzate occorre
+verificare separatamente prove, riuso, rischio di identificazione, data di
+osservazione, assenza di doppio conteggio e corrispondenza dei file online.
+Nessuna approvazione o variazione del registro deriva dal controllo.

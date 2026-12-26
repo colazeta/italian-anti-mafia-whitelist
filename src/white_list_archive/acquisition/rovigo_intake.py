@@ -611,10 +611,73 @@ def _flat_applicant_text(candidates, paragraphs):
                 and not overlaps and ordered == intervals)
 
 
+def _listed_alignment(physical, readings, report):
+    """Compare the exact eight-column rows relative to the single shared header.
+
+    The two converters disagree on the preamble. Never search for the best
+    offset or match records by identifier alone. A missing or inserted row
+    stops its neighbours matching until the coordinates agree again.
+    """
+    required = ("name", "identifier", "listing_date")
+    headers = []
+    by_position = []
+    occurrences = []
+    for engine in ("native", "docbook"):
+        summary, rows = report[engine], physical[engine]
+        if (not summary.get("role_cue") or summary.get("explicit_empty_cue")
+                or summary.get("header_rows") != 1 or summary.get("header_cells") != 8
+                or any(summary.get("header_" + key) != 1 for key in required)):
+            return {"header_verified": False}
+        index = [i for i, row in enumerate(rows)
+                 if len(row) == 8 and set(required) <= _columns(row).keys()]
+        if len(index) != 1:
+            return {"header_verified": False}
+        start = index[0]
+        headers.append(rows[start])
+        positions = {}
+        # Count identifier occurrences in every cell, including excluded rows.
+        occurrences.append(Counter(code.upper() for row in rows for cell in row
+                                   for code in _IDS.findall(cell)))
+        for pos, raw, columns in readings[engine]:
+            if (pos <= start or len(raw) != 8 or
+                    any(len(columns.get(field, [])) != 1 for field in required)):
+                continue
+            indices = tuple(columns[field][0] for field in required)
+            if len(set(indices)) != 3 or not all(0 <= i < 8 for i in indices):
+                continue
+            positions[pos-start] = (indices, rows[pos])
+        by_position.append(positions)
+    if headers[0] != headers[1]:
+        return {"header_verified": False}
+
+    left, right = by_position
+    matched = 0
+    keys = set()
+    for pos, (indices, cells) in left.items():
+        if right.get(pos) != (indices, cells):
+            continue
+        matched += 1
+        name, code, day = (cells[i] for i in indices)
+        if (not name or not _IDS.fullmatch(code)
+                or any(pool[code.upper()] != 1 for pool in occurrences)
+                or not re.fullmatch(r"\d{1,2}[./-]\d{1,2}[./-]\d{4}", day)):
+            continue
+        value = next(_dates(day), (None,))[0]
+        if value and "2012-01-01" <= value <= "2026-12-21":
+            keys.add(("".join(name.upper().split()), code.upper(), value))
+    out = dict(header_verified=True, aligned_rows=matched, threshold_met=len(keys) >= 10)
+    if out["threshold_met"]:
+        out.update(candidate_keys=len(keys), held_native=len(readings["native"]) - len(keys),
+                   held_docbook=len(readings["docbook"]) - len(keys))
+    return out
+
+
 def _inspect(raw, population, dated_intersection=None):
     report, physical, candidates_by_reader = {}, {}, {}
     compare_flat = (dated_intersection is None and population == "applicant"
                     and (sha256(raw).hexdigest(), len(raw)) == _DEC21_PINS["applicant"])
+    compare_listed = (dated_intersection is None and population == "listed"
+                      and (sha256(raw).hexdigest(), len(raw)) == _DEC21_PINS["listed"])
     converted_paragraphs = []
     # Converters are independent. Failure of either never confirms absence.
     for key, reader in (('native',_native),('docbook',_docbook)):
@@ -631,7 +694,7 @@ def _inspect(raw, population, dated_intersection=None):
                     census['header_footer_unresolved']=True
             report[key] = census
             physical[key] = [tuple(map(_normal,row)) for row in rows]
-            if dated_intersection is not None or compare_flat:
+            if dated_intersection is not None or compare_flat or compare_listed:
                 candidates_by_reader[key] = candidates
             if compare_flat and key == "docbook":
                 converted_paragraphs = paragraphs
@@ -649,6 +712,8 @@ def _inspect(raw, population, dated_intersection=None):
         report['same_geometry'] = bool(left) and list(map(len,left))==list(map(len,right))
         report['exact_rows_same_position'] = sum(a==b for a,b in zip(left,right))
         report['intersection_rows'] = sum((Counter(left)&Counter(right)).values())
+        if compare_listed:
+            report["rovigo_listing_review"] = _listed_alignment(physical, candidates_by_reader, report)
         if compare_flat and not report["same_geometry"] and not candidates_by_reader["docbook"]:
             report["flat_applicant_text"] = _flat_applicant_text(
                 candidates_by_reader["native"], converted_paragraphs)
