@@ -552,8 +552,70 @@ def _docbook(raw):
         return _docbook_rows(output.read(MAX_DOCBOOK_BYTES+1))
 
 
+def _flat_applicant_text(candidates, paragraphs):
+    """Count exact native row texts in independent DocBook paragraphs.
+
+    A converter may flatten a whole table into prose. A unique identifier
+    anchors the complete whitespace-token sequence in ONE paragraph. Never
+    project text matches as cells, application dates or accepted records.
+    """
+    positions = {}
+    texts = []
+    for p, paragraph in enumerate(paragraphs):
+        tokens = _normal(paragraph).split()
+        texts.append(tokens)
+        for i, token in enumerate(tokens):
+            # A second occurrence inside punctuation also invalidates the
+            # anchor. Keep the token itself untouched for literal comparison.
+            for identifier in _IDS.findall(token):
+                positions[identifier] = None if identifier in positions else (p, i)
+
+    native_ids = Counter(identifier for _, row, _ in candidates for cell in row
+                         for identifier in _IDS.findall(cell))
+    eligible = []
+    for _, row, columns in candidates:
+        fields = ("name", "identifier", "application_date")
+        if any(len(columns.get(field, [])) != 1 for field in fields):
+            continue
+        indices = [columns[field][0] for field in fields]
+        if len(set(indices)) != 3 or any(not 0 <= i < len(row) for i in indices):
+            continue
+        cells = tuple(map(_normal, row))
+        name, identifier, day = (cells[i] for i in indices)
+        if not _IDS.fullmatch(identifier):
+            continue
+        if not name or not _DATE.fullmatch(day) or not next(_dates(day))[0]:
+            continue
+        tokens = " ".join(cells).split()
+        if tokens.count(identifier) != 1:
+            continue
+        eligible.append((identifier, tokens))
+
+    anchors = 0
+    intervals = []
+    for identifier, tokens in eligible:
+        if native_ids[identifier] != 1 or positions.get(identifier) is None:
+            continue
+        anchors += 1
+        p, index = positions[identifier]
+        start = index - tokens.index(identifier)
+        stop = start + len(tokens)
+        if start >= 0 and texts[p][start:stop] == tokens:
+            intervals.append((p, start, stop))
+    ordered = sorted(intervals)
+    overlaps = sum(p == q and end > begin
+                   for (p, _, end), (q, begin, _) in zip(ordered, ordered[1:]))
+    return dict(native_candidates=len(candidates), eligible_rows=len(eligible),
+                unique_anchors=anchors, literal_rows=len(intervals), overlaps=overlaps,
+                all_text_in_order=bool(intervals) and len(intervals) == len(candidates)
+                and not overlaps and ordered == intervals)
+
+
 def _inspect(raw, population, dated_intersection=None):
     report, physical, candidates_by_reader = {}, {}, {}
+    compare_flat = (dated_intersection is None and population == "applicant"
+                    and (sha256(raw).hexdigest(), len(raw)) == _DEC21_PINS["applicant"])
+    converted_paragraphs = []
     # Converters are independent. Failure of either never confirms absence.
     for key, reader in (('native',_native),('docbook',_docbook)):
         stage='io'
@@ -569,8 +631,10 @@ def _inspect(raw, population, dated_intersection=None):
                     census['header_footer_unresolved']=True
             report[key] = census
             physical[key] = [tuple(map(_normal,row)) for row in rows]
-            if dated_intersection is not None:
+            if dated_intersection is not None or compare_flat:
                 candidates_by_reader[key] = candidates
+            if compare_flat and key == "docbook":
+                converted_paragraphs = paragraphs
         except Exception as exc:
             report[key+'_unresolved'] = True
             if key=='docbook':
@@ -585,6 +649,9 @@ def _inspect(raw, population, dated_intersection=None):
         report['same_geometry'] = bool(left) and list(map(len,left))==list(map(len,right))
         report['exact_rows_same_position'] = sum(a==b for a,b in zip(left,right))
         report['intersection_rows'] = sum((Counter(left)&Counter(right)).values())
+        if compare_flat and not report["same_geometry"] and not candidates_by_reader["docbook"]:
+            report["flat_applicant_text"] = _flat_applicant_text(
+                candidates_by_reader["native"], converted_paragraphs)
         if dated_intersection is not None:
             report['dated_intersection'] = dated_intersection(
                 candidates_by_reader['native'], candidates_by_reader['docbook'], population)
