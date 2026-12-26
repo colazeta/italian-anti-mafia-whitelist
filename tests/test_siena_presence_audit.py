@@ -106,3 +106,22 @@ def test_margin_failure_is_safe_and_does_not_promote(monkeypatch):
         raise review._MarginReadbackError("PRIVATE")
     monkeypatch.setattr(review, "_audit", fail)
     assert review.audit(b"") == {"state": "unverified", "failure_stage": "margin_readback"}
+
+
+def test_margin_disagreement_quarantines_page_without_skipping_collision_read(monkeypatch):
+    raw = _synthetic(("Denominazione", "Codice fiscale", "Data iscrizione", "Settore"))
+    original = review.pdf._table
+    calls = []
+    def capture(*args, **kwargs):
+        calls.append(set(kwargs["visual_rows"]))
+        return original(*args, **kwargs)
+    def disagree(*args):
+        args[-1]["margin_text_disagreements"] += 1
+        return False
+    monkeypatch.setattr(review.pdf, "_table", capture)
+    monkeypatch.setattr(review, "_margin_readback", disagree)
+    result = review._audit(raw, sha256(raw).hexdigest(), len(raw), review.FIRST)
+    assert calls and all(not rows for rows in calls)
+    assert result["margin_held_pages"] == 1
+    assert result["bound_rows"] == result["aligned_rows"] == 12
+    assert not result["threshold_met"] and "candidate_keys" not in result

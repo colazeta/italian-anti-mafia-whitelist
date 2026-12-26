@@ -113,6 +113,7 @@ def _margin_readback(page, text, image, tables, width, height, audit):
     # outside PDFPlumber's strict page bbox. Partition in its own coordinate
     # system and map the entire complement (including outer edges) to PDFium.
     pw, ph = page.width, page.height
+    clean = True
     try:
         if not (pw > 0 and ph > 0 and abs(width-pw) <= .25 and abs(height-ph) <= .25):
             raise ValueError("Page geometry")
@@ -124,8 +125,11 @@ def _margin_readback(page, text, image, tables, width, height, audit):
             audit["margin_regions"] += 1
             if _compact(a) != _compact(b):
                 audit["margin_text_disagreements"] += 1
+                clean = False
             if not _ink_matches(image, box, pw, ph, b):
                 audit["margin_pixel_disagreements"] += 1
+                clean = False
+        return clean
     except Exception:
         raise _MarginReadbackError("margin_readback") from None
 
@@ -161,7 +165,9 @@ def _audit(raw, digest, size, first):
                 with image:
                     audit["rendered_pages"] += 1
                     tables = page.find_tables()
-                    _margin_readback(page, text, image, tables, width, height, audit)
+                    margin_ok = _margin_readback(page, text, image, tables, width, height, audit)
+                    if not margin_ok:
+                        audit["margin_held_pages"] += 1
                     for table in tables:
                         rows = table.extract()
                         counts["tables"] += 1
@@ -183,7 +189,7 @@ def _audit(raw, digest, size, first):
                                 audit["image_held_rows"] += 1
                         pdf._table(rows, table.rows, width, height, text, "listed", first[:10],
                                    counts, seen, verified, strict_headers=True,
-                                   visual_rows=visual_rows, visual_verified=visible)
+                                   visual_rows=visual_rows if margin_ok else set(), visual_verified=visible)
         counts["pages"] = len(doc.pages)
     # A key seen only once in the attributed tables is not necessarily unique
     # in the excluded tables. Require both full-document readers to see its
