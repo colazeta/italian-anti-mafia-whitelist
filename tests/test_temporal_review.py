@@ -50,3 +50,31 @@ class TemporalTest(unittest.TestCase):
         }
         self.assertEqual(census([row])["unparsed_rows"], 1)
         self.assertEqual(census([row])["unique"], 0)
+
+    def test_selected_cannot_remove_a_flag_or_replace_a_row(self):
+        from white_list_archive.semantic.temporal_review import verify_projection
+
+        raw = [
+            {"record_locator": "A", "application_date": "2204-03-19"},
+            {"record_locator": "B", "name": "Second"},
+        ]
+        verify_projection(raw, list(reversed(raw)))
+        for changed in [
+            [dict(raw[0], application_date="2024-03-19"), raw[1]],
+            [raw[0], dict(raw[1], name="Changed")],
+            raw[:1],
+            [raw[0], raw[0]],
+        ]:
+            with self.assertRaises(ValueError):
+                verify_projection(raw, changed)
+
+    def test_ddmmyyyy_only_in_documented_series(self):
+        item = {
+            "source_key": "cosenza-combined",
+            "source_status": "pending",
+            "reference_date": "2026-03-01",
+            "application_date": "02/03/2026",
+        }
+        self.assertEqual(census([item])["later"], 1)
+        self.assertEqual(census([item])["unparsed_rows"], 0)
+        self.assertEqual(census([dict(item, source_key="other")])["unparsed_rows"], 1)

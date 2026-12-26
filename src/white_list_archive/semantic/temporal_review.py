@@ -13,6 +13,18 @@ def _iso(value):
         return None
 
 
+def projected_date(row, key):
+    text = row.get(key)
+    if (
+        row.get("source_key") == "cosenza-combined"
+        and isinstance(text, str)
+        and re.fullmatch(r"[0-9]{2}/[0-9]{2}/[0-9]{4}", text)
+    ):
+        day, month, year = text.split("/")
+        return _iso(f"{year}-{month}-{day}")
+    return _iso(text)
+
+
 def targets(row):
     """Issue 217 checks application and expiry years and pending chronology."""
     result = {}
@@ -20,7 +32,7 @@ def targets(row):
         value = row.get(key)
         if not value:
             continue
-        observed = _iso(value)
+        observed = projected_date(row, key)
         if observed is None:
             continue
         extreme = not 1900 <= observed.year <= 2100
@@ -40,7 +52,7 @@ def census(records):
         checks = targets(row)
         counts["unparsed_rows"] += int(
             any(
-                row.get(k) and _iso(row[k]) is None
+                row.get(k) and projected_date(row, k) is None
                 for k in ("application_date", "observed_expiry_date")
             )
         )
@@ -87,3 +99,30 @@ def evidence(raw, selected, page, field):
     if not any(literal_on_page(v, selected[field]) for v in variants):
         return "raw_not_confirmed"
     return "raw_and_page" if literal_on_page(page, selected[field]) else "raw_only"
+
+
+def verify_projection(parsed, release):
+    """Check every observation, including flags that disappeared in a newer release."""
+    fields = (
+        "source_key",
+        "reference_date",
+        "authority_key",
+        "register_key",
+        "capture_sha256",
+        "population_scope",
+        "source_row_ordinal",
+        "name",
+        "identifier_field_raw",
+        "source_status",
+        "application_date",
+        "observed_expiry_date",
+        "outcome_raw",
+        "registered_office",
+    )
+    index = {r["record_locator"]: r for r in parsed}
+    if not index or len(index) != len(parsed) or len(release) != len(index):
+        raise ValueError("Unbound temporal denominator")
+    for chosen in release:
+        raw = index.pop(chosen["record_locator"], None)
+        if not raw or any(raw.get(k) != chosen.get(k) for k in fields):
+            raise ValueError("Temporal observation changed")

@@ -7,13 +7,23 @@ import io
 import json
 import subprocess
 import tempfile
+import urllib.error
 from collections import Counter, defaultdict
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from white_list_archive.publishing import public_contract, public_snapshot
+from white_list_archive.semantic import applicant_pages
 from white_list_archive.semantic.date_coordinates import source_positions
-from white_list_archive.semantic.temporal_review import census, evidence, targets
+from white_list_archive.semantic.pordenone_dates import check_pordenone
+from white_list_archive.semantic.temporal_review import (
+    census,
+    evidence,
+    literal_on_page,
+    projected_date,
+    targets,
+    verify_projection,
+)
 
 OLD = "public-data-36342687206-1"
 SPEC = {
@@ -37,6 +47,10 @@ SOURCES = {
     "bari-applicants": "bari_tables",
     "bergamo-applicants": "bergamo_positioned",
     "caserta-listed": "caserta_tables",
+    "caserta-applicants": "caserta_tables",
+    "taranto-applicants": "taranto_html",
+    "pordenone-provincial-listed": "pordenone_tables",
+    **applicant_pages.PROFILES,
     "roma-applicants": "roma_positioned",
     "agrigento-applicants": "agrigento_positioned",
 }
@@ -65,11 +79,8 @@ def registry(tag, spec):
                 else:
                     extras[(item[0], item[1], item[2][:4])] += 1
         for field in ("application_date", "observed_expiry_date"):
-            if r.get(field):
-                from white_list_archive.semantic.temporal_review import _iso
-
-                if _iso(r[field]) is None:
-                    partials[r["source_key"]] += 1
+            if r.get(field) and projected_date(r, field) is None:
+                partials[r["source_key"]] += 1
     print(
         "Temporal screening",
         tag,
@@ -83,7 +94,7 @@ def registry(tag, spec):
     )
     if tag == OLD and (found != EXPECTED or counts["later"] != 23):
         raise ValueError("Historical denominator mismatch")
-    return [r for r in rows if targets(r) or r["source_key"] == "agrigento-applicants"]
+    return [r for r in rows if targets(r) or r["source_key"] in SOURCES]
 
 
 def check_agrigento(batch, selected):
@@ -129,31 +140,79 @@ def check_agrigento(batch, selected):
     )
 
 
-def check(cfg, selected, path):
+def check(cfg, releases, path):
     key = cfg["source_key"]
+    if key == "pordenone-provincial-listed":
+        return {
+            tag: check_pordenone(cfg, [r for r in rows if targets(r)])
+            for tag, rows in releases.items()
+        }
+
     target = urlsplit(cfg["resource_url"])
     if (
         target.scheme != "https"
         or target.netloc != "prefettura.interno.gov.it"
-        or not target.path.lower().endswith(".pdf")
         or target.query
         or target.fragment
     ):
         raise ValueError("Unexpected original")
-    body = public_snapshot.download(cfg["resource_url"], 32 * 1024 * 1024)
-    if hashlib.sha256(body).hexdigest() != cfg["sha256"] or any(
-        r["capture_sha256"] != cfg["sha256"] for r in selected
-    ):
-        raise ValueError("Original not verified")
+    html = key == "taranto-applicants"
+    book = key == "fermo-applicants"
+    if not html and not target.path.lower().endswith(".xlsx" if book else ".pdf"):
+        raise ValueError("Unexpected document type")
+    path = path.with_suffix(".html" if html else (".xlsx" if book else ".pdf"))
+    digests = {r["capture_sha256"] for rows in releases.values() for r in rows}
+    if len(digests) != 1 or (not html and cfg["sha256"] not in digests):
+        raise ValueError("Unbound capture")
+    try:
+        body = public_snapshot.download(cfg["resource_url"], 32 * 1024 * 1024)
+    except (urllib.error.URLError, TimeoutError, ConnectionError):
+        return {
+            tag: Counter(unavailable=sum(bool(targets(r)) for r in rows))
+            for tag, rows in releases.items()
+        }
+    if hashlib.sha256(body).hexdigest() not in digests:
+        return {
+            tag: Counter(replaced=sum(bool(targets(r)) for r in rows))
+            for tag, rows in releases.items()
+        }
     path.write_bytes(body)
-    module = importlib.import_module("white_list_archive.parsers." + SOURCES[key])
-    batch = getattr(module, "parse_" + key.replace("-", "_"))(path, cfg)
-    if key == "agrigento-applicants":
-        check_agrigento(batch, selected)
-        return Counter()
-    pages = source_positions(path, cfg, batch.records)
+    independent = {}
+    if key in applicant_pages.PROFILES:
+        batch = applicant_pages.parse(path, cfg)
+        pages, independent = applicant_pages.anchors(path, cfg, batch)
+    else:
+        module = importlib.import_module("white_list_archive.parsers." + SOURCES[key])
+        batch = getattr(module, "parse_" + key.replace("-", "_"))(
+            path, dict(cfg, sha256=next(iter(digests)))
+        )
+        if key == "agrigento-applicants":
+            for rows in releases.values():
+                verify_projection(batch.records, rows)
+                check_agrigento(batch, rows)
+            return {tag: Counter() for tag in releases}
+        if key == "caserta-applicants":
+            physical = module._data_rows(
+                path, pages=68, width=8, population="applicants"
+            )
+            pages = {}
+            for rec, entry in zip(batch.records, physical, strict=True):
+                if entry["index"] != rec["source_row_ordinal"]:
+                    raise ValueError("Misaligned application")
+                pages[rec["record_locator"]] = entry["page"]
+                independent[rec["record_locator"]] = entry["cells"][6]
+        elif html:
+            table = module._find_rows(module._tables(path), applicant=True)
+            independent = {
+                r["record_locator"]: v[4]
+                for r, v in zip(batch.records, table, strict=True)
+            }
+        else:
+            pages = source_positions(path, cfg, batch.records)
     lines = (
-        subprocess.run(
+        []
+        if html or book
+        else subprocess.run(
             ["pdftotext", "-layout", "-", "-"],
             input=body,
             capture_output=True,
@@ -163,12 +222,32 @@ def check(cfg, selected, path):
         .split("\f")
     )
     index = {r["record_locator"]: r for r in batch.records}
-    results = Counter()
-    for chosen in selected:
-        locator = chosen["record_locator"]
-        page = lines[pages[locator] - 1]
-        for field in targets(chosen):
-            results[evidence(index[locator], chosen, page, field)] += 1
+    results = {}
+    for tag, rows in releases.items():
+        verify_projection(batch.records, rows)
+        tally = Counter()
+        for chosen in rows:
+            if not targets(chosen):
+                continue
+            locator = chosen["record_locator"]
+            rec = index[locator]
+            for field in targets(chosen):
+                if html or book:
+                    text = independent[locator]
+                    confirmed = text == chosen[field] or literal_on_page(
+                        text, chosen[field]
+                    )
+                    tally["source_cell" if confirmed else "unconfirmed_cell"] += 1
+                else:
+                    if independent.get(locator):
+                        rec = dict(
+                            rec,
+                            source_fields={
+                                "application_date_raw": independent[locator]
+                            },
+                        )
+                    tally[evidence(rec, chosen, lines[pages[locator] - 1], field)] += 1
+        results[tag] = tally
     return results
 
 
@@ -200,29 +279,55 @@ def main():
         "Historical temporal flags still present",
         sum(signature(r) in surviving and bool(targets(r)) for r in historical),
     )
-    cfgs = {
-        s["source_key"]: s
-        for s in json.loads((directory / "multi_prefecture_pilot.json").read_bytes())[
-            "sources"
-        ]
-    }
-    groups = defaultdict(list)
-    for r in historical:
-        groups[r["source_key"]].append(r)
-    print(
-        "Temporal sources",
-        json.dumps(sorted(groups.keys() - {"agrigento-applicants"})),
-        flush=True,
+    pilot = directory / "multi_prefecture_pilot.json"
+    baseline = subprocess.check_output(
+        ["git", "show", "f218461d0f80272388c40410fc2a521e53ecf288:" + str(pilot)]
     )
-    failed = []
-    total = Counter()
-    with tempfile.TemporaryDirectory() as work:
+    tasks = defaultdict(dict)
+    cfgs = {}
+    totals = {}
+    for tag, rows, payload in [
+        ("historical", historical, baseline),
+        ("selected", selected, pilot.read_bytes()),
+    ]:
+        configs = {s["source_key"]: s for s in json.loads(payload)["sources"]}
+        groups = defaultdict(list)
+        for row in rows:
+            groups[row["source_key"]].append(row)
+        totals[tag] = Counter(
+            pending_review=sum(
+                bool(targets(r)) for r in rows if r["source_key"] not in SOURCES
+            )
+        )
         for key in SOURCES:
+            cfg = configs[key]
+            group = groups[key]
+            if not group or len(group) != cfg["expected_source_rows"]:
+                raise ValueError("Missing selected observations")
+            slot = (
+                key,
+                cfg["reference_date"],
+                cfg["sha256"],
+                group[0]["capture_sha256"],
+            )
+            tasks[slot][tag] = group
+            cfgs[slot] = cfg
+    failed = []
+    with tempfile.TemporaryDirectory() as work:
+        for slot, releases in tasks.items():
+            key = slot[0]
             try:
-                result = check(cfgs[key], groups[key], Path(work) / "source.pdf")
-                total.update(result)
-                print("Verified original", key, json.dumps(result), flush=True)
-            except Exception as exc:  # noqa: BLE001 - never emit source rows
+                results = check(cfgs[slot], releases, Path(work) / "source.pdf")
+                for tag, counts in results.items():
+                    totals[tag].update(counts)
+                    print(
+                        "Source evidence",
+                        tag,
+                        key,
+                        json.dumps(counts, sort_keys=True),
+                        flush=True,
+                    )
+            except Exception as exc:  # noqa: BLE001 - prevent individual source text in logs
                 import traceback
 
                 last = traceback.extract_tb(exc.__traceback__)[-1]
@@ -235,10 +340,7 @@ def main():
                     flush=True,
                 )
                 failed.append(key)
-    total["pending_review"] = sum(
-        len(v) for key, v in groups.items() if key not in SOURCES
-    )
-    print("Temporal evidence", json.dumps(total, sort_keys=True))
+    print("Temporal evidence", json.dumps(totals, sort_keys=True))
     if failed:
         raise ValueError("Incomplete source checks")
 
