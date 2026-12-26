@@ -1,6 +1,8 @@
 import unittest
 
-from white_list_archive.publishing.exclusion_audit import diagnose
+from test_reviewed_publication_isolation import script
+
+diagnose = script("company_index").diagnose
 
 
 class TestResidual(unittest.TestCase):
