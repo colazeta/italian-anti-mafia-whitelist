@@ -126,3 +126,40 @@ Non autorizza la pubblicazione, non certifica la validità corrente e non
 alimenta automaticamente il registro. Una difformità o acquisizione parziale
 mantiene aperta la verifica di questa coppia; i due insiemi di originali
 non vanno sommati. Il percorso Sondrio e Varese resta diagnostico e separato.
+
+## Verifica separata delle prime osservazioni
+
+Il controllo iniziale resta diagnostico. La modalità `observations` del
+[worker](../../.github/workflows/external-source-review.yml) verifica tre gruppi
+circoscritti al 26 dicembre. È anche attivata dalle modifiche ai quattro
+lettori di osservazione. Il worker esegue le prove sintetiche prima di
+accedere all'archivio. I processi che contattano i siti e leggono le tabelle
+non ricevono le credenziali del deposito. Le verifiche sono indipendenti.
+
+- Per [Salerno](../../scripts/review_salerno.py) si recuperano le due
+  [ricevute del settore 3](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51941053949/job/160591476528)
+  in posizione 55, corrispondenti alla **sezione I**. Le due copie devono coincidere
+  con le impronte del catalogo, l'URL e il documento esatto. Occorrono date di
+  iscrizione e scadenza coerenti e una cella di aggiornamento vuota.
+- Per [Sondrio](../../scripts/review_sondrio.py) si utilizzano le due risposte
+  HTML del foglio delle richiedenti, alle posizioni 1 e 4. Le celle fuori
+  intestazione interessano l'altro foglio. Un controllo separato confronta la
+  vista con l'esportazione Excel, incluse le righe escluse. È un riscontro
+  aggiuntivo locale. Il worker conserva la vista HTML senza seguire reindirizzamenti.
+- Per [Varese](../../scripts/review_varese.py) si controllano entrambe le copie
+  dell'indice. I collegamenti che attiverebbero l'avviso sono commentati.
+  Solo i PDF di sezione I, posizioni 2 e 14, entrano nel confronto. Si conservano
+  gli originali separati e si richiedono due orari di generazione distinti.
+  Il confronto copre entrambe le letture di ogni cella e i testi prima del
+  taglio ai margini. La verifica geometrica esclude le sovrapposizioni.
+  L'impronta semantica comprende anche le righe escluse.
+
+Per Sondrio e Varese si conservano le 6 e le 24 risposte sotto le rispettive
+chiavi di scoperta, senza attribuzione automatica alla serie. La rilettura
+offline ripete il controllo della struttura su ogni risposta e il conteggio
+sia sugli originali sia sulle copie rilette dal deposito. Ogni gruppo richiede
+due lettori, controllo delle date, codice numerico con cifra di controllo e
+ricerca di conflitti su tutte le righe della tabella, anche quelle scartate.
+Nessuna somma fra settori. Nessun gruppo inferiore a dieci. I soli risultati
+sono ricevute, impronte, numero di righe e conteggi candidati. L'approvazione
+richiede una decisione distinta e la verifica della distribuzione.
