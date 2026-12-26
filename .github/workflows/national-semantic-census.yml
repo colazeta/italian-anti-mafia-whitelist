@@ -10,6 +10,8 @@ on:
       - 'tests/test_repeat_review.py'
       - 'src/white_list_archive/semantic/field_repair.py'
       - 'tests/test_field_repair.py'
+      - 'src/white_list_archive/semantic/page_profiles.py'
+      - 'tests/test_page_profiles.py'
       - 'src/white_list_archive/semantic/locator_replay.py'
       - 'scripts/replay_field_evidence.py'
       - 'tests/test_locator_replay.py'
@@ -24,6 +26,8 @@ on:
       - 'tests/test_repeat_review.py'
       - 'src/white_list_archive/semantic/field_repair.py'
       - 'tests/test_field_repair.py'
+      - 'src/white_list_archive/semantic/page_profiles.py'
+      - 'tests/test_page_profiles.py'
       - 'src/white_list_archive/semantic/locator_replay.py'
       - 'scripts/replay_field_evidence.py'
       - 'tests/test_locator_replay.py'
@@ -76,8 +80,8 @@ jobs:
               def label(value):
                   return re.sub(r"[^A-Za-z0-9._-]", "_", value)[:120]
               editions = [e for a in report["authorities"] for e in a["archive"]]
-              for metric in ("identifiers.raw_only", "rows_in_repeated_groups", "without_physical_locator", "conflict_flags", "malformed_date_pairs"):
-                  ranking = sorted(((e["audit"][metric], label(e["source_key"])) for e in editions if e["audit"][metric]), reverse=True)
+              for metric in ("identifiers.raw_only", "rows_in_repeated_groups", "repeat_review.indistinguishable", "locator.derived", "without_physical_locator", "conflict_flags", "malformed_date_pairs"):
+                  ranking = sorted(((e["audit"][metric], label(e["source_key"])) for e in editions if e["audit"].get(metric)), reverse=True)
                   print("Edition review", metric, "affected", len(ranking), "first five", ranking[:5])
               print("\n### Historical editions and parser versions\n", file=out)
               print("For each field the counts are both / raw only / structured only / neither. Each group uses its own row count.\n", file=out)

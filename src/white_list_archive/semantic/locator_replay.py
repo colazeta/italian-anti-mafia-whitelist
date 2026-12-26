@@ -122,3 +122,17 @@ def replay(path, cfg, selected):
 
 def coverage(result):
     return dict(Counter(v["precision"] for v in result.values()))
+
+
+def combined_coverage(baseline, totals):
+    """Combine non-overlapping evidence only after every replay has completed."""
+    row, page = totals.get("row", 0), totals.get("page", 0)
+    if row + page > baseline["unavailable"]:
+        raise ReplayMismatch("Replayed more observations than were missing")
+    return {
+        "observed": baseline["observed"],
+        "derived": baseline["derived"],
+        "replayed_row": row,
+        "replayed_page": page,
+        "unavailable": baseline["unavailable"] - row - page,
+    }

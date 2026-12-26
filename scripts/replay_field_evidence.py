@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import tempfile
 import urllib.error
 from collections import Counter, defaultdict
@@ -14,6 +15,7 @@ from white_list_archive.semantic.field_repair import review
 from white_list_archive.semantic.locator_replay import (
     MODULES,
     ReplayMismatch,
+    combined_coverage,
     coverage,
     replay,
 )
@@ -90,7 +92,10 @@ def main():
         ]
         if cfg["authority_key"] in MODULES
     ]
-    # Two independent authorities at a time. Never log individual source coordinates.
+    if len({c["source_key"] for c in configs}) != len(configs):
+        raise ValueError("Duplicate replay configuration")
+    baseline = Counter(review(r)["locator"]["state"] for r in registry["records"])
+    # Two independent series at a time. Never log individual source coordinates.
     with ProcessPoolExecutor(max_workers=2) as pool:
         futures = [
             pool.submit(run, c, groups[c["source_key"]], args.originals)
@@ -108,6 +113,18 @@ def main():
     if failed:
         raise ValueError("Source replay failed for " + ", ".join(sorted(failed)))
     print("New source pointers and holds", json.dumps(totals, sort_keys=True))
+    combined = combined_coverage(baseline, totals)
+    if sum(combined.values()) != len(registry["records"]):
+        raise ValueError("Combined coverage denominator mismatch")
+    print("Combined position coverage", json.dumps(combined, sort_keys=True))
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+            print("### Combined position coverage\n\n```json", file=out)
+            print(json.dumps(combined, indent=2, sort_keys=True), file=out)
+            print(
+                "```\nEach observation counts once. Page evidence alone does not identify a row.",
+                file=out,
+            )
 
 
 if __name__ == "__main__":

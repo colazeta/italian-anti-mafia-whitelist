@@ -8,6 +8,7 @@ import re
 from datetime import date
 from typing import NamedTuple
 
+from white_list_archive.semantic.page_profiles import page_pointer
 from white_list_archive.semantic.repeat_review import bergamo_pointer
 
 
@@ -97,6 +98,13 @@ def _locator(row, fields):
     direct = _texts(fields.get("physical_locator"), fields.get("physical_locators"))
     if direct:
         return {"state": "observed", "values": direct}
+    page = page_pointer(row)
+    if page:
+        return {
+            "state": "derived",
+            "method": "pinned_page_profile_v1",
+            "values": [page],
+        }
     pdf_position = bergamo_pointer(row)
     if pdf_position:
         return {

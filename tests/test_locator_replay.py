@@ -1,6 +1,10 @@
 import unittest
 
-from white_list_archive.semantic.locator_replay import pointers, reconcile
+from white_list_archive.semantic.locator_replay import (
+    combined_coverage,
+    pointers,
+    reconcile,
+)
 
 
 class ReplayTest(unittest.TestCase):
@@ -74,3 +78,13 @@ class ReplayTest(unittest.TestCase):
         for bad in ("p7:t0:r7", "p6:t0:r2"):
             with self.assertRaises(ValueError):
                 reconcile([dict(parsed, source_fields={"source_locator": bad})], [row])
+
+    def test_quarantined_sources_remain_unavailable(self):
+        before = {"observed": 3, "derived": 2, "unavailable": 7}
+        outcome = combined_coverage(
+            before, {"row": 3, "page": 2, "changed_or_unverified": 2}
+        )
+        self.assertEqual(outcome["unavailable"], 2)
+        self.assertEqual(sum(outcome.values()), 12)
+        with self.assertRaises(ValueError):
+            combined_coverage(before, {"row": 7, "page": 1})

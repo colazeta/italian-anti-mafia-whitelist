@@ -6,6 +6,8 @@ rows, never unique enterprises. No category authorises removing an observation.
 
 import json
 
+from white_list_archive.semantic.page_profiles import page_pointer
+
 # Exact reviewed profiles from bergamo_positioned, avellino_positioned and
 # padova_tables. No positional assumptions carry over to another source edition.
 _PROFILES = {
@@ -95,7 +97,7 @@ def _positions(row):
     }
     if explicit:
         return explicit
-    derived = bergamo_pointer(row)
+    derived = bergamo_pointer(row) or page_pointer(row)
     return {derived} if derived else set()
 
 
