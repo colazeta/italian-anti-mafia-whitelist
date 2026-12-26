@@ -54,3 +54,11 @@ def test_recovery_is_additive_and_never_replaces_a_previous_observation():
         m.recover(result, additions)
     with pytest.raises(ValueError):
         m.recover(original, {"unknown": additions["a"]})
+
+
+def test_publication_requires_exact_cohort_and_excludes_superseded_editions():
+    import pytest
+    m = script("company_index")
+    assert len(m.SUPERSEDED) == 15
+    with pytest.raises(ValueError, match="Unrecognised single-member cohort"):
+        m.reviewed_additions({}, {"series": []}, {"series": []}, {})
