@@ -10,7 +10,6 @@ import io
 import json
 import logging
 from pathlib import Path
-import re
 import tempfile
 from unittest.mock import patch
 
@@ -67,9 +66,11 @@ def safe_member(pass_name, position, population, result):
     }
 
 
-def acquire_pass(store, root, pass_name, ledger):
+def acquire_pass(store, root, pass_name, ledger, verified_discovery=()):
     if pass_name not in ("discovery", "series"):
         raise ValueError("invalid pass")
+    if pass_name == "series" and not verified_discovery:
+        raise ValueError("missing verified discovery")
     download = tables._download
     captures = []
 
@@ -84,7 +85,18 @@ def acquire_pass(store, root, pass_name, ledger):
             raise ValueError("capture size")
         if sum(x.manifest["byte_size"] for x in captures) + len(raw) > 128 * 1024 * 1024:
             raise ValueError("batch size")
-        source_key = DISCOVERY if pass_name == "discovery" or population == "discovery" else KEYS[population]
+        # Only bind a second, independently downloaded response to a reviewed
+        # series when it exactly matches the corresponding previously verified
+        # discovery member. A changed response is preserved as discovery only.
+        source_key = DISCOVERY
+        pos = len(captures)
+        if pass_name == "series" and population in KEYS and pos < len(verified_discovery):
+            prior = verified_discovery[pos]
+            expected = (pos, population, sha256(url.encode()).hexdigest(),
+                        sha256(raw).hexdigest(), len(raw))
+            observed = tuple(prior[k] for k in ("position", "role", "url_sha256", "sha256", "bytes"))
+            if expected == observed and prior["source_key"] == DISCOVERY:
+                source_key = KEYS[population]
         archived = archive_payload(
             data=raw, source_key=source_key, resource_url=url,
             reference_date=None, content_type="text/html", store=store,
@@ -141,13 +153,18 @@ def compare_versions(first, second):
 def preserve(store, root, ledger):
     preflight()
     first, a = acquire_pass(store, root, "discovery", ledger)
-    second, b = acquire_pass(store, root, "series", ledger)
+    second, b = acquire_pass(store, root, "series", ledger, a)
     if len({x["capture_id"] for x in a + b}) != len(a) + len(b):
         raise ValueError("non-independent capture identities")
     report = compare_versions(a, b)
+    paired = sum(x["source_key"] == KEYS.get(x["role"]) for x in b)
+    required = sum(x["role"] in KEYS for x in b)
+    complete_role_pairs = report["matching_bytes"] and paired == required
     return {
         "authority": AUTHORITY, "status": "archive_readback_verified",
         "complete_collections": 2, "archive_readback_verified": True,
+        "paired_role_members": paired, "required_role_members": required,
+        "complete_role_pairs": complete_role_pairs,
         "discovery_files": first["files"], "series_files": second["files"],
         "applicant_pages": second["applicant_pages"], "sectors": second["sectors"],
         "reference_date": None, "approved": False, "publications": 0,
