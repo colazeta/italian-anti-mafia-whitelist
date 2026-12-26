@@ -159,3 +159,25 @@ Il [censimento protetto](https://github.com/colazeta/italian-anti-mafia-whitelis
 Per Brindisi il pacchetto di acquisizione `b93eed375094c128837a5e231c8e4b8a9cfefbebc0a946a1561975148679b2d9` è stato ricostruito dal censimento e dalle ricevute di scoperta correnti. Entrambi i margini indicano il 18 dicembre; la nuova impronta delle richiedenti (334.164 byte) è distinta da quella precedente (334.162 byte); le iscritte mantengono 2.487.460 byte e lo stesso SHA. Il digest canonico coincide con la proposta della coda. Sostituire soltanto l'aggancio di acquisizione della coppia, conservando le prove storiche. Dopo il merge verificare nuove ricevute di serie e il singolo esito di `successors`; il lettore della precedente edizione non si trasferisce automaticamente. Nessun aggiornamento al selettore o ai prodotti autorizzato da questa proposta.
 
 **Guardia di successione PDF.** I profili già misurati restano associati alle prove storiche, non ai pin attivi: una nuova impronta (anche con data uguale) non può ereditare le eccezioni né usare il fallback del vecchio parser. Il worker registra `unreviewed_pdf_version` e, dopo il readback verificato, confronta griglia e seconda estrazione Poppler per pagina, con soli contatori e `qualified=false`. La riconciliazione logica, l'ispezione delle anomalie e la nuova prova nazionale rimangono obbligatorie.
+
+### Verifica della pubblicazione e ripresa del lavoro
+
+La verifica successiva a una pubblicazione riuscita su Pages usa la revisione del
+push di produzione. Se un altro commit ha già modificato gli input del registro
+o il selettore, `superseded_deployment` indica che la ricevuta riguarda una
+versione precedente. Non certifica la nuova versione. Il controllo della nuova
+pubblicazione spetta alla sua esecuzione. Un errore nel confronto Git resta
+bloccante. A parità di input, `deployment_readback` verifica i due file delle
+presenze e i cinque dell'archivio. Una discordanza blocca il controllo.
+
+Il riepilogo di Actions riunisce in una riga i regimi di ogni autorità da
+esaminare. Dopo le prime presenze e le estensioni, `selected_reviews` include
+anche le autorità già nell'archivio con verifiche di configurazione o di fonte
+ancora aperte. Per gli ambiti mancanti mostra la verifica documentale da fare.
+Il riepilogo richiede entrambe le esportazioni nazionali confermate. La prova
+dei cinque file rimane separata e il riepilogo non attribuisce nuove consegne.
+
+Le preparazioni private, il controllo dei riusi e le proposte di aggiornamento
+rimangono nelle esecuzioni del trasformatore, della coda e negli avvii manuali.
+La ricezione di una pubblicazione Pages non ripete queste operazioni. Solo un
+censimento compatibile può alimentare una proposta di aggiornamento.

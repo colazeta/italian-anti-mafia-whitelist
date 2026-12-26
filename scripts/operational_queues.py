@@ -1,6 +1,7 @@
 """Read-only coordination on trusted main. Never export logs or private drafts."""
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -316,6 +317,9 @@ def national_review(files, receipt, robots, archive, ledger):
 
     # Routing evidence is separate from coverage. Retain every regime, even
     # when the same authority has a second, separately governed population.
+    from white_list_archive.acquisition.source_population_coverage import (
+        NEXT_GATES, RESOLVE_EVIDENCE_CONFIGURATION)
+    allowed = {*NEXT_GATES.values(), RESOLVE_EVIDENCE_CONFIGURATION}
     gates = defaultdict(dict)
     if (ledger.get("automation_routing_complete") is not True
             or len(ledger["scopes"]) != ledger["register_scope_count"]):
@@ -323,7 +327,9 @@ def national_review(files, receipt, robots, archive, ledger):
     for scope in ledger["scopes"]:
         key, regime = scope["authority_key"], scope["regime_code"]
         if (scope.get("automation_routing_complete") is not True or key not in roster
-                or regime in gates[key] or not scope.get("automation_next_gate")):
+                or regime in gates[key] or scope.get("automation_next_gate") not in allowed
+                or not re.fullmatch(r"[a-z0-9-]+", key)
+                or not re.fullmatch(r"[A-Za-z0-9_-]+", regime)):
             raise ValueError("Incomplete evidence routing")
         gates[key][regime] = scope["automation_next_gate"]
 
@@ -333,7 +339,8 @@ def national_review(files, receipt, robots, archive, ledger):
 
     # Order each list by evidence readiness. No mapped scope means the
     # populations still need discovery, not that the source is unpublished.
-    order = ("RESOLVE_EVIDENCE_CONFIGURATION", "REVIEW_SOURCE_PARSER_AND_APPROVAL",
+    order = ("RESOLVE_EVIDENCE_CONFIGURATION", "RESOLVE_ROLE_OR_AUTHORITY_CONFLICT",
+             "REVIEW_SOURCE_PARSER_AND_APPROVAL",
              "COMPLETE_OR_REVIEW_DOCUMENT_EVIDENCE_PAIR", "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE")
 
     def priority(key):
@@ -348,7 +355,13 @@ def national_review(files, receipt, robots, archive, ledger):
                           pending=[dict(authority=k, coverage=coverage.get(k, "absent"),
                                         next_action=MAPPING_ACTIONS.get(k, "review_documentary_roles"))
                                    for k in sorted(missing_scopes, key=lambda k: (k not in absent, k))])
+    # Published observations do not discharge outstanding evidence work.
+    # Include non-routine regimes even when an authority already has rows.
+    maintenance = "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS"
+    selected_reviews = [route(k) for k in sorted(selected, key=priority)
+                        if not gates.get(k) or set(gates[k].values()) != {maintenance}]
     return dict(authorities=len(roster), archive_selected=len(selected), mapping_review=mapping_review,
+                selected_reviews=selected_reviews,
                 national_presences_verified=receipt, absent=len(absent), partial=len(partial),
                 first_presence=[route(k) for k in sorted(absent, key=priority)],
                 extend_coverage=[route(k) for k in sorted(partial, key=priority)],
@@ -367,7 +380,68 @@ def verify_national():
     return national_review(files, receipt, robots, archive, ledger)
 
 
+def pages_event():
+    """Only a successful trusted Pages push can request a delivery-only check."""
+    if os.environ.get("GITHUB_EVENT_NAME") != "workflow_run":
+        return None
+    run = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())["workflow_run"]
+    if run["name"] != "Public retro portal":
+        return None
+    if (run["path"] != ".github/workflows/public-pages.yml" or run["head_branch"] != "main"
+            or run["head_repository"]["full_name"] != os.environ["GITHUB_REPOSITORY"]
+            or run["event"] != "push" or run["conclusion"] != "success"
+            or not re.fullmatch("[0-9a-f]{40}", run["head_sha"])):
+        raise ValueError("Untrusted Pages receipt")
+    return run["head_sha"]
+
+
+def deployment_superseded(sha):
+    """main can advance while a previous build is deploying."""
+    subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], check=True)
+    # Scope the comparison to all inputs of the two exports and the selector.
+    # An unrelated commit on main must not invalidate a deploy receipt.
+    from white_list_archive.publishing.presences import PARTIAL, SELECTION
+    trials = [f"data/publication/archive_trials/{key}.json" for key in sorted(SELECTION.keys() | PARTIAL.keys())]
+    decisions = [f"docs/publication/societa/editions/{key}.json" for key in sorted(PARTIAL)]
+    result = subprocess.run(["git", "diff", "--quiet", "--no-ext-diff", sha, "HEAD", "--",
+                             "data/publication/public_snapshot.json", "data/publication/multi_prefecture_pilot.json",
+                             *trials, *decisions,
+                             "src/white_list_archive/publishing/presences.py",
+                             "src/white_list_archive/publishing/observations.py"])
+    if result.returncode not in (0, 1):
+        result.check_returncode()
+    return result.returncode == 1
+
+
+def review_summary(queue):
+    """One line per authority, retaining each regime and no source records."""
+    mapping = queue["mapping_review"]
+    n = queue["national_presences_verified"]
+    lines = ["## Registro nazionale", "",
+             f"{n['total']} presenze in {n['series']} elenchi · {n['authorities']}/{queue['authorities']} autorità "
+             f"di cui {queue['partial']} parziali · {queue['absent']} senza presenze",
+             "", f"Inventario delle fonti · {mapping['inventory_authorities']}/{queue['authorities']} autorità "
+             f"e {mapping['register_scopes']} ambiti. I dati pubblicati possono avere verifiche ancora aperte.",
+             "", "| Priorità | Autorità | Copertura | Ambito e controllo successivo |",
+             "|---|---|---|---|"]
+    pending = {r["authority"]: r["next_action"] for r in mapping["pending"]}
+    for group, label in (("first_presence", "Prima presenza"), ("extend_coverage", "Estensione"),
+                         ("selected_reviews", "Riesame delle fonti")):
+        for row in queue[group]:
+            key = row["authority"]
+            if not re.fullmatch("[a-z0-9-]+", key):
+                raise ValueError("Incomplete evidence routing")
+            gates = row["automation_next_gate"]
+            action = "<br>".join(f"{r} · `{g}`" for r,g in sorted(gates.items())) if gates else pending[key]
+            lines.append(f"| {label} | {key} | {row['coverage']} | {action} |")
+    return "\n".join(lines) + "\n"
+
+
 def main():
+    deployed = pages_event()
+    if deployed and deployment_superseded(deployed):
+        print(json.dumps(dict(mode="superseded_deployment", deployed=deployed, delivery_credit=None)))
+        return 0
     selector = json.loads(Path("data/publication/public_snapshot.json").read_bytes())
     revision = subprocess.check_output(["git", "rev-parse", "refs/remotes/origin/robot-state"], text=True).strip()
     print("robot_revision", revision, "selector", selector["release_tag"])
@@ -394,7 +468,11 @@ def main():
             print(json.dumps(json.loads(result)))
 
         def national():
-            print(json.dumps(dict(national_review=verify_national()), sort_keys=True))
+            review = verify_national()
+            print(json.dumps(dict(national_review=review), sort_keys=True))
+            if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+                with Path(summary).open("a", encoding="utf-8") as file:
+                    file.write(review_summary(review))
 
         def live():
             result = public_snapshot.verify_live(selector)
@@ -402,15 +480,20 @@ def main():
                 raise ValueError("Incomplete readback")
             print(json.dumps(result), "live=5/5")
 
-        for name, operation in (("tracked", published), ("national", national),
-                                ("coverage", coverage), ("reuse", reuse),
-                                ("refresh", lambda: prepare(root, revision, current or None)), ("pages", live)):
+        checks = [("tracked", published), ("national", national)]
+        if deployed:
+            print("deployment_readback", deployed, "refresh_requires_separate_census")
+        else:
+            checks.extend([("coverage", coverage), ("reuse", reuse),
+                           ("refresh", lambda: prepare(root, revision, current or None))])
+        checks.append(("pages", live))
+        for name, operation in checks:
             try:
                 operation()
             except Exception as exc:
                 failed.append(name)
                 report_blocked(name, exc)
-    print(json.dumps(dict(mode="review_only", blocked=failed, delivery_credit=None)))
+    print(json.dumps(dict(mode="deployment_readback" if deployed else "review_only", blocked=failed, delivery_credit=None)))
     return int(bool(failed))
 
 

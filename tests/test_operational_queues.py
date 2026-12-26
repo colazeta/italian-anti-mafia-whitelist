@@ -244,6 +244,7 @@ def test_national_review_keeps_separate_regimes_and_rejects_bad_evidence():
         dict(authority="c", coverage="absent", next_action="review_documentary_roles"),
         dict(authority="a", coverage="national", next_action="review_documentary_roles"),
         dict(authority="b", coverage="corporate_only", next_action="review_documentary_roles")])
+    assert q["selected_reviews"] == [dict(authority="a", coverage="national", automation_next_gate={})]
     assert q["first_presence"] == [
         dict(authority="d", coverage="absent", automation_next_gate={
             "one": first["automation_next_gate"], "two": second["automation_next_gate"]}),
@@ -253,6 +254,7 @@ def test_national_review_keeps_separate_regimes_and_rejects_bad_evidence():
     for obj, key, wrong in ((ledger, "automation_routing_complete", False),
                             (first, "automation_routing_complete", False),
                             (first, "automation_next_gate", None),
+                            (first, "automation_next_gate", "arbitrary message"),
                             (second, "regime_code", "one"),
                             (receipt, "files", {"presenze.csv": "stale"}),
                             (receipt, "total", 29),
@@ -297,3 +299,68 @@ def test_production_receipt_precedes_selector_reconciliation():
     assert "workflow_run.event == 'push'" in raw and "workflow_run.conclusion == 'success'" in raw
     assert "SOURCE_RUN: ${{ github.event.workflow_run.name == 'Transform reviewed captures into private observations' && github.event.workflow_run.id || '' }}" in raw
     assert "contents: read" in raw and "actions: read" in raw and ": write" not in raw
+
+
+def test_deploy_readback_keeps_all_seven_files_and_never_uses_stale_census(tmp_path, monkeypatch, capsys):
+    import json
+    from pathlib import Path
+    run = dict(name="Public retro portal", path=".github/workflows/public-pages.yml", event="push",
+               conclusion="success", head_repository={"full_name": "owner/project"},
+               head_branch="main", head_sha="b"*40)
+    event = tmp_path / "event"
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_run")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/project")
+    for field, wrong in (("event", "pull_request"), ("head_branch", "other"), ("head_sha", "-a"),
+                         ("head_repository", {"full_name":"other/project"}), ("conclusion","failure")):
+        event.write_text(json.dumps({"workflow_run": dict(run, **{field:wrong})}))
+        with pytest.raises(ValueError, match="Untrusted Pages"):
+            ops.pages_event()
+    event.write_text(json.dumps({"workflow_run": run}))
+    summary = tmp_path / "summary"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.syspath_prepend("scripts")
+    import verify_documentary_publication as documentary
+    from white_list_archive.publishing.presences import exports
+    expected = exports(Path("data/publication"))
+    monkeypatch.setattr(documentary, "download", lambda url, size: expected[url.split("?")[0].split("/")[-1]])
+    monkeypatch.setattr(ops.subprocess, "check_output", Mock(return_value="revision"))
+    monkeypatch.setattr(ops, "prepare", Mock(side_effect=AssertionError))
+    monkeypatch.setattr(ops, "deployment_superseded", Mock(return_value=True))
+    pages = Mock(return_value={"live_files_verified": dict.fromkeys("abcde")})
+    monkeypatch.setattr(ops.public_snapshot, "verify_live", pages)
+    assert ops.main() == 0
+    assert "superseded_deployment" in capsys.readouterr().out
+    pages.assert_not_called()
+    assert not summary.exists()
+    ops.deployment_superseded.return_value = False
+    assert ops.main() == 0
+    assert "deployment_readback" in capsys.readouterr().out
+    table = summary.read_text()
+    assert "Prima presenza" in table and "Estensione" in table and "https:" not in table
+    assert str(json.loads(expected["presenze.json"])["total"]) in table
+    pages.assert_called_once()
+    monkeypatch.setattr(ops, "verify_national", Mock(side_effect=ValueError("Live national register mismatch")))
+    assert ops.main() == 1
+    assert pages.call_count == 2
+    assert summary.read_text() == table
+    ops.prepare.assert_not_called()
+
+
+def test_superseded_only_on_new_export_inputs(monkeypatch):
+    from subprocess import CompletedProcess, CalledProcessError
+    for code in (0, 1, 128):
+        git = Mock(side_effect=[CompletedProcess([],0), CompletedProcess([],code)])
+        monkeypatch.setattr(ops.subprocess, "run", git)
+        if code == 128:
+            with pytest.raises(CalledProcessError):
+                ops.deployment_superseded("b"*40)
+        else:
+            assert ops.deployment_superseded("b"*40) is bool(code)
+        assert git.call_args_list[0].kwargs["check"] is True
+        assert "src/white_list_archive/publishing/observations.py" in git.call_args.args[0]
+        paths = git.call_args.args[0]
+        assert "data/publication/archive_trials" not in paths
+        assert "data/publication/archive_trials/potenza-2026-12-16.json" not in paths
+        assert "data/publication/archive_trials/biella-2026-12-14.json" in paths
+        assert "docs/publication/societa/editions/savona-2026-12-18.json" in paths
