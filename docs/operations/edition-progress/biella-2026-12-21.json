@@ -3,5 +3,23 @@
   "trial_sha256": "7c20c28bc0a581a89e33a0d1fef503ea2acf186accb85a06b8622a151bc3241b",
   "trial_job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610",
   "version": "5df98cf25601207af5062b6fe5978e52cba26bb0389c1251e185b03b81b3bdfd",
-  "products": {}
+  "products": {
+    "aggregates": {
+      "decision": "https://github.com/colazeta/italian-anti-mafia-whitelist/pull/754",
+      "sha256": "f8b4a3814f3722d054df72afa57a8792fd5678daa4647f1b72954039fe4796ef",
+      "aggregate": {
+        "authority": "biella",
+        "basis": "edizione",
+        "day": "2026-12-21",
+        "listed": 206,
+        "pending": 20,
+        "proof": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610",
+        "renewal_update_in_progress": 22,
+        "total": 248
+      },
+      "live_job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51966146253/job/160671304950",
+      "verified_files": 5
+    }
+  },
+  "release_tag": "public-data-51875676598-1"
 }
