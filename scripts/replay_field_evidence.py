@@ -18,6 +18,7 @@ from white_list_archive.semantic.locator_replay import (
     combined_coverage,
     coverage,
     replay,
+    series_coverage,
 )
 
 
@@ -85,6 +86,14 @@ def main():
     groups = defaultdict(list)
     for row in registry["records"]:
         groups[row["source_key"]].append(row)
+    # Report every selected edition, including those outside the replay module set.
+    sources = {s["source_key"]: s for s in registry["meta"]["sources"]}
+    if len(sources) != len(registry["meta"]["sources"]) or set(sources) != set(groups):
+        raise ValueError("Selected series denominator mismatch")
+    series_baselines = {
+        key: Counter(review(r)["locator"]["state"] for r in rows)
+        for key, rows in groups.items()
+    }
     configs = [
         cfg
         for cfg in json.loads((base / "multi_prefecture_pilot.json").read_bytes())[
@@ -94,7 +103,7 @@ def main():
     ]
     if len({c["source_key"] for c in configs}) != len(configs):
         raise ValueError("Duplicate replay configuration")
-    baseline = Counter(review(r)["locator"]["state"] for r in registry["records"])
+    baseline = sum(series_baselines.values(), Counter())
     # Two independent series at a time. Never log individual source coordinates.
     with ProcessPoolExecutor(max_workers=2) as pool:
         futures = [
@@ -103,18 +112,30 @@ def main():
         ]
         totals = Counter()
         failed = []
+        outcomes = {}
         for f in futures:
             key, result = f.result()
+            if key not in sources or key in outcomes:
+                raise ValueError("Unexpected replay series")
+            outcomes[key] = result
             if "failure" in result:
                 failed.append(key)
             else:
                 totals.update(result)
             print("Source replay", key, json.dumps(result, sort_keys=True), flush=True)
-    if failed:
-        raise ValueError("Source replay failed for " + ", ".join(sorted(failed)))
+    ledger = {key: series_coverage(before, outcomes.get(key))
+              for key, before in series_baselines.items()}
+    residual = Counter()
+    for result in ledger.values():
+        if result["unavailable"]:
+            residual[result["reason"]] += result["unavailable"]
+    print("Residual positions by verification path", json.dumps(residual, sort_keys=True))
     print("New source pointers and holds", json.dumps(totals, sort_keys=True))
     combined = combined_coverage(baseline, totals)
-    if sum(combined.values()) != len(registry["records"]):
+    if (sum(combined.values()) != len(registry["records"])
+            or sum(v["denominator"] for v in ledger.values()) != len(registry["records"])
+            or any(sum(v[k] for v in ledger.values()) != n for k, n in combined.items())
+            or sum(residual.values()) != combined["unavailable"]):
         raise ValueError("Combined coverage denominator mismatch")
     print("Combined position coverage", json.dumps(combined, sort_keys=True))
     if os.getenv("GITHUB_STEP_SUMMARY"):
@@ -125,6 +146,16 @@ def main():
                 "```\nEach observation counts once. Page evidence alone does not identify a row.",
                 file=out,
             )
+            print("\n### Position coverage by selected edition\n", file=out)
+            print("Series | Reference date | Rows | Observed | Derived | Replayed row | Replayed page | Unlocated | Verification path", file=out)
+            print(" | ".join(["---"] * 9), file=out)
+            for key, result in sorted(ledger.items(), key=lambda item: (-item[1]["unavailable"], item[0])):
+                # The series key and date belong to the verified public source metadata.
+                print(" | ".join(map(str, (key, sources[key]["reference_date"], result["denominator"],
+                    result["observed"], result["derived"], result["replayed_row"], result["replayed_page"],
+                    result["unavailable"], result["reason"]))), file=out)
+    if failed:
+        raise ValueError("Source replay failed for " + ", ".join(sorted(failed)))
 
 
 if __name__ == "__main__":
