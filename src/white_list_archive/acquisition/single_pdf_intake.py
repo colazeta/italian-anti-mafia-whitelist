@@ -52,7 +52,7 @@ def _clean(value):
     return " ".join((value or "").casefold().split())
 
 
-def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified):
+def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified, *, strict_headers=False):
     rows = [tuple(map(_clean, row)) for row in rows]
     day, opposite = (("application_date", "listing_date") if role == "applicant"
                      else ("listing_date", "application_date"))
@@ -61,6 +61,12 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
     if len(headers) != 1 or len(geometry) != len(rows):
         return
     start, cols = headers[0]
+    def heading_clue(row):
+        return bool(set(_columns(row)) & {"name", "application_date", "listing_date", "expiry_date"})
+    # The scoped Siena reader must not attribute rows under a second header
+    # to the first population. Keep earlier pinned replays unchanged.
+    if strict_headers and any(i != start and heading_clue(row) for i, row in enumerate(rows)):
+        return
     secondary = "identifier" if "identifier" in cols else "address"
     fields = ("name", secondary, day)
     if opposite in cols or any(len(cols.get(k, [])) != 1 for k in fields):
@@ -81,6 +87,9 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
         if value and "2012-01-01" <= value <= ceiling:
             return "".join(name.split()), secondary, "".join(code.split()), value
 
+    # Stage counts for the whole grid, so a contradictory independent
+    # heading cannot leave already-counted rows behind.
+    delta, seen, exact = Counter(), Counter(), set()
     for i in range(start, len(rows)):
         row, boxes = rows[i], geometry[i].cells
         other = []
@@ -96,22 +105,35 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
         if i == start:
             if row != tuple(other):
                 return
-            counts["verified_headers"] += 1
+            delta["verified_headers"] += 1
             continue
-        counts["bound_rows"] += 1
+        if strict_headers and heading_clue(other):
+            return
+        delta["bound_rows"] += 1
         left, right = identity(row), identity(other)
-        occurrences.update({k for k in (left, right) if k is not None})
+        seen.update({k for k in (left, right) if k is not None})
         if row == tuple(other):
-            counts["aligned_rows"] += 1
+            delta["aligned_rows"] += 1
             if left:
-                verified.add(left)
+                exact.add(left)
+    for k, n in delta.items():
+        counts[k] += n
+    occurrences.update(seen)
+    verified.update(exact)
 
 
 def profile(key, raw):
+    role, _, _, digest, size, first = PINS[key]
+    return profile_pinned(role, raw, digest, size, first)
+
+
+def profile_pinned(role, raw, digest, size, first, *, strict_headers=False):
+    """Reuse the private reader for an independently reviewed, exact source pin."""
     import pdfplumber
     import pypdfium2
 
-    role, _, _, digest, size, first = PINS[key]
+    if role not in {"listed", "applicant"}:
+        raise ValueError("Unsupported population")
     if len(raw) != size or sha256(raw).hexdigest() != digest or not raw.startswith(b"%PDF-"):
         raise ValueError("Unsupported original")
     counts = dict.fromkeys(("tables", "physical_rows", "physical_cells", "unavailable_pages",
@@ -138,7 +160,7 @@ def profile(key, raw):
                     if counts["physical_rows"] > 20_000 or counts["physical_cells"] > 200_000:
                         raise ValueError("PDF grid bounds")
                     _table(rows, table.rows, width, height, text, role, first[:10],
-                           counts, occurrences, verified)
+                           counts, occurrences, verified, strict_headers=strict_headers)
         counts["pages"] = len(pdf.pages)
     n = sum(occurrences[k] == 1 for k in verified)
     result = dict(status="diagnostic_only", role=role, **counts,

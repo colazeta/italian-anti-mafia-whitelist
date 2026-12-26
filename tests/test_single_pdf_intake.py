@@ -116,3 +116,34 @@ def test_changed_non_key_cell_and_repeated_key_hold_both_readings():
                   "2026-12-11", counts, occurrences, verified)
     assert counts == {"verified_headers": 1, "bound_rows": 2, "aligned_rows": 1}
     assert len(verified) == 1 and occurrences[verified.pop()] == 2
+
+
+
+def test_strict_pinned_reader_rejects_an_independent_opposite_header():
+    from collections import Counter
+    from types import SimpleNamespace
+
+    header = ("Denominazione", "Sede legale", "Data iscrizione", "Settore")
+    rows = [header, ("SYNTHETIC", "Town", "01/12/2026", "Test"),
+            ("OTHER", "Town", "02/12/2026", "Test")]
+    geometry = [SimpleNamespace(cells=[(j, i, j + 1, i + 1) for j in range(4)]) for i in range(3)]
+    def read(x, lower, right, upper, errors):
+        return ("Denominazione", "Sede legale", "Data richiesta", "Settore")[x] if upper == 1 else rows[3-upper][x]
+
+    counts, occurrences, verified = Counter(), Counter(), set()
+    review._table(rows, geometry, 4, 3, SimpleNamespace(get_text_bounded=read), "listed",
+                  "2026-12-18", counts, occurrences, verified, strict_headers=True)
+    assert not counts and not occurrences and not verified
+
+
+def test_strict_pinned_reader_exact_bytes_and_first_observation():
+    raw = _synthetic(("Denominazione", "Codice fiscale", "Data iscrizione", "Settore"))
+    args = ("listed", raw, sha256(raw).hexdigest(), len(raw), "2026-12-18T10:42:39+00:00")
+    result = review.profile_pinned(*args, strict_headers=True)
+    assert result["status"] == "diagnostic_only"
+    assert result["candidate_keys"] == result["bound_rows"] == 12
+    assert "PRIVATE" not in repr(result)
+    with pytest.raises(ValueError):
+        review.profile_pinned("listed", raw+b"!", args[2], args[3], args[4], strict_headers=True)
+    earlier = review.profile_pinned(*args[:4], "2026-11-30T00:00:00+00:00", strict_headers=True)
+    assert earlier["threshold_met"] is False and "candidate_keys" not in earlier

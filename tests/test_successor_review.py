@@ -965,7 +965,21 @@ def test_siena_current_pair_requires_both_routes_and_never_uses_old_edition(monk
         assert not result["publications"] and not result["approvals"]
         row, = result["results"]
         return row
+    from white_list_archive.acquisition import single_pdf_intake
+    calls = []
+    def profile(role, raw, digest, size, first, *, strict_headers):
+        calls.append((role, raw, digest, size, first, strict_headers))
+        return {"status": "diagnostic_only", "threshold_met": False}
+    monkeypatch.setattr(single_pdf_intake, "profile_pinned", profile)
     row = run()
+    assert not calls and "listed_observation_review" not in row["populations"][0]
+    report["document_observations"][targets[0]]["first_seen_at"] = review.SIENA_LISTED_FIRST
+    reads.clear()
+    row = run()
+    assert len(calls) == 1
+    assert calls[0] == ("listed", b"synthetic", *review.SIENA_PINS[0][5:],
+                        review.SIENA_LISTED_FIRST, True)
+    assert row["populations"][0]["listed_observation_review"]["status"] == "diagnostic_only"
     assert row["state"] == "linked_originals_for_review" and row["candidate_date_clue"] is None
     assert row["pin_checked_at"] == when
     listed, applicant = review.SIENA_PINS
