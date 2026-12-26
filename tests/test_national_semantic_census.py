@@ -4,6 +4,7 @@ import json
 import unittest
 
 from white_list_archive.semantic.national_census import (
+    _audit_archive,
     archive_counts,
     census,
     index,
@@ -29,6 +30,8 @@ class CensusTest(unittest.TestCase):
             summary["inventory_series"],
         )
         self.assertTrue(all(a["archive_fields"] is None for a in rows))
+        self.assertIsNone(summary["archive_audit"])
+        self.assertIsNone(report["parser_audit"])
         for a in rows:
             self.assertEqual(a["presences"] is None, not a["national"])
             self.assertTrue(
@@ -128,3 +131,84 @@ class CensusTest(unittest.TestCase):
         selected[0]["expected_source_rows"] = 2
         with self.assertRaisesRegex(ValueError, "denominators"):
             archive_counts(registry, selected)
+
+    def test_overlap_and_repetition_are_edition_local(self):
+        scope = {
+            "authority_key": "a",
+            "register_key": "r",
+            "population_scope": "listed",
+            "reference_date": "2026-03-01",
+        }
+        sources = [dict(scope, source_key=k, sha256=k) for k in ("first", "next")]
+        records = []
+        for n, (raw, structured) in enumerate(
+            [
+                (True, True),
+                (True, True),
+                (False, True),
+                (True, False),
+                (False, False),
+                (True, True),
+            ]
+        ):
+            key = "first" if n < 5 else "next"
+            records.append(
+                dict(
+                    scope,
+                    source_key=key,
+                    capture_sha256=key,
+                    source_status="pending",
+                    name="SYNTHETIC",
+                    record_locator=str(n),
+                    source_row_ordinal=n,
+                    parser_name="parser",
+                    parser_version="1" if n < 5 else "2",
+                    identifier_field_raw="001" if raw else " ",
+                    identifiers=["001"] if structured else [],
+                    source_fields={
+                        "application_date_raw_variants": [" ", "text"],
+                        "physical_locators": [" ", "p1"],
+                        "date_conflict_fields": ["d1", "d2"],
+                        "malformed_date_pairs": ["bad"],
+                    },
+                    application_dates=["a", "b"],
+                )
+            )
+        meta = {
+            "record_count": 6,
+            "source_count": 2,
+            "authority_count": 1,
+            "register_count": 1,
+            "authority_counts": {"a": 6},
+            "register_counts": {"r": 6},
+            "status_counts": {"pending": 6},
+            "sources": sources,
+        }
+        selected = [
+            dict(s, expected_source_rows=n)
+            for s, n in zip(sources, [5, 1], strict=True)
+        ]
+        _, audits, totals, parsers = _audit_archive(
+            {"records": records, "meta": meta}, selected
+        )
+        first = audits["first", "2026-03-01"]
+        self.assertEqual(
+            [
+                first["identifiers." + k]
+                for k in ("both", "raw_only", "structured_only", "neither")
+            ],
+            [2, 1, 1, 1],
+        )
+        self.assertEqual(totals["application_date.both"], 6)
+        self.assertEqual(totals["malformed_date_pairs"], 6)
+        self.assertEqual(totals["conflict_flags"], 6)
+        self.assertEqual(totals["without_physical_locator"], 0)
+        self.assertEqual(totals["rows_in_repeated_groups"], 2)
+        self.assertEqual(totals["repeated_groups"], 1)
+        self.assertEqual(totals["repeat_eligible"], 4)
+        self.assertEqual([p["metrics"]["rows"] for p in parsers], [5, 1])
+        self.assertNotIn("SYNTHETIC", json.dumps([totals, parsers]))
+        self.assertNotIn("001", json.dumps([totals, parsers]))
+        records[0]["record_locator"] = records[1]["record_locator"]
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            _audit_archive({"records": records, "meta": meta}, selected)

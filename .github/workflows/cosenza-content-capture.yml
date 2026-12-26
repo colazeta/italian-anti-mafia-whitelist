@@ -31,6 +31,8 @@ on:
       - '.github/workflows/cosenza-content-capture.yml'
   pull_request:
     paths:
+      - 'src/white_list_archive/semantic/internal_census.py'
+      - 'src/white_list_archive/semantic/edition_census.py'
       - 'src/white_list_archive/publishing/**'
       - 'scripts/install_ci_ubuntu_packages.sh'
       - '.github/workflows/cosenza-content-capture.yml'
@@ -159,6 +161,16 @@ jobs:
             --series-code cosenza-combined \
             > artifacts/cosenza-v2/semantic_pipeline_second_run.json
           psql -h localhost -U whitelist -d whitelist -v ON_ERROR_STOP=1 -f db/tests/006_cosenza_semantic_pipeline.sql
+      - name: Reconcile the aggregate census on the frozen pilot
+        run: |
+          python - <<'PY'
+          import json, os, psycopg
+          from white_list_archive.semantic.internal_census import audit
+          from white_list_archive.semantic.edition_census import edition_audit, check_pilot
+          with psycopg.connect(os.environ["TEST_DSN"]) as conn:
+              report = check_pilot(audit(conn)["objects"], edition_audit(conn))
+          print("Cosenza pilot census", json.dumps(report, sort_keys=True))
+          PY
       - name: Export real database population manifest
         run: |
           white-list-model-population \

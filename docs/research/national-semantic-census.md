@@ -24,6 +24,34 @@ Il workflow ripete il calcolo su modifiche pertinenti di main, sulle PR del cens
 - **Storico**. Il denominatore offline è la somma attesa per le serie selezionate. Solo dopo verifica di dimensione, SHA-256, contratto, unicità dei localizzatori e quadratura delle edizioni si misurano i campi. Ogni conteggio indica righe con almeno un valore testuale non vuoto, anche se il valore è ambiguo o impreciso. Per identifiers conta il testo o raw_value, per application_date e physical_locator si considerano anche i plurali. date_conflict conta le segnalazioni esplicite. Un campo vuoto può essere inapplicabile o oscurato. I valori null indicano misura indisponibile. Le sezioni originali non dimostrano l'iscrizione per attività richiesta.
 - **Limiti**. L'accostamento tra registro, ambiti e storico avviene solo per autorità. Nessuna equivalenza implicita tra chiavi di serie, regime e registro. Una riga storica non descrive automaticamente l'edizione nazionale più recente. Mancano ancora le misure interne di entità e relazioni canoniche e la verifica delle duplicazioni tra imprese. Nessuna assenza dimostra un esito amministrativo.
 
+## Verifiche di popolamento (fase 1b)
+
+Il formato JSON 2 aggiunge `archive_audit` al riepilogo, `audit` a ogni edizione dello storico e `parser_audit` per nome e versione osservati. Senza archivio verificato le tre misure restano nulle. Il riepilogo di Actions espone le matrici per edizione e per versione. Non sommare le due viste.
+
+### Controlli sulle righe storiche
+
+Per ogni coppia si contano quattro casi disgiunti nella stessa riga. Sono presenti entrambi i valori, solo il testo grezzo, solo la rappresentazione strutturata o nessuno dei due. Il totale deve coincidere con il denominatore. Le varianti multiple valgono una sola presenza.
+
+| Campo | Rappresentazione grezza nel derivato | Rappresentazione strutturata |
+|---|---|---|
+| Identificativi | identifier_field_raw | identifiers con testo o raw_value |
+| Attività richieste | requested_activities_raw | requested_activities |
+| Domanda | source_fields.application_date_raw o application_date_raw_variants | application_date o application_dates |
+| Iscrizione osservata | source_fields.listing_date_raw_variants | observed_listing_date |
+| Scadenza osservata | source_fields.expiry_date_raw_variants | observed_expiry_date |
+
+Un valore presente su un lato solo può dipendere dalla proiezione pubblica. Serve una verifica della fonte per attribuire la causa. Il localizzatore fisico può rimandare a una pagina, una riga di foglio o un riferimento nativo. Una segnalazione di conflitto data e una coppia malformata sono conteggi separati, anche sulla stessa riga.
+
+La verifica delle ripetizioni confronta soltanto righe con denominazione e identificativo estratto nella medesima edizione. Verifica uguaglianza esatta di denominazione, identificativi, sedi, stato, esito, date selezionate, attività richieste e sezioni. Conserva l'ordine degli elenchi e distingue stringhe differenti. Si contano righe eleggibili, gruppi ripetuti e tutte le righe dei gruppi ripetuti. I valori confrontati restano in memoria. Questa verifica non identifica imprese uniche e non elimina osservazioni.
+
+### Controlli interni su PostgreSQL 18
+
+Il modulo `semantic.internal_census` espone `audit(conn)` per una connessione psycopg inattiva in ambiente autorizzato. Esamina i 40 oggetti di `publishing.model_population.OBJECTS` in sola lettura e in un'unica istantanea. Per ogni oggetto distingue assenza, accesso limitato (inclusa sicurezza per riga attiva), tabella vuota e misurazione. Per ogni colonna conta valori SQL nulli e non nulli, comprese le stringhe vuote in questi ultimi. Per ogni chiave esterna distingue componenti tutte nulle, parziali o complete. Verifica le corrispondenze con le sole destinazioni leggibili del catalogo, rispettando le chiavi composte. Una destinazione fuori perimetro resta senza misura.
+
+`semantic.edition_census.edition_audit(conn)` usa un'altra transazione di sola lettura. Raggruppa le osservazioni effettivamente proiettate per serie, edizione e singola proiezione riuscita. Le edizioni prive di proiezione non ricevono uno zero. Aggrega separatamente identificativi, sedi, rapporti, procedimenti e settori prima di collegarli. Più esecuzioni riuscite della riconciliazione sulla stessa osservazione rimangono distinte dalle decisioni univoche. Non sommare versioni alternative. Confrontare i due rapporti soltanto su una base stabile.
+
+La CI verifica il caso sintetico con una chiave composta. Il [pilota di Cosenza](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/workflows/cosenza-content-capture.yml) applica entrambe le letture alle due edizioni congelate, dopo il controllo di idempotenza e prima dell'esportazione. Il log riporta solo misure aggregate. Il confronto con le tabelle globali vale unicamente nel database effimero isolato del pilota. Non estendere i risultati alle altre autorità. Nessuna nuova connessione al database nazionale o esportazione di dati individuali.
+
 ## Prima rilevazione offline
 
 Riferimento [6c152bf](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/6c152bf22e9ca825f4a53e7733556e18a91a9f55), 26 dicembre 2026. La tabella è una base di confronto fissa. Per i risultati aggiornati usare il workflow.
