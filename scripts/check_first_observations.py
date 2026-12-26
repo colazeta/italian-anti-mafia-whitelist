@@ -1,4 +1,5 @@
 """Private verification of first observations. Only aggregate counts leave this process."""
+import argparse
 import datetime as dt
 import hashlib
 import logging
@@ -8,16 +9,17 @@ import xml.etree.ElementTree as ET
 import zipfile
 from pathlib import Path
 
-import fitz
-import openpyxl
-import pdfplumber
-
 
 def clean(value):
     return ''.join(str(value or '').upper().split())
 
 
 def pdf_rows(path, width, seat, column, name=0, status=None):
+    import fitz
+    import pdfplumber
+
+    fitz.TOOLS.mupdf_display_errors(False)
+    fitz.TOOLS.mupdf_display_warnings(False)
     with pdfplumber.open(path) as doc, fitz.open(path) as other:
         for i, page in enumerate(doc.pages):
             words = other[i].get_text('words')
@@ -59,6 +61,8 @@ def pdf_rows(path, width, seat, column, name=0, status=None):
 
 
 def sheet_rows(path, skip, seat, column):
+    import openpyxl
+
     book = openpyxl.load_workbook(path, read_only=True, data_only=True)
     with zipfile.ZipFile(path) as z:
         xml = ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
@@ -81,7 +85,9 @@ def sheet_rows(path, skip, seat, column):
 
 
 def count(path, meta):
-    if hashlib.sha256(path.read_bytes()).hexdigest() != meta['sha256']:
+    with path.open('rb') as source:
+        original = source.read(meta['byte_size'] + 1)
+    if len(original) != meta['byte_size'] or hashlib.sha256(original).hexdigest() != meta['sha256']:
         raise ValueError()
     if path.suffix == '.html':
         from check_la_spezia_observation import verify, URL, DIGEST, SIZE, OBSERVED
@@ -90,6 +96,18 @@ def count(path, meta):
                 'la-spezia-applicants.html', 'applicant', OBSERVED, 'application', URL, DIGEST, SIZE):
             raise ValueError()
         return verify(path, meta['count'])
+    if meta.get('file') == 'rovigo-listed.doc':
+        from check_rovigo_observation import verify
+        if (meta.get('role'), meta.get('observed_on'), meta.get('date_field')) != (
+                'listed', '2026-12-26', 'listing'):
+            raise ValueError()
+        return verify(path, path.parent / meta['companion'], meta['count'])
+    if meta.get('file') == 'isernia-listed.pdf':
+        from check_single_pdf_observation import verify
+        if (meta.get('role'), meta.get('observed_on'), meta.get('date_field')) != (
+                'listed', '2026-12-26', 'listing'):
+            raise ValueError()
+        return verify('isernia', path, meta['count'])
     if path.suffix == '.doc':
         from check_latina_observation import verify
         if (meta.get('role'), meta.get('observed_on')) != ('applicant', '2026-12-25'):
@@ -106,16 +124,41 @@ def count(path, meta):
                 if dt.date(2012, 1, 1) <= date.date() <= (dt.date(2028, 12, 21) if meta.get('date_field') == 'expiry' else dt.date(2026, 12, 21))})
 
 
-if __name__ == '__main__':
+def main(args):
     from white_list_archive.publishing.observations import OBSERVATIONS
-    logging.disable(logging.CRITICAL)
-    fitz.TOOLS.mupdf_display_errors(False)
-    fitz.TOOLS.mupdf_display_warnings(False)
-    for key, meta in OBSERVATIONS.items():
+
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument('directory', nargs='?', type=Path, help='Private directory of archived originals')
+    parser.add_argument('--authority', action='append', metavar='KEY',
+                        help='Check a specific authority. Repeat for more. Default is all.')
+    parser.add_argument('--list', action='store_true', help='List required files without opening them')
+    selected = parser.parse_args(args)
+    keys = selected.authority or list(OBSERVATIONS)
+    if len(set(keys)) != len(keys) or set(keys) - OBSERVATIONS.keys():
+        parser.error('Unknown or repeated authority. Use --list for the available keys.')
+    if selected.list:
+        for key in keys:
+            meta = OBSERVATIONS[key]
+            print(key, meta['file'], *([meta['companion']] if 'companion' in meta else []))
+        return 0
+    if selected.directory is None:
+        parser.error('Supply the private directory of archived originals or use --list.')
+    results = {}
+    for key in keys:
+        meta = OBSERVATIONS[key]
         try:
-            n = count(Path(sys.argv[1])/meta['file'], meta)
-            if n < 10 or n != meta['count']:
+            n = count(selected.directory / meta['file'], meta)
+            if type(n) is not int or n < 10 or n != meta['count']:
                 raise ValueError()
         except Exception:
-            sys.exit('Verification failed: '+key)
+            print('Verification failed: ' + key, file=sys.stderr)
+            return 1
+        results[key] = n
+    for key, n in results.items():
         print(key, n)
+    return 0
+
+
+if __name__ == '__main__':
+    logging.disable(logging.CRITICAL)
+    sys.exit(main(sys.argv[1:]))
