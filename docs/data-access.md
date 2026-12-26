@@ -82,7 +82,11 @@ builds a deterministic ledger with statuses such as:
 - `COVERED_COMBINED_SERIES`;
 - `UNRESOLVED_REQUIRES_REVIEW`.
 
-On 22 December 2026 the discovery ledger covers 96 verified authorities, 192 series and 100 known register scopes. Both populations are mapped in each of these scopes. The 10 other authorities remain outside that denominator. Keep missing populations unresolved. Bologna, Ferrara and Modena have separate ordinary and reconstruction scopes.
+The [public directory](https://colazeta.github.io/italian-anti-mafia-whitelist/#prefectures) covers all 106 authorities. On 26 December 2026 the verified inventory accounts for 195 series across 99 authorities and 103 register scopes. Seven additional authorities have links for listed businesses and require a current source for first applications. Bologna, Ferrara, Modena and Reggio Emilia each have two registers. This gives 110 scopes in the full directory. A missing application series is an unresolved question, never a count of zero.
+
+Use **Fonti da completare** to find open cases even where the public register already contains some observations. Search by authority or region. **CSV fonti** downloads the filtered selection for all pages, one row per authority and regime, UTF-8 with a BOM and semicolon separators. The coverage column is territorial. The two population columns and the most recent source check refer to the specific regime.
+
+The public build projects only reviewed link fields from the two inventory CSVs into the existing robot directory. Each [open review](../data/source_registry/pending_source_reviews.csv) supplies an official listed page, a check date and the next question. Where available, the attachment and its recorded SHA-256 form a pair. The [evidence note](sources/pending-source-reviews-2026-12-26.md) identifies the check. The verified inventory takes precedence as soon as both roles are resolved. Neither a shared page nor a dated filename is evidence of a combined series. No review row grants a publication, parsing or capture permission.
 
 The **Copertura nazionale** tab of the internal Explorer shows this matrix directly.
 
