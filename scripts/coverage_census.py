@@ -14,6 +14,7 @@ import subprocess
 
 from white_list_archive.acquisition import capture_bindings, intake_evidence, worksheet_titles, first_delivery
 from white_list_archive.acquisition import rotating_coverage as rotation
+from white_list_archive.acquisition import single_pdf_intake
 from white_list_archive.acquisition.archive_delivery import frozen_state
 from white_list_archive.acquisition.dec03_landing_review import _Anchors, _population_label
 from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
@@ -65,6 +66,7 @@ def inspect(report, robot, store, private, *, verified_pages=None):
             or start is None or report.get('last_successful_check_at') != report['checked_at']):
         return item
     roles = defaultdict(set)
+    single_links = []
     ambiguous = False
     for i, url in enumerate(robot['landing_pages'][:MAX_PAGES]):
         entry = rotation._entry(report,url,'landing',start)
@@ -104,6 +106,8 @@ def inspect(report, robot, store, private, *, verified_pages=None):
             if role in ROLES:
                 item['tables'].setdefault(role,[]).append(proof['sha256'])
         for target, labels in anchors.labels.items():
+            if k in single_pdf_intake.PINS and target == single_pdf_intake.PINS[k][2]:
+                single_links.extend((url, target, classify(label, k)) for label in labels)
             hints = {classify(label, k) for label in labels}
             if hints == {None} or not hints:
                 continue
@@ -126,9 +130,16 @@ def inspect(report, robot, store, private, *, verified_pages=None):
             entry = rotation._entry(report,url,'candidate',start)
             if not entry or report['resources'][url].get('resolved_url') != url:
                 continue
-            _, proof = rotation._verify(store,entry)
+            original, proof = rotation._verify(store,entry)
             private[role+'_'+str(i)] = proof
             item['verified'][role].append(proof['sha256'])
+            if (k in single_pdf_intake.PINS and len(roles[role]) == 1
+                    and role == single_pdf_intake.PINS[k][0] and url == single_pdf_intake.PINS[k][2]):
+                try:
+                    item["single_pdf"] = single_pdf_intake.review(
+                        report, single_links, original, proof, entry["state"])
+                except Exception:
+                    item["single_pdf"] = {"status": "unverified"}
     pair = [sha for group in item['verified'].values() for sha in group]
     if all(item['links'][r] == len(item['verified'][r]) == 1 for r in ROLES) and len(set(pair)) == 2:
         item['status'] = 'distinct_labelled_pair'

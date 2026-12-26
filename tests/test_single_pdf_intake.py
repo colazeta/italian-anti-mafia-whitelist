@@ -1,0 +1,118 @@
+"""Private cross-reader checks against a synthetic PDF, with no external service."""
+from hashlib import sha256
+import json
+
+import pytest
+
+from test_reviewed_publication_isolation import script
+from test_rotating_coverage import _fixture, LEFT, RIGHT, PAGE, AT
+from white_list_archive.acquisition import single_pdf_intake as review
+
+census = script("coverage_census")
+
+
+def _synthetic(header, rows=12):
+    # A single page containing a ruled four-column table, built without
+    # adding a PDF authoring dependency to the production reader.
+    lines = ["0.5 w"]
+    for x in range(10, 611, 150):
+        lines.append(f"{x} 60 m {x} {60+20*(rows+1)} l S")
+    for i in range(rows + 2):
+        lines.append(f"10 {60+20*i} m 610 {60+20*i} l S")
+    for i, row in enumerate([header] + [("PRIVATE", f"{i:011}", "01/12/2026", "Test")
+                                         for i in range(rows)]):
+        for j, field in enumerate(row):
+            lines.append(f"BT /F1 9 Tf {15+j*150} {67+20*(rows-i)} Td ({field}) Tj ET")
+    stream = "\n".join(lines)
+    objects = ["<< /Type /Catalog /Pages 2 0 R >>", "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+               "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 640 500] /Contents 4 0 R "
+               "/Resources << /Font << /F1 5 0 R >> >> >>",
+               f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream",
+               "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"]
+    data = "%PDF-1.4\n"
+    offsets = []
+    for i, obj in enumerate(objects, 1):
+        offsets.append(len(data))
+        data += f"{i} 0 obj\n{obj}\nendobj\n"
+    start = len(data)
+    data += "xref\n0 6\n0000000000 65535 f \n"
+    data += "".join(f"{i:010} 00000 n \n" for i in offsets)
+    return (data + f"trailer << /Size 6 /Root 1 0 R >>\nstartxref\n{start}\n%%EOF").encode()
+
+
+@pytest.mark.parametrize("role,day", [("listed", "Data iscrizione"), ("applicant", "Data richiesta")])
+@pytest.mark.parametrize("problem", [None, "opposite", "repeat", "sha", "receipt", "stale", "label",
+                                     "mime", "missing", "small", "future"])
+def test_scoped_documentary_review_never_completes_the_pair(monkeypatch, role, day, problem):
+    url = LEFT if role == "listed" else RIGHT
+    extra = f'<a href="{url}">Elenco imprese iscritte</a>' if problem == "label" else ""
+    if role == "applicant" and extra:
+        extra = f'<a href="{url}">Elenco dei richiedenti</a>'
+    args, _ = _fixture(monkeypatch, listed="Elenco imprese iscritte" if role == "listed" else "Manuale",
+                       applicant="Elenco dei richiedenti" if role == "applicant" else "Manuale", extra=extra)
+    report = args[0]["robots"]["prova"]
+    report.update(discovered_documents=[url], document_observations={
+        url: dict(first_seen_at=AT, last_seen_at=AT, landing_page=PAGE)})
+    if problem == "opposite":
+        day = "Data richiesta" if role == "listed" else "Data iscrizione"
+    raw = _synthetic(("Denominazione", "Codice fiscale", day, "Settore"), 9 if problem == "small" else 12)
+    if problem == "repeat":
+        raw = raw.replace(b"(00000000000)", b"(00000000001)")
+    if problem == "future":
+        raw = raw.replace(b"01/12/2026", b"31/12/2026")
+    digest = sha256(raw).hexdigest()
+    pin = (role, PAGE, url, digest, len(raw), AT)
+    monkeypatch.setitem(review.PINS, "prova", pin)
+    meta = report["resources"][url]
+    meta.update(sha256=digest, archived_sha256=digest, byte_size=len(raw), content_type="application/pdf")
+    meta["capture_history"][0].update(sha256=digest, byte_size=len(raw))
+    verify = census.rotation._verify
+
+    def read(store, entry):
+        source, proof = verify(store, entry)
+        if entry["url"] != url:
+            return source, proof
+        if problem == "receipt":
+            proof["byte_size"] += 1
+        return (raw + b"!" if problem == "sha" else raw), proof
+
+    monkeypatch.setattr(census.rotation, "_verify", read)
+    if problem == "mime":
+        meta["capture_history"][0]["content_type"] = "application/octet-stream"
+    if problem == "stale":
+        report["document_observations"][url]["last_seen_at"] = "2026-12-01"
+    if problem == "missing":
+        report["discovered_documents"].clear()
+    result = census.inspect(report, args[4]["robots"][0], None, {})
+    assert result["status"] == "partial_or_multiple"
+    assert not any(token in json.dumps(result) for token in ["PRIVATE", "00000000001", url, "capture_id"])
+    item = result["single_pdf"]
+    if problem in {"label", "sha", "receipt", "stale", "mime", "missing"}:
+        assert item == {"status": "unverified"}
+    elif problem in {"opposite", "small", "future"}:
+        assert item["threshold_met"] is False and "candidate_keys" not in item
+    else:
+        assert item["status"] == "diagnostic_only"
+        assert item["role"] == role and item["pages"] == item["verified_headers"] == 1
+        assert item["aligned_rows"] == item["bound_rows"] == 12
+        assert item["candidate_keys"] == (10 if problem == "repeat" else 12)
+        assert item["held_bound_rows"] + item["candidate_keys"] == item["bound_rows"]
+
+
+def test_changed_non_key_cell_and_repeated_key_hold_both_readings():
+    from collections import Counter
+    from types import SimpleNamespace
+
+    header = ("Denominazione", "Sede legale", "Data iscrizione", "Settore")
+    row = ("PRIVATE", "Town", "01/12/2026", "Test")
+    rows = [header, row, row]
+    geometry = [SimpleNamespace(cells=[(j, i, j + 1, i + 1) for j in range(4)]) for i in range(3)]
+
+    def read(x, lower, right, upper, errors):
+        return "change" if (upper, x) == (1, 3) else rows[3-upper][x]
+
+    counts, occurrences, verified = Counter(), Counter(), set()
+    review._table(rows, geometry, 4, 3, SimpleNamespace(get_text_bounded=read), "listed",
+                  "2026-12-11", counts, occurrences, verified)
+    assert counts == {"verified_headers": 1, "bound_rows": 2, "aligned_rows": 1}
+    assert len(verified) == 1 and occurrences[verified.pop()] == 2
