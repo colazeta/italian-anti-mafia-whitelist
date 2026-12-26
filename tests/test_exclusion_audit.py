@@ -36,3 +36,21 @@ def test_single_member_review_preserves_original_and_checks_conflicts():
     assert result["suffix_detail"] == {"single_member": 1}
     records.append(dict(row, source_key="b", name="BETA SPA"))
     assert diagnose(dict(records=records), base, base, national)["qualified_for_review"] == 0
+
+
+def test_recovery_is_additive_and_never_replaces_a_previous_observation():
+    import pytest
+    m = script("company_index")
+    source = dict(key="a", authority="roma", label="Roma", register="white", date="2026-01-01",
+                  url="https://prefettura.interno.gov.it/it", population="listed", total=2, rows=[])
+    original = dict(schema_version=1, series=[source])
+    item = dict(identifier="12345678903", name="", form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    additions = {"a": [(("SRL", "ALFA"), item)]}
+    result, proof = m.recover(original, additions)
+    assert source["rows"] == [] and result["series"][0]["rows"] == [item]
+    assert len(proof) == 64
+    with pytest.raises(ValueError):
+        m.recover(result, additions)
+    with pytest.raises(ValueError):
+        m.recover(original, {"unknown": additions["a"]})
