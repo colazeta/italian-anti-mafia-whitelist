@@ -245,3 +245,69 @@ For Italian addresses the scalable path is:
 National growth therefore scales primarily with bulk regional file acquisition and local processing, rather than the number of geocoder API calls.
 
 The public OSMF Nominatim service remains appropriate only for controlled small experiments. If a recurring fallback geocoder becomes material, the same database contract can use a managed or self-hosted endpoint.
+
+## National office candidates for private research
+
+The frozen Cosenza benchmark and its acceptance gates stay in force. The
+separate `istat-office-candidates-v1` pass compares both name orders on the
+selected **five-file archive**. Its unit is one registered-office observation
+per archive row, including blanks and repeated addresses. The national
+register can include other series and newer editions.
+
+To rerun from the repository root with the package installed, use the local
+`registry.csv` restored from the selected snapshot and the verified
+[Istat crosswalk](../sources/istat-municipalities.md).
+
+```sh
+python scripts/audit_address_enrichment.py \
+    --registry public-site/data/registry.csv \
+    --istat-csv artifacts/istat/municipalities/istat-municipalities-2026-02-21.csv \
+    --istat-manifest artifacts/istat/municipalities/istat-municipalities-2026-02-21.manifest.json
+```
+
+The audit checks both files against their manifests, works offline and prints
+only aggregate counts and input identities. The per-row research interface
+is private. Instantiate `OfficeMatcher(istat_csv, istat_manifest)` from
+`white_list_archive.geocoding.municipality_candidates` once. Pass it to
+`scripts/national_research.py` via
+`research_office_candidates(source_key, matcher, historical)`. The existing
+selector still controls the observations that can be read. Each returned pair
+holds the original observation and a separate in-memory candidate. A missing
+address stays blank. Never export these pairs to Pages or log them.
+
+Candidates preserve the reference date and hash, municipality and cadastral
+codes, province plate, region and NUTS 3 (2024). These describe the reference
+vintage. Historical assignments require a dated crosswalk. Where supplied,
+a foreign source country prevents an Italian assignment. The matcher uses
+the longest exact official name after token folding and a matching province
+plate to break ties. A conflicting plate blocks the match. A CAP can mark a
+boundary but supplies no territorial evidence. A trailing municipality needs
+a typed street and a clear boundary supported by a civic, an explicit lack of
+a civic, a separated postal code or a matching plate. The matcher checks
+`Viale` and `Contrada` as possible road types before using either as a town.
+The derived street key strips explicit number markers, preserves road type
+and retains civic exponents. A town-only candidate has no street key.
+
+### Read-only comparison on 26 December 2026
+
+On `public-data-51869584251-1` with Istat 21 February 2026, the prefix
+baseline returned 54,473 of 74,505 observations (73.11%), including 28,153
+without a street. The new pass returned 61,295 (82.27%) across 4,298
+municipalities in 20 regions. This includes 28,740 town-only observations,
+20,450 prefixes with street text and 12,105 suffixes with street text.
+The comparison accounts for every observation.
+
+| Transition | Observations |
+| --- | ---: |
+| Same municipality candidate | 48,689 |
+| Different municipality candidate | 1,031 |
+| Newly matched | 11,575 |
+| Previous match withheld | 4,753 |
+| Unresolved in both | 8,457 |
+
+The changed candidates all concern the ambiguity between road types and
+place names (617 Viale and 414 Contrada). Review both changed and withheld
+cases alongside a stratified sample of new matches before any promotion.
+The net increase of 6,822 measures candidate coverage. Accuracy, accepted
+geography and civic coordinates require independent validation. No source,
+canonical address, geocoding result or public release changes in this pass.
