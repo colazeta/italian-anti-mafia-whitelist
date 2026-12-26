@@ -259,3 +259,80 @@ def test_listed_distinct_preambles_use_one_header_and_never_approve_the_grid(mon
     monkeypatch.setattr(ri, "_docbook", lambda raw: (left, ["Ditte richiedenti"]))
     assert ri.inspect_pair(docs)["listed"][key] == {"header_verified": False}
     assert key not in ri._inspect(b"another pair", "listed")
+
+
+@pytest.fixture
+def ordered_pair(monkeypatch):
+    docs = {"listed": b"synthetic A", "applicant": b"synthetic B"}
+    monkeypatch.setattr(ri, "_DEC21_PINS", {k: (sha256(b).hexdigest(), len(b))
+                                            for k, b in docs.items()})
+    header = ("Denominazione", "Sede legale", "Codice fiscale", "Data iscrizione",
+              "Settore", "", "", "")
+    data = [(f"PRIVATE {i}", "Example", f"{i:011}", "21/12/2026", "Test", "", "", "")
+            for i in range(16)]
+    left, right = [("start",)] * 5 + [header, *data], [("start",), header, *data]
+    monkeypatch.setattr(ri, "_native", lambda raw: (left, ["Ditte iscritte"]))
+    monkeypatch.setattr(ri, "_docbook", lambda raw: (right, ["Ditte iscritte"]))
+    return docs, left, right
+
+
+@pytest.mark.parametrize("gap", [0, 7, 15])
+def test_one_missing_row_can_explain_a_shift_but_not_approve_the_grid(ordered_pair, gap):
+    from white_list_archive.acquisition import first_edition
+
+    docs, left, right = ordered_pair
+    right.pop(2 + gap)
+    # A duplicate in the preamble and a second one on the omitted row
+    # both exclude the affected keys. Neither changes the ordered comparison.
+    left[0] = (left[8][2],)
+    omitted = left[6 + gap]
+    left[6 + gap] = omitted[:2] + (left[9][2],) + omitted[3:]
+    result = first_edition.inspect({"authority_key": "rovigo"}, {}, None, {}, docs)
+    key = "rovigo_ordered_review"
+    assert result["state"] == "partial" and key not in result["applicant"]
+    assert result["listed"]["rovigo_listing_review"]["aligned_rows"] == gap
+    assert result["listed"][key] == dict(
+        contiguous=True, shared_candidates=15, prefix_matches=gap, suffix_matches=15 - gap,
+        ambiguous_gap=False, order_verified=True, aligned_rows=15, threshold_met=True,
+        candidate_keys=13, held_native=3, held_docbook=2)
+    assert not any(token in json.dumps(result) for token in ("PRIVATE", "00000000001", "21/12/2026"))
+    assert key not in ri._inspect(b"another pair", "listed")
+
+
+@pytest.mark.parametrize("change", ["different", "reordered", "ambiguous", "residual", "two_gaps", "header"])
+def test_one_gap_review_refuses_conflicts_and_non_unique_matches(ordered_pair, change):
+    docs, left, right = ordered_pair
+    right.pop(2)
+    if change == "different":
+        right[5] = right[5][:-1] + ("changed",)
+    elif change == "reordered":
+        right[5], right[6] = right[6], right[5]
+    elif change == "ambiguous":
+        left[6] = left[7]
+    elif change == "residual":
+        right.insert(7, ("suspended",))
+    elif change == "two_gaps":
+        right.pop()
+    elif change == "header":
+        right[1] = right[1][:-1] + ("changed",)
+    report = ri.inspect_pair(docs)["listed"]
+    if change == "header":
+        assert "rovigo_ordered_review" not in report
+        return
+    review = report["rovigo_ordered_review"]
+    assert review["order_verified"] is False
+    assert not {"candidate_keys", "threshold_met", "held_native", "held_docbook"} & review.keys()
+    assert review["contiguous"] == (change != "residual")
+    assert review.get("ambiguous_gap", False) == (change == "ambiguous")
+    assert review["shared_candidates"] == (14 if change in {"different", "two_gaps"} else 15)
+
+
+def test_ordered_review_requires_unique_dated_keys_above_threshold(ordered_pair):
+    docs, left, right = ordered_pair
+    for i, day in enumerate(["", "31/02/2026", "21/12/26", "31/12/2011", "22/12/2026", "1/1/2027"]):
+        row = left[i + 6]
+        left[i + 6] = right[i + 2] = row[:3] + (day,) + row[4:]
+    right.pop()
+    result = ri.inspect_pair(docs)["listed"]["rovigo_ordered_review"]
+    assert result["order_verified"] and result["threshold_met"] is False
+    assert "candidate_keys" not in result and "held_docbook" not in result

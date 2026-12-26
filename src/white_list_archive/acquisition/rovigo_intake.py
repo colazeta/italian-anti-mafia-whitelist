@@ -611,7 +611,50 @@ def _flat_applicant_text(candidates, paragraphs):
                 and not overlaps and ordered == intervals)
 
 
-def _listed_alignment(physical, readings, report):
+def _listed_keys(matches, occurrences, readings):
+    """Apply identical eligibility rules to two independent coordinate tests."""
+    keys = set()
+    for indices, cells in matches:
+        name, code, day = (cells[i] for i in indices)
+        if (not name or not _IDS.fullmatch(code)
+                or any(pool[code.upper()] != 1 for pool in occurrences)
+                or not re.fullmatch(r"\d{1,2}[./-]\d{1,2}[./-]\d{4}", day)):
+            continue
+        value = next(_dates(day), (None,))[0]
+        if value and "2012-01-01" <= value <= "2026-12-21":
+            keys.add(("".join(name.upper().split()), code.upper(), value))
+    result = dict(threshold_met=len(keys) >= 10)
+    if result["threshold_met"]:
+        result.update(candidate_keys=len(keys), held_native=len(readings["native"]) - len(keys),
+                      held_docbook=len(readings["docbook"]) - len(keys))
+    return result
+
+
+def _single_gap_review(left, right, occurrences, readings, contiguous):
+    """Can exactly one omission explain the entire difference, in order?
+
+    An omission is possible only between the matching prefix and suffix.
+    Overlap makes the omitted position ambiguous. A shorter combined match
+    leaves a discrepancy. Compare every cell and its column binding.
+    """
+    shared = sum((Counter(left) & Counter(right)).values())
+    result = dict(shared_candidates=shared, contiguous=contiguous, order_verified=False)
+    if not contiguous or not right or len(left) != len(right) + 1:
+        return result
+
+    def common_prefix(a, b):
+        return next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), len(right))
+
+    prefix = common_prefix(left, right)
+    suffix = common_prefix(reversed(left), reversed(right))
+    result.update(prefix_matches=prefix, suffix_matches=suffix, ambiguous_gap=prefix + suffix > len(right))
+    if prefix + suffix == len(right):
+        result.update(order_verified=True, aligned_rows=len(right),
+                      **_listed_keys(right, occurrences, readings))
+    return result
+
+
+def _listed_reviews(physical, readings, report):
     """Compare the exact eight-column rows relative to the single shared header.
 
     The two converters disagree on the preamble. Never search for the best
@@ -622,16 +665,17 @@ def _listed_alignment(physical, readings, report):
     headers = []
     by_position = []
     occurrences = []
+    contiguous = True
     for engine in ("native", "docbook"):
         summary, rows = report[engine], physical[engine]
         if (not summary.get("role_cue") or summary.get("explicit_empty_cue")
                 or summary.get("header_rows") != 1 or summary.get("header_cells") != 8
                 or any(summary.get("header_" + key) != 1 for key in required)):
-            return {"header_verified": False}
+            return {"rovigo_listing_review": {"header_verified": False}}
         index = [i for i, row in enumerate(rows)
                  if len(row) == 8 and set(required) <= _columns(row).keys()]
         if len(index) != 1:
-            return {"header_verified": False}
+            return {"rovigo_listing_review": {"header_verified": False}}
         start = index[0]
         headers.append(rows[start])
         positions = {}
@@ -646,30 +690,18 @@ def _listed_alignment(physical, readings, report):
             if len(set(indices)) != 3 or not all(0 <= i < 8 for i in indices):
                 continue
             positions[pos-start] = (indices, rows[pos])
+        contiguous &= list(positions) == list(range(1, len(rows) - start))
         by_position.append(positions)
     if headers[0] != headers[1]:
-        return {"header_verified": False}
+        return {"rovigo_listing_review": {"header_verified": False}}
 
     left, right = by_position
-    matched = 0
-    keys = set()
-    for pos, (indices, cells) in left.items():
-        if right.get(pos) != (indices, cells):
-            continue
-        matched += 1
-        name, code, day = (cells[i] for i in indices)
-        if (not name or not _IDS.fullmatch(code)
-                or any(pool[code.upper()] != 1 for pool in occurrences)
-                or not re.fullmatch(r"\d{1,2}[./-]\d{1,2}[./-]\d{4}", day)):
-            continue
-        value = next(_dates(day), (None,))[0]
-        if value and "2012-01-01" <= value <= "2026-12-21":
-            keys.add(("".join(name.upper().split()), code.upper(), value))
-    out = dict(header_verified=True, aligned_rows=matched, threshold_met=len(keys) >= 10)
-    if out["threshold_met"]:
-        out.update(candidate_keys=len(keys), held_native=len(readings["native"]) - len(keys),
-                   held_docbook=len(readings["docbook"]) - len(keys))
-    return out
+    matched = [item for pos, item in left.items() if right.get(pos) == item]
+    strict = dict(header_verified=True, aligned_rows=len(matched),
+                  **_listed_keys(matched, occurrences, readings))
+    ordered = _single_gap_review(list(left.values()), list(right.values()),
+                                 occurrences, readings, contiguous)
+    return dict(rovigo_listing_review=strict, rovigo_ordered_review=ordered)
 
 
 def _inspect(raw, population, dated_intersection=None):
@@ -713,7 +745,7 @@ def _inspect(raw, population, dated_intersection=None):
         report['exact_rows_same_position'] = sum(a==b for a,b in zip(left,right))
         report['intersection_rows'] = sum((Counter(left)&Counter(right)).values())
         if compare_listed:
-            report["rovigo_listing_review"] = _listed_alignment(physical, candidates_by_reader, report)
+            report.update(_listed_reviews(physical, candidates_by_reader, report))
         if compare_flat and not report["same_geometry"] and not candidates_by_reader["docbook"]:
             report["flat_applicant_text"] = _flat_applicant_text(
                 candidates_by_reader["native"], converted_paragraphs)
