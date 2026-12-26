@@ -6,10 +6,14 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,14);
-assert.equal(nationalData.authorities,91);
+assert.equal(documents.length,15);
+assert.equal(nationalData.authorities,92);
+const latina=documents.filter(n=>n.authority_key==='latina');
+assert.equal(latina.length,1);
+assert.deepEqual([latina[0].population_scope,latina[0].reference_date,latina[0].presences],['applicant','2026-12-25',202]);
 for(const n of documents){
   assert.equal(n.date_basis,'observation');
+  assert.equal(n.reference_date,n.authority_key==='latina'?'2026-12-25':'2026-12-21');
   assert.match(n.sha256,/^[a-f0-9]{64}$/);
   assert.deepEqual(minimalData.series[n.source_key].cells,{[n.population_scope==='listed'?'documented_listing':'documented_request']:n.presences});
 }
@@ -253,7 +257,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       for(const doc of documents){
         await page.locator('#national-authority').selectOption(doc.authority_key);
         assert.equal(await page.locator('#pos-coverage').innerText().then(s=>s.split(' minimizzate')[0].replaceAll('.','')),'0 schede societarie · '+doc.presences);
-        assert.match(await page.locator('.minimal-card summary').first().innerText(),/Osservata il 21\/12\/2026/);
+        const observed=doc.reference_date.split('-').reverse().join('/');
+        assert.ok((await page.locator('.minimal-card summary').first().innerText()).includes('Osservata il '+observed));
       }
       for(const authority of ['oristano','savona','venezia','biella','como','potenza','taranto','brindisi','cagliari','lucca']){
         const count=selectedSeries.filter(s=>s.authority===authority).reduce((n,s)=>n+s.rows.length,0);
@@ -306,6 +311,11 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.locator('.national-series code').count(),nationalData.series.length);
       await page.locator('#national-sources summary').click();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+      await page.locator('#national-authority').selectOption('latina');
+      assert.equal(await page.locator('#national-count').innerText(),latina[0].presences+' presenze · 1 elenco');
+      assert.match(await page.locator('#national-sources').textContent(),/Latina includiamo solo le domande datate/);
+      assert.equal(await page.locator('.national-series li a').getAttribute('href'),latina[0].source_url);
+      assert.equal(await page.locator('.national-series code').textContent(),latina[0].sha256);
       for(const [key,total] of [['oristano',125],['savona',135],['venezia',662],['biella',248],['como',413],['taranto',628],['potenza',1063],['brescia',3187],['brindisi',448],['cagliari',837],['lucca',463]]){
         await page.locator('#national-authority').selectOption(key);
         const label=await page.locator('#national-count').innerText();
