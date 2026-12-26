@@ -10,7 +10,9 @@ on:
       - 'src/white_list_archive/acquisition/prefecture_robots.py'
       - '.github/workflows/prefecture-robots.yml'
   schedule:
-    - cron: '17 4 * * *'
+    - cron: '17 4 * * 0'
+    - cron: '17 4 * * 1-6'
+    - cron: '17 16 * * *'
   workflow_dispatch:
     inputs:
       authority:
@@ -127,6 +129,7 @@ jobs:
         env:
           AUTHORITY: ${{ inputs.authority || 'all' }}
           MODE: ${{ inputs.mode || 'capture' }}
+          SCHEDULE: ${{ github.event.schedule }}
           FORCE: ${{ inputs.force || false }}
           INTAKE: ${{ needs.plan.outputs.intake }}
           SHARD: ${{ matrix.shard }}
@@ -140,7 +143,7 @@ jobs:
           args=(--authority "$AUTHORITY" --mode "$MODE" --shard "$SHARD" --shards "$SHARDS"
                 --state /tmp/robot-previous.json --output /tmp/public-actions/robot-report/report.json)
           # Weekly full-byte verification supplements conditional HTTP requests.
-          if [ "$FORCE" = true ] || [ "$(date -u +%u)" = 7 ]; then args+=(--force); fi
+          if [ "$FORCE" = true ] || [ "$SCHEDULE" = '17 4 * * 0' ]; then args+=(--force); fi
           python -m white_list_archive.acquisition.prefecture_robots "${args[@]}"
       - name: Preserve safe check metadata
         if: always()
