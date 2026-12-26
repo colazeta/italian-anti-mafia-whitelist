@@ -11,7 +11,11 @@ from white_list_archive.publishing import presences
 PUBLICATION = Path(__file__).resolve().parents[1] / 'data/publication'
 
 
-def _candidate(tmp_path):
+@pytest.fixture(params=[
+    {'bytes': 25169, 'sha256': 'ed54354a00fa771bb69807c8a5039ca418401f90415d885aa3ad3fac695c2fa9'},
+    {'bytes': 25374, 'sha256': '8c529f1bca565b10d838ca0c671875fb2bb9a3d0f4d9c4167455d36bb6f541e9'},
+], ids=['massa-carrara', 'livorno-pavia'])
+def directory_candidate(tmp_path, request):
     folder = tmp_path / 'data/publication'
     (folder / 'archive_trials').mkdir(parents=True)
     for name in (*presences.SELECTION, *presences.PARTIAL):
@@ -26,24 +30,20 @@ def _candidate(tmp_path):
     # The protected run determines the tag and the JSON generation timestamp.
     manifest['release_tag'] = 'public-data-123456789-1'
     manifest['files']['prefectures.json'] = {'sha256': 'b' * 64, 'bytes': 63200}
-    manifest['files']['prefectures.csv'] = {
-        'sha256': 'ed54354a00fa771bb69807c8a5039ca418401f90415d885aa3ad3fac695c2fa9',
-        'bytes': 25169,
-    }
+    manifest['files']['prefectures.csv'] = request.param
     (folder / 'public_snapshot.json').write_text(json.dumps(manifest))
     return folder
 
 
-def test_directory_only_handoff_preserves_both_exports(tmp_path):
-    candidate = _candidate(tmp_path)
-    assert presences.exports(candidate) == presences.exports(PUBLICATION)
+def test_directory_only_handoff_preserves_both_exports(directory_candidate):
+    assert presences.exports(directory_candidate) == presences.exports(PUBLICATION)
 
 
 @pytest.mark.parametrize('change', [
-    'registry.json', 'registry.csv', 'history.json', 'prefectures.csv', 'config', 'trial',
+    'registry.json', 'registry.csv', 'history.json', 'prefectures.csv', 'length', 'config', 'trial',
 ])
-def test_unrelated_data_cannot_inherit_directory_approval(tmp_path, change):
-    folder = _candidate(tmp_path)
+def test_unrelated_data_cannot_inherit_directory_approval(directory_candidate, change):
+    folder = directory_candidate
     if change == 'config':
         path = folder / 'multi_prefecture_pilot.json'
     elif change == 'trial':
@@ -53,6 +53,8 @@ def test_unrelated_data_cannot_inherit_directory_approval(tmp_path, change):
     payload = json.loads(path.read_bytes())
     if change in ('config', 'trial'):
         payload['unreviewed'] = True
+    elif change == 'length':
+        payload['files']['prefectures.csv']['bytes'] += 1
     else:
         payload['files'][change]['sha256'] = '0' * 64
     path.write_text(json.dumps(payload))

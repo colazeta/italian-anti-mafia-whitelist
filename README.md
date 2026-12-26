@@ -43,8 +43,8 @@ The project currently contains:
 - an audited PostgreSQL 18 schema with tri-temporal canonical state;
 - immutable source capture, SHA-256 content identity and parser provenance;
 - **106** territorial authorities in the national universe;
-- **97** verified primary White List pages;
-- **193** inventoried recurring source series across **101** register scopes;
+- **99** verified primary White List pages;
+- **195** inventoried recurring source series across **103** register scopes;
 - reusable parser families with deterministic source-series/fingerprint routing;
 - stable parser record contracts and semantic profiles;
 - automatic semantic projection and guarded canonicalisation;
@@ -122,9 +122,9 @@ applicant
 
 A combined `listed_and_applicant` source satisfies both without creating fake duplicate source series. If only one population has been discovered, the other remains `UNRESOLVED_REQUIRES_REVIEW`; it is **never** interpreted as “not published”. Completeness is assessed per register/regime, so special registers such as Bologna post-sisma remain separate.
 
-The [26 December 2026 review](docs/sources/massa-carrara-directory-2026-12-26.md) identifies both populations in **101 register scopes across 97 of 106 authorities**. Nine authorities still need population evidence. The inventory includes combined sources and remains independent of parser approval and public release.
+The 26 December 2026 reviews of [Massa-Carrara](docs/sources/massa-carrara-directory-2026-12-26.md) and [Livorno and Pavia](docs/sources/livorno-pavia-directory-2026-12-26.md) bring coverage of both populations to **103 register scopes across 99 of 106 authorities**. Seven authorities still need population evidence. The inventory includes combined sources and remains independent of parser approval and public release.
 
-The reconciliation finds **75 approved robot pairs in 73 authorities**, **10 reviewed capture pairs awaiting approval**, **one scope with partial document evidence** and **15 inventory-only scopes**. Of the 101 scopes, 26 still require evidence work. The exact Ascoli Piceno comprehensive PDF reconciles for this edition only. Parma’s mixed table remains under `RESOLVE_EVIDENCE_CONFIGURATION` pending separate role evidence. Missing, ambiguous or unresolved assignments set `automation_routing_complete = false` on every row and block unattended routing. See the [evidence report](data/monitoring/source_population_evidence.json), the [scope ledger](data/monitoring/source_population_evidence.csv) and the [generation rule](docs/architecture/geography-and-population-coverage.md#evidence-aware-scope-status). Missing evidence leaves the relevant population unresolved.
+The reconciliation finds **75 approved robot pairs in 73 authorities**, **10 reviewed capture pairs awaiting approval**, **one scope with partial document evidence** and **17 inventory-only scopes**. Of the 103 scopes, 28 still require evidence work. The exact Ascoli Piceno comprehensive PDF reconciles for this edition only. Parma’s mixed table remains under `RESOLVE_EVIDENCE_CONFIGURATION` pending separate role evidence. Missing, ambiguous or unresolved assignments set `automation_routing_complete = false` on every row and block unattended routing. See the [evidence report](data/monitoring/source_population_evidence.json), the [scope ledger](data/monitoring/source_population_evidence.csv) and the [generation rule](docs/architecture/geography-and-population-coverage.md#evidence-aware-scope-status). Missing evidence leaves the relevant population unresolved.
 
 The [selected public release](data/publication/public_snapshot.json) is a separate measure: 74 authorities, 77 registers and 142 sources. The national presence register adds partial observations for 17 more, reaching 91 authorities. Coverage is not freshness: [66 of the 77 registers](docs/operations/update-debt-2026-12-22.md) still show an edition of September or earlier. Run `white-list-source-population-coverage` without optional inputs for the legacy inventory totals.
 

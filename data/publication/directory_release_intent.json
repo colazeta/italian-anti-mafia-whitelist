@@ -1,11 +1,12 @@
 {
   "schema_version": 1,
-  "baseline_manifest_sha256": "ed46578abb6ca1a44d2820013d0010535646ec1a83594aaef2d7d94f8b3373f0",
+  "baseline_manifest_sha256": "ccb240f54b17cce586a3b39fe8c0a7b0b35d08dc4ee6b93e6ab5e98560f0da37",
   "source_config_sha256": "d36860ead30810f7b02c40653d6707c43b872fe5d6794acb9c650a73401fa282",
-  "review_document": "docs/sources/massa-carrara-directory-2026-12-26.md",
+  "review_document": "docs/sources/livorno-pavia-directory-2026-12-26.md",
   "mapped_authorities": [
-    "massa-carrara"
+    "livorno",
+    "pavia"
   ],
-  "directory_rows_sha256": "ee78fed23e1f686ea5a955ca7ad97515dda331767e719f14cf1c8a15ab4c784a",
-  "csv_sha256": "ed54354a00fa771bb69807c8a5039ca418401f90415d885aa3ad3fac695c2fa9"
+  "directory_rows_sha256": "7e2883f6575e55950a8b683ff531804dec41b302556e97a7fdce4b13b6de370c",
+  "csv_sha256": "8c529f1bca565b10d838ca0c671875fb2bb9a3d0f4d9c4167455d36bb6f541e9"
 }
