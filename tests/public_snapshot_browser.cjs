@@ -798,6 +798,43 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.deepEqual(errors,[]);
       await page.close();
     }
+    // Phone navigation: each section keeps its place, fields survive typing,
+    // folded rows open in place and nothing jumps while data arrive.
+    for(const colorScheme of ['light','dark']){
+      const app=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,isMobile:true,colorScheme});
+      const errors=[];
+      app.on('pageerror',error=>errors.push(error.message));
+      await app.addInitScript(()=>{
+        window.layoutShift=0;
+        new PerformanceObserver(list=>list.getEntries().forEach(e=>{if(!e.hadRecentInput)window.layoutShift+=e.value}))
+          .observe({type:'layout-shift',buffered:true});
+      });
+      await app.goto(baseURL+'#registry');
+      await app.locator('#pos-list summary').first().waitFor();
+      await app.locator('#pos-list summary').nth(2).tap();
+      await app.evaluate(()=>window.scrollTo(0,300));
+      await app.locator('.menubar [data-view="prefectures"]').tap();
+      const row=app.locator('.prefecture-grid tbody tr').first();
+      await row.waitFor();
+      assert.equal(await app.evaluate(()=>window.scrollY),0);
+      assert.equal(await row.locator('td').nth(3).isVisible(),false);
+      await row.locator('.row-toggle').tap();
+      assert.equal(await row.locator('.row-toggle').getAttribute('aria-expanded'),'true');
+      assert.equal(await row.locator('td').nth(3).isVisible(),true);
+      await app.evaluate(()=>{window.searchField=document.querySelector('#pref-q')});
+      await app.locator('#pref-q').pressSequentially('calabria');
+      assert.ok(await app.evaluate(()=>window.searchField.isConnected&&document.activeElement===window.searchField),
+        'typing must not replace the field in use');
+      await app.locator('.menubar [data-view="registry"]').tap();
+      assert.equal(await app.evaluate(()=>window.scrollY),300);
+      assert.equal(await app.locator('#pos-list details[open]').count(),1);
+      const search=await app.locator('.pos-search').boundingBox();
+      assert.ok(search.y>=0&&search.y<120,'the search field stays in reach');
+      assert.ok(await app.evaluate(()=>window.layoutShift)<.1);
+      assert.deepEqual(errors,[]);
+      await app.screenshot({path:`test-results/app-${colorScheme}.png`});
+      await app.close();
+    }
     const plain=await browser.newPage({javaScriptEnabled:false,viewport:{width:320,height:900}});
     const background=[];
     plain.on('request',req=>{if(/\/data\/|\/robot-state\//.test(req.url()))background.push(req.url())});

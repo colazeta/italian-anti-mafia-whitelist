@@ -1,4 +1,8 @@
-# Dataset Explorer UI style
+# UI style
+
+The project has two interfaces with different readers. The [public portal](public-portal.md#visual-language) is an app for citizens and has its own visual language. The rules below apply to the internal Dataset Explorer only.
+
+# Dataset Explorer
 
 ## Design rule
 

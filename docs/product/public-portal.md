@@ -12,10 +12,28 @@ The public site runs on [GitHub Pages](https://colazeta.github.io/italian-anti-m
 
 On a screen up to 760 CSS pixels wide, four destinations and **Altro** share a fixed bottom bar. Long tables reuse the source headers as field labels. The historical register shows its first five columns and opens the complete record on tap, Enter or Space. Escape closes the record and restores focus. Returning to the national register from another section retains its current search in page memory. Reselecting the current tab returns to the top.
 
+## Visual language
+
+The portal reads as white sheets in an ink-blue filing drawer. Every section opens with its title on the blue front, and the records follow on white. Yellow marks the current section and nothing else. Green, amber and violet mark listed, pending and renewal positions, always next to the status in words. Fonts come from the device. Colours live in the variables at the top of `styles.css`, with a dark set that follows the device setting.
+
+On phones wide tables become lists. Rows with the `fold` class show the essential fields and open the others on tap; exceptions, such as a source to be verified, stay visible in the closed row. Filter panels keep native controls, so the phone shows its own pickers.
+
+Text on screen names things and prevents misreadings. Limits that change the meaning of a figure stay next to it, such as an application not being an enrolment. Method notes sit in panels that open on request. Loading states are announced to screen readers without being shown.
+
+## Movement between sections
+
+- Each section keeps its scroll position. The national register also keeps its page, filters and open rows.
+- Filters update the results through `patch()` in `app.js`. It changes only the nodes that differ, so the search field, its caret and the phone keyboard are not interrupted. Handlers in redrawn sections use `on…` properties, because a second listener on a kept node would run twice.
+- The company index is checked and sorted in batches, with a pause between them. The order is the same as a single sort.
+- On phones a record opens in a panel from the bottom. The close button, Escape, a tap outside, a downward drag or the Android back gesture closes it.
+- Loading states use one skeleton, and data arriving later must not move what is already on screen. The browser suite checks this.
+
 ## Home screen and freshness
 
-The web app manifest uses relative URLs under the project's own Pages path. A home screen launch on a compatible browser opens the national register in a standalone window. The two PNG icons are rendered from the filing drawer in the title bar. The site requires a connection. There is no service worker, offline copy of the register, persistent search history or new external asset host. The existing public data selection, verification and export rules still apply.
+The web app manifest uses relative URLs under the project's own Pages path. A home screen launch on a compatible browser opens the national register in a standalone window. The two PNG icons are rendered from the filing drawer in the title bar. **Altro** offers the installation where the browser supports it, and names the two steps on Safari. The site requires a connection. There is no service worker, offline copy of the register, persistent search history or new external asset host.
+
+The browser asks the server for every data file on each visit and reuses its cached copy only when the server confirms that nothing changed. The historical archive is excluded: it names individuals and is never stored by the browser (`no-store`). The existing public data selection, verification and export rules still apply.
 
 ## Verification
 
-Run the public portal tests with the reviewed Pages build. The browser suite covers 320, 390, 768 and 1440 CSS pixels, keyboard navigation, the menu, filtered search, grouped records, download controls, source dates and the historical detail dialog. The publication validator permits the manifest and the two named icons alongside the existing files.
+Run the public portal tests with the reviewed Pages build. The browser suite covers 320, 390, 768 and 1440 CSS pixels, keyboard navigation, the menu, filtered search, grouped records, download controls, source dates and the historical detail dialog. A phone pass in light and dark checks kept scroll positions, uninterrupted typing, folded rows and layout stability. The publication validator permits the manifest and the two named icons alongside the existing files.
