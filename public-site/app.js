@@ -1,7 +1,8 @@
 const $=s=>document.querySelector(s);
 const $$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m]));
-const fmt=n=>new Intl.NumberFormat('it-IT').format(Number(n||0));
+const numberFormat=new Intl.NumberFormat('it-IT');
+const fmt=n=>numberFormat.format(Number(n||0));
 const pct=n=>`${Number(n).toFixed(2).replace('.',',')}%`;
 const section=(title,body,id='')=>`<div class="section"><div class="section-title" role="heading" aria-level="2"${id?` id="${esc(id)}" tabindex="-1"`:''}>${esc(title)}</div><div class="section-body">${body}</div></div>`;
 const metric=(label,value)=>`<div class="metricline"><span>${esc(label)}</span><span class="value">${esc(value)}</span></div>`;
@@ -186,17 +187,46 @@ function bindPagination(view,state,draw,title){
   }));
 }
 
-function registryBaseRows(){
-  if(!REGISTRY)return [];
-  return (registryState.latestOnly?latestPublishedRows(REGISTRY.records):REGISTRY.records).filter(r=>{
-    if(registryState.authority!=='all'&&r.authority_key!==registryState.authority)return false;
-    if(registryState.register!=='all'&&r.register_key!==registryState.register)return false;
-    return true;
-  });
-}
-function registryRows(base=registryBaseRows()){
+// Keep only the last filter result per immutable release. Never build or persist
+// a second index of names, addresses or identifiers in the browser.
+const archiveFilters=new WeakMap();
+function archiveSelection(){
+  let cache=archiveFilters.get(REGISTRY);
+  if(!cache){
+    cache={authorities:uniqueOptions(REGISTRY.records,'authority_key','authority_name')};
+    archiveFilters.set(REGISTRY,cache);
+  }
+  const {authority,latestOnly,status}=registryState;
+  if(cache.authority!==authority){
+    cache.registers=registerOptions(authority==='all'?REGISTRY.records:
+      REGISTRY.records.filter(r=>r.authority_key===authority));
+    cache.authority=authority;
+  }
+  if(registryState.register!=='all'&&!cache.registers.some(([key])=>key===registryState.register))registryState.register='all';
+  const register=registryState.register;
+  const scope=JSON.stringify([authority,register,latestOnly]);
+  if(cache.scope!==scope){
+    const records=latestOnly?latestPublishedRows(REGISTRY.records):REGISTRY.records;
+    cache.base=records.filter(r=>(authority==='all'||r.authority_key===authority)&&
+      (register==='all'||r.register_key===register));
+    cache.counts=cache.base.reduce((acc,r)=>(acc[r.source_status]=(acc[r.source_status]||0)+1,acc),{});
+    cache.scope=scope;
+    cache.previous=null;
+  }
   const q=registryState.query.trim().toLocaleLowerCase('it');
-  return base.filter(r=>{
+  const previous=cache.previous;
+  // Extending a substring search can only remove matches. Backspace, replacement,
+  // changes to the status or scope must search the whole applicable set again.
+  const refine=previous&&previous.status===status&&q.startsWith(previous.q);
+  if(!refine||previous.q!==q){
+    const rows=registryRows(refine?previous.rows:cache.base,q,refine);
+    cache.previous={q,status,rows};
+  }
+  return {authorities:cache.authorities,availableRegisters:cache.registers,
+    base:cache.base,counts:cache.counts,all:cache.previous.rows};
+}
+function registryRows(base,q,sorted){
+  const matches=base.filter(r=>{
     if(registryState.status!=='all'&&r.source_status!==registryState.status)return false;
     if(!q)return true;
     const hay=[
@@ -208,7 +238,8 @@ function registryRows(base=registryBaseRows()){
       ...[r.primary_date,r.application_date,r.observed_listing_date,r.decision_date,r.registration_date,r.observed_expiry_date].filter(Boolean).map(v=>displayDate(v))
     ].join(' ').toLocaleLowerCase('it');
     return hay.includes(q);
-  }).sort((a,b)=>Number(!a.name)-Number(!b.name)||String(a.name).localeCompare(String(b.name),'it')||String(a.authority_name).localeCompare(String(b.authority_name),'it'));
+  });
+  return sorted?matches:matches.sort((a,b)=>Number(!a.name)-Number(!b.name)||String(a.name).localeCompare(String(b.name),'it')||String(a.authority_name).localeCompare(String(b.authority_name),'it'));
 }
 function sourceDate(r){
   const value=r.primary_date||r.observed_listing_date||r.application_date||r.decision_date||r.registration_date||'';
@@ -340,14 +371,7 @@ function drawRegistry(){
     $('#view-registry').innerHTML='<div class="note bad"><b>Registro non disponibile.</b> I dati non sono disponibili. Riprova più tardi.</div>';
     return;
   }
-  const authorities=uniqueOptions(REGISTRY.records,'authority_key','authority_name');
-  const availableRegisters=registerOptions(
-    REGISTRY.records.filter(r=>registryState.authority==='all'||r.authority_key===registryState.authority)
-  );
-  if(registryState.register!=='all'&&!availableRegisters.some(([key])=>key===registryState.register))registryState.register='all';
-  const base=registryBaseRows();
-  const counts=base.reduce((acc,r)=>(acc[r.source_status]=(acc[r.source_status]||0)+1,acc),{});
-  const all=registryRows(base);
+  const {authorities,availableRegisters,base,counts,all}=archiveSelection();
   const pages=Math.max(1,Math.ceil(all.length/registryState.size));
   registryState.page=Math.min(registryState.page,pages);
   const start=(registryState.page-1)*registryState.size;

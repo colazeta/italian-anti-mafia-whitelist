@@ -589,9 +589,13 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.getByRole('button',{name:'Registro',exact:true}).click();
       await page.locator('#open-archive').click();
       await page.locator('#reg-q').waitFor();
+      const beforeQuery=await page.locator('#registry-results').innerText();
+      const beforeRows=await page.locator('.registry-grid .clickrow').count();
       await page.locator('#reg-q').pressSequentially('zzzz_no_company');
       assert.equal(await page.locator('#view-registry tbody').innerText(),'Nessun risultato.');
       await page.locator('#reg-q').fill('');
+      assert.equal(await page.locator('#registry-results').innerText(),beforeQuery);
+      assert.equal(await page.locator('.registry-grid .clickrow').count(),beforeRows);
       if(width<=600){
         assert.equal(await page.locator('.registry-grid .grid').evaluate(el=>el.scrollWidth<=el.parentElement.clientWidth),true);
         assert.ok(await page.locator('#reg-q').evaluate(el=>el.getBoundingClientRect().height>=44));
