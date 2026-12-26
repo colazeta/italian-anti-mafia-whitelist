@@ -1,0 +1,48 @@
+name: External source review
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/check_external_tables.py'
+      - 'scripts/survey_external_tables.py'
+      - '.github/workflows/external-source-review.yml'
+  workflow_dispatch:
+    inputs:
+      authority:
+        description: Source to verify
+        required: true
+        type: choice
+        options: [all, sondrio, varese, salerno]
+        default: all
+
+permissions:
+  contents: read
+
+concurrency:
+  group: external-source-review
+  cancel-in-progress: false
+
+jobs:
+  survey:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install report readers
+        run: python -m pip install 'pdfplumber==0.11.9' 'PyMuPDF==1.26.6' 'lxml>=5,<7' 'pytest>=8,<10'
+      - name: Validate offline fixtures
+        run: python -m pytest -q tests/test_check_external_tables.py
+      - name: Collect and read twice without exporting original files
+        env:
+          AUTHORITY: ${{ inputs.authority || 'all' }}
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/survey_external_tables.py "$AUTHORITY"
