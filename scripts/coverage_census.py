@@ -199,8 +199,15 @@ def inspect_sections(robot, report, store, proof, verified_pages):
         signals = reader.section_profile(raw)
     except Exception:
         return {"status": "unverified", "stage": "section_reader", "original": receipt["sha256"]}
-    return {"status": "diagnostic_only", "original": receipt["sha256"],
-            "historical_control": False, "page_signals": signals}
+    result = {"status": "diagnostic_only", "original": receipt["sha256"],
+              "historical_control": False, "page_signals": signals}
+    if key == "monza-e-della-brianza":
+        try:
+            from white_list_archive.acquisition import monza_intake
+            result["application_review"] = monza_intake.review(report, verified_pages, url, receipt, raw)
+        except Exception:
+            result["application_review"] = {"status": "unverified"}
+    return result
 
 
 def census(state, store, ledger, selector, catalog, revision, *, root=Path(".")):
