@@ -1,5 +1,8 @@
 /* Lazy, local search over the separate approved company projection. */
-window.createCompanyIndex=function(data){
+window.createCompanyIndex=async function(data){
+  // Give the page a turn between batches, so taps and scrolling stay responsive.
+  const pause=()=>globalThis.scheduler?.yield?scheduler.yield():new Promise(resolve=>setTimeout(resolve));
+  const BATCH=2500;
   const statuses={
     listed:'Iscritta',
     renewal_update_in_progress:'Rinnovo o aggiornamento',
@@ -11,7 +14,11 @@ window.createCompanyIndex=function(data){
   const fold=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLocaleLowerCase('it');
   const compare=new Intl.Collator('it',{sensitivity:'base',numeric:true}).compare;
   const text=value=>typeof value==='string';
-  const date=value=>text(value)&&calendarDate(value).iso===value;
+  const checkedDates=new Map();
+  const date=value=>{
+    if(!checkedDates.has(value))checkedDates.set(value,text(value)&&calendarDate(value).iso===value);
+    return checkedDates.get(value);
+  };
   const official=value=>{
     const location=new URL(value);
     return location.protocol==='https:'&&!location.port&&!location.username&&!location.password&&!location.hash&&!location.search&&
@@ -30,10 +37,30 @@ window.createCompanyIndex=function(data){
         ![row.listed,row.expiry,row.application].every(value=>value===''||date(value))||
         !Array.isArray(row.sections)||!row.sections.every(text))throw Error();
       entries.push({series,row,query:fold([row.name,row.identifier,row.form].join(' '))});
+      if(entries.length%BATCH===0)await pause();
     }
   }
-  entries.sort((a,b)=>Number(!a.row.name)-Number(!b.row.name)||compare(a.row.name,b.row.name)||
+  await sortInBatches(entries,(a,b)=>Number(!a.row.name)-Number(!b.row.name)||compare(a.row.name,b.row.name)||
     compare(a.series.label,b.series.label)||compare(a.row.identifier,b.row.identifier));
+  // A stable merge sort with pauses. Same order as a single sort of the array.
+  async function sortInBatches(items,order){
+    let runs=[];
+    for(let i=0;i<items.length;i+=BATCH){runs.push(items.slice(i,i+BATCH).sort(order));await pause()}
+    while(runs.length>1){
+      const merged=[];
+      for(let i=0;i<runs.length;i+=2){
+        const [left,right=[]]=[runs[i],runs[i+1]],out=[];
+        let l=0,r=0;
+        while(l<left.length||r<right.length){
+          out.push(r>=right.length||(l<left.length&&order(left[l],right[r])<=0)?left[l++]:right[r++]);
+          if(out.length%(BATCH*2)===0)await pause();
+        }
+        merged.push(out);
+      }
+      runs=merged;
+    }
+    (runs[0]||[]).forEach((item,i)=>{items[i]=item});
+  }
   const source=(series,label)=>`<a href="${esc(series.url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
 
   // Use quoted CSV fields and disarm spreadsheet formula initiators,
@@ -127,7 +154,10 @@ window.createCompanyIndex=function(data){
     const datePrefix=s=>isObserved(s)?'Osservata il ':'';
     const labelsByStatus=national?{...statuses,withheld:'Stato non esposto',
       documented_request:'Domanda documentata',documented_listing:'Iscrizione riportata'}:statuses;
-    const authorities=uniqueOptions(sources,'authority','label');
+    // The field already says "Prefettura": list the places, so names fit on a phone.
+    const authorities=uniqueOptions(sources,'authority','label').map(([key,label])=>
+      [key,label.replace(/^Prefettura (?:di |del |della )?/,'').replace(/^dell['’]Aquila$/,'L’Aquila')])
+      .sort((a,b)=>compare(a[1],b[1]));
     const filters=positionFilters;
     const forms=[...new Set(pool.map(e=>e.row.form).filter(Boolean))].sort(compare);
     const knownSections=new Set(pool.flatMap(e=>e.row.sections));
@@ -141,7 +171,7 @@ window.createCompanyIndex=function(data){
       <button class="btn" id="pos-next${bottom?'-bottom':''}" type="button" aria-label="Successiva"><span>Successiva</span></button></div></nav>`;
     view.innerHTML=`
       <div class="toolbar pos-filters" role="search" aria-label="Cerca nel registro">
-        <label class="pos-search"><span>Cerca società</span><input id="pos-query" type="search" autocomplete="off" enterkeyhint="search" spellcheck="false" placeholder="Nome o codice"></label>
+        <label class="pos-search"><span>Cerca società</span><input id="pos-query" type="search" autocomplete="off" enterkeyhint="search" spellcheck="false" placeholder="Nome o codice della società"></label>
         <label>Prefettura<select id="national-authority">${option('all','Tutte',presenceAuthority)}
           ${authorities.map(([k,v])=>option(k,v,presenceAuthority)).join('')}
           ${unknown()?option(presenceAuthority,'Fonte non disponibile',presenceAuthority):''}</select></label>
@@ -157,7 +187,7 @@ window.createCompanyIndex=function(data){
               <label ${national?'':'hidden'}>Schede<select id="pos-kind"><option value="compact">Compatta</option><option value="all">Singole posizioni</option><option value="company">Societarie</option><option value="minimal">Minimizzate</option><option value="grouped">Minimizzate raggruppate</option></select></label>
               <label>Forma giuridica <select id="pos-form">${option('','Tutte',filters.form)}${forms.map(v=>option(v,v,filters.form)).join('')}</select></label>
               <label>Sezione riportata <select id="pos-section">${option('','Tutte',filters.section)}${sections.map(v=>option(v,v,filters.section)).join('')}</select></label>
-              <span>Le sezioni seguono la fonte e possono includere attività richieste.</span>
+              <span>Le sezioni possono includere attività solo richieste.</span>
             </div>
           </details>
           <button type="button" aria-expanded="false" aria-controls="pos-options" id="pos-tools">Ordina e CSV</button>
@@ -209,7 +239,7 @@ window.createCompanyIndex=function(data){
         '<strong>Copertura parziale.</strong> Stato attuale non verificato.'+
           (scoped.some(s=>s.population==='applicant')?' Una domanda non attesta un’iscrizione.':''):
         `<strong>${totals}</strong>`+
-          (national?' · Ricerca per nome solo sulle società.':` · <a href="${esc(current)}">Mostra tutte le posizioni</a>`)+
+          (national?'.':` · <a href="${esc(current)}">Mostra tutte le posizioni</a>.`)+
           ' Una domanda non attesta un’iscrizione.';
       const corp=(national?scoped:local).filter(s=>!s.documentary);
       if(national){
@@ -271,14 +301,21 @@ window.createCompanyIndex=function(data){
         <span>${source(s,'Fonte ufficiale')} · ${esc(datePrefix(s)+displayDate(s.date))}</span></div></details>`;
     }
     let matches=[],count=0,presences=0;
+    let previous=null;
     function filter(){
       const terms=fold(filters.query).trim().split(/\s+/).filter(Boolean);
       const allowed=new Set(local.filter(s=>filters.series==='all'||s.key===filters.series).map(s=>s.key));
       const keep=e=>allowed.has(e.series.key)&&(!filters.state||e.row.status===filters.state);
       const minimalOnly=['minimal','grouped'].includes(filters.kind);
       const companyFilter=terms.length||filters.form||filters.section;
-      companies=minimalOnly?[]:pool.filter(e=>keep(e)&&(!filters.form||filters.form===e.row.form)&&
+      const everything=!terms.length&&!filters.form&&!filters.section&&!filters.state&&allowed.size===sources.length;
+      // Typing more letters can only narrow the last result, so search within it.
+      const query=fold(filters.query).trimStart();
+      const scope=JSON.stringify([presenceAuthority,filters.series,filters.state,filters.form,filters.section]);
+      const base=previous&&previous.scope===scope&&query.startsWith(previous.query)?previous.rows:pool;
+      companies=minimalOnly?[]:everything?pool:base.filter(e=>keep(e)&&(!filters.form||filters.form===e.row.form)&&
         (!filters.section||e.row.sections.includes(filters.section))&&terms.every(t=>e.query.includes(t)));
+      previous=minimalOnly?null:{scope,query,rows:companies};
       matches=companies.concat(companyFilter||filters.kind==='company'?[]:groups.filter(keep));
       const active=[national&&filters.kind!=='compact'?el('kind').selectedOptions[0].textContent:'',filters.form,filters.section?'Sezione '+filters.section:''].filter(Boolean);
       el('active').textContent=active.length?' · '+active.join(' · '):'';
@@ -286,6 +323,8 @@ window.createCompanyIndex=function(data){
       if(filters.sort==='authority')matches.sort((a,b)=>compare(a.series.label,b.series.label));
       presences=matches.reduce((n,e)=>n+(e.anonymous?e.n:1),0);
       count=grouped()?matches.length:presences;
+      const initial=positionDefaults();
+      el('clear').classList.toggle('idle',presenceAuthority==='all'&&Object.keys(initial).every(key=>filters[key]===initial[key]));
       $('#company-csv').disabled=!companies.length;
       $('#company-csv').textContent='CSV società ('+fmt(companies.length)+')';
       draw();
@@ -300,7 +339,7 @@ window.createCompanyIndex=function(data){
       const compactTotal=grouped()&&presences===national.total&&presences!==count&&filters.kind==='compact';
       const totals=compactTotal?fmt(count)+' righe compatte':grouped()&&(presences!==count||filters.kind==='grouped')?
         fmt(presences)+' presenze · '+(count===1?'1 '+(filters.kind==='grouped'?'gruppo':'riga'):fmt(count)+unit):fmt(count)+' risultati';
-      el('count').textContent=totals+(pages>1?' · Pag. '+fmt(page+1)+'/'+fmt(pages)+range:'');
+      el('count').textContent=totals+(pages>1?range:'');
       el('range-bottom').parentElement.hidden=pages===1;
       el('page').parentElement.hidden=pages===1;
       el('range-bottom').textContent=el('count').textContent;
