@@ -113,17 +113,19 @@ def fingerprint(value):
     return hashlib.sha256(encode(value)).hexdigest()
 
 
-# The trial approval pins cover the historical rows. The directory-only
-# handoff for Massa-Carrara updates the tag and both prefectures files.
-# Its public CSV is deterministic. Its JSON also carries the build time.
+# Only the tag and prefectures files change on these directory releases.
+# Their CSV is deterministic. Their JSON also carries the build time.
 _TRIAL_BASE = 'ed46578abb6ca1a44d2820013d0010535646ec1a83594aaef2d7d94f8b3373f0'
-_DIRECTORY_CSV = {'bytes': 25169, 'sha256': 'ed54354a00fa771bb69807c8a5039ca418401f90415d885aa3ad3fac695c2fa9'}
+_DIRECTORY_CSVS = (
+    {'bytes': 25169, 'sha256': 'ed54354a00fa771bb69807c8a5039ca418401f90415d885aa3ad3fac695c2fa9'},  # Massa-Carrara
+    {'bytes': 25374, 'sha256': '8c529f1bca565b10d838ca0c671875fb2bb9a3d0f4d9c4167455d36bb6f541e9'},  # Livorno and Pavia
+)
 _HISTORICAL_FILES = '2f5a5fca71126797743373bd5a64a53ebfc9c384aaa394019e1fdb837cbc1f20'
 _SOURCE_CONFIG = 'd36860ead30810f7b02c40653d6707c43b872fe5d6794acb9c650a73401fa282'
 
 
 def _trial_baseline(manifest, config):
-    """Reuse the reviewed trials only on the pinned directory transition."""
+    """Reuse the reviewed trials only on pinned directory transitions."""
     selected = fingerprint(manifest)
     if selected == _TRIAL_BASE:
         return selected
@@ -132,7 +134,7 @@ def _trial_baseline(manifest, config):
     validate_manifest(manifest)
     files = manifest['files']
     history = {key: files[key] for key in ('registry.csv', 'registry.json', 'history.json')}
-    if (files['prefectures.csv'] == _DIRECTORY_CSV
+    if (files['prefectures.csv'] in _DIRECTORY_CSVS
             and fingerprint(history) == _HISTORICAL_FILES
             and fingerprint(config) == _SOURCE_CONFIG):
         return _TRIAL_BASE
