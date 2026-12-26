@@ -75,7 +75,9 @@ def replay(key, directory):
     if key == "salerno":
         import depth_salerno
         sectors, pages = parts[55:65], parts[2:55]
-        result = depth_salerno.review(sectors, pages)
+        audit = {}
+        result = depth_salerno.review(sectors, pages, audit=audit)
+        result.update(audit)
         result.update(listed_sha256=bundle(sectors), applicant_sha256=bundle(pages))
     elif key == "sondrio":
         import depth_sondrio
@@ -103,6 +105,14 @@ def safe(key, result):
         if k in result:
             require(type(result[k]) is int and 0 <= result[k] <= 10000)
             report[k] = result[k]
+    if key == 'salerno':
+        for prefix in ('sector_', 'request_'):
+            for cause in ('invalid_first', 'ambiguous', 'status_only', 'sector_conflict',
+                          'identity', 'status', 'update', 'dates', 'chronology', 'unmatched'):
+                name = prefix + cause
+                if name in result:
+                    require(type(result[name]) is int and 0 <= result[name] <= 10000)
+                    report[name] = result[name]
     return report
 
 
