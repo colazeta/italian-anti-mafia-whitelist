@@ -343,3 +343,29 @@ administrative vintage. Towns in one province share a marker. These results
 cannot establish municipality, street or civic accuracy, or be extrapolated
 to addresses without a marker. Keep all candidates private pending independent
 validation against official address evidence.
+
+### Running the three offline checks together
+
+Run this from the repository root with the five-file selection and the
+verified Istat reference already on disk. It emits aggregate counts only.
+
+```sh
+PYTHONPATH=src python scripts/audit_address_enrichment.py --validate \
+  --registry public-site/data/registry.csv \
+  --istat-csv "$ISTAT_CSV" --istat-manifest "$ISTAT_MANIFEST"
+```
+
+The [26 December selection](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51876857440/job/160388719210)
+reproduced the 61,295 candidate observations and all counts in the masked
+comparison above. The additional check restores the province only after
+the blind comparison. Among the five disagreements on 18,230 proposals,
+the matcher withheld all five with the original marker available. The
+blind score still includes all five disagreements.
+
+As a separate regression check, the matcher reproduced the reviewed town
+name in all five [Pistoia cases](../../data/validation/pistoia/address-review-2026-09-09.metadata.json)
+with and without the province marker. The reviewed CSV is pinned separately.
+Only the five earlier successful matches have a reviewed town here. They
+cannot measure the yield on the other 282 addresses or the national error
+rate. The comparison does not assess coordinates, streets or civic numbers.
+All geographic suggestions remain private.
