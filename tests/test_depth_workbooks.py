@@ -10,9 +10,9 @@ def check(monkeypatch):
 
 
 def test_bindings(check):
-    for key in ("latina", "vicenza", "terni", "mantova"):
+    for key in ("latina", "novara", "vicenza", "terni", "mantova"):
         pins = check.pins(key)
-        assert len(pins) == len(check.PAIRS[key]) == (2 if key in ("vicenza", "latina") else 1)
+        assert len(pins) == len(check.PAIRS[key]) == (2 if key in ("vicenza", "latina", "novara") else 1)
         assert all(len(p["sha256"]) == 64 and 0 < p["byte_size"] < 1200000 for p in pins)
     assert check.pins("vicenza")[1]["sha256"] == check.OBSERVATIONS["vicenza"]["sha256"]
 
