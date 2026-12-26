@@ -2,12 +2,40 @@
 protected census, Actions run 50904660296 job 157133649914. These are
 neither edition dates nor a determination of current administrative status.
 The separately dated, paired Word review is documented in docs/operations/latina-applications-2026-12-25.md.
+The additional protected comparisons are documented in docs/operations/observations-2026-12-26.md.
+The HTML observation is documented in docs/operations/la-spezia-applications-2026-12-26.md.
 Layout: grid width (XLSX header rows), secondary field and date (zero based).
 Optional fourth and fifth columns specify name and exact ISCRITTA status.
 For Livorno and Pavia the checked date is expiry, never an edition date.
 """
 
+AUTHORITY_NAMES = {
+    "la-spezia": "Prefettura della Spezia",
+    "vibo-valentia": "Prefettura di Vibo Valentia",
+}
+
 OBSERVATIONS = {
+    "la-spezia": {
+        "file": "la-spezia-applicants.html",
+        "observed_on": "2026-12-26",
+        "role": "applicant",
+        "date_field": "application",
+        "count": 13,
+        "url": "https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list",
+        "sha256": "c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7",
+        "byte_size": 81614
+    },
+    "vibo-valentia": {
+        "file": "vibo-valentia-applicants.pdf",
+        "companion": "vibo-valentia-applicants.html",
+        "observed_on": "2026-12-26",
+        "role": "applicant",
+        "date_field": "application",
+        "count": 218,
+        "url": "https://prefettura.interno.gov.it/sites/default/files/17/2026-12/aziende_che_hanno_fatto_richiesta_di_iscrizione_2026-12-14.pdf",
+        "sha256": "b394df6b6bb28e6268cfa5678741605e3189b9b04010b1a9884fc2debfdb8361",
+        "byte_size": 107617
+    },
     "latina": {
         "file": "latina-applicants.doc",
         "companion": "latina-listed.doc",
@@ -236,7 +264,7 @@ def append_observations(data):
             raise ValueError('Replace the observation before promoting a successor')
         observed = meta['observed_on']
         data['series'].append(dict(
-            authority_key=key, authority_name='Prefettura di '+key.title(),
+            authority_key=key, authority_name=AUTHORITY_NAMES.get(key, 'Prefettura di '+key.title()),
             register_key=key+'-white-list', source_key=key+'-observed-'+observed.replace('-', ''),
             population_scope=meta['role'], reference_date=observed,
             presences=meta['count'], coverage='documentary_only',

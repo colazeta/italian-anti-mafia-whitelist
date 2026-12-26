@@ -241,6 +241,8 @@ function presencePanel(seriesKey='all',companies=null){
     ${rows.some(r=>r.coverage==='documentary_only')?'<p>La copertura documentale comprende le sole righe verificate di un elenco per Prefettura. Ogni data indica quando abbiamo osservato la fonte. La validità delle iscrizioni e lo stato attuale delle domande restano da verificare.</p>':''}
     ${rows.some(r=>r.coverage==='documentary_only'&&['livorno','pavia'].includes(r.authority_key))?'<p>Per Livorno e Pavia contiamo le sole righe con stato «iscritta» e data di scadenza leggibile.</p>':''}
     ${rows.some(r=>r.coverage==='documentary_only'&&r.authority_key==='reggio-emilia')?'<p>Per Reggio Emilia si considera l’elenco ordinario.</p>':''}
+    ${rows.some(r=>r.source_key==='la-spezia-observed-20261226')?'<p>Per La Spezia contiamo le 13 domande datate nella tabella della Prefettura. Lo stato attuale delle pratiche resta da verificare.</p>':''}
+    ${rows.some(r=>r.source_key==='vibo-valentia-observed-20261226')?'<p>Per Vibo Valentia contiamo solo le domande datate e concordanti tra le due letture. Le righe ripetute o dubbie e l’elenco delle iscritte restano fuori dal conteggio.</p>':''}
     ${rows.some(r=>r.source_key==='latina-observed-20261225')?'<p>Per Latina includiamo solo le domande datate che coincidono nelle due letture del documento. Le imprese iscritte restano da verificare.</p>':''}
     <p>Le Prefetture possono avere pubblicato edizioni successive. Le nuove acquisizioni attendono la verifica e l’approvazione. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a></p>
     <div id="company-information"></div>
