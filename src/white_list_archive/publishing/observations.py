@@ -7,17 +7,29 @@ The HTML observation is documented in docs/operations/la-spezia-applications-202
 See docs/operations/rovigo-observations-2026-12-26.md for the protected check.
 See docs/operations/isernia-observations-2026-12-26.md for the protected check.
 For Mantova and Vercelli see the 26 December replay notes in docs/operations/.
+See docs/operations/monza-applications-2026-12-26.md for the Monza table and pixel comparison.
 Layout: grid width (XLSX header rows), secondary field and date (zero based).
 Optional fourth and fifth columns specify name and exact ISCRITTA status.
 For Livorno and Pavia the checked date is expiry, never an edition date.
 """
 
 AUTHORITY_NAMES = {
+    "monza-e-della-brianza": "Prefettura di Monza e della Brianza",
     "la-spezia": "Prefettura della Spezia",
     "vibo-valentia": "Prefettura di Vibo Valentia",
 }
 
 OBSERVATIONS = {
+    "monza-e-della-brianza": {
+        "file": "monza-combined.pdf",
+        "observed_on": "2026-12-26",
+        "role": "applicant",
+        "date_field": "application",
+        "count": 49,
+        "url": "https://prefettura.interno.gov.it/sites/default/files/105/2026-10/white-list-del-27.10.2026.pdf",
+        "sha256": "6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090",
+        "byte_size": 1017279
+    },
     "mantova": {
         "file": "mantova-combined.xlsx",
         "observed_on": "2026-12-26",

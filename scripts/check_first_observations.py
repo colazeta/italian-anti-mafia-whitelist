@@ -89,10 +89,13 @@ def count(path, meta):
         original = source.read(meta['byte_size'] + 1)
     if len(original) != meta['byte_size'] or hashlib.sha256(original).hexdigest() != meta['sha256']:
         raise ValueError()
-    if meta.get('file') in ('mantova-combined.xlsx', 'vercelli-listed.pdf'):
+    if meta.get('file') in ('mantova-combined.xlsx', 'vercelli-listed.pdf', 'monza-combined.pdf'):
         if meta['file'] == 'mantova-combined.xlsx':
             import check_mantova_observation as check
             role, field = 'applicant', 'review'
+        elif meta['file'] == 'monza-combined.pdf':
+            import check_monza_observation as check
+            role, field = 'applicant', 'application'
         else:
             import check_vercelli_observation as check
             role, field = 'listed', 'listing'
