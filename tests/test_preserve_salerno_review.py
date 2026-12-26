@@ -128,9 +128,9 @@ def test_archive_mismatch_stops_before_series(capture, sample, monkeypatch, tmp_
 def test_role_boundary(capture):
     assert capture.role(capture.FIRST) == "applicant"
     assert capture.role(capture.INDEX) == "discovery"
-    assert capture.role(capture.SA + "elencoditteiscritte.php?action=getfirms&settore=12") == "listed"
+    assert capture.role(capture.tables.SA + "elencoditteiscritte.php?action=getfirms&settore=12") == "listed"
     for url in ("https://example.invalid/", capture.FIRST + "?action=getfirms&page=61",
-                capture.SA + "elencoditteiscritte.php?action=getfirms&settore=13",
+                capture.tables.SA + "elencoditteiscritte.php?action=getfirms&settore=13",
                 capture.FIRST + "?action=getfirms&page=2&extra=1"):
         with pytest.raises(ValueError):
             capture.role(url)
