@@ -15,7 +15,7 @@ from white_list_archive.publishing.public_robots import validate_public_robots
 from white_list_archive.publishing.public_contract import validate_registry
 from white_list_archive.publishing.public_national_registry import write_registry_csv, write_prefecture_csv
 
-PUBLIC_FILES = {"index.html", "styles.css", "app.js", "summary.js", "history.js", "electoral.js", "robots.js", "companies.js", "data/robots.json", "data/electoral.json", "data/history.json", "data/site.json", "data/registry.json", "data/registry.csv", "data/prefectures.json", "data/prefectures.csv"}
+PUBLIC_FILES = {"manifest.webmanifest", "archivio-192.png", "archivio-512.png", "index.html", "styles.css", "app.js", "summary.js", "history.js", "electoral.js", "robots.js", "companies.js", "data/robots.json", "data/electoral.json", "data/history.json", "data/site.json", "data/registry.json", "data/registry.csv", "data/prefectures.json", "data/prefectures.csv"}
 
 
 def validate_electoral(data: dict) -> None:
@@ -160,7 +160,7 @@ def validate_artifact(root: Path, *, companies: bool = False, national: bool = F
                 raise ValueError(f"Public {name} CSV does not match the approved JSON fields")
     forbidden = ("legal_entity_id", "address_id", "review_notes", "reviewed_at", "source_occurrences", "table_catalog", "manual_validation", "curation_annotations")
     for path in root.rglob("*"):
-        if path.is_file() and path.suffix in {".json", ".csv", ".html"}:
+        if path.is_file() and path.suffix in {".json", ".csv", ".html", ".webmanifest"}:
             content = path.read_text().casefold()
             if any(token in content for token in forbidden):
                 raise ValueError(f"Internal material in {path.name}")

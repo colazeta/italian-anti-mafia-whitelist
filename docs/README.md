@@ -10,6 +10,7 @@ This directory is the documentation entry point for the Open Italian Anti-Mafia 
 | Check how old each published register is and what blocks its update | [Update debt at 22 December 2026](operations/update-debt-2026-12-22.md) |
 | Understand the project in five minutes | [`../README.md`](../README.md) |
 | Find the data that currently exist | [`data-access.md`](data-access.md) and [`../data/catalog.csv`](../data/catalog.csv) |
+| Use the public portal on mobile or desktop | [Public portal controls and data access](product/public-portal.md) |
 | Review the current Dataset Explorer checkpoint | [`product/data-explorer-checkpoint.md`](product/data-explorer-checkpoint.md) |
 | Audit all 106 authorities, source scopes and historical field coverage | [National semantic census](research/national-semantic-census.md) |
 | Rebuild the private longitudinal company panel and check its limits | [Research protocol](research/company-panel.md) |
