@@ -934,3 +934,88 @@ def test_verona_embedded_positions_compare_same_cell_multiplicity_without_values
             ("exact", "disagrees", "unavailable")] == [2, 2, 1]
     assert token not in repr(counts) and mixed not in repr(counts)
     assert "SYNTHETIC" not in repr(counts)
+
+
+def test_siena_current_pair_requires_both_routes_and_never_uses_old_edition(monkeypatch):
+    old = review.PINS["siena"]
+    monkeypatch.setattr(review, "PINS", {"siena": old})
+    assert old[0] < review.SIENA_WHEN and old[1] is None
+    assert {p[5] for p in old[3]}.isdisjoint(p[5] for p in review.SIENA_PINS)
+    when = review.SIENA_WHEN
+    ledger = {"prefectures": [{"authority_key": "siena", "selected_public_sources": []}]}
+    targets = [review.HOST+p[4] for p in review.SIENA_PINS]
+    report = dict(authority_key="siena", checked_at=when, status="changed",
+                  last_successful_check_at=when, discovered_documents=targets, captured_urls=targets,
+                  document_observations={review.HOST+p[4]: dict(landing_page=review.HOST+p[1],
+                                         last_seen_at=when) for p in review.SIENA_PINS})
+    labels = ["Elenco dei fornitori, prestatori di servizi ed esecutori di lavori "
+              "non soggetti a tentativo di infiltrazione mafiosa", "Elenco imprese richiedenti"]
+    reads = []
+    def read(report, store, start, url, kind, digest, size, *, expected_mime):
+        reads.append((digest, size, expected_mime))
+        if kind == "landing":
+            i, = [i for i, p in enumerate(review.SIENA_PINS) if review.HOST+p[1] == url]
+            return f'<a href="{targets[i]}">{labels[i]}</a>'.encode(), {}
+        return b"synthetic", {}
+    monkeypatch.setattr(review, "_read", read)
+    monkeypatch.setattr(review, "document_clues", lambda *a: dict(
+        matching_heading_role=True, conflicting_heading_role=False))
+    def run():
+        _, result = review.inspect(ledger, {"robots": {"siena": report}}, None)
+        assert not result["publications"] and not result["approvals"]
+        row, = result["results"]
+        return row
+    row = run()
+    assert row["state"] == "linked_originals_for_review" and row["candidate_date_clue"] is None
+    assert row["pin_checked_at"] == when
+    listed, applicant = review.SIENA_PINS
+    assert reads == [(*listed[2:4], "text/html"), (*listed[5:], "application/pdf"),
+                     (*applicant[2:4], "text/html"), (*applicant[5:], "application/msword")]
+    labels[1] = "richiedenti.doc"
+    assert run()["state"] == "incomplete_review"
+    reads.clear()
+    report["document_observations"][targets[1]]["landing_page"] = review.HOST+listed[1]
+    assert run()["state"] == "not_current" and not reads
+
+
+def test_siena_doc_agreement_only_for_bound_original_and_explicit_heading(monkeypatch):
+    from white_list_archive.acquisition import rovigo_intake as doc
+    raw = b"pinned"
+    listed, applicant = review.SIENA_PINS
+    monkeypatch.setattr(review, "SIENA_PINS", (listed, (*applicant[:5], sha256(raw).hexdigest(), len(raw))))
+    rows = [("Denominazione", "Codice fiscale", "Data istanza"),
+            ("PRIVATE", "12345678901", "01/12/2026")]
+    reader = lambda raw: (rows, ["Elenco imprese richiedenti"])
+    monkeypatch.setattr(doc, "_native", reader)
+    monkeypatch.setattr(doc, "_docbook", reader)
+    result = review.document_clues(raw, applicant[4], "applicant", None)
+    assert result["dated_intersection"]["common_dated_keys"] == 1
+    assert "PRIVATE" not in repr(result) and "12345678901" not in repr(result)
+    assert "dated_intersection" not in review.document_clues(raw+b"x", applicant[4], "applicant", None)
+    monkeypatch.setattr(doc, "_docbook", lambda raw: (rows, ["Ditte iscritte"]))
+    assert "dated_intersection" not in review.document_clues(raw, applicant[4], "applicant", None)
+
+
+def test_verona_dated_applications_require_a_shared_header_and_agreement_in_every_cell():
+    from collections import Counter
+    from types import SimpleNamespace
+    header = ("Denominazione", "Sede legale", "Data istanza", "Note")
+    data = [(f"PRIVATE {i}", "Town", "22/12/2026", "-") for i in range(13)]
+    primary = [header, *data, data[-1], ("Other", "Town", "23/12/2026", "-")]
+    secondary = list(primary)
+    secondary[1] = (*primary[1][:3], "changed note")
+    grid = [SimpleNamespace(cells=[(j, i, j+1, i+1) for j in range(4)]) for i in range(len(primary))]
+    def run():
+        review_state = Counter(), Counter(), set()
+        reader = SimpleNamespace(get_text_bounded=lambda x,y,X,Y,**kwargs: secondary[20-Y][x])
+        review._verona_application_grid(primary, grid, 4, 20, reader, review_state)
+        return review._verona_application_summary(review_state)
+    assert run() == {"tables": 1, "verified_headers": 1, "threshold_met": True, "candidate_keys": 11}
+    grid[2].cells[0] = None
+    assert run()["candidate_keys"] == 10
+    secondary[3] = primary[4]
+    assert run() == {"tables": 1, "verified_headers": 1, "threshold_met": False}
+    secondary[0] = ("Other", *header[1:])
+    assert run()["verified_headers"] == 0
+    secondary[0] = primary[0] = ("Denominazione", "Sede", "Data iscrizione", "Note")
+    assert run()["verified_headers"] == 0
