@@ -151,3 +151,22 @@ class IdentityTests(unittest.TestCase):
                 build_panel(cases, KEY)
         with self.assertRaises(ValueError):
             build_panel([first], b"bad")
+
+    def test_multi_document_fingerprint_is_preserved(self):
+        manifest, raw = fixture()
+        registry = json.loads(raw)
+        for prefix in ("bundle:", "unknown:"):
+            token = prefix + "b" * 64
+            registry["meta"]["sources"][0]["sha256"] = token
+            registry["records"][0]["capture_sha256"] = token
+            raw = companies.encode(registry)
+            manifest["files"]["registry.json"] = {
+                "bytes": len(raw),
+                "sha256": companies.digest(raw),
+            }
+            if prefix == "bundle:":
+                panel = build_panel([(manifest, raw)], KEY)
+                self.assertEqual(panel["editions"][0]["capture_sha256"], token)
+            else:
+                with self.assertRaisesRegex(ValueError, "fingerprint"):
+                    build_panel([(manifest, raw)], KEY)

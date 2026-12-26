@@ -99,7 +99,8 @@ def _collect(inputs, secret):
                 raise ValueError("Series changed identity scope")
             rows = groups[key]
             capture = sources[key]["sha256"]
-            if not re.fullmatch("[a-f0-9]{64}", capture):
+            # A multi-document edition carries the complete bundle fingerprint.
+            if not re.fullmatch(r"(?:bundle:)?[a-f0-9]{64}", capture):
                 raise ValueError("Invalid source fingerprint")
             version = records_digest(rows)
             choices = versions[key, day]
