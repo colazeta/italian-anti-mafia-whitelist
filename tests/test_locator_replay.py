@@ -67,3 +67,10 @@ class ReplayTest(unittest.TestCase):
                 reconcile([parsed], [{**row, changed: "b"}])
         with self.assertRaises(ValueError):
             reconcile([parsed, parsed], [row, row])
+
+        row["source_key"] = "genova-applicants"
+        parsed = dict(row, source_fields={"source_locator": "p7:t0:r6"})
+        self.assertEqual(reconcile([parsed], [row])["a"]["positions"], ["p7"])
+        for bad in ("p7:t0:r7", "p6:t0:r2"):
+            with self.assertRaises(ValueError):
+                reconcile([dict(parsed, source_fields={"source_locator": bad})], [row])

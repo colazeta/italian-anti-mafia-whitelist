@@ -5,13 +5,18 @@ import json
 import tempfile
 import urllib.error
 from collections import Counter, defaultdict
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from urllib.parse import urlparse
 
 from white_list_archive.publishing import public_contract, public_snapshot
 from white_list_archive.semantic.field_repair import review
-from white_list_archive.semantic.locator_replay import MODULES, coverage, replay
+from white_list_archive.semantic.locator_replay import (
+    MODULES,
+    ReplayMismatch,
+    coverage,
+    replay,
+)
 
 
 def run(cfg, rows, directory):
@@ -54,8 +59,10 @@ def run(cfg, rows, directory):
             return key, {"changed_or_unverified": len(pending)}
         try:
             bound = replay(path, cfg, rows)
+        except ReplayMismatch as exc:
+            return key, {"failure": str(exc)}
         except Exception as exc:  # noqa: BLE001 - prevent individual source text in parser exceptions
-            raise ValueError(f"{key} replay failed ({type(exc).__name__})") from None
+            return key, {"failure": type(exc).__name__}
         return key, coverage({k: bound[k] for k in pending})
 
 
@@ -84,16 +91,22 @@ def main():
         if cfg["authority_key"] in MODULES
     ]
     # Two independent authorities at a time. Never log individual source coordinates.
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    with ProcessPoolExecutor(max_workers=2) as pool:
         futures = [
             pool.submit(run, c, groups[c["source_key"]], args.originals)
             for c in configs
         ]
         totals = Counter()
+        failed = []
         for f in futures:
             key, result = f.result()
-            totals.update(result)
+            if "failure" in result:
+                failed.append(key)
+            else:
+                totals.update(result)
             print("Source replay", key, json.dumps(result, sort_keys=True), flush=True)
+    if failed:
+        raise ValueError("Source replay failed for " + ", ".join(sorted(failed)))
     print("New source pointers and holds", json.dumps(totals, sort_keys=True))
 
 

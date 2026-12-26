@@ -17,9 +17,13 @@ MODULES = {
 }
 
 
+class ReplayMismatch(ValueError):
+    """Fixed diagnostic codes only, safe to show in aggregate job output."""
+
+
 def _positive(value):
     if type(value) is not int or value < 1:
-        raise ValueError("Invalid source coordinate")
+        raise ReplayMismatch("Invalid source coordinate")
     return value
 
 
@@ -27,7 +31,7 @@ def _pointer(fields):
     if "source_locator" in fields:
         s = fields["source_locator"]
         if not re.fullmatch(r"p[1-9]\d*:(?:t[1-9]\d*:)?r[1-9]\d*", s):
-            raise ValueError("Unknown page locator")
+            raise ReplayMismatch("Unknown page locator")
         return s
     p = _positive(fields.get("page", fields.get("source_page")))
     t = fields.get("table", fields.get("source_table"))
@@ -56,12 +60,12 @@ def reconcile(parsed, selected):
     """Match literal source observations in the pinned edition. No positional zip."""
     lookup = {r["record_locator"]: r for r in selected}
     if not lookup or len(lookup) != len(selected) or len(parsed) != len(selected):
-        raise ValueError("Observation denominator mismatch")
+        raise ReplayMismatch("Observation denominator mismatch")
     result = {}
     for raw in parsed:
         key = raw["record_locator"]
         if key not in lookup or key in result:
-            raise ValueError("Ambiguous observation")
+            raise ReplayMismatch("Ambiguous observation")
         row = lookup[key]
         if any(
             raw[k] != row[k]
@@ -81,10 +85,18 @@ def reconcile(parsed, selected):
                 "application_date",
             )
         ):
-            raise ValueError("Changed observation")
-        locators = pointers(raw["source_fields"])
+            raise ReplayMismatch("Changed observation")
+        fields = raw["source_fields"]
+        # The approved Genova applicant reader assembles six paired rows from
+        # two tables on page 7. t0 denotes a virtual join, never a physical row.
+        if row["source_key"] == "genova-applicants" and re.fullmatch(
+            r"p7:t0:r[1-6]", fields.get("source_locator", "")
+        ):
+            locators = ["p7"]
+        else:
+            locators = pointers(fields)
         if not locators:
-            raise ValueError("No matching coordinate")
+            raise ReplayMismatch("No matching coordinate")
         result[key] = {
             "capture_sha256": row["capture_sha256"],
             "positions": locators,
@@ -98,11 +110,11 @@ def reconcile(parsed, selected):
 
 def replay(path, cfg, selected):
     if hashlib.sha256(path.read_bytes()).hexdigest() != cfg["sha256"]:
-        raise ValueError("Different capture")
+        raise ReplayMismatch("Different capture")
     authority = cfg["authority_key"]
     kind = {"listed": "listed", "applicant": "applicants"}[cfg["population_scope"]]
     if cfg["source_key"] != authority + "-" + kind:
-        raise ValueError("Unexpected source")
+        raise ReplayMismatch("Unexpected source")
     module = importlib.import_module("white_list_archive.parsers." + MODULES[authority])
     parser = getattr(module, "parse_" + authority + "_" + kind)
     return reconcile(parser(path, cfg).records, selected)
