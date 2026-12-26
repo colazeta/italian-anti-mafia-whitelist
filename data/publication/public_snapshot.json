@@ -1,19 +1,19 @@
 {
   "schema_version": 1,
   "repository": "colazeta/italian-anti-mafia-whitelist",
-  "release_tag": "public-data-51869584251-1",
+  "release_tag": "public-data-51873348473-1",
   "files": {
     "history.json": {
       "sha256": "73b043fc2ea54dd12fa3c65a50efc0c2714a938957d58efcf8c128805320e094",
       "bytes": 1182175
     },
     "prefectures.csv": {
-      "sha256": "8c529f1bca565b10d838ca0c671875fb2bb9a3d0f4d9c4167455d36bb6f541e9",
-      "bytes": 25374
+      "sha256": "4ded6e41b5bb177c58d4ec8d6bd3122329017c3f2f74d9502d569e42db160189",
+      "bytes": 25479
     },
     "prefectures.json": {
-      "sha256": "fc916e8864c5e57b0c9d5c24ffec30539a6ebe048e77f47c73c27498813ce279",
-      "bytes": 63258
+      "sha256": "7c38621459bda2da96ea934e191ace4428578a9e9e8a6809ca35c52072267300",
+      "bytes": 63365
     },
     "registry.csv": {
       "sha256": "4d4fc70de5037adf35637eaf1e83e2cc6e6cdb8cc81b2000e027e31c2add7fed",
