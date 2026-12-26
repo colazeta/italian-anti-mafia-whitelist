@@ -89,6 +89,18 @@ def count(path, meta):
         original = source.read(meta['byte_size'] + 1)
     if len(original) != meta['byte_size'] or hashlib.sha256(original).hexdigest() != meta['sha256']:
         raise ValueError()
+    if meta.get('file') in ('mantova-combined.xlsx', 'vercelli-listed.pdf'):
+        if meta['file'] == 'mantova-combined.xlsx':
+            import check_mantova_observation as check
+            role, field = 'applicant', 'review'
+        else:
+            import check_vercelli_observation as check
+            role, field = 'listed', 'listing'
+        if (meta.get('role'), meta.get('date_field'), meta.get('observed_on'), meta.get('url'),
+                meta.get('sha256'), meta.get('byte_size')) != (
+                role, field, check.OBSERVED, check.URL, check.DIGEST, check.SIZE):
+            raise ValueError()
+        return check.verify(path, meta['count'])
     if path.suffix == '.html':
         from check_la_spezia_observation import verify, URL, DIGEST, SIZE, OBSERVED
         if (meta.get('file'), meta.get('role'), meta.get('observed_on'), meta.get('date_field'),

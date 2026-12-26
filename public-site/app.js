@@ -221,6 +221,8 @@ function documentaryNote(rows){
   if(rows.length!==1||rows[0].coverage!=='documentary_only')return '';
   const row=rows[0];
   const notes={
+    'mantova-observed-20261226':'Per Mantova contiamo 44 domande con nota di nuova iscrizione e data di istruttoria, senza date di iscrizione o scadenza. Sono escluse le chiavi ambigue o ripetute.',
+    'vercelli-observed-20261226':'Per Vercelli contiamo 85 iscrizioni con date e identificativi concordanti. Sono escluse le righe in aggiornamento, scadute o dubbie. Le prime domande restano da verificare.',
     'isernia-observed-20261226':'Per Isernia contiamo solo le iscrizioni datate nelle tabelle con intestazione verificata. La fonte delle prime domande resta da individuare.',
     'rovigo-observed-20261226':'Per Rovigo contiamo solo le iscrizioni datate concordanti nelle due letture del documento. Le domande e le righe dubbie restano escluse.',
     'la-spezia-observed-20261226':'Per La Spezia contiamo le 13 domande datate nella tabella della Prefettura.',

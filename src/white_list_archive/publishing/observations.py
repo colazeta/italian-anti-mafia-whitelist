@@ -6,6 +6,7 @@ The additional protected comparisons are documented in docs/operations/observati
 The HTML observation is documented in docs/operations/la-spezia-applications-2026-12-26.md.
 See docs/operations/rovigo-observations-2026-12-26.md for the protected check.
 See docs/operations/isernia-observations-2026-12-26.md for the protected check.
+For Mantova and Vercelli see the 26 December replay notes in docs/operations/.
 Layout: grid width (XLSX header rows), secondary field and date (zero based).
 Optional fourth and fifth columns specify name and exact ISCRITTA status.
 For Livorno and Pavia the checked date is expiry, never an edition date.
@@ -17,6 +18,26 @@ AUTHORITY_NAMES = {
 }
 
 OBSERVATIONS = {
+    "mantova": {
+        "file": "mantova-combined.xlsx",
+        "observed_on": "2026-12-26",
+        "role": "applicant",
+        "date_field": "review",
+        "count": 44,
+        "url": "https://prefettura.interno.gov.it/sites/default/files/53/2026-11/wl-mn_agg-30-ottobre-2026.xlsx",
+        "sha256": "a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826",
+        "byte_size": 107129
+    },
+    "vercelli": {
+        "file": "vercelli-listed.pdf",
+        "observed_on": "2026-12-26",
+        "role": "listed",
+        "date_field": "listing",
+        "count": 85,
+        "url": "https://prefettura.interno.gov.it/sites/default/files/15/2026-12/aggiornamento-w.l-al-21-dicembre-2026.pdf",
+        "sha256": "33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43",
+        "byte_size": 446523
+    },
     "isernia": {
         "file": "isernia-listed.pdf",
         "observed_on": "2026-12-26",

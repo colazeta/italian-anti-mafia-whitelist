@@ -10,6 +10,10 @@ from white_list_archive.publishing import observations, presences, minimal_posit
 
 
 EXPECTED = {
+    'mantova': ('applicant', '2026-12-26', 44,
+                'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826'),
+    'vercelli': ('listed', '2026-12-26', 85,
+                 '33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43'),
     'isernia': ('listed', '2026-12-26', 42,
                   '5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b'),
     'rovigo': ('listed', '2026-12-26', 285,
