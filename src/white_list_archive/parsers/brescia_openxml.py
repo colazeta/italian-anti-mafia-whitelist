@@ -145,14 +145,21 @@ def _source_date(value: Any, *, reviewed_malformed: frozenset[str], allow_blank:
 
 _DECEMBER_LISTED = "f2eb5b454dbd6d761fff1a44153c2c75fe9cabdc8f7ab7fe19f9fc6913ff0730"
 
+# The successor may quarantine opaque cells in labelled date columns during
+# measurement only. Blank dates and status wording keep their strict checks.
+_LISTED_DATE_CANDIDATE = (
+    "brescia-listed", "2026-12-22",
+    "77e3f9df6c455caf06aee43555124efc2ddb8c75ebfabdf282446c2f2c73f8ad",
+)
 
-def _optional_date(value, audit, role, keep_unparsed):
+
+def _optional_date(value, audit, role, keep_unparsed, *, opaque_only=False):
     """Only for the two labelled date columns of the pinned December file."""
     if keep_unparsed and audit is not None and not _clean(value):
         metric = "blank_" + role + "_dates"
         audit[metric] = audit.get(metric, 0) + 1
         return "", "", False
-    return _listed_date(value,audit,keep_unparsed=keep_unparsed)
+    return _listed_date(value, audit, keep_unparsed=keep_unparsed or opaque_only)
 
 
 def _listed_date(value, audit, *, keep_unparsed=False):
@@ -249,7 +256,7 @@ def _activity_matches(section: str, value: str) -> bool:
     return _clean(value).casefold() == _EXPECTED_SECTIONS[section].casefold()
 
 
-def _listed_rows(path: Path, *, audit=None) -> tuple[list[dict[str, Any]], Counter[str], Counter[str], int]:
+def _listed_rows(path: Path, *, audit=None, cfg=None) -> tuple[list[dict[str, Any]], Counter[str], Counter[str], int]:
     workbook = openpyxl.load_workbook(path, data_only=True, read_only=True)
     if workbook.sheetnames != _EXPECTED_LISTED_SHEETS:
         raise RuntimeError(f"Brescia listed worksheet drift: {workbook.sheetnames!r}")
@@ -266,7 +273,12 @@ def _listed_rows(path: Path, *, audit=None) -> tuple[list[dict[str, Any]], Count
     section_counts: Counter[str] = Counter()
     rows: list[dict[str, Any]] = []
     structural_shift_rows = 0
-    keep_unparsed = audit is not None and hashlib.sha256(path.read_bytes()).hexdigest() == _DECEMBER_LISTED
+    digest = hashlib.sha256(path.read_bytes()).hexdigest() if audit is not None else None
+    keep_unparsed = digest == _DECEMBER_LISTED
+    opaque_only = (
+        audit is not None and cfg is not None and cfg.get("sha256") == digest
+        and (cfg.get("source_key"), cfg.get("reference_date"), digest) == _LISTED_DATE_CANDIDATE
+    )
     name_shift_signatures: list[list[Any]] = []
     non_company_noise_signatures: list[list[Any]] = []
 
@@ -364,11 +376,11 @@ def _listed_rows(path: Path, *, audit=None) -> tuple[list[dict[str, Any]], Count
             return sum(audit.get('opaque_date_cells', {}).values()) if audit is not None else 0
         previous = opaque_count()
         listing_date, listing_raw, listing_malformed = _optional_date(
-            listing_value, audit, "listing", keep_unparsed)
+            listing_value, audit, "listing", keep_unparsed, opaque_only=opaque_only)
         expiry_date, expiry_raw, expiry_malformed = _optional_date(
-            expiry_value, audit, "expiry", keep_unparsed)
+            expiry_value, audit, "expiry", keep_unparsed, opaque_only=opaque_only)
         opaque = opaque_count() != previous or not listing_raw or not expiry_raw
-        if keep_unparsed and opaque:
+        if (keep_unparsed or opaque_only) and opaque:
             audit['rows_with_unusable_cells'] = audit.get('rows_with_unusable_cells',0) + 1
             if not _strict_identifiers(identifier_raw):
                 audit['unusable_without_identifier'] = audit.get('unusable_without_identifier',0) + 1
@@ -489,7 +501,7 @@ def _resolve_peer_dates(rows: list[dict[str, Any]], *, audit=None) -> int:
 
 
 def _listed_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch:
-    rows, section_counts, _section_headers, structural_shift_rows = _listed_rows(path, audit=audit)
+    rows, section_counts, _section_headers, structural_shift_rows = _listed_rows(path, audit=audit, cfg=cfg)
     peer_resolved = _resolve_peer_dates(rows, audit=audit)
 
     grouped: dict[tuple[str, ...], dict[str, Any]] = {}
