@@ -1,0 +1,210 @@
+"""Public logs contain only diagnostics on entire editions. No row artefacts."""
+
+import gzip
+import hashlib
+import importlib
+import io
+import json
+import subprocess
+import tempfile
+from collections import Counter, defaultdict
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from white_list_archive.publishing import public_contract, public_snapshot
+from white_list_archive.semantic.date_coordinates import source_positions
+from white_list_archive.semantic.temporal_review import census, evidence, targets
+
+OLD = "public-data-36342687206-1"
+SPEC = {
+    "bytes": 112828885,
+    "sha256": "27683ba0bf5075a56f9154dea01977b4240617855cfb660511bd6181ddaaa7aa",
+}
+SOURCES = {
+    "bari-applicants": "bari_tables",
+    "bergamo-applicants": "bergamo_positioned",
+    "caserta-listed": "caserta_tables",
+    "roma-applicants": "roma_positioned",
+    "agrigento-applicants": "agrigento_positioned",
+}
+
+
+def registry(tag, spec):
+    url = f"https://github.com/{public_snapshot.REPOSITORY}/releases/download/{tag}/registry.json.gz"
+    packed = public_snapshot.download(url, spec["bytes"] + 65536)
+    with gzip.GzipFile(fileobj=io.BytesIO(packed)) as stream:
+        raw = stream.read(spec["bytes"] + 1)
+    public_snapshot.verify(raw, spec, "registry.json")
+    data = json.loads(raw)
+    public_contract.validate_registry(data)
+    rows = data["records"]
+    counts = census(rows)
+    print("Temporal totals", tag, json.dumps(counts, sort_keys=True), flush=True)
+    if tag == OLD and (counts["extreme"] != 8 or counts["later"] != 23):
+        raise ValueError("Historical denominator mismatch")
+    return [r for r in rows if targets(r) or r["source_key"] == "agrigento-applicants"]
+
+
+def check_agrigento(batch, selected):
+    counts = batch.diagnostics["page_rows"]
+    pages = [page for page, size in enumerate(counts, 1) for _ in range(size)]
+    records = batch.records
+    if (
+        len(pages) != len(records)
+        or len(records) != len(selected)
+        or len(records) != 306
+    ):
+        raise ValueError("Agrigento population changed")
+    by_key = {r["record_locator"]: r for r in selected}
+    groups = defaultdict(list)
+    for n, (row, page) in enumerate(zip(records, pages, strict=True), 1):
+        chosen = by_key[row["record_locator"]]
+        fields = (
+            "name",
+            "identifier_field_raw",
+            "application_date",
+            "source_status",
+            "outcome_raw",
+            "registered_office",
+            "capture_sha256",
+        )
+        if row["source_row_ordinal"] != n or any(row[k] != chosen[k] for k in fields):
+            raise ValueError("Agrigento observation mismatch")
+        if row["identifier_field_raw"] and chosen.get("identifiers") and row["name"]:
+            groups[tuple(row[k] for k in fields)].append(page)
+    repeated = [v for v in groups.values() if len(v) > 1]
+    if (
+        len(repeated) != 1
+        or len(repeated[0]) != 2
+        or repeated[0][1] != repeated[0][0] + 1
+    ):
+        raise ValueError("Agrigento repetition not reproduced")
+    print(
+        "Agrigento consecutive pages verified",
+        len(repeated[0]),
+        "page totals",
+        json.dumps(counts),
+        flush=True,
+    )
+
+
+def check(cfg, selected, path):
+    key = cfg["source_key"]
+    target = urlsplit(cfg["resource_url"])
+    if (
+        target.scheme != "https"
+        or target.netloc != "prefettura.interno.gov.it"
+        or not target.path.lower().endswith(".pdf")
+        or target.query
+        or target.fragment
+    ):
+        raise ValueError("Unexpected original")
+    body = public_snapshot.download(cfg["resource_url"], 32 * 1024 * 1024)
+    if hashlib.sha256(body).hexdigest() != cfg["sha256"] or any(
+        r["capture_sha256"] != cfg["sha256"] for r in selected
+    ):
+        raise ValueError("Original not verified")
+    path.write_bytes(body)
+    module = importlib.import_module("white_list_archive.parsers." + SOURCES[key])
+    batch = getattr(module, "parse_" + key.replace("-", "_"))(path, cfg)
+    if key == "agrigento-applicants":
+        check_agrigento(batch, selected)
+        return Counter()
+    pages = source_positions(path, cfg, batch.records)
+    lines = (
+        subprocess.run(
+            ["pdftotext", "-layout", "-", "-"],
+            input=body,
+            capture_output=True,
+            check=True,
+        )
+        .stdout.decode()
+        .split("\f")
+    )
+    index = {r["record_locator"]: r for r in batch.records}
+    results = Counter()
+    for chosen in selected:
+        locator = chosen["record_locator"]
+        page = lines[pages[locator] - 1]
+        for field in targets(chosen):
+            results[evidence(index[locator], chosen, page, field)] += 1
+    return results
+
+
+def main():
+    directory = Path("data/publication")
+    current = json.loads((directory / "public_snapshot.json").read_bytes())
+    public_snapshot.validate_manifest(current)
+    historical = registry(OLD, SPEC)
+    selected = registry(current["release_tag"], current["files"]["registry.json"])
+
+    def signature(r):
+        return tuple(
+            r.get(k)
+            for k in (
+                "source_key",
+                "capture_sha256",
+                "reference_date",
+                "record_locator",
+                "application_date",
+                "observed_expiry_date",
+                "source_status",
+                "name",
+                "identifier_field_raw",
+            )
+        )
+
+    surviving = {signature(r) for r in selected}
+    print(
+        "Historical temporal flags still present",
+        sum(signature(r) in surviving and bool(targets(r)) for r in historical),
+    )
+    cfgs = {
+        s["source_key"]: s
+        for s in json.loads((directory / "multi_prefecture_pilot.json").read_bytes())[
+            "sources"
+        ]
+    }
+    groups = defaultdict(list)
+    for r in historical:
+        groups[r["source_key"]].append(r)
+    print(
+        "Temporal sources",
+        json.dumps(sorted(groups.keys() - {"agrigento-applicants"})),
+        flush=True,
+    )
+    failed = []
+    total = Counter()
+    with tempfile.TemporaryDirectory() as work:
+        for key in SOURCES:
+            try:
+                result = check(cfgs[key], groups[key], Path(work) / "source.pdf")
+                total.update(result)
+                print("Verified original", key, json.dumps(result), flush=True)
+            except Exception as exc:  # noqa: BLE001 - never emit source rows
+                import traceback
+
+                last = traceback.extract_tb(exc.__traceback__)[-1]
+                print(
+                    "Source check failed",
+                    key,
+                    type(exc).__name__,
+                    Path(last.filename).name,
+                    last.lineno,
+                    flush=True,
+                )
+                failed.append(key)
+    total["pending_review"] = sum(
+        len(v) for key, v in groups.items() if key not in SOURCES
+    )
+    print("Temporal evidence", json.dumps(total, sort_keys=True))
+    if failed:
+        raise ValueError("Incomplete source checks")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as exc:  # noqa: BLE001 - avoid propagating document content
+        print("Review stopped", type(exc).__name__)
+        raise SystemExit(1) from None
