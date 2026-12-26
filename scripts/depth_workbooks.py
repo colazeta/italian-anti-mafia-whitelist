@@ -19,6 +19,8 @@ from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, clie
 PAIRS = {
     "latina": (("latina-robot-discovery", "b2bba382-3921-4461-b839-8f301e2e07c7"),
                ("latina-robot-discovery", "300ddc52-b8ca-42a4-95d9-469263816d9c")),
+    "novara": (("novara-robot-discovery", "00dd193f-56ec-4929-a395-884974ad5362"),
+               ("novara-robot-discovery", "e21f952a-1a25-4a74-930a-2fdc701e671e")),
     "mantova": (("mantova-robot-discovery", "f3d207ed-d658-42fc-92d5-867704c4c37c"),),
     "terni": (("terni-robot-discovery", "1932dcf5-f04f-4502-aba1-d5df34379480"),),
     "vicenza": (("vicenza-listed", "728ad71f-dfe7-4078-bff6-c6cf85e23291"), ("vicenza-applicants", "f0040a4b-73f4-48e0-9da5-71da54b0c6f2")),
@@ -43,6 +45,11 @@ def pins(key):
         pair = [r for r in json.loads(source.read_bytes())["bindings"] if r["authority_key"] == key]
         require([r["population_scope"] for r in pair] == ["listed", "applicant"])
         return pair
+    if key == "novara":
+        listed = dict(
+            sha256="db8376d3a4fc4994e77f1f6261b482753eba7d2325b66513df6b04e0cd09c6e4", byte_size=37064,
+            url="https://prefettura.interno.gov.it/sites/default/files/0/2026-12/imprese-iscritte-white-list.xlsx")
+        return [listed, OBSERVATIONS[key]]
     return [OBSERVATIONS[key]]
 
 
@@ -68,6 +75,9 @@ def analyze(key, folder):
         values = reader.diagnostics(*docs)
     elif key == "latina":
         import depth_latina as reader
+        values = reader.diagnostics(*docs)
+    elif key == "novara":
+        import depth_novara as reader
         values = reader.diagnostics(*docs)
     else:
         import depth_vicenza as reader
