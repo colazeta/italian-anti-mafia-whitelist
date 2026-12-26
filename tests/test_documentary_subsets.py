@@ -10,6 +10,8 @@ from white_list_archive.publishing import observations, presences, minimal_posit
 
 
 EXPECTED = {
+    'monza-e-della-brianza': ('applicant', '2026-12-26', 49,
+                             '6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090'),
     'mantova': ('applicant', '2026-12-26', 44,
                 'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826'),
     'vercelli': ('listed', '2026-12-26', 85,

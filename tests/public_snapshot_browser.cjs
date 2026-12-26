@@ -6,10 +6,11 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,21);
-assert.equal(nationalData.authorities,98);
-assert.equal(nationalData.partial_authorities,24);
+assert.equal(documents.length,22);
+assert.equal(nationalData.authorities,99);
+assert.equal(nationalData.partial_authorities,25);
 const recentDocuments=new Map([
+  ['monza-e-della-brianza',['applicant','2026-12-26',49,'6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090',/Per Monza e della Brianza contiamo 49 domande/]],
   ['mantova',['applicant','2026-12-26',44,'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826',/Per Mantova contiamo 44 domande/]],
   ['vercelli',['listed','2026-12-26',85,'33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43',/Per Vercelli contiamo 85 iscrizioni/]],
   ['isernia',['listed','2026-12-26',42,'5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b',/Per Isernia contiamo solo le iscrizioni/]],
