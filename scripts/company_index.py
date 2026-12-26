@@ -240,7 +240,8 @@ def build(preview=False, site=SITE):
     snapshot.validate_manifest(manifest)
     body = (site/'data/registry.json').read_bytes()
     snapshot.verify(body, manifest['files']['registry.json'], 'registry.json')
-    base = project(json.loads(body))
+    registry = json.loads(body)
+    base = project(registry)
     supplements = []
     for sha, entry in reviews().items():
         try:
@@ -263,7 +264,10 @@ def build(preview=False, site=SITE):
     minimal = render(SELECTOR.parent, body, data)
     from white_list_archive.publishing.access_audit import partition
     from white_list_archive.publishing.presences import exports
-    partition(json.loads(exports(SELECTOR.parent)['presenze.json']), data, json.loads(minimal))
+    national = json.loads(exports(SELECTOR.parent)['presenze.json'])
+    partition(national, data, json.loads(minimal))
+    from white_list_archive.publishing.exclusion_audit import diagnose
+    print(encode(dict(residual_diagnosis=diagnose(registry, base, data, national))).decode())
     output('companies', dict(result, minimal_file=dict(bytes=len(minimal), sha256=digest(minimal))))
     print(encode(result).decode())
 
