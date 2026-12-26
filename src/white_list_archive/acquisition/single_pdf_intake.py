@@ -52,7 +52,7 @@ def _clean(value):
     return " ".join((value or "").casefold().split())
 
 
-def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified, *, strict_headers=False):
+def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified, *, strict_headers=False, visual_rows=None, visual_verified=None):
     rows = [tuple(map(_clean, row)) for row in rows]
     day, opposite = (("application_date", "listing_date") if role == "applicant"
                      else ("listing_date", "application_date"))
@@ -89,7 +89,7 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
 
     # Stage counts for the whole grid, so a contradictory independent
     # heading cannot leave already-counted rows behind.
-    delta, seen, exact = Counter(), Counter(), set()
+    delta, seen, exact, visible = Counter(), Counter(), set(), set()
     for i in range(start, len(rows)):
         row, boxes = rows[i], geometry[i].cells
         other = []
@@ -116,10 +116,14 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
             delta["aligned_rows"] += 1
             if left:
                 exact.add(left)
+                if visual_rows is not None and i in visual_rows:
+                    visible.add(left)
     for k, n in delta.items():
         counts[k] += n
     occurrences.update(seen)
     verified.update(exact)
+    if visual_verified is not None:
+        visual_verified.update(visible)
 
 
 def profile(key, raw):

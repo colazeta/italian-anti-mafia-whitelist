@@ -147,7 +147,21 @@ def main(args):
     parser.add_argument('--authority', action='append', metavar='KEY',
                         help='Check a specific authority. Repeat for more. Default is all.')
     parser.add_argument('--list', action='store_true', help='List required files without opening them')
+    parser.add_argument('--candidate-siena', action='store_true',
+                        help='Private diagnostic on the unadmitted Siena listed pin only')
     selected = parser.parse_args(args)
+    if selected.candidate_siena:
+        if selected.authority or selected.list or selected.directory is None:
+            parser.error('Supply only a private directory with siena-listed.pdf')
+        from white_list_archive.acquisition.siena_presence_audit import audit, PINS
+        import json
+        try:
+            with (selected.directory / 'siena-listed.pdf').open('rb') as source:
+                report = audit(source.read(PINS['listed'][2] + 1))
+        except Exception:
+            report = {'state': 'unverified'}
+        print(json.dumps(report, sort_keys=True))
+        return 0 if report.get('state') == 'diagnostic_only' else 1
     keys = selected.authority or list(OBSERVATIONS)
     if len(set(keys)) != len(keys) or set(keys) - OBSERVATIONS.keys():
         parser.error('Unknown or repeated authority. Use --list for the available keys.')

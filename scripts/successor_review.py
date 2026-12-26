@@ -1034,6 +1034,11 @@ def inspect(ledger, state, store):
                 proofs[role+"_original"] = proof
                 item["original_verified"] = True
                 item["document"] = document_clues(raw, path, role, role_day)
+                if (current_siena and item["links"]["exact_links"] == 1
+                        and not item["links"]["conflicting_role_labels"]
+                        and not item["document"].get("conflicting_heading_role", False)):
+                    from white_list_archive.acquisition.siena_presence_audit import direct_comparison
+                    item["direct_original_review"] = direct_comparison(role, raw)
                 if current_siena and role == "listed" and (
                         item["links"]["exact_links"] == item["links"]["matching_role_labels"] == 1
                         and not item["links"]["conflicting_role_labels"]
@@ -1046,6 +1051,9 @@ def inspect(ledger, state, store):
                             role, raw, digest, size, SIENA_LISTED_FIRST, strict_headers=True)
                     except Exception:
                         item["listed_observation_review"] = {"status": "unverified"}
+                    if item["listed_observation_review"].get("threshold_met") is True:
+                        from white_list_archive.acquisition.siena_presence_audit import audit
+                        item["listed_image_review"] = audit(raw)
                 if key == "savona" and item["links"]["exact_links"] == 1 and (
                         item["links"]["matching_role_labels"] == 1
                         and not item["links"]["conflicting_role_labels"]
