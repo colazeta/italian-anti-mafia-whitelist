@@ -73,8 +73,8 @@ def _provenance(source):
                 date_basis='observation' if observed else 'source_reference')
 
 
-# Only these reviewed groups may point to a ministry page which links
-# to an external document. Do not treat the page itself as the original.
+# Original section decisions used only by the first-observation replay.
+# The national export accepts the reviewed replacements as one unit.
 _LINKED_GROUPS = {
     'salerno': ('listed', 215, 'raw',
                 '000b4155ad1c636c997e870a0e9c339f41964ffc1c47468467db16eabef695b1'),
@@ -90,6 +90,8 @@ def _check_selection(data):
     rows = data['series']
     if len({s['source_key'] for s in rows}) != len(rows):
         raise ValueError('Duplicate national series')
+    from . import documentary_depth
+    documentary_depth.validate(rows)
     for row in rows:
         if type(row['presences']) is not int or row['presences'] < 0:
             raise ValueError('Invalid series count')
@@ -99,18 +101,8 @@ def _check_selection(data):
         authority = row['authority_key']
         if not re.fullmatch('[a-z0-9-]+', authority):
             raise ValueError('Invalid authority key')
-        if authority in _LINKED_GROUPS and row.get('coverage') == 'documentary_only':
-            role, count, basis, digest = _LINKED_GROUPS[authority]
-            if row != dict(
-                authority_key=authority, authority_name='Prefettura di ' + authority.title(),
-                register_key=authority + '-white-list', source_key=authority + '-observed-20261226',
-                population_scope=role, reference_date='2026-12-26', presences=count,
-                coverage='documentary_only', date_basis='observation', digest_basis=basis,
-                source_url=f'https://prefettura.interno.gov.it/it/prefetture/{authority}/evidenza/white-list',
-                sha256=digest,
-            ):
-                raise ValueError('Unreviewed external observation')
-            continue
+        if authority in documentary_depth.DECISIONS:
+            continue  # Entire grouping, including source URLs, already checked.
         if authority == 'la-spezia' and row.get('coverage') == 'documentary_only':
             # This observation is the HTML document itself. No wildcard HTML
             # route or mutable official-page identity applies to later versions.

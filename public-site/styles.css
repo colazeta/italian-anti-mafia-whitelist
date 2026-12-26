@@ -440,6 +440,15 @@ input[type=search]::-webkit-search-cancel-button{cursor:pointer}
 }
 #national-panel .pos-filters .btn{min-height:40px}
 #company-series-filter{grid-column:1/-1}
+@media(min-width:981px){
+  #national-panel .pos-filters:has(.pos-search[hidden]):has(label[hidden] #pos-state){
+    grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;
+  }
+  #national-panel .pos-filters:has(.pos-search[hidden]):has(label[hidden] #pos-state):has(#company-series-filter:not([hidden])){
+    grid-template-columns:minmax(0,2fr) minmax(0,1.3fr) auto minmax(0,1.3fr);
+  }
+  #national-panel .pos-filters:has(.pos-search[hidden]):has(label[hidden] #pos-state) #company-series-filter{grid-column:auto}
+}
 #national-positions input[type=search]{border-color:#507580}
 #pos-coverage{font-size:13px;color:#364652;line-height:1.55}
 #pos-coverage strong{color:#10355c;font-variant-numeric:tabular-nums}
@@ -601,7 +610,8 @@ input[type=search]::-webkit-search-cancel-button{cursor:pointer}
   #national-panel .pos-filters label:has(#national-authority){grid-column:auto}
   #national-panel .pos-filters #pos-clear{grid-column:auto}
   #national-panel .pos-filters:not(:has(label[hidden] #pos-kind)) label:has(#pos-state){grid-column:2}
-  #national-panel .pos-filters:has(label[hidden] #pos-kind) label:has(#national-authority){grid-column:1/-1}
+  #national-panel .pos-filters:has(label[hidden] #pos-kind) label:has(#national-authority),
+  #national-panel .pos-filters:has(.pos-search[hidden]) label:has(#national-authority){grid-column:1/-1}
   #national-positions #pos-results-title .pos-page-actions{
     display:flex;flex-wrap:nowrap;justify-content:space-between;align-items:center
   }

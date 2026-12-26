@@ -296,6 +296,7 @@ def national_review(files, receipt, robots, archive, ledger):
     roster = {r["authority_key"] for r in robots}
     selected = {r["authority_key"] for r in archive}
     coverage = {}
+    populations = defaultdict(Counter)
     counts = Counter()
     for row in rows:
         key, status = row["authority_key"], row.get("coverage", "national")
@@ -304,6 +305,11 @@ def national_review(files, receipt, robots, archive, ledger):
                 or type(row["presences"]) is not int or row["presences"] < 0):
             raise ValueError("Inconsistent national coverage")
         counts[key] += row["presences"]
+        if status != "national":
+            role = row["population_scope"]
+            if role not in {"listed", "applicant"}:
+                raise ValueError("Invalid partial population")
+            populations[key][role] += row["presences"]
     partial = coverage.keys() - selected
     absent = roster - coverage.keys()
     if (len(roster) != len(robots) or {k for k, v in coverage.items() if v == "national"} != selected
@@ -355,13 +361,21 @@ def national_review(files, receipt, robots, archive, ledger):
                           pending=[dict(authority=k, coverage=coverage.get(k, "absent"),
                                         next_action=MAPPING_ACTIONS.get(k, "review_documentary_roles"))
                                    for k in sorted(missing_scopes, key=lambda k: (k not in absent, k))])
+    # No positive count is evidence of a complete role. Preserve a zero
+    # published count separately from a missing group in the public export.
+    partial_counts = {k: dict(populations[k]) for k in sorted(partial)}
+    both = sum(all(values.get(role, 0) > 0 for role in ("listed", "applicant"))
+               for values in partial_counts.values())
+    if any(sum(partial_counts[k].values()) != counts[k] for k in partial):
+        raise ValueError("Partial counts mismatch")
     # Published observations do not discharge outstanding evidence work.
     # Include non-routine regimes even when an authority already has rows.
     maintenance = "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS"
     selected_reviews = [route(k) for k in sorted(selected, key=priority)
                         if not gates.get(k) or set(gates[k].values()) != {maintenance}]
     return dict(authorities=len(roster), archive_selected=len(selected), mapping_review=mapping_review,
-                selected_reviews=selected_reviews,
+                selected_reviews=selected_reviews, partial_counts=partial_counts,
+                partial_with_both_roles=both,
                 national_presences_verified=receipt, absent=len(absent), partial=len(partial),
                 first_presence=[route(k) for k in sorted(absent, key=priority)],
                 extend_coverage=[route(k) for k in sorted(partial, key=priority)],
@@ -407,7 +421,8 @@ def deployment_superseded(sha):
                              "data/publication/public_snapshot.json", "data/publication/multi_prefecture_pilot.json",
                              *trials, *decisions,
                              "src/white_list_archive/publishing/presences.py",
-                             "src/white_list_archive/publishing/observations.py"])
+                             "src/white_list_archive/publishing/observations.py",
+                             "src/white_list_archive/publishing/documentary_depth.py"])
     if result.returncode not in (0, 1):
         result.check_returncode()
     return result.returncode == 1
@@ -422,8 +437,11 @@ def review_summary(queue):
              f"di cui {queue['partial']} parziali · {queue['absent']} senza presenze",
              "", f"Inventario delle fonti · {mapping['inventory_authorities']}/{queue['authorities']} autorità "
              f"e {mapping['register_scopes']} ambiti. I dati pubblicati possono avere verifiche ancora aperte.",
-             "", "| Priorità | Autorità | Copertura | Ambito e controllo successivo |",
-             "|---|---|---|---|"]
+             "", f"{queue['partial_with_both_roles']} delle {queue['partial']} autorità parziali hanno "
+             "presenze in entrambi i ruoli. Il trattino indica un gruppo assente, lo zero un gruppo senza "
+             "presenze pubblicate.",
+             "", "| Priorità | Autorità | Copertura | Iscrizioni | Domande | Ambito e controllo successivo |",
+             "|---|---|---|---:|---:|---|"]
     pending = {r["authority"]: r["next_action"] for r in mapping["pending"]}
     for group, label in (("first_presence", "Prima presenza"), ("extend_coverage", "Estensione"),
                          ("selected_reviews", "Riesame delle fonti")):
@@ -433,7 +451,9 @@ def review_summary(queue):
                 raise ValueError("Incomplete evidence routing")
             gates = row["automation_next_gate"]
             action = "<br>".join(f"{r} · `{g}`" for r,g in sorted(gates.items())) if gates else pending[key]
-            lines.append(f"| {label} | {key} | {row['coverage']} | {action} |")
+            roles = queue["partial_counts"].get(key, {})
+            listed, applicant = (roles.get(role, "—") for role in ("listed", "applicant"))
+            lines.append(f"| {label} | {key} | {row['coverage']} | {listed} | {applicant} | {action} |")
     return "\n".join(lines) + "\n"
 
 

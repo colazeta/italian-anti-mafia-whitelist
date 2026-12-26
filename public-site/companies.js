@@ -67,7 +67,8 @@ window.createCompanyIndex=function(data){
     ['listed','Iscritte'],['applicant','Richiedenti'],
     ['listed_and_applicant','Iscritte e richiedenti'],['operational_mixed','Elenco misto']
   ]);
-  const seriesLabel=s=>`${populations.get(s.population)||s.population} · ${registerLabel(s.register)}`;
+  const seriesLabel=s=>s.documentary?(s.population==='listed'?'Iscrizioni':'Domande'):
+    `${populations.get(s.population)||s.population} · ${registerLabel(s.register)}`;
   // Keep each residual cohort as one counted group. Expand only the requested
   // page, never reconstruct a document order or give residual rows an ID.
   function reconcile(national,minimal){
@@ -198,22 +199,24 @@ window.createCompanyIndex=function(data){
       const partial=!all&&scoped.length>0&&scoped.every(s=>dates.get(s.key)?.coverage==='corporate_only');
       const sourceRows=scoped.reduce((sum,s)=>sum+s.total,0);
       const unit=scoped.length===1&&scoped[0].population==='applicant'?'domande':'righe nei documenti';
+      const documents=scoped.length>0&&scoped.every(s=>s.documentary);
       const totals=partial?`${fmt(n)} schede pubblicabili su ${fmt(sourceRows)} ${unit} · Copertura parziale`:
         national?`${fmt(n)} schede societarie · ${fmt(residual)} minimizzate · ${fmt(n+residual)} presenze`:
         `${fmt(n)} schede societarie`;
-      el('coverage').innerHTML=`<strong>${totals}</strong>`+
-        (national?'':` · <a href="${esc(current)}">Mostra tutte le posizioni</a>`)+
-        (!all&&scoped.some(s=>s.documentary)?
-          ' <strong>Copertura parziale. Stato attuale non verificato.</strong>'+(scoped.some(s=>s.population==='applicant')?' Una domanda non attesta un’iscrizione.':''):
-          (national?' · Ricerca per nome solo sulle società.':'')+' Una domanda non attesta un’iscrizione.');
+      el('coverage').innerHTML=documents?
+        '<strong>Copertura parziale.</strong> Stato attuale non verificato.'+
+          (scoped.some(s=>s.population==='applicant')?' Una domanda non attesta un’iscrizione.':''):
+        `<strong>${totals}</strong>`+
+          (national?' · Ricerca per nome solo sulle società.':` · <a href="${esc(current)}">Mostra tutte le posizioni</a>`)+
+          ' Una domanda non attesta un’iscrizione.';
       const corp=(national?scoped:local).filter(s=>!s.documentary);
       if(national){
         const open=sourcePanel.querySelector('details')?.open;
         sourcePanel.innerHTML=presencePanel(filters.series,new Map(corp.map(s=>[s.key,s])));
         sourcePanel.querySelector('details').open=Boolean(open);
-        const documents=scoped.length>0&&scoped.every(s=>s.documentary);
         $('#company-information').innerHTML=documents?'<div id="company-coverage"></div>':info;
         el('query').closest('label').hidden=documents&&!filters.query;
+        el('state').closest('label').hidden=documents&&!filters.state;
         el('extra').hidden=documents&&!filters.form&&!filters.section;
         $('#company-csv').hidden=documents;
         el('tools').textContent=documents?'Ordina e impagina':'Ordina e CSV';
