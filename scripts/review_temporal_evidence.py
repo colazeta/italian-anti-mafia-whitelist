@@ -20,6 +20,19 @@ SPEC = {
     "bytes": 112828885,
     "sha256": "27683ba0bf5075a56f9154dea01977b4240617855cfb660511bd6181ddaaa7aa",
 }
+# Regression cohort documented in #217, independently of any later screening range.
+EXPECTED = Counter(
+    [
+        ("bari-applicants", "application_date", f"2204-{suffix}")
+        for suffix in ("03-19", "03-05", "02-08", "02-01")
+    ]
+    + [
+        ("bergamo-applicants", "application_date", "1202-11-21"),
+        ("roma-applicants", "application_date", "5201-05-28"),
+        ("roma-applicants", "application_date", "1202-04-15"),
+        ("caserta-listed", "observed_expiry_date", "2525-01-22"),
+    ]
+)
 SOURCES = {
     "bari-applicants": "bari_tables",
     "bergamo-applicants": "bergamo_positioned",
@@ -40,7 +53,35 @@ def registry(tag, spec):
     rows = data["records"]
     counts = census(rows)
     print("Temporal totals", tag, json.dumps(counts, sort_keys=True), flush=True)
-    if tag == OLD and (counts["extreme"] != 8 or counts["later"] != 23):
+    found = Counter()
+    extras = Counter()
+    partials = Counter()
+    for r in rows:
+        for field, (extreme, _) in targets(r).items():
+            if extreme:
+                item = (r["source_key"], field, r[field])
+                if item in EXPECTED:
+                    found[item] += 1
+                else:
+                    extras[(item[0], item[1], item[2][:4])] += 1
+        for field in ("application_date", "observed_expiry_date"):
+            if r.get(field):
+                from white_list_archive.semantic.temporal_review import _iso
+
+                if _iso(r[field]) is None:
+                    partials[r["source_key"]] += 1
+    print(
+        "Temporal screening",
+        tag,
+        "original extreme matches",
+        sum(found.values()),
+        "other years",
+        sorted(extras.items()),
+        "non ISO",
+        sorted(partials.items()),
+        flush=True,
+    )
+    if tag == OLD and (found != EXPECTED or counts["later"] != 23):
         raise ValueError("Historical denominator mismatch")
     return [r for r in rows if targets(r) or r["source_key"] == "agrigento-applicants"]
 
