@@ -6,12 +6,28 @@ on:
     paths:
       - '.github/workflows/national-semantic-census.yml'
       - 'src/white_list_archive/semantic/national_census.py'
+      - 'src/white_list_archive/semantic/repeat_review.py'
+      - 'tests/test_repeat_review.py'
+      - 'src/white_list_archive/semantic/field_repair.py'
+      - 'tests/test_field_repair.py'
+      - 'src/white_list_archive/semantic/locator_replay.py'
+      - 'scripts/replay_field_evidence.py'
+      - 'tests/test_locator_replay.py'
+      - 'src/white_list_archive/semantic/ferrara_sections.py'
       - 'tests/test_national_semantic_census.py'
   push:
     branches: [main]
     paths:
       - '.github/workflows/national-semantic-census.yml'
       - 'src/white_list_archive/semantic/national_census.py'
+      - 'src/white_list_archive/semantic/repeat_review.py'
+      - 'tests/test_repeat_review.py'
+      - 'src/white_list_archive/semantic/field_repair.py'
+      - 'tests/test_field_repair.py'
+      - 'src/white_list_archive/semantic/locator_replay.py'
+      - 'scripts/replay_field_evidence.py'
+      - 'tests/test_locator_replay.py'
+      - 'src/white_list_archive/semantic/ferrara_sections.py'
       - 'src/white_list_archive/acquisition/source_population_coverage.py'
       - 'src/white_list_archive/publishing/*.py'
       - 'data/source_registry/**'
@@ -76,3 +92,7 @@ jobs:
                       print(" | ".join([name, str(metrics["rows"]), str(metrics["without_physical_locator"]), str(metrics["conflict_flags"]), *fields]), file=out)
                   print(file=out)
           PY
+      - name: Replay approved source PDFs when the selected bytes are still available
+        run: |
+          python -m pip install 'pdfplumber>=0.11,<0.12'
+          python scripts/replay_field_evidence.py "$RUNNER_TEMP/selected/registry.json"

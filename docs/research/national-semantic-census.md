@@ -60,6 +60,16 @@ La regola `ferrara-ordinary-source-section-v1` collega ciascuna osservazione all
 
 Il censimento confronta le ripetizioni esatte prima e dopo l'aggiunta della sezione come dimensione separata. Il totale delle righe di fonte rimane invariato. Si mantiene il riferimento originale di ogni appartenenza, senza attribuire un settore canonico, inferire identità o accorpare righe. Le altre edizioni richiedono verifica autonoma. Il workflow Ferrara verifica l'originale, mentre il censimento periodico può applicare i riferimenti verificati al derivato selezionato anche offline.
 
+### Riesame delle date, delle ripetizioni residue e delle coordinate
+
+Il controllo usa soltanto righe della selezione verificata. Le segnalazioni di discordanza possono riguardare anche lo stato di aggiornamento. Il rapporto distingue i campi effettivi e conta una volta le righe con più segnalazioni. Per le date si preservano varianti, data già proiettata e testo originale. Un'altra cella valida può confermare una data esistente. Una proposta richiede un valore di calendario esplicito, univoco e senza varianti inconciliabili. Nessuna integrazione di anni troncati e nessuna promozione automatica di un esito. Le restanti anomalie rimangono in revisione.
+
+Dopo la separazione per sezione, ogni gruppo residuo viene confrontato per valori di fonte, posizioni distinte, ancoraggi distinti o evidenza insufficiente. A Padova si distingue una ripetizione già controllata dal lettore. Nessun criterio consente la rimozione automatica di osservazioni.
+
+Il censimento riporta separatamente coordinate osservate e coordinate calcolate su griglie documentate di Bergamo, Catania, Matera e Piacenza. Una griglia vale soltanto per la combinazione verificata di fonte, autorità, registro, popolazione, data, impronta, lettore, versione, localizzatore e progressivo.
+
+Per otto ulteriori autorità il job tenta di rileggere i PDF delle serie selezionate. Il modulo `semantic.locator_replay` recupera in privato le posizioni che il lettore aveva prima della proiezione pubblica. Richiede SHA-256 e concordanza puntuale con le osservazioni. Il riepilogo distingue pagine da righe, documenti cambiati e documenti indisponibili. Riutilizzare `scripts/replay_field_evidence.py "$work/selected/registry.json" --originals DIRECTORY` con gli originali locali denominati per impronta. Senza directory si usano solo gli URL ufficiali configurati. Un file sostituito rimane escluso. I risultati del riesame sono aggiuntivi, senza modifica retroattiva del registro.
+
 ## Prima rilevazione offline
 
 Riferimento [6c152bf](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/6c152bf22e9ca825f4a53e7733556e18a91a9f55), 26 dicembre 2026. La tabella è una base di confronto fissa. Per i risultati aggiornati usare il workflow.

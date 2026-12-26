@@ -1,0 +1,69 @@
+import unittest
+
+from white_list_archive.semantic.locator_replay import pointers, reconcile
+
+
+class ReplayTest(unittest.TestCase):
+    def test_positions(self):
+        self.assertEqual(pointers({"source_page": 3}), ["p3"])
+        self.assertEqual(
+            pointers({"source_page": 1, "source_row_on_page": 4}), ["p1:r4"]
+        )
+        self.assertEqual(
+            pointers(
+                {
+                    "source_memberships": [
+                        {
+                            "page": 1,
+                            "table": 2,
+                            "row": 3,
+                            "continuation_fragments": [{"page": 2, "row": 1}],
+                        },
+                        {"page": 4, "row": 10},
+                    ]
+                }
+            ),
+            ["p1:t2:r3", "p2:r1", "p4:r10"],
+        )
+        self.assertEqual(
+            pointers({"source_locators": ["p1:r2", "p1:r3"]}), ["p1:r2", "p1:r3"]
+        )
+        with self.assertRaises(ValueError):
+            pointers({"source_locator": "unverified"})
+        with self.assertRaises(ValueError):
+            pointers({"source_page": 0})
+
+    def test_replay_requires_literal_observations(self):
+        row = {
+            k: "a"
+            for k in (
+                "source_key",
+                "authority_key",
+                "register_key",
+                "reference_date",
+                "capture_sha256",
+                "population_scope",
+                "source_row_ordinal",
+                "name",
+                "identifier_field_raw",
+                "source_status",
+                "observed_listing_date",
+                "observed_expiry_date",
+                "application_date",
+                "record_locator",
+                "parser_name",
+                "parser_version",
+            )
+        }
+        parsed = dict(row, source_fields={"source_page": 1})
+        self.assertEqual(reconcile([parsed], [row])["a"]["precision"], "page")
+        for changed in (
+            "capture_sha256",
+            "name",
+            "source_status",
+            "identifier_field_raw",
+        ):
+            with self.assertRaises(ValueError):
+                reconcile([parsed], [{**row, changed: "b"}])
+        with self.assertRaises(ValueError):
+            reconcile([parsed, parsed], [row, row])
