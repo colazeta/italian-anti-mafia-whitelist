@@ -272,7 +272,7 @@ def reason(row, number, form, variants):
 
 
 def review_form(name):
-    """Recognise an explicit trailing qualifier only in the research replay."""
+    """Recognise only a trailing qualifier on an otherwise accepted corporate name."""
     if not companies._ALLOWED_NAME.fullmatch(name):
         return None
     match = re.fullmatch(r"(.+?) +(?:UNIPERSONALE|A SOCIO UNICO)", name, re.I | re.ASCII)
@@ -360,7 +360,37 @@ def diagnose(registry, base, merged, national, *, collect=None):
     return report
 
 
+REVIEWED_COHORT = "436c2ac1efd44f286c25935028d68c84a9752645791e0c7d92fdad4527f83646"
 REVIEWED_REGISTRY = "c1f935b54d1cd49729ce7b6b81824af9379e1fc674c0ae52ac144867072225b7"
+
+
+# These series had already been superseded at review. Never restore their old rows.
+SUPERSEDED = frozenset("""
+biella-applicants biella-listed
+brescia-applicants brescia-listed
+brindisi-applicants brindisi-listed
+cagliari-applicants cagliari-listed
+como-applicants como-listed
+lucca-applicants lucca-listed
+potenza-combined taranto-applicants
+taranto-listed
+""".split())
+
+
+def reviewed_additions(registry, base, data, additions):
+    """Authenticate the original set even when later editions displace a subset."""
+    dates = {s["key"]: s["date"] for s in data["series"]}
+    original = [s for s in base["series"] if s["key"] not in SUPERSEDED]
+    if any(dates[s["key"]] != s["date"] for s in original):
+        frozen = dict(series=[dict(source_key=s["key"], presences=s["total"]) for s in original])
+        additions = defaultdict(list)
+        diagnose(registry, base, base, frozen, collect=additions)
+    reviewed = [[s["key"], s["date"], item] for s in original
+                for _, item in additions.get(s["key"], [])]
+    if len(reviewed) != 373 or digest(encode(sorted(reviewed, key=encode))) != REVIEWED_COHORT:
+        raise ValueError("Unrecognised single-member cohort")
+    return {s["key"]: additions[s["key"]] for s in original
+            if s["key"] in additions and dates[s["key"]] == s["date"]}
 
 
 def recover(data, additions):
@@ -412,7 +442,8 @@ def build(preview=False, site=SITE):
     additions = defaultdict(list)
     baseline = diagnose(registry, base, data, national, collect=additions)
     print(encode(dict(before_recovery=baseline)).decode())
-    if preview and digest(body) == REVIEWED_REGISTRY:
+    if digest(body) == REVIEWED_REGISTRY:
+        additions = reviewed_additions(registry, base, data, additions)
         data, cohort = recover(data, additions)
         count = sum(map(len, additions.values()))
         print(encode(dict(recovered=count, cohort_sha256=cohort, residual=baseline["total"]-count)).decode())
