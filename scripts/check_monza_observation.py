@@ -83,7 +83,7 @@ def _geometry(left, right, top):
     return bottom
 
 
-def _read(doc, other):
+def _read(doc, other, *, inspect_row=None):
     if len(doc) != _PAGES or len(other.pages) != _PAGES:
         raise ValueError()
     rows = []
@@ -119,6 +119,8 @@ def _read(doc, other):
             if a[0] is None or b[0] is None or a[2] is None or b[2] is None:
                 raise ValueError()
             aligned_values = not absent and not diff and None not in a and None not in b
+            if inspect_row is not None:
+                inspect_row(page, one.cells, a, b, aligned_values)
             eligible = (aligned_values and a[2] == b[2] and a[4:] == b[4:] and _candidate(a))
             rows.append((_name(a[0]), _key(a[2]), i, one.cells[5:] if eligible else None))
         source.close()
