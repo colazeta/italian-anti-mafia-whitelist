@@ -249,3 +249,15 @@ def test_salerno_diagnostics_are_lexical_and_bounded(reader):
     assert reader._status_family("IN AGGIORNAMENTO") == "update"
     assert reader._status_family("istanza di rinnovo") == "renewal"
     assert reader._status_family("PRIVATE") == "unclassified"
+
+
+def test_salerno_spacing_projection_requires_clean_boundaries(reader):
+    positions, stats = [], {}
+    requests = [application(reader, i) for i in range(1, 4)]
+    requests[0][1] = "ALFA\u00a0SRL"
+    requests[1][1] = "BETA\nPEC"
+    requests[2][1] = "GAMMA\u200bSRL"
+    reader._reconcile([], requests, positions=positions, diagnostics=stats, spacing=True)
+    assert len(positions) == 1 and positions[0][2]["name"] == "ALFA SRL"
+    assert requests[0][1] == "ALFA\u00a0SRL" and stats["applicant_review"] == 2
+    assert not positions[0][2]["listed"]
