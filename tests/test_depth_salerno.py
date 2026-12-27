@@ -239,11 +239,12 @@ def test_salerno_review_keeps_mixed_names_out_and_accounts_for_conflicts(reader)
                       positions=positions, diagnostics=stats)
     assert not positions
     assert stats == {"status_blank": 1, "status_expiry_differs": 1, "status_other": 1, "listed_review": 1,
-                     "hold_mixed_marker": 1, "hint_unclassified": 1, "update_empty": 1}
+                     "hold_contact_or_digits": 1, "hint_unclassified": 1, "update_empty": 1}
 
 
 def test_salerno_diagnostics_are_lexical_and_bounded(reader):
     assert reader._review_reason("ALFA\u00a0SRL", key(1)) == "spacing"
+    assert reader._review_reason("ALFA PEC", key(1)) == "mixed_marker"
     assert reader._review_reason("VIA ROMA 20", key(1)) == "via"
     assert reader._status_family("IN AGGIORNAMENTO") == "update"
     assert reader._status_family("istanza di rinnovo") == "renewal"
