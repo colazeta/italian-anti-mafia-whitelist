@@ -403,3 +403,13 @@ includere moduli e allegati. Non misura l’arretrato. Restano da provare il mom
 la prima pubblicazione per identità di versione e l’obiettivo di 48 ore. Nessuna deduzione amministrativa.
 
 [Prima misurazione verificata del 27 dicembre](qualita-2026-12-27.md) prima della pubblicazione di #861 e #867.
+
+### Rilettura delle varianti allo stesso indirizzo del 27 dicembre 2026
+
+Nel confronto fra il [rilascio verificato](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52165858010) e lo [stato dei robot](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/5f687296a994a6de68bc0903603beafa0487db4e), 170 delle 186 serie hanno un solo URL storico con impronta esatta. Di queste, 154 hanno gli stessi byte all’ultimo controllo del robot, dieci indirizzi non risultano riletti in quel controllo e sei presentano byte diversi. Una serie ha due URL storici. Altre quattro non hanno un abbinamento e undici usano impronte derivate o composite. Una nuova pagina può collegare ulteriori elenchi altrove.
+
+Il controllo protetto esamina sei coppie di acquisizioni su cinque indirizzi. Biella ha una pagina condivisa per i due ruoli, Como due pagine separate, La Spezia la tabella delle domande, Lodi il CSV delle domande con reindirizzamento. Gli indirizzi temporanei di destinazione non vengono riportati. La seconda versione indica un’acquisizione successiva. La data di edizione richiede una prova separata.
+
+Una modifica ai [riferimenti](../../scripts/compare_route_pins.py) o al [verificatore](../../scripts/compare_selected_routes.py) attiva il controllo esistente su main. I dodici identificativi di acquisizione provengono dallo stato pubblico dei robot. Il confronto richiede riscontro nel catalogo, indirizzo, orario, tipo, dimensione e impronta. Se manca il manifesto nei formati storici è ammessa solo una verifica diagnostica dei byte con esito incompleto. Il processo prosegue sulle altre serie e segnala l’errore. Il log riporta esclusivamente esiti per serie.
+
+Il verificatore confronta la serializzazione delle tabelle HTML, compreso l’ordine, o le celle CSV in ordine. Per La Spezia ripete inoltre il controllo a due lettori di entrambe le versioni. Un esito uguale non convalida i contenuti fuori tabella, un aggiornamento amministrativo o la diffusione di ulteriori dati. Un esito diverso richiede un confronto di contenuto. Nessuna modifica ai dati pubblicati, alle decisioni di ammissione o all’archivio privato.
