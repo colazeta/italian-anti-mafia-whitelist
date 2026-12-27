@@ -177,3 +177,21 @@ def test_optional_previous_release_network_failure_is_explicit(monkeypatch,capsy
 
 def test_js_history_invariants():
     subprocess.run(['node','--test','tests/public_history.test.cjs'],cwd=ROOT,check=True)
+
+
+def test_independent_public_history_updates_converge_without_duplicate_editions():
+    """Two releases start from the same ledger and retry after a competing append."""
+    base = empty_history()
+    first = build_history(fixture_registry(), base)
+    second = build_history(fixture_registry("2026-07-01", "b" * 64), base)
+
+    combined = merge_histories(first, second)
+    validate_history(combined)
+    assert len(combined["editions"]) == 2
+    assert {row["id"] for row in combined["editions"]} == {
+        first["editions"][0]["id"], second["editions"][0]["id"]
+    }
+    assert combined == merge_histories(second, first)
+    assert merge_histories(combined, first, second) == combined
+    assert merge_histories(combined, empty_history()) == combined
+    assert base == empty_history()
