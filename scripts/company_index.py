@@ -298,9 +298,15 @@ def checked_names(body):
     return entries
 
 
+def read_release(url, size):
+    # A probe before publication may have cached a negative response.
+    # A fresh query is only for readback. The pinned digest is always checked.
+    return snapshot.download(url+"?readback="+str(time.time_ns()), size)
+
+
 def fetch_names():
     url = f"{REPO}/releases/download/companies-{NAMES_SHA}/{NAMES_SHA}.json"
-    return checked_names(snapshot.download(url,NAMES_SIZE))
+    return checked_names(read_release(url,NAMES_SIZE))
 
 
 def missing_names():
@@ -364,7 +370,7 @@ def pdf_series(key, body):
 def fetch_documentary(key):
     sha, size = PDF_SERIES[key][-2:]
     url = f"{REPO}/releases/download/companies-{sha}/{sha}.json"
-    return pdf_series(key, snapshot.download(url, size))
+    return pdf_series(key, read_release(url, size))
 
 
 def missing_documentary():
@@ -485,10 +491,24 @@ def retain(directory):
             title = 'Indice delle società · '+trial.stem
             notes = (f"Indice parziale delle società. {pin['corporate_projection']['corporate']} presenze societarie. "
                      f"Fonti, limiti e verifica {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/editions/{trial.stem}.md")
+        # On retry, skip a release only after verifying the exact payload.
+        documentary = sha == NAMES_SHA or sha in PDF_SERIES_ASSETS
+        if documentary:
+            try:
+                if sha == NAMES_SHA:
+                    fetch_names()
+                else:
+                    fetch_documentary(PDF_SERIES_ASSETS[sha])
+            except HTTPError as exc:
+                if exc.code != 404:
+                    raise
+            else:
+                continue
         subprocess.run(['gh','release','create','companies-'+sha,str(path),'--prerelease',
                         '--target',os.environ['GITHUB_SHA'],'--title',title,
                         '--notes',notes],check=True)
-        for attempt in range(5):
+        attempts = 9 if documentary else 5
+        for attempt in range(attempts):
             try:
                 if sha == NAMES_SHA:
                     fetch_names()
@@ -502,7 +522,7 @@ def retain(directory):
                     fetch(sha, pins[sha])
                 break
             except HTTPError as exc:
-                if exc.code != 404 or attempt == 4:
+                if exc.code != 404 or attempt == attempts-1:
                     raise
                 time.sleep(3*(attempt+1))
 
