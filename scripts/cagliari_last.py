@@ -1,8 +1,10 @@
 """Private cross-edition check. Never transfer codes, dates or status between editions."""
-from observation_history import encoded, retain
+import json
+import re
+from observation_history import encoded, retain, snapshot
 from withheld_recovery import read, BASE, INDEX
 from white_list_archive.publishing import companies
-from residual_review import detail
+from residual_review import detail, difference
 
 KEY = "cagliari-listed"
 
@@ -25,6 +27,19 @@ def compare(prior, current):
     return "verified"
 
 
+def review_residual(prior, current):
+    """Confirm punctuation separately, never remove it from the exported name."""
+    reason = compare(prior, current)
+    if reason != "different_text":
+        return reason
+    def compact(value):
+        return re.sub(r"[ .’'@_-]", "", value.casefold())
+    name = current["name"]
+    if re.fullmatch(r"[A-Za-zÀ-ÖØ-öø-ÿ .’'@_-]{5,100}", name) and compact(prior["name"]) == compact(name):
+        return "punctuation"
+    return "different_text"
+
+
 def run(store):
     prior = [r for r in read(store, "registry", BASE)["records"] if r["source_key"] == KEY]
     anchor = prior[506]
@@ -35,12 +50,18 @@ def run(store):
         current.extend(r for r in read(store,"observations",entry["digest"])["records"] if r["source_key"]==KEY)
     if len(current) != 806:
         raise ValueError("Changed source")
-    matches = [(i,r) for i,r in enumerate(current,1) if compare(anchor,r) not in {"identity","edition"}]
+    body = snapshot.download(snapshot.PAGES_URL+"data/companies.json", 50000000)
+    group, = (g for g in json.loads(body)["series"] if g["key"] == KEY)
+    if companies.digest(companies.encode(group)) != "23c68c1d550960151f385be35aa8c872f05f5d4e57bd4985887b3b9f6482076c":
+        return {"result":"different_edition"}
+    matches = difference(current, group)
     if len(matches) != 1:
         return {"result":"no_unique_code"}
     i,row = matches[0]
-    reason = compare(anchor,row)
-    if reason != "verified":
+    if not i:
+        return {"result":"ambiguous"}
+    reason = review_residual(anchor,row)
+    if reason not in ("verified", "punctuation"):
         return {"result":reason}
     status, listed, expiry, application, sections = detail(row)
     if status not in companies.STATUS:
@@ -51,4 +72,4 @@ def run(store):
                      status=status,status_text=status,listed=listed,expiry=expiry,
                      application=application,sections=list(sections))
     raw = encoded([[KEY,day,candidate]])
-    return dict(result=reason, size=len(raw), digest=retain(store,"observations",raw))
+    return dict(result=reason, spelling_digest=companies.digest(name.encode()), size=len(raw), digest=retain(store,"observations",raw))
