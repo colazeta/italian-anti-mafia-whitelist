@@ -500,7 +500,7 @@ def _resolve_peer_dates(rows: list[dict[str, Any]], *, audit=None) -> int:
     return resolved
 
 
-def _listed_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch:
+def _listed_batch(path: Path, cfg: dict[str, Any], audit=None, *, include_positions=False) -> ParsedBatch:
     rows, section_counts, _section_headers, structural_shift_rows = _listed_rows(path, audit=audit, cfg=cfg)
     peer_resolved = _resolve_peer_dates(rows, audit=audit)
 
@@ -521,6 +521,7 @@ def _listed_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch:
             {
                 "row": row,
                 "sections": [],
+                "member_rows": [],
                 "activities": [],
                 "offices": [],
                 "updates": [],
@@ -532,6 +533,7 @@ def _listed_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch:
                 "malformed_pairs": [],
             },
         )
+        group["member_rows"].append(row["source_row"])
         group["positive_update"] |= row["positive_update"]
         if row["section"] in group["sections"]:
             raise RuntimeError(f"Brescia duplicate semantic observation inside section {row['section']}: {key!r}")
@@ -586,6 +588,8 @@ def _listed_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch:
             },
         )
         record["identifiers"] = _strict_identifiers(row["identifier_raw"])
+        if include_positions:
+            record["source_fields"]["private_workbook_rows"] = group["member_rows"]
         records.append(record)
 
     status_counts = dict(Counter(record["source_status"] for record in records))
@@ -608,7 +612,7 @@ def _listed_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch:
     )
 
 
-def _applicant_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch:
+def _applicant_batch(path: Path, cfg: dict[str, Any], audit=None, *, include_positions=False) -> ParsedBatch:
     workbook = openpyxl.load_workbook(path, data_only=True, read_only=True)
     if workbook.sheetnames != _EXPECTED_APPLICANT_SHEETS:
         raise RuntimeError(f"Brescia applicant worksheet drift: {workbook.sheetnames!r}")
@@ -680,7 +684,8 @@ def _applicant_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch
             duplicate_groups += 1
             group = grouped[key]
         else:
-            group = grouped.setdefault(key, {"row": row, "application_raw": [], "malformed_pairs": []})
+            group = grouped.setdefault(key, {"row": row, "member_rows": [], "application_raw": [], "malformed_pairs": []})
+        group["member_rows"].append(row["source_row"])
         if row["application_raw"] and row["application_raw"] not in group["application_raw"]:
             group["application_raw"].append(row["application_raw"])
         if row["malformed"]:
@@ -715,6 +720,8 @@ def _applicant_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch
             },
         )
         record["identifiers"] = _strict_identifiers(row["identifier_raw"])
+        if include_positions:
+            record["source_fields"]["private_workbook_rows"] = group["member_rows"]
         records.append(record)
 
     status_counts = dict(Counter(record["source_status"] for record in records))
@@ -734,6 +741,28 @@ def _applicant_batch(path: Path, cfg: dict[str, Any], audit=None) -> ParsedBatch
         },
     )
 
+
+
+def replay_september_positions(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
+    """Private replay only; preserve the exact production grouping and bytes."""
+    key = cfg.get("source_key")
+    reader, parser, role, count_key = {
+        "brescia-listed": (_listed_batch, "brescia_listed", "listed", "sector_rows"),
+        "brescia-applicants": (_applicant_batch, "brescia_applicants", "applicant", "source_rows"),
+    }[key]
+    _validate_cfg(cfg, key)
+    if (cfg.get("register_key") != "brescia-ordinary"
+            or cfg.get("parser") != parser or cfg.get("population_scope") != role
+            or hashlib.sha256(path.read_bytes()).hexdigest() != cfg.get("sha256")):
+        raise ValueError("Unbound historical workbook")
+    batch = reader(path, cfg, include_positions=True)
+    members = [n for row in batch.records
+               for n in row["source_fields"]["private_workbook_rows"]]
+    if (any(type(n) is not int or n < 1 for n in members)
+            or len(members) != len(set(members))
+            or len(members) != batch.diagnostics[count_key]):
+        raise ValueError("Incomplete physical workbook membership")
+    return batch
 
 
 # Finite second-generation workbook profiles. No configuration flag can turn
