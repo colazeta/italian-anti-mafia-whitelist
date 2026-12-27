@@ -18,6 +18,7 @@ MODULES = {
     "perugia": "perugia_tables_november",
     "torino": "torino_tables",
     "brescia": "brescia_openxml",
+    "bergamo": "bergamo_positioned",
 }
 
 
@@ -66,7 +67,7 @@ def reconcile(parsed, selected):
     if not lookup or len(lookup) != len(selected) or len(parsed) != len(selected):
         raise ReplayMismatch("Observation denominator mismatch")
     result = {}
-    torino_positions = set()
+    positioned_rows = set()
     workbook_positions = set()
     for raw in parsed:
         key = raw["record_locator"]
@@ -99,16 +100,17 @@ def reconcile(parsed, selected):
             r"p7:t0:r[1-6]", fields.get("source_locator", "")
         ):
             locators = ["p7"]
-        elif row["source_key"] in {"torino-listed", "torino-applicants"}:
-            # The pinned reader validates one table per page and removes the
-            # header on page one. Its locator counts data rows, not headers.
+        elif row["source_key"] in {"torino-listed", "torino-applicants",
+                                       "bergamo-listed", "bergamo-applicants"}:
+            # The pinned reader verifies the data grid of each page. The
+            # position identifies a data band, not a document-wide ordinal.
             position = fields.get("physical_locator")
             if not isinstance(position, str) or not re.fullmatch(r"p[1-9]\d*:r[1-9]\d*", position):
-                raise ReplayMismatch("Invalid Torino data-row coordinate")
+                raise ReplayMismatch("Invalid positioned data-row coordinate")
             identity = (row["source_key"], position)
-            if identity in torino_positions:
-                raise ReplayMismatch("Repeated Torino data-row coordinate")
-            torino_positions.add(identity)
+            if identity in positioned_rows:
+                raise ReplayMismatch("Repeated positioned data-row coordinate")
+            positioned_rows.add(identity)
             locators = [position]
         elif row["source_key"] in {"brescia-listed", "brescia-applicants"}:
             members = fields.get("private_workbook_rows")
@@ -162,8 +164,12 @@ def replay(path, cfg, selected):
         raise ReplayMismatch("Unexpected source")
     module = importlib.import_module("white_list_archive.parsers." + MODULES[authority])
     parser = getattr(module, "parse_" + authority + "_" + kind)
-    batch = (module.replay_september_positions(path, cfg)
-             if authority == "brescia" else parser(path, cfg))
+    if authority == "brescia":
+        batch = module.replay_september_positions(path, cfg)
+    elif authority == "bergamo":
+        batch = parser(path, cfg, private_positions=True)
+    else:
+        batch = parser(path, cfg)
     parsed = batch.records
     if authority == "caserta":
         pages, width = (89, 9) if kind == "listed" else (68, 8)
