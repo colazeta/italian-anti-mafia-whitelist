@@ -90,6 +90,55 @@ def balance(meta, pages, accepted):
     return ledger
 
 
+def candidate(key, accepted, evidence):
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.source_positions import literal
+    meta = OBSERVATIONS[key]
+    day = meta["observed_on"]
+    source = key+"-observed-"+day.replace("-", "")
+    listed = meta["role"] == "listed"
+    status = "documented_listing" if listed else "documented_request"
+    entries = []
+    for ordinal, (p, r, row, stamp) in enumerate(accepted, 1):
+        name = " ".join(row[0 if listed else 1].split())
+        form = literal(name, companies) if evidence[p, r][0] else None
+        date = stamp.date().isoformat()
+        require(evidence[p, r][1] and "2012-01-01" <= date <= day)
+        item = dict(position=f"{source}/{day}/{ordinal}", name=name if form is not None else "",
+                    identifier="", source_codes=[], sections=[], form=form or "",
+                    listed=date if listed else "", expiry="", application="" if listed else date,
+                    status=status, status_text=status)
+        entries.append([source, day, item])
+    require(len(entries) == meta["count"])
+    return companies.encode(sorted(entries, key=companies.encode))
+
+
+def exceptions(meta, pages, ledger, agreement):
+    width, seat, column, *names = meta["layout"]
+    name = names[0] if names else 0
+    issues = []
+    for p, t, r, reason, _ in ledger:
+        if reason in ("distinct", "header"):
+            continue
+        row = pages[p][t][r]
+        if len(row) != width:
+            cause = "layout"
+        elif not clean(row[name]):
+            cause = "no_name"
+        elif not clean(row[seat]):
+            cause = "no_seat"
+        elif not clean(row[column]):
+            cause = "no_date"
+        elif not agreement[p, r][1]:
+            cause = "date_readers"
+        elif not agreement[p, r][0]:
+            cause = "name_readers"
+        else:
+            cause = "date_format_or_range"
+        issues.append([p+1, r+1, cause])
+    return issues
+
+
 def extract(key, root):
     import pdfplumber
     meta = OBSERVATIONS[key]
@@ -97,7 +146,11 @@ def extract(key, root):
     with pdfplumber.open(path) as doc:
         pages = [page.extract_tables() for page in doc.pages]
     _save(root / "tables.json", encoded(pages))
-    ledger = balance(meta, pages, pdf_rows(path, *meta["layout"], coordinates=True))
+    evidence = {}
+    accepted = list(pdf_rows(path, *meta["layout"], coordinates=True, evidence=evidence))
+    ledger = balance(meta, pages, accepted)
+    _save(root / "candidate.json", candidate(key, accepted, evidence))
+    _save(root / "issues.json", encoded(exceptions(meta, pages, ledger, evidence)))
     _save(root / "ledger.json", encoded(ledger))
 
 
@@ -134,13 +187,52 @@ def run(key, stage):
         report["balance"] = {k: counts[k] for k in CATEGORIES}
         report["ledger_digest"] = retain(store, "observations", encoded(dict(
             source=report["history_digest"], coordinates="zero-based", rows=ledger)))
+        issues = json.loads(_read(root / "issues.json", 4096))
+        require(len(issues) == (1 if key == "reggio-emilia" else 4))
+        for page, row, cause in issues:
+            require(type(page) is type(row) is int and 1 <= page <= report["pages"] and 1 <= row <= 100
+                    and cause in ("layout", "no_name", "no_seat", "no_date", "date_readers",
+                                  "name_readers", "date_format_or_range"))
+        raw = _read(root / "candidate.json", LIMIT)
+        report.update(exceptions=issues, candidate_bytes=len(raw),
+                      candidate_digest=retain(store, "observations", raw),
+                      names=sum(bool(item["name"]) for _, _, item in json.loads(raw)))
         return report
+
+
+HISTORY = ("livorno", "pavia", "nuoro", "massa-carrara", "rimini", "treviso", "teramo")
+
+
+def historical(key):
+    from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
+    config = StoreConfig.from_env()
+    store = EvidenceStore(client_for(config), config)
+    meta = OBSERVATIONS[key]
+    raw = store.read_digest_verified(meta["sha256"])
+    require(len(raw) == meta["byte_size"] and _hash(raw) == meta["sha256"])
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        _save(root / meta["file"], raw)
+        subprocess.run([sys.executable, __file__, key, directory], env={"PYTHONUTF8": "1"},
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=160, check=True)
+        tables = json.loads(_read(root / "tables.json", LIMIT))
+        require(sum(len(t) for page in tables for t in page) > 0)
+        digest = retain(store, "source", encoded(dict(authority=key, source=meta, pages=tables,
+                                                       reader="pdfplumber-0.11.9", receipt=None)))
+        return dict(authority=key, tables_digest=digest, pages=len(tables),
+                    table_rows=sum(len(t) for page in tables for t in page), catalogue=False)
 
 
 def main(args):
     logging.disable(logging.CRITICAL)
     if args:
-        require(len(args) == 2 and args[0] in REGGIO)
+        require(len(args) == 2 and args[0] in REGGIO + HISTORY)
+        if args[0] in HISTORY:
+            import pdfplumber
+            root = Path(args[1])
+            with pdfplumber.open(root / OBSERVATIONS[args[0]]["file"]) as doc:
+                _save(root / "tables.json", encoded([p.extract_tables() for p in doc.pages]))
+            return 0
         extract(args[0], Path(args[1]))
         return 0
     failed = False
@@ -152,6 +244,13 @@ def main(args):
         except (Exception, SystemExit):
             failed = True
             result = dict(authority=key, status="blocked", **stage)
+        print(json.dumps(result, sort_keys=True))
+    for key in HISTORY:
+        try:
+            with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
+                result = historical(key)
+        except (Exception, SystemExit):
+            result = dict(authority=key, tables_unverified=True)
         print(json.dumps(result, sort_keys=True))
     return int(failed)
 
