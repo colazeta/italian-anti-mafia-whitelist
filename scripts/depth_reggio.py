@@ -361,6 +361,19 @@ def historical(key, names):
         proposal = _read(root / "proposal.json", LIMIT)
         require(len(json.loads(proposal)) == distinct == meta["count"])
         if key == "rimini":
+            first = {}
+            for page,row,token in links:
+                first.setdefault(token,(page,row))
+            coords = list(first.values())
+            positions = []
+            import re
+            for _,_,item in json.loads(proposal):
+                if not item["name"]:
+                    page,row = coords[int(item["position"].split("/")[-1])-1]
+                    value = tables[page][0][row][0]
+                    label = "web" if re.search(r"www\.|\.(it|com)\b",value,re.I) else "numbers" if re.search(r"\d",value) else "other"
+                    positions.append([page+1,row+1,label])
+            result.update(remaining_cells=positions)
             names.update({r["position"]:r["name"] for _,_,r in json.loads(proposal) if r["name"]})
         result.update(proposal=retain(store,"observations",proposal), size=len(proposal),
                       names=sum(bool(r["name"]) for _,_,r in json.loads(proposal)))

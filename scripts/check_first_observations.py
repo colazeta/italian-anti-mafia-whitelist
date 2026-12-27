@@ -67,6 +67,20 @@ def pdf_rows(path, width, seat, column, name=0, status=None, *, coordinates=Fals
                                         if rect.contains(fitz.Point((a+c)/2,(b+d)/2)):
                                             glyphs.append((b,a,char["c"]))
                         ordered[i,ordinal] = clean("".join(v for _,_,v in sorted(glyphs))) == clean(row[name])
+                    if not ordered[i,ordinal] and len(clean(row[name])) >= 8:
+                        # Independent page transcription, bounded to this row's
+                        # vertical band and name column with a 1pt tolerance.
+                        import shutil
+                        import subprocess
+                        binary = shutil.which("pdftotext")
+                        if binary:
+                            x,y,right,bottom = grid.cells[name]
+                            cmd = [binary,"-f",str(i+1),"-l",str(i+1),"-layout","-r","72",
+                                   "-x",str(max(0,int(x)-1)),"-y",str(max(0,int(y)-1)),
+                                   "-W",str(int(right-x)+3),"-H",str(int(bottom-y)+3),str(path),"-"]
+                            probe = subprocess.run(cmd, capture_output=True, timeout=10)
+                            ordered[i,ordinal] = (probe.returncode==0 and
+                                clean(probe.stdout.decode("utf8",errors="replace"))==clean(row[name]))
                 if len(row) != width or not clean(row[name]) or not clean(row[seat]):
                     continue
                 if status is not None and (clean(row[status]) != 'ISCRITTA' or read(grid.cells[status]) != 'ISCRITTA'):
