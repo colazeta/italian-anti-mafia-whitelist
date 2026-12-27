@@ -336,6 +336,28 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         await page.locator('#pos-clear').click();
         await page.locator('#pos-list summary').first().waitFor();
       }
+      // The searchable directory and the native selection share one filter.
+      await page.locator('#pos-find').click();
+      assert.equal(await page.locator('#pos-choices button').count(),nationalData.authorities+1);
+      await page.locator('#pos-lookup').fill('reggio cala');
+      await page.locator('#pos-lookup').press('Enter');
+      assert.equal(await page.locator('#national-authority').inputValue(),'reggio-calabria');
+      await page.locator('[data-remove="authority"]').click();
+      assert.equal(await page.locator('#national-authority').inputValue(),'all');
+      const token=await firstRow.locator('.pos-name').evaluate(el=>el.textContent.replace(/[^A-Za-z0-9]/g,'').slice(0,6));
+      assert.ok(token);
+      await page.locator('#pos-query').fill(token);
+      assert.ok(await page.locator('#pos-list .pos-name mark').count()>0);
+      await page.locator('#pos-clear').click();
+      await page.locator('#pos-extra summary').click();
+      for(const value of ['listed','pending'])await page.locator('#pos-states input[value="'+value+'"]').check();
+      assert.equal(await page.locator('#pos-state').inputValue(),'multiple');
+      await page.locator('[data-remove="state-pending"]').click();
+      assert.equal(await page.locator('#pos-state').inputValue(),'listed');
+      await page.locator('#pos-from').fill('2026-12-10');
+      await page.locator('#pos-to').fill('2026-12-01');
+      assert.ok(await page.locator('#pos-done').isDisabled());
+      await page.locator('#pos-clear').click();
       // The named-record cursor must cross page boundaries without losing the tab.
       await page.locator('#pos-list summary').nth(24).click();
       const dossier=page.locator('dialog.dossier[open]');
@@ -977,6 +999,15 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.ok(search.y>=0&&search.y<120,'the search field stays in reach');
       assert.ok(await app.evaluate(()=>window.layoutShift)<.1);
       assert.deepEqual(errors,[]);
+      await app.locator('#pos-density').click();
+      await app.locator('#pos-query').fill('never_persist_this_query');
+      await theme.tap();
+      await app.reload();
+      await app.locator('#pos-query').waitFor();
+      assert.equal(await app.locator('#pos-density').getAttribute('aria-pressed'),'true');
+      assert.equal(await theme.getAttribute('aria-pressed'),String(colorScheme!=='dark'));
+      assert.equal(await app.locator('#pos-query').inputValue(),'');
+      assert.equal(await app.evaluate(()=>JSON.stringify(localStorage).includes('never_persist_this_query')),false);
       await app.screenshot({path:`test-results/app-${colorScheme}.png`});
       await app.close();
     }
