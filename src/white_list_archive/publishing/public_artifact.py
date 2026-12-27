@@ -284,6 +284,11 @@ def validate_position(group, row, seen):
             or int(key[len(prefix):]) > limit):
         raise ValueError("Invalid source position")
     seen.add(key)
+    from .reviewed_initials import CELLS
+    reviewed = CELLS.get((group["key"], group["date"], int(key[len(prefix):])))
+    if reviewed and row["name"] == reviewed and row["identifier"] == "" and row["source_codes"] == []:
+        from .field_boundaries import trade_form
+        literal = trade_form
     form = "" if group["key"] in PDF_SERIES and row["name"] == "" else (edition_form if group["key"] in PDF_SERIES else literal)(row["name"], companies)
     if (form is None or form != row["form"] or not isinstance(row["status"], str)
             or row["status"] not in companies.STATUS | SOURCE_STATUSES

@@ -319,6 +319,34 @@ def missing_names():
     return False
 
 
+def recover_positions(data, records, original):
+    from white_list_archive.publishing.reviewed_initials import CELLS
+    from residual_review import difference, detail
+    from white_list_archive.publishing.field_boundaries import display_name, trade_form
+    keys = {k for k, _, _ in CELLS} & original
+    sources = defaultdict(list)
+    for record in records:
+        if record["source_key"] in keys:
+            sources[record["source_key"]].append(record)
+    for group in data["series"]:
+        key = group["key"]
+        if key not in keys:
+            continue
+        for ordinal, record in difference(sources[key], group):
+            name = display_name(key, record["name"])
+            if CELLS.get((key, group["date"], ordinal)) != name:
+                continue
+            status, listed, expiry, application, sections = detail(record)
+            form = trade_form(name, companies)
+            if not form or status not in companies.STATUS:
+                raise ValueError("Unexpected reviewed position")
+            group["rows"].append(dict(position=f'{key}/{group["date"]}/{ordinal}',
+                name=name, form=form, status=status, status_text=status, listed=listed,
+                expiry=expiry, application=application, sections=list(sections),
+                identifier="", source_codes=[]))
+        group["rows"].sort(key=encode)
+
+
 def reviewed_initials(records):
     """Bind the literal to the reviewed edition and the exact unnamed target."""
     key, day = "trapani-listed", "2026-09-11"
@@ -1250,6 +1278,7 @@ def build(preview=False, site=SITE):
             raise
     if digest(body) == REVIEWED_REGISTRY:
         complete_names(data, reviewed_initials(registry["records"]))
+        recover_positions(data, registry["records"], original)
     after = summary_names(data)
     coverage = {s["source_key"]: s.get("coverage", "national") for s in national["series"]}
     remaining = Counter()
