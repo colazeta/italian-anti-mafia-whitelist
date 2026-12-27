@@ -331,11 +331,26 @@ const positionDefaults=()=>({states:[],from:'',to:'',year:'',query:'',state:'',s
 let positionFilters=positionDefaults();
 let positionRoute='';
 
+// Shared, transient register notices. Closing or pressing Escape leaves the selection intact.
+function registerNotice(title,content,confirmLabel='',onConfirm=null){
+  const dialog=document.createElement('dialog');
+  dialog.className='register-notice';
+  dialog.setAttribute('aria-labelledby','notice-title');
+  dialog.innerHTML=`<form method="dialog"><h2 id="notice-title">${esc(title)}</h2>
+    <div>${content}</div><footer><button class="btn" autofocus>${onConfirm?'Annulla':'Chiudi'}</button>
+    ${onConfirm?'<button class="btn" value="confirm">'+esc(confirmLabel)+'</button>':''}</footer></form>`;
+  document.body.append(dialog);
+  dialog.onclose=()=>{
+    dialog.remove();
+    if(dialog.returnValue==='confirm')onConfirm?.();
+  };
+  dialog.showModal();
+}
+
 function nationalHeader(){
   const data=PRESENCES;
   return `<div class="public-banner">
-    <strong><a href="#prefectures">${fmt(data.authorities)} Prefetture${data.partial_authorities?` · ${fmt(data.partial_authorities)} parziali`:''}</a></strong>
-    <span>Ultima edizione ${esc(displayDate(data.latest))}</span>
+    <button type="button" id="national-coverage" aria-haspopup="dialog">${fmt(data.authorities)} Prefetture${data.partial_authorities?` · ${fmt(data.partial_authorities)} parziali`:''}</button>
   </div>`;
 }
 
@@ -385,12 +400,13 @@ function presencePanel(seriesKey='all',companies=null){
     const url=prefecturePage({verified_primary_page:r.source_url});
     const corporate=companies?.get(r.source_key);
     const digest={raw:'File originale',bundle:'Insieme di file',semantic:'Contenuto normalizzato'}[r.digest_basis];
-    return `<li><span><b>${esc(r.authority_name)}</b> · ${esc(label)} · ${r.coverage==='corporate_only'?'Solo società · ':r.coverage==='documentary_only'?'Parziale · ':''}${observed?'Osservato il ':''}${esc(displayDate(r.reference_date))}
+    return `<li><span><b>${esc(r.authority_name)}</b> · ${esc(label)} · ${r.coverage==='corporate_only'?'Solo società · ':r.coverage==='documentary_only'?'Parziale · ':''}${observed?'Consultazione del ':''}${esc(displayDate(r.reference_date))}
       ${url?` · <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Fonte ufficiale</a>`:''}
       ${corporate?` · ${fmt(corporate.rows.length)} schede societarie su ${fmt(corporate.total)} righe`:''}
       <br><small>${esc(r.source_key)}${r.sha256&&digest?` · ${esc(digest)} · SHA-256 <code>${esc(r.sha256)}</code>`:''}</small></span><strong>${fmt(r.presences)}</strong></li>`;
   }).join('');
-  return `<details class="national-sources"><summary>Fonti e file</summary>
+  return `<details class="national-sources"><summary>Fonti</summary>
+    <p>Ultima edizione nazionale ${esc(displayDate(data.latest))} · ∗ Data di consultazione della fonte</p>
     <strong id="national-count">${fmt(total)} presenze · ${rows.length} ${rows.length===1?'elenco':'elenchi'}</strong>
     ${detail?`<p>${fmt(detail.listed)} iscritte · ${fmt(detail.renewal_update_in_progress)} aggiornamenti in corso · ${fmt(detail.pending)} domande</p>`:''}
     ${rows.some(r=>r.coverage==='corporate_only')?'<p>Copertura societaria parziale. Sono conteggiate solo le posizioni societarie verificate. Zero schede pubblicabili non significa nessuna domanda.</p>':''}
@@ -443,7 +459,7 @@ function showPositions(companiesOnly=false){
     `<section class="section" id="national-panel">
       <div class="registry-tools">
         <h1 id="company-title" tabindex="-1">${companiesOnly?'Società nelle White List':'Registro nazionale'}</h1>
-        <button class="btn" type="button" id="open-archive" aria-label="Apri archivio nominativo storico (113 MB)">Archivio <small>113 MB</small></button>
+        <button class="btn" type="button" id="open-archive" aria-label="Apri archivio nominativo storico (113 MB)">Archivio</button>
       </div>
       ${companiesOnly?'':nationalHeader()}
       <div class="section-body">
@@ -451,7 +467,16 @@ function showPositions(companiesOnly=false){
         <div id="national-positions"></div>
       </div>
     </section>`;
-  $('#open-archive').onclick=()=>activate('archive').then(()=>$('#reg-q')?.focus());
+  if(!companiesOnly)$('#national-coverage').onclick=()=>{
+    registerNotice('Copertura nazionale',`<strong>${esc($('#national-coverage').textContent)}</strong>
+      <p>${$('#national-coverage').dataset.totals||fmt(PRESENCES.total)+' presenze'}</p>
+      <p>La vista compatta raggruppa le presenze minimizzate identiche.</p>
+      <p>Archivio indipendente · consulta sempre la fonte ufficiale.</p>`,
+      'Vai alle Prefetture',()=>activate('prefectures'));
+  };
+  $('#open-archive').onclick=()=>registerNotice('Archivio storico',
+    '<p>Il registro storico richiede un file di 113 MB. Vuoi aprirlo?</p>',
+    'Apri archivio',()=>activate('archive').then(()=>$('#reg-q')?.focus()));
   openPositions(companiesOnly);
 }
 
