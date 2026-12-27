@@ -438,3 +438,22 @@ def test_public_annotation_fields_are_bound_to_source():
         with pytest.raises(ValueError):
             public_artifact.validate_index(data)
         row[field] = original
+
+
+def test_source_positions_keep_observations_distinct():
+    from white_list_archive.publishing.source_positions import batch, literal
+    group = dict(key="a", date="2026-01-01", total=4, rows=[])
+    row = dict(source_key="a", reference_date=group["date"], name="Mario Rossi", source_status="pending",
+               identifiers=[], identifier_field_raw="")
+    pair = dict(row, identifiers=["12345678903","01234567897"], identifier_field_raw="12345678903 / 01234567897")
+    invalid = dict(row, name="Trasporti di Mario Rossi", identifiers=["12345678904"], identifier_field_raw="12345678904")
+    personal = dict(row, identifiers=["XXXXXX00X00X000X"], identifier_field_raw="XXXXXX00X00X000X")
+    items, counts = batch([row, pair, invalid, personal], [group], {"a"})
+    assert len({r["position"] for _, _, r in items}) == counts["visible"] == 4
+    assert all(not r["identifier"] for _, _, r in items)
+    assert counts["invalid"] == counts["multiple"] == counts["personal"] == 1
+    assert b"XXXXXX00X00X000X" not in encode(items)
+    assert literal("Rossi CF XXXXXX00X00X000X") is None
+    assert literal("Mario Rossi Via Roma 23") is None
+    group["rows"] = [r for _, _, r in items]
+    assert not batch([row, pair, invalid, personal], [group], {"a"})[0]
