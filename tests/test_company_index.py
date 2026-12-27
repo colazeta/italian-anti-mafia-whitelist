@@ -195,7 +195,7 @@ def test_pending_release_has_no_preview_identifiers():
 
 
 def test_qualified_name_round_trip_and_field_holds(batch):
-    from white_list_archive.publishing import current_index
+    from white_list_archive.publishing import public_artifact as current_index
     assert current_index.qualified_stem("ALFA SRL A SOCIO UNICO") == "ALFA SRL"
     assert not current_index.qualified_stem("ALFA DI X SRL UNIPERSONALE")
     assert not current_index.qualified_stem("ALFA SRL UNIPERSONALE DI X")
@@ -205,7 +205,7 @@ def test_qualified_name_round_trip_and_field_holds(batch):
     assert item["name"] == "ALFA SRL UNIPERSONALE"
     item["form"] = "SPA"
     with pytest.raises(ValueError):
-        current_index.validate(batch)
+        current_index.validate_index(batch)
 
 
 def test_literal_name_requires_unanimity():
