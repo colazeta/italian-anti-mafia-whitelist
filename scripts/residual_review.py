@@ -7,6 +7,89 @@ from white_list_archive.publishing import companies
 from white_list_archive.publishing.official_names import structured, parse, PARTNERS, MIXED
 
 
+from white_list_archive.publishing.source_positions import literal, codes, tokens, PERSONAL
+
+
+def detail(record):
+    return (record["source_status"], companies._date(record.get("observed_listing_date")),
+            companies._date(record.get("observed_expiry_date")), companies._date(record.get("application_date")),
+            tuple(companies._sections(record.get("requested_activities", []))))
+
+
+def difference(records, group):
+    """Match literal source observations before consuming unnamed occurrences."""
+    buckets = defaultdict(list)
+    for i, record in enumerate(records, 1):
+        if record["source_key"] != group["key"] or record["reference_date"] != group["date"]:
+            raise ValueError("Wrong source edition")
+        buckets[(companies._identifier(record), *detail(record))].append((i, record))
+    if len(records) != group["total"]:
+        raise ValueError("Source population changed")
+    used = {int(r["position"].split("/")[-1]) for r in group["rows"] if "position" in r}
+    for item in sorted(group["rows"], key=lambda r: not r["name"]):
+        if "position" in item:
+            continue
+        signature = (item["identifier"], item["status"], item["listed"], item["expiry"],
+                     item["application"], tuple(item["sections"]))
+        pool = buckets[signature]
+        if not pool:
+            raise ValueError("Observation mismatch")
+        name = item.get("source_name", item["name"])
+        index = next((i for i, (_, r) in enumerate(pool) if r["name"] == name), None)
+        if index is None and len({r["name"] for _, r in pool}) > 1:
+            pool.pop()
+            buckets[signature] = [(0, r) for _, r in pool]
+        else:
+            pool.pop(index if index is not None else -1)
+    return [pair for pool in buckets.values() for pair in pool if pair[0] not in used]
+
+
+def project(records, group, counts, skip):
+    entries = []
+    for ordinal, record in difference(records, group):
+        if (group["key"], ordinal) in skip:
+            counts["already_proposed"] += 1
+            continue
+        form = literal(record["name"], companies)
+        status, listed, expiry, application, sections = detail(record)
+        if not ordinal or form is None or not re.fullmatch(r"[a-z][a-z_]{0,60}", status):
+            counts["mixed_or_ambiguous"] += 1
+            continue
+        ids = codes(record, companies)
+        identifier = ids[0]["value"] if len(ids) == 1 and len(record["identifiers"]) == 1 and ids[0]["valid"] else ""
+        pos = f'{group["key"]}/{group["date"]}/{ordinal}'
+        outcome = record.get("outcome_raw", "")
+        source_status = outcome if outcome.isprintable() and OUTCOME.fullmatch(outcome) else status
+        row = dict(position=pos, status_text=source_status, name=record["name"], form=form, status=status,
+                   identifier=identifier, source_codes=ids, listed=listed, expiry=expiry,
+                   application=application, sections=list(sections))
+        entries.append([group["key"], group["date"], row])
+        counts["visible"] += 1
+        counts["no_form"] += int(not form)
+        counts["multiple"] += int(len(ids) > 1)
+        counts["invalid"] += int(any(not i["valid"] for i in ids))
+        counts["no_identifiers"] += int(not record["identifiers"])
+        counts["personal"] += int(any(PERSONAL.fullmatch(v) for v in tokens(record)))
+        if status not in companies.STATUS:
+            counts["status_" + status] += 1
+    return entries
+
+
+def batch(records, groups, keys, skip=()):
+    rows = defaultdict(list)
+    for r in records:
+        if r["source_key"] in keys:
+            rows[r["source_key"]].append(r)
+    counts = Counter()
+    output = []
+    for group in groups:
+        if group["key"] in keys:
+            output.extend(project(rows.pop(group["key"]), group, counts, skip))
+    if rows:
+        raise ValueError("Missing selected edition")
+    return sorted(output, key=companies.encode), counts
+
+
 def proposals(records, keys):
     from company_index import reason
     result = []
@@ -84,8 +167,14 @@ def census(replacements, keys, *, package=None, collect=None):
     records = [r for r in json.loads(raw)["records"] if r["source_key"] in original]
     base = proposals(records, original)
     records.extend(replacements)
-    from white_list_archive.publishing.source_positions import batch, difference
-    changes, changed = batch(replacements, published["series"], keys)
+    ordinal = Counter()
+    skip = set()
+    for row in replacements:
+        k = row["source_key"]
+        ordinal[k] += 1
+        if proposals([row], keys):
+            skip.add((k, ordinal[k]))
+    changes, changed = batch(replacements, published["series"], keys, skip)
     if package is not None:
         if companies.digest(body) != "19a18840fd878e9e8fb548130409ce262c670a40b6e29010acf7b0e13a0f5535":
             raise ValueError("Different reference edition")
