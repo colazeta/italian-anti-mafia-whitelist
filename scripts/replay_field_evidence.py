@@ -49,9 +49,15 @@ def run(cfg, rows, directory):
     with tempfile.TemporaryDirectory() as work:
         path = Path(work) / ("source" + suffix)
         if directory is not None:
-            path = directory / cfg["sha256"]
-            if not path.is_file():
+            original = directory / cfg["sha256"]
+            if not original.is_file():
                 return key, {"missing_original": len(pending)}
+            if suffix == ".xlsx":
+                # Content-addressed names have no extension. The XLSX reader
+                # requires a typed path; copy in the private temporary directory.
+                path.write_bytes(original.read_bytes())
+            else:
+                path = original
         else:
             try:
                 path.write_bytes(public_snapshot.download(url, 32 * 1024 * 1024))
