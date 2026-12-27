@@ -13,16 +13,31 @@ const {displayDate,publicStatistics}=require('../public-site/summary.js');
 const numeric=text=>Number(text.replace(/\D/g,''));
 const statusCounts=records=>Object.fromEntries([...records.reduce((m,r)=>m.set(r.source_status,(m.get(r.source_status)||0)+1),new Map())].sort());
 
+async function openArchive(page){
+  const button=page.locator('#open-archive');
+  await button.waitFor({state:'attached'});
+  await page.locator('#national-panel[data-ready], #national-positions .bad').first().waitFor({state:'attached'});
+  if(await button.isVisible()){
+    await button.click();
+  }else{
+    await page.locator('#national-sources summary').click();
+    await page.locator('[data-archive]').click();
+  }
+  const prompt=page.locator('.register-notice[open]');
+  assert.match(await prompt.innerText(),/113 MB/);
+  await prompt.locator('[value=confirm]').click();
+}
+
 (async()=>{
   fs.mkdirSync('test-results',{recursive:true});
-  const browser=await chromium.launch();
+  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||undefined});
   try {
     for(const width of [1440,390]){
       const page=await browser.newPage({viewport:{width,height:900}});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
       await page.goto('http://127.0.0.1:8765/');
-      await page.locator('#status').filter({hasText:'Registro caricato'}).waitFor();
-      await page.locator('#open-archive').click();
+      await page.locator('#status').filter({hasText:'Registro caricato'}).waitFor({state:'attached'});
+      await openArchive(page);
       await page.locator('#reg-status').waitFor();
       assert.equal(await page.locator('#reg-status').inputValue(),'listed');
       const labels=await page.locator('#reg-register option').allTextContents();
@@ -790,7 +805,7 @@ const statusCounts=records=>Object.fromEntries([...records.reduce((m,r)=>m.set(r
       if(isSeptemberBaseline)assert.equal(alessandriaStats.total,434);
       assert.equal((await bars.allTextContents()).reduce((n,t)=>n+numeric(t),0),alessandriaStats.total);
       await page.getByRole('button',{name:'Registro',exact:true}).click();
-      await page.locator('#open-archive').click();
+      await openArchive(page);
       await page.locator('#reg-latest').uncheck();
       await page.locator('#reg-authority').selectOption('alessandria');
       await page.locator('#reg-status').selectOption('pending');
@@ -816,7 +831,7 @@ const statusCounts=records=>Object.fromEntries([...records.reduce((m,r)=>m.set(r
       await page.locator('#reg-latest').uncheck();
       await page.locator('#reg-status').selectOption('listed');
       await page.getByRole('button',{name:'Registro',exact:true}).click();
-      await page.locator('#open-archive').click();
+      await openArchive(page);
       await page.locator('#reg-authority').selectOption('bologna');
       await page.locator('#reg-register').selectOption('bologna-post-sisma');
       const registerIdentity=page.locator('#view-registry tbody tr').first().locator('td').nth(4);
