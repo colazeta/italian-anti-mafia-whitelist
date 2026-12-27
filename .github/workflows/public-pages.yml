@@ -36,6 +36,7 @@ on:
       - 'tests/test_public_presentation.py'
       - '.github/workflows/public-pages.yml'
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'public-site/**'
       - 'docs/publication/societa/**'

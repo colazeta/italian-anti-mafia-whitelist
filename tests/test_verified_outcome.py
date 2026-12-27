@@ -227,3 +227,10 @@ def test_selector_pr_reproduces_review_and_exact_commit(tmp_path, monkeypatch):
     (directory / "history.json").write_bytes(b"corrupt")
     with pytest.raises(ValueError, match="integrity"):
         verify()
+
+
+def test_selector_workflow_rechecks_ready_transition():
+    """Draft refusal must be followed by a fresh check when marked ready."""
+    workflow = (Path(__file__).resolve().parents[1] / ".github/workflows/public-pages.yml").read_text(encoding="utf-8")
+    assert "  pull_request:\n    types: [opened, synchronize, reopened, ready_for_review]\n    paths:\n" in workflow
+    assert "github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/select-validated-')" in workflow
