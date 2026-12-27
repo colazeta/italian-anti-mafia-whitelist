@@ -162,6 +162,8 @@ def run(key, directory, stage):
     report = safe(key, json.loads(child.stdout))
     if key == "salerno":
         from observation_history import encoded, retain
+        from avellino_bands import survey
+        report["avellino_columns"] = survey(store)
         history = json.loads(tables._read(directory / "tables.json", tables.LIMIT))
         for field, role in (("sectors", "listed"), ("applications", "applicant")):
             require(sum(map(len, history[field])) == report[role + "_rows"])

@@ -324,3 +324,10 @@ def test_cagliari_proprietor_order(reader):
     for name in ("@Test di Beta Alfa TEL", "Mail@Test di Beta Alfa", "@Test di Gamma Alfa", "Other di Beta Alfa"):
         assert not verified_tokens(base,dict(new,name=name))
     assert not verified_tokens(base,dict(new,identifiers=[]))
+
+
+def test_avellino_counts_only_aligned_columns(reader):
+    from avellino_bands import counts
+    words = [dict(x0=265, top=20, text="0"*11),dict(x0=278, top=40, text="1"*11),
+             dict(x0=620, top=22, text="01/10/2026"),dict(x0=710, top=40, text="01/10/2026")]
+    assert counts(words,260,320,600,675) == dict(codes=2,dates=1,aligned=1)
