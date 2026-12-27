@@ -3,7 +3,12 @@ from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
 from hashlib import sha256
 from io import StringIO
+import json
+from pathlib import Path
 import re
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
 import depth_rovigo as reader
 from depth_siena import _fiscal
 
@@ -79,3 +84,79 @@ def audit(listed, applicant):
             return _classify(native, other, veto)
     except Exception:
         raise ValueError("Unverified Rovigo hold audit") from None
+
+# Use the same immutable catalogue binding that succeeded in the original
+# Rovigo replay. The Word converters run in a separate process with no
+# storage credentials. No source body or personal field is emitted.
+def load_pair(store, folder):
+    from depth_workbooks import PAIRS, pins, checked
+    from white_list_archive.storage.capture_catalogue import CaptureCatalogue
+    from white_list_archive.storage.catalogue_recovery import load_catalogued_capture
+    evidence = []
+    for i, ((source, cid), pin) in enumerate(zip(PAIRS["rovigo"], pins("rovigo"), strict=True)):
+        manifest, receipt = load_catalogued_capture(
+            CaptureCatalogue(store), source_key=source, capture_id=cid)
+        _require(manifest["resource_url"] == manifest["resolved_url"] == pin["url"]
+                 and manifest["sha256"] == pin["sha256"]
+                 and manifest["byte_size"] == pin["byte_size"]
+                 and manifest["captured_at"][:10] == "2026-12-26")
+        raw = checked(store.read_verified(manifest), pin)
+        with (folder / f"{i}.bin").open("xb") as target:
+            target.write(raw)
+        evidence.append({"sha256": pin["sha256"], "byte_size": pin["byte_size"],
+                         "catalogue_sha256": receipt["catalogue_record_sha256"]})
+    _require(len(evidence) == 2)
+    return evidence
+
+
+SHAPES = {"blank", "zero_prefix", "checksum_failure", "short_digits",
+          "long_digits", "literal_fiscal_checksum_valid", "literal_fiscal_shape_unverified",
+          "multiple_digit_runs", "embedded_digit_run", "other_nonexact"}
+
+
+def validate_result(result):
+    _require(set(result) == {"identifier_hold_rows", "restricted_shape_counts",
+                             "held_rows_with_additional_semantic_veto", "approval", "publications"})
+    _require(type(result["identifier_hold_rows"]) is int and result["identifier_hold_rows"] == 5
+             and result["approval"] is False
+             and type(result["publications"]) is int and result["publications"] == 0)
+    counts = result["restricted_shape_counts"]
+    _require(type(counts) is dict and counts.keys() <= SHAPES
+             and all(type(v) is int and 0 < v <= 5 for v in counts.values())
+             and sum(counts.values()) == 5)
+    veto = result["held_rows_with_additional_semantic_veto"]
+    _require(type(veto) is int and 0 <= veto <= 5)
+    return result
+
+
+def main(args):
+    stage = "catalogue"
+    try:
+        if len(args) == 1:
+            folder = Path(args[0])
+            result = validate_result(audit((folder / "0.bin").read_bytes(),
+                                           (folder / "1.bin").read_bytes()))
+        else:
+            _require(not args)
+            from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
+            with redirect_stdout(StringIO()), redirect_stderr(StringIO()), TemporaryDirectory() as root:
+                cfg = StoreConfig.from_env()
+                folder = Path(root)
+                evidence = load_pair(EvidenceStore(client_for(cfg), cfg), folder)
+                stage = "offline"
+                child = subprocess.run([sys.executable, __file__, root],
+                                       env={"PYTHONUTF8": "1"}, capture_output=True,
+                                       timeout=300, check=True)
+                result = validate_result(json.loads(child.stdout))
+            result = {"scope": "rovigo_exact_five_identifier_holds", "evidence": evidence,
+                      **result, "public_promotions": 0, "postgresql_writes": 0}
+    except Exception:
+        print(json.dumps({"scope": "rovigo_exact_five_identifier_holds",
+                          "status": "blocked", "stage": stage}))
+        return 1
+    print(json.dumps(result, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
