@@ -108,9 +108,18 @@ def test_diagnostics_preserve_order_and_multiplicity(audit):
     assert audit.difference([a],[a,b]) == "more_rows"
 
 
-def test_failed_role_does_not_discard_provenance_or_log_cells(audit,monkeypatch):
-    example, loader = pair(b"<table><tr><td>redacted</td></tr></table>",
-                          b"<table><tr><td>secret</td></tr></table>", "biella-listed")
-    monkeypatch.setattr(audit, "PAIRS", {"biella-listed":example})
-    result = audit.run(loader)["biella-listed"]
-    assert result == {"tables":"unverified", "stage":"biella_roles", "catalogue_pair_verified":True}
+@pytest.mark.parametrize("series,stage", [("biella-listed", "biella_roles"), ("como-applicants", "role_cells")])
+@pytest.mark.parametrize("changed", [True, False])
+def test_failed_role_preserves_completed_checks(audit, monkeypatch, capsys, series, stage, changed):
+    pytest.importorskip("lxml")
+    first = b"<table><tr><td>redacted</td></tr></table>"
+    second = first.replace(b"redacted", b"secret") if changed else b"<p>secret</p>" + first
+    example, loader = pair(first, second, series)
+    monkeypatch.setattr(audit, "PAIRS", {series: example})
+    result = audit.run(loader)[series]
+    decision = "different" if changed else "equal"
+    expected = {"tables": decision, "stage": stage, "catalogue_pair_verified": True}
+    if series.startswith("biella-"):
+        expected["whole_page_tables"] = decision
+    assert result == expected
+    assert capsys.readouterr() == ("", "")

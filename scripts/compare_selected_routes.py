@@ -109,7 +109,8 @@ def compare(series, pair, loader, progress=None):
     progress["catalogue_pair_verified"] = left and right
     progress["stage"] = "document_tables"
     is_csv = series == "lodi-applicants"
-    out = dict(catalogue_pair_verified=left and right)
+    # A rejected role or replay must not erase the completed document check.
+    out = progress
     if series in PAIRS and series.startswith("biella-"):
         # A page-wide comparison cannot attribute a change to either role.
         # Keep this signal separate, including parser refusals.
@@ -117,9 +118,9 @@ def compare(series, pair, loader, progress=None):
             out["whole_page_tables"] = "equal" if grid(a, False) == grid(b, False) else "different"
         except Exception:
             out["whole_page_tables"] = "unverified"
+        out["tables"] = out["whole_page_tables"]
         progress["stage"] = "biella_roles"
         out["role_cells"] = difference(role_table(series, a), role_table(series, b))
-        out["tables"] = out["whole_page_tables"]
     else:
         out["tables"] = "equal" if grid(a, is_csv) == grid(b, is_csv) else "different"
         if series in ("como-listed", "como-applicants", "lodi-applicants"):
@@ -134,6 +135,7 @@ def compare(series, pair, loader, progress=None):
                     and result["unique_dated_documentary_candidates"] == 13
                     and not result["held_invalid"] and not result["held_duplicate"])
         out["both_reproduce_reviewed_grid"] = replay(a, old) and replay(b, new)
+    del out["stage"]
     return out
 
 
