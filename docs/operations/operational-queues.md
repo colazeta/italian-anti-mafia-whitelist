@@ -275,3 +275,14 @@ e le esclusioni in ambiente riservato. Nessuna nuova edizione attribuita.
 ### Localizzazione storica dei gruppi XLSX di Brescia (#723)
 
 Il replay semantico può ricostruire i membri fisici dei gruppi della selezione del 10 settembre 2026 con il lettore originario, solo sui byte corrispondenti al pin. Il riferimento `s1:rN` identifica la riga effettiva del primo foglio già verificato dal parser, non l'ordinale dell'osservazione aggregata. Il controllo richiede copertura e unicità delle righe fisiche, corrispondenza delle osservazioni selezionate e rifiuta impronte diverse. I riferimenti esistono solo nel replay; l'output produttivo e le decisioni di pubblicazione restano invariati. Contabilizzare l'incremento soltanto dopo la prova del censimento semantico; se l'originale non è disponibile o non coincide, mantenere il residuo.
+
+### Localizzazione storica delle bande PDF di Bergamo (#723)
+
+Per le due serie del 27 agosto 2026 il replay richiede il pin selezionato e
+riproduce il lettore a bande già approvato. Le coordinate `pN:rM` provengono
+dalla banda effettivamente letta sulla pagina; non sono l'ordinale nazionale.
+Si rifiutano coordinate ripetute, osservazioni discordanti e byte diversi.
+L'opzione privata non altera il parser ordinario, la proiezione o il registro.
+Se il PDF selezionato non è più disponibile al collegamento originario, il
+residuo rimane aperto fino al recupero protetto della copia con lo stesso pin.
+Nessun incremento viene attribuito prima del censimento semantico verificato.
