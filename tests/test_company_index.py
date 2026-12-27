@@ -337,6 +337,12 @@ def test_official_names_are_matched_by_observation_and_validated():
     # Use a check-digit-valid synthetic number.
     assert companies.valid_number(records[1][2]["identifier"])
     active = {"a": series["date"]}
+    from copy import deepcopy
+    partial = deepcopy(data)
+    scoped = ci.apply_official(partial, records, active, existing_only={"a"})
+    assert scoped["restored"] == 1 and not scoped["added"]
+    assert len(partial["series"][0]["rows"]) == 1
+    assert partial["series"][0]["rows"][0]["name"] == name["name"]
     report = ci.apply_official(data, records, active)
     assert report["added"] == report["restored"] == 1
     assert report["annotation"] == report["abbreviation"] == report["single_member"] == 1

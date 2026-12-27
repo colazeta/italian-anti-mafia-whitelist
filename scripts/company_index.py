@@ -95,9 +95,9 @@ def fetch(sha, entry):
 
 # Aggregate proof produced by the protected replay of the selected trial pairs.
 LEGACY_SHA = "234f170993c6b7ae92575695b68bb5d2851fd212082f4a93df39dd7d0478490c"
-EXTRA_SHA = "0ea4c7537e57263b81cde0f8c2ce1fde2ba7fe4f7cb40bad9480383318a11c30"
-EXTRA_BYTES = 1485017
-EXTRA_COUNT = 4977
+EXTRA_SHA = "0571b20882f1d1a58934e3eef89243005958d5cf9fb7c1f479191014b1be25b8"
+EXTRA_BYTES = 1579207
+EXTRA_COUNT = 5313
 NAME_PROOF = "d9effc875d7f5b0774c095d7b725a12368cd92ccef6dc7d1d562adb9a9da5cde"
 INTERNAL_COUNT = 103
 INTERNAL_SHA = "4b96b46a54fe917e71865d1b71c424f9d13e9a1579ae743bdc7bf09b5fe4d56d"
@@ -113,6 +113,16 @@ EXTRA_TRIALS = {
 }
 
 
+PARTIAL_APPROVED = {
+    'oristano-2026-12-09': ('7d785c4cbb05c4bf203d95b364376688c8377105869955116bccfb744343fc6e',
+        {"oristano-applicants":8,"oristano-listed":117}),
+    'savona-2026-12-18': ('626133ef2d1a5c2eb2d9846b40d8465e8edb3891e66e1aefd4d5e28b367b5741',
+        {"savona-applicants":0,"savona-listed":135}),
+    'venezia-2026-12-18': ('ac2d63c759fa04a0f281d5f40a915d7ea00d12476b2c6fefe174a562f0255830',
+        {"venezia-applicants":166,"venezia-listed":496}),
+}
+
+
 def checked_extra(body):
     if len(body) != EXTRA_BYTES or digest(body) != EXTRA_SHA:
         raise ValueError("Unreviewed replacement bytes")
@@ -121,7 +131,9 @@ def checked_extra(body):
         raise ValueError("Unexpected replacement cohort")
     from white_list_archive.publishing.presences import fingerprint
     sources = {}
-    for stem, expected in EXTRA_TRIALS.items():
+    trials = {**EXTRA_TRIALS, **{k: v[0] for k, v in PARTIAL_APPROVED.items()}}
+    allowed = SUPERSEDED.union(*(counts.keys() for _, counts in PARTIAL_APPROVED.values()))
+    for stem, expected in trials.items():
         trial = json.loads((TRIALS / (stem + ".json")).read_bytes())
         if fingerprint(trial) != expected:
             raise ValueError("Changed source for approved additions")
@@ -129,7 +141,7 @@ def checked_extra(body):
             sources[source["source_key"]] = source
     for key, day, item in rows:
         src = sources[key]
-        if (day != src["reference_date"] or key not in SUPERSEDED or companies._date(day) != day or not day
+        if (day != src["reference_date"] or key not in allowed or companies._date(day) != day or not day
                 or not item.get('source_name')):
             raise ValueError("Unexpected replacement metadata")
         from white_list_archive.publishing.public_artifact import validate_index
@@ -166,7 +178,7 @@ def prepare_extra(directory):
     logging.disable(logging.CRITICAL)
     try:
         with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
-            body = measure(bundle=True, official=True, exact=True)
+            body = measure(bundle=True, official=True, exact=True, partial=True)
             checked_extra(body)
     except (Exception, SystemExit):
         raise ValueError("Reviewed replacement replay unavailable") from None
@@ -727,7 +739,7 @@ def summary_names(data):
                 missing=sum(not r["name"] for r in rows))
 
 
-def apply_official(data, entries, active):
+def apply_official(data, entries, active, *, existing_only=()):
     """Match complete observations within each edition, preserving multiplicity."""
     from white_list_archive.publishing.public_artifact import validate_index
     def signature(r):
@@ -770,7 +782,7 @@ def apply_official(data, entries, active):
             for index, item in matches:
                 metrics["restored"] += int(not s["rows"][index]["name"])
                 s["rows"][index] = item
-            if len(matches) == len(existing[number]):
+            if key not in existing_only and len(matches) == len(existing[number]):
                 s["rows"].extend(remaining)
                 metrics["added"] += len(remaining)
             else:
@@ -898,7 +910,17 @@ def build(preview=False, site=SITE):
     previous = summary_names(data)
     if digest(body) == REVIEWED_REGISTRY:
         prior = [(k, r["identifier"]) for k, entries in additions.items() for _, r in entries if not r["name"]]
-    apply_official(data, evidence + official, current)
+    from white_list_archive.publishing.presences import PARTIAL
+    partial_keys = set()
+    for stem, pair in PARTIAL_APPROVED.items():
+        if PARTIAL.get(stem) == pair:
+            for key, count in pair[1].items():
+                group = next(s for s in data["series"] if s["key"] == key)
+                if len(group["rows"]) != count:
+                    raise ValueError("Partial coverage changed")
+                partial_keys.add(key)
+                current[key] = active[key]
+    apply_official(data, evidence + official, current, existing_only=partial_keys)
     if digest(body) == REVIEWED_REGISTRY:
         restore_edition_names(data, registry["records"], original & frozen, allow_repeated=True)
     after = summary_names(data)
@@ -906,7 +928,7 @@ def build(preview=False, site=SITE):
     remaining = Counter()
     for group in data["series"]:
         key = group["key"]
-        scope = "original" if key in original else "replacement" if key in current else coverage.get(key, "other")
+        scope = "original" if key in original else "replacement" if key in current and key not in partial_keys else coverage.get(key, "other")
         remaining[scope] += sum(not r["name"] for r in group["rows"])
     rows = [r for s in data["series"] for r in s["rows"] if r["name"]]
     fields = {k: sum(bool(r.get(k)) for r in rows) for k in ("annotation", "abbreviation", "single_member")}
