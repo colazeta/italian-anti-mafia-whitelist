@@ -18,6 +18,7 @@ MODULES = {
     "perugia": "perugia_tables_november",
     "torino": "torino_tables",
     "brescia": "brescia_openxml",
+    "lecce": "lecce_tables",
 }
 
 
@@ -68,6 +69,7 @@ def reconcile(parsed, selected):
     result = {}
     torino_positions = set()
     workbook_positions = set()
+    lecce_positions = set()
     for raw in parsed:
         key = raw["record_locator"]
         if key not in lookup or key in result:
@@ -122,6 +124,28 @@ def reconcile(parsed, selected):
                     raise ReplayMismatch("Repeated workbook source coordinate")
                 workbook_positions.add(identity)
                 locators.append(position)
+        elif row["source_key"] in {"lecce-listed", "lecce-applicants"}:
+            members = fields.get("private_source_locations")
+            if not isinstance(members, list) or not members:
+                raise ReplayMismatch("Missing Lecce source membership")
+            if row["source_key"] == "lecce-applicants" and len(members) != 1:
+                raise ReplayMismatch("Unexpected Lecce applicant membership")
+            locators = []
+            for member in members:
+                if not isinstance(member, list) or len(member) != 2:
+                    raise ReplayMismatch("Invalid Lecce source coordinate")
+                page, index = member
+                _positive(page)
+                if type(index) is not int or index < 0:
+                    raise ReplayMismatch("Invalid Lecce table row index")
+                # The reviewed parser enumerates the full physical table,
+                # including headers, at index zero. One table per page.
+                position = f"p{page}:t1:r{index + 1}"
+                identity = (row["source_key"], position)
+                if identity in lecce_positions:
+                    raise ReplayMismatch("Repeated Lecce source coordinate")
+                lecce_positions.add(identity)
+                locators.append(position)
         else:
             locators = pointers(fields)
         if not locators:
@@ -162,8 +186,12 @@ def replay(path, cfg, selected):
         raise ReplayMismatch("Unexpected source")
     module = importlib.import_module("white_list_archive.parsers." + MODULES[authority])
     parser = getattr(module, "parse_" + authority + "_" + kind)
-    batch = (module.replay_september_positions(path, cfg)
-             if authority == "brescia" else parser(path, cfg))
+    if authority == "brescia":
+        batch = module.replay_september_positions(path, cfg)
+    elif authority == "lecce":
+        batch = parser(path, cfg, private_positions=True)
+    else:
+        batch = parser(path, cfg)
     parsed = batch.records
     if authority == "caserta":
         pages, width = (89, 9) if kind == "listed" else (68, 8)
