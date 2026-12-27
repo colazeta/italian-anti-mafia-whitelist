@@ -45,6 +45,44 @@ def _shape(raw):
     return "other_nonexact"
 
 
+POSITION_FLAGS = {
+    "all_held_names_have_literal_shape",
+    "all_held_names_unique_in_applicant_table",
+    "all_held_names_without_listing_text_match",
+    "all_held_dates_and_blank_status_attested",
+    "all_held_rows_without_semantic_veto",
+}
+
+
+def _position_context(col, rows, veto):
+    # This is an edition-local documentary check, not an identifier repair
+    # or a legal/privacy decision. Reject text collisions conservatively;
+    # neither exact matches nor their absence establish identity.
+    from white_list_archive.publishing import companies, source_positions
+    names = Counter(reader._token(row[col["name"]]) for row in rows)
+    held = [row for row in rows if not reader._identifier(row[col["identifier"]])]
+    _require(len(held) == 5)
+    flags = {
+        "all_held_names_have_literal_shape": all(
+            source_positions.literal(row[col["name"]], companies) is not None
+            for row in held),
+        "all_held_names_unique_in_applicant_table": all(
+            names[reader._token(row[col["name"]])] == 1 for row in held),
+        "all_held_names_without_listing_text_match": all(
+            not any(reader._token(row[col["name"]]) in text for text in veto)
+            for row in held),
+        "all_held_dates_and_blank_status_attested": all(
+            reader._day(row[col["application_date"]]) and not row[col["status"]]
+            for row in held),
+        "all_held_rows_without_semantic_veto": all(
+            not any(reader._HOLD.search(reader._token(c)) for c in row)
+            and not any(reader.word._DATE.search(c) for j, c in enumerate(row)
+                        if j != col["application_date"]) for row in held),
+    }
+    # Keep the new output boolean-only; no per-position output, code,
+    # name, date, ordinal, or small-cell count is added.
+    return {**flags, "source_position_context_matches": all(flags.values())}
+
 def _classify(native, other, veto):
     receipt = reader._screen(native, other, veto)
     _require(all(receipt.get(k) == v for k, v in EXPECTED.items()))
@@ -68,6 +106,7 @@ def _classify(native, other, veto):
     return {"identifier_hold_rows": EXPECTED["doc_unclassified_rows"],
             "restricted_shape_counts": dict(sorted(shapes.items())),
             "held_rows_with_additional_semantic_veto": held_other,
+            "position_context": _position_context(col, table[1:], veto),
             "approval": False, "publications": 0}
 
 
@@ -116,7 +155,7 @@ SHAPES = {"blank", "zero_prefix", "checksum_failure", "short_digits",
 
 def validate_result(result):
     _require(set(result) == {"identifier_hold_rows", "restricted_shape_counts",
-                             "held_rows_with_additional_semantic_veto", "approval", "publications"})
+                             "held_rows_with_additional_semantic_veto", "position_context", "approval", "publications"})
     _require(type(result["identifier_hold_rows"]) is int and result["identifier_hold_rows"] == 5
              and result["approval"] is False
              and type(result["publications"]) is int and result["publications"] == 0)
@@ -126,7 +165,23 @@ def validate_result(result):
              and sum(counts.values()) == 5)
     veto = result["held_rows_with_additional_semantic_veto"]
     _require(type(veto) is int and 0 <= veto <= 5)
+    context = result["position_context"]
+    _require(type(context) is dict and set(context) == POSITION_FLAGS | {"source_position_context_matches"}
+             and all(type(value) is bool for value in context.values())
+             and context["source_position_context_matches"] == all(context[k] for k in POSITION_FLAGS)
+             and context["all_held_rows_without_semantic_veto"] == (veto == 0))
     return result
+
+
+def review_summary(result, evidence):
+    # The protected child receipt stays in memory. Public Actions logs must
+    # not repeat the five-row shape histogram or further small cells.
+    result = validate_result(result)
+    return {"scope": "rovigo_exact_five_identifier_holds", "evidence": evidence,
+            "identifier_hold_rows": result["identifier_hold_rows"],
+            "position_context": result["position_context"],
+            "approval": False, "publications": 0, "public_promotions": 0,
+            "postgresql_writes": 0}
 
 
 def main(args):
@@ -148,8 +203,7 @@ def main(args):
                                        env={"PYTHONUTF8": "1"}, capture_output=True,
                                        timeout=300, check=True)
                 result = validate_result(json.loads(child.stdout))
-            result = {"scope": "rovigo_exact_five_identifier_holds", "evidence": evidence,
-                      **result, "public_promotions": 0, "postgresql_writes": 0}
+            result = review_summary(result, evidence)
     except Exception:
         print(json.dumps({"scope": "rovigo_exact_five_identifier_holds",
                           "status": "blocked", "stage": stage}))

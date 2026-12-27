@@ -56,12 +56,21 @@ def test_no_stale_receipt_or_disagreement():
 
 def test_output_boundary_rejects_unexpected_or_unreconciled_values():
     report = {"identifier_hold_rows": 5, "restricted_shape_counts": {"short_digits": 5},
-              "held_rows_with_additional_semantic_veto": 0, "approval": False, "publications": 0}
+              "held_rows_with_additional_semantic_veto": 0,
+              "position_context": {**dict.fromkeys(audit.POSITION_FLAGS, True),
+                                   "source_position_context_matches": True},
+              "approval": False, "publications": 0}
     assert audit.validate_result(report) == report
+    summary = audit.review_summary(report, [])
+    assert "restricted_shape_counts" not in summary
+    assert "held_rows_with_additional_semantic_veto" not in summary
+    assert summary["approval"] is False
     for changes in ({"restricted_shape_counts": {"PRIVATE": 5}},
                     {"restricted_shape_counts": {"short_digits": 4}},
                     {"approval": True}, {"extra": "PRIVATE"},
-                    {"held_rows_with_additional_semantic_veto": 6}):
+                    {"held_rows_with_additional_semantic_veto": 6},
+                    {"position_context": {"source_position_context_matches": True}},
+                    {"position_context": {**report["position_context"], "all_held_names_have_literal_shape": False}}):
         with pytest.raises(ValueError):
             audit.validate_result({**report, **changes})
 
@@ -71,3 +80,16 @@ def test_child_failure_outputs_only_finite_stage(tmp_path, capsys):
     result = capsys.readouterr()
     assert "blocked" in result.out and str(tmp_path) not in result.out
     assert result.err == ""
+
+def test_position_context_never_invents_identifiers_or_exposes_name():
+    grid = grid_with_holds()
+    col, table, okay = audit.reader._layout(*grid)
+    assert okay
+    result = audit._position_context(col, table[1:], [])
+    assert set(result) == audit.POSITION_FLAGS | {"source_position_context_matches"}
+    assert all(type(value) is bool for value in result.values())
+    held_name = table[1][col["name"]]
+    result = audit._position_context(col, table[1:], [audit.reader._token(held_name)])
+    assert not result["all_held_names_without_listing_text_match"]
+    assert not result["source_position_context_matches"]
+    assert held_name not in str(result)
