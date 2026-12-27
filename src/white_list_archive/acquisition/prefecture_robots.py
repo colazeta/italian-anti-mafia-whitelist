@@ -83,6 +83,8 @@ def generate_catalog(root=Path('.')):
     robots = []
     for authority in authorities:
         key = authority['authority_key']
+        # Distinct shards. Keep the existing depth, host list and request spacing.
+        limit, seconds = {'campobasso': (112, 420), 'cosenza': (264, 960)}.get(key, (60, 150))
         approved = [x for x in publication if x['authority_key'] == key]
         pages = {ledger[key]['official_landing_page']}
         pages.update(x['landing_url'] for x in verified if x['authority_key'] == key)
@@ -101,8 +103,8 @@ def generate_catalog(root=Path('.')):
             'allowed_hosts': sorted({urlsplit(u).hostname for u in pages | {x['url'] for x in resources}}),
             'sources': resources, 'population_mapping_reviewed': bool(approved),
             'discovery_source': 'data/monitoring/national_coverage.json',
-            'max_depth': 2, 'max_requests': 140 if key == 'cosenza' else 60,
-            'time_budget_seconds': 600 if key == 'cosenza' else 150})
+            'max_depth': 2, 'max_requests': limit,
+            'time_budget_seconds': seconds})
     return {'schema_version': 1, 'robots': robots}
 
 

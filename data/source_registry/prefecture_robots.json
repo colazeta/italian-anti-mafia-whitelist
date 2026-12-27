@@ -722,8 +722,8 @@
       "population_mapping_reviewed": true,
       "discovery_source": "data/monitoring/national_coverage.json",
       "max_depth": 2,
-      "max_requests": 60,
-      "time_budget_seconds": 150
+      "max_requests": 112,
+      "time_budget_seconds": 420
     },
     {
       "authority_key": "caserta",
@@ -922,8 +922,8 @@
       "population_mapping_reviewed": true,
       "discovery_source": "data/monitoring/national_coverage.json",
       "max_depth": 2,
-      "max_requests": 140,
-      "time_budget_seconds": 600
+      "max_requests": 264,
+      "time_budget_seconds": 960
     },
     {
       "authority_key": "cremona",
