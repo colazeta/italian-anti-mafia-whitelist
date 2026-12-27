@@ -38,7 +38,8 @@ def partial_names():
     return result, stats
 
 
-def measure(*, bundle=False, revised=False, official=False, exact=False, partial=False):
+def measure(*, bundle=False, revised=False, official=False, exact=False, partial=False, expanded=False):
+    replacement_rows = []
     from company_index import restore_edition_names, apply_official
     local_entries = []
     local_stats = Counter()
@@ -72,6 +73,8 @@ def measure(*, bundle=False, revised=False, official=False, exact=False, partial
         registry, projection = _verified_pair(path, pin)
         # Match the exact scope of companies.project(registry, trial['changes']).
         scope = {'records': [r for r in registry['records'] if r['source_key'] in keys]}
+        if expanded or not bundle:
+            replacement_rows.extend(scope['records'])
         if official or not bundle:
             entries, counts = candidates(scope["records"], keys, companies, reason)
             corporate.extend(entries)
@@ -112,13 +115,22 @@ def measure(*, bundle=False, revised=False, official=False, exact=False, partial
     if partial or not bundle:
         matched, holds = partial_names()
         combined = companies.encode(sorted(corporate + local_entries + matched, key=companies.encode))
+        if expanded or not bundle:
+            from residual_review import proposals
+            additions_v2 = proposals(replacement_rows, seen)
+            detailed = companies.encode(sorted(corporate + local_entries + matched + additions_v2, key=companies.encode))
+            if expanded:
+                return detailed
         if partial:
             return combined
     if official:
         return updated if exact else names
     if bundle:
         return new if revised else payload
-    return dict(partial_fields=dict(holds), combined_count=len(corporate) + len(local_entries) + len(matched),
+    from residual_review import census
+    audit = census(replacement_rows, seen)
+    return dict(residual_census=audit, expanded_bytes=len(detailed), expanded_count=len(json.loads(detailed)),
+                expanded_sha=companies.digest(detailed), partial_fields=dict(holds), combined_count=len(corporate) + len(local_entries) + len(matched),
                 combined_bytes=len(combined), combined_sha=companies.digest(combined),
                 exact_count=len(corporate) + len(local_entries), exact_bytes=len(updated),
                 exact_sha=companies.digest(updated), local_fields=dict(local_stats),

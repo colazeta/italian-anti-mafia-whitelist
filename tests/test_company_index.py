@@ -402,3 +402,22 @@ def test_repeat_matching_preserves_counts_and_checks_each_field():
     stats = ci.restore_edition_names(data, [pending, row], {"a"}, allow_repeated=True)
     assert stats["repeated"] == 2
     assert len(series["rows"]) == 2 and all(r["name"] == row["name"] for r in series["rows"])
+
+
+def test_structured_annotations_and_address_boundary():
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.official_names import structured
+
+    def read(name):
+        return structured(name, companies.FORMS)
+
+    assert read("Edil Via Roma SRL")["name"] == "Edil Via Roma SRL"
+    assert read("Rossi SRL già Bianchi SPA")["previous_name"] == "Bianchi SPA"
+    assert read("Rossi SRL in liquidazione dal 2024")["annotation_date"] == "2024"
+    assert read("Rossi SRL in liquidazione dal 1/5/2024")["annotation_date"] == "2024-05-01"
+    rep = read("Rossi SRL legale rappresentante Mario Rossi")
+    assert rep["name"] == "Rossi SRL" and rep["annotation"] == "legale rappresentante Mario Rossi"
+    for bad in ["Rossi SRL Via Roma", "Via Roma 23 SRL", "Rossi SRL già",
+                "Alfa SRL legale rappresentante Mario Rossi CF XXXXXX",
+                "Rossi SRL in liquidazione dal 31/02/2024"]:
+        assert not read(bad)
