@@ -241,3 +241,12 @@ def test_replacement_integrity_and_retirement():
         assert ci.add_extra(original, extra + [[key, day, dict(item, form="SPA")]])[1] == 0
     source["date"] = "2099-01-01"
     assert ci.add_extra(original, extra)[1] == 0
+
+
+def test_live_index_verification_uses_only_standard_library():
+    import os
+    import subprocess
+    import sys
+    subprocess.run([sys.executable, "-S", "-c",
+                    "from white_list_archive.publishing.public_artifact import index_summary"],
+                   env=dict(os.environ, PYTHONPATH="src"), check=True)
