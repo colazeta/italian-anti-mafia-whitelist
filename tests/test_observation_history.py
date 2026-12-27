@@ -96,3 +96,16 @@ def test_source_rows_keep_coordinates_nulls_and_repeats(history, key):
     assert json.loads(gzip.decompress(next(iter(store.items.values()))))["pages"] == pages
     with pytest.raises(ValueError):
         save(store, key, [[]])
+
+
+def test_balance_explains_each_row_and_preserves_duplicate(history):
+    import datetime as dt
+    from depth_reggio import balance
+    meta = dict(layout=[3, 1, 2], count=1)
+    row = ["Impresa", "Sede", "01/02/2025"]
+    pages = [[[["Denominazione", "Sede", "Data iscrizione"], row, row, [None]*3,
+               ["Impresa", "Sede", "?"], ["x", None, None]], [["other"]]]]
+    result = balance(meta, pages, [(0, i, row, dt.datetime(2025,2,1)) for i in [1,2]])
+    assert [r[3] for r in result] == ["header", "distinct", "repeat", "blank",
+                                     "unverified", "missing_field", "other_table"]
+    assert result[1][-1] == result[2][-1] and result[1][:3] != result[2][:3]

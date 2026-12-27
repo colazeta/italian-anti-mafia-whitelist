@@ -306,3 +306,9 @@ intestazioni, celle nulle e ripetizioni. Il conteggio distinto è una
 verifica separata. Il solo digest senza ricevuta conferma il contenuto,
 non la data di acquisizione. Il PDF rimane la fonte per eventuali elementi
 fuori tabella. Non dedurre rinnovi o esiti dalla presenza in archivio.
+
+Il bilancio Reggio lega ogni riga al digest della tabella mediante indici
+di pagina, tabella e riga a partire da zero. Le ripetizioni usano la chiave
+documentale preesistente (denominazione, sede e giorno), senza dedurre
+l'identità dell'impresa. Le intestazioni sono riconosciute per etichette.
+Le righe non risolte rimangono nel deposito e sono contate separatamente.
