@@ -330,7 +330,7 @@ def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics
                 section_i=prior, applicant_excluded_rows=len(applications) - listed - first)
 
 
-def review(sectors: list[bytes], applicants: list[bytes], *, audit=None, positions=None, diagnostics=None, spacing=False) -> dict:
+def review(sectors: list[bytes], applicants: list[bytes], *, audit=None, positions=None, diagnostics=None, spacing=False, history=None) -> dict:
     """Input sector parameters 3–12, then application pages 1–53 in order."""
     try:
         _check(len(sectors) == 10 and len(applicants) == _PAGES)
@@ -340,6 +340,8 @@ def review(sectors: list[bytes], applicants: list[bytes], *, audit=None, positio
         listed = [_table(raw, i, applicants=False) for i, raw in enumerate(sectors, 3)]
         pages = [_table(raw, i, applicants=True) for i, raw in enumerate(applicants, 1)]
         _check(len(set(pages)) == _PAGES and sum(map(len, pages)) == _APPLICATIONS)
+        if history is not None:
+            history.update(sectors=listed, applications=pages)
         result = _reconcile(listed, [row for page in pages for row in page], audit,
                             positions=positions, diagnostics=diagnostics, spacing=spacing)
         _check(result["listed"] >= 10 and result["applicant"] >= 10)
