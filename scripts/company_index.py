@@ -668,6 +668,56 @@ def restore_names(registry, additions, *, expanded=False):
     return count
 
 
+def restore_edition_names(data, records, selected):
+    """Match only already released observations of the exact approved edition."""
+    from white_list_archive.publishing.official_names import parse, MIXED
+    from white_list_archive.publishing.public_artifact import validate_index
+    targets = defaultdict(list)
+    stats = Counter()
+    for series in data["series"]:
+        for item in series["rows"]:
+            if not item["name"]:
+                if series["key"] not in selected:
+                    stats["replacement"] += 1
+                else:
+                    targets[series["key"], series["date"], item["identifier"]].append(item)
+    candidates = defaultdict(list)
+    for row in records:
+        key = row["source_key"], row["reference_date"], companies._identifier(row)
+        if key in targets:
+            candidates[key].append(row)
+    for key, items in targets.items():
+        rows = candidates[key]
+        if len(rows) != 1 or len(items) != 1:
+            stats["multiplicity"] += len(items)
+            continue
+        row, = rows
+        item, = items
+        fields = parse(row["name"], companies.FORMS)
+        if not fields:
+            cause = "mixed_marker" if MIXED.search(companies._fold(row["name"])) else "unresolved_text"
+            stats[cause] += 1
+            continue
+        if reason(row, key[2], fields, {row["name"]}) != "admitted":
+            stats["source_hold"] += 1
+            continue
+        expected = dict(form=fields["form"], status=row["source_status"],
+                        listed=companies._date(row.get("observed_listing_date")),
+                        expiry=companies._date(row.get("observed_expiry_date")),
+                        application=companies._date(row.get("application_date")),
+                        sections=companies._sections(row.get("requested_activities", [])))
+        if any(item[k] != value for k, value in expected.items()):
+            stats["mismatch"] += 1
+            continue
+        item.update(fields)
+        stats["restored"] += 1
+    for series in data["series"]:
+        series["rows"].sort(key=encode)
+    validate_index(data)
+    print(encode(dict(edition_review=stats)).decode())
+    return stats
+
+
 def summary_names(data):
     rows = [r for s in data["series"] for r in s["rows"]]
     return dict(observations=len(rows), visible=sum(bool(r["name"]) for r in rows),
@@ -844,6 +894,8 @@ def build(preview=False, site=SITE):
                     current[k] = active[k]
     previous = summary_names(data)
     apply_official(data, evidence + official, current)
+    if digest(body) == REVIEWED_REGISTRY:
+        restore_edition_names(data, registry["records"], original & frozen)
     after = summary_names(data)
     print(encode(dict(name_balance=dict(before=previous, after=after))).decode())
     if digest(body) == REVIEWED_REGISTRY:
