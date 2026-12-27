@@ -312,12 +312,20 @@ def historical(key):
         result = dict(authority=key, tables_digest=digest, pages=len(tables), table_rows=total, catalogue=False)
         layout = meta["layout"]
         labels = Counter()
+        secondary = Counter()
+        structures = Counter()
         widths = Counter()
         changes = Counter()
         for page in tables:
             for t,table in enumerate(page):
                 for row in table:
                     widths[str((t==0,len(row)))] += 1
+                    if t:
+                        structures[str((len(row),sum(bool(clean(cell)) for cell in row)))] += 1
+                        for i,cell in enumerate(row):
+                            for token in ("DENOMINAZIONE","RAGIONESOCIALE","DATA","ISTANZA","RICHIESTA","ISCRIZIONE","SCADENZA","AGGIORNAMENTO"):
+                                if token in clean(cell):
+                                    secondary[str(i+1)+"_"+token] += 1
                     if not t and len(row)==layout[0]:
                         cell = clean(row[layout[2]])
                         if "DATA" in cell or "SCADENZA" in cell:
@@ -329,7 +337,7 @@ def historical(key):
                             for token in ("AGGIORN","SCADUT","RINNOV","SOSPES","CANCELL","ISCRITTA"):
                                 if token in state:
                                     changes[token]+=1
-        result.update(widths=dict(widths), labels=dict(labels), state_tokens=dict(changes))
+        result.update(secondary=dict(secondary), structures=dict(structures.most_common(10)), widths=dict(widths), labels=dict(labels), state_tokens=dict(changes))
         if not (root / "links.json").exists():
             return dict(result, replay_unverified=True)
         links = json.loads(_read(root / "links.json", LIMIT))
