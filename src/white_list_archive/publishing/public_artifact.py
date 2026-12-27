@@ -13,7 +13,6 @@ from tempfile import TemporaryDirectory
 from white_list_archive.publishing.public_history import validate_history_registry
 from white_list_archive.publishing.public_robots import validate_public_robots
 from white_list_archive.publishing.public_contract import validate_registry
-from white_list_archive.publishing.public_national_registry import write_registry_csv, write_prefecture_csv
 
 PUBLIC_FILES = {"manifest.webmanifest", "archivio-192.png", "archivio-512.png", "index.html", "styles.css", "app.js", "summary.js", "history.js", "electoral.js", "robots.js", "companies.js", "data/robots.json", "data/electoral.json", "data/history.json", "data/site.json", "data/registry.json", "data/registry.csv", "data/prefectures.json", "data/prefectures.csv"}
 
@@ -153,6 +152,7 @@ def validate_artifact(root: Path, *, companies: bool = False, national: bool = F
     if {r["authority_key"] for r in rows if r["published"]} != set(registry["meta"]["authority_counts"]):
         raise ValueError("Published coverage and registry disagree")
     with TemporaryDirectory() as temp:
+        from white_list_archive.publishing.public_national_registry import write_registry_csv, write_prefecture_csv
         for name, writer, payload in (("registry", write_registry_csv, registry), ("prefectures", write_prefecture_csv, prefectures)):
             expected = Path(temp) / f"{name}.csv"
             writer(payload, expected)
