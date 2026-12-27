@@ -21,3 +21,11 @@ Use this handover in the PR and update it when the head changes:
 - After merge record the integrated SHA and main CI link. For public changes verify the deployed revision and the affected user journey separately. Mark missing evidence as unverified. For regressions use a reviewed revert PR and assess any persistent side effects separately.
 
 To rehearse a switch, give a second tool only the repository and issue in a clean workspace. Start read-only, reproduce a relevant test and compare the expected result before granting write access. Keep one active scheduler per job.
+
+## Pending history (issue #795)
+
+At the beginning of each orchestration cycle list branches matching `history/pending-<run>-<attempt>` and open PRs. Old merged branches are not pending. Process oldest first. Check the matching Persist public edition history run and attempt on this repository, its approved upstream release and the exact branch SHA in the run summary. Treat missing proof or extra files as blockers. Never execute branch code. The only permitted diff is `data/history/public_history.json`.
+
+For each verified delta, use a normal same-repository PR from the queued branch to main, with the run link and Refs #795. Use the connected GitHub identity to trigger CI. If stale, reconcile with current main using the trusted public_history module as in scripts/persist_public_history.sh, preserving both inputs. Never replace a newer ledger with an older one. If the union already equals main, record the no-op and skip. Require a successful static-and-db job and all other applicable checks on the exact head, then merge with the expected SHA. Verify main CI and the resulting union. Keep blocked branches for recovery and report them separately from live publication.
+
+Set the repository variable HISTORY_VIA_PR=true before enforcing mandatory PRs. With the variable unset, legacy fast-forward updates continue and rejected pushes queue instead. A queued run is not proof of integration. To roll back leave the queue consumer active until all pending evidence is reconciled. Never disable branch protection to replay a release.
