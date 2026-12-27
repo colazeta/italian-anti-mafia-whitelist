@@ -99,3 +99,17 @@ def test_workflow_gates_only_database_dependent_stages_and_retains_failure():
                       "steps.ascoli-write.outcome == 'failure'",
                       "steps.historical-write.outcome == 'failure'"):
         assert condition in terminal
+
+
+def test_probe_is_shared_without_suppressing_independent_archive_work():
+    workflow = (Path(__file__).resolve().parents[1] /
+                ".github/workflows/transform-reviewed-captures.yml").read_text()
+    probe, shards = workflow.split("\n  database-probe:\n", 1)[1].split("\n  transform:\n", 1)
+    command = "python -m white_list_archive.acquisition.database_preflight"
+    assert workflow.count(command) == 1 and command in probe
+    assert "needs.freeze-inputs.outputs.code_revision" in probe
+    assert "EVIDENCE_ACCESS_KEY_ID" not in probe
+    assert "needs: [freeze-inputs, database-probe]" in shards
+    assert "!cancelled() && needs.freeze-inputs.result == 'success'" in shards
+    assert "needs.database-probe.result == 'success' && needs.database-probe.outputs.available == 'true'" in shards
+    assert "echo 'available=false'" in shards
