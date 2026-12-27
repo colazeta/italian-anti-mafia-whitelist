@@ -113,6 +113,17 @@ async function checkCsv(page,series){
       assert.equal(await query.inputValue(),'');
       assert.equal(await total(),national);
       assert.ok(await fits());
+      stage='literal source name and abbreviation search';
+      for(const field of ['annotation','abbreviation']){
+        const sample=series.flatMap(s=>s.rows).find(r=>r[field]);
+        if(!sample)continue;
+        await query.fill(sample.source_name);
+        assert.ok(await total()>0);
+        assert.ok((await table.locator('strong').allTextContents()).includes(sample.name));
+        await query.fill(sample[field]);
+        assert.ok(await total()>0);
+        await query.fill('');
+      }
       const other=series.find(s=>s.authority!=='taranto'&&s.rows.some(r=>r.name));
       await authority.selectOption(other.authority);
       const otherRows=series.filter(s=>s.authority===other.authority).flatMap(s=>s.rows);
