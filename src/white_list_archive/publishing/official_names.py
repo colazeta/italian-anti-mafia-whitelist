@@ -89,6 +89,7 @@ def candidates(records, keys, companies, reason):
             continue
         parsed = parse(row["name"], companies.FORMS)
         if not parsed:
+            seen[number].add(None)
             continue
         seen[number].add((parsed["form"], companies._fold(parsed["name"])))
         result.append((row, number, parsed))
