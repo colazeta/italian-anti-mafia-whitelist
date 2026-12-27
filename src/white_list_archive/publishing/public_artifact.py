@@ -180,6 +180,23 @@ def presence_files(root, companies):
 from . import companies
 
 
+ACTIVITY_WORDS = frozenset("""
+ACQUE AEREE AGRICOLA AGRICOLI AGRICOLTURA ALIMENTARE ALIMENTARI AMBIENTI ANTINCENDIO
+ASFALTO AUTOCARRI AUTOSPURGO AUTOTRASPORTATORE AUTOVEICOLI BONIFICA BUS CALCESTRUZZO
+CARBURANTI CATERING CAVI CIMITERIALI CLIMATIZZAZIONE COMMERCIALE COMMERCIALI
+COMUNICAZIONE CONGLOMERATI CONSULENZA CONSTRUCTION CONTRACT COSTRUZIONI DEMOLIZIONE
+DISINFESTAZIONE ECOLOGICO EDIFICI ELEVATORI ENERGETICA ENERGETICI FACCHINAGGIO
+FERROVIARIA FORNITURE FUNEBRI FUNERARI FUNERARIE GESTIONE GESTIONI GIARDINAGGIO
+GUARDIANIA IDRICHE IMPIANTISTICHE INGEGNERIA INFORMATICA INGEGNERISTICI INSTALLAZIONE
+INSTALLAZIONI INTEGRATI INTEGRATE INTERNAZIONALE INTERNAZIONALI LAVORAZIONE MACCHINE
+MACCHINARI MANUTENTIVI MARITTIMI MENSA MENSE METALLICI METALLICHE MOBILITA ONORANZE
+PAVIMENTAZIONI PONTEGGI PORTUALI PREFABBRICAZIONE PROGETTAZIONE PROGETTI PRONTO
+PULIZIE RACCOLTA RECUPERO RESTAURO RICICLAGGIO RINNOVABILI RISANAMENTO RISTRUTTURAZIONI
+SANITARI SEGNALETICA SMALTIMENTO SOCCORSO SPURGHI STRUTTURE TECNICA TECNICI TECNOLOGIA
+TELECOMUNICAZIONI TERMOIDRAULICA TRATTAMENTO URBANA URBANI VERIFICHE VETRO
+""".split())
+
+
 def qualified_stem(value):
     if not companies._ALLOWED_NAME.fullmatch(value):
         return None
@@ -187,9 +204,32 @@ def qualified_stem(value):
     if not match:
         return None
     form = companies.corporate_name(match[1])
-    if form and form[0] in {"SRL", "SRLS", "SPA"} and form[1]:
-        return match[1]
+    if form and form[0] in {"SRL", "SRLS", "SPA"}:
+        if form[1]:
+            return match[1]
+        folded = companies._fold(match[1])
+        stem = folded[:companies._FORM.search(folded).start()]
+        words = stem.split()
+        unknown = [w for w in words if not w.isdigit() and w not in companies._BUSINESS | ACTIVITY_WORDS]
+        if (not companies._LINK.search(stem) and len(unknown) <= 1
+                and all(len(w) > 1 for w in unknown) and ACTIVITY_WORDS.intersection(words)):
+            return match[1]
     return None
+
+
+def prefix_stem(value):
+    """Recognition key only. Never display this reordered value."""
+    if not companies._ALLOWED_NAME.fullmatch(value) or re.search(r"WWW\.|\.IT\b|\.COM\b", value, re.I):
+        return None
+    text = companies._fold(value)
+    pattern = r"\b(?:" + "|".join(companies.FORMS.values()) + r")\b"
+    hits = list(re.finditer(pattern, text))
+    if len(hits) != 1 or hits[0].start() or re.search(r"\b(?:LIQUIDAZIONE|FALLIMENTO|CONCORDATO|PROCEDURA)\b", text):
+        return None
+    hit, = hits
+    stem = text[hit.end():].strip() + " " + hit[0]
+    form = companies.corporate_name(stem)
+    return stem if form and form[1] else None
 
 
 def _normalised(data):
@@ -201,7 +241,15 @@ def _normalised(data):
         for row in group["rows"]:
             name = row["name"]
             stem = qualified_stem(name) if isinstance(name, str) else None
-            rows.append(dict(row, name=stem) if stem else row)
+            if not stem and name and isinstance(name, str) and not companies._FORM.search(companies._fold(name)):
+                stem = prefix_stem(name)
+            if stem:
+                form = companies.corporate_name(stem)
+                if form[0] != row["form"]:
+                    raise ValueError("Mismatched qualified form")
+                rows.append(dict(row, name=form[1]))
+            else:
+                rows.append(row)
         series.append(dict(group, rows=rows))
     return dict(data, series=series)
 
@@ -213,6 +261,7 @@ def validate_index(data):
 def index_summary(data):
     stats = companies.summary(_normalised(data))
     body = companies.encode(data)
+    stats["names"] = sum(bool(r["name"]) for s in data["series"] for r in s["rows"])
     return dict(stats, sha256=companies.digest(body), bytes=len(body))
 
 
