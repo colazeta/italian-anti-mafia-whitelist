@@ -95,9 +95,9 @@ def fetch(sha, entry):
 
 # Aggregate proof produced by the protected replay of the selected trial pairs.
 LEGACY_SHA = "234f170993c6b7ae92575695b68bb5d2851fd212082f4a93df39dd7d0478490c"
-EXTRA_SHA = "0dbf6364868f4f4f3185a27a7aef6e47902ebaf9f17f4d4f3406c948a2a59b5f"
-EXTRA_BYTES = 1474896
-EXTRA_COUNT = 4942
+EXTRA_SHA = "0ea4c7537e57263b81cde0f8c2ce1fde2ba7fe4f7cb40bad9480383318a11c30"
+EXTRA_BYTES = 1485017
+EXTRA_COUNT = 4977
 NAME_PROOF = "d9effc875d7f5b0774c095d7b725a12368cd92ccef6dc7d1d562adb9a9da5cde"
 INTERNAL_COUNT = 103
 INTERNAL_SHA = "4b96b46a54fe917e71865d1b71c424f9d13e9a1579ae743bdc7bf09b5fe4d56d"
@@ -166,7 +166,7 @@ def prepare_extra(directory):
     logging.disable(logging.CRITICAL)
     try:
         with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
-            body = measure(bundle=True, official=True)
+            body = measure(bundle=True, official=True, exact=True)
             checked_extra(body)
     except (Exception, SystemExit):
         raise ValueError("Reviewed replacement replay unavailable") from None
@@ -902,6 +902,15 @@ def build(preview=False, site=SITE):
     if digest(body) == REVIEWED_REGISTRY:
         restore_edition_names(data, registry["records"], original & frozen, allow_repeated=True)
     after = summary_names(data)
+    coverage = {s["source_key"]: s.get("coverage", "national") for s in national["series"]}
+    remaining = Counter()
+    for group in data["series"]:
+        key = group["key"]
+        scope = "original" if key in original else "replacement" if key in current else coverage.get(key, "other")
+        remaining[scope] += sum(not r["name"] for r in group["rows"])
+    rows = [r for s in data["series"] for r in s["rows"] if r["name"]]
+    fields = {k: sum(bool(r.get(k)) for r in rows) for k in ("annotation", "abbreviation", "single_member")}
+    print(encode(dict(remaining_by_scope=remaining, final_fields=fields, visible_forms=Counter(r["form"] for r in rows))).decode())
     print(encode(dict(name_balance=dict(before=previous, after=after))).decode())
     if digest(body) == REVIEWED_REGISTRY:
         named = {(s["key"], r["identifier"]) for s in data["series"] for r in s["rows"] if r["name"]}
