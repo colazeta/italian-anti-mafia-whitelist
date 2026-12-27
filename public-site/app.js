@@ -342,6 +342,7 @@ function documentaryNote(rows){
   if(!row||!rows.every(r=>r.coverage==='documentary_only'&&r.authority_key===row.authority_key))return '';
   const scope={
     'latina':'Iscrizioni e domande provengono da due elenchi distinti. Le iscrizioni ripetute in più settori contano una volta.',
+    'monza-e-della-brianza':'Lo stesso PDF distingue iscrizioni riportate e prime domande con le celle di permanenza e iscrizione vuote. Sono escluse le righe ambigue; lo stato attuale non è verificato.',
     'mantova':'Lo stesso foglio riporta iscrizioni e prime domande. Sono escluse le scadenze calcolate con formule.',
     'novara':'Le iscrizioni ripetute in più settori contano una volta. Le domande provengono da un foglio separato.',
     'ragusa':'Dieci sezioni consultate. Le iscrizioni ripetute contano una volta.',
@@ -357,7 +358,6 @@ function documentaryNote(rows){
     'verona-observed-20261226':'Per Verona contiamo 214 domande con data e identificativo verificati.',
     'verbano-cusio-ossola-observed-20261226':'73 domande nell’elenco del 12 agosto 2025. Lo stato attuale può essere cambiato.',
     'trieste-observed-20261226':'Per Trieste contiamo 39 iscrizioni nella sola sezione I (terra e materiali inerti).',
-    'monza-e-della-brianza-observed-20261226':'Per Monza e della Brianza contiamo 49 domande con data della prima istanza e con le celle di permanenza e iscrizione vuote. Sono escluse le righe ambigue.',
     'vercelli-observed-20261226':'Per Vercelli contiamo 85 iscrizioni con date e identificativi concordanti. Sono escluse le righe in aggiornamento, scadute o dubbie. Le prime domande restano da verificare.',
     'isernia-observed-20261226':'Per Isernia contiamo solo le iscrizioni datate nelle tabelle con intestazione verificata. La fonte delle prime domande resta da individuare.',
     'rovigo-observed-20261226':'Per Rovigo contiamo solo le iscrizioni datate concordanti nelle due letture del documento. Le domande e le righe dubbie restano escluse.',
