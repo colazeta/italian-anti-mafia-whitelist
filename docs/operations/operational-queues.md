@@ -331,3 +331,11 @@ Il numero progressivo è interno alla proiezione e non identifica un'impresa.
 Residui esterni al conteggio, pagina/riga di tabella da uno: Emilia 7/12
 (disaccordo sulla data), Calabria 18/7 e 52/2 (data non interpretata),
 47/9 e 67/8 (sede assente). Preservare i cinque originali.
+
+Il secondo passaggio conserva il testo originale tramite coordinate nel PDF
+archiviato. Registra a parte l'interpretazione della data, richiede accordo
+tra lettori per il recupero e tratta una sede vuota come informazione mancante.
+Le ripetizioni mantengono le coordinate. Le scadenze sono distinte dalle date
+di iscrizione. Le proposte non cambiano la selezione. Per le denominazioni
+serve una corrispondenza univoca per fonte, edizione, codice, stato, date e
+sezioni oppure il riscontro della cella documentale nella medesima posizione.

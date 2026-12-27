@@ -184,7 +184,19 @@ def extract(key, root):
         pages = [page.extract_tables() for page in doc.pages]
     _save(root / "tables.json", encoded(pages))
     evidence = {}
-    accepted = list(pdf_rows(path, *meta["layout"], coordinates=True, evidence=evidence))
+    ordered = {}
+    accepted = list(pdf_rows(path, *meta["layout"], coordinates=True, evidence=evidence, ordered=ordered))
+    from second_pass import classify
+    from withheld_recovery import checked
+    recovered = {}
+    for i,(p,r,row,stamp) in enumerate(accepted,1):
+        if evidence[p,r][0] or ordered.get((p,r)):
+            name, _ = checked(row[0 if key=="reggio-emilia" else 1])
+            if name:
+                recovered[f"{key}-observed-20261221/2026-12-21/{i}"] = name
+    _save(root / "names.json", encoded(recovered))
+    residual = classify(meta,pages,evidence,[(p,r,None) for p,r,_,_ in accepted])
+    _save(root / "residual.json", encoded(residual))
     ledger = balance(meta, pages, accepted)
     _save(root / "candidate.json", candidate(key, accepted, evidence))
     issues = exceptions(meta, pages, ledger, evidence)
@@ -206,7 +218,7 @@ def save(store, key, pages):
                 distinct=meta["count"], role=meta["role"], catalogue=key in PINS)
 
 
-def run(key, stage):
+def run(key, stage, names):
     from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
     config = StoreConfig.from_env()
     store = EvidenceStore(client_for(config), config)
@@ -240,6 +252,8 @@ def run(key, stage):
         require(all(k in HINTS and type(n) is int and n > 0 for k,n in holds.items())
                 and sum(holds.values()) == report["distinct"] - report["names"]
                 and len(shapes) == len(issues) and all(k in HINTS for k in shapes))
+        names.update(json.loads(_read(root / "names.json", LIMIT)))
+        add_balance(store, root, report)
         report.update(name_holds=holds, date_shapes=shapes)
         return report
 
@@ -260,6 +274,22 @@ def partition(meta, pages, accepted):
             links.append([p, r, token])
             groups.add(token)
     return links
+
+
+def add_balance(store, root, report):
+    residual = json.loads(_read(root / "residual.json", LIMIT))
+    counts = Counter()
+    examples = []
+    for p,t,r,reason,stamp in residual:
+        require(reason in {"header","other_grid","empty","month","syntax","calendar","century","no_name",
+                           "different_status","date_conflict","outside_period","name_conflict","second_pass","optional_seat"})
+        counts[reason] += 1
+        if reason in ("second_pass","optional_seat") and len(examples)<3:
+            require(type(p) is type(r) is int and 0<=p<2000 and 0<=r<5000 and dt.date.fromisoformat(stamp).isoformat()==stamp)
+            examples.append([p+1,r+1,reason,stamp])
+    source = report.get("tables_digest") or report["history_digest"]
+    report.update(residual_counts=dict(counts), date_examples=examples,
+                  residual_digest=retain(store,"observations",encoded(dict(source=source,rows=residual))))
 
 
 def historical(key):
@@ -286,6 +316,11 @@ def historical(key):
         distinct = len({v for _,_,v in links})
         require(0 <= distinct <= len(links) <= total)
         index = retain(store, "observations", encoded(dict(source=digest, links=links)))
+        add_balance(store, root, result)
+        proposal = _read(root / "proposal.json", LIMIT)
+        require(len(json.loads(proposal)) == distinct == meta["count"])
+        result.update(proposal=retain(store,"observations",proposal), size=len(proposal),
+                      names=sum(bool(r["name"]) for _,_,r in json.loads(proposal)))
         return dict(result, links_digest=index, matched=distinct == meta["count"], distinct=distinct,
                     repetitions=len(links)-distinct, outside_selection=total-len(links))
 
@@ -302,7 +337,12 @@ def main(args):
                 _save(root / "tables.json", encoded(pages))
             meta = OBSERVATIONS[args[0]]
             try:
-                links = partition(meta, pages, pdf_rows(root / meta["file"], *meta["layout"], coordinates=True))
+                from second_pass import project, classify
+                evidence = {}
+                accepted = list(pdf_rows(root / meta["file"], *meta["layout"], coordinates=True,evidence=evidence))
+                links = partition(meta, pages, accepted)
+                _save(root / "proposal.json",project(args[0],meta,accepted,links,evidence))
+                _save(root / "residual.json",encoded(classify(meta,pages,evidence,links)))
             except Exception:
                 return 0
             _save(root / "links.json", encoded(links))
@@ -310,11 +350,12 @@ def main(args):
         extract(args[0], Path(args[1]))
         return 0
     failed = False
+    names = {}
     for key in REGGIO:
         stage = {"step": "original"}
         try:
             with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
-                result = run(key, stage)
+                result = run(key, stage, names)
         except (Exception, SystemExit):
             failed = True
             result = dict(authority=key, status="blocked", **stage)
@@ -326,6 +367,14 @@ def main(args):
         except (Exception, SystemExit):
             result = dict(authority=key, tables_unverified=True)
         print(json.dumps(result, sort_keys=True))
+    stage = {"step":"initial"}
+    try:
+        with open(os.devnull,"w") as sink, redirect_stdout(sink), redirect_stderr(sink):
+            import withheld_recovery
+            result = withheld_recovery.run(names, stage)
+    except Exception:
+        result = dict(unverified=True, **stage)
+    print(json.dumps(dict(name_review=result)))
     return int(failed)
 
 
