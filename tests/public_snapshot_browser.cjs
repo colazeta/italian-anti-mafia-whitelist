@@ -6,7 +6,7 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,37);
+assert.equal(documents.length,38);
 assert.equal(new Set(documents.map(n=>n.authority_key)).size,29);
 const expanded=new Map([
   ['monza-e-della-brianza',{listed:[116,'2026-12-26'],applicant:[49,'2026-12-26']}],
@@ -14,11 +14,17 @@ const expanded=new Map([
   ['mantova',{listed:[222,'2026-12-26'],applicant:[44,'2026-12-26']}],
   ['novara',{listed:[10,'2026-12-26'],applicant:[244,'2026-12-21']}],
   ['ragusa',{listed:[209,'2026-12-26'],applicant:[42,'2026-12-21']}],
+  ['rovigo',{listed:[285,'2026-12-26'],applicant:[42,'2026-12-26']}],
   ['salerno',{listed:[696,'2026-12-26'],applicant:[352,'2026-12-26']}],
   ['sondrio',{listed:[132,'2026-12-26'],applicant:[27,'2026-12-26']}],
   ['varese',{listed:[199,'2026-12-26']}],
   ['vicenza',{listed:[266,'2026-12-21'],applicant:[91,'2026-12-21']}],
 ]);
+const rovigo=documents.filter(n=>n.authority_key==='rovigo');
+assert.equal(rovigo.length,2);
+assert.equal(rovigo.find(n=>n.population_scope==='listed').sha256,'35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e');
+assert.equal(rovigo.find(n=>n.population_scope==='applicant').sha256,'0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa');
+assert.ok(rovigo.every(n=>!corporateSeries.some(s=>s.key===n.source_key)));
 assert.equal(nationalData.authorities,106);
 assert.equal(nationalData.partial_authorities,32);
 const recentDocuments=new Map([
@@ -29,7 +35,6 @@ const recentDocuments=new Map([
   ['siena',['listed','2026-12-26',14,'219f281e59707e60301674589ded240346e462fd5b016a06b77288c07bbc6dc7',/Per Siena contiamo 14 iscrizioni/]],
   ['vercelli',['listed','2026-12-26',85,'33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43',/Per Vercelli contiamo 85 iscrizioni/]],
   ['isernia',['listed','2026-12-26',42,'5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b',/Per Isernia contiamo solo le iscrizioni/]],
-  ['rovigo',['listed','2026-12-26',285,'35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e',/Per Rovigo contiamo solo le iscrizioni/]],
   ['la-spezia',['applicant','2026-12-26',13,'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7',/Per La Spezia/]],
   ['vibo-valentia',['applicant','2026-12-26',218,'b394df6b6bb28e6268cfa5678741605e3189b9b04010b1a9884fc2debfdb8361',/Per Vibo Valentia/]],
 ]);
@@ -646,6 +651,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         assert.equal(await page.locator('#company-series-filter').isVisible(),groups.length>1);
         assert.equal(await page.locator('#pos-query').isVisible(),false);
         assert.equal(await page.locator('.documentary-note').count(),1);
+        if(key==='rovigo')assert.match(await page.locator('.documentary-note').textContent(),/285 iscrizioni verificate e 42 domande documentate.*Copertura parziale/);
         for(const row of groups){
           const role=row.population_scope;
           const [count,day]=expected[role];

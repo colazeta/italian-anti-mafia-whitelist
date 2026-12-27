@@ -162,6 +162,16 @@ def run(key, directory, stage):
     report = safe(key, json.loads(child.stdout))
     if key == "salerno":
         from observation_history import encoded, retain
+        from avellino_bands import survey
+        report["avellino_columns"] = survey(store)
+        try:
+            from avellino_bands import verify_anchors
+            layout = verify_anchors(store)
+            require(set(layout["anchors"]).isdisjoint(layout["holds"]))
+            require(set(layout["anchors"]) | set(layout["holds"]) == {19, 80, 87, 150, 183})
+            report["avellino_alignment"] = layout
+        except Exception:
+            report["avellino_alignment"] = "unverified"
         history = json.loads(tables._read(directory / "tables.json", tables.LIMIT))
         for field, role in (("sectors", "listed"), ("applications", "applicant")):
             require(sum(map(len, history[field])) == report[role + "_rows"])

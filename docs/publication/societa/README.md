@@ -387,3 +387,34 @@ Le due grafie non sono riconciliate. Non si presume un cambio di nome.
 Date, attività e stato derivano esclusivamente dalla versione corrente.
 La verifica vincola l’intera scheda alla sua impronta, senza trasferire
 identificativi. Riscontro riservato del 27 dicembre, run 52156485608.
+
+### Residui ordinari del 27 dicembre 2026
+
+Il confronto riguarda 143 posizioni. Le 140 schede aggiunte mantengono
+la data, lo stato e le attività della propria osservazione. Ogni riga
+è vincolata all’edizione e all’impronta della proiezione completa.
+Nessun nuovo codice, indirizzo o riferimento al rappresentante.
+
+| Prefettura | Schede | Nomi visibili | Residui |
+| --- | ---: | ---: | ---: |
+| Catania | 8 | 7 | 0 |
+| Imperia | 8 | 8 | 0 |
+| Napoli | 8 | 8 | 0 |
+| Ravenna | 8 | 8 | 0 |
+| Avellino | 6 | 2 | 3 |
+| Roma | 17 | 17 | 0 |
+| Macerata | 23 | 15 | 0 |
+| Bari | 28 | 27 | 0 |
+| Pescara | 34 | 34 | 0 |
+
+La domanda 1 di Catania è collegata per codice e sede alla sola riga 949
+degli iscritti della stessa edizione. A Macerata 12 nomi sono recuperati
+per codice e sede. A parità di date prevale il nome univoco. In mancanza
+di date identiche è necessaria la concordanza di tutti i nomi disponibili.
+Le cancellazioni riportate a Imperia restano distinte dalle domande pendenti.
+
+Ad Avellino il 1 settembre 2026, 130 delle 383 righe degli iscritti contengono
+più identificativi. Le 127 già consultabili sono segnalate nel fascicolo e nel
+CSV. Le righe 19, 80 e 87 rimangono minimizzate. Non attribuire la data della
+riga a singole imprese senza riconciliazione con il PDF. Nessuna espansione
+del denominatore sulla sola base del numero di identificativi.

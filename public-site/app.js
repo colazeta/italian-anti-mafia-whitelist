@@ -363,6 +363,7 @@ function documentaryNote(rows){
     'mantova':'Lo stesso foglio riporta iscrizioni e prime domande. Sono escluse le scadenze calcolate con formule.',
     'novara':'Le iscrizioni ripetute in più settori contano una volta. Le domande provengono da un foglio separato.',
     'ragusa':'Dieci sezioni consultate. Le iscrizioni ripetute contano una volta.',
+    'rovigo':'285 iscrizioni verificate e 42 domande documentate in due elenchi separati. Copertura parziale, stato attuale non verificato.',
     'salerno':'Ogni iscrizione verificata nelle dieci sezioni conta una volta. Per le prime domande la colonna «Stato attuale» è vuota.',
     'sondrio':'Due fogli distinti per iscrizioni e domande. Le iscrizioni ripetute in più settori contano una volta.',
     'varese':'Iscrizioni distinte nelle dieci sezioni. Domande escluse.',
@@ -377,7 +378,6 @@ function documentaryNote(rows){
     'trieste-observed-20261226':'Per Trieste contiamo 39 iscrizioni nella sola sezione I (terra e materiali inerti).',
     'vercelli-observed-20261226':'Per Vercelli contiamo 85 iscrizioni con date e identificativi concordanti. Sono escluse le righe in aggiornamento, scadute o dubbie. Le prime domande restano da verificare.',
     'isernia-observed-20261226':'Per Isernia contiamo solo le iscrizioni datate nelle tabelle con intestazione verificata. La fonte delle prime domande resta da individuare.',
-    'rovigo-observed-20261226':'Per Rovigo contiamo solo le iscrizioni datate concordanti nelle due letture del documento. Le domande e le righe dubbie restano escluse.',
     'la-spezia-observed-20261226':'Per La Spezia contiamo le 13 domande datate nella tabella della Prefettura.',
     'vibo-valentia-observed-20261226':'Per Vibo Valentia contiamo solo le domande datate e concordanti tra le due letture. Le righe ripetute o dubbie e l’elenco delle iscritte restano fuori dal conteggio.',
   };

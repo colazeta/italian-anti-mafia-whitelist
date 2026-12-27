@@ -640,3 +640,31 @@ def test_cagliari_blank_is_never_an_edition_wide_exception(monkeypatch):
         monkeypatch.setattr(ci,field,value)
     with pytest.raises(ValueError):
         ci.checked_small(body)
+
+
+def test_same_edition_reconciliation_preserves_ambiguity():
+    from types import SimpleNamespace
+    from white_list_archive.publishing.small_positions import repeated_name
+    parser = SimpleNamespace(_identifier=lambda r: r["code"])
+    base = dict(reference_date="2026-08-21", registered_office="Example", code="sample",
+                observed_listing_date="2025-01-02", observed_expiry_date="2026-01-02")
+    one = dict(base, name="ALFA")
+    two = dict(base, name="BETA")
+    assert repeated_name(base, [one,two], parser) == ""
+    assert repeated_name(base, [one,dict(two,observed_expiry_date="2026-01-03")], parser) == "ALFA"
+    assert repeated_name(base, [one,one], parser, application=True) == ""
+    for key in ("code", "reference_date", "registered_office"):
+        assert not repeated_name(base, [dict(one, **{key:"other"})], parser)
+
+
+def test_ordinary_names_keep_typography_and_strip_fields():
+    from white_list_archive.publishing.small_positions import ordinary_name
+    def clean(key, value):
+        return ordinary_name([dict(source_key=key,name=value)],1,None,{})
+    assert clean("roma-listed","+ ALFA SRL 00100")=="+ ALFA SRL"
+    assert clean("napoli-listed","ECO.IT SRL già ALFA")=="ECO.IT SRL"
+    assert clean("imperia-applicants","ALFA – CANCELLATA")=="ALFA"
+    assert clean("bari-listed","ALFA - 12345678901 - SEDE")=="ALFA"
+    assert clean("pescara-listed","ALFA – legale rappresentante X")=="ALFA"
+    with pytest.raises(ValueError,match="composite"):
+        ordinary_name([dict(source_key="avellino-listed",name="A B",identifiers=["x","y"])],1,None,{})

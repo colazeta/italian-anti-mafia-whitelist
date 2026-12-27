@@ -2,6 +2,60 @@
 import re
 
 
+def repeated_name(row, peers, parser, *, application=False):
+    code = parser._identifier(row)
+    if not code or not row["registered_office"]:
+        return ""
+    matches = [peer for peer in peers if peer["reference_date"] == row["reference_date"]
+               and peer["registered_office"] == row["registered_office"]
+               and parser._identifier(peer) == code and len(peer["name"]) > 1]
+    if application:
+        return matches[0]["name"] if len(matches) == 1 else ""
+    exact = [peer for peer in matches if all(row.get(field) and row[field] == peer.get(field)
+             for field in ("observed_listing_date", "observed_expiry_date"))]
+    names = {peer["name"] for peer in exact or matches}
+    return names.pop() if len(names) == 1 else ""
+
+
+def ordinary_name(records, ordinal, parser, sources):
+    row = records[ordinal-1]
+    name = row["name"]
+    key = row["source_key"]
+    if key == "catania-applicants":
+        return repeated_name(row, sources["catania-listed"], parser, application=True)
+    if key == "catania-listed":
+        if ordinal == 1826:
+            return ""
+        return name.split(" - ")[0].removesuffix(" P.IVA.")
+    if key.startswith("imperia-"):
+        return re.split(r" \d{11}\b|\s+(?:– )?CANCELLATA", name)[0]
+    if key.startswith("napoli-"):
+        return name.split(" già ")[0]
+    if key == "ravenna-combined":
+        return re.split(r" \d{10,12}$| VIA VICOLI ", name)[0]
+    if key.startswith("avellino-"):
+        if len(row["identifiers"]) != 1:
+            raise ValueError("Avellino composite row")
+        if ordinal == 51:
+            return name.split(" IN FORMA ABBREVIATA ")[1]
+        return name if ordinal == 2 else ""
+    if key.startswith("roma-"):
+        if ordinal == 1600:
+            return name.removesuffix(" ROMA")
+        if ordinal == 2073:
+            return name.replace(" VIA A R.L. BENZONI", " A R.L.")
+        return re.sub(r" \d{5}$", "", name)
+    if key == "macerata-listed":
+        if name in ("", "i"):
+            return repeated_name(row, records, parser)
+        return name.removesuffix("\\")
+    if key.startswith("bari-"):
+        return re.split(r"\s*-\s*(?:\d{7,}|[A-Z]{6}\d{2})| Si attesta | Il Tribunale ", name)[0].rstrip(" -")
+    if key == "pescara-listed":
+        return re.split(r"\b(?:legale|amministratore)\b", name, flags=re.I)[0].rstrip(" –-")
+    return name
+
+
 def recover_name(records, ordinal, parser, sources=None):
     row = records[ordinal-1]
     name = row["name"]
@@ -51,11 +105,151 @@ def recover_name(records, ordinal, parser, sources=None):
         return " ".join(match.groups())
     if key == "caltanissetta-listed" and ordinal in (179, 391):
         return name.split(" [già ", 1)[0]
-    return name
+    return ordinary_name(records, ordinal, parser, sources)
 
 
 # Complete projected row hashes, including edition, status, dates and empty code fields.
 APPROVED = {
+    ("catania-applicants", "2026-11-06", 1): ("SRL", "e8170876b2bf0e399f2584e1f7d2af67cfe05feb381589a9f178d7106e4571eb"),
+    ("catania-listed", "2026-11-06", 1): ("SRLS", "4a198bc79f4bb5b7553fcf203dc845a059160fffc882e158d42858ec065ea9fa"),
+    ("catania-listed", "2026-11-06", 833): ("", "d019701754829e1a1b8fc15ff8eb7a2d03823cd8816fd371ddd0015d6b6cfb12"),
+    ("catania-listed", "2026-11-06", 1035): ("", "e31f38571b286f59a923416f1e6ccb1d1c8389834452b763d6eb7f1707dc4d17"),
+    ("catania-listed", "2026-11-06", 1198): ("SRL", "332d14e9cd2e7bd39fe5ae93b40c3c1ef7482c5a475d80016a45b5e266d4eda9"),
+    ("catania-listed", "2026-11-06", 1770): ("SRL", "7560d6029049f249022de00841b50263a3d45227ccdd46603c46838a87634cd6"),
+    ("catania-listed", "2026-11-06", 1803): ("SRL", "29e5eaec4109d657dbf51cc1414f31d1f8ca729a2793042bac574945ee63fe46"),
+    ("catania-listed", "2026-11-06", 1826): ("", "76d7eeb75b1cd41f07042355433732309edf088a75b45e47ade027d8b4b6f867"),
+    ("imperia-applicants", "2026-09-18", 16): ("SRL", "52f1ed2c13ed15398b4ce48da81538173ec9ea2a1e1946e717aaa333ce95a997"),
+    ("imperia-applicants", "2026-09-18", 58): ("", "0e50412a5912314aa6ebc42eb10ce2eb605a9e0c80d353cfb92311935de74ad3"),
+    ("imperia-applicants", "2026-09-18", 69): ("", "1994e64f029d69e1b438c8740a4fad7b0152bfeb8fcb90ea33eb424ebb5ab547"),
+    ("imperia-applicants", "2026-09-18", 79): ("", "74f201170c746a9d31998e375c6eb8120218acc5054509b2e7add446cde6781c"),
+    ("imperia-applicants", "2026-09-18", 131): ("SRL", "2716a6613a2e97045998075f4614f308b61f35fcb748abb35e649bb9607b54fb"),
+    ("imperia-listed", "2026-09-18", 21): ("SRL", "bcad1d70c9d7faba2f5d58431013e62fbdaac34d4d07e800bacb6289e1602260"),
+    ("imperia-listed", "2026-09-18", 51): ("SRL", "85ff5a620930b11e31a2d67f6092fc7ee10d9d1a109c840e4ad3668962592e9a"),
+    ("imperia-listed", "2026-09-18", 141): ("SRL", "ad73608ceed2fa983a85f54be41c428ff342cc97c1fc83d68272b59d41e2c21e"),
+    ("napoli-applicants", "2026-09-13", 416): ("SAS", "a6a95bbcce73222edb5cab2403350ff87e7556a7992115686bbf536824a98215"),
+    ("napoli-applicants", "2026-09-13", 735): ("SRL", "4dc1e09ca03c68c3c823d998c122d28788334334e4fa0f11dd16127b5da722c9"),
+    ("napoli-applicants", "2026-09-13", 779): ("SRL", "cbc4dd812dc8138a8d84419fcc3f887d8b3c492b9d1dcbd2d6e185486144f47e"),
+    ("napoli-applicants", "2026-09-13", 1325): ("SRL", "ef01cf0e31b255018d9a47756fa148a5b08af9c8d4d3baff64b25c267c0bf69d"),
+    ("napoli-listed", "2026-09-13", 402): ("SRL", "3d470a030a5c7a5ba3b939bcb3990dab25774326ae5332a37ffb817ea6bfb21e"),
+    ("napoli-listed", "2026-09-13", 412): ("SRLS", "b7184cbd3dc821d7e51af419689583f6a41bda1580fe6a7601a0f2d5a6e154c0"),
+    ("napoli-listed", "2026-09-13", 1911): ("SRL", "9b621beb6edd13188fb42af1841d0e1ea9b2b3f44d9c1183eb564467657a9f0e"),
+    ("napoli-listed", "2026-09-13", 2221): ("SRL", "ffa7fe5dfc8179dc24c9ae59d34e904d009aa28f2ffe6532f79a185bbf970a16"),
+    ("ravenna-combined", "2026-09-17", 13): ("SCARL", "f247f46402bed188d40f7ccf558a16ab35e2d2bfb127425bfdd7ab6fc398e875"),
+    ("ravenna-combined", "2026-09-17", 58): ("", "ac3d4c15f1bcd44459c6133b7e1476b9c34a0af21e1f19d6279afa200cddc052"),
+    ("ravenna-combined", "2026-09-17", 116): ("COOP", "80e06dd97f2910857167194f9c5aed2997e2803aa7f47161bb2d14b1e9ee921f"),
+    ("ravenna-combined", "2026-09-17", 180): ("", "a9b6129ed7294a7ad150a4871ef6e75f654fceb367b3ece304c4ceb30180d390"),
+    ("ravenna-combined", "2026-09-17", 204): ("", "b0be5df3c21924597688936ac9eec2c66d7b1d1a5cc35d1c8e99eec6a39e6081"),
+    ("ravenna-combined", "2026-09-17", 268): ("SRL", "a34575714aadc31ecfada6fa5d31433e1b6cb82f4122ffc0d024cc49392985be"),
+    ("ravenna-combined", "2026-09-17", 504): ("SRL", "d1ceddf76fe80ff9f3570863bb022228efee906f395eccb0e970131c4bd99835"),
+    ("ravenna-combined", "2026-09-17", 575): ("SRL", "f98816889d321d3d89e3c4114738d09f7b799046d6a976ddc5de9924b2d54410"),
+    ("avellino-applicants", "2026-09-01", 2): ("SRL", "4883225fdf46be6f2daea603349d09165385fa0ed4f402ec472ad4ff3e7f7f37"),
+    ("avellino-applicants", "2026-09-01", 37): ("", "8c6b96fe676334571259f5e13f18d7cd2a7879a3bfd5342fc509cc8454897640"),
+    ("avellino-applicants", "2026-09-01", 51): ("", "4344ff5495949984897bc6c85ad45ef53280d84f9bd2163452e018395684a80e"),
+    ("avellino-applicants", "2026-09-01", 198): ("", "bc83ed1d8c992c507e07b4b1ee238e723a92f5d56bcb4ff871a5f1826edf011e"),
+    ("avellino-listed", "2026-09-01", 150): ("", "b1e91bd4c175fecc9c4c7ad7f9791eed072710abf7b54fb81a3bca4fa11e0c33"),
+    ("avellino-listed", "2026-09-01", 183): ("", "92a935b2724dcab4427e195a8d2c9c236505b4f64fc209851b5f51800c023cf0"),
+    ("roma-applicants", "2026-09-14", 35): ("SRL", "f26d3bc94520ed803e7037fb87dde6d9ddb87636a7e1ae13a3433898726037b5"),
+    ("roma-applicants", "2026-09-14", 162): ("COOP", "589a5045d518fe8dbf10c7e001fba7dfbf53430a74e07f50c521b2cf48bea80e"),
+    ("roma-applicants", "2026-09-14", 167): ("SRL", "e2bceab5e4cd1b824afaa284bfa80f8b57b84fedc2f02177520fdcc37071ce95"),
+    ("roma-applicants", "2026-09-14", 880): ("SRL", "eafadeb58b2a5f9db2cb4d70fd26a3eb11e2bc0190e40b23842bc9ca699932c2"),
+    ("roma-applicants", "2026-09-14", 882): ("SRLS", "2272cdefa08eee7609113886ad5f956fe82dbd98ed73e52c6b02ab6c65d19e73"),
+    ("roma-applicants", "2026-09-14", 1066): ("SRL", "b344be97eb72d35968cf16cbd6fb74d561ba68d75d17842a1ca50bc768ef73cc"),
+    ("roma-applicants", "2026-09-14", 1440): ("", "24956a935996c28517a6b5583ec9e5462b7f9d7fb1896833232e7152b73b4cd5"),
+    ("roma-applicants", "2026-09-14", 1495): ("SPA", "4a3eb019cb1bd2e64c4f67ab0221bf8c2c3c2f8490a1287595cc717857b84e39"),
+    ("roma-applicants", "2026-09-14", 1600): ("SRL", "14029979e52b86073dfdca8080ce0616e6e94abfd3335452424a93fd06c13ccd"),
+    ("roma-applicants", "2026-09-14", 2073): ("SCARL", "0546644631a4cf7fd65d9f64c8b96bfe5dc0982944be9e71ba47b780afc3e507"),
+    ("roma-applicants", "2026-09-14", 2113): ("SRLS", "33ca44d6eb257c93976d725263136a9cb7dc8d17f4e0e8209221eec81a145b61"),
+    ("roma-applicants", "2026-09-14", 2138): ("SRL", "710097d228526e0ed6df9b88ea665ce00f8119b3e0dbdd080b4cd37f9cca6247"),
+    ("roma-listed", "2026-09-14", 1): ("SRL", "de0b8badee8ead1bfc8a8ef465b18c697494e2b11fc1337072947ea327856c5c"),
+    ("roma-listed", "2026-09-14", 52): ("SRL", "a9f5a2a47944117fe839ee9b21500cb87c5408666654eeb6d893d4ed78e2a381"),
+    ("roma-listed", "2026-09-14", 1260): ("SRL", "76efdb2d5f240b50b3e7ad2f3e279daaf843bbac1a956af781ab154ee61099a7"),
+    ("roma-listed", "2026-09-14", 1675): ("SRL", "37837d5dd1f7cdb73f4a29943bb8f4ba5f6857ac5898c230db400a4707228346"),
+    ("roma-listed", "2026-09-14", 1861): ("SRL", "2f6a271c235aacd6faa692c2134dd4b583bae262167b2c052702a23d6b6d4187"),
+    ("macerata-listed", "2026-08-21", 104): ("SAS", "ee885e3a74503bfdf30f058e01946b893f509209d1bb0ff7f739cbacc2bad55e"),
+    ("macerata-listed", "2026-08-21", 145): ("", "9aff23927fcf2ae7e19d9b1abbaa0ac3ec49ff92c7a723067cc004a33aab58fc"),
+    ("macerata-listed", "2026-08-21", 146): ("SRL", "9c2a1f5e366f53ab3c85499d0b8dc8903982d34980f0fe4119b5c3a853f3eef7"),
+    ("macerata-listed", "2026-08-21", 147): ("", "ead3fb15ab2cbf2ed1a2b73a81979af79d621187464f3d88f267f7b1eb3417d1"),
+    ("macerata-listed", "2026-08-21", 340): ("", "a8a5b38c36c9e4e8dc200274db4906cd8008626ff65e954d71847b59b4edf431"),
+    ("macerata-listed", "2026-08-21", 341): ("", "8966c92f52be069c5c46c4da356af6c7378c7ee76a7cd2c8785e5cedf139940f"),
+    ("macerata-listed", "2026-08-21", 342): ("", "f4d5b3b9219b73e6d55473e84dfc3e49f231cf453662780b2ba5e39239fdc386"),
+    ("macerata-listed", "2026-08-21", 343): ("SNC", "906f58f9d01f9b94f715e5c24ae99423b84a5f8c60d73388abc41284e2af1671"),
+    ("macerata-listed", "2026-08-21", 410): ("", "ee53d4f9854a50fc030640ee1de75e7b2c4bfdaa19906684e15f8d7032034371"),
+    ("macerata-listed", "2026-08-21", 433): ("", "240e27067bec0540eee6f150da9ae0420bd03c77526e355080f665d123321569"),
+    ("macerata-listed", "2026-08-21", 484): ("SRLS", "b570d9f6d7522c62246b9412dd628d27c750e7f2350e389fb249dcf390b6b81d"),
+    ("macerata-listed", "2026-08-21", 494): ("SRL", "57b54d5f597b1b544181b500f4e6f9c2ca8e3440d866c42bb5fba30960099e5b"),
+    ("macerata-listed", "2026-08-21", 535): ("SRL", "3ac9cf06a180461dfe38675d5d08d894d26cda0e2a963d5f1cf26fbea2243882"),
+    ("macerata-listed", "2026-08-21", 536): ("", "0923419c330944ed3568c8f79a80cd3db564069c6002889de68a41d4a8347b32"),
+    ("macerata-listed", "2026-08-21", 537): ("SRL", "d1bf829de472a531153cc039d0b1c39291fba38b48da390e0a2828363db10bc7"),
+    ("macerata-listed", "2026-08-21", 538): ("SNC", "de84149c64449192f539d0c1203ec1d83ffdb453a7aa69eee033b846ba9a72f7"),
+    ("macerata-listed", "2026-08-21", 952): ("", "15218f1bc7ae98f5aad35e2c8c6406fbe66c645a122ad41c2ff91c8facd0dc2d"),
+    ("macerata-listed", "2026-08-21", 1005): ("SRL", "009d54a121b0bba23433c5b7b40949e5d00cf79369b01ab1fb464e797be77fee"),
+    ("macerata-listed", "2026-08-21", 1006): ("", "447bb37a98e76532965dddd5882be73d0b299855e69af92e2125b38ee6d8d829"),
+    ("macerata-listed", "2026-08-21", 1007): ("SAS", "9dce3bd12660bb236408f45c6175565ad3b4c7ee933d3dca2231dc99f71aea06"),
+    ("macerata-listed", "2026-08-21", 1008): ("", "a96b48620ecd5a58f1012a2dbe0f70e8c16c1c3a6a7dae50eb6a710d1e80e3d7"),
+    ("macerata-listed", "2026-08-21", 1099): ("COOP", "4457434b20f6df37c721b466750b5387eeb8f8d48c5bc49e2afe82366f800bd6"),
+    ("macerata-listed", "2026-08-21", 1182): ("", "ab73d58829bf183a2274334843b4f3be82b6714ce212d9feddf27b0d5e5a2f0b"),
+    ("bari-applicants", "2026-08-31", 1): ("", "5c3d769271391508c73a466dc0e484b457ceb144e738781c663bcea78d2676d6"),
+    ("bari-applicants", "2026-08-31", 32): ("SRL", "49ff28bf7d3983d485125458d594f9b3cac5ddc86332b378aff716790c19cf7c"),
+    ("bari-applicants", "2026-08-31", 35): ("SRL", "e5f449891329c23d4c0b34b3fb52e688e9a3ddb78b0c1f4a2f80aecce3eecf22"),
+    ("bari-applicants", "2026-08-31", 161): ("", "7bb6d66f914112886c06ddfd7c51d1f444bfdca891e7851bb4dc636f50f8a922"),
+    ("bari-applicants", "2026-08-31", 277): ("SRL", "2cdbd152b1fb79b93156cf294b51718b1658408f094e89a1d3b5e3699e241dbd"),
+    ("bari-applicants", "2026-08-31", 310): ("", "ac901d755001571adc5745d4be115ac7fe5901f90958326402750b23796561e7"),
+    ("bari-applicants", "2026-08-31", 352): ("", "874cde57905fb6862fa84dd6ba0553a0eeeb019a443190177f4c50de3669aea9"),
+    ("bari-applicants", "2026-08-31", 460): ("", "fcdcc23bf47cc72b9271cf67ca1b0538b721b72be45f3ec0412fa91f1dfa5926"),
+    ("bari-applicants", "2026-08-31", 525): ("SRLS", "a7ec6193aa6d3e51f9d0f2bbda863ebe1e3a84bfef74b230fa70a950e13df751"),
+    ("bari-applicants", "2026-08-31", 544): ("SRL", "ae860da82de3bfbe6e0c9993164d47063af621561f13057de8d649830bf1509f"),
+    ("bari-applicants", "2026-08-31", 590): ("SRL", "0452c179f0f0af687935644a1bb23c5ddb9de7217d4188536764545830e01221"),
+    ("bari-listed", "2026-08-31", 20): ("SRLS", "e1c56a135918176980a624673e61feedf05df51e565af22beaeb70fc880b4889"),
+    ("bari-listed", "2026-08-31", 67): ("SNC", "36989f866069694b8e993e7c208039e0fbfb6b1145aa7628d0992500c26f0c5d"),
+    ("bari-listed", "2026-08-31", 79): ("SRL", "16826f684234dbd8cbb501af7af0d3d61d00e25b0156232b26b3f620a454447d"),
+    ("bari-listed", "2026-08-31", 357): ("SRL", "ada350a085bffb5d587455b983ef4c952c38b0c3883e3f2cf7f403d314186c7a"),
+    ("bari-listed", "2026-08-31", 377): ("SRL", "09140614e1055cff2064ea3317caffce0591c88898cc59ce32efe201ec91eb26"),
+    ("bari-listed", "2026-08-31", 400): ("SRL", "b03516ef032f6beed1e8506e84dd2e0f9611049ab226b79fb6013e9e978fc8d3"),
+    ("bari-listed", "2026-08-31", 438): ("", "293efb6a4ea5043a522b3fabb6c5f29021f6a2b516183a15ed04560348710053"),
+    ("bari-listed", "2026-08-31", 559): ("", "ff234f9b674de53a1f8fa66e25bdd2c1ee867aaa7feefe954bca71320a5fc97e"),
+    ("bari-listed", "2026-08-31", 612): ("SRL", "a7895e5a6c8104d439be12a5df2128dedba46a4a1ed8c30552a4ff447c79a576"),
+    ("bari-listed", "2026-08-31", 625): ("SNC", "42b7e039b59f225aca227acd85744b4b7e0b194a7ccf8976d32875d01510d40b"),
+    ("bari-listed", "2026-08-31", 635): ("", "658376a6e76575dba9e589e83241830891516b39c305d26415e47332f496cc46"),
+    ("bari-listed", "2026-08-31", 725): ("SRL", "7d79c404c3c13c7fbdba48f525455bc9c397a83700977ec0cb55c502aa4d9f2a"),
+    ("bari-listed", "2026-08-31", 813): ("SRLS", "24c2ff9a69587412fbc945f1039c1b0bd77dc0c0f849e3e2203e585d208dd0c9"),
+    ("bari-listed", "2026-08-31", 868): ("SNC", "5b5a38ec1d59cb0c0a29819776ec1c700d06efe1e1f2dabef2b224566d1aec75"),
+    ("bari-listed", "2026-08-31", 931): ("SRL", "b0e1150cbcb087fdde867aaff0c5a1069fb7a7f167e8dd53d5d95da9e4316de9"),
+    ("bari-listed", "2026-08-31", 939): ("SRLS", "0c1410d3e48332aced5f6c198cbf85c4a20e9a09c92a21be6b83d37506fbf713"),
+    ("bari-listed", "2026-08-31", 1060): ("SRL", "6dfdbd1cc2ae85075206811372a926bf0d427493547c06f77f3c454a58055d9f"),
+    ("pescara-listed", "2026-09-16", 10): ("SRL", "67692bd63c173fa43a9dcbf1d88d8cbb22c958682a59063d73a8470d2d5014fa"),
+    ("pescara-listed", "2026-09-16", 43): ("COOP", "2279cd179d3e79bca59a61c7c7be2ec58b432d2cee3ec43941b6ec74bd1e7256"),
+    ("pescara-listed", "2026-09-16", 53): ("SRL", "4e76320eae55d0cb1129435eaa5363108eb6ecfcd4c15bfe61677d516d7d0c31"),
+    ("pescara-listed", "2026-09-16", 64): ("SNC", "8575366c278c6bdb12e1c6896f1225495157f097b08bfd746615ee37feacea15"),
+    ("pescara-listed", "2026-09-16", 138): ("", "cc0cd8f9dc6ea3f4e3f00540d8b4a9dd72502e6f4917d5224a8dfd42f88c50f0"),
+    ("pescara-listed", "2026-09-16", 164): ("", "c3c9038c3c4c9f981180900b62dc5cbdbaedccbfa21703d7708e13211d6a77d5"),
+    ("pescara-listed", "2026-09-16", 172): ("SNC", "9f534fa4e9324336426f9a895ed3b04db0037febfe74862be326c9c21a3c57ea"),
+    ("pescara-listed", "2026-09-16", 174): ("SRL", "08823cec4e5fcc1f4712cd6f7091a305ef210320e0981d3f2b03b6473ed88c47"),
+    ("pescara-listed", "2026-09-16", 179): ("SRL", "e99eeed404a407a8ab30088ac167a10d4e5051d01ff6eca09893153f4fddb32d"),
+    ("pescara-listed", "2026-09-16", 190): ("", "aa07d2c258206c021895480d635486e17e299f033a5e0fab5a2ca30a4f49b460"),
+    ("pescara-listed", "2026-09-16", 204): ("SRL", "01ab6ea6ca2fb0199c88bfb5adcb860debfa0b62f0111081a0fcdbb310191a15"),
+    ("pescara-listed", "2026-09-16", 229): ("SNC", "3d944d0aa9835a38b67983c2e53705b8f00f0a623bac676e2d8860c6b6bea15f"),
+    ("pescara-listed", "2026-09-16", 247): ("SAS", "b07bda28c337882a960d17a5397e871180d2239c491d17c9f299c071c1faa996"),
+    ("pescara-listed", "2026-09-16", 249): ("SAS", "0f98c67530d851c7b36b3f33da8f734dec0d82aea9bf525b813e09b0b48dad6f"),
+    ("pescara-listed", "2026-09-16", 272): ("", "7824fd49581a2efb3fa24f805cbf3c043186e460f89e3a132b287dc4d61f351a"),
+    ("pescara-listed", "2026-09-16", 327): ("SRL", "ae445602e4bb2ffee1f3f75ab1acd71237d4287155fc8f9e7a5b3f8e327519b1"),
+    ("pescara-listed", "2026-09-16", 359): ("SRL", "5e04c1d3bc78bf88fc668271c2cee9fb625053746d4ac02ddbf4978d98a8c0a8"),
+    ("pescara-listed", "2026-09-16", 381): ("SNC", "c267965bc6aa65e0c5c164339cc1b55022ec43e7b6b6f68cda833e6368b1df0a"),
+    ("pescara-listed", "2026-09-16", 406): ("SRL", "f174bb0c6c0f2ca56ad471c2f686ce04dc83ae0312d957390788cc3a801f3d57"),
+    ("pescara-listed", "2026-09-16", 424): ("", "3f2f9869ed8c1d9c32be4ddad6e9d94a81d6b21cd57527aea16fe505a6fb5e28"),
+    ("pescara-listed", "2026-09-16", 433): ("SRL", "3d75930bad49d3ab4cf1fc73096c9ec9ea457ea8d94f54e28e9211417e7acb6a"),
+    ("pescara-listed", "2026-09-16", 436): ("", "45afe234834d4e4e45ce4ab7ecc85083467bdc16b0b37eba202ce07dd6e5df2e"),
+    ("pescara-listed", "2026-09-16", 447): ("SRL", "061c0d324c54e4c153841198480b55f77114c60b88342c6b4ad012579cad85ab"),
+    ("pescara-listed", "2026-09-16", 481): ("SRL", "61454b45ce37df679a91fc5bc815e909bdc94004dfea1ca3906298c6dcfa5f4e"),
+    ("pescara-listed", "2026-09-16", 485): ("SRLS", "2cf2533ca680efc9cae121c357df7a36e18fa0ece6135e5179fc1b9e6e81eb87"),
+    ("pescara-listed", "2026-09-16", 492): ("SRL", "60bb073837818e71560efb752c949857aaf0f4cf1511dda301df1525c64bd9d6"),
+    ("pescara-listed", "2026-09-16", 518): ("COOP", "6c78c4008371a05fd8630e73b14ca743833406cffd46402f8aaaf513a648933c"),
+    ("pescara-listed", "2026-09-16", 526): ("SRL", "9dd546592cbc62e7354d338a0ea9a5034aba1b08da4c3a9a03ee5163e3885358"),
+    ("pescara-listed", "2026-09-16", 538): ("", "01fd17d835f7bf917703a3e70bb20d05573ff473cc13108a949846cb79794db4"),
+    ("pescara-listed", "2026-09-16", 557): ("SRL", "040ac550b1c2e9cdeef7fc6e37717c670df17feef80bb82e8346b3b22dfb082b"),
+    ("pescara-listed", "2026-09-16", 568): ("", "ec0f9d80f0b6c67a2e885e5c79a290fd568da1fbe66a1c7452d7c276c2d6c1c3"),
+    ("pescara-listed", "2026-09-16", 581): ("", "9e265ef6347b67bcd66dc168bc70ff158fdf7a6e883363e179f0232afe47e298"),
+    ("pescara-listed", "2026-09-16", 595): ("", "9a982f83539c1cc0bd2fd3a1834c3886ba49ec1dd093a4f3a30d56ef3471ede5"),
+    ("pescara-listed", "2026-09-16", 599): ("COOP", "8cec347d4e7dccffd52cc0ae4442dcf9c54eb2d95bc6c09d2ddef7ea2cf91d09"),
     ("agrigento-applicants", "2026-09-04", 79): ("SNC", "ae6d7358cc8db087c2fe27d64c8c0765c2c0d3c9543b04dc4647eba69a3a8fd3"),
     ("agrigento-applicants", "2026-09-04", 169): ("", "b002fdb2a60b7f033570c99b71378c8a412c591a0bf2327338519aef473ff107"),
     ("agrigento-listed", "2026-09-04", 211): ("SRL", "162edd74bf299aef6a47aea3e35541b156ac7719ed7b0bbfa3bc40b914c8eaad"),

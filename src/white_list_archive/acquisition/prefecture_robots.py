@@ -101,7 +101,8 @@ def generate_catalog(root=Path('.')):
             'allowed_hosts': sorted({urlsplit(u).hostname for u in pages | {x['url'] for x in resources}}),
             'sources': resources, 'population_mapping_reviewed': bool(approved),
             'discovery_source': 'data/monitoring/national_coverage.json',
-            'max_depth': 2, 'max_requests': 60, 'time_budget_seconds': 150})
+            'max_depth': 2, 'max_requests': 140 if key == 'cosenza' else 60,
+            'time_budget_seconds': 600 if key == 'cosenza' else 150})
     return {'schema_version': 1, 'robots': robots}
 
 
@@ -384,6 +385,30 @@ def _capture_history(robot, old):
     } for index, capture_id in enumerate(capture_ids)]
 
 
+def pistoia_pdf_check(robot, resources, captured, at, errors, pending):
+    """Report the selected PDFs independently. Never suppress the HTML failures."""
+    if robot['authority_key'] != 'pistoia':
+        return None
+    hub = 'https://prefettura.interno.gov.it/it/prefetture/pistoia/evidenza/white-list'
+    def archived(url):
+        item = resources.get(url, {})
+        return bool(url in captured and item.get('last_checked_at') == at
+                    and item.get('resolved_url') == url and item.get('sha256')
+                    and item.get('sha256') == item.get('archived_sha256')
+                    and any(e.get('http_status') == 200 and e.get('sha256') == item['sha256']
+                            and e.get('capture_id') in item.get('capture_ids', [])
+                            for e in item.get('capture_history', [])))
+    selected = robot['sources']
+    verified = [s['population_scope'] for s in selected if archived(s['url'])
+                and resources[s['url']]['sha256'] == s['approved_sha256']]
+    return dict(hub_archived=archived(hub), verified_selected_roles=sorted(verified),
+                selected_pair_verified=(len(selected) == 2 and len({s['url'] for s in selected}) == 2
+                                        and sorted(verified) == ['applicant', 'listed']),
+                html_forbidden=sum(e.get('http_status') == 403 and e['url'] in robot['landing_pages']
+                                   and e['url'] != hub for e in errors),
+                pending=len(pending))
+
+
 def run_robot(robot, previous=None, *, mode='capture', store=None, work_dir=Path('/tmp/white-list-robots'),
               fetch=fetch_url, force=False, pause=0.4, clock=time.monotonic):
     if mode not in ('check', 'capture') or store is None:
@@ -559,7 +584,9 @@ def run_robot(robot, previous=None, *, mode='capture', store=None, work_dir=Path
     status = 'partial' if errors or pending else 'changed' if changed else 'baseline' if not previous else 'unchanged'
     if previous and new and status == 'unchanged':
         status = 'changed'
-    return {'authority_key': robot['authority_key'], 'checked_at': at, 'status': status,
+    check = pistoia_pdf_check(robot, resources, captures, at, errors, pending)
+    return {**({'selected_pdf_check': check} if check is not None else {}),
+        'authority_key': robot['authority_key'], 'checked_at': at, 'status': status,
         'mode': 'capture', 'requested_mode': mode,
         'last_successful_check_at': at if status != 'partial' else previous.get('last_successful_check_at'),
         'requests': len(seen), 'changed_urls': changed, 'new_urls': new, 'captured_urls': captures,
@@ -605,6 +632,10 @@ def main():
         result['robots'][robot['authority_key']] = report
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2)+'\n')
+        if 'selected_pdf_check' in report:
+            print('pistoia_pdf_check', json.dumps(report['selected_pdf_check'], sort_keys=True))
+        if robot['authority_key'] == 'cosenza':
+            print('cosenza_frontier', len(report['pending_urls']), 'pending', len(report['errors']), 'errors')
         print(robot['authority_key'], report['status'], report['requests'], 'requests', len(report['captured_urls']), 'captures')
 
 

@@ -84,7 +84,32 @@ window.createCompanyIndex=async function(data){
     const prefix=/^[\s\p{Cf}]*[=+@-]/u.test(cleaned.normalize('NFKC'))?"'":'';
     return '"'+prefix+cleaned.replace(/"/g,'""')+'"';
   }
+  const avellinoMixed=new Set([4, 5, 7, 8, 9, 10, 14, 15, 16, 18, 20, 29, 30, 33, 37, 38, 41, 42, 44, 50, 51, 53, 55, 56, 60, 61, 62, 63, 64, 65, 66, 68, 69, 71, 72, 73, 75, 77, 78, 79, 82, 85, 86, 88, 90, 91, 92, 96, 97, 108, 109, 112, 120, 126, 128, 129, 131, 133, 135, 136, 137, 138, 139, 148, 149, 155, 161, 165, 169, 180, 184, 189, 192, 193, 194, 196, 197, 202, 206, 207, 213, 214, 215, 216, 217, 222, 223, 241, 242, 256, 268, 269, 275, 277, 282, 284, 288, 300, 301, 302, 304, 306, 307, 308, 309, 320, 322, 326, 327, 328, 329, 330, 334, 337, 339, 340, 341, 344, 345, 348, 349, 354, 357, 360, 362, 365, 376]);
+  function mixedRow(r){
+    return r.position?.startsWith('avellino-listed/2026-09-01/') &&
+      avellinoMixed.has(Number(r.position.split('/').pop()));
+  }
+  function reviewNote(r){
+    if(mixedRow(r))return 'Riga con più identificativi. Nomi e scadenza non sono attribuibili con certezza a una singola impresa.';
+    return nameNote(r);
+  }
   function nameNote(r){
+    const p=r.position||'';
+    if(p==='catania-applicants/2026-11-06/1')
+      return 'Nome ricostruito dalla riga 949 degli iscritti della stessa edizione. Coincidono codice e sede. La domanda resta distinta.';
+    if(p==='catania-listed/2026-11-06/1826')
+      return 'Testo compatibile con un indirizzo. Denominazione da verificare.';
+    if(p==='avellino-applicants/2026-09-01/51')
+      return 'Denominazione abbreviata indicata esplicitamente nella fonte.';
+    if(!r.name && /^avellino-(listed|applicants)\/2026-09-01\/(37|198|150|183)$/.test(p))
+      return 'La riga contiene solo un frammento della denominazione.';
+    if(p==='roma-applicants/2026-09-14/2073')
+      return 'Denominazione ricomposta separando le parole della sede.';
+    if(p.startsWith('macerata-listed/2026-08-21/') &&
+      [146,147,343,494,535,536,537,538,952,1005,1007,1182].includes(Number(p.split('/').pop())))
+      return 'Denominazione ricostruita da altre righe della stessa edizione con codice e sede coincidenti. Le date restano quelle della singola riga.';
+    if(!r.name && (p==='bari-applicants/2026-08-31/1'||p.startsWith('macerata-listed/2026-08-21/')))
+      return 'Denominazione non recuperata dalla riga. Date conservate come riportate.';
     if(!r.name && r.position?.startsWith('cagliari-listed/2026-12-13/'))
       return 'Denominazione da verificare. La grafia differisce tra le due edizioni. Le date provengono dall’elenco del 13 dicembre 2026.';
     if(r.position==='pordenone-provincial-applicants/2026-09-01/27')
@@ -99,7 +124,7 @@ window.createCompanyIndex=async function(data){
     const lines=[columns.join(',')];
     for(const {series:s,row:r} of rows){
       lines.push([s.label,s.register,s.key,s.date,r.name,r.form,r.identifier,r.status,
-        r.listed,r.expiry,r.application,r.sections.join(' | '),s.url,nameNote(r)?'':r.source_name||r.name,nameNote(r)||r.annotation||'',r.abbreviation||'',r.single_member?'sì':'',r.previous_name||'',r.annotation_type||'',r.annotation_date||'',r.position||'',sourceCodes(r),r.status_text||r.status].map(csvField).join(','));
+        r.listed,r.expiry,r.application,r.sections.join(' | '),s.url,nameNote(r)?'':r.source_name||r.name,reviewNote(r)||r.annotation||'',r.abbreviation||'',r.single_member?'sì':'',r.previous_name||'',r.annotation_type||'',r.annotation_date||'',r.position||'',sourceCodes(r),r.status_text||r.status].map(csvField).join(','));
     }
     const url=URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');
@@ -494,8 +519,9 @@ window.createCompanyIndex=async function(data){
         ${grouped()&&n>1?'<button class="btn" type="button" data-expand-group>Mostra le singole posizioni</button>':''}</div></details>`;
       const dates=[['Iscrizione',r.listed],['Scadenza',r.expiry],['Domanda',r.application]].filter(([,d])=>d)
         .map(([label,d])=>`<span>${label} <b>${esc(displayDate(d))}</b></span>`).join('');
-      return `<details>${head(r.name||(nameNote(r)?'Nome assente nella fonte':'Denominazione omessa'),s,r.status)}
+      return `<details>${head(r.name||(nameNote(r)?'Denominazione da verificare':'Denominazione omessa'),s,r.status)}
         <div class="pos-fields">${r.position?'<span>ID presenza <b>'+esc(r.position)+'</b></span><span>Identificativi di fonte <b>'+esc(sourceCodes(r)||'Non esposti')+'</b></span><span>Stato nell’edizione <b>'+esc(r.status_text===r.status?statuses[r.status]:r.status_text)+'</b></span>':'<span>Codice societario <b>'+esc(r.identifier)+'</b></span>'}<span>${esc(r.form||'Forma non determinata')}${r.single_member?' unipersonale':''}</span>
+        ${reviewNote(r)?'<span>'+esc(reviewNote(r))+'</span>':''}
         ${r.abbreviation?'<span>Abbreviazione <b>'+esc(r.abbreviation)+'</b></span>':''}
         ${r.previous_name?'<span>Denominazione precedente <b>'+esc(r.previous_name)+'</b></span>':''}
         ${r.annotation&&!r.previous_name?'<span>Annotazione societaria <b>'+esc(r.annotation)+'</b></span>':''}
@@ -614,9 +640,9 @@ window.createCompanyIndex=async function(data){
       origin=el('list').children[index].querySelector('summary');
       origin.setAttribute('aria-current','true');
       dialog.innerHTML=`<div class="file-title"><button aria-label="Chiudi fascicolo" autofocus>← Registro</button>Fascicolo impresa</div>
-        <div class="file-name">${folder}<h2 aria-live="polite" id="dossier-name">${esc(r.name||(nameNote(r)?'Nome assente nella fonte':'Denominazione omessa'))}</h2>${esc(s.label)}</div>
+        <div class="file-name">${folder}<h2 aria-live="polite" id="dossier-name">${esc(r.name||(nameNote(r)?'Denominazione da verificare':'Denominazione omessa'))}</h2>${esc(s.label)}</div>
         <div class="file-tabs">${tabs.map((name,i)=>`<button aria-pressed="${tab===i}">${i===2?docIcon:mark(['registry','history'][i])}${name}</button>`).join('')}</div>
-        <div class="file-body">${nameNote(r)?`<p class="missing-date">${esc(nameNote(r))}</p>`:''}${panels[tab]()}</div>
+        <div class="file-body">${reviewNote(r)?`<p class="missing-date">${esc(reviewNote(r))}</p>`:''}${panels[tab]()}</div>
         <div class="file-footer"><button data-prev aria-label="Scheda precedente" ${ordinal===0?'disabled':''}>‹</button>
         <small aria-live="polite">${fmt(ordinal+1)} di ${fmt(named.length)}</small>
         <button data-next aria-label="Scheda successiva" ${ordinal===named.length-1?'disabled':''}>›</button>
