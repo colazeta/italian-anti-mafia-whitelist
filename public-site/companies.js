@@ -47,7 +47,7 @@ window.createCompanyIndex=async function(data){
         !text(row.identifier)||(!(row.position&&row.identifier==='')&&!/^[0-9]{11}$/.test(row.identifier))||
         ![row.listed,row.expiry,row.application].every(value=>value===''||date(value))||
         !Array.isArray(row.sections)||!row.sections.every(text))throw Error();
-      entries.push({series,row,query:fold([row.name,row.source_name||'',row.abbreviation||'',row.annotation||'',row.previous_name||'',row.annotation_type||'',row.annotation_date||'',row.identifier,row.position||'',...(row.source_codes||[]).map(c=>c.value),row.form,row.single_member?'unipersonale':''].join(' '))});
+      entries.push({series,row,query:fold([row.name,row.source_name||'',row.abbreviation||'',row.annotation||'',row.previous_name||'',row.annotation_type||'',row.annotation_date||'',row.identifier,row.position||'',sourceCodes(row),row.form,row.single_member?'unipersonale':''].join(' '))});
       if(entries.length%BATCH===0)await pause();
     }
   }
@@ -306,7 +306,7 @@ window.createCompanyIndex=async function(data){
       const dates=[['Iscrizione',r.listed],['Scadenza',r.expiry],['Domanda',r.application]].filter(([,d])=>d)
         .map(([label,d])=>`<span>${label} <b>${esc(displayDate(d))}</b></span>`).join('');
       return `<details>${head(r.name||'Denominazione omessa',s,r.status)}
-        <div class="pos-fields">${r.position?'<span>Identificativi di fonte <b>'+esc(sourceCodes(r)||'Non esposti')+'</b></span><span>ID presenza <b>'+esc(r.position)+'</b></span><span>Stato nell’edizione <b>'+esc(r.status_text===r.status?statuses[r.status]:r.status_text)+'</b></span>':'<span>Codice societario <b>'+esc(r.identifier)+'</b></span>'}<span>${esc(r.form||'Forma non determinata')}${r.single_member?' unipersonale':''}</span>
+        <div class="pos-fields">${r.position?'<span>ID presenza <b>'+esc(r.position)+'</b></span><span>Identificativi di fonte <b>'+esc(sourceCodes(r)||'Non esposti')+'</b></span><span>Stato nell’edizione <b>'+esc(r.status_text===r.status?statuses[r.status]:r.status_text)+'</b></span>':'<span>Codice societario <b>'+esc(r.identifier)+'</b></span>'}<span>${esc(r.form||'Forma non determinata')}${r.single_member?' unipersonale':''}</span>
         ${r.abbreviation?'<span>Abbreviazione <b>'+esc(r.abbreviation)+'</b></span>':''}
         ${r.previous_name?'<span>Denominazione precedente <b>'+esc(r.previous_name)+'</b></span>':''}
         ${r.annotation&&!r.previous_name?'<span>Annotazione societaria <b>'+esc(r.annotation)+'</b></span>':''}
@@ -330,8 +330,9 @@ window.createCompanyIndex=async function(data){
       const scope=JSON.stringify([presenceAuthority,filters.series,filters.state,filters.form,filters.section]);
       const base=previous&&previous.scope===scope&&query.startsWith(previous.query)?previous.rows:pool;
       companies=minimalOnly?[]:everything?pool:base.filter(e=>keep(e)&&(!filters.form||filters.form===e.row.form)&&
-        (!filters.section||e.row.sections.includes(filters.section))&&terms.every(t=>e.query.includes(t)));
-      previous=minimalOnly?null:{scope,query,rows:companies};
+        (!filters.section||e.row.sections.includes(filters.section))&&terms.every(t=>/^[a-z0-9_-]+\/\d{4}-\d{2}-\d{2}\/\d+$/.test(t)?e.row.position===t:e.query.includes(t)));
+      // Extending an ordinal changes the exact match instead of narrowing it.
+      previous=minimalOnly||query.includes('/')?null:{scope,query,rows:companies};
       matches=companies.concat(companyFilter||filters.kind==='company'?[]:groups.filter(keep));
       const active=[national&&filters.kind!=='compact'?el('kind').selectedOptions[0].textContent:'',filters.form,filters.section?'Sezione '+filters.section:''].filter(Boolean);
       el('active').textContent=active.length?' · '+active.join(' · '):'';
