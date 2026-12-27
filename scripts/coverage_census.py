@@ -300,6 +300,15 @@ def run():
     proofs, result = census(state, store, read('data/monitoring/national_coverage.json'),
                             read('data/publication/public_snapshot.json'),
                             read('data/source_registry/prefecture_robots.json'), revision)
+    # Keep the evidence history independent from publication decisions.
+    try:
+        from observation_history import run as retain_history
+        from white_list_archive.publishing.presences import exports
+        result["observation_history"] = retain_history(
+            store, state, revision, read('data/publication/public_snapshot.json'),
+            json.loads(exports(Path('data/publication'))['presenze.json']))
+    except Exception:
+        result["observation_history"] = {"unverified": True}
     # Keep the refresh review independent of the territorial census.
     try:
         from refresh_queue import inspect_refresh

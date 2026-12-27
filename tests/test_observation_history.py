@@ -1,0 +1,69 @@
+"""Private archive fixtures only, without external traffic."""
+import gzip
+import io
+from types import SimpleNamespace
+import pytest
+
+
+@pytest.fixture
+def history(monkeypatch):
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    import observation_history
+    return observation_history
+
+
+class Memory:
+    def __init__(self):
+        self.items = {}
+        self.client = self
+        self.config = SimpleNamespace(bucket="private")
+
+    def put_object(self, **args):
+        assert args["IfNoneMatch"] == "*"
+        if args["Key"] in self.items:
+            error = RuntimeError()
+            error.response = {"Error": {"Code": "412"}}
+            raise error
+        self.items[args["Key"]] = args["Body"]
+
+    def get_object(self, **args):
+        return {"Body": io.BytesIO(self.items[args["Key"]])}
+
+
+def test_complete_versions_and_repeated_occurrences(history):
+    store = Memory()
+    rows = [{"status": "expired_observed"}]*2 + [{"status": "renewal_update_in_progress"}]
+    original = history.encoded(rows)
+    key = history.retain(store, "observations", original)
+    assert history.retain(store, "observations", original) == key
+    assert history.retain(store, "observations", history.encoded(rows[1:])) != key
+    assert len(store.items) == 2 and gzip.decompress(next(iter(store.items.values()))) == original
+    store.items[next(iter(store.items))] = gzip.compress(b"changed")
+    with pytest.raises(ValueError):
+        history.retain(store, "observations", original)
+
+
+def test_reference_inventory_keeps_repeated_capture_and_missing_authority(history):
+    entry = dict(capture_id="first", sha256="a"*64)
+    state = {"robots": {"a": {"resources": {"url": {"capture_history": [entry, dict(entry, capture_id="second")]}}},
+                        "b": {"resources": {}}}}
+    result = history.capture_index(Memory(), state, "a"*40)
+    assert (result["roster"], result["with_references"], result["references"]) == (2,1,2)
+
+
+def test_catalogue_proves_day_when_timestamp_is_null(history, monkeypatch):
+    from white_list_archive.storage import catalogue_recovery
+    from white_list_archive.storage import capture_catalogue
+    key = "reggio-emilia"
+    meta = history.OBSERVATIONS[key]
+    event = dict(sha256=meta["sha256"], captured_at=None, capture_id="legacy")
+    state = {"robots": {key: {"resources": {meta["url"]: {"capture_history": [event]}}},
+                        "reggio-calabria": {"resources": {}}}}
+    seen = []
+    def lookup(*args, **kwargs):
+        seen.append(kwargs["capture_id"])
+        return dict(resource_url=meta["url"], resolved_url=meta["url"], captured_at="2025-12-21"), {}
+    monkeypatch.setattr(capture_catalogue, "CaptureCatalogue", lambda store: None)
+    monkeypatch.setattr(catalogue_recovery, "load_catalogued_capture", lookup)
+    assert history.locate(None, [state]) == {} and seen == ["legacy"]

@@ -275,3 +275,23 @@ e le esclusioni in ambiente riservato. Nessuna nuova edizione attribuita.
 ### Localizzazione storica dei gruppi XLSX di Brescia (#723)
 
 Il replay semantico può ricostruire i membri fisici dei gruppi della selezione del 10 settembre 2026 con il lettore originario, solo sui byte corrispondenti al pin. Il riferimento `s1:rN` identifica la riga effettiva del primo foglio già verificato dal parser, non l'ordinale dell'osservazione aggregata. Il controllo richiede copertura e unicità delle righe fisiche, corrispondenza delle osservazioni selezionate e rifiuta impronte diverse. I riferimenti esistono solo nel replay; l'output produttivo e le decisioni di pubblicazione restano invariati. Contabilizzare l'incremento soltanto dopo la prova del censimento semantico; se l'originale non è disponibile o non coincide, mantenere il residuo.
+
+## Conservazione integrale delle osservazioni · 27 dicembre 2026
+
+Per tutte le autorità, conservare anche le righe con periodo concluso, stato
+non interpretato o aggiornamento in corso. Non dedurre un esito dall'assenza
+successiva o dal superamento di una data. Non unire righe solo per nome
+o codice. Preservare ruolo, regime, versione del lettore, valori letterali,
+date e riferimenti fisici quando disponibili. L'archivio privato e le
+decisioni di diffusione hanno ambiti distinti.
+
+Il censimento protetto esistente esegue scripts/observation_history.py
+sullo stato congelato. In history/v1 nel deposito privato registra gli
+indici di acquisizione disponibili, i byte del registro di base verificato
+e la selezione nazionale con la revisione del robot. Scrittura condizionale
+per digest, compressione e rilettura integrale. I riferimenti non certificano
+la disponibilità di ogni originale. Una serie solo documentale non fornisce
+automaticamente osservazioni individuali. Il rapporto distingue le conferme
+dalle verifiche mancanti. Non rimuovere vecchie versioni durante il rollback.
+Per le due Reggio richiedere identificazione nel catalogo e rilettura del PDF
+del 21 dicembre prima di derivare schede. Nessuna modifica al perimetro pubblico.
