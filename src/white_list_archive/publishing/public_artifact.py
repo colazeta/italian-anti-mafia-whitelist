@@ -252,10 +252,23 @@ def prefix_stem(value):
 def _normalised(data):
     # Validate a copy against the original schema. The original source
     # value (including the qualifier) is always the value hashed and served.
+    from .official_names import parse, FIELDS
     series = []
     for group in data["series"]:
+        if type(group["rows"]) is not list or len(group["rows"]) > group["total"]:
+            raise ValueError("Invalid corporate row count")
         rows = []
         for row in group["rows"]:
+            if "source_name" in row:
+                derived = parse(row["source_name"], companies.FORMS)
+                if (set(row) != FIELDS | set("name form status identifier listed expiry application sections".split())
+                        or not derived or type(row["single_member"]) is not bool
+                        or any(row[k] != v for k, v in derived.items())
+                        or row["status"] not in companies.STATUS or not companies.valid_number(row["identifier"])
+                        or any(companies._date(row[k]) != row[k] for k in ("listed", "expiry", "application"))
+                        or type(row["sections"]) is not list or row["sections"] != companies._sections(row["sections"])):
+                    raise ValueError("Invalid official name or observation")
+                continue
             name = row["name"]
             stem = qualified_stem(name) if isinstance(name, str) else None
             if not stem and name and isinstance(name, str) and not companies._FORM.search(companies._fold(name)):
@@ -276,10 +289,13 @@ def validate_index(data):
 
 
 def index_summary(data):
-    stats = companies.summary(_normalised(data))
+    validate_index(data)
     body = companies.encode(data)
-    stats["names"] = sum(bool(r["name"]) for s in data["series"] for r in s["rows"])
-    return dict(stats, sha256=companies.digest(body), bytes=len(body))
+    rows = [r for s in data["series"] for r in s["rows"]]
+    return dict(schema_version=1, sha256=companies.digest(body), bytes=len(body), series=len(data["series"]),
+                authorities=len({s["authority"] for s in data["series"] if s["rows"]}),
+                observations=sum(s["total"] for s in data["series"]), corporate=len(rows),
+                identifiers=len({r["identifier"] for r in rows}), names=sum(bool(r["name"]) for r in rows))
 
 
 def main() -> None:
