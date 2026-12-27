@@ -252,11 +252,12 @@ window.createCompanyIndex=async function(data){
       const partial=!all&&scoped.length>0&&scoped.every(s=>dates.get(s.key)?.coverage==='corporate_only');
       const sourceRows=scoped.reduce((sum,s)=>sum+s.total,0);
       const unit=scoped.length===1&&scoped[0].population==='applicant'?'domande':'righe nei documenti';
-      const documents=scoped.length>0&&scoped.every(s=>s.documentary||dates.get(s.key)?.coverage==='documentary_only'&&s.key.startsWith('reggio-'));
+      const documents=scoped.length>0&&scoped.every(s=>s.documentary);
+      const reggioOnly=scoped.length>0&&scoped.every(s=>['reggio-emilia-observed-20261221','reggio-calabria-observed-20261221'].includes(s.key));
       const totals=partial?`${fmt(n)} schede pubblicabili su ${fmt(sourceRows)} ${unit} · Copertura parziale`:
         national?`${fmt(n)} schede consultabili · ${fmt(residual)} minimizzate · ${fmt(n+residual)} presenze`:
         `${fmt(n)} schede consultabili`;
-      el('coverage').innerHTML=documents?
+      el('coverage').innerHTML=documents||reggioOnly?
         '<strong>Copertura parziale.</strong> Stato attuale non verificato.'+
           (scoped.some(s=>s.population==='applicant')?' Una domanda non attesta un’iscrizione.':''):
         `<strong>${totals}</strong>`+
