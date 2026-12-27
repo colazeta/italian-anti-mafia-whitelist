@@ -278,3 +278,45 @@ def test_prefix_is_preserved_in_public_bytes(batch):
     item.update(name="S.R.L. ALFA SCAVI", form="SRL")
     assert ci.report(batch)["sha256"] == ci.digest(encode(batch))
     assert item["name"] == "S.R.L. ALFA SCAVI"
+
+
+def test_benefit_is_a_qualifier_only_when_terminal():
+    from white_list_archive.publishing.public_artifact import benefit_stem
+    assert benefit_stem("ALFA SRL SOCIETÀ BENEFIT") == "ALFA SRL"
+    assert benefit_stem("ALFA S.P.A. Societa' Benefit") == "ALFA S.P.A."
+    for value in ("ALFA SRL SOCIETA BENEFIT IN BREVE ALFA SPA",
+                  "ALFA SAS SOCIETA BENEFIT", "ALFA SOCIETA BENEFIT",
+                  "ALFA SPA SRL SOCIETA BENEFIT", "ALFA SRL IN LIQUIDAZIONE SOCIETA BENEFIT"):
+        assert not benefit_stem(value)
+
+
+def test_benefit_withdrawal_and_duplicate_id(monkeypatch):
+    record = dict(identifiers=["12345678903"], identifier_field_raw="12345678903", source_status="listed",
+                  source_key="a", name="ALFA SRL SOCIETÀ BENEFIT")
+    series = dict(key="a", date="2026-01-01", rows=[])
+    base = dict(series=[series])
+    item = dict(identifier="12345678903", name=record["name"], form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    proof = ci.digest(encode([["a", series["date"], item]]))
+    monkeypatch.setattr(ci, "BENEFIT_SHA", proof)
+    current = deepcopy(base)
+    ci.benefit_rows([record], base, current, set())
+    assert current == base
+    ci.benefit_rows([record], base, current, {"a"})
+    ci.benefit_rows([record], base, current, {"a"})
+    assert current["series"][0]["rows"] == [item]
+    with pytest.raises(ValueError):
+        ci.benefit_rows([record, dict(record, name="BETA SRL")], base, current, {"a"})
+
+
+def test_benefit_held_name_is_rejected_in_actual_payload(batch):
+    from white_list_archive.publishing.public_artifact import benefit_stem, validate_index
+    value = "ALFA DI MARIO ROSSI SRL SOCIETÀ BENEFIT"
+    assert benefit_stem(value, recognition_only=True) == "ALFA DI MARIO ROSSI SRL"
+    assert benefit_stem(value) is None
+    item = next(row for group in batch["series"] for row in group["rows"])
+    item.update(name=value, form="SRL")
+    with pytest.raises(ValueError):
+        validate_index(batch)
+    item["name"] = ""
+    validate_index(batch)

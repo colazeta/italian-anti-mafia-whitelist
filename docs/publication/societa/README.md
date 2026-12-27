@@ -136,3 +136,19 @@ attribuire un'iscrizione. Le sigle ambigue richiedono riscontro nella fonte.
 Questo passaggio produce un bilancio aggregato per le società di persone.
 Una decisione ulteriore è necessaria per la diffusione di nuove righe di
 questa categoria. Non sommare questi conteggi al totale nazionale.
+
+
+### Dicitura Società Benefit
+
+Per il medesimo registro di base si ammette la dicitura letterale finale
+«Società Benefit» dopo SRL, SRLS o SPA esplicita e univoca. Si verifica la
+denominazione completa con gli stessi criteri sui riferimenti personali,
+senza cancellare la dicitura. Sono esclusi alias, forme concorrenti e
+identificativi con testi discordanti. Una dicitura non costituisce una
+verifica autonoma della qualifica giuridica.
+
+La [prova sulle serie invariate](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52087461856/job/161058139053)
+ha identificato 67 candidate e verificato 64 righe, di cui 48 con nome.
+L'impronta di chiavi, date e campi autorizzati è `ec402aff280bcb64144a17256c96422e619e92b79ab9cb82c72a8b9015784923`.
+Le serie sostituite e i codici già presenti non vengono aggiunti.
+Restano le finalità e i criteri di rettifica e riesame dell'indice societario.

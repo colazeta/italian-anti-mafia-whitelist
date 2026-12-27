@@ -217,6 +217,23 @@ def qualified_stem(value):
     return None
 
 
+def benefit_stem(value, *, recognition_only=False):
+    """Literal terminal qualifier, never an abbreviated or alternative name."""
+    if not companies._ALLOWED_NAME.fullmatch(value):
+        return None
+    match = re.fullmatch(r"(.+?) +SOCIET[AÀAaà]['’]? +BENEFIT\.?", value, re.I)
+    if not match:
+        return None
+    stem = match[1]
+    form = companies.corporate_name(stem)
+    text = companies._fold(stem)
+    markers = re.findall(r"\b(?:" + "|".join(companies.FORMS.values()) + r")\b", text)
+    if (form and (recognition_only or form[1]) and form[0] in {"SRL", "SRLS", "SPA"} and len(markers) == 1
+            and not re.search(r"\b(?:IN BREVE|BENEFIT|LIQUIDAZIONE|CONCORDATO|PROCEDURA)\b", text)):
+        return stem
+    return None
+
+
 def prefix_stem(value):
     """Recognition key only. Never display this reordered value."""
     if not companies._ALLOWED_NAME.fullmatch(value) or re.search(r"WWW\.|\.IT\b|\.COM\b", value, re.I):
@@ -242,7 +259,7 @@ def _normalised(data):
             name = row["name"]
             stem = qualified_stem(name) if isinstance(name, str) else None
             if not stem and name and isinstance(name, str) and not companies._FORM.search(companies._fold(name)):
-                stem = prefix_stem(name)
+                stem = prefix_stem(name) or benefit_stem(name)
             if stem:
                 form = companies.corporate_name(stem)
                 if form[0] != row["form"]:

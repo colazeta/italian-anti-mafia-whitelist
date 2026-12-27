@@ -539,6 +539,49 @@ def recover(data, additions):
     return result, digest(encode(sorted(accepted, key=encode)))
 
 
+BENEFIT_SHA = "ec402aff280bcb64144a17256c96422e619e92b79ab9cb82c72a8b9015784923"
+
+
+def benefit_rows(records, base, data, original):
+    from white_list_archive.publishing.public_artifact import benefit_stem
+    taken = {r["identifier"] for s in data["series"] for r in s["rows"]}
+    variants = defaultdict(set)
+    candidates = []
+    frozen = {s["key"] for s in base["series"]} - SUPERSEDED
+    for row in records:
+        number = companies._identifier(row)
+        if not number:
+            continue
+        name = row["name"]
+        variants[number].add(name)
+        if row["source_key"] in frozen and "BENEFIT" in name.upper():
+            stem = benefit_stem(name, recognition_only=True)
+            if stem and suffix_group(name) == "unresolved":
+                candidates.append((row, number, companies.corporate_name(stem)))
+    admitted = defaultdict(list)
+    for row, number, form in candidates:
+        if reason(row, number, form, variants[number]) == "admitted":
+            admitted[row["source_key"]].append(dict(
+                name=row["name"] if form[1] else "", identifier=number, form=form[0],
+                status=row["source_status"], listed=companies._date(row.get("observed_listing_date")),
+                expiry=companies._date(row.get("observed_expiry_date")),
+                application=companies._date(row.get("application_date")),
+                sections=companies._sections(row.get("requested_activities", []))))
+    reviewed = [[s["key"], s["date"], row] for s in base["series"] for row in admitted[s["key"]]]
+    if digest(encode(sorted(reviewed, key=encode))) != BENEFIT_SHA:
+        raise ValueError("Unexpected benefit observations")
+    print(encode(dict(benefit_candidates=len(candidates), benefit_count=len(reviewed),
+                      benefit_names=sum(bool(row["name"]) for _, _, row in reviewed),
+                      benefit_digest=digest(encode(sorted(reviewed, key=encode))))).decode())
+    selected = []
+    for s in data["series"]:
+        if s["key"] in original:
+            rows = [r for r in admitted[s["key"]] if r["identifier"] not in taken]
+            selected.extend(rows)
+            s["rows"] = sorted(s["rows"] + rows, key=encode)
+    print(encode(dict(benefit_published=len(selected), names=sum(bool(r["name"]) for r in selected))).decode())
+
+
 def examples(records, selected, additions):
     """Report only closed-vocabulary shapes. No arbitrary source tokens."""
     from form_review import FORM
@@ -712,6 +755,7 @@ def build(preview=False, site=SITE):
                 continue
             s["rows"].extend(r for r in internal.get(s["key"], []) if r["identifier"] not in taken)
             s["rows"].sort(key=encode)
+        benefit_rows(registry["records"], base, data, original)
     result = report(data)
     dest = site/'data/companies.json'
     if dest.is_symlink():
