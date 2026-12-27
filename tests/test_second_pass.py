@@ -1,0 +1,22 @@
+import datetime as dt
+from pathlib import Path
+
+
+def test_reparse(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1]/"scripts"))
+    from second_pass import interpret, classify
+    for value in ("12-mar-24", "12/03/24", "12 marzo 2024", "2024-03-12"):
+        assert interpret(value)[0] == "2024-03-12"
+    assert interpret("29/02/23")[0] is None
+    assert interpret("12/03/93")[0] is None
+    meta = dict(layout=[3,1,2],observed_on="2026-12-21")
+    pages = [[[["ALFA",None,"12/03/24"],["BETA","Sede","12/03/23"]]]]
+    result = classify(meta,pages,{(0,0):(True,True),(0,1):(True,False)},[])
+    assert [r[3] for r in result] == ["optional_seat","date_conflict"]
+
+
+def test_recovery(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1]/"scripts"))
+    from withheld_recovery import checked
+    assert checked("ALFA SRL")[0] == "ALFA SRL"
+    assert not checked("ALFA 12345678901")[0]
