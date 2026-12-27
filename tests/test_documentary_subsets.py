@@ -18,8 +18,6 @@ EXPECTED = {
               '774a31905ccbd3b009020e7652e372be46af216f7dc77d6400d6a053d7db935c'),
     'siena': ('listed', '2026-12-26', 14,
               '219f281e59707e60301674589ded240346e462fd5b016a06b77288c07bbc6dc7'),
-    'monza-e-della-brianza': ('applicant', '2026-12-26', 49,
-                             '6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090'),
     'vercelli': ('listed', '2026-12-26', 85,
                  '33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43'),
     'isernia': ('listed', '2026-12-26', 42,
@@ -87,6 +85,12 @@ def test_documentary_html_does_not_open_a_generic_exception(change):
 
 
 EXPANDED = {
+    'monza-e-della-brianza-listed-observed-20261226': ('monza-e-della-brianza', 'listed', '2026-12-26', 116,
+        'raw', '6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090',
+        'https://prefettura.interno.gov.it/sites/default/files/105/2026-10/white-list-del-27.10.2026.pdf'),
+    'monza-e-della-brianza-observed-20261226': ('monza-e-della-brianza', 'applicant', '2026-12-26', 49,
+        'raw', '6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090',
+        'https://prefettura.interno.gov.it/sites/default/files/105/2026-10/white-list-del-27.10.2026.pdf'),
     'latina-listed-observed-20261226': ('latina', 'listed', '2026-12-26', 41,
         'raw', 'd9adc0f12df6ae0426b59768548bba1d7a7c9be976472393dfe9d94eee957d64',
         'https://prefettura.interno.gov.it/sites/default/files/3/2026-12/el_gen_fornitori_rinnovi.doc'),
@@ -151,6 +155,11 @@ def test_complete_replacement_with_no_double_count():
                 r['digest_basis'], r['sha256'], r['source_url']) == EXPANDED[key]
     assert len({(s['authority_key'], s['population_scope']) for s in rows.values()}) == len(EXPANDED)
     assert data['authorities'] == 106 and data['partial_authorities'] == 32
+    monza = [r for r in rows.values() if r['authority_key'] == 'monza-e-della-brianza']
+    assert sum(r['presences'] for r in monza) == 165
+    assert all(r['authority_name'] == observations.AUTHORITY_NAMES['monza-e-della-brianza'] for r in monza)
+    assert {r['source_key'] for r in monza} == {'monza-e-della-brianza-listed-observed-20261226',
+                                               'monza-e-della-brianza-observed-20261226'}
     # Dropping one role must fail even if adjusted totals still reconcile.
     row = rows['salerno-listed-observed-20261226']
     data['series'].remove(row)
