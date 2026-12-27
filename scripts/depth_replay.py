@@ -78,7 +78,7 @@ def replay(key, directory):
         audit = {}
         from white_list_archive.publishing import companies
         positions, diagnostics = [], {}
-        result = depth_salerno.review(sectors, pages, audit=audit, positions=positions, diagnostics=diagnostics)
+        result = depth_salerno.review(sectors, pages, audit=audit, positions=positions, diagnostics=diagnostics, spacing=True)
         for role in ("listed", "applicant"):
             require(diagnostics.get(role + "_ready", 0) + diagnostics.get(role + "_review", 0) == result[role])
         for prefix, total in (("first_", "request_invalid_first"), ("status_", "request_status")):
@@ -131,7 +131,8 @@ def safe(key, result):
                          "hold_mixed_marker", "hold_via", "hold_typography", "hold_alphabet", "hold_other",
                          "hint_update", "hint_renewal", "hint_deadline", "hint_suspension", "hint_removal",
                          "hint_negative", "hint_review", "hint_registration", "hint_unclassified",
-                         "update_present", "update_empty"):
+                         "update_present", "update_empty", "marker_identifier", "marker_contact",
+                         "marker_address", "marker_other"):
                 n = result.get(name, 0)
                 require(type(n) is int and 0 <= n <= result["applicant_rows"])
                 report[name] = n
