@@ -295,3 +295,14 @@ automaticamente osservazioni individuali. Il rapporto distingue le conferme
 dalle verifiche mancanti. Non rimuovere vecchie versioni durante il rollback.
 Per le due Reggio richiedere identificazione nel catalogo e rilettura del PDF
 del 21 dicembre prima di derivare schede. Nessuna modifica al perimetro pubblico.
+
+Il job protetto delle edizioni ricostruisce anche le serie sostitutive e
+parziali quando cambia la selezione. Conserva tutte le righe della serie
+prima delle esclusioni e lega ciascuna versione alla decisione verificata.
+Nel controllo esterno depth, Salerno conserva le dieci tabelle settoriali e
+le 53 pagine di domande. Per le due Reggio si conservano tutte le tabelle
+estratte dai PDF, nell'ordine di pagina, tabella, riga e cella, comprese
+intestazioni, celle nulle e ripetizioni. Il conteggio distinto è una
+verifica separata. Il solo digest senza ricevuta conferma il contenuto,
+non la data di acquisizione. Il PDF rimane la fonte per eventuali elementi
+fuori tabella. Non dedurre rinnovi o esiti dalla presenza in archivio.
