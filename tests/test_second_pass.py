@@ -48,3 +48,10 @@ def test_internal_abbreviations_remain_distinct_from_numbers():
     from white_list_archive.publishing.source_positions import edition_form
     assert not edition_form("ALFA, TEL 12345 SRL", companies)
     assert not edition_form("ALFA, TEL: 123 SRL", companies)
+
+
+def test_trade_abbreviation():
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.source_positions import edition_form
+    assert edition_form('ALFA “TEL” SRL', companies) == "SRL"
+    assert not edition_form("ALFA TEL SEDE LEGALE SRL", companies)
