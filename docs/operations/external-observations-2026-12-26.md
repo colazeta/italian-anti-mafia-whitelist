@@ -81,3 +81,10 @@ Il rapporto espone conteggi, dimensione e impronta. Separa i problemi di prima
 istanza per primo controllo fallito e le divergenze di stato per tipo. Questi
 numeri sono sottogruppi delle esclusioni, non presenze ulteriori. I periodi
 storici restano separati. La verifica non modifica la selezione pubblica.
+
+Il [riscontro del 27 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52112405015/job/161140424923)
+conferma 696 iscrizioni e 348 prime domande consultabili. Per le altre
+quattro domande il controllo segnala il primo ostacolo senza riportare
+testi. Per le divergenze di stato rileva separatamente il primo indicatore
+lessicale e la presenza di contenuto in «In Agg.». Non sommare le due
+ripartizioni. Nessun indicatore dimostra da solo un aggiornamento o un esito.

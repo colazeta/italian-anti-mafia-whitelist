@@ -147,6 +147,41 @@ def _documented_period(record, day):
     return "documented" if OBSERVED <= end else "historical"
 
 
+def _review_reason(name, code):
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.source_positions import NAME, MIXED, BLOCK, literal
+    if not companies.valid_number(code):
+        return "code"
+    if BLOCK.search(name):
+        return "contact_or_digits"
+    if re.match(r"^\s*[-+=@]", name):
+        return "leading_sign"
+    if not name.isprintable():
+        return "spacing" if literal(_space(name), companies) is not None else "control"
+    folded = companies._fold(name)
+    if MIXED.search(folded):
+        return "mixed_marker"
+    if re.search(r"\bVIA\b", folded):
+        return "via"
+    if not NAME.fullmatch(name):
+        return "typography" if literal(name.translate(str.maketrans("«»“”–—", '""""--')), companies) is not None else "alphabet"
+    return "other"
+
+
+def _status_family(value):
+    # Lexical hints, never assigned to the applicant as a current status.
+    text = _space(value).casefold()
+    for family, pattern in (
+        ("update", r"\baggiorn\w*"), ("renewal", r"\brinnov\w*"),
+        ("deadline", r"\bscad\w*"), ("suspension", r"\bsosp\w*"),
+        ("removal", r"\b(?:cancell|revoc)\w*"), ("negative", r"\b(?:dinieg|rigett|respin)\w*"),
+        ("review", r"\b(?:istruttori|verific|attesa)\w*"), ("registration", r"\biscritt\w*"),
+    ):
+        if re.search(pattern, text):
+            return family
+    return "unclassified"
+
+
 def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics=None):
     # Index every occurrence before screening. Malformed keys and discordant
     # names can veto a candidate but cannot be used to merge two identities.
@@ -185,6 +220,7 @@ def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics
         form = literal(row[1], companies)
         if form is None or not companies.valid_number(row[0]):
             count(role + "_review")
+            count("hold_" + _review_reason(row[1], row[0]))
             return
         key = f"salerno-{role}-observed-20261226"
         date_iso = lambda value: datetime.strptime(value, "%d-%m-%Y").date().isoformat()
@@ -243,6 +279,8 @@ def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics
                 count("status_expiry_differs")
             else:
                 count("status_other")
+                count("hint_" + _status_family(row[5]))
+                count("update_present" if record[6].strip() else "update_empty")
             hold(row[0], "status")
             continue
         if not _candidate(record):
