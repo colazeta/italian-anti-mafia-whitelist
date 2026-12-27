@@ -219,7 +219,7 @@ def add_extra(data, rows):
 
 
 from white_list_archive.publishing.documentary_depth import (
-    SALERNO_SHA, SALERNO_BYTES, SALERNO_ROWS, REGGIO, reggio_source, groups as documentary_groups, source_cells,
+    SALERNO_SHA, SALERNO_BYTES, SALERNO_ROWS, PDF_SERIES, pdf_source, groups as documentary_groups, source_cells,
 )
 
 
@@ -280,13 +280,73 @@ def prepare_salerno(directory):
     return 1
 
 
-REGGIO_ASSETS = {v[4]: k for k, v in REGGIO.items()}
+PDF_SERIES_ASSETS = {v[4]: k for k, v in PDF_SERIES.items()}
 
 
-def reggio_series(key, body):
+NAMES_SHA = "1d25c53887e4511c0cbd8cf2a183e7847aff658c63618fe56aa2d225f2a0335d"
+NAMES_SIZE = 22305
+
+
+def checked_names(body):
+    from white_list_archive.publishing.source_positions import edition_form as literal
+    if len(body) != NAMES_SIZE or digest(body) != NAMES_SHA:
+        raise ValueError("Unreviewed names")
+    entries = json.loads(body)
+    for key, day, fingerprint, name in entries:
+        if not SHA.fullmatch(fingerprint) or not name or literal(name, companies) is None:
+            raise ValueError("Unexpected name fields")
+    return entries
+
+
+def fetch_names():
+    url = f"{REPO}/releases/download/companies-{NAMES_SHA}/{NAMES_SHA}.json"
+    return checked_names(snapshot.download(url,NAMES_SIZE))
+
+
+def missing_names():
+    try:
+        fetch_names()
+    except HTTPError as exc:
+        if exc.code != 404:
+            raise
+        return True
+    return False
+
+
+def complete_names(data, entries):
+    from white_list_archive.publishing.source_positions import edition_form as literal
+    targets = defaultdict(list)
+    for key, day, fingerprint, name in entries:
+        targets[key, day, fingerprint].append(name)
+    count = 0
+    for group in data["series"]:
+        blank = Counter(digest(encode(r)) for r in group["rows"] if not r["name"])
+        for fingerprint, n in blank.items():
+            batch = targets.get((group["key"],group["date"],fingerprint), [])
+            if batch and len(batch) != n:
+                raise ValueError("Changed multiplicity")
+        for item in group["rows"]:
+            if item["name"]:
+                continue
+            key = group["key"],group["date"],digest(encode(item))
+            names = targets.get(key)
+            if not names:
+                continue
+            name = names.pop()
+            if "position" in item:
+                item["form"] = literal(name,companies)
+            else:
+                item["edition_literal"] = True
+            item["name"] = name
+            count += 1
+        group["rows"].sort(key=encode)
+    print(encode(dict(recovered_names=count, retired_names=len(entries)-count)).decode())
+
+
+def pdf_series(key, body):
     from white_list_archive.publishing.public_artifact import validate_index
-    src = reggio_source(key)
-    sha, size = REGGIO[key][-2:]
+    src = pdf_source(key)
+    sha, size = PDF_SERIES[key][-2:]
     if len(body) != size or digest(body) != sha:
         raise ValueError("Unreviewed documentary positions")
     entries = json.loads(body)
@@ -301,17 +361,17 @@ def reggio_series(key, body):
     return group
 
 
-def fetch_reggio(key):
-    sha, size = REGGIO[key][-2:]
+def fetch_documentary(key):
+    sha, size = PDF_SERIES[key][-2:]
     url = f"{REPO}/releases/download/companies-{sha}/{sha}.json"
-    return reggio_series(key, snapshot.download(url, size))
+    return pdf_series(key, snapshot.download(url, size))
 
 
-def missing_reggio():
+def missing_documentary():
     missing = []
-    for key in REGGIO:
+    for key in PDF_SERIES:
         try:
-            fetch_reggio(key)
+            fetch_documentary(key)
         except HTTPError as exc:
             if exc.code != 404:
                 raise
@@ -319,17 +379,19 @@ def missing_reggio():
     return missing
 
 
-def prepare_reggio(directory):
+def prepare_documentary(directory):
     import gzip
     from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
-    missing = missing_reggio()
+    missing = missing_documentary()
+    if missing_names():
+        missing.append(None)
     if not missing:
         return 0
     config = StoreConfig.from_env()
     store = EvidenceStore(client_for(config), config)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     for key in missing:
-        sha, size = REGGIO[key][-2:]
+        sha, size = PDF_SERIES[key][-2:] if key else (NAMES_SHA, NAMES_SIZE)
         try:
             stream = store.client.get_object(Bucket=config.bucket, Key=f"history/v1/observations/{sha}.json.gz")["Body"]
             try:
@@ -337,7 +399,10 @@ def prepare_reggio(directory):
                     body = f.read(size+1)
             finally:
                 stream.close()
-            reggio_series(key, body)
+            if key:
+                pdf_series(key, body)
+            else:
+                checked_names(body)
         except Exception:
             raise ValueError("Verified documentary replay unavailable") from None
         with (directory / (sha+".json")).open("xb") as target:
@@ -354,11 +419,11 @@ def probe():
             if exc.code != 404:
                 raise
             missing = True
-    output('missing', missing or missing_extra() or missing_salerno() or bool(missing_reggio()))
+    output('missing', missing or missing_extra() or missing_salerno() or bool(missing_documentary()) or missing_names())
 
 
 def prepare(directory, *, include_extra=False):
-    generated = (prepare_extra(directory) + prepare_salerno(directory) + prepare_reggio(directory)) if include_extra else 0
+    generated = (prepare_extra(directory) + prepare_salerno(directory) + prepare_documentary(directory)) if include_extra else 0
     for sha, entry in reviews().items():
         receipt = ROOT/'review_receipts'/entry[0].name
         if receipt.exists() or receipt.is_symlink():
@@ -388,10 +453,12 @@ def retain(directory):
     if not paths:
         raise ValueError('No verified corporate assets')
     for path in paths:
-        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or (path.stem not in (EXTRA_SHA, SALERNO_SHA) and path.stem not in REGGIO_ASSETS and path.stem not in pins):
+        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or (path.stem not in (EXTRA_SHA, SALERNO_SHA, NAMES_SHA) and path.stem not in PDF_SERIES_ASSETS and path.stem not in pins):
             raise ValueError('Unexpected corporate asset')
-        if path.stem in REGGIO_ASSETS:
-            reggio_series(REGGIO_ASSETS[path.stem], path.read_bytes())
+        if path.stem == NAMES_SHA:
+            checked_names(path.read_bytes())
+        elif path.stem in PDF_SERIES_ASSETS:
+            pdf_series(PDF_SERIES_ASSETS[path.stem], path.read_bytes())
         elif path.stem == SALERNO_SHA:
             salerno_series(path.read_bytes())
         elif path.stem == EXTRA_SHA:
@@ -400,8 +467,11 @@ def retain(directory):
             checked(path.read_bytes(), *pins[path.stem])
     for path in paths:
         sha = path.stem
-        if sha in REGGIO_ASSETS:
-            src = reggio_source(REGGIO_ASSETS[sha])
+        if sha == NAMES_SHA:
+            title = "Denominazioni riconciliate per edizione"
+            notes = "Solo corrispondenze con la medesima posizione. Vedi #817."
+        elif sha in PDF_SERIES_ASSETS:
+            src = pdf_source(PDF_SERIES_ASSETS[sha])
             title = src["authority_name"] + " · osservazioni del 21 dicembre 2026"
             notes = "Osservazioni documentali. Stato attuale non verificato. " + src["source_url"]
         elif sha == SALERNO_SHA:
@@ -420,8 +490,10 @@ def retain(directory):
                         '--notes',notes],check=True)
         for attempt in range(5):
             try:
-                if sha in REGGIO_ASSETS:
-                    fetch_reggio(REGGIO_ASSETS[sha])
+                if sha == NAMES_SHA:
+                    fetch_names()
+                elif sha in PDF_SERIES_ASSETS:
+                    fetch_documentary(PDF_SERIES_ASSETS[sha])
                 elif sha == SALERNO_SHA:
                     fetch_salerno()
                 elif sha == EXTRA_SHA:
@@ -1127,15 +1199,20 @@ def build(preview=False, site=SITE):
             data["series"].extend(salerno)
             data["series"].sort(key=lambda s: s["key"])
             print(encode(dict(salerno_verified={g["key"]: len(g["rows"]) for g in salerno})).decode())
-    for key in REGGIO:
-        if reggio_source(key) not in national["series"]:
+    for key in PDF_SERIES:
+        if pdf_source(key) not in national["series"]:
             continue
         try:
-            data["series"].append(fetch_reggio(key))
+            data["series"].append(fetch_documentary(key))
         except HTTPError as exc:
             if not preview or exc.code != 404:
                 raise
     data["series"].sort(key=lambda s: s["key"])
+    try:
+        complete_names(data, fetch_names())
+    except HTTPError as exc:
+        if not preview or exc.code != 404:
+            raise
     after = summary_names(data)
     coverage = {s["source_key"]: s.get("coverage", "national") for s in national["series"]}
     remaining = Counter()
