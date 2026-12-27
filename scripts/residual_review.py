@@ -65,7 +65,7 @@ def category(r):
     return "no_form", False
 
 
-def census(replacements, keys):
+def census(replacements, keys, *, package=None, collect=None):
     from company_index import SELECTOR, snapshot, REVIEWED_REGISTRY
     manifest = json.loads(SELECTOR.read_bytes())
     spec = manifest["files"]["registry.json"]
@@ -84,6 +84,13 @@ def census(replacements, keys):
     records = [r for r in json.loads(raw)["records"] if r["source_key"] in original]
     base = proposals(records, original)
     records.extend(replacements)
+    from white_list_archive.publishing.source_positions import batch, difference
+    changes, changed = batch(replacements, published["series"], keys)
+    if package is not None:
+        if companies.digest(body) != "19a18840fd878e9e8fb548130409ce262c670a40b6e29010acf7b0e13a0f5535":
+            raise ValueError("Different reference edition")
+        return companies.encode(sorted(package + changes, key=companies.encode))
+    main, stats = batch(records, published["series"], original)
     by_key = defaultdict(list)
     for r in records:
         by_key[r["source_key"]].append(r)
@@ -97,33 +104,12 @@ def census(replacements, keys):
                 or any(r["reference_date"] != s["date"] for r in by_key[k])):
             raise ValueError("Unmatched scope")
         seen.add(k)
-        covered = Counter((r["identifier"], r["status"], r["listed"], r["expiry"], r["application"],
-                           tuple(r["sections"])) for r in s["rows"])
-        left = []
-        for r in by_key[k]:
-            sig = (companies._identifier(r), r["source_status"], companies._date(r.get("observed_listing_date")),
-                   companies._date(r.get("observed_expiry_date")), companies._date(r.get("application_date")),
-                   tuple(companies._sections(r.get("requested_activities", []))))
-            if covered[sig]:
-                covered[sig] -= 1
-            else:
-                left.append(r)
-        rest = Counter()
-        for sig, n in covered.items():
-            rest[sig[0]] += n
-        for r in left:
-            number = companies._identifier(r)
-            if rest[number]:
-                rest[number] -= 1
-                extra["fallback"] += 1
-                continue
+        for _, r in difference(by_key[k], s):
             why, marker = category(r)
             totals[why] += 1
             if marker:
                 markers[why] += 1
             vacant[s["authority"]] += 1
-        if sum(rest.values()):
-            raise ValueError("Unmatched identities")
     documentary = Counter()
     for entry in national["series"]:
         if entry.get("coverage") == "documentary_only":
@@ -133,6 +119,9 @@ def census(replacements, keys):
     if (seen != set(active) or sum(totals.values()) != expected
             or expected + sum(documentary.values()) != national["total"] - sum(len(s["rows"]) for s in published["series"])):
         raise ValueError("Unbalanced census")
-    return dict(total=sum(totals.values()), documentary=documentary, reasons=totals, explicit=markers, largest=vacant.most_common(10),
+    if collect is not None:
+        collect.extend(changes)
+    return dict(observations=stats, replacements=changed, proof=companies.digest(companies.encode(main)),
+                total=sum(totals.values()), documentary=documentary, reasons=totals, explicit=markers, largest=vacant.most_common(10),
                 matches=extra, baseline=companies.digest(body), base_count=len(base),
                 base_sha=companies.digest(companies.encode(sorted(base, key=companies.encode))))
