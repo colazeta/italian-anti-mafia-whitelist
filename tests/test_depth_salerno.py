@@ -291,3 +291,14 @@ def test_reviewed_editions_keep_exact_key_and_strip_address(reader):
     assert reviewed_cell("brindisi-listed", "SER…VIZI PER L'AMBIENTE SRL") == ("SER…VIZI PER L'AMBIENTE SRL","SRL")
     assert reviewed_cell("lucca-listed", "SER…VIZI PER L'AMBIENTE SRL") is None
     assert reviewed_cell("brindisi-listed", "SER…VIZI PER L'AMBIENTE SRL TEL 00000") is None
+
+
+def test_cross_edition_compare(reader):
+    from cagliari_last import compare, KEY
+    base = dict(source_key=KEY, reference_date="2026-09-11",name="@TEST SRL",source_status="listed",
+                identifiers=[key(13)],identifier_field_raw=key(13),observed_listing_date="2026-01-02")
+    new = dict(base,reference_date="2026-12-13",name="@Test   srl")
+    assert compare(base,new) == "verified"
+    assert compare(base,dict(new,name="TEST SRL")) == "different_text"
+    assert compare(base,dict(new,observed_listing_date="2026-01-03")) == "listing_date"
+    assert compare(base,dict(new,identifiers=[])) == "identity"
