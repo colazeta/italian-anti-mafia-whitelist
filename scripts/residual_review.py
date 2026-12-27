@@ -7,7 +7,7 @@ from white_list_archive.publishing import companies
 from white_list_archive.publishing.official_names import structured, parse, PARTNERS, MIXED
 
 
-from white_list_archive.publishing.source_positions import literal, codes, tokens, PERSONAL
+from white_list_archive.publishing.source_positions import literal, codes, tokens, PERSONAL, OUTCOME
 
 
 def detail(record):
