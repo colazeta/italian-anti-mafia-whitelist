@@ -539,6 +539,38 @@ def recover(data, additions):
     return result, digest(encode(sorted(accepted, key=encode)))
 
 
+def benefit_rows(records, data, original):
+    from white_list_archive.publishing.public_artifact import benefit_stem
+    taken = {r["identifier"] for s in data["series"] for r in s["rows"]}
+    variants = defaultdict(set)
+    candidates = []
+    for row in records:
+        number = companies._identifier(row)
+        if not number or number in taken:
+            continue
+        name = row["name"]
+        variants[number].add(name)
+        if row["source_key"] in original and "BENEFIT" in name.upper():
+            stem = benefit_stem(name)
+            if stem and suffix_group(name) == "unresolved":
+                candidates.append((row, number, companies.corporate_name(stem)))
+    admitted = defaultdict(list)
+    for row, number, form in candidates:
+        if reason(row, number, form, variants[number]) == "admitted":
+            admitted[row["source_key"]].append(dict(
+                name=row["name"] if form[1] else "", identifier=number, form=form[0],
+                status=row["source_status"], listed=companies._date(row.get("observed_listing_date")),
+                expiry=companies._date(row.get("observed_expiry_date")),
+                application=companies._date(row.get("application_date")),
+                sections=companies._sections(row.get("requested_activities", []))))
+    reviewed = [[s["key"], s["date"], row] for s in data["series"] for row in admitted[s["key"]]]
+    print(encode(dict(benefit_candidates=len(candidates), benefit_count=len(reviewed),
+                      benefit_names=sum(bool(row["name"]) for _, _, row in reviewed),
+                      benefit_digest=digest(encode(sorted(reviewed, key=encode))))).decode())
+    for s in data["series"]:
+        s["rows"] = sorted(s["rows"] + admitted[s["key"]], key=encode)
+
+
 def examples(records, selected, additions):
     """Report only closed-vocabulary shapes. No arbitrary source tokens."""
     from form_review import FORM
@@ -712,6 +744,8 @@ def build(preview=False, site=SITE):
                 continue
             s["rows"].extend(r for r in internal.get(s["key"], []) if r["identifier"] not in taken)
             s["rows"].sort(key=encode)
+        if preview:
+            benefit_rows(registry["records"], data, original)
     result = report(data)
     dest = site/'data/companies.json'
     if dest.is_symlink():
