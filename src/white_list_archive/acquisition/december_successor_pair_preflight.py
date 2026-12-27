@@ -4,6 +4,7 @@ No earlier page-specific parser rules, dates or approvals carry forward.
 Only aggregate flags leave the protected archive.
 """
 from collections import Counter
+from datetime import date
 from io import BytesIO
 import json
 import re
@@ -53,12 +54,60 @@ def heading(text, authority, role, day):
                 other_or_conflicting_date=bool(dates) and not explicit)
 
 
+# This follow-up separates the actual date marker from its attribution.
+# The earlier aggregate could not distinguish a wrong date from a correct
+# date lacking edition wording. No raw text or unexpected date is emitted.
+def date_context(text, authority, role, day):
+    text = _collapse(text)
+    if len(text) > 2500:
+        raise ValueError("Heading outside bound")
+    expected = date.fromisoformat(day)
+    if expected.year != 2026 or expected.month != 12:
+        raise ValueError("Outside reviewed December 2026 scope")
+    fmt = (rf"(?<!\d)0?{expected.day}\s*(?:[./-]\s*12\s*[./-]\s*"
+           rf"{expected.year}|dicembre\s+{expected.year})(?!\d)")
+    # A dated phrase in a heading is evidence only when bound to an
+    # edition/update. A bare date may be a protocol or legal reference.
+    candidate = re.compile(fmt)
+    counts = Counter()
+    dates = _DATE_SHAPE.findall(text)
+    counts["candidate_date_occurrences"] = sum(bool(candidate.fullmatch(v)) for v in dates)
+    counts["overview_dec22_occurrences"] = sum(
+        bool(re.fullmatch(r"22\s*(?:[./-]\s*12\s*[./-]\s*2026|dicembre\s+2026)", v))
+        for v in dates) if authority == "catanzaro" else 0
+    counts["other_date_occurrences"] = (
+        len(dates) - counts["candidate_date_occurrences"] - counts["overview_dec22_occurrences"])
+    counts["mentions_authority"] = int(bool(re.search(r"\bprefettura\b", text))
+                                        and bool(re.search(r"\b" + re.escape(authority) + r"\b", text)))
+    counts["mentions_expected_role"] = int(_population_label(text) == role)
+    counts["mentions_edition_context"] = int(bool(re.search(
+        r"\b(?:aggiornat[oaie]|aggiornamento|situazione|edizione|alla data del)\b", text)))
+    counts["candidate_labelled_as_edition"] = int(
+        len(dates) == 1 and counts["candidate_date_occurrences"] == 1 and _date_label(text, day))
+    return dict(counts)
+
+
+def title_row_context(row, authority, role, day):
+    """Recognize sparse title candidates only, not row admission evidence."""
+    cells = [_collapse(value) for value in row if _collapse(value)]
+    if not 0 < len(cells) <= 2:
+        return None
+    joined = " ".join(cells)
+    if not re.search(r"\b(?:prefettura|elenco|elenchi)\b", joined):
+        return None
+    if not (re.search(r"\bwhite\s*list\b", joined)
+            and _population_label(joined) == role):
+        return None
+    return date_context(joined, authority, role, day)
+
 def pdf_profile(raw, authority, role, day):
     if not raw.startswith(b"%PDF-"):
         raise ValueError("Not a PDF")
     counts = Counter()
     widths = Counter()
     heads = Counter()
+    date_contexts = Counter()
+    title_contexts = Counter()
     with pdfplumber.open(BytesIO(raw)) as pdf:
         if not 0 < len(pdf.pages) <= 100:
             raise ValueError("Page count outside bounds")
@@ -74,17 +123,25 @@ def pdf_profile(raw, authority, role, day):
                 top = min(170, min(table.bbox[1] for table in tables))
                 if 0 < top <= page.height:
                     counts["bounded_headings"] += 1
-                    heads.update({k: int(v) for k, v in heading(
-                        page.crop((0, 0, page.width, top)).extract_text(), authority, role, day).items()})
+                    text = page.crop((0, 0, page.width, top)).extract_text()
+                    heads.update({k: int(v) for k, v in heading(text, authority, role, day).items()})
+                    date_contexts.update(date_context(text, authority, role, day))
             for table in tables:
-                for row in table.extract():
+                for ordinal, row in enumerate(table.extract()):
+                    if ordinal < 2:
+                        title = title_row_context(row, authority, role, day)
+                        if title is not None:
+                            title_contexts["title_rows"] += 1
+                            title_contexts.update(title)
                     counts["physical_rows"] += 1
                     if counts["physical_rows"] > 12000:
                         raise ValueError("Physical row count outside bound")
                     widths[len(row)] += 1
                     counts["blank_rows"] += not any(_collapse(c) for c in row)
     return {"physical_shape": dict(counts), "physical_widths": dict(sorted(widths.items())),
-            "bounded_heading_counts": dict(heads)}
+            "bounded_heading_counts": dict(heads),
+            "bounded_heading_date_context": dict(date_contexts),
+            "bounded_table_title_context": dict(title_contexts)}
 
 
 def audit(store, pins=PINS, inspect=pdf_profile):
