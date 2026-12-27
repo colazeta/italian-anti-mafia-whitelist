@@ -426,18 +426,20 @@ def compare(robot, snapshot, store, national, selector, revision, out):
     proof, evidence = refresh_queue._linked_pair(pair, robot, snapshot, store, selected, coverage_census.classify)
     if evidence['state'] != 'review_replacement_pair' or not proof:
         raise ValueError('No documentary proof')
+    from edition_pipeline import observation_checks, OBSERVATION_BASIS
+    resolved = observation_checks(pair, evidence, snapshot)
     sources, changes, versions, profiles = [], {}, {}, {}
     out['profiles'], out['checks'] = profiles, {}
     for previous in pair:
         series, role = previous['source_key'], previous['population_scope']
         pin = pins[series]
-        checks = evidence['document_checks'][role]
+        checks = resolved[role]
         day = checks['candidate_date']
         out['step'] = 'dates_' + role
         if (not day or date.fromisoformat(day) <= date.fromisoformat(previous['reference_date'])
                 or date.fromisoformat(day) > date.fromisoformat(snapshot['checked_at'][:10])
                 or evidence['originals'][role] != pin['sha256'] or pin['replaces_sha256'] != previous['sha256']
-                or checks['date_signal'] not in {'label_only', 'concordant', 'margin_only'}
+                or checks['date_signal'] not in {'label_only', 'concordant', 'margin_only', 'observation'}
                 or checks['comparison'] != 'different_tokens'):
             raise ValueError('Unverified change')
         out['step'] = 'receipt_' + role
@@ -447,6 +449,8 @@ def compare(robot, snapshot, store, national, selector, revision, out):
                     if checks['date_signal'] == 'margin_only' else
                     'Explicit date on the reviewed official attachment label.'),
                     notes='Archive comparison. Keep the two source populations and all source exceptions separate.')
+        if checks['date_signal'] == 'observation':
+            item.update(last_source_update=None, last_source_update_basis=OBSERVATION_BASIS)
         entry = _indexed_capture(snapshot, series, item, day)
         manifest, _, raw = _verified_capture(store, dict(url=pin['url'], state=entry))
         if (manifest['http_status'] != 200 or len(raw) != pin['byte_size']

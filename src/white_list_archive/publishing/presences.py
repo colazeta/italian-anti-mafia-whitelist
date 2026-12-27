@@ -68,7 +68,9 @@ def _provenance(source):
         basis, digest = 'raw', source.get('sha256')
     else:
         raise ValueError('Unknown approval mode')
-    observed = OBSERVED.get(source['source_key']) == source['reference_date']
+    observed = (OBSERVED.get(source['source_key']) == source['reference_date']
+                or source.get('last_source_update_basis') ==
+                'First recorded acquisition of the exact document. Official edition date unknown.')
     return dict(source_url=source['source_page_url'], sha256=_digest(digest), digest_basis=basis,
                 date_basis='observation' if observed else 'source_reference')
 
