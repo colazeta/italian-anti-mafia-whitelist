@@ -361,3 +361,7 @@ denominazione di Trapani con il marcatore TEL. Nessuna inferenza da altre
 edizioni. Il supplemento sostituisce il precedente conservandone tutte
 le 171 correzioni e aggiungendone due. Gli identificativi di posizione
 e le date non cambiano.
+
+### Recupero delle acquisizioni interrotte
+
+Il robot ripete una sola volta una richiesta interrotta da timeout, connessione o lettura incompleta. Per HTTP 408, 429, 500, 502, 503 e 504 attende da 2 a 10 secondi. Attese più lunghe o non numeriche lasciano il controllo parziale. Nessun nuovo tentativo immediato per 403, certificati o errori di validazione. Restano i due cicli nazionali e gli stessi limiti per URL. Controllare le acquisizioni nel ramo robot-state dopo il giro completo.
