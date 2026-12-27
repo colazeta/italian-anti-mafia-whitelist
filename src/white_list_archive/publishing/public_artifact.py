@@ -191,7 +191,7 @@ def main() -> None:
                 f.write(body)
     validate_artifact(args.root, companies=args.companies, national=True)
     if args.companies:
-        from .companies import validate
+        from .current_index import validate
         validate(json.loads((args.root / "data/companies.json").read_bytes()))
     print("Complete public artifact allow-list and aggregates verified.")
 
