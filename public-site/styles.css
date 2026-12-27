@@ -1186,3 +1186,34 @@ body:has(#view-registry.active #national-panel[data-ready]) .statusbar{display:n
   .pref-quick-filter{font-size:11px;letter-spacing:-.03em}
   .pref-quick-filter[data-pref-filter=documentary]{font-size:10px}
 }
+
+/* Access balance inside Metodo e fonti */
+.q-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);margin:14px 0}
+.q-facts>div{background:var(--ground);padding:12px;overflow-wrap:anywhere;font-size:14px}
+.q-facts b{display:block;color:var(--title);font-size:clamp(20px,3vw,30px);line-height:1.35;font-variant-numeric:tabular-nums}
+.q-links,.q-find{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.q-find input[type=search]{max-width:100%;min-width:0}
+.q-find input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:var(--title)}
+.q-list{max-height:min(65vh,600px);overflow:auto;border:1px solid var(--line);scroll-padding-top:42px}
+.q-head,#method-quality .q-detail summary{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(76px,1fr));gap:6px;align-items:center;padding:11px 14px;overflow-wrap:anywhere}
+.q-head{position:sticky;top:0;background:var(--ink);color:white;z-index:1}
+.q-list span{text-align:right;font-variant-numeric:tabular-nums}
+#method-quality .q-detail{border:0;border-bottom:1px solid var(--line);padding:0;margin:0}
+#method-quality .q-detail summary{cursor:pointer;background:var(--surface);font-size:15px;list-style:none;color:var(--title)}
+#method-quality .q-detail summary:hover,#method-quality .q-detail[open] summary{background:var(--ground)}
+.q-detail summary::-webkit-details-marker{display:none}
+.q-detail summary b:before{content:'＋ ';font-weight:400}
+.q-detail[open] summary b:before{content:'− '}
+.q-detail>div{padding:0 16px 14px;overflow-wrap:anywhere}
+.q-detail i{font-style:normal;position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+@media(max-width:680px){
+  .q-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .q-facts>div{padding:10px;font-size:13px}
+  .q-head{display:none}
+  #method-quality .q-detail summary{grid-template-columns:repeat(3,minmax(0,1fr));padding:10px}
+  .q-detail summary b{grid-column:1/-1}
+  .q-list span{text-align:left}
+  .q-detail i{display:block;position:static;width:auto;height:auto;clip-path:none;font-size:12px}
+  .q-find label{white-space:normal}
+}
+#q-verify{min-height:44px;background:var(--face);color:var(--title);box-shadow:var(--raised);padding:10px 14px}

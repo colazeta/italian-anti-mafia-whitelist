@@ -403,6 +403,7 @@ function drawRobots(){
     </div>`:'';
   patch(view,`<h1>Monitoraggio delle fonti</h1>
     <p class="intro">${checked.length?`${checked.length} rapporti su ${robots.length} · ${partial.length} controlli parziali · ${newDocumentCount} nuovi documenti da verificare`:''}</p>
+    <p><a href="#quality">Schede e posizioni minimizzate per autorità</a></p>
     <details class="coverage"><summary>Come leggere i controlli</summary>
       <p>Il controllo è giornaliero. L’orario indica l’ultimo tentativo, anche se la fonte era irraggiungibile. Una modifica alla pagina o una data nel nome del file non confermano una nuova edizione.</p>
       <p>Raggruppiamo gli allegati acquisiti con data successiva alla fonte pubblicata. Contiamo a parte versioni e collegamenti. Sono esclusi i documenti senza data confrontabile.</p>
