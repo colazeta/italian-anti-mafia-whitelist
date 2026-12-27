@@ -36,7 +36,7 @@ window.createCompanyIndex=async function(data){
         !text(row.identifier)||!/^[0-9]{11}$/.test(row.identifier)||
         ![row.listed,row.expiry,row.application].every(value=>value===''||date(value))||
         !Array.isArray(row.sections)||!row.sections.every(text))throw Error();
-      entries.push({series,row,query:fold([row.name,row.abbreviation||'',row.identifier,row.form,row.single_member?'unipersonale':''].join(' '))});
+      entries.push({series,row,query:fold([row.name,row.source_name||'',row.abbreviation||'',row.annotation||'',row.identifier,row.form,row.single_member?'unipersonale':''].join(' '))});
       if(entries.length%BATCH===0)await pause();
     }
   }
@@ -171,7 +171,7 @@ window.createCompanyIndex=async function(data){
       <button class="btn" id="pos-next${bottom?'-bottom':''}" type="button" aria-label="Successiva"><span>Successiva</span></button></div></nav>`;
     view.innerHTML=`
       <div class="toolbar pos-filters" role="search" aria-label="Cerca nel registro">
-        <label class="pos-search"><span>Cerca società</span><input id="pos-query" type="search" autocomplete="off" enterkeyhint="search" spellcheck="false" placeholder="Nome o codice della società"></label>
+        <label class="pos-search"><span>Cerca società</span><input id="pos-query" type="search" autocomplete="off" enterkeyhint="search" spellcheck="false" placeholder="Nome, abbreviazione o codice"></label>
         <label>Prefettura<select id="national-authority">${option('all','Tutte',presenceAuthority)}
           ${authorities.map(([k,v])=>option(k,v,presenceAuthority)).join('')}
           ${unknown()?option(presenceAuthority,'Fonte non disponibile',presenceAuthority):''}</select></label>
