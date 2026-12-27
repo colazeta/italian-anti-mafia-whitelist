@@ -91,3 +91,48 @@ La distribuzione del supplemento è distinta dal conteggio nel registro.
 L'indice verifica l'edizione ancora selezionata e tiene fuori i codici già
 rappresentati o con forme in conflitto. Le righe di un'edizione sostituita
 non confluiscono nella successiva. La versione storica rimane documentata.
+
+
+### Forme interne e riesame per campo del 27 dicembre 2026
+
+Il curatore ha richiesto il recupero dei nomi e delle forme societarie
+esplicite nelle presenze escluse. Questa decisione aggiorna i punti 2 e 3
+per le sole edizioni e osservazioni verificate. Il qualificatore unipersonale
+può seguire la forma e una forma univoca può precedere la denominazione.
+Il parser verifica la posizione senza spostare o abbreviare il nome pubblicato.
+Una parola di attività riconosciuta può accompagnare un marchio. Restano
+sospesi i riferimenti a persone, le combinazioni ambigue e i conflitti.
+Per differenze di sola grafia a parità di parole normalizzate si conserva
+il testo letterale di ciascuna serie se univoco. Nessuna inferenza sul socio.
+
+- [Registro di base](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52086172902/job/161054026183).
+  Le 103 osservazioni aggiuntive sono vincolate all'impronta delle colonne
+  diverse dal nome `4b96b46a54fe917e71865d1b71c424f9d13e9a1579ae743bdc7bf09b5fe4d56d`.
+  La denominazione richiede inoltre prefisso verificato e accordo letterale.
+- [Serie sostitutive](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52086106814/job/161053984270).
+  Il nuovo supplemento di 5.339 byte e impronta
+  `234f170993c6b7ae92575695b68bb5d2851fd212082f4a93df39dd7d0478490c`
+  sostituisce le precedenti 13 righe con 28, fra cui le stesse 13 con
+  otto nomi verificati. Le altre 15 sono nuove osservazioni con prefisso.
+  Si applicano gli stessi vincoli di selezione, rettifica e controllo
+  del codice della decisione precedente.
+
+#### Società di persone
+
+Le 6.110 segnalazioni di SNC, SAS o SS sono occorrenze testuali. SAPA è
+separata. Stato e sezioni vengono ora verificati indipendentemente dal nome.
+I conteggi sulle sezioni riguardano attività richieste riconoscibili, senza
+attribuire un'iscrizione. Le sigle ambigue richiedono riscontro nella fonte.
+
+| Campo | Trattamento nel riesame |
+|---|---|
+| Forma e fonte | Registrare separatamente il marcatore e il ruolo della serie. Verificare che la sigla appartenga al soggetto. |
+| Stato e date | Conservare i valori documentati. Distinguere domanda, iscrizione e rinnovo. Verificare il rischio di identificazione prima della pubblicazione per riga. |
+| Sezioni | Separare richieste e sezioni di iscrizione. Misurare la leggibilità indipendentemente dal nome. |
+| Denominazione | Segnalare riferimenti a soci e titolari. L'assenza di parole di collegamento non prova l'assenza di nomi personali. Non troncare il testo originale. |
+| Codice | Controllare la titolarità dell'impresa. La sola cifra di controllo è insufficiente. |
+| Sedi, note e contatti | Conservare nell'originale. Nessuna estensione del perimetro di diffusione. |
+
+Questo passaggio produce un bilancio aggregato per le società di persone.
+Una decisione ulteriore è necessaria per la diffusione di nuove righe di
+questa categoria. Non sommare questi conteggi al totale nazionale.
