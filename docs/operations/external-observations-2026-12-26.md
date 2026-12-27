@@ -66,3 +66,18 @@ Le 321 aggiunte sono minimizzate, senza identificativi o ordine di origine.
 Le 47.585 presenze societarie, le 174 serie preesistenti e i cinque file
 dell'archivio selezionato restano invariati. Sono parziali 32 autorità.
 La ricerca delle prime domande resta aperta per Isernia, Nuoro, Rimini e Vercelli.
+
+## Salerno · verifica puntuale della selezione successiva
+
+La [selezione estesa](documentary-depth-2026-12-26.md) sostituisce il primo
+campione di 215 iscrizioni. Le 696 iscrizioni e 352 prime istanze si contano
+una sola volta. Il riscontro protetto produce una proiezione temporanea con
+l’ordinale nella tabella delle istanze (pagina da 40 righe), la data di
+osservazione, le sezioni, le date presenti, la denominazione leggibile e il
+codice numerico di fonte. Una prima istanza con stato vuoto non attesta che
+la procedura sia pendente. Nessuna sede o nota libera entra nella proiezione.
+
+Il rapporto espone conteggi, dimensione e impronta. Separa i problemi di prima
+istanza per primo controllo fallito e le divergenze di stato per tipo. Questi
+numeri sono sottogruppi delle esclusioni, non presenze ulteriori. I periodi
+storici restano separati. La verifica non modifica la selezione pubblica.
