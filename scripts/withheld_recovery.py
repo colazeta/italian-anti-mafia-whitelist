@@ -5,7 +5,7 @@ import json
 import re
 from observation_history import retain, encoded, snapshot
 from white_list_archive.publishing import companies
-from white_list_archive.publishing.source_positions import literal, MIXED, BLOCK
+from white_list_archive.publishing.source_positions import literal, edition_form, MIXED, BLOCK
 
 BASE = "c1f935b54d1cd49729ce7b6b81824af9379e1fc674c0ae52ac144867072225b7"
 INDEX = "4d2b1e00121dbec326298862a31763c0218d915e5608064a268142ce313a87e2"
@@ -30,6 +30,8 @@ def checked(name):
     name = " ".join(name.split())
     if literal(name,companies) is not None:
         return name,"literal"
+    if edition_form(name,companies) is not None:
+        return name,"inside_form"
     # Separate explicit terminal field labels only after a complete company form.
     head = re.split(r"\s+(?:[-–,;]\s*)?(?:PEC|TEL[.]?|FAX|EMAIL|SEDE LEGALE|LEGALE RAPPRESENTANTE|CODICE FISCALE|PARTITA IVA|P[.]?\s*IVA|C[.]?\s*F[.]?)\s*[:=]\s*",name,maxsplit=1,flags=re.I)[0].strip(" ,-")
     if len(head)<len(name) and literal(head,companies):
@@ -95,7 +97,15 @@ def reconcile(groups, records, reggio):
                 elif matches:
                     if sig not in plans:
                         plans[sig] = variants(buckets[sig],matches)
-                    name,reason = (checked(plans[sig].pop())[0],"variant") if plans[sig] else ("","ambiguous")
+                    if plans[sig]:
+                        name,reason = checked(plans[sig].pop())[0],"variant"
+                    else:
+                        same_form = {v for v in matches if (companies.corporate_name(v) or [None])[0] == item["form"]}
+                        if len(same_form)==1 and len(buckets[sig])==1:
+                            name,reason = checked(next(iter(same_form)))
+                        else:
+                            reason = "multiplicity" if len(buckets[sig]) != len(matches) else "different_fields"
+                            name = ""
                 else:
                     name,reason = "", "ambiguous" if matches else "unmatched"
             if reason == "mixed":
