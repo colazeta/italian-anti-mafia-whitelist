@@ -25,7 +25,7 @@ def test_html_and_context(audit):
     row = b"<table><tr><td>redacted</td></tr></table>"
     for second, decision in [(row, "equal"), (row.replace(b"td>", b"td colspan='2'>",1),"different"),
                              (row+row,"different"), (row.replace(b"redacted", b"other"),"different")]:
-        result = audit.compare("como-listed", *pair(row, b"<h1>changed</h1>"+second, "como-listed"))
+        result = audit.compare("example-listed", *pair(row, b"<h1>changed</h1>"+second, "example-listed"))
         assert result == dict(tables=decision, catalogue_pair_verified=True)
     with pytest.raises(ValueError):
         audit.grid(b"<html>not an attachment</html>", False)
@@ -77,3 +77,40 @@ def test_no_fallback_on_conflicting_receipt(audit, monkeypatch):
     monkeypatch.setattr(audit, "load_catalogued_capture", conflict)
     with pytest.raises(ValueError,match="bad provenance"):
         audit.read(object(), *audit.PAIRS["como-listed"][:3])
+
+
+def test_shared_page_changes_only_one_role(audit):
+    pytest.importorskip("lxml")
+    from white_list_archive.parsers import biella_html as b
+    def table(title, header, value):
+        names = "".join("<th>"+label+"</th>" for label in header)
+        return ("<table><tr><td>"+title+"</td></tr><tr>"+names+"</tr><tr><td>"+value+"</td></tr></table>").encode()
+    listed = table(b._LISTED_TITLE, b._LISTED_HEADER, "before")
+    applicants = table(b._APPLICANT_TITLE, b._APPLICANT_HEADER, "other")
+    a = listed + applicants
+    changed = a.replace(b"before", b"after")
+    for series, state in [("biella-applicants","equal"), ("biella-listed","different_same_length")]:
+        result = audit.compare(series, *pair(a,changed,series))
+        assert result["role_cells"] == state and result["tables"] == "different"
+        assert "before" not in repr(result)
+    with pytest.raises(ValueError):
+        audit.role_table("biella-applicants", a + applicants)
+    with pytest.raises(ValueError):
+        audit.role_table("biella-listed", listed)
+
+
+def test_diagnostics_preserve_order_and_multiplicity(audit):
+    a, b = ["a","1"], ["b","1"]
+    assert audit.difference([a,b],[a,b]) == "equal"
+    assert audit.difference([a,b],[b,a]) == "reordered"
+    assert audit.difference([a,b,a],[a,b,b]) == "different_same_length"
+    assert audit.difference([a,a],[a]) == "fewer_rows"
+    assert audit.difference([a],[a,b]) == "more_rows"
+
+
+def test_failed_role_does_not_discard_provenance_or_log_cells(audit,monkeypatch):
+    example, loader = pair(b"<table><tr><td>redacted</td></tr></table>",
+                          b"<table><tr><td>secret</td></tr></table>", "biella-listed")
+    monkeypatch.setattr(audit, "PAIRS", {"biella-listed":example})
+    result = audit.run(loader)["biella-listed"]
+    assert result == {"tables":"unverified", "stage":"biella_roles", "catalogue_pair_verified":True}
