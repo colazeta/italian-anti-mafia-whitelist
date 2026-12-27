@@ -138,7 +138,7 @@ def source_cells(source, group):
     label = {"listed": "documented_listing", "applicant": "documented_request"}[role]
     total = source["presences"]
     if total < 10:
-        raise ValueError("Invalid documentary total")
+        raise ValueError("Unsafe documentary cohort: invalid total")
     if group is None:
         return {label: total}
     key = source["source_key"]
@@ -149,5 +149,5 @@ def source_cells(source, group):
                 ("key", "source_key"), ("authority", "authority_key"), ("register", "register_key"),
                 ("population", "population_scope"), ("date", "reference_date"), ("url", "source_url")))
             or any(row["status"] != label for row in group["rows"])):
-        raise ValueError("Unreviewed documentary rows")
+        raise ValueError("Unsafe documentary cohort: unreviewed rows")
     return {"withheld": total - len(group["rows"])} if len(group["rows"]) < total else {}
