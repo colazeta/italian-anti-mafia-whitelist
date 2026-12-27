@@ -320,3 +320,44 @@ def test_benefit_held_name_is_rejected_in_actual_payload(batch):
         validate_index(batch)
     item["name"] = ""
     validate_index(batch)
+
+
+def test_official_names_are_matched_by_observation_and_validated():
+    from white_list_archive.publishing import companies, public_artifact
+    from white_list_archive.publishing.official_names import parse
+    item = dict(identifier="12345678903", name="", form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    series = dict(key="a", authority="roma", label="Roma", register="white", date="2026-01-01",
+                  url="https://prefettura.interno.gov.it/it", population="listed", total=2, rows=[item])
+    data = dict(schema_version=1, series=[series])
+    name = parse("Mario Rossi SRL unipersonale", companies.FORMS)
+    partnership = parse("Alfa SNC di Mario Rossi in breve Alfa in liquidazione", companies.FORMS)
+    records = [["a", series["date"], dict(item, **name)],
+               ["a", series["date"], dict(item, **partnership, identifier="01234567897")]]
+    # Use a check-digit-valid synthetic number.
+    assert companies.valid_number(records[1][2]["identifier"])
+    active = {"a": series["date"]}
+    report = ci.apply_official(data, records, active)
+    assert report["added"] == report["restored"] == 1
+    assert report["annotation"] == report["abbreviation"] == report["single_member"] == 1
+    assert public_artifact.index_summary(data)["names"] == 2
+    assert ci.apply_official(data, records, active)["added"] == 0
+    series["rows"][0]["annotation"] = "invented"
+    with pytest.raises(ValueError):
+        public_artifact.validate_index(data)
+
+
+def test_liquidation_is_an_observation_not_a_duplicate():
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.official_names import parse
+    item = dict(identifier="12345678903", name="Alfa SRL", form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    series = dict(key="a", authority="roma", label="Roma", register="white", date="2026-01-01",
+                  url="https://prefettura.interno.gov.it/it", population="listed", total=2, rows=[item])
+    data = dict(schema_version=1, series=[series])
+    records = [["a", series["date"], dict(item, **parse(name, companies.FORMS))]
+               for name in ("Alfa SRL in liquidazione", "Alfa SRL")]
+    for expected in [1, 0]:
+        report = ci.apply_official(data, records, {"a": series["date"]})
+        assert report["added"] == expected
+        assert sorted(row["annotation"] for row in series["rows"]) == ["", "in liquidazione"]
