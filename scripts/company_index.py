@@ -202,7 +202,8 @@ def combine(base, supplements):
 
 
 def report(data):
-    result = summary(data)
+    from white_list_archive.publishing import public_artifact as current_index
+    result = current_index.index_summary(data)
     # Recompute the same compact, non-identifying breakdown from the live bytes.
     # This includes zero-yield series and is independent of the national selector.
     by_authority = defaultdict(dict)
@@ -213,7 +214,7 @@ def report(data):
     # Retain the original receipt for consumers comparing the Taranto baseline.
     if 'taranto' in by_authority:
         local = [s for s in data['series'] if s['authority'] == 'taranto']
-        result['taranto'] = summary(dict(schema_version=1, series=local))
+        result['taranto'] = current_index.index_summary(dict(schema_version=1, series=local))
         result['taranto']['editions'] = by_authority['taranto']
     return result
 
@@ -418,7 +419,31 @@ def recover(data, additions):
     return result, digest(encode(sorted(accepted, key=encode)))
 
 
+def restore_names(registry, additions):
+    """Preserve each literal name only when all occurrences agree."""
+    from white_list_archive.publishing import public_artifact as current_index
+    wanted = {item["identifier"] for entries in additions.values() for _, item in entries}
+    values = defaultdict(set)
+    for row in registry["records"]:
+        key = companies._identifier(row)
+        if key in wanted:
+            name = row["name"]
+            values[key].add(name if current_index.qualified_stem(name) else "")
+    count = 0
+    for entries in additions.values():
+        for identity, item in entries:
+            names = values[item["identifier"]]
+            if len(names) == 1 and "" not in names:
+                name, = names
+                if review_form(name)[2] != identity:
+                    raise ValueError("Mismatched qualified identity")
+                item["name"] = name
+                count += 1
+    return count
+
+
 def build(preview=False, site=SITE):
+    from white_list_archive.publishing import public_artifact as current_index
     manifest = json.loads(SELECTOR.read_bytes())
     snapshot.validate_manifest(manifest)
     body = (site/'data/registry.json').read_bytes()
@@ -441,10 +466,21 @@ def build(preview=False, site=SITE):
     national = json.loads(exports(SELECTOR.parent)['presenze.json'])
     additions = defaultdict(list)
     baseline = diagnose(registry, base, data, national, collect=additions)
-    print(encode(dict(before_recovery=baseline)).decode())
+    from suffix_markers import breakdown
+    active = {s["key"]: s["date"] for s in data["series"]}
+    original = {s["key"] for s in base["series"] if active[s["key"]] == s["date"]}
+    detail = breakdown((r for r in registry["records"] if r["source_key"] in original), suffix_group)
+    if sum(detail.values()) != baseline["first_failure"].get("unrecognised_suffix", 0):
+        raise ValueError("Unbalanced lexical audit")
+    print(encode(dict(before_recovery=baseline, detail=detail)).decode())
     if digest(body) == REVIEWED_REGISTRY:
         additions = reviewed_additions(registry, base, data, additions)
         data, cohort = recover(data, additions)
+        restored = restore_names(registry, additions)
+        for group in data["series"]:
+            group["rows"].sort(key=encode)
+        current_index.validate_index(data)
+        print(encode(dict(restored_names=restored)).decode())
         count = sum(map(len, additions.values()))
         print(encode(dict(recovered=count, cohort_sha256=cohort, residual=baseline["total"]-count)).decode())
     result = report(data)
@@ -463,7 +499,8 @@ def build(preview=False, site=SITE):
 
 def public_positions(national, companies):
     """Match only the approved corporate subset of the selected edition."""
-    validate(companies)
+    from white_list_archive.publishing import public_artifact as current_index
+    current_index.validate_index(companies)
     by_key = {s['key']: s for s in companies['series']}
     selected = {}
     for entry in national['series']:
