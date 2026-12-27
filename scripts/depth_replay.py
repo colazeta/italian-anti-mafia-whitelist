@@ -83,6 +83,11 @@ def replay(key, directory):
             require(diagnostics.get(role + "_ready", 0) + diagnostics.get(role + "_review", 0) == result[role])
         for prefix, total in (("first_", "request_invalid_first"), ("status_", "request_status")):
             require(sum(v for k, v in diagnostics.items() if k.startswith(prefix)) == audit.get(total, 0))
+        require(sum(v for k, v in diagnostics.items() if k.startswith("hold_")) ==
+                sum(diagnostics.get(role + "_review", 0) for role in ("listed", "applicant")))
+        require(sum(v for k, v in diagnostics.items() if k.startswith("hint_")) ==
+                diagnostics.get("status_other", 0) ==
+                diagnostics.get("update_present", 0) + diagnostics.get("update_empty", 0))
         result.update(diagnostics)
         body = companies.encode(sorted(positions, key=companies.encode))
         result.update(projection_bytes=len(body), projection_sha256=tables._hash(body))
@@ -121,7 +126,12 @@ def safe(key, result):
             report.update(projection_sha256=result["projection_sha256"], projection_bytes=result["projection_bytes"])
             for name in ("listed_ready", "listed_review", "applicant_ready", "applicant_review",
                          "first_name_or_seat", "first_key_shape", "first_check_digit", "first_date",
-                         "first_activity", "status_blank", "status_expiry_differs", "status_other"):
+                         "first_activity", "status_blank", "status_expiry_differs", "status_other",
+                         "hold_code", "hold_contact_or_digits", "hold_leading_sign", "hold_spacing", "hold_control",
+                         "hold_mixed_marker", "hold_via", "hold_typography", "hold_alphabet", "hold_other",
+                         "hint_update", "hint_renewal", "hint_deadline", "hint_suspension", "hint_removal",
+                         "hint_negative", "hint_review", "hint_registration", "hint_unclassified",
+                         "update_present", "update_empty"):
                 n = result.get(name, 0)
                 require(type(n) is int and 0 <= n <= result["applicant_rows"])
                 report[name] = n
