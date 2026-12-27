@@ -441,3 +441,21 @@ def test_rollout_never_accepts_stale_bytes(monkeypatch, status):
         sleep.assert_called_once_with(180)
         receipt = {"verified": True}
         assert ops.confirm_during_rollout(Mock(side_effect=[mismatch, receipt])) is receipt
+
+
+def test_four_dates_and_partial_diagnostics():
+    from datetime import datetime, timezone
+    event = dict(sha256="x", http_status=200, capture_id="id", captured_at="2026-12-10T01:00:00Z")
+    reports = {"a": dict(resources={"private": dict(capture_history=[
+        event, dict(event, captured_at="2026-12-20T01:00:00Z"), dict(event, sha256="y")])},
+        status="partial", errors=[dict(url="private", stage="acquisition", http_status=403)])}
+    series = dict(authority_key="a", source_key="a-listed", sha256="x", digest_basis="raw",
+                  date_basis="observation", reference_date="2026-12-09")
+    now = datetime(2026, 12, 27, tzinfo=timezone.utc)
+    a, b = ops.series_timeline([series, dict(series, digest_basis="semantic",
+                                date_basis="source_reference")], reports, now)
+    assert a["edition_date"] is None and a["first_observed_at"] == "2026-12-09"
+    assert a["last_acquired_at"].startswith("2026-12-20") and a["release_published_at"] is None
+    assert b["edition_date"] == "2026-12-09" and b["last_acquired_at"] is None
+    issue, = ops.partial_diagnostics(reports, [dict(authority_key="a", landing_pages=["private"], sources=[])])
+    assert issue["issues"][0]["role"] == "page" and "private" not in str(issue)

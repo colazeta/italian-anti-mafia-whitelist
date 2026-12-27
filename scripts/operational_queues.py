@@ -480,6 +480,78 @@ def national_review(files, receipt, robots, archive, ledger):
                 delivery_credit=None)
 
 
+def series_timeline(series, reports, now, published_at=None):
+    """Match only raw document identities. Deployment is the current release, not first publication."""
+    from collections import defaultdict
+    from datetime import datetime, timezone
+
+    wanted = {(r["authority_key"], r["sha256"]) for r in series if r["digest_basis"] == "raw"}
+    history = defaultdict(list)
+    for owner, robot in reports.items():
+        for resource in robot.get("resources", {}).values():
+            for event in resource.get("capture_history", ()):
+                key = (owner, event.get("sha256"))
+                if (key not in wanted or event.get("http_status") != 200
+                        or not event.get("capture_id") or not event.get("captured_at")):
+                    continue
+                try:
+                    when = datetime.fromisoformat(event["captured_at"])
+                except (TypeError, ValueError):
+                    continue
+                if when.tzinfo and when <= now:
+                    history[key].append(when.astimezone(timezone.utc))
+    for row in series:
+        times = history.get((row["authority_key"], row["sha256"]), []) if row["digest_basis"] == "raw" else []
+        observed = row["reference_date"] if row["date_basis"] == "observation" else None
+        first = min(times).isoformat() if times else None
+        if observed and (not first or observed < first[:10]):
+            first = observed
+        yield dict(authority=row["authority_key"], source=row["source_key"],
+                   edition_date=row["reference_date"] if row["date_basis"] == "source_reference" else None,
+                   first_observed_at=first, last_acquired_at=max(times).isoformat() if times else None,
+                   release_published_at=published_at)
+
+
+def partial_diagnostics(reports, catalog):
+    for robot in catalog:
+        key = robot["authority_key"]
+        state = reports.get(key, {})
+        if state.get("status") != "partial":
+            continue
+        pages = robot["landing_pages"]
+        sources = [s["url"] for s in robot["sources"]]
+        issues = []
+        for err in state.get("errors", []):
+            url = err.get("url")
+            role = ("page" if url in pages else "source" if url in sources else "other")
+            stage = err.get("stage")
+            code = err.get("http_status")
+            name = err.get("error")
+            issues.append(dict(role=role, index=(pages.index(url) if role == "page" else
+                               sources.index(url) if role == "source" else None),
+                               stage=stage if stage in ("acquisition", "archive", "discovery",
+                               "response_validation", "state_validation") else "other",
+                               http=code if type(code) is int else None,
+                               error=name if name in ("HTTPError", "ValueError", "URLError",
+                               "TimeoutError", "RuntimeError", "ConnectionError") else "other"))
+        yield dict(authority=key, pending=len(state.get("pending_urls", [])), issues=issues)
+
+
+def release_time(deployed):
+    if not deployed:
+        return None
+    run = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())["workflow_run"]
+    if not run.get("id") or not run.get("run_attempt"):
+        return None
+    try:
+        path = f"runs/{int(run['id'])}/attempts/{int(run['run_attempt'])}/jobs?per_page=100"
+        job, = [j for j in json.loads(api(path))["jobs"] if j["name"] == "deploy"
+                and j["head_sha"] == deployed and j["conclusion"] == "success"]
+        return job["completed_at"]
+    except (RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired):
+        return None
+
+
 def freshness_summary(series, scopes, roster, reports, now):
     """Report source age separately from polling and approval, without raw robot output."""
     from collections import Counter, defaultdict
@@ -691,7 +763,17 @@ def main():
                     state = json.loads(subprocess.check_output(
                         ["git", "show", revision + ":state.json"], stderr=subprocess.DEVNULL))
                     file.write(f"\nRobot `{revision}` · selezione `{selector['release_tag']}`\n")
-                    file.write(freshness_summary(*inputs, state["robots"], datetime.now(timezone.utc)))
+                    now = datetime.now(timezone.utc)
+                    file.write(freshness_summary(*inputs, state["robots"], now))
+                    catalog = json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes())
+                    for issue in partial_diagnostics(state["robots"], catalog["robots"]):
+                        print(json.dumps(dict(partial_diagnostic=issue)))
+                    file.write("\n## Date per serie (UTC)\n\n| Serie | Riferimento fonte | Prima osservazione nota | Ultima acquisizione | Rilascio Pages |\n|---|---|---|---|---|\n")
+                    for row in series_timeline(inputs[0], state["robots"], now, release_time(deployed)):
+                        print(json.dumps(dict(series_dates=row)))
+                        file.write("| " + " | ".join(row[k] or "—" for k in (
+                            "source", "edition_date", "first_observed_at", "last_acquired_at",
+                            "release_published_at")) + " |\n")
 
         def live():
             result = public_snapshot.verify_live(selector)

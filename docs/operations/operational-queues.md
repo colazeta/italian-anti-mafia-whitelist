@@ -365,3 +365,7 @@ e le date non cambiano.
 ### Recupero delle acquisizioni interrotte
 
 Il robot ripete una sola volta una richiesta interrotta da timeout, connessione o lettura incompleta. Per HTTP 408, 429, 500, 502, 503 e 504 attende da 2 a 10 secondi. Attese più lunghe o non numeriche lasciano il controllo parziale. Nessun nuovo tentativo immediato per 403, certificati o errori di validazione. Restano i due cicli nazionali e gli stessi limiti per URL. Controllare le acquisizioni nel ramo robot-state dopo il giro completo.
+
+### Cronologia per serie
+
+Dopo la verifica degli export nazionali, series_dates distingue riferimento della fonte, prima osservazione nota, ultima acquisizione dei medesimi byte e completamento del deploy Pages verificato. Quest’ultimo vale per il rilascio corrente, non per la prima comparsa della riga. È disponibile solo sul callback del deploy. Per bundle e impronte semantiche non si attribuiscono catture di file singoli. I controlli parziali riportano fase, codice e indice a partire da zero nel catalogo, senza URL.
