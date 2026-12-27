@@ -182,7 +182,7 @@ def _status_family(value):
     return "unclassified"
 
 
-def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics=None, spacing=False):
+def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics=None, spacing=False, contextual=False):
     # Index every occurrence before screening. Malformed keys and discordant
     # names can veto a candidate but cannot be used to merge two identities.
     listed_by_key = defaultdict(list)
@@ -221,6 +221,13 @@ def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics
         if spacing and not name.isprintable() and all(c.isprintable() or c.isspace() for c in name):
             name = _space(name)
         form = literal(name, companies)
+        if contextual and not record and form is None:
+            from white_list_archive.publishing.source_positions import edition_form
+            from withheld_recovery import checked
+            candidate, reason = checked(name)
+            if candidate and reason in {"inside_form", "separate"} and edition_form(candidate, companies):
+                name = candidate
+                form = edition_form(candidate, companies)
         if form is None or not companies.valid_number(row[0]):
             count(role + "_review")
             reason = _review_reason(row[1], row[0])
@@ -330,7 +337,7 @@ def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics
                 section_i=prior, applicant_excluded_rows=len(applications) - listed - first)
 
 
-def review(sectors: list[bytes], applicants: list[bytes], *, audit=None, positions=None, diagnostics=None, spacing=False, history=None) -> dict:
+def review(sectors: list[bytes], applicants: list[bytes], *, audit=None, positions=None, diagnostics=None, spacing=False, history=None, contextual=False) -> dict:
     """Input sector parameters 3–12, then application pages 1–53 in order."""
     try:
         _check(len(sectors) == 10 and len(applicants) == _PAGES)
@@ -343,7 +350,7 @@ def review(sectors: list[bytes], applicants: list[bytes], *, audit=None, positio
         if history is not None:
             history.update(sectors=listed, applications=pages)
         result = _reconcile(listed, [row for page in pages for row in page], audit,
-                            positions=positions, diagnostics=diagnostics, spacing=spacing)
+                            positions=positions, diagnostics=diagnostics, spacing=spacing, contextual=contextual)
         _check(result["listed"] >= 10 and result["applicant"] >= 10)
         return result
     except Exception:
