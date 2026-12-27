@@ -20,3 +20,15 @@ def test_recovery(monkeypatch):
     from withheld_recovery import checked
     assert checked("ALFA SRL")[0] == "ALFA SRL"
     assert not checked("ALFA 12345678901")[0]
+
+
+def test_variants_keep_multiplicity(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1]/"scripts"))
+    from withheld_recovery import variants
+    from white_list_archive.publishing import companies
+    names = ["ALFA SRL","BETA SRL"]
+    blank = dict(name="", form=companies.corporate_name(names[0])[0])
+    assert variants([blank,blank],names) == names
+    assert not variants([blank],names)
+    assert not variants([blank,dict(blank, form="other")],names)
+    assert variants([blank,dict(blank,name=names[0])], names) == [names[1]]
