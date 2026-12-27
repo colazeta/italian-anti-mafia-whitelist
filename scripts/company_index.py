@@ -323,7 +323,7 @@ def recover_positions(data, records, original):
     from white_list_archive.publishing.reviewed_initials import CELLS
     from residual_review import difference, detail
     from white_list_archive.publishing.field_boundaries import display_name, trade_form
-    from white_list_archive.publishing.small_positions import APPROVED, recover_name
+    from white_list_archive.publishing.small_positions import APPROVED, recover_name, aligned_observation
     keys = {k for k, _, _ in CELLS.keys() | APPROVED.keys()} & original
     sources = defaultdict(list)
     for record in records:
@@ -339,6 +339,9 @@ def recover_positions(data, records, original):
             if identity in APPROVED:
                 name = recover_name(sources[key], ordinal, companies, sources)
                 form, proof = APPROVED[identity]
+                if aligned_observation(*identity):
+                    # Only the name and expiry were aligned independently.
+                    sections = ()
             else:
                 name = display_name(key, record["name"])
                 if CELLS.get(identity) != name:

@@ -418,3 +418,24 @@ più identificativi. Le 127 già consultabili sono segnalate nel fascicolo e nel
 CSV. Le righe 19, 80 e 87 rimangono minimizzate. Non attribuire la data della
 riga a singole imprese senza riconciliazione con il PDF. Nessuna espansione
 del denominatore sulla sola base del numero di identificativi.
+
+### Seconda lettura di Avellino, edizione del 1 settembre 2026
+
+Il riscontro 52163994136 integra la prima revisione. Le ultime tre righe
+sono ora consultabili solo per la denominazione allineata alla data di
+scadenza. La corrispondenza tra data e codice è univoca in entrambi i
+sensi. La fascia del nome è limitata a metà della distanza dal codice più
+vicino e a quattro punti al massimo. L’impronta del testo sulla stessa
+linea coincide con quella del segmento recuperato dalla riga storica.
+
+| Ordinale storico | Pagina | Posizione fra i codici rilevati nella pagina | Scadenza |
+| --- | --- | --- | --- |
+| 19 | 1 | 41 | 15/09/2026 |
+| 80 | 3 | 43 | 28/05/2027 |
+| 87 | 3 | 54 | 22/12/2026 |
+
+Nessuna attività o codice viene trasferito dalla riga aggregata.
+Restano da separare le altre imprese nelle fasce multiple. Il conteggio
+delle date non misura il numero delle imprese. Le 127 segnalazioni della
+prima revisione restano attive. Totale recuperato nelle nove Prefetture
+143 schede, 129 denominazioni. Nessun incremento del totale nazionale.

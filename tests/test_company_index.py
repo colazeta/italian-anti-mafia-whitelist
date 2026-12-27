@@ -668,3 +668,16 @@ def test_ordinary_names_keep_typography_and_strip_fields():
     assert clean("pescara-listed","ALFA – legale rappresentante X")=="ALFA"
     with pytest.raises(ValueError,match="composite"):
         ordinary_name([dict(source_key="avellino-listed",name="A B",identifiers=["x","y"])],1,None,{})
+
+
+def test_avellino_aligned_requires_pinned_pdf_and_exact_tokens(monkeypatch):
+    from white_list_archive.publishing import small_positions as small
+    from hashlib import sha256
+    monkeypatch.setitem(small.AVELLINO_ALIGNED,19,(1,2,2,sha256(b"ALFA SRL").hexdigest()))
+    row = dict(name="before ALFA SRL after", identifiers=["a","b"], source_row_ordinal=19,
+               capture_sha256="9ada9195d72ba3b773448df0f0f46bab5efdd72ad7da35236bad389ad860eaf0")
+    assert small.aligned_name(row,19)=="ALFA SRL"
+    assert not small.aligned_observation("avellino-listed","2026-09-02",19)
+    for field in ("name","identifiers","source_row_ordinal","capture_sha256"):
+        with pytest.raises(ValueError):
+            small.aligned_name(dict(row, **{field:"changed"}),19)
