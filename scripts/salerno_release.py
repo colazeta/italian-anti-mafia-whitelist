@@ -22,7 +22,7 @@ def offline(root):
     replay.require(replay.bundle(sectors) == SALERNO_INPUTS["listed"]
                    and replay.bundle(pages) == SALERNO_INPUTS["applicant"])
     positions = []
-    result = depth_salerno.review(sectors, pages, positions=positions, spacing=True)
+    result = depth_salerno.review(sectors, pages, positions=positions, spacing=True, contextual=True)
     replay.require((result["listed"], result["applicant"]) == (696, 352))
     raw = companies.encode(sorted(positions, key=companies.encode))
     replay.require(len(raw) == SALERNO_BYTES and companies.digest(raw) == SALERNO_SHA)
