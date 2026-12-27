@@ -162,6 +162,8 @@ def run(key, directory, stage):
     report = safe(key, json.loads(child.stdout))
     if key == "salerno":
         from observation_history import encoded, retain
+        from documentary_six import replay
+        report["six_sources"] = replay(store)
         from avellino_bands import survey
         report["avellino_columns"] = survey(store)
         try:
