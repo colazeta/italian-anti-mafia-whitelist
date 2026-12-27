@@ -38,6 +38,29 @@ e scaricamento in JSON e CSV.
 Le integrazioni non sostituiscono le osservazioni prive di una corrispondenza
 verificata. I file storici restano riproducibili con i criteri originari.
 
+### Annotazioni e confronto con le presenze minime
+
+La parola «via» prima della forma giuridica è ammessa nella denominazione,
+salvo segnali di un civico o indirizzo. La dicitura «già» con una precedente
+denominazione societaria riconoscibile alimenta `previous_name`. La data di
+liquidazione conserva la precisione dichiarata in `annotation_date` (anno
+o data ISO). La dicitura «legale rappresentante» seguita dal nominativo
+nel medesimo campo è un'annotazione, senza aggiungere una persona al
+registro né importare recapiti o codici. `annotation_type` distingue le
+annotazioni e `source_name` conserva la lezione della fonte. Il CSV aggiunge
+denominazione_precedente, tipo_annotazione e data_annotazione in coda.
+
+[Verifica del 27 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52100285379/job/161099485442).
+Sull'indice precedente 28.991 presenze minime comprendono 7.692 sole
+osservazioni documentali e 21.299 righe residue. La corrispondenza usa
+serie, edizione, codice, stato, date, sezioni e molteplicità. I conteggi
+indicano una sola causa per riga. I marcatori lessicali sono indizi.
+480 proposte dalla base, impronta `da7118551cbc14039916062e6c545a39aedb48ac72a9ec77eac134e88d093281`.
+Il derivato integrato contiene 5.316 osservazioni, 1.580.222 byte,
+impronta `c6b5f54d05bb272eced57300b34995b52efab7f59bf16d797232de741369ae23`.
+Delle 483 proposte complessive, 475 riguardano il residuo in esame prima
+della riconciliazione. Le altre possono completare schede già presenti.
+
 ### Varianti della stessa impresa
 
 Nelle serie invariate del registro pubblico già verificato, una grafia

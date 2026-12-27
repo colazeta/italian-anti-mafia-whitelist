@@ -95,9 +95,10 @@ def fetch(sha, entry):
 
 # Aggregate proof produced by the protected replay of the selected trial pairs.
 LEGACY_SHA = "234f170993c6b7ae92575695b68bb5d2851fd212082f4a93df39dd7d0478490c"
-EXTRA_SHA = "0571b20882f1d1a58934e3eef89243005958d5cf9fb7c1f479191014b1be25b8"
-EXTRA_BYTES = 1579207
-EXTRA_COUNT = 5313
+STRUCTURED_SHA = "da7118551cbc14039916062e6c545a39aedb48ac72a9ec77eac134e88d093281"
+EXTRA_SHA = "c6b5f54d05bb272eced57300b34995b52efab7f59bf16d797232de741369ae23"
+EXTRA_BYTES = 1580222
+EXTRA_COUNT = 5316
 NAME_PROOF = "d9effc875d7f5b0774c095d7b725a12368cd92ccef6dc7d1d562adb9a9da5cde"
 INTERNAL_COUNT = 103
 INTERNAL_SHA = "4b96b46a54fe917e71865d1b71c424f9d13e9a1579ae743bdc7bf09b5fe4d56d"
@@ -178,7 +179,7 @@ def prepare_extra(directory):
     logging.disable(logging.CRITICAL)
     try:
         with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
-            body = measure(bundle=True, official=True, exact=True, partial=True)
+            body = measure(bundle=True, official=True, exact=True, partial=True, expanded=True)
             checked_extra(body)
     except (Exception, SystemExit):
         raise ValueError("Reviewed replacement replay unavailable") from None
@@ -907,6 +908,12 @@ def build(preview=False, site=SITE):
             for k in json.loads((TRIALS / (stem + ".json")).read_bytes())["changes"]:
                 if k in active:
                     current[k] = active[k]
+    if digest(body) == REVIEWED_REGISTRY:
+        from residual_review import proposals
+        updates = proposals(registry["records"], frozen)
+        if digest(encode(sorted(updates, key=encode))) != STRUCTURED_SHA:
+            raise ValueError("Unreviewed annotation changes")
+        evidence.extend(updates)
     previous = summary_names(data)
     if digest(body) == REVIEWED_REGISTRY:
         prior = [(k, r["identifier"]) for k, entries in additions.items() for _, r in entries if not r["name"]]
@@ -923,6 +930,18 @@ def build(preview=False, site=SITE):
     apply_official(data, evidence + official, current, existing_only=partial_keys)
     if digest(body) == REVIEWED_REGISTRY:
         restore_edition_names(data, registry["records"], original & frozen, allow_repeated=True)
+    from white_list_archive.publishing.official_names import structured
+    types = Counter()
+    for group in data["series"]:
+        for row in group["rows"]:
+            if row.get("annotation") and "annotation_type" not in row:
+                details = structured(row["source_name"], companies.FORMS)
+                if details and all(row[k] == v for k, v in details.items() if k in row):
+                    row.update(details)
+            if row.get("annotation_type"):
+                types[row["annotation_type"]] += 1
+        group["rows"].sort(key=encode)
+    print(encode(dict(annotation_types=types)).decode())
     after = summary_names(data)
     coverage = {s["source_key"]: s.get("coverage", "national") for s in national["series"]}
     remaining = Counter()

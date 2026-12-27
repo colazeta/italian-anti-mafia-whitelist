@@ -252,7 +252,7 @@ def prefix_stem(value):
 def _normalised(data):
     # Validate a copy against the original schema. The original source
     # value (including the qualifier) is always the value hashed and served.
-    from .official_names import parse, FIELDS
+    from .official_names import parse, FIELDS, structured, DETAILS
     series = []
     for group in data["series"]:
         if type(group["rows"]) is not list or len(group["rows"]) > group["total"]:
@@ -260,8 +260,10 @@ def _normalised(data):
         rows = []
         for row in group["rows"]:
             if "source_name" in row:
-                derived = parse(row["source_name"], companies.FORMS)
-                if (set(row) != FIELDS | set("name form status identifier listed expiry application sections".split())
+                rich = bool(DETAILS.intersection(row))
+                derived = (structured if rich else parse)(row["source_name"], companies.FORMS)
+                required = FIELDS | DETAILS if rich else FIELDS
+                if (set(row) != required | set("name form status identifier listed expiry application sections".split())
                         or not derived or type(row["single_member"]) is not bool
                         or any(row[k] != v for k, v in derived.items())
                         or row["status"] not in companies.STATUS or not companies.valid_number(row["identifier"])
