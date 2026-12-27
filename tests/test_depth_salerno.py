@@ -210,3 +210,32 @@ def test_documentary_period_deduplicates_without_rewriting_snapshot(reader, end,
     audit = {}
     reader._reconcile(sectors, [tuple(app)], audit)
     assert audit == {"sector_dates": 2, "request_dates": 1}
+
+
+def test_salerno_position_proof_keeps_roles_and_source_ordinal(reader):
+    positions, stats = [], {}
+    requests = [application(reader, 1, [3, 4]), application(reader, 2), application(reader, 3)]
+    requests[1][4] = "31-02-2020"
+    result = reader._reconcile([[tuple(listing(1))], [tuple(listing(1))]],
+                               [tuple(x) for x in requests], positions=positions, diagnostics=stats)
+    assert result["listed"] == result["applicant"] == result["listed_repetitions"] == 1
+    assert stats == {"listed_ready": 1, "applicant_ready": 1, "first_date": 1}
+    listed, first = (entry[2] for entry in positions)
+    assert listed["sections"] == ["I", "II"] and listed["expiry"] == "2027-08-01"
+    assert first["application"] == "2026-06-15" and first["listed"] == first["expiry"] == ""
+    assert first["status"] == "documented_request" and first["position"].endswith("/3")
+    assert "Comune di prova" not in repr(positions)
+
+
+def test_salerno_review_keeps_mixed_names_out_and_accounts_for_conflicts(reader):
+    requests = [application(reader, i, [3]) for i in range(1, 5)]
+    records = [listing(i) for i in range(1, 5)]
+    requests[0][5] = ""
+    requests[1][5] = requests[1][5][:-1] + "8"
+    requests[2][5] = "PRIVATE"
+    requests[3][1] = records[3][0] = "Rossi PEC x@example.it"
+    positions, stats = [], {}
+    reader._reconcile([[tuple(x) for x in records]], [tuple(x) for x in requests],
+                      positions=positions, diagnostics=stats)
+    assert not positions
+    assert stats == {"status_blank": 1, "status_expiry_differs": 1, "status_other": 1, "listed_review": 1}
