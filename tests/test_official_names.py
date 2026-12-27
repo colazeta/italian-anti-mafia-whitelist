@@ -32,3 +32,12 @@ def test_separate_fields():
                                   "Alfa SRL in breve Beta SPA", "Alfa SRL Via Roma 1", "Alfa SRL SPA"])
 def test_mixed_field(name):
     assert not parse(name, companies.FORMS)
+
+
+def test_unparsed_other_identity_cannot_silently_disappear():
+    from white_list_archive.publishing.official_names import candidates
+    row = dict(source_key="a", identifier_field_raw="12345678903",
+               identifiers=["12345678903"], name="Alfa SRL")
+    data, stats = candidates([row, dict(row, name="Mario Rossi")], {"a"}, companies,
+                             lambda *args: "admitted")
+    assert data == [] and stats == {"variant_hold": 1}
