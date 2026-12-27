@@ -219,7 +219,7 @@ def add_extra(data, rows):
 
 
 from white_list_archive.publishing.documentary_depth import (
-    SALERNO_SHA, SALERNO_BYTES, SALERNO_ROWS, groups as documentary_groups, source_cells,
+    SALERNO_SHA, SALERNO_BYTES, SALERNO_ROWS, REGGIO, reggio_source, groups as documentary_groups, source_cells,
 )
 
 
@@ -280,6 +280,71 @@ def prepare_salerno(directory):
     return 1
 
 
+REGGIO_ASSETS = {v[4]: k for k, v in REGGIO.items()}
+
+
+def reggio_series(key, body):
+    from white_list_archive.publishing.public_artifact import validate_index
+    src = reggio_source(key)
+    sha, size = REGGIO[key][-2:]
+    if len(body) != size or digest(body) != sha:
+        raise ValueError("Unreviewed documentary positions")
+    entries = json.loads(body)
+    rows = [r for k, d, r in entries if k == key and d == src["reference_date"]]
+    if len(rows) != len(entries):
+        raise ValueError("Wrong selection")
+    group = dict(key=key, label=src["authority_name"], authority=src["authority_key"],
+                 register=src["register_key"], date=src["reference_date"], population=src["population_scope"],
+                 url=src["source_url"], total=src["presences"], rows=sorted(rows, key=encode))
+    source_cells(src, group)
+    validate_index(dict(schema_version=1, series=[group]))
+    return group
+
+
+def fetch_reggio(key):
+    sha, size = REGGIO[key][-2:]
+    url = f"{REPO}/releases/download/companies-{sha}/{sha}.json"
+    return reggio_series(key, snapshot.download(url, size))
+
+
+def missing_reggio():
+    missing = []
+    for key in REGGIO:
+        try:
+            fetch_reggio(key)
+        except HTTPError as exc:
+            if exc.code != 404:
+                raise
+            missing.append(key)
+    return missing
+
+
+def prepare_reggio(directory):
+    import gzip
+    from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
+    missing = missing_reggio()
+    if not missing:
+        return 0
+    config = StoreConfig.from_env()
+    store = EvidenceStore(client_for(config), config)
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    for key in missing:
+        sha, size = REGGIO[key][-2:]
+        try:
+            stream = store.client.get_object(Bucket=config.bucket, Key=f"history/v1/observations/{sha}.json.gz")["Body"]
+            try:
+                with gzip.GzipFile(fileobj=stream) as f:
+                    body = f.read(size+1)
+            finally:
+                stream.close()
+            reggio_series(key, body)
+        except Exception:
+            raise ValueError("Verified documentary replay unavailable") from None
+        with (directory / (sha+".json")).open("xb") as target:
+            target.write(body)
+    return len(missing)
+
+
 def probe():
     missing = False
     for sha, entry in reviews().items():
@@ -289,11 +354,11 @@ def probe():
             if exc.code != 404:
                 raise
             missing = True
-    output('missing', missing or missing_extra() or missing_salerno())
+    output('missing', missing or missing_extra() or missing_salerno() or bool(missing_reggio()))
 
 
 def prepare(directory, *, include_extra=False):
-    generated = (prepare_extra(directory) + prepare_salerno(directory)) if include_extra else 0
+    generated = (prepare_extra(directory) + prepare_salerno(directory) + prepare_reggio(directory)) if include_extra else 0
     for sha, entry in reviews().items():
         receipt = ROOT/'review_receipts'/entry[0].name
         if receipt.exists() or receipt.is_symlink():
@@ -323,9 +388,11 @@ def retain(directory):
     if not paths:
         raise ValueError('No verified corporate assets')
     for path in paths:
-        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or (path.stem not in (EXTRA_SHA, SALERNO_SHA) and path.stem not in pins):
+        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or (path.stem not in (EXTRA_SHA, SALERNO_SHA) and path.stem not in REGGIO_ASSETS and path.stem not in pins):
             raise ValueError('Unexpected corporate asset')
-        if path.stem == SALERNO_SHA:
+        if path.stem in REGGIO_ASSETS:
+            reggio_series(REGGIO_ASSETS[path.stem], path.read_bytes())
+        elif path.stem == SALERNO_SHA:
             salerno_series(path.read_bytes())
         elif path.stem == EXTRA_SHA:
             checked_extra(path.read_bytes())
@@ -333,7 +400,11 @@ def retain(directory):
             checked(path.read_bytes(), *pins[path.stem])
     for path in paths:
         sha = path.stem
-        if sha == SALERNO_SHA:
+        if sha in REGGIO_ASSETS:
+            src = reggio_source(REGGIO_ASSETS[sha])
+            title = src["authority_name"] + " · osservazioni del 21 dicembre 2026"
+            notes = "Osservazioni documentali. Stato attuale non verificato. " + src["source_url"]
+        elif sha == SALERNO_SHA:
             title = "Salerno · osservazioni del 26 dicembre 2026"
             notes = f"Iscrizioni e prime istanze documentate. {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/README.md"
         elif sha == EXTRA_SHA:
@@ -349,7 +420,9 @@ def retain(directory):
                         '--notes',notes],check=True)
         for attempt in range(5):
             try:
-                if sha == SALERNO_SHA:
+                if sha in REGGIO_ASSETS:
+                    fetch_reggio(REGGIO_ASSETS[sha])
+                elif sha == SALERNO_SHA:
                     fetch_salerno()
                 elif sha == EXTRA_SHA:
                     fetch_extra()
@@ -1054,6 +1127,15 @@ def build(preview=False, site=SITE):
             data["series"].extend(salerno)
             data["series"].sort(key=lambda s: s["key"])
             print(encode(dict(salerno_verified={g["key"]: len(g["rows"]) for g in salerno})).decode())
+    for key in REGGIO:
+        if reggio_source(key) not in national["series"]:
+            continue
+        try:
+            data["series"].append(fetch_reggio(key))
+        except HTTPError as exc:
+            if not preview or exc.code != 404:
+                raise
+    data["series"].sort(key=lambda s: s["key"])
     after = summary_names(data)
     coverage = {s["source_key"]: s.get("coverage", "national") for s in national["series"]}
     remaining = Counter()
