@@ -125,7 +125,10 @@ window.createCompanyIndex=async function(data){
       let s=byKey.get(key);
       if(n.coverage==='documentary_only'&&s){
         const label={listed:'documented_listing',applicant:'documented_request'}[n.population_scope];
-        if(n.authority_key!=='salerno'||n.date_basis!=='observation'||n.reference_date!=='2026-12-26'||
+        const reggio=(key==='reggio-emilia-observed-20261221'&&n.authority_key==='reggio-emilia'&&n.population_scope==='listed'&&n.presences===1000)||
+          (key==='reggio-calabria-observed-20261221'&&n.authority_key==='reggio-calabria'&&n.population_scope==='applicant'&&n.presences===669);
+        if(n.date_basis!=='observation'||(reggio?n.reference_date!=='2026-12-21'||s.rows.length!==n.presences:
+           n.authority_key!=='salerno'||n.reference_date!=='2026-12-26')||
            s.authority!==n.authority_key||s.register!==n.register_key||s.population!==n.population_scope||
            s.date!==n.reference_date||s.total!==n.presences||s.url!==n.source_url||!label||
            s.rows.some(row=>row.status!==label))throw Error();
@@ -168,7 +171,7 @@ window.createCompanyIndex=async function(data){
            s.population===row.population_scope&&s.date===row.reference_date)dates.set(s.key,row);
       }
     }
-    const isObserved=s=>dates.get(s.key)?.date_basis==='observation'||s.key.startsWith('salerno-')&&s.date==='2026-12-26';
+    const isObserved=s=>dates.get(s.key)?.date_basis==='observation'||['reggio-emilia-observed-20261221','reggio-calabria-observed-20261221'].includes(s.key)&&s.date==='2026-12-21'||s.key.startsWith('salerno-')&&s.date==='2026-12-26';
     const datePrefix=s=>isObserved(s)?'Osservata il ':'';
     const labelsByStatus=national?{...statuses,withheld:'Stato non esposto',
       documented_request:'Domanda documentata',documented_listing:'Iscrizione riportata'}:statuses;
@@ -249,7 +252,7 @@ window.createCompanyIndex=async function(data){
       const partial=!all&&scoped.length>0&&scoped.every(s=>dates.get(s.key)?.coverage==='corporate_only');
       const sourceRows=scoped.reduce((sum,s)=>sum+s.total,0);
       const unit=scoped.length===1&&scoped[0].population==='applicant'?'domande':'righe nei documenti';
-      const documents=scoped.length>0&&scoped.every(s=>s.documentary);
+      const documents=scoped.length>0&&scoped.every(s=>s.documentary||dates.get(s.key)?.coverage==='documentary_only'&&s.key.startsWith('reggio-'));
       const totals=partial?`${fmt(n)} schede pubblicabili su ${fmt(sourceRows)} ${unit} · Copertura parziale`:
         national?`${fmt(n)} schede consultabili · ${fmt(residual)} minimizzate · ${fmt(n+residual)} presenze`:
         `${fmt(n)} schede consultabili`;
@@ -319,7 +322,7 @@ window.createCompanyIndex=async function(data){
         ${r.annotation&&!r.previous_name?'<span>Annotazione societaria <b>'+esc(r.annotation)+'</b></span>':''}
         ${r.annotation_date?'<span>Data annotazione <b>'+esc(r.annotation_date)+'</b></span>':''}
         ${r.source_name&&r.source_name!==r.name?'<span>Testo della fonte <b>'+esc(r.source_name)+'</b></span>':''}
-        ${r.status==='documented_request'?'<span>Prima istanza · stato attuale non indicato</span>':''}
+        ${r.status==='documented_request'&&s.authority==='reggio-calabria'?'<span>Domanda riportata · esito non verificato</span>':r.status==='documented_request'?'<span>Prima istanza · stato attuale non indicato</span>':''}
         <span>${esc(seriesLabel(s))}</span>${dates}
         ${r.sections.length?'<span>Sezioni '+esc(r.sections.join(' · '))+'</span>':''}
         <span>${source(s,'Fonte ufficiale')} · ${esc(datePrefix(s)+displayDate(s.date))}</span></div></details>`;
