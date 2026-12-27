@@ -79,3 +79,29 @@ APPROVED = {
     ("parma-operational", "2026-09-05", 51): ("SRL", "df2c884febb9288a46ea7285cd3c062f59e946a4eb994de37655827bfd33f5a6"),
     ("parma-operational", "2026-09-05", 964): ("SRL", "6d0a4e8090324b99bb72844aea54b9243bb978c9c91c7ab19e95a4816042b688"),
 }
+
+
+def matched_form(key, day, name):
+    from hashlib import sha256
+    if not isinstance(name, str):
+        return None
+    return SPELLINGS.get((key, day, sha256(name.encode()).hexdigest()))
+
+
+SPELLINGS = {
+    ("brindisi-listed", "2026-12-18", "366456058349fc551e27bf4e879a437dd7cdf23542bb90094d368165691a3961"): "SRL",
+    ("cagliari-listed", "2026-12-13", "813915a477c49c3c446976c0cadd1effb4fd8744879cbc9038ddae633e0d1863"): "",
+    ("cagliari-listed", "2026-12-13", "eb47bd8e42ae6319d4009ae8988027e795296839fa9112b136b8d5fd341b9f94"): "SRLS",
+    ("lucca-listed", "2026-12-15", "1d1a4248c714caad30075178359a22d7eef86be8666230357669f6b3e651f5ac"): "SNC",
+    ("lucca-listed", "2026-12-15", "34ddc586d4c9097cfb36280b0ecd3809df504fffa63b3c0314e69b7eb2b3d725"): "COOP",
+    ("lucca-applicants", "2026-12-15", "6dc60c897f0b8f862ed7398db28589554a6a5560604d992228863ed5333e32b1"): "SNC",
+    ("brescia-listed", "2026-12-15", "f0c7f75b0e364c3ec5f17d6176525cdc2d7f9048034954344f6d8432344d85a0"): "SRL",
+    ("brescia-listed", "2026-12-15", "7336d505fa2db3b18eb3f554c29411ae06c9aa9426287c7e36614335e1f735a0"): "",
+    ("brescia-listed", "2026-12-15", "d7f0ddda942ee21ff1e1fb4159f09f07e5c6b9a509d92af3f7c0ca37a5d0d08a"): "SRL",
+    ("brescia-listed", "2026-12-15", "99c38a382a3b893eb250413213450a7c539801fa58192990345ac7592a0d8eb3"): "SRL",
+    ("brescia-listed", "2026-12-15", "815242f25e0c357787f30e4ae3f329b06f45fb504c56dc3c44ef54ba40197614"): "SRL",
+    ("brescia-applicants", "2026-12-15", "406e0cbab68450a23e7e09d2116913de4bf601de29ada6910df13659771880bb"): "SRL",
+    ("brescia-applicants", "2026-12-15", "7f4790fe8c912fe68448cd048b591cebb0d7503e264dff9c8d555cd35aa52dee"): "SRL",
+    ("brescia-applicants", "2026-12-15", "dc6e2a6d1189ea321c195700c1e6ff11f13ced86bf90b903f42f84c0247f229c"): "SRL",
+    ("brescia-applicants", "2026-12-15", "bb6e5951364cd8dd50ceec486bf03ab19406e7a1ff091434c0a1450beee13bee"): "SRL",
+}

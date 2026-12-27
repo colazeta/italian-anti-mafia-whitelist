@@ -346,3 +346,14 @@ campi separati si applica alle sole prime istanze, con verifica della forma.
 L'impronta del derivato di 433.410 byte è
 `6d4f40c6e8e8ffcd39a5d8696f9a818fa104e122b978ed9adb22df0cb308b90f`.
 Nessuna variazione al numero di presenze o allo stato riportato.
+
+### Serie sostitutive · confronto delle grafie del 27 dicembre 2026
+
+Il [riscontro sulle edizioni archiviate](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52150962582)
+ha restituito 12 corrispondenze letterali su 13 righe residue. Una riguarda
+Brindisi, una Cagliari, tre Lucca e sette Brescia. La grafia precedente serve
+a verificare il contenuto della cella. Date, stato e posizione provengono
+esclusivamente dall'edizione selezionata. A Cagliari è esclusa la sede inserita
+nel campo del nome. Nessun identificativo è aggiunto. Per la riga senza
+corrispondenza resta la visualizzazione minimizzata. Il derivato di 3.303 byte
+ha impronta `b0b8e7d40ee4a3e0a788302e31942bd39ccc2ef20a3a766f91b7891045d6bae3`.
