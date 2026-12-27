@@ -199,7 +199,9 @@ def _listed_rows(path: Path) -> tuple[list[dict[str, Any]], list[int], Counter[s
     return source_rows, page_counts, section_counts, malformed
 
 
-def parse_lecce_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
+def parse_lecce_listed(
+    path: Path, cfg: dict[str, Any], *, private_positions: bool = False
+) -> ParsedBatch:
     source_rows, page_counts, section_counts, malformed = _listed_rows(path)
     if page_counts != _EXPECTED_LISTED_PAGE_ROWS:
         raise RuntimeError(
@@ -273,6 +275,8 @@ def parse_lecce_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
             },
         )
         record["identifiers"] = _strict_identifiers(identifier_raw)
+        if private_positions:
+            record["source_fields"]["private_source_locations"] = group["source_locations"]
         records.append(record)
 
     statuses = Counter(record["source_status"] for record in records)
@@ -312,7 +316,9 @@ def parse_lecce_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
     return ParsedBatch(records, diagnostics)
 
 
-def parse_lecce_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
+def parse_lecce_applicants(
+    path: Path, cfg: dict[str, Any], *, private_positions: bool = False
+) -> ParsedBatch:
     extracted: list[tuple[int, int, list[str]]] = []
     page_counts: list[int] = []
     expected_header = [
@@ -395,6 +401,8 @@ def parse_lecce_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
             },
         )
         record["identifiers"] = _strict_identifiers(identifier_raw)
+        if private_positions:
+            record["source_fields"]["private_source_locations"] = [[_page_number, _table_row]]
         records.append(record)
 
     statuses = Counter(record["source_status"] for record in records)

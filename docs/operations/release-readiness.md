@@ -57,3 +57,37 @@ separate selector PR with regenerated monitoring, the sole **Public retro portal
 publisher, then all five live SHA/size checks. Previous selected public derivatives
 are preserved for unrelated scopes and rollback. Candidate triage does not
 replace any of these gates or imply completion of the canonical database.
+
+## Taranto field and exception checks
+
+The [field review](../../src/white_list_archive/acquisition/taranto_field_review.py)
+compares each physical observation in the evidence table with its complete
+projected record. It shares the HTML cell decoder with the production parser,
+then checks the table independently of parser row filtering. It checks row
+order, exact scope and lineage, raw fields, section and status mappings, and
+calendar dates. A malformed supplied value must remain in the raw evidence,
+with the corresponding normalised field empty. A mismatch prevents that
+population from reaching review. Blank fields, unrecognised text alongside
+section numbers, short identifiers, 16-character token shapes and possible
+email addresses remain aggregate review flags. A shape cannot establish
+identity, legal form, or permission to republish.
+
+After a successful robot run the protected worker compares both Taranto populations
+when the complete pair is present and at least one original differs from the selected
+configuration. The exact trusted main title
+`Reconcile Taranto archived fields and exception continuity` also triggers this
+bounded check. The earlier review must be marked fulfilled and match the selected
+monitor, manifest, scope, parser, date and original bytes. The worker verifies both
+prior originals in private storage, checks their semantic and complete public
+observation digests and keeps the detailed comparison private. A missing or
+inconsistent baseline prevents comparison credit. This comparison never approves
+a successor. A changed HTML wrapper alone is not a new edition.
+
+Compare complete documentary observations as multisets, excluding only capture
+hash, reference date, ordinal and locator. For exception counts, compare the
+population, literal name and raw identifier with the malformed field and its
+literal value where relevant. Other-field token counts retain the physical
+column. A token is counted at most once per field per row. Comparison keys
+exist only in memory. An unmatched observation is neither an entry nor an exit.
+Ordinary source QA, privacy review, database persistence and publication
+remain separate. No counts grant a publication decision.

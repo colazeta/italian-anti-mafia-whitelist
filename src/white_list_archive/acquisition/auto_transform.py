@@ -7,6 +7,7 @@ A changed document has an unknown administrative reference date until reviewed.
 from __future__ import annotations
 
 import argparse
+from collections.abc import Iterator
 from contextlib import contextmanager
 from copy import deepcopy
 from datetime import datetime, timezone
@@ -311,8 +312,7 @@ def _reuse_existing_snapshot(
         # matching interpretation is intact and agrees on its COMPLETE output.
         from white_list_archive.persistence.parse_snapshot import snapshot_sha256
         digests = set()
-        for identity in matches:
-            records, diagnostics = read_snapshot_verified(conn, str(identity))
+        for records, diagnostics in verified_snapshot_groups(conn, matches):
             digests.add(snapshot_sha256(records, diagnostics))
         if len(digests) != 1:
             raise ValueError("Multiple interpretation outputs conflict for equivalent code and inputs")
@@ -370,6 +370,42 @@ def _check_capture_relational_readback(conn: Any, capture_id: str, sha256: str) 
         raise RuntimeError("Relational capture readback does not match verified archive bytes")
 
 
+def _check_committed_inputs(conn: Any, parse_run_id: str, source_key: str, manifests: dict) -> None:
+    """Verify every labelled capture link, not just independently valid endpoints."""
+    from white_list_archive.persistence.capture_manifest import _parse_captured_at
+
+    ids = [m["capture_id"] for m in manifests.values()]
+    if (not ids or len(ids) != len(set(ids)) or
+            any(m["source_key"] != source_key for m in manifests.values())):
+        raise RuntimeError("Invalid expected capture graph")
+    # Earlier checks of the same original may also link to this interpretation.
+    # Restrict only the link side to this attempt. Keep every input, including
+    # an unexpected label or an input missing its current link, in the result.
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT i.input_label, cp.capture_id::text, s.series_code, r.canonical_locator,
+                   c.captured_at, o.sha256, o.file_size, o.storage_status_code
+            FROM source.parse_run_input i
+            LEFT JOIN source.capture_parse_run cp
+              ON cp.parse_run_id=i.parse_run_id AND cp.input_label=i.input_label
+             AND cp.capture_id=ANY(%s::uuid[])
+            LEFT JOIN source.source_capture c
+              ON c.capture_id=cp.capture_id AND c.content_object_id=i.content_object_id
+            LEFT JOIN source.source_series s ON s.series_id=c.series_id
+            LEFT JOIN source.source_resource r ON r.resource_id=c.resource_id
+            LEFT JOIN source.content_object o ON o.content_object_id=c.content_object_id
+            WHERE i.parse_run_id=%s
+            """, (ids, parse_run_id),
+        )
+        actual = cur.fetchall()
+    expected = {(label, m["capture_id"], source_key, m["resource_url"],
+                 _parse_captured_at(m["captured_at"]), m["sha256"], m["byte_size"], "durable")
+                for label, m in manifests.items()}
+    if len(actual) != len(expected) or set(actual) != expected:
+        raise RuntimeError("Committed capture and labelled interpretation input disagree")
+
+
 def _check_snapshot_relational_readback(
     conn: Any, *, parse_run_id: str, digest: str, record_count: int,
 ) -> None:
@@ -390,8 +426,6 @@ def _check_snapshot_relational_readback(
 
 def read_snapshot_verified(conn: Any, parse_run_id: str) -> tuple[list, dict]:
     """Rehash actual committed observations, including on interpretation reuse."""
-    from white_list_archive.persistence.parse_snapshot import snapshot_digest_matches
-
     with conn.cursor() as cur:
         cur.execute(
             "SELECT snapshot_sha256, record_count, records_json, diagnostics_json "
@@ -400,10 +434,58 @@ def read_snapshot_verified(conn: Any, parse_run_id: str) -> tuple[list, dict]:
         row = cur.fetchone()
     if row is None:
         raise RuntimeError("Committed snapshot is missing")
-    digest, count, records, diagnostics = row
+    return _verified_payload(*row)
+
+
+def _verified_payload(digest: str, count: int, records: list, diagnostics: dict) -> tuple[list, dict]:
+    from white_list_archive.persistence.parse_snapshot import snapshot_digest_matches
+
     if len(records) != count or not snapshot_digest_matches(records, diagnostics, digest):
         raise RuntimeError("Committed snapshot content integrity failed")
     return records, diagnostics
+
+
+def verified_snapshot_groups(
+    conn: Any, parse_run_ids: list, *, counters: dict[str, int] | None = None,
+) -> Iterator[tuple[list, dict]]:
+    """Check all identities, transferring each byte-identical result once per batch.
+
+    Callers exhaust the iterator before accepting any link or verification.
+    Never group by a stored digest alone. JSONB equality also merges e.g. 1
+    and 1.0, whose canonical Python snapshot digests differ. Compare the exact
+    text representation of *both* columns with bytewise C collation instead.
+    No result survives this connection or substitutes for post-commit readback.
+    """
+    identities = [str(identity) for identity in parse_run_ids]
+    if len(set(identities)) != len(identities):
+        raise RuntimeError("Duplicate requested snapshot identity")
+    # Keep memory and sort work local to a small group of same-input revisions.
+    for offset in range(0, len(identities), 8):
+        batch = identities[offset:offset + 8]
+        if len(batch) == 1:
+            yield read_snapshot_verified(conn, batch[0])
+            continue
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT array_agg(parse_run_id::text), snapshot_sha256 COLLATE "C", record_count,
+                       records_json::text COLLATE "C", diagnostics_json::text COLLATE "C"
+                FROM source.parse_snapshot
+                WHERE parse_run_id = ANY(%s::uuid[])
+                GROUP BY 2, 3, 4, 5
+                """, (batch,),
+            )
+            groups = cur.fetchall()
+        if sorted(run_id for group in groups for run_id in group[0]) != sorted(batch):
+            raise RuntimeError("Missing or unexpected committed snapshot identity")
+        for members, digest, count, records, diagnostics in groups:
+            verified = _verified_payload(digest, count, json.loads(records), json.loads(diagnostics))
+            if counters is not None and len(members) > 1:
+                extra = len(members) - 1
+                counters["identical_copies_verified"] += extra
+                counters["duplicate_json_bytes_avoided"] += extra * (
+                    len(records.encode("utf-8")) + len(diagnostics.encode("utf-8")))
+            yield verified
 
 
 def _require_edition_review(path: Path, parser_name: str, progress: dict[str, Any]) -> None:
@@ -490,6 +572,7 @@ def transform_one(
             {"label": label, "capture_id": verified[label][0]["capture_id"]}
             for label in sorted(verified)
         ]
+        manifests = {label: item[0] for label, item in verified.items()}
         configuration_hash = configuration_sha256(cfg)
         progress["stage"] = "snapshot_reuse"
         with private_connection(dsn) as conn:
@@ -505,6 +588,7 @@ def transform_one(
         if reused:
             progress["stage"] = "snapshot_readback"
             with private_connection(dsn) as conn:
+                _check_committed_inputs(conn, reused, job["source_key"], manifests)
                 records, diagnostics = read_snapshot_verified(conn, reused)
             return {
                 "source_key": job["source_key"],
@@ -550,6 +634,7 @@ def transform_one(
                 digest=result["snapshot_sha256"],
                 record_count=result["record_count"],
             )
+            _check_committed_inputs(readback, result["parse_run_id"], job["source_key"], manifests)
             read_snapshot_verified(readback, result["parse_run_id"])
         return {
             "source_key": job["source_key"],

@@ -148,10 +148,11 @@ def test_reuse_requires_code_and_complete_input_equivalence_and_rehashes_all_cop
     class Conn:
         def cursor(self): return Cursor()
     monkeypatch.setattr(code, "equivalent_revision", lambda old, new: equivalent)
-    def read(conn, identity):
-        reads.append(identity)
-        return [{"source_status": "listed"}], {"parser_version": "2"}
-    monkeypatch.setattr("white_list_archive.acquisition.auto_transform.read_snapshot_verified", read)
+    def read(conn, identities):
+        for identity in identities:
+            reads.append(identity)
+            yield [{"source_status": "listed"}], {"parser_version": "2"}
+    monkeypatch.setattr("white_list_archive.acquisition.auto_transform.verified_snapshot_groups", read)
     actual = _reuse_existing_snapshot(Conn(), parser_name="physical", code_revision="b"*40,
         configuration_hash="2"*64, input_hashes={"primary": "1"*64},
         capture_inputs=[{"label": "primary", "capture_id": "check"}])

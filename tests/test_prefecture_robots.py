@@ -1,4 +1,5 @@
 import csv
+from collections import Counter
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -14,6 +15,10 @@ from test_archive_first_replay import store
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = 'https://prefettura.example/white-list'
 PDF = 'https://prefettura.example/elenco.pdf'
+
+
+def _configured_sources():
+    return json.loads((ROOT / 'data/publication/multi_prefecture_pilot.json').read_bytes())['sources']
 
 
 def robot():
@@ -50,7 +55,25 @@ def test_every_authority_has_a_reproducible_dedicated_robot():
     validate_catalog(catalog, keys)
     assert len(catalog['robots']) == 106
     assert catalog == generate_catalog(ROOT)
-    assert len({r['authority_key'] for r in catalog['robots'] if r['sources']}) == 74
+    # A configuration may contain a reviewed expansion before the selector moves.
+    # Check every binding, including multipart sources and shared resource URLs.
+    configured = _configured_sources()
+    expected = Counter(
+        (s['authority_key'], s['source_key'], part, item['resource_url'], item['sha256'])
+        for s in configured
+        for part, item in (s.get('resources') or {'main': s}).items()
+    )
+    bound = Counter(
+        (r['authority_key'], s['source_key'], s['part'], s['url'], s['approved_sha256'])
+        for r in catalog['robots'] for s in r['sources']
+    )
+    assert bound == expected
+    assert len({s['source_key'] for s in configured}) == len(configured)
+    assert all(r['population_mapping_reviewed'] is bool(r['sources']) for r in catalog['robots'])
+    ledger = json.loads((ROOT / 'data/monitoring/national_coverage.json').read_bytes())
+    selected = {(r['authority_key'], s['source_key'])
+                for r in ledger['prefectures'] for s in r['selected_public_sources']}
+    assert selected <= {(s['authority_key'], s['source_key']) for s in configured}
 
 
 def test_deduplicate_pages_and_resources_and_detect_same_url_change(run):
@@ -368,10 +391,17 @@ def test_published_sheet_export_redirect_is_narrowly_scoped():
         assert not published_sheet_redirect(source, bad, ['docs.google.com'])
 
 def test_candidate_official_pages_are_landing_hints_not_approved_sources():
-    hints = list(csv.DictReader(
-        (ROOT/'data/source_registry/unreviewed_official_pages.csv').open(encoding='utf-8')))
-    assert len(hints) == 16
-    assert {h['authority_key'] for h in hints} == {'la-spezia', 'oristano', 'verona', 'nuoro', 'reggio-emilia', 'pavia', 'livorno', 'venezia', 'trieste'}
+    with (ROOT/'data/source_registry/unreviewed_official_pages.csv').open(encoding='utf-8') as f:
+        hints = list(csv.DictReader(f))
+    # Preserve the dated discovery baseline until the respective authority
+    # is configured. A configured authority must have no unreviewed hints.
+    original = {'la-spezia': 2, 'oristano': 2, 'verona': 2, 'nuoro': 1,
+                'reggio-emilia': 4, 'pavia': 1, 'livorno': 1, 'venezia': 2, 'trieste': 1, 'siena': 2, 'ragusa': 2,
+                'isernia': 1}
+    configured = {s['authority_key'] for s in _configured_sources()}
+    counts = Counter(h['authority_key'] for h in hints)
+    assert configured.isdisjoint(counts)
+    assert all(counts[key] >= minimum for key, minimum in original.items() if key not in configured)
     assert all(h['evidence_state'] == 'indexed_official_page_unverified_bytes' for h in hints)
     by_key = {r['authority_key']: r for r in generate_catalog(ROOT)['robots']}
     for hint in hints:
@@ -379,7 +409,26 @@ def test_candidate_official_pages_are_landing_hints_not_approved_sources():
         assert hint['page_url'] in candidate['landing_pages']
         assert candidate['sources'] == []
         assert candidate['population_mapping_reviewed'] is False
-    assert len({r['authority_key'] for r in by_key.values() if r['sources']}) == 74
+    assert {r['authority_key'] for r in by_key.values() if r['sources']} == configured
+    if 'isernia' not in configured:
+        assert 'https://prefettura.interno.gov.it/it/prefetture/isernia/elenco-imprese-iscritte' in (
+            by_key['isernia']['landing_pages']
+        )
+        assert by_key['isernia']['allowed_hosts'] == ['prefettura.interno.gov.it']
+    if 'siena' not in configured:
+        assert {
+            'https://prefettura.interno.gov.it/it/prefetture/siena/evidenza/white-list',
+            'https://prefettura.interno.gov.it/it/prefetture/siena/elenco-ditte-white-list',
+            'https://prefettura.interno.gov.it/it/prefetture/siena/imprese-richiedenti-iscrizione-white-list-0',
+        } <= set(by_key['siena']['landing_pages'])
+        assert by_key['siena']['allowed_hosts'] == ['prefettura.interno.gov.it']
+    if 'ragusa' not in configured:
+        assert {
+            'https://prefettura.interno.gov.it/it/prefetture/ragusa/elenco-imprese-hanno-chiesto-liscrizione-white-list',
+            'https://prefettura.interno.gov.it/it/prefetture/ragusa/evidenza/white-list',
+            'https://prefettura.interno.gov.it/it/prefetture/ragusa/white-list-elenco-imprese-iscritte',
+        } <= set(by_key['ragusa']['landing_pages'])
+        assert by_key['ragusa']['allowed_hosts'] == ['prefettura.interno.gov.it']
 
 
 @pytest.mark.parametrize('bad_url', [
@@ -399,10 +448,16 @@ def test_unreviewed_discovery_hints_fail_closed_on_bad_origins(tmp_path, bad_url
         dest = tmp_path/file
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(ROOT/file, dest)
+    # Keep the original negative case executable after La Spezia is configured.
+    config = tmp_path/'data'/'publication'/'multi_prefecture_pilot.json'
+    config.write_text(json.dumps({'sources': [
+        s for s in _configured_sources() if s['authority_key'] != 'la-spezia'
+    ]}), encoding='utf-8')
     candidate_file = tmp_path/'data'/'source_registry'/'unreviewed_official_pages.csv'
-    candidate_file.write_text(candidate_file.read_text().replace(
-        'https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-iscritte-alla-white-list',
-        bad_url), encoding='utf-8')
+    candidate_file.write_text(
+        'authority_key,page_url,observed_on,evidence_state\n'
+        f'la-spezia,{bad_url},2026-11-22,indexed_official_page_unverified_bytes\n',
+        encoding='utf-8')
     with pytest.raises(ValueError, match='official origin'):
         generate_catalog(tmp_path)
 
@@ -453,3 +508,189 @@ def test_exact_oristano_ods_rejects_html_as_document_response(run):
     assert report['errors'][0]['stage'] == 'response_validation'
     assert 'sha256' not in report['resources'][url]
     assert report['resources'][url]['capture_history']
+
+
+@pytest.mark.parametrize('suffix,label,page_tail', [
+    ('listed-dec13.ods', 'Elenco imprese iscritte', 'iscritte'),
+    ('applicants-dec13.ods', 'Elenco imprese richiedenti iscrizione', 'richiedenti-iscrizione'),
+])
+def test_oristano_role_scoped_successor_archives_unbound_and_preserves_history(run, suffix, label, page_tail):
+    host = 'prefettura.interno.gov.it'
+    page = f'https://{host}/it/prefetture/oristano/white-list-elenco-imprese-{page_tail}'
+    target = f'https://{host}/sites/default/files/69/2026-12/{suffix}'
+    r = robot()
+    r.update(authority_key='oristano', landing_pages=[page], allowed_hosts=[host],
+             sources=[], population_mapping_reviewed=False)
+    def get(body):
+        def fetch_one(url, *args, **kwargs):
+            assert url in (page, target)
+            return {**response(url, f'<a href="{target}">{label}</a>'.encode() if url == page else body),
+                    'content_type': 'text/html' if url == page else
+                    'application/vnd.oasis.opendocument.spreadsheet'}
+        return fetch_one
+    first = run(r, fetch=get(b'ods-first'), pause=0)
+    second = run(r, first, fetch=get(b'ods-second'), pause=0)
+    assert first['discovered_documents'] == second['discovered_documents'] == [target]
+    item = second['resources'][target]
+    assert item['role'] == 'candidate' and item['source_keys'] == []
+    assert [c['sha256'] for c in item['capture_history']] == [digest(b'ods-first'), digest(b'ods-second')]
+    assert all(c['reference_date'] is None for c in item['capture_history'])
+    assert not second['publication_approved']
+    assert not second['population_mapping_reviewed']
+
+
+def test_oristano_successor_is_role_origin_and_uniqueness_bounded():
+    host = 'prefettura.interno.gov.it'
+    page = f'https://{host}/it/prefetture/oristano/white-list-elenco-imprese-iscritte'
+    new = f'https://{host}/sites/default/files/69/2026-12/new.ods'
+    def anchor(url, label='Elenco imprese iscritte'):
+        return f'<a href="{url}">{label}</a>'
+    def docs(raw, source=page, authority='oristano'):
+        return discover_links(raw.encode(), source, [host], authority)[0]
+    assert docs(anchor(new, "Elenco dei fornitori")) == []
+    assert docs(anchor(new, "Elenchi dei fornitori")) == [new]
+    assert docs(anchor(new, "Elenco dei fornitori richiedenti")) == []
+    assert docs(anchor(new, "Elenco dei fornitori.ods")) == []
+    assert docs(anchor(new, "Elenco dei fornitori"), authority="siena") == []
+    assert docs(anchor(new)) == [new]
+    assert docs(anchor(new) + anchor(new)) == [new]
+    assert docs(anchor(new), authority='asti') == []
+    assert docs(anchor(new), source=page.replace('/oristano/', '/asti/')) == []
+    assert docs(anchor(new), source=page.replace('white-list-elenco-imprese-iscritte', 'evidenza/white-list')) == []
+    for bad in (new + '?token=unexpected', new + '#fragment', new.replace('/69/', '/70/'),
+                new.replace(host, 'outside.example'), new.replace('https://', 'http://'),
+                new.replace('2026-12', '2026-99'), new.replace('/new.ods', '/nested/new.ods')):
+        assert docs(anchor(bad)) == []
+    for label in ('Elenco imprese richiedenti', 'Elenco iscritte e richiedenti', 'white-list-iscritti.ods',
+                  'Modello imprese iscritte', 'Documento'):
+        assert docs(anchor(new, label)) == []
+    assert docs(anchor(new) + anchor(new.replace('new.ods', 'second.ods'))) == []
+    assert docs(anchor(new) + anchor(new, 'Imprese richiedenti')) == []
+
+
+def test_oristano_successor_html_response_preserves_rejection_evidence(run):
+    host = 'prefettura.interno.gov.it'
+    page = f'https://{host}/it/prefetture/oristano/white-list-elenco-imprese-iscritte'
+    target = f'https://{host}/sites/default/files/69/2026-12/new.ods'
+    r = robot()
+    r.update(authority_key='oristano', landing_pages=[page], allowed_hosts=[host],
+             sources=[], population_mapping_reviewed=False)
+    def get(url, *args, **kwargs):
+        assert url in (page, target)
+        body = f'<a href="{target}">Elenco imprese iscritte</a>'.encode() if url == page else b'<html>Access denied</html>'
+        return {**response(url, body), 'content_type': 'text/html'}
+    report = run(r, fetch=get, pause=0)
+    assert report['status'] == 'partial'
+    assert report['errors'][0]['stage'] == 'response_validation'
+    assert 'sha256' not in report['resources'][target]
+    assert len(report['resources'][target]['capture_history']) == 1
+
+
+def test_oristano_successor_explicit_applicant_label_does_not_depend_on_filename():
+    host = 'prefettura.interno.gov.it'
+    page = f'https://{host}/it/prefetture/oristano/white-list-elenco-imprese-richiedenti-iscrizione'
+    target = f'https://{host}/sites/default/files/69/2026-12/new.ods'
+    raw = f'<a href="{target}">Richieste di iscrizione</a>'.encode()
+    assert discover_links(raw, page, [host], 'oristano')[0] == [target]
+
+
+@pytest.mark.parametrize("slug", ["massa-carrara", "monza-e-brianza", "ascoli-piceno", "asti"])
+def test_navigation_does_not_enrol_the_ministry_vehicle_register(slug):
+    base = f"https://prefettura.interno.gov.it/it/prefetture/{slug}/"
+    vehicle = base + "elenco-dei-veicoli-sottoposti-fermo-o-sequestro-amministrativo"
+    listed = base + "white-list-elenco-imprese-iscritte"
+    seizure = base + "elenco-veicoli-sottoposti-sequestrofermo-affidati-custodeacquirente"
+    content = (f'<a href="{vehicle}">Elenco veicoli</a><a href="{listed}">Elenco</a>'
+               f'<a href="{seizure}">Elenco</a>').encode()
+    assert discover_links(content, base + "evidenza/white-list", ["prefettura.interno.gov.it"]) == (
+        [], [listed], [])
+
+
+def test_vercelli_redirect_is_closed_to_one_authority_and_route():
+    from white_list_archive.acquisition.prefecture_robots import vercelli_landing
+    prefix = "https://prefettura.interno.gov.it/it/prefetture/vercelli/evidenza/"
+    hub = prefix + "white-list"
+    news = prefix + "aggiornamento-wl-15-dicembre-2026"
+    assert vercelli_landing("vercelli", hub, news)
+    assert not vercelli_landing("verona", hub, news)
+    assert not vercelli_landing("vercelli", news, hub)
+    for wrong in (news + "?track", news + "/alt", news.replace("vercelli", "verona"),
+                  news.replace("https:", "http:"), news.replace("dicembre", "extra"), None):
+        assert not vercelli_landing("vercelli", hub, wrong)
+
+
+@pytest.mark.parametrize("slug,stem", [
+    ("elenco-aziende-richiedenti-liscrizione-white-list",
+     "aziende_che_hanno_fatto_richiesta_di_iscrizione"),
+    ("stampa-generica-white-list", "stampa_generica"),
+])
+def test_vibo_role_pages_discover_exact_pdf_label_without_generic_vocabulary(slug, stem):
+    host = "prefettura.interno.gov.it"
+    base = f"https://{host}/it/prefetture/vibo-valentia/"
+    page = base + slug
+    name = stem + "_2026-12-14.pdf"
+    target = f"https://{host}/sites/default/files/17/2026-12/{name}"
+    anchor = f'<a href="{target}">{name}</a>'.encode()
+    assert discover_links(anchor, page, [host], "vibo-valentia") == ([target], [], [])
+    assert discover_links(anchor, base + "evidenza/white-list", [host], "vibo-valentia") == ([], [], [])
+    assert discover_links(anchor, page, [host], "catanzaro") == ([], [], [])
+    for other in (target.replace("/17/", "/18/"), target + "?download=1",
+                  target.replace(".pdf", ".doc"), target.replace("https:", "http:")):
+        raw = f'<a href="{other}">{name}</a>'.encode()
+        assert discover_links(raw, page, [host], "vibo-valentia") == ([], [], [])
+    excluded = f'<a href="{target}">modulistica {name}</a>'.encode()
+    assert discover_links(excluded, page, [host], "vibo-valentia") == ([], [], [])
+
+
+def test_vibo_discovery_exception_does_not_cross_the_two_role_pages():
+    host = "prefettura.interno.gov.it"
+    base = f"https://{host}/it/prefetture/vibo-valentia/"
+    target = f"https://{host}/sites/default/files/17/2026-12/stampa_generica_2026-12-14.pdf"
+    raw = f'<a href="{target}">stampa_generica_2026-12-14.pdf</a>'.encode()
+    assert discover_links(raw, base + "elenco-aziende-richiedenti-liscrizione-white-list",
+                          [host], "vibo-valentia") == ([], [], [])
+
+
+@pytest.mark.parametrize("label", [
+    "AGIGIORNAMENTO W.L. AL 15 DICEMBRE 2026",
+    "AGGIORNAMENTO W.L. AL 25 NOVEMBRE 2026",
+    "AGGIORNAMENTO W.L. al 23/11/26",
+    "AGGIORNAMENTO W.L. 18.11.2026",
+])
+def test_vercelli_abbreviated_labels_are_discovery_only(label):
+    host = "prefettura.interno.gov.it"
+    base = f"https://{host}/it/prefetture/vercelli/evidenza/"
+    page = base + "aggiornamento-wl-15-dicembre-2026"
+    # Synthetic filename: the rule must depend on the observed anchor, not
+    # a guessed filename or a date assigned to a source population.
+    target = f"https://{host}/sites/default/files/15/2026-12/wl-sample.pdf"
+    raw = f'<a href="{target}">{label}</a>'.encode()
+    assert discover_links(raw, page, [host], "vercelli") == ([target], [], [])
+    assert discover_links(raw, base + "white-list", [host], "vercelli") == ([target], [], [])
+    assert discover_links(raw, page, [host], "verona") == ([], [], [])
+    assert discover_links(raw, base + "other", [host], "vercelli") == ([], [], [])
+    assert discover_links(raw, page, [], "vercelli") == ([], [], [])
+    for other in (target.replace("/15/", "/16/"), target + "?download=1",
+                  target.replace(".pdf", ".doc"), target.replace("https:", "http:")):
+        bad = f'<a href="{other}">{label}</a>'.encode()
+        assert discover_links(bad, page, [host], "vercelli") == ([], [], [])
+    assert discover_links(f'<a href="{target}">modulistica {label}</a>'.encode(),
+                          page, [host], "vercelli") == ([], [], [])
+    assert discover_links(f'<a href="{target}">W.L. altro</a>'.encode(),
+                          page, [host], "vercelli") == ([], [], [])
+
+
+def test_pistoia_separates_selected_pdf_receipts_from_html_access_errors():
+    from white_list_archive.acquisition.prefecture_robots import pistoia_pdf_check
+    catalog = json.loads((ROOT/'data/source_registry/prefecture_robots.json').read_bytes())['robots']
+    cfg, = [r for r in catalog if r['authority_key'] == 'pistoia']
+    sources = cfg['sources']
+    resources = {s['url']: dict(last_checked_at='now', resolved_url=s['url'], sha256=s['approved_sha256'],
+        archived_sha256=s['approved_sha256'], capture_ids=['id'],
+        capture_history=[dict(http_status=200, capture_id='id', sha256=s['approved_sha256'])]) for s in sources}
+    errors = [dict(url=u, http_status=403) for u in cfg['landing_pages'][1:]]
+    check = pistoia_pdf_check(cfg, resources, list(resources), 'now', errors, [])
+    assert check['selected_pair_verified'] and check['html_forbidden'] == 2 and not check['hub_archived']
+    assert len(errors) == 2
+    resources[sources[0]['url']]['last_checked_at'] = 'yesterday'
+    assert not pistoia_pdf_check(cfg, resources, list(resources), 'now', errors, [])['selected_pair_verified']

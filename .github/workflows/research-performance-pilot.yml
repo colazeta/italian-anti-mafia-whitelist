@@ -16,10 +16,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install the existing parser dependencies
@@ -92,7 +92,7 @@ jobs:
       - name: Verify that tracked repository inputs are unchanged
         run: git diff --exit-code
       - name: Retain classified experimental aggregate verification
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: research-performance-aggregate-${{ github.run_id }}
           path: artifacts/public-actions/research-performance/

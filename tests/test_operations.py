@@ -14,12 +14,6 @@ ASSESSMENT = {"official_publication_surface_verified": True,
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def ledger_public_authorities() -> set[str]:
-    """The operational ledger must follow every public-source expansion."""
-    config = json.loads((ROOT / "data/publication/multi_prefecture_pilot.json").read_text())
-    return {source["authority_key"] for source in config["sources"]}
-
-
 @pytest.fixture
 def ledger():
     return json.loads((ROOT / "data/monitoring/national_coverage.json").read_text())
@@ -30,7 +24,18 @@ def test_national_ledger_matches_existing_authorities_and_preserves_public_bound
         keys = {r["authority_key"] for r in csv.DictReader(f)}
     validate(ledger, keys)
     assert len(keys) == 106
-    assert {r["authority_key"] for r in ledger["prefectures"] if r["public_export_enabled"]} == ledger_public_authorities()
+    # A reviewed candidate can be ahead of the selector during a two-PR handoff.
+    manifest = json.loads((ROOT / "data/publication/public_snapshot.json").read_text())
+    selected = ledger["selected_publication"]
+    assert selected["release_tag"] == manifest["release_tag"]
+    assert selected["registry_sha256"] == manifest["files"]["registry.json"]["sha256"]
+    exported = {r["authority_key"] for r in ledger["prefectures"] if r["public_export_enabled"]}
+    assert exported == {r["authority_key"] for r in ledger["prefectures"] if r["selected_public_sources"]}
+    assert exported == {r["authority_key"] for r in ledger["prefectures"] if r["selected_public_source_presences"] > 0}
+    assert len(exported) == selected["authority_count"]
+    sources = [s for row in ledger["prefectures"] for s in row["selected_public_sources"]]
+    assert len(sources) == len({s["source_key"] for s in sources}) == selected["source_count"]
+    assert len({s["register_key"] for s in sources}) == selected["register_count"]
     assert ledger["mode"] == "EXPANSION_MODE"
     assert not any(r["coverage_status"] == "PUBLISHED" for r in ledger["prefectures"])
 

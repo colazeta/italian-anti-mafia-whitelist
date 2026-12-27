@@ -212,3 +212,34 @@ assert.equal(emptyGap.laterAliasCount,0);
 assert.equal(emptyGap.laterMultiVariantGroups,0);
 
 console.log('Document history, publication baseline and candidate counts passed');
+
+
+// Genova's exact rehashed 3 Dec pair is a finite discovery clue only.
+// It must not turn a short-year filename or another authority into a general date rule.
+{
+  const {robotCandidateDocuments}=require('../public-site/robots.js');
+  const listed='https://prefettura.interno.gov.it/sites/default/files/0/2026-12/wl-03-12-26.pdf';
+  const applicant='https://prefettura.interno.gov.it/sites/default/files/0/2026-12/sez-richiedenti-03-12-26.pdf';
+  const a='f0ec14e666044c35b5edcc6981bac215a0b333d4ee1a1a6e3b85594847a1c64d';
+  const b='08017a8da23704f548fe52e68a9613c77ff69dcf6882a158f9333ece09fc3b11';
+  const res=sha=>({role:'candidate',sha256:sha,archived_sha256:sha,source_keys:[]});
+  const report={authority_key:'genova',status:'unchanged',resources:{[listed]:res(a),[applicant]:res(b)}};
+  const baseline=[source('genova-listed','listed','2026-09-10'),source('genova-applicants','applicant','2026-09-10')];
+  const result=robotPublicationGap(report,baseline);
+  assert.equal(result.count,2);
+  assert.equal(result.laterVariantCount,2);
+  assert.equal(result.unclassified.length,0);
+  assert.deepEqual(new Set(result.later.map(x=>x.binding)),new Set(['genova-listed','genova-applicants']));
+  assert.ok(result.later.every(x=>x.date==='2026-12-03'));
+  assert.equal(robotCandidateDocuments(report).length,2);
+  assert.equal(robotDocumentHistory(report).length,2);
+  assert.equal(robotDocumentDate(listed),'');
+  assert.equal(robotDocumentDate(applicant),'');
+  assert.equal(robotPublicationGap({...report,authority_key:'other'},baseline).count,0);
+  for(const changed of [{...res(a),sha256:'replacement'},res('replacement'),{...res(a),source_keys:['genova-applicants']},{...res(a),archived_sha256:null}]){
+    const altered={...report,resources:{[listed]:changed,[applicant]:res(b)}};
+    assert.equal(robotPublicationGap(altered,baseline).count,1);
+  }
+  assert.equal(robotPublicationGap({...report,resources:{[listed+'?different=1']:res(a)}},baseline).count,0);
+  assert.equal(robotPublicationGap(report,[{...baseline[0],sha256:a},{...baseline[1],sha256:b}]).count,0);
+}

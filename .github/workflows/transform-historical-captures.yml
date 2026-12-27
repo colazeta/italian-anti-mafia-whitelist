@@ -106,11 +106,11 @@ jobs:
       AWS_EC2_METADATA_DISABLED: 'true'
       RESTART_CYCLE: ${{ github.event_name == 'workflow_dispatch' && inputs.restart_cycle == true && 'true' || 'false' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install -e '.[storage]'
@@ -145,10 +145,10 @@ jobs:
       CYCLE_ID: ${{ needs.prepare-resume.outputs.cycle_id }}
       MAX_JOBS: ${{ inputs.max_jobs || (github.event_name == 'push' && '2' || '10') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.prepare-resume.outputs.code_revision }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install existing parser and private persistence runtime
@@ -205,8 +205,8 @@ jobs:
       MAX_JOBS: ${{ inputs.max_jobs }}
       SELECTION_SHA256: ${{ inputs.selection_sha256 }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install existing parser and private persistence runtime

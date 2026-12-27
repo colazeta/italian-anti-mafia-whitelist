@@ -1,0 +1,80 @@
+{
+  "config": {
+    "schema_version": 1,
+    "verified_at": "2026-09-11",
+    "sources": [
+      {
+        "source_key": "savona-listed",
+        "authority_key": "savona",
+        "authority_name": "Prefettura di Savona",
+        "register_key": "savona-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "listed",
+        "reference_date": "2026-12-03",
+        "last_source_update": "2026-12-03",
+        "last_source_update_basis": "Dated footer on every page of the linked PDF.",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/whitelist-240-3.pdf",
+        "sha256": "89dc78d39dfcfef55e3315dae81fdcf70709e646ddffbb09c2c918da6cfb8bdc",
+        "approval_mode": "raw_sha256",
+        "parser": "selective_savona_listed",
+        "expected_source_rows": 438
+      },
+      {
+        "source_key": "savona-applicants",
+        "authority_key": "savona",
+        "authority_name": "Prefettura di Savona",
+        "register_key": "savona-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "applicant",
+        "reference_date": "2026-12-03",
+        "last_source_update": "2026-12-03",
+        "last_source_update_basis": "Dated footer on every page of the linked PDF.",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/richieste-240-2.pdf",
+        "sha256": "a939bca02ba3be0df4bdfce0e71f404f2a69fd69ecb4a8e24f02356081bf8056",
+        "approval_mode": "raw_sha256",
+        "parser": "selective_savona_applicant",
+        "expected_source_rows": 27
+      }
+    ]
+  },
+  "changes": {
+    "savona-listed": {
+      "count": 438,
+      "statuses": {
+        "listed": 160,
+        "other_or_unknown": 213,
+        "renewal_update_in_progress": 65
+      },
+      "records_sha256": "71290a097df3dde063c13d7e682e38daf96f62ac192fee7e2895e34399120935",
+      "reference_date": "2026-12-03",
+      "parser": "selective_savona_listed",
+      "sha256": "89dc78d39dfcfef55e3315dae81fdcf70709e646ddffbb09c2c918da6cfb8bdc"
+    },
+    "savona-applicants": {
+      "count": 27,
+      "statuses": {
+        "other_or_unknown": 27
+      },
+      "records_sha256": "2935c487ad79289f18aa7c576e4ac78ebe19d3822a11188723ea88ffc5c13f8f",
+      "reference_date": "2026-12-03",
+      "parser": "selective_savona_applicant",
+      "sha256": "a939bca02ba3be0df4bdfce0e71f404f2a69fd69ecb4a8e24f02356081bf8056"
+    }
+  },
+  "robot_revision": "fbf313378d24738411f5a3fd6c0c9dfbe243384f",
+  "parser_versions": {
+    "savona-listed": "1",
+    "savona-applicants": "1"
+  },
+  "trial": {
+    "schema_version": 1,
+    "baseline_manifest_sha256": "cb82e24c9785df4a8974ae8fb477084f48dc8c7d9a20173236d47af18550a150",
+    "source_config_sha256": "82c8581e926fd7cbfa2efacfff2c265275e1c5f94044237c1e3e47406b967989",
+    "expansion_authorities": [
+      "savona"
+    ],
+    "review_document": "docs/sources/selective-private-trial.md"
+  }
+}

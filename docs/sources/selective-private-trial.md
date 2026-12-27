@@ -1,0 +1,53 @@
+# Quarantena selettiva per Oristano e Savona
+
+Il [censimento delle fonti](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49903268847/job/153795992333) delimita le sole coppie ammesse alla prova privata.
+Per Oristano, 9 dicembre, conservare 353 e 19 occorrenze. Sospendere tutto il secondo foglio senza intestazioni, incluse le 70 posizioni e le due celle preliminari, mantenendo intatti gli originali.
+Per Savona, 3 dicembre, conservare 438 e 27 occorrenze. Sospendere le letture discordanti, le identità in conflitto, le posizioni scadute e le richieste prive di esito certo. Nessuna correzione per analogia.
+
+Ogni osservazione ha un riferimento fisico privato. Una sospensione azzera i campi identificativi e non attribuisce uno stato positivo. La selezione societaria applica ulteriori esclusioni, anche fra popolazioni. I conteggi per motivo indicano la prima esclusione. Una nuova versione richiede nuova verifica integrale di entrambi gli elenchi e delle fonti.
+È vietata la distribuzione del registro di lavoro. Solo il derivato societario può essere sottoposto a decisione separata dopo la prova nazionale e il controllo del riuso. Nessuna approvazione implicita.
+
+## Savona · nuova coppia del 18 dicembre
+
+Il [confronto dei due lettori](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50348224020/job/155318315189) concorda su 437 delle 438 righe nel primo documento e sulle 28 nel secondo. Una cella identificativa è discordante. Restano 15 formati non classificati e una ripetizione con nomi ed esiti diversi. I gruppi possono sovrapporsi. Il conteggio delle diciture nel primo documento è 36 nulla osta, 130 rinnovi, 128 nulla osta scaduti, 76 rinnovi scaduti e 68 in fase di rinnovo.
+
+La versione 2 della partizione è limitata a questa coppia. Verificare insieme le due impronte, tutte le pagine, i titoli, le intestazioni, la data esplicita esterna alla tabella e il collegamento univoco a ciascun PDF nella pagina ufficiale. Una contraddizione sull’autorità sospende la coppia. La verifica della Prefettura dipende anche dalla provenienza della pagina e dai collegamenti, poiché i margini da soli non ne attestano il nome. Congelare le posizioni discordanti, i conflitti di identità e le date scadute. Le domande restano osservazioni private senza attribuzione di stato. Non trasferire l’esito del 3 dicembre. La versione 1 resta riproducibile con i propri originali.
+
+### Riscontro di Savona del 18 dicembre
+
+Nel [censimento con rilettura nazionale](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688) le due ricevute per ogni popolazione portano agli stessi byte degli originali verificati. La data esplicita compare nei margini di tutte le pagine, 110 e 7. I lettori concordano su tutti i progressivi e sulle 438 diciture di esito nel primo elenco. Una posizione presenta una discordanza sull’identificativo.
+
+| Documento | Righe | Sospese per identità | Lettura discordante | Sospese per stato | Candidate al filtro | Selezione societaria locale |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Iscritte | 438 | 20 | 1 | 192 | 225 | 135 |
+| Richiedenti | 28 | 0 | 0 | 28 | 0 | 0 |
+
+La partizione assegna ogni riga a una sola classe prima del filtro. Le 135 presenze societarie formano un sottoinsieme delle 225 candidate. I conteggi per motivo di sospensione non coincidono con quelli delle diciture originali, perché una riga può presentare più anomalie. La prova nazionale provvisoria conserva tutte le 142 serie già selezionate. Il [file di prova](../../data/publication/archive_trials/savona-2026-12-18.json) riproduce l’impronta `626133ef2d1a5c2eb2d9846b40d8465e8edb3891e66e1aefd4d5e28b367b5741`. Serve ancora la verifica sul file integrato prima della distribuzione societaria. Nessuna autorizzazione al rilascio del registro integrale.
+
+## Venezia · coppia del 18 dicembre 2026
+
+Il [censimento verificato](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50486130967/job/155778464446) ha riletto le due coppie di ricevute di scoperta e di serie. La [pagina istituzionale](https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list) e le pagine separate delle [iscritte](https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-imprese-iscritte) e delle [richiedenti](https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-richiedenti) individuano due PDF separati. La data compare in testa a tutte le pagine con il titolo coerente. Indica il documento. Non è attribuita ai singoli atti.
+
+| Documento | Pagine fisiche | Gruppi osservati | Prima lettura coerente | Da isolare già al primo controllo |
+| --- | ---: | ---: | ---: | ---: |
+| Iscritte | 20 | 1.615 | 1.499 | 116 |
+| Richiedenti | 7 | 307 | 262 | 45 |
+
+Non risulta una numerazione stampata verificabile su tutte le pagine. Il conteggio usa le pagine fisiche di ciascun originale verificato. Ciascuna contiene una griglia. Un’unica intestazione per documento rimane applicabile in presenza di geometria e campioni strutturali concordanti lungo tutte le pagine successive. Non deduplicare le attività multiple. Conservare il riferimento privato a pagina e progressivo del gruppo.
+
+La seconda lettura, con PDFium, deve concordare con la prima su tutte le celle della riga, tollerando solo la normalizzazione degli spazi. Una discordanza sospende il gruppo. Sospendere anche celle unite, identificativi non univoci o non validi, identità discordanti, diciture di esito o aggiornamento e anomalie del calendario. La pagina delle iscritte non consente di attribuire con certezza entrambe le date alle singole fasi amministrative. Usarle esclusivamente per escludere coppie disordinate o che non comprendono il giorno del documento. Per le domande richiedere la colonna esplicita e sospendere quelle successive al giorno del documento. Nessuna data individuale, attività libera o annotazione confluisce nella selezione. Lo stato descrive esclusivamente la presenza nel rispettivo elenco.
+
+La verifica riguarda soltanto le due impronte del 18 dicembre. Per la prova privata occorrono entrambe le serie, il controllo dei collegamenti, l’intera partizione e la riproduzione nazionale. Il conteggio delle righe in sospeso comprende anche quelle scartate dal successivo filtro societario. Nessuna approvazione alla distribuzione del registro o degli originali.
+
+### Esito della doppia lettura di Venezia
+
+Il [riesame del 19 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50487402639/job/155782625905) ha completato la prova nazionale provvisoria sulla [coppia vincolata](../../data/publication/archive_trials/venezia-2026-12-18.json). Impronta della prova `ac2d63c759fa04a0f281d5f40a915d7ea00d12476b2c6fefe174a562f0255830`. La partizione è completa per entrambi i documenti.
+
+| Elenco | Gruppi | Struttura | Campi | Lettori discordi | Date | Identità | Stato | Candidati | Osservazioni societarie locali |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Iscritte | 1.615 | 13 | 103 | 0 | 798 | 75 | 26 | 600 | 496 |
+| Richiedenti | 307 | 38 | 7 | 11 | 1 | 41 | 0 | 209 | 166 |
+
+Le prime sei cause di sospensione si escludono a vicenda. La loro somma più le candidate ricostruisce i gruppi di origine. La colonna finale è un sottoinsieme delle candidate. Restano fuori dalla proiezione locale 1.119 e 141 gruppi. Le esclusioni per data non attestano cessazioni, rigetti o altre vicende amministrative. Le ripetizioni per attività impediscono di interpretare i conteggi come numero di imprese. Vietato trasferire gli esiti alla versione successiva senza una nuova verifica.
+
+La prova integrata deve ancora essere riprodotta sull’archivio. L’eventuale decisione societaria richiede una ricevuta verificata e resta distinta dalla diffusione del registro integrale.

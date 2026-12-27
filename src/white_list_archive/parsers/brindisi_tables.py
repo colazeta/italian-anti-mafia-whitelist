@@ -133,6 +133,11 @@ def _listed_sector_rows(path: Path, source_key: str) -> tuple[list[dict[str, Any
 
 
 def parse_brindisi_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
+    if cfg.get('reference_date') == '2026-12-18':
+        from . import brindisi_december
+        if cfg.get('source_key') != 'brindisi-listed':
+            raise ValueError('Unexpected role')
+        return brindisi_december.parse(path, cfg)
     if cfg.get("reference_date") != _REFERENCE_DATE:
         raise RuntimeError(f"{cfg['source_key']}: unexpected reference date {cfg.get('reference_date')!r}")
     source_rows, markers = _listed_sector_rows(path, cfg["source_key"])
@@ -319,6 +324,11 @@ def _applicant_rows(path: Path, source_key: str) -> list[dict[str, Any]]:
 
 
 def parse_brindisi_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
+    if cfg.get('reference_date') == '2026-12-18':
+        from . import brindisi_december
+        if cfg.get('source_key') != 'brindisi-applicants':
+            raise ValueError('Unexpected role')
+        return brindisi_december.parse(path, cfg)
     if cfg.get("reference_date") != _REFERENCE_DATE:
         raise RuntimeError(f"{cfg['source_key']}: unexpected reference date {cfg.get('reference_date')!r}")
     source_rows = _applicant_rows(path, cfg["source_key"])

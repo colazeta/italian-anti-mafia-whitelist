@@ -15,6 +15,7 @@ on:
       - 'src/white_list_archive/acquisition/auto_transform.py'
       - 'src/white_list_archive/acquisition/interpretation_code.py'
       - 'src/white_list_archive/acquisition/release_readiness.py'
+      - 'src/white_list_archive/acquisition/asti_oristano_review.py'
       - 'src/white_list_archive/acquisition/approved_snapshot_backfill.py'
       - 'src/white_list_archive/acquisition/ascoli_private_source_qa.py'
       - 'src/white_list_archive/acquisition/ascoli_private_snapshot_backfill.py'
@@ -93,7 +94,7 @@ jobs:
       code_revision: ${{ steps.freeze.outputs.code_revision }}
       robot_state_revision: ${{ steps.freeze.outputs.robot_state_revision }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
           fetch-depth: 1
@@ -105,8 +106,35 @@ jobs:
           echo "code_revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "robot_state_revision=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
 
-  transform:
+  database-probe:
     needs: freeze-inputs
+    runs-on: ubuntu-latest
+    environment: evidence-archive
+    timeout-minutes: 6
+    outputs:
+      available: ${{ steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.freeze-inputs.outputs.code_revision }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install probe dependencies without credentials
+        run: python -m pip install -e '.[publication,storage,database]'
+      - name: Check private database availability without exposing provider details
+        id: db-preflight
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          EVIDENCE_DATABASE_URL: ${{ secrets.EVIDENCE_DATABASE_URL }}
+        run: timeout --kill-after=5s 45s python -m white_list_archive.acquisition.database_preflight
+
+  transform:
+    needs: [freeze-inputs, database-probe]
+    # A probe setup error must not suppress the independent archive stages.
+    if: ${{ !cancelled() && needs.freeze-inputs.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 55
     environment: evidence-archive
@@ -128,14 +156,14 @@ jobs:
       AWS_EC2_METADATA_DISABLED: 'true'
     steps:
       - name: Check out frozen trusted main revision
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ needs.freeze-inputs.outputs.code_revision }}
           # Historical Git objects prove whether interpretation code changed.
           # No old code is executed, and absent objects forbid cross-revision reuse.
           fetch-depth: 0
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Prepare parser runtime
@@ -160,13 +188,26 @@ jobs:
             sleep $((attempt * 3))
           done
           python -m pip install -e '.[publication,storage,database]' pytest
-      # One bounded TLS/SELECT probe per existing protected shard. Keep
-      # archive-only work independent; an unavailable DB is a final failure.
-      - name: Check private database availability without exposing provider details
-        id: db-preflight
+      # One archive-only pass per successful territorial sweep. Never consume a PR artifact.
+      - name: Prepare first editions independently of analytical storage
+        id: first-editions
+        if: github.event_name == 'workflow_run' && matrix.shard == 0
+        timeout-minutes: 12
         continue-on-error: true
-        timeout-minutes: 2
-        run: timeout --kill-after=5s 45s python -m white_list_archive.acquisition.database_preflight
+        env:
+          EVIDENCE_DATABASE_URL: ''
+        run: python scripts/coverage_census.py
+      - name: Require an affirmative shared probe before any database stage
+        id: db-preflight
+        env:
+          PROBE_OK: ${{ needs.database-probe.result == 'success' && needs.database-probe.outputs.available == 'true' }}
+        run: |
+          if [ "$PROBE_OK" = true ]; then
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+            echo '::warning::Database not verified. Continue independent archive checks only.'
+          fi
       - name: Prepare the bounded Savona header OCR runtime
         if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Read the exact Savona December authority strip') }}
         continue-on-error: true
@@ -270,10 +311,6 @@ jobs:
         timeout-minutes: 2
         run: python -m white_list_archive.acquisition.roma_december_field_qa --candidate-exceptions
       # Exact archived ODS only, under the same evidence-archive boundary.
-      - name: Verify the two pinned Oristano ODS originals (source only)
-        if: ${{ matrix.shard == 2 && !cancelled() }}
-        continue-on-error: true
-        run: python -m white_list_archive.acquisition.oristano_ods_preflight
       - name: Reconcile Oristano headerless slots without emitting identifiers
         if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify Oristano list titles against headed peer sheets') }}
         continue-on-error: true
@@ -430,6 +467,42 @@ jobs:
           git fetch --no-tags origin robot-state
           git show "$ROBOT_STATE_REVISION:state.json" > "${RUNNER_TEMP}/robot-state.json"
           test -s "${RUNNER_TEMP}/robot-state.json"
+      - name: Verify Vercelli December successor (source only)
+        if: ${{ always() && matrix.shard == 0 && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify Vercelli December successor') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          pin=38b6e223748d0fb7f49cd65f611dd636cd770a6b
+          git merge-base --is-ancestor "$pin" "$ROBOT_STATE_REVISION"
+          git show "$pin:state.json" > "${RUNNER_TEMP}/vercelli-successor-state.json"
+          python -m white_list_archive.acquisition.vercelli_archive_preflight \
+            --successor-state "${RUNNER_TEMP}/vercelli-successor-state.json"
+      - name: Verify Vercelli 21 December edition clues (source only)
+        if: ${{ always() && matrix.shard == 0 && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify Vercelli 21 December source') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          pin=26201a9ac3c26cc7e6616c206e6840f750fe81d1
+          git merge-base --is-ancestor "$pin" "$ROBOT_STATE_REVISION"
+          git show "$pin:state.json" > "${RUNNER_TEMP}/vercelli-dec21-state.json"
+          python -m white_list_archive.acquisition.vercelli_archive_preflight \
+            --dec21-state "${RUNNER_TEMP}/vercelli-dec21-state.json"
+      - name: Verify Oristano December ODS successors (source only)
+        if: ${{ always() && matrix.shard == 2 && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify Oristano December ODS successors') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          # The successor evidence belongs to a specific historical robot state.
+          # A later national sweep must not invalidate or silently substitute it.
+          pin=00bc2f89347b9c59c87f027a4b02838af1281fe0
+          git merge-base --is-ancestor "$pin" "$ROBOT_STATE_REVISION"
+          git show "$pin:state.json" > "${RUNNER_TEMP}/oristano-successor-state.json"
+          python -m white_list_archive.acquisition.oristano_ods_preflight \
+            --successor-state "${RUNNER_TEMP}/oristano-successor-state.json" \
+            --robot-revision "$pin"
       # Candidate triage has its own outcome. A quarantined source or population
       # cannot prevent another complete authority from reaching source review.
       - name: Prepare bounded archived release-readiness metadata (no approval)
@@ -491,7 +564,7 @@ jobs:
             --public-report /tmp/public-actions/white-list-candidate-extract/summary.json
       - name: Retain aggregate candidate-extraction status only
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: white-list-candidate-extract-status-${{ matrix.shard }}-${{ github.run_id }}
           path: /tmp/public-actions/white-list-candidate-extract/summary.json
@@ -525,12 +598,16 @@ jobs:
 
       - name: Retain aggregate public operational verification only
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: white-list-transform-status-${{ matrix.shard }}-${{ github.run_id }}
           path: /tmp/public-actions/white-list-auto-transform/summary.json
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Surface incomplete territorial evidence after independent work
+        if: always() && steps.first-editions.outcome == 'failure'
+        run: exit 1
 
       - name: Surface blocked private database stages after independent work
         if: ${{ always() && !cancelled() && (steps.db-preflight.outcome != 'success' || steps.db-preflight.outputs.available != 'true' || steps.ascoli-write.outcome == 'failure' || steps.historical-write.outcome == 'failure') }}

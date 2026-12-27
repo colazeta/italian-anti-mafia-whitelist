@@ -156,10 +156,11 @@ class _Anchors(HTMLParser):
 
 def _population_label(label):
     # Filename text alone is never a human-readable date attribution.
-    if re.search(r"\.(?:pdf|xlsx?|docx?)\s*$", label):
+    if re.search(r"\.(?:pdf|xlsx?|docx?|ods)\s*$", label):
         return None
     applicant = bool(re.search(r"\brichiedent[ie]\b|\brichieste?\s+(?:di\s+)?iscrizion[ei]\b", label))
-    listed = bool(re.search(r"\biscritt[ei]\b|\belench[io]\s+dei\s+fornitori\b", label))
+    # The singular alone is authority-specific. See capture_bindings.reviewed_label.
+    listed = bool(re.search(r"\biscritt[ei]\b|\belenchi\s+dei\s+fornitori\b", label))
     if applicant and listed:
         return "ambiguous_combined"
     return "applicant" if applicant else "listed" if listed else None
@@ -177,7 +178,7 @@ def _date_label(label, expected):
     population_as_at = rf"{population}(?:\s+in\s+white\s+list)?\s+al"
     # Require explicit update/edition wording, not a document filename or bare date.
     return bool(re.search(
-        rf"\b(?:aggiornat[oaie]\s+al|aggiornamento\s*(?:al|del|:)|del|edizione\s*(?:del|:)|{population_as_at})\s*(?:{numeric}|{written})",
+        rf"\b(?:aggiornat[oaie]\s+(?:all['’]|al)|aggiornamento\s*(?:al|del|:)|del|edizione\s*(?:del|:)|{population_as_at})\s*(?:{numeric}|{written})",
         label))
 
 
@@ -242,6 +243,15 @@ def audit(store, pins=PINS):
                 row.get("matched_exact_attachment_anchors", 0) > 0 and
                 not row.get("conflicting_population_labels", 0) for row in rows)
         )
+        if (authority == "reggio-calabria" and (landing, attachments) == PINS[authority]
+                and item["exact_pair_linked_to_verified_landing"]):
+            from .dec10_candidate_readback import selected_from_environment
+            from .reggio_december_comparison import local_dates, MARKER
+            if selected_from_environment(marker=MARKER):
+                try:
+                    item["reggio_local_date_counts"] = local_dates(raw, url, attachments)
+                except Exception as exc:
+                    item["reggio_local_date_error_type"] = type(exc).__name__
         results.append(item)
     return {
         "scope": "dec03_exact_landing_attachment_pair_provenance",

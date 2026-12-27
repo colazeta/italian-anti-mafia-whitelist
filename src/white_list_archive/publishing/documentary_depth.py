@@ -1,0 +1,201 @@
+"""Exact replacement groups. See docs/operations/documentary-depth-2026-12-26.md.
+
+A partial release is selected as a unit for each authority. The original
+one-group decisions remain reproducible via check_first_observations.
+"""
+
+# One exact record per source and role. A retained group keeps its
+# original observation date and identity. The URL can differ by role.
+DECISIONS = {
+    'latina': {
+        'listed': (
+            'latina-listed-observed-20261226', '2026-12-26', 41, 'raw',
+            'd9adc0f12df6ae0426b59768548bba1d7a7c9be976472393dfe9d94eee957d64',
+            'https://prefettura.interno.gov.it/sites/default/files/3/2026-12/el_gen_fornitori_rinnovi.doc'),
+        'applicant': (
+            'latina-observed-20261225', '2026-12-25', 202, 'raw',
+            '46d88a802bac3664f30bcff6f714f02420cdd987523db03517a480561ca9f764',
+            'https://prefettura.interno.gov.it/sites/default/files/3/2026-12/el_impr_richiedenti_prime-iscrizioni.doc'),
+    },
+    'mantova': {
+        'listed': (
+            'mantova-listed-observed-20261226', '2026-12-26', 222, 'raw',
+            'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826',
+            'https://prefettura.interno.gov.it/sites/default/files/53/2026-11/wl-mn_agg-30-ottobre-2026.xlsx'),
+        'applicant': (
+            'mantova-observed-20261226', '2026-12-26', 44, 'raw',
+            'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826',
+            'https://prefettura.interno.gov.it/sites/default/files/53/2026-11/wl-mn_agg-30-ottobre-2026.xlsx'),
+    },
+    'monza-e-della-brianza': {
+        'listed': (
+            'monza-e-della-brianza-listed-observed-20261226', '2026-12-26', 116, 'raw',
+            '6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090',
+            'https://prefettura.interno.gov.it/sites/default/files/105/2026-10/white-list-del-27.10.2026.pdf'),
+        'applicant': (
+            'monza-e-della-brianza-observed-20261226', '2026-12-26', 49, 'raw',
+            '6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090',
+            'https://prefettura.interno.gov.it/sites/default/files/105/2026-10/white-list-del-27.10.2026.pdf'),
+    },
+    'novara': {
+        'listed': (
+            'novara-listed-observed-20261226', '2026-12-26', 10, 'raw',
+            'db8376d3a4fc4994e77f1f6261b482753eba7d2325b66513df6b04e0cd09c6e4',
+            'https://prefettura.interno.gov.it/sites/default/files/0/2026-12/imprese-iscritte-white-list.xlsx'),
+        'applicant': (
+            'novara-observed-20261221', '2026-12-21', 244, 'raw',
+            '7374d30bc6d5b7391bc19782b1c0890cfd9cd5a26176bda4739b335b04709edc',
+            'https://prefettura.interno.gov.it/sites/default/files/0/2026-12/richiesta_di_iscrizione_white_list.xlsx'),
+    },
+    'ragusa': {
+        'listed': (
+            'ragusa-listed-observed-20261226', '2026-12-26', 209, 'bundle',
+            '82dae9514e4315dc72e7fdf4e136ee1fda480fae55885d08acd88e65dff9089a',
+            'https://prefettura.interno.gov.it/it/prefetture/ragusa/white-list-elenco-imprese-iscritte'),
+        'applicant': (
+            'ragusa-observed-20261221', '2026-12-21', 42, 'raw',
+            'f51cb53be28188402e66bb7c8e6a4a71679af32e2e4e70f83e1ef65057cfe8e5',
+            'https://prefettura.interno.gov.it/sites/default/files/59/2026-12/elenco-imprese-richiedenti_0.pdf'),
+    },
+    'salerno': {
+        'listed': (
+            'salerno-listed-observed-20261226', '2026-12-26', 696, 'bundle',
+            '72cc151ba02288a13a553fb4cc232da08d38c8fa8ba807dbd97d31fbd8c2389c',
+            'https://prefettura.interno.gov.it/it/prefetture/salerno/evidenza/white-list'),
+        'applicant': (
+            'salerno-applicant-observed-20261226', '2026-12-26', 352, 'bundle',
+            'ebffc7d8bffb3f05ba9f70dc494119d94ded535bf499a9287ffaa36d6f8b333e',
+            'https://prefettura.interno.gov.it/it/prefetture/salerno/evidenza/white-list'),
+    },
+    'sondrio': {
+        'listed': (
+            'sondrio-listed-observed-20261226', '2026-12-26', 132, 'raw',
+            '2536401fdb6a8991060dd62fa34988d616a9ed50f5fa4530fca61d35aaf25532',
+            'https://prefettura.interno.gov.it/it/prefetture/sondrio/evidenza/white-list'),
+        'applicant': (
+            'sondrio-observed-20261226', '2026-12-26', 27, 'raw',
+            'ffe38a0973a4a2842a9cdd1d625d197cb76e65bbd74f7a23cb3afdb7784a9325',
+            'https://prefettura.interno.gov.it/it/prefetture/sondrio/evidenza/white-list'),
+    },
+    'varese': {
+        'listed': (
+            'varese-listed-observed-20261226', '2026-12-26', 199, 'semantic',
+            '887fc1b34da457f43db23409250e9e3c4e228e5e3065435eac119b572886a2b0',
+            'https://prefettura.interno.gov.it/it/prefetture/varese/evidenza/white-list'),
+    },
+    'vicenza': {
+        'listed': (
+            'vicenza-listed-observed-20261221', '2026-12-21', 266, 'raw',
+            '1742e122f107470d29257734722175ad02aa6dc7b036e2dc4f432d3bac53ef89',
+            'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_3.xlsx'),
+        'applicant': (
+            'vicenza-observed-20261221', '2026-12-21', 91, 'raw',
+            '00c791dac8791a7b48c0aec05154f3bc23793d68f885dfc7c8ab54b6166a3916',
+            'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_5.xlsx'),
+    },
+}
+
+
+def groups(key):
+    from .observations import AUTHORITY_NAMES
+    result = []
+    for role, (source, day, count, basis, digest, url) in DECISIONS[key].items():
+        if role not in ('listed', 'applicant') or type(count) is not int or count < 10:
+            raise ValueError('Unsafe documentary cohort')
+        result.append(dict(
+            authority_key=key, authority_name=AUTHORITY_NAMES.get(key, 'Prefettura di ' + key.title()),
+            register_key=key + '-white-list', source_key=source,
+            population_scope=role, reference_date=day, presences=count,
+            coverage='documentary_only', date_basis='observation', digest_basis=basis,
+            source_url=url, sha256=digest))
+    return result
+
+
+def validate(rows):
+    expected = {s['source_key']: s for key in DECISIONS for s in groups(key)}
+    for row in rows:
+        key = row['source_key']
+        if row['authority_key'] in DECISIONS or key in expected:
+            if row != expected.pop(key, None):
+                raise ValueError('Unreviewed external observation')
+    if expected:
+        raise ValueError('Incomplete documentary selection')
+
+
+# Source selection remains documentary. An independently reviewed derivative
+# may complete observations without changing the source total or date basis.
+SALERNO_SHA = "6d4f40c6e8e8ffcd39a5d8696f9a818fa104e122b978ed9adb22df0cb308b90f"
+SALERNO_BYTES = 433410
+SALERNO_ROWS = {"salerno-listed-observed-20261226": 696, "salerno-applicant-observed-20261226": 352}
+SALERNO_INPUTS = {
+    "listed": "72cc151ba02288a13a553fb4cc232da08d38c8fa8ba807dbd97d31fbd8c2389c",
+    "applicant": "ebffc7d8bffb3f05ba9f70dc494119d94ded535bf499a9287ffaa36d6f8b333e",
+}
+
+
+# Authority, source digest, approved derivative digest and length.
+PDF_SERIES = {
+    "reggio-emilia-observed-20261221": ("reggio-emilia", "listed", 1000,
+        "38ed86dec9852fb1d70fd59a57a36da140515af894b4433f1ecb0cd075bb58a2",
+        "f29b29649f8c99c72cd3e666cb4d43e74d11b3f978e4e073b1f3197e8d9b15cc", 318810),
+    "reggio-calabria-observed-20261221": ("reggio-calabria", "applicant", 669,
+        "4268aaaeb290cdd78e807b17ce4f32c62ae9c0e435c880fb64ddaf2cb830b791",
+        "020e92e642f70adafa634a106d00e6c5a8d7020481d1bbdc45932f521f00a6d2", 223507),
+    "livorno-observed-20261221": ("livorno", "listed", 155,
+        "45ed963dbbee7216b8e01d44febbab8b533ade17b503d8978ba7caffade063d6",
+        "6e989dd7da892efde6ea12909f71aa240ad64551e0686d2633fb90aab4e61ce9", 48967),
+    "pavia-observed-20261221": ("pavia", "listed", 219,
+        "2ebff98846759ab6e5f96c93812f704502c505ad0bab31f6b1edd9628feddb0d",
+        "f0e0a27df81349658ce2afaec283e08b86f276020d0f4ccccfa53c9d9b3c4b91", 66446),
+    "nuoro-observed-20261221": ("nuoro", "listed", 285,
+        "754182a24938755c9f552d95e4abce6d5d983b485e0d9c8c2bef659368daa17c",
+        "e3cd3f18484ebadc4028219aef3aa344408d0195766e1917eac7e6d9f826f5bc", 87460),
+    "massa-carrara-observed-20261221": ("massa-carrara", "listed", 130,
+        "e9e136cc190531267b5cabc571108b95b132ced47fb27dd809f744f5f21d9ce2",
+        "308327fd54af41a3bd306393e0f02758c7569ce1665112b219587acba358566b", 41806),
+    "rimini-observed-20261221": ("rimini", "listed", 426,
+        "f87ace18361a4e2b00565eb6fb0c36c4928c5f6fa115ea5706c09f0db33bf2b8",
+        "19696344a142693db05029eb15d88e5be41857aeb8a84eecaa90282703095184", 130481),
+    "treviso-observed-20261221": ("treviso", "applicant", 57,
+        "0c6a6caa39ea0d4f954d3855ea5ae4aff87be4e51f27aa87a07b490c530ab20d",
+        "62c7b46511fb2549005f03d62b032016439f91a2c70f0104006eb38f81bc1542", 17515),
+    "teramo-observed-20261221": ("teramo", "applicant", 282,
+        "d497292647e2e7d70efe94362243daa1c5bf9624643773917f96f515879ae39e",
+        "851870e22c278849410184d764afdc0f9fe22121716d46b492472fd36d8bcb74", 87402),
+}
+
+
+def pdf_source(key):
+    from .observations import AUTHORITY_NAMES, OBSERVATIONS
+    authority, role, count, sha, _, _ = PDF_SERIES[key]
+    meta = OBSERVATIONS[authority]
+    if (meta["sha256"], meta["count"], meta["role"], meta["observed_on"]) != (sha, count, role, "2026-12-21"):
+        raise ValueError("Recheck documentary source")
+    return dict(authority_key=authority, authority_name=AUTHORITY_NAMES.get(authority, "Prefettura di "+authority.title()),
+                register_key=authority+"-white-list", source_key=key, population_scope=role,
+                reference_date="2026-12-21", presences=count, coverage="documentary_only",
+                date_basis="observation", source_url=meta["url"], sha256=sha, digest_basis="raw")
+
+
+def source_cells(source, group):
+    role = source["population_scope"]
+    label = {"listed": "documented_listing", "applicant": "documented_request"}[role]
+    total = source["presences"]
+    if total < 10:
+        raise ValueError("Unsafe documentary cohort: invalid total")
+    if group is None:
+        return {label: total}
+    key = source["source_key"]
+    expected = SALERNO_ROWS.get(key)
+    if key in PDF_SERIES:
+        approved = source == pdf_source(key)
+        expected = PDF_SERIES[key][2]
+    else:
+        approved = key in SALERNO_ROWS and source in groups("salerno") and source["sha256"] == SALERNO_INPUTS[role]
+    if (not approved or group["total"] != total or len(group["rows"]) != expected
+            or any(group[a] != source[b] for a, b in (
+                ("key", "source_key"), ("authority", "authority_key"), ("register", "register_key"),
+                ("population", "population_scope"), ("date", "reference_date"), ("url", "source_url")))
+            or any(row["status"] != label for row in group["rows"])):
+        raise ValueError("Unsafe documentary cohort: unreviewed rows")
+    return {"withheld": total - len(group["rows"])} if len(group["rows"]) < total else {}

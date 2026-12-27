@@ -204,3 +204,25 @@ def test_novara_four_alternatives_must_not_inherit_population_or_date():
     assert result["positive_exact_population_anchors"] == 2
     with pytest.raises(ValueError):
         audit_novara_alternative_landings(Store(), landing=(BASE, sh(html), len(html)), pins=pins[:3])
+
+
+def test_asti_elided_update_label_and_ods_filename_are_not_confused():
+    for apostrophe in ("'", "’"):
+        raw = (f'<a href="/a.pdf">Elenco imprese iscritte - Aggiornato all{apostrophe}02/12/2026</a>'
+               f'<a href="/b.pdf">Elenco imprese richiedenti - Aggiornato all{apostrophe}01/12/2026</a>').encode()
+        rows = review_html(raw, BASE, ATTACHMENTS)
+        assert [r["explicit_candidate_date_label_matches"] for r in rows] == [1, 0]
+    raw = b'<a href="/a.pdf">Elenco imprese iscritte aggiornato all\'02/12/2026.ods</a>'
+    assert review_html(raw, BASE, ATTACHMENTS)[0]["population_label_matches"] == 0
+
+
+def test_supplier_list_labels_remain_scoped_and_do_not_supply_a_date():
+    record = review_html(b'<a href="/a.pdf">Elenchi dei fornitori</a>', BASE, ATTACHMENTS)[0]
+    assert record["population_label_matches"] == 1
+    assert record["explicit_candidate_date_label_matches"] == 0
+    for noise in ("Elencho dei fornitori", "Elenco dei fornitori", "Elenco dei fornitori.pdf",
+                  "Elenchi dei fornitori e delle imprese richiedenti iscrizione"):
+        body = f'<a href="/a.pdf">{noise}</a>'.encode()
+        record = review_html(body, BASE, ATTACHMENTS)[0]
+        assert record["population_label_matches"] == 0
+        assert record["conflicting_population_labels"] == int("richiedenti" in noise)

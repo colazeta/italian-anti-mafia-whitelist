@@ -1,0 +1,307 @@
+import unittest
+
+from white_list_archive.semantic.locator_replay import (
+    combined_coverage,
+    pointers,
+    reconcile,
+    series_coverage,
+)
+
+
+class ReplayTest(unittest.TestCase):
+    def test_positions(self):
+        self.assertEqual(pointers({"source_page": 3}), ["p3"])
+        self.assertEqual(
+            pointers({"source_page": 1, "source_row_on_page": 4}), ["p1:r4"]
+        )
+        self.assertEqual(
+            pointers(
+                {
+                    "source_memberships": [
+                        {
+                            "page": 1,
+                            "table": 2,
+                            "row": 3,
+                            "continuation_fragments": [{"page": 2, "row": 1}],
+                        },
+                        {"page": 4, "row": 10},
+                    ]
+                }
+            ),
+            ["p1:t2:r3", "p2:r1", "p4:r10"],
+        )
+        self.assertEqual(
+            pointers({"source_locators": ["p1:r2", "p1:r3"]}), ["p1:r2", "p1:r3"]
+        )
+        with self.assertRaises(ValueError):
+            pointers({"source_locator": "unverified"})
+        with self.assertRaises(ValueError):
+            pointers({"source_page": 0})
+
+    def test_replay_requires_literal_observations(self):
+        row = {
+            k: "a"
+            for k in (
+                "source_key",
+                "authority_key",
+                "register_key",
+                "reference_date",
+                "capture_sha256",
+                "population_scope",
+                "source_row_ordinal",
+                "name",
+                "identifier_field_raw",
+                "source_status",
+                "observed_listing_date",
+                "observed_expiry_date",
+                "application_date",
+                "record_locator",
+                "parser_name",
+                "parser_version",
+            )
+        }
+        parsed = dict(row, source_fields={"source_page": 1})
+        self.assertEqual(reconcile([parsed], [row])["a"]["precision"], "page")
+        for changed in (
+            "capture_sha256",
+            "name",
+            "source_status",
+            "identifier_field_raw",
+        ):
+            with self.assertRaises(ValueError):
+                reconcile([parsed], [{**row, changed: "b"}])
+        with self.assertRaises(ValueError):
+            reconcile([parsed, parsed], [row, row])
+
+        row["source_key"] = "genova-applicants"
+        parsed = dict(row, source_fields={"source_locator": "p7:t0:r6"})
+        self.assertEqual(reconcile([parsed], [row])["a"]["positions"], ["p7"])
+        for bad in ("p7:t0:r7", "p6:t0:r2"):
+            with self.assertRaises(ValueError):
+                reconcile([dict(parsed, source_fields={"source_locator": bad})], [row])
+
+    def test_torino_pinned_data_row_coordinates(self):
+        row = {k: "a" for k in (
+            "source_key", "authority_key", "register_key", "reference_date",
+            "capture_sha256", "population_scope", "source_row_ordinal", "name",
+            "identifier_field_raw", "source_status", "observed_listing_date",
+            "observed_expiry_date", "application_date", "record_locator",
+            "parser_name", "parser_version",
+        )}
+        for key in ("torino-listed", "torino-applicants"):
+            selected = dict(row, source_key=key)
+            raw = dict(selected, source_fields={"physical_locator": "p1:r2"})
+            self.assertEqual(reconcile([raw], [selected])["a"]["positions"], ["p1:r2"])
+            for bad in (None, 42, "p0:r2", "p1:r0", "p1:t0:r2", "p1", "p1:r2\n"):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    reconcile([dict(raw, source_fields={"physical_locator": bad})], [selected])
+            second = dict(selected, record_locator="b", source_row_ordinal=2)
+            with self.assertRaises(ValueError):
+                reconcile([raw, dict(second, source_fields=raw["source_fields"])], [selected, second])
+            with self.assertRaises(ValueError):
+                reconcile([raw], [dict(selected, capture_sha256="changed")])
+
+    def test_workbook_group_membership_is_not_an_observation_ordinal(self):
+        row = {k: "a" for k in (
+            "source_key", "authority_key", "register_key", "reference_date",
+            "capture_sha256", "population_scope", "source_row_ordinal", "name",
+            "identifier_field_raw", "source_status", "observed_listing_date",
+            "observed_expiry_date", "application_date", "record_locator",
+            "parser_name", "parser_version",
+        )}
+        for key in ("brescia-listed", "brescia-applicants"):
+            selected = dict(row, source_key=key)
+            raw = dict(selected, source_fields={"private_workbook_rows": [5, 18]})
+            result = reconcile([raw], [selected])["a"]
+            self.assertEqual(result["positions"], ["s1:r5", "s1:r18"])
+            self.assertEqual(result["precision"], "row")
+            for bad in (None, [], [True], [0], ["5"], [5, 5]):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    reconcile([dict(raw, source_fields={"private_workbook_rows": bad})], [selected])
+            second = dict(selected, record_locator="b", source_row_ordinal=2)
+            with self.assertRaises(ValueError):
+                reconcile([raw, dict(second, source_fields={"private_workbook_rows": [18]})], [selected, second])
+
+    def test_lecce_physical_memberships(self):
+        row = {k: "a" for k in (
+            "source_key", "authority_key", "register_key", "reference_date",
+            "capture_sha256", "population_scope", "source_row_ordinal", "name",
+            "identifier_field_raw", "source_status", "observed_listing_date",
+            "observed_expiry_date", "application_date", "record_locator",
+            "parser_name", "parser_version",
+        )}
+        selected = dict(row, source_key="lecce-listed")
+        raw = dict(selected, source_fields={"private_source_locations": [[1, 0], [3, 10]]})
+        result = reconcile([raw], [selected])["a"]
+        self.assertEqual(result["positions"], ["p1:t1:r1", "p3:t1:r11"])
+        self.assertEqual(result["precision"], "row")
+        for bad in (None, [], [[0, 1]], [[True, 1]], [[1, -1]], [[1, True]],
+                    [[1, "1"]], [[1]], [[1, 0], [1, 0]]):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                reconcile([dict(raw, source_fields={"private_source_locations": bad})], [selected])
+        second = dict(selected, record_locator="b", source_row_ordinal=2)
+        with self.assertRaises(ValueError):
+            reconcile([raw, dict(second, source_fields={"private_source_locations": [[3, 10]]})],
+                      [selected, second])
+        with self.assertRaises(ValueError):
+            reconcile([raw], [dict(selected, capture_sha256="changed")])
+        applicant = dict(selected, source_key="lecce-applicants")
+        self.assertEqual(reconcile([dict(applicant, source_fields={"private_source_locations": [[2, 1]]})],
+                                   [applicant])["a"]["positions"], ["p2:t1:r2"])
+        with self.assertRaises(ValueError):
+            reconcile([dict(applicant, source_fields={"private_source_locations": [[2, 1], [2, 2]]})],
+                      [applicant])
+
+    def test_quarantined_sources_remain_unavailable(self):
+        before = {"observed": 3, "derived": 2, "unavailable": 7}
+        outcome = combined_coverage(
+            before, {"row": 3, "page": 2, "changed_or_unverified": 2}
+        )
+        self.assertEqual(outcome["unavailable"], 2)
+        self.assertEqual(sum(outcome.values()), 12)
+        with self.assertRaises(ValueError):
+            combined_coverage(before, {"row": 7, "page": 1})
+
+    def test_page_and_table_order(self):
+        from white_list_archive.semantic.locator_replay import _attach_positions
+
+        rows = [{"source_row_ordinal": 1}, {"source_row_ordinal": 2}]
+        anchors = [
+            {"page": 2, "index": 1},
+            {"page": 3, "index": 2, "table": 1, "row": 5},
+        ]
+        parsed = _attach_positions(rows, anchors)
+        self.assertEqual(
+            [pointers(r["source_fields"]) for r in parsed], [["p2"], ["p3:t1:r5"]]
+        )
+        self.assertNotIn("source_fields", rows[0])
+        for bad in (anchors[:1], list(reversed(anchors))):
+            with self.assertRaises(ValueError):
+                _attach_positions(rows, bad)
+
+    def test_selected_edition_partition_and_explicit_holds(self):
+        before = {"observed": 3, "derived": 2, "unavailable": 7}
+        routed = series_coverage(before, {"row": 4, "page": 3})
+        self.assertEqual(routed, {"denominator": 12, "observed": 3, "derived": 2,
+                                 "replayed_row": 4, "replayed_page": 3,
+                                 "unavailable": 0, "reason": "replayed"})
+        for result, reason in ((None, "not_routed"), ({"failure": "fixed"}, "replay_failed"),
+                               ({"missing_original": 7}, "missing_original"),
+                               ({"changed_or_unverified": 7}, "changed_or_unverified"),
+                               ({"unsupported_resource": 7}, "unsupported_resource"),
+                               ({"unavailable": 7}, "unavailable")):
+            held = series_coverage(before, result)
+            self.assertEqual((held["unavailable"], held["reason"]), (7, reason))
+        self.assertEqual(series_coverage({"observed": 2}, {"already_covered": 2})["reason"], "already_covered")
+        self.assertEqual(series_coverage({"derived": 2})["reason"], "already_covered")
+
+    def test_selected_edition_denominators_fail_closed(self):
+        before = {"observed": 3, "unavailable": 7}
+        for outcome in ({"row": 6}, {"row": 8}, {"row": 8, "page": -1},
+                        {"row": True, "page": 6}, {"already_covered": 10},
+                        {"missing_original": 6}, {"row": 7, "missing_original": 7},
+                        {}, {"arbitrary": 7}):
+            with self.subTest(outcome=outcome), self.assertRaises(ValueError):
+                series_coverage(before, outcome)
+        for invalid in ({"observed": -1}, {"unavailable": True}, {"other": 1}):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                series_coverage(invalid)
+
+
+def test_local_content_addressed_workbook_uses_typed_private_path(tmp_path, monkeypatch):
+    import hashlib
+    import openpyxl
+    from test_reviewed_publication_isolation import script
+
+    worker = script("replay_field_evidence")
+    workbook = openpyxl.Workbook()
+    workbook.active.append(["synthetic"])
+    typed = tmp_path / "synthetic.xlsx"
+    workbook.save(typed)
+    raw = typed.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    original = tmp_path / digest
+    typed.rename(original)
+    cfg = {
+        "source_key": "brescia-listed", "authority_key": "brescia",
+        "resource_url": "https://prefettura.interno.gov.it/test.xlsx",
+        "sha256": digest, "expected_source_rows": 1,
+    }
+    selected = [{"record_locator": "a", "capture_sha256": digest}]
+    monkeypatch.setattr(worker, "review", lambda row: {"locator": {"state": "unavailable"}})
+
+    def verify(path, config, rows):
+        assert path.suffix == ".xlsx" and path.read_bytes() == raw
+        with path.open("rb") as stream:
+            book = openpyxl.load_workbook(stream, read_only=True)
+            assert book.active["A1"].value == "synthetic"
+            book.close()
+        return {"a": {"precision": "row"}}
+
+    monkeypatch.setattr(worker, "replay", verify)
+    assert worker.run(cfg, selected, tmp_path) == ("brescia-listed", {"row": 1})
+    assert original.read_bytes() == raw
+    original.write_bytes(b"changed")
+    assert worker.run(cfg, selected, tmp_path) == ("brescia-listed", {"changed_or_unverified": 1})
+
+
+def test_lecce_private_replay_is_opt_in(monkeypatch, tmp_path):
+    import hashlib
+    from collections import Counter
+    from types import SimpleNamespace
+    from white_list_archive.parsers import lecce_tables as parser
+    from white_list_archive.semantic.locator_replay import replay
+
+    path = tmp_path / "synthetic.pdf"
+    path.write_bytes(b"synthetic pinned input")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    cfg = dict(source_key="lecce-listed", authority_key="lecce", authority_name="Lecce",
+               register_key="lecce-ordinary", register_name="synthetic", population_scope="listed",
+               reference_date="2026-09-09", source_page_url="", resource_url="", sha256=digest)
+    row = dict(name="Synthetic", office="", secondary="", identifier_raw="",
+               listing_raw="09/09/2026", expiry_raw="", update_raw="")
+    source_rows = [dict(row, page=1, table_row=4, section="one"),
+                   dict(row, page=2, table_row=8, section="two")]
+    monkeypatch.setattr(parser, "_listed_rows", lambda _: (
+        source_rows, [1, 1], Counter(one=1, two=1), set()))
+    for key, value in {
+        "_EXPECTED_LISTED_PAGE_ROWS": [1, 1], "_EXPECTED_SECTION_ROWS": {"one": 1, "two": 1},
+        "_EXPECTED_LISTED_SECTOR_ROWS": 2, "_EXPECTED_LISTED_RECORDS": 1,
+        "_EXPECTED_LISTED_STATUS": {"listed": 1}, "_EXPECTED_LISTED_IDENTIFIERS": 0,
+        "_EXPECTED_LISTED_RAW_ONLY": 0, "_EXPECTED_LISTED_BLANK_IDENTIFIER": 1,
+        "_REVIEWED_MALFORMED_DATES": set(),
+    }.items():
+        monkeypatch.setattr(parser, key, value)
+    ordinary = parser.parse_lecce_listed(path, cfg)
+    private = parser.parse_lecce_listed(path, cfg, private_positions=True)
+    assert private.records[0]["source_fields"].pop("private_source_locations") == [[1, 4], [2, 8]]
+    assert private == ordinary
+    selected = [dict(ordinary.records[0], parser_name="lecce_listed", parser_version="1")]
+    assert replay(path, cfg, selected)[selected[0]["record_locator"]]["positions"] == ["p1:t1:r5", "p2:t1:r9"]
+
+    class Document:
+        def __enter__(self):
+            header = ["RAGIONE SOCIALE", "SEDE LEGALE", "CODICE FISCALE",
+                      "DATA DI PRESENTAZIONE DELL'ISTANZA"]
+            table = SimpleNamespace(extract=lambda: [header, ["", "", "", ""],
+                                                     ["Synthetic", "", "00000000000", "09/09/2026"]])
+            return SimpleNamespace(pages=[SimpleNamespace(extract_text=lambda: "09/09/2026",
+                                                           find_tables=lambda: [table])])
+        def __exit__(self, *args):
+            pass
+
+    monkeypatch.setattr(parser.pdfplumber, "open", lambda _: Document())
+    for key, value in {"_EXPECTED_APPLICANT_PAGES": 1, "_EXPECTED_APPLICANT_PAGE_ROWS": [1],
+                       "_EXPECTED_APPLICANT_RECORDS": 1, "_EXPECTED_APPLICANT_IDENTIFIERS": 1}.items():
+        monkeypatch.setattr(parser, key, value)
+    cfg = dict(cfg, source_key="lecce-applicants", population_scope="applicant")
+    ordinary = parser.parse_lecce_applicants(path, cfg)
+    private = parser.parse_lecce_applicants(path, cfg, private_positions=True)
+    assert private.records[0]["source_fields"].pop("private_source_locations") == [[1, 2]]
+    assert private == ordinary
+    selected = [dict(ordinary.records[0], parser_name="lecce_applicants", parser_version="1")]
+    assert replay(path, cfg, selected)[selected[0]["record_locator"]]["positions"] == ["p1:t1:r3"]
+    path.write_bytes(b"changed")
+    import pytest
+    with pytest.raises(ValueError, match="Different capture"):
+        replay(path, cfg, selected)

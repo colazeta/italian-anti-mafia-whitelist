@@ -1,0 +1,8 @@
+{
+  "taranto-2026-11-06.json": {
+    "request_sha256": "54c217289f386dc9080dc026adce89182ccac0f5af03ec79f75863ebd1b2d9b1",
+    "selector_sha256": "0a68128a622d14fd351ac6794c4340e61de3ef4484daaf21e491102c4c430377",
+    "release_tag": "public-data-44159882124-1",
+    "verification_job": 134319694108
+  }
+}

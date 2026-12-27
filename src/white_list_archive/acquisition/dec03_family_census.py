@@ -54,7 +54,7 @@ def _width(authority, population):
         7 if population == "listed" else 5)
 
 
-def _bounded_rows(pages):
+def _bounded_rows(pages, *, observe=None):
     """Keep the original table/page boundary, with independent hard bounds."""
     nr = nc = 0
     for pno, page in enumerate(pages, 1):
@@ -75,14 +75,16 @@ def _bounded_rows(pages):
             if sum(map(len, cells)) > MAX_CELL_TEXT:
                 raise ValueError("PDF text bounds")
             yield pno, rno, page, cells
+        if observe is not None:
+            observe(pno, page, tables[0], rows)
         page.close()
     if not nr:
         raise ValueError("No physical rows")
 
 
-def prior_headers(pages, authority, population):
+def prior_headers(pages, authority, population, *, observe=None):
     keys = set()
-    for _, _, _, cells in _bounded_rows(pages):
+    for _, _, _, cells in _bounded_rows(pages, observe=observe):
         if len(cells) == _width(authority, population) and _header(cells):
             keys.add(_header_key(cells))
     if not keys:
@@ -99,7 +101,8 @@ def _calendar(raw):
         return ""
 
 
-def family_census(pages, authority, population, headers, original_sha, *, include_projection_review=True):
+def family_census(pages, authority, population, headers, original_sha, *, include_projection_review=True,
+                  comparison=None):
     """Provisional reconstruction with disjoint physical roles and no silent drops."""
     if authority not in PRIOR_PINS or population not in {"listed", "applicant"} or not headers:
         raise ValueError("Unsupported family boundary")
@@ -118,7 +121,8 @@ def family_census(pages, authority, population, headers, original_sha, *, includ
     local_anchor = document_anchor = False
     section = None
 
-    for pno, rno, page, cells in _bounded_rows(pages):
+    observe = comparison.current_table if comparison is not None else None
+    for pno, rno, page, cells in _bounded_rows(pages, observe=observe):
         if pno != last_page:
             counts["pages"] += 1
             last_page = pno
@@ -229,6 +233,11 @@ def family_census(pages, authority, population, headers, original_sha, *, includ
         except Exception as exc:
             # Raw values may occur in parser exceptions: only the type leaves this scope.
             result["candidate_projection_error_type"] = type(exc).__name__
+    if comparison is not None:
+        if "candidate_projection_review" not in result:
+            raise ValueError("Reggio comparison requires an intact physical profile and projection")
+        result["reggio_comparison"] = comparison.finish(
+            candidate_rows, result["candidate_projection_review"], counts["pages"])
     return result
 
 
@@ -242,10 +251,17 @@ def _verified(store, pin):
 
 
 def _scan(previous, current, authority, population, digest):
+    comparison = None
+    if authority == "reggio-calabria":
+        from .dec10_candidate_readback import selected_from_environment
+        from .reggio_december_comparison import Comparison, MARKER
+        if selected_from_environment(marker=MARKER):
+            comparison = Comparison(population, previous, current, digest)
     with pdfplumber.open(BytesIO(previous)) as pdf:
-        headers = prior_headers(pdf.pages, authority, population)
+        headers = prior_headers(pdf.pages, authority, population,
+                                observe=comparison.prior_table if comparison is not None else None)
     with pdfplumber.open(BytesIO(current)) as pdf:
-        return family_census(pdf.pages, authority, population, headers, digest)
+        return family_census(pdf.pages, authority, population, headers, digest, comparison=comparison)
 
 
 def audit(store, current_pins, *, prior_pins=PRIOR_PINS, scanner=_scan,
@@ -280,6 +296,7 @@ def audit(store, current_pins, *, prior_pins=PRIOR_PINS, scanner=_scan,
                         review["structural_reconciliation_complete"] = False
                         review["provisional_family_count"] = None
                         review.pop("candidate_projection_review", None)
+                        review.pop("reggio_comparison", None)
                     item["family_review"] = review
                 except Exception as exc:
                     item["error_type"] = type(exc).__name__

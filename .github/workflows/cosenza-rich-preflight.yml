@@ -62,10 +62,10 @@ jobs:
       parse_run_id: ${{ steps.request.outputs.parse_run_id }}
       code_revision: ${{ steps.revision.outputs.code_revision }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ github.sha }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Validate exact request before accessing protected environment
@@ -102,11 +102,11 @@ jobs:
       PIN_CAPTURE: ${{ needs.authorise.outputs.capture_id }}
       PIN_RUN: ${{ needs.authorise.outputs.parse_run_id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: ${{ needs.authorise.outputs.code_revision }}
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install bounded parser runtime

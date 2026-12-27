@@ -293,8 +293,8 @@ def test_conflicting_equivalent_interpretations_fail_closed(monkeypatch):
         def cursor(self):
             return Cursor()
 
-    monkeypatch.setattr("white_list_archive.acquisition.auto_transform.read_snapshot_verified",
-                        lambda conn, identity: ([{"source_status": identity}], {}))
+    monkeypatch.setattr("white_list_archive.acquisition.auto_transform.verified_snapshot_groups",
+                        lambda conn, identities: (([{"source_status": i}], {}) for i in identities))
     with pytest.raises(ValueError, match="Multiple interpretation"):
         _reuse_existing_snapshot(
             Connection(), parser_name="approved_parser", code_revision="f" * 40,
@@ -380,7 +380,7 @@ def test_automatic_pipeline_is_private_and_has_independent_catchup_trigger():
     assert "contents: read" in workflow
     assert "environment: evidence-archive" in workflow
     assert "Retain aggregate public operational verification only" in workflow
-    assert "actions/upload-artifact@v4" in workflow
+    assert "actions/upload-artifact@v6" in workflow
     assert "actions/deploy-pages" not in workflow
     assert "pages: write" not in workflow
 

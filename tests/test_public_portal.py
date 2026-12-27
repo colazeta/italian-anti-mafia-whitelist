@@ -154,3 +154,23 @@ assert.equal(robotPublicationGap(report, [
 """
     subprocess.run([node, "-e", script, str(PUBLIC / "robots.js")],
                    check=True, capture_output=True, text=True)
+
+
+def test_home_screen_launch_is_scoped_to_the_public_project():
+    from struct import unpack
+
+    html = (PUBLIC / "index.html").read_text(encoding="utf-8")
+    assert 'rel="manifest" href="manifest.webmanifest"' in html
+    assert 'rel="apple-touch-icon" href="archivio-192.png"' in html
+    app = json.loads((PUBLIC / "manifest.webmanifest").read_text(encoding="utf-8"))
+    assert app["scope"] == app["id"] == "./"
+    assert app["start_url"] == "./#registry"
+    assert app["display"] == "standalone"
+    assert {item["url"] for item in app["shortcuts"]} == {"./#prefectures", "./#method"}
+    assert {icon["sizes"] for icon in app["icons"]} == {"192x192", "512x512"}
+    for icon in app["icons"]:
+        size = int(icon["sizes"].split("x")[0])
+        assert icon["src"] == f"archivio-{size}.png"
+        png = (PUBLIC / icon["src"]).read_bytes()
+        assert png[:8] == b"\x89PNG\r\n\x1a\n"
+        assert unpack(">II", png[16:24]) == (size, size)

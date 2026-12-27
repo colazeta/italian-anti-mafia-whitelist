@@ -922,8 +922,8 @@
       "population_mapping_reviewed": true,
       "discovery_source": "data/monitoring/national_coverage.json",
       "max_depth": 2,
-      "max_requests": 60,
-      "time_budget_seconds": 150
+      "max_requests": 140,
+      "time_budget_seconds": 600
     },
     {
       "authority_key": "cremona",
@@ -1441,6 +1441,7 @@
       "name": "Isernia",
       "region": "Molise",
       "landing_pages": [
+        "https://prefettura.interno.gov.it/it/prefetture/isernia/elenco-imprese-iscritte",
         "https://prefettura.interno.gov.it/it/prefetture/isernia/evidenza/white-list"
       ],
       "allowed_hosts": [
@@ -2496,7 +2497,9 @@
       "name": "Ragusa",
       "region": "Sicilia",
       "landing_pages": [
-        "https://prefettura.interno.gov.it/it/prefetture/ragusa/evidenza/white-list"
+        "https://prefettura.interno.gov.it/it/prefetture/ragusa/elenco-imprese-hanno-chiesto-liscrizione-white-list",
+        "https://prefettura.interno.gov.it/it/prefetture/ragusa/evidenza/white-list",
+        "https://prefettura.interno.gov.it/it/prefetture/ragusa/white-list-elenco-imprese-iscritte"
       ],
       "allowed_hosts": [
         "prefettura.interno.gov.it"
@@ -2724,7 +2727,9 @@
       "name": "Siena",
       "region": "Toscana",
       "landing_pages": [
-        "https://prefettura.interno.gov.it/it/prefetture/siena/evidenza/white-list"
+        "https://prefettura.interno.gov.it/it/prefetture/siena/elenco-ditte-white-list",
+        "https://prefettura.interno.gov.it/it/prefetture/siena/evidenza/white-list",
+        "https://prefettura.interno.gov.it/it/prefetture/siena/imprese-richiedenti-iscrizione-white-list-0"
       ],
       "allowed_hosts": [
         "prefettura.interno.gov.it"

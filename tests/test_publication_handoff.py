@@ -268,7 +268,7 @@ def test_handoff_stays_in_existing_main_preserver_with_unchanged_permissions():
     assert '--write-branch' in preserve
     assert 'gh release upload' in preserve
     assert '--force' not in preserve and 'deploy-pages' not in workflow
-    assert 'actions/deploy-pages@v4' in (root/'.github/workflows/public-pages.yml').read_text()
+    assert 'actions/deploy-pages@v5' in (root/'.github/workflows/public-pages.yml').read_text()
 
 
 def test_metadata_preserver_does_not_require_a_parser_runtime():

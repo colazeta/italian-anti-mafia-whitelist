@@ -1,0 +1,84 @@
+{
+  "config": {
+    "schema_version": 1,
+    "verified_at": "2026-09-11",
+    "sources": [
+      {
+        "source_key": "biella-listed",
+        "parser": "biella_html_listed",
+        "authority_key": "biella",
+        "authority_name": "Prefettura di Biella",
+        "register_key": "biella-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "listed",
+        "reference_date": "2026-12-04",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/biella/evidenza/white-list",
+        "resource_url": "https://prefettura.interno.gov.it/it/prefetture/biella/evidenza/white-list",
+        "sha256": "af0a0b9d99b5cdde54bd5e187923c7afdfb4ded8c6d2f0e45acdc653efb101f4",
+        "expected_sector_rows": 239,
+        "expected_source_rows": 133,
+        "last_source_update": "2026-12-04",
+        "last_source_update_basis": "Explicit official page update verified in the exact archived HTML; not an administrative event.",
+        "notes": "Private trial only: exact 4 December 2026 shared HTML; no distribution or source approval. See docs/sources/biella-private-trial-2026-12-04.md.",
+        "approval_mode": "raw_sha256",
+        "semantic_sha256": "b9210c68c19b14964f62736051e5bb34096522221ea7f1cfd7099be0669a2fcc"
+      },
+      {
+        "source_key": "biella-applicants",
+        "parser": "biella_html_applicants",
+        "authority_key": "biella",
+        "authority_name": "Prefettura di Biella",
+        "register_key": "biella-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "applicant",
+        "reference_date": "2026-12-04",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/biella/evidenza/white-list",
+        "resource_url": "https://prefettura.interno.gov.it/it/prefetture/biella/evidenza/white-list",
+        "sha256": "af0a0b9d99b5cdde54bd5e187923c7afdfb4ded8c6d2f0e45acdc653efb101f4",
+        "expected_sector_rows": 111,
+        "expected_source_rows": 111,
+        "last_source_update": "2026-12-04",
+        "last_source_update_basis": "Explicit official page update verified in the exact archived HTML; not an administrative event.",
+        "notes": "Private trial only: exact 4 December 2026 shared HTML; no distribution or source approval. See docs/sources/biella-private-trial-2026-12-04.md.",
+        "approval_mode": "raw_sha256",
+        "semantic_sha256": "4284539b608eb29e673d4eb107ad696ec03305d50e732252b5d5cfc0bfa5a78e"
+      }
+    ]
+  },
+  "changes": {
+    "biella-listed": {
+      "count": 133,
+      "statuses": {
+        "listed": 119,
+        "renewal_update_in_progress": 14
+      },
+      "reference_date": "2026-12-04",
+      "sha256": "af0a0b9d99b5cdde54bd5e187923c7afdfb4ded8c6d2f0e45acdc653efb101f4",
+      "parser": "biella_html_listed",
+      "records_sha256": "b14a7f1e3e3cabaee502cb155b0739de24b6499ad34651e4985ed7ba9c9efc97"
+    },
+    "biella-applicants": {
+      "count": 111,
+      "statuses": {
+        "listed": 92,
+        "pending": 16,
+        "renewal_update_in_progress": 3
+      },
+      "reference_date": "2026-12-04",
+      "sha256": "af0a0b9d99b5cdde54bd5e187923c7afdfb4ded8c6d2f0e45acdc653efb101f4",
+      "parser": "biella_html_applicants",
+      "records_sha256": "6698090e55bd6f43725129a1fa050dd3a907dc2c02d69da6c760192817505f64"
+    }
+  },
+  "parser_versions": {
+    "biella-listed": "2",
+    "biella-applicants": "2"
+  },
+  "trial": {
+    "schema_version": 1,
+    "baseline_manifest_sha256": "16a0e083912ca6cfb044778c9c877c241fe43f484fcd83c1f6968aee3842fd71",
+    "source_config_sha256": "c0ce8312ee03c31c097118c482b458da2286253d322c86d0560d51865ddbb321",
+    "review_document": "docs/sources/biella-private-trial-2026-12-04.md"
+  },
+  "robot_revision": "00bc2f89347b9c59c87f027a4b02838af1281fe0"
+}

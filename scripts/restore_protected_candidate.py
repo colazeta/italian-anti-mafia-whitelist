@@ -81,6 +81,8 @@ def main():
         output('restored', 'true')
         output('selected', 'true')
         return
+    from white_list_archive.acquisition.archive_delivery import check_active_review
+    check_active_review(intent)
     repository = os.environ['GITHUB_REPOSITORY']
     prefix = 'repos/' + repository
     runs_url = prefix+'/actions/workflows/public-registry-review.yml/runs?branch=main&per_page=100'

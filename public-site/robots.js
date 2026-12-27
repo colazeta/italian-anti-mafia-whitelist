@@ -6,6 +6,23 @@ const robotDate=value=>value?new Date(value).toLocaleString('it-IT',{timeZone:'E
 
 /* A source URL change, a page change, and an unreviewed document are different facts.
    The robot-state file contains discovery evidence, not private parser or release state. */
+// Finite discovery clues for the independently rehashed Genova 3 December pair.
+ // The short-year/abbreviated filenames are not general date or role rules.
+ // Do not carry these clues to replacement bytes, other authorities or explicit bindings.
+function robotGenovaDec03Clue(report,url){
+  if(report?.authority_key!=='genova')return null;
+  const resource=report.resources?.[url];
+  if(resource?.role!=='candidate'||!resource.sha256||resource.archived_sha256!==resource.sha256||
+    !Array.isArray(resource.source_keys)||resource.source_keys.length)return null;
+  const pins={
+    'https://prefettura.interno.gov.it/sites/default/files/0/2026-12/wl-03-12-26.pdf':
+      ['f0ec14e666044c35b5edcc6981bac215a0b333d4ee1a1a6e3b85594847a1c64d','listed'],
+    'https://prefettura.interno.gov.it/sites/default/files/0/2026-12/sez-richiedenti-03-12-26.pdf':
+      ['08017a8da23704f548fe52e68a9613c77ff69dcf6882a158f9333ece09fc3b11','applicant']
+  };
+  const pin=Object.hasOwn(pins,url)?pins[url]:null;
+  return pin&&resource.sha256===pin[0]?{date:'2026-12-03',population:pin[1]}:null;
+}
 function robotCandidateDocuments(report){
   const entries=Object.entries(report?.resources||{});
   const newUrls=new Set(report?.new_urls||[]);
@@ -16,7 +33,7 @@ function robotCandidateDocuments(report){
     let name;
     try{name=decodeURIComponent(url.split('?')[0].split('/').pop()||'').replace(/[-_]/g,' ').toLowerCase();}
     catch{return false;}
-    return /(white\s*list|iscritt|richiedent|elenco.{0,25}(imprese|ditte)|ditte.{0,20}iscritte)/i.test(name)&&
+    return Boolean(robotGenovaDec03Clue(report,url))||/(white\s*list|iscritt|richiedent|elenco.{0,25}(imprese|ditte)|ditte.{0,20}iscritte)/i.test(name)&&
       !/(sequestrat|modul|dichiaraz|domand|istanza|comunicaz|fac.?simil|autocertificaz)/i.test(name);
   }).map(([url,resource])=>{
     let name=url.split('?')[0].split('/').pop()||'Documento ufficiale';
@@ -67,7 +84,7 @@ function robotDocumentHistory(report){
     // ODS discovery is limited to official Ministry attachments; it does not approve their content.
     if(/\.ods(?:[?#].*)?$/i.test(url)&&!/^https:\/\/prefettura\.interno\.gov\.it\/sites\/default\/files\//i.test(url))return false;
     let name;try{name=decodeURIComponent(url.split(/[?#]/)[0].split('/').pop()||'');}catch{return false;}
-    return report?.resources?.[url]?.role==='source'||(
+    return Boolean(robotGenovaDec03Clue(report,url))||report?.resources?.[url]?.role==='source'||(
       /white[ _-]*list|iscritt|richiedent|elenco/i.test(name)&&
       !/sequestrat|modul|dichiaraz|domand|istanza|comunicaz|fac.?simil|autocertificaz/i.test(name));
   }).map(url=>{
@@ -75,7 +92,7 @@ function robotDocumentHistory(report){
     const captures=Array.isArray(resource.capture_history)?resource.capture_history:[];
     const seen=observations[url]?.first_seen_at||captures.map(c=>c.captured_at).filter(Boolean).sort()[0]||'';
     let name;try{name=decodeURIComponent(url.split(/[?#]/)[0].split('/').pop()||'');}catch{name='Documento ufficiale';}
-    return {url,name,date:robotDocumentDate(url),seen,modified:resource.last_modified||'',
+    return {url,name,date:robotGenovaDec03Clue(report,url)?.date||robotDocumentDate(url),seen,modified:resource.last_modified||'',
       versions:new Set(captures.map(c=>c.sha256).filter(Boolean)).size};
   }).sort((a,b)=>b.date.localeCompare(a.date)||b.seen.localeCompare(a.seen)||
     (Date.parse(b.modified)||0)-(Date.parse(a.modified)||0)||a.url.localeCompare(b.url));
@@ -111,12 +128,13 @@ function robotPublicationGap(report,selectedSources){
     const resource=report.resources?.[doc.url]||{};
     // Only an explicitly associated source or a filename plausibly identifying
     // a White List attachment can enter an automatic backlog comparison.
-    if(resource.role!=='source'&&!/white[ _-]*list|iscritt|richiedent|richiest|elenco.{0,30}(imprese|ditte)/i.test(doc.name))continue;
+    const finiteClue=robotGenovaDec03Clue(report,doc.url);
+    if(!finiteClue&&resource.role!=='source'&&!/white[ _-]*list|iscritt|richiedent|richiest|elenco.{0,30}(imprese|ditte)/i.test(doc.name))continue;
     const digest=resource.sha256||resource.archived_sha256||'';
     const acquired=Boolean(resource.archived_sha256&&resource.archived_sha256===digest);
     // A source already selected for publication cannot also be outstanding.
     if(digest&&publishedHashes.has(digest))continue;
-    const population=robotDocumentPopulation(doc.name);
+    const population=finiteClue?.population||robotDocumentPopulation(doc.name);
     const sourceKeys=(Array.isArray(resource.source_keys)?resource.source_keys:[]).filter(k=>byKey.has(k));
     const scoped=sourceKeys.length?sourceKeys.map(k=>byKey.get(k)):
       selectedSources.filter(s=>s.population_scope===population||
@@ -173,7 +191,7 @@ function robotBacklogCell(gap){
   const count=gap.count;
   const display=gap.incomplete?(count?'Almeno '+count:'Non determinabile'):String(count);
   return '<b>'+esc(display)+'</b><div class="small muted">'+
-    (count===1?'Gruppo documentale successivo candidato':'Gruppi documentali successivi candidati')+' · da verificare'+
+    (count===1?'documento successivo da verificare':'documenti successivi da verificare')+
     (gap.laterMultiVariantGroups?' · '+esc(gap.laterMultiVariantGroups)+' con varianti binarie':'')+
     (gap.unclassified.length?' · '+esc(gap.unclassified.length)+' senza confronto certo':'')+'</div>';
 }
@@ -207,8 +225,89 @@ function robotHistoryPanel(report){
     (rows.length?'':'<tr><td colspan="5">Nessun documento identificato nelle evidenze disponibili.</td></tr>')+'</tbody></table></div>');
 }
 
+// Published aggregates have their own closed contract. Never derive them from
+// discovery data or incorporate them in the registry, rankings or gap counts.
+const DOCUMENTARY_CHECKS = {"checks":[{"applicants":220,"applicants_url":"https://prefettura.interno.gov.it/it/prefetture/taranto/elenco-imprese-richiedenti-liscrizione-nella-white-list","authority_key":"taranto","authority_name":"Taranto","listed":223,"listed_source":401,"listed_url":"https://prefettura.interno.gov.it/it/prefetture/taranto/white-list-elenco-imprese-iscritte","malformed_date_cells":8,"previous_applicants":226,"previous_date":"2026-11-06","previous_listed_source":383,"reference_date":"2026-12-11","renewal_update_in_progress":178,"verification_url":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49097433401/job/151027572057"}],"schema_version":1}; // reviewed aggregate only
+const TARANTO_RESEARCH = {"job":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49100908957/job/151038568038","sections":[169,77,238,86,242,207,null,16,68,178]}; // evidence-bound research
+function tarantoResearch(row){
+  const total=row.listed_source+row.applicants;
+  const {sections,job}=TARANTO_RESEARCH;
+  const roman=['I','II','III','IV','V','VI','VII','VIII','IX','X'];
+  if(row.reference_date!=='2026-12-11'||!Array.isArray(sections)||sections.length!==roman.length||
+     !sections.every(n=>n===null||(Number.isSafeInteger(n)&&n>=10&&n<=total-10))||
+     !/^https:\/\/github\.com\/colazeta\/italian-anti-mafia-whitelist\/actions\/runs\/[1-9]\d*\/job\/[1-9]\d*$/.test(job))return '';
+  const groups=['listed','renewal_update_in_progress','applicants'].map(key=>['stato',key,row[key]]);
+  groups.push(...roman.map((code,i)=>['sezione',code,sections[i]]));
+  const csv=['prefettura,data_fonte,dimensione,categoria,osservazioni,totale_righe,dato_oscurato',
+    ...groups.map(([group,key,n])=>['Taranto',row.reference_date,group,key,n??'',total,Number(n===null)].join(','))].join('\n')+'\n';
+  const sheet='https://github.com/colazeta/italian-anti-mafia-whitelist/blob/main/docs/publication/riuso/taranto-2026-12-11/scheda.md';
+  const bars=sections.map((n,i)=>`<tr><th scope="row">Sezione ${roman[i]}</th>
+    <td>${n===null?'Oscurato':n}</td><td>${n===null?'—':`<span aria-hidden="true"><i style="width:${100*n/total}%"></i></span>${(100*n/total).toLocaleString('it-IT',{maximumFractionDigits:1})}%`}</td></tr>`).join('');
+  return `<section class="section" aria-labelledby="research-title"><h2 class="section-title" id="research-title">Attività riportate negli elenchi</h2>
+    <div class="section-body research-grid">
+      <div><p>Il confronto comprende le <b>${total} osservazioni</b> dei due elenchi. Una riga può indicare più sezioni, quindi le percentuali non si sommano.</p>
+        <p>Il CSV separa i conteggi per stato da quelli per sezione. Le categorie di attività seguono la numerazione della Prefettura.</p>
+        <p>Se una sezione o il gruppo delle altre righe ha meno di 10 osservazioni, il valore è oscurato. Una cella vuota non significa zero.</p>
+        <p class="research-credit"><b>Come citare i dati</b><br>Prefettura di Taranto, White List, elenchi delle iscritte e delle richiedenti, 11 dicembre 2026. Conteggi elaborati da Italian Anti-Mafia White List Archive. <a href="#privacy">Riuso e diritti</a></p>
+        <p class="research-links"><a class="btn linkbtn" download="taranto-2026-12-11.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}">Scarica i conteggi CSV</a>
+        <a href="${sheet}" target="_blank" rel="noopener noreferrer">Scheda di riuso</a>
+        <a href="${job}" target="_blank" rel="noopener noreferrer">Controlli sui dati</a></p>
+      </div>
+      <table class="documentary-table research-table"><caption>Attività indicate l’11 dicembre 2026</caption>
+        <thead><tr><th scope="col">Attività</th><th scope="col">Righe</th><th scope="col">Quota</th></tr></thead>
+        <tbody>${bars}</tbody></table>
+    </div></section>`;
+}
+
+function robotDocumentaryPanel(data){
+  const exact=(value,keys)=>value&&typeof value==='object'&&!Array.isArray(value)&&
+    Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
+  if(!exact(data,['schema_version','checks'])||data.schema_version!==1||
+    !Array.isArray(data.checks)||data.checks.length!==1)return '';
+  const row=data.checks[0];
+  const counts=['listed_source','applicants','previous_listed_source','previous_applicants',
+    'listed','renewal_update_in_progress','malformed_date_cells'];
+  const dateOK=s=>typeof s==='string'&&/^20\d\d-\d\d-\d\d$/.test(s)&&
+    Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
+  const official=(url,role)=>typeof url==='string'&&
+    /^https:\/\/prefettura\.interno\.gov\.it\/it\/prefetture\/taranto\/[a-z0-9-]+$/.test(url)&&url.endsWith(role);
+  if(!exact(row,[...counts,'authority_key','authority_name','reference_date','previous_date',
+      'listed_url','applicants_url','verification_url'])||
+    row.authority_key!=='taranto'||row.authority_name!=='Taranto'||
+    !dateOK(row.reference_date)||!dateOK(row.previous_date)||row.reference_date<=row.previous_date||
+    !counts.every(k=>Number.isSafeInteger(row[k])&&row[k]>=0)||
+    row.listed+row.renewal_update_in_progress!==row.listed_source||
+    !official(row.listed_url,'-imprese-iscritte')||
+    !official(row.applicants_url,'-nella-white-list')||
+    typeof row.verification_url!=='string'||
+    !/^https:\/\/github\.com\/colazeta\/italian-anti-mafia-whitelist\/actions\/runs\/[1-9]\d*\/job\/[1-9]\d*$/.test(row.verification_url))return '';
+  const day=iso=>new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(iso));
+  const number=n=>n.toLocaleString('it-IT');
+  const scale=Math.max(1,row.listed_source,row.previous_listed_source,row.applicants,row.previous_applicants);
+  const cell=n=>`<td>${number(n)}<span aria-hidden="true"><i style="width:${100*n/scale}%"></i></span></td>`;
+  const line=(name,old,current)=>`<tr><th scope="row">${name}</th>${cell(old)}${cell(current)}<td>${current>old?'+':''}${number(current-old)}</td></tr>`;
+  const link=(url,label)=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+  return `<section class="section documentary-panel" id="taranto-summary" aria-labelledby="taranto-title">
+    <h1 class="section-title" id="taranto-title" tabindex="-1">${row.authority_name} · verifica documentale</h1>
+    <div class="section-body">
+      <table class="documentary-table">
+        <caption>Righe nei documenti della Prefettura</caption>
+        <thead><tr><th scope="col">Fonte</th><th scope="col">${day(row.previous_date)}</th>
+          <th scope="col">${day(row.reference_date)}</th><th scope="col"><abbr title="Differenza" aria-label="Differenza">Diff.</abbr></th></tr></thead>
+        <tbody>${line('Elenco',row.previous_listed_source,row.listed_source)}${line('Domande',row.previous_applicants,row.applicants)}</tbody>
+      </table>
+      <div class="documentary-detail">
+        <p>Il ${day(row.reference_date)} l’elenco riporta <b>${number(row.listed)} iscritte</b> e <b>${number(row.renewal_update_in_progress)} in rinnovo o aggiornamento</b>.</p>
+        <p>Il totale passa da <b>${number(row.previous_listed_source+row.previous_applicants)}</b> a <b>${number(row.listed_source+row.applicants)}</b> righe. Le ${number(row.malformed_date_cells)} date anomale restano da verificare.</p>
+        <p>Le differenze fra elenchi non provano ingressi o cancellazioni.</p>
+        <div class="documentary-links">${link(row.listed_url,'Elenco ufficiale')}${link(row.applicants_url,'Domande di iscrizione')}${link(row.verification_url,'Esito della verifica')}</div>
+      </div>
+    </div>
+  </section>${tarantoResearch(row)}`;
+}
+
 async function renderRobots(){
-  if(!robotState.data)robotState.data=await fetchJson('./data/robots.json');
+  if(!robotState.data)robotState.data=await (typeof loadData==='function'?loadData('robots'):fetchJson('./data/robots.json'));
   // The published edition date comes from the selected public release, never the robot.
   try{if(typeof loadData==='function'&&!PREFECTURES)await loadData('prefectures');}
   catch{robotState.notice='La data delle edizioni pubblicate non è al momento consultabile.';}
@@ -219,13 +318,14 @@ async function renderRobots(){
       const report=await response.json();
       if(report.schema_version!==1||!report.robots||typeof report.robots!=='object')throw new Error('format');
       robotState.reports=report.robots;robotState.notice='';
-    }catch(error){robotState.notice=error.message==='404'?'Il primo rapporto di esecuzione non è ancora disponibile.':'Rapporti di esecuzione non raggiungibili. Le configurazioni restano consultabili; riprova il caricamento.'}
+    }catch(error){robotState.reports={};robotState.notice=error.message==='404'?'Il primo rapporto di esecuzione non è ancora disponibile.':'Rapporti non raggiungibili. Sono disponibili le fonti e le ultime edizioni verificate.'}
     robotState.loaded=true;
   }
   drawRobots();
 }
 function drawRobots(){
   const view=document.querySelector('#view-robots'),robots=robotState.data.robots;
+
   const publishedByKey=new Map((typeof PREFECTURES!=='undefined'?PREFECTURES?.prefectures:[])?.map(p=>[p.authority_key,p])||[]);
   const checked=robots.filter(r=>robotState.reports[r.authority_key]);
   const partial=checked.filter(r=>robotState.reports[r.authority_key].status==='partial');
@@ -293,15 +393,32 @@ function drawRobots(){
       (candidates.length>6?'<p>Mostrati i 6 documenti più recenti tra quelli riconoscibili.</p>':'')
     );
   }
-  view.innerHTML=`<div class="public-banner">Robot delle Prefetture · controllo delle fonti e acquisizione delle versioni</div><div class="robot-summary"><span><b>${robots.length}</b> robot dedicati</span><span>Data più recente nel nome di un documento: <b>${esc(latestDocument||'Non disponibile')}</b> · indizio, non pubblicazione certificata</span><span><b>${checked.length}</b> con un tentativo registrato</span><span><b>${changed.length}</b> variazioni tecniche</span><span><b>${changedSources.length}</b> fonti associate con variazioni</span><span><b>${newDocumentCount}</b> nuovi documenti candidati</span><span><b>${partial.length}</b> controlli parziali</span><span><b>${totalDetected}</b> gruppi documentali successivi candidati su ${comparable.length} Prefetture confrontabili · ${totalLaterVariants} versioni binarie entro i gruppi / ${totalLaterLinks} collegamenti</span><span><b>${withDetected}</b> Prefetture con candidati successivi · prime dieci: ${topTenDetected}</span></div><p>Ogni Prefettura ha un robot eseguibile singolarmente. Il controllo nazionale è programmato ogni giorno. «Gruppi documentali successivi rilevati» raggruppa gli allegati candidati datati più recenti della rispettiva fonte nella release pubblica. Il numero di versioni binarie è distinto dal numero di gruppi e di collegamenti. Nessuno dei tre equivale a edizioni già validate o pronte alla pubblicazione. I file senza data confrontabile o non ancora acquisiti non entrano nel conteggio. I cambiamenti delle pagine web non provano un aggiornamento degli elenchi. Gli orari si riferiscono all’ultimo tentativo registrato, anche quando la fonte non è raggiungibile.</p>${robotState.notice?`<div class="note" role="status">${esc(robotState.notice)}</div>`:''}<div class="toolbar"><label for="robot-q">Prefettura</label><input id="robot-q" type="search" placeholder="Nome, regione o codice…" value="${esc(robotState.query)}"><label for="robot-filter">Esito</label><select id="robot-filter">${option('all','Tutti',robotState.filter)}${Object.entries(robotLabels).map(([key,label])=>option(key,label,robotState.filter)).join('')}</select><label for="robot-sort">Ordina per</label><select id="robot-sort">${option('gap','Documenti successivi · decrescente',robotState.sort)}${option('unclassified','Da verificare · decrescente',robotState.sort)}${option('not_comparable','Non confrontabili prima',robotState.sort)}${option('name','Prefettura · A–Z',robotState.sort)}</select><button id="robot-refresh" class="btn">Ricarica rapporti</button><a class="btn linkbtn" href="${ROBOT_RUN}" target="_blank" rel="noopener">Esegui su GitHub</a></div>${detail}${stage}${selected?robotHistoryPanel(report):''}${section(`ROBOT — ${shown.length} PREFETTURE`,`<div class="gridwrap"><table class="grid robot-grid"><thead><tr><th>Prefettura</th><th>Ultimo tentativo · ora italiana</th><th>Documento individuato · data nel nome</th><th>Ultima edizione pubblicata</th><th>Documenti successivi rilevati</th><th>Esito</th><th>Risorse già associate</th><th>Comandi</th></tr></thead><tbody>${shown.map(r=>{const s=robotState.reports[r.authority_key];const publishedDate=robotLastPublishedDate(r.selected_public_sources);
+  const audit=checked.length?`
+    <div class="robot-summary">
+      <span>Data più recente nel nome di un file <b>${esc(latestDocument||'Non disponibile')}</b></span>
+      <span><b>${changed.length}</b> variazioni tecniche</span>
+      <span><b>${changedSources.length}</b> fonti associate con variazioni</span>
+      <span><b>${totalDetected}</b> gruppi successivi su ${comparable.length} Prefetture confrontabili · ${totalLaterVariants} versioni · ${totalLaterLinks} collegamenti</span>
+      <span><b>${withDetected}</b> Prefetture con documenti successivi · prime dieci ${topTenDetected}</span>
+    </div>`:'';
+  patch(view,`<h1>Monitoraggio delle fonti</h1>
+    <p class="intro">${checked.length?`${checked.length} rapporti su ${robots.length} · ${partial.length} controlli parziali · ${newDocumentCount} nuovi documenti da verificare`:''}</p>
+    <details class="coverage"><summary>Come leggere i controlli</summary>
+      <p>Il controllo è giornaliero. L’orario indica l’ultimo tentativo, anche se la fonte era irraggiungibile. Una modifica alla pagina o una data nel nome del file non confermano una nuova edizione.</p>
+      <p>Raggruppiamo gli allegati acquisiti con data successiva alla fonte pubblicata. Contiamo a parte versioni e collegamenti. Sono esclusi i documenti senza data confrontabile.</p>
+      <p>Per ${robots.filter(r=>!r.population_mapping_reviewed).length} autorità la mappatura degli elenchi resta da validare.</p>
+      ${audit}
+      ${DOCUMENTARY_CHECKS.checks.length?'<a href="#taranto">Verifica documentale di Taranto</a>':''}
+    </details>
+    ${robotState.notice?`<div class="note" role="status">${esc(robotState.notice)}</div>`:''}<div class="toolbar"><label for="robot-q">Prefettura</label><input id="robot-q" type="search" placeholder="Nome o regione" value="${esc(robotState.query)}"><label for="robot-filter">Esito</label><select id="robot-filter">${option('all','Tutti',robotState.filter)}${Object.entries(robotLabels).map(([key,label])=>option(key,label,robotState.filter)).join('')}</select><label for="robot-sort">Ordina per</label><select id="robot-sort">${option('gap','Documenti successivi ↓',robotState.sort)}${option('unclassified','Da verificare · decrescente',robotState.sort)}${option('not_comparable','Non confrontabili prima',robotState.sort)}${option('name','Prefettura · A–Z',robotState.sort)}</select><button id="robot-refresh" class="btn">Ricarica</button><a class="btn linkbtn" href="${ROBOT_RUN}" target="_blank" rel="noopener">GitHub Actions</a></div>${detail}${stage}${selected?robotHistoryPanel(report):''}${section(`Prefetture · ${shown.length}`,`<div class="gridwrap"><table class="grid robot-grid fold"><thead><tr><th>Prefettura</th><th>Ultimo tentativo · ora italiana</th><th>Data nel nome del file</th><th>Ultima edizione pubblicata</th><th>Documenti successivi rilevati</th><th>Esito</th><th>Risorse già associate</th><th>Comandi</th></tr></thead><tbody>${shown.map(r=>{const s=robotState.reports[r.authority_key];const publishedDate=robotLastPublishedDate(r.selected_public_sources);
     const published=publishedByKey.get(r.authority_key);
     const aligned=Boolean(published)&&(published.last_source_update||'')===publishedDate;
-    return `<tr><td><b>${esc(r.name)}</b><div class="small muted">${esc(r.region)}</div></td><td>${esc(robotDate(s?.checked_at))}</td><td>${robotDocumentCell(s)}</td><td>${aligned?(publishedDate?esc(displayDate(publishedDate)):'<span class="muted">Nessuna edizione</span>'):'<span class="muted">Dati non allineati</span>'}</td><td>${aligned?robotBacklogCell(gaps.get(r.authority_key)):'<span class="muted">Non disponibile</span>'}</td><td><span class="badge ${s?.status==='partial'?'warn':''}">${esc(robotLabels[s?.status||'unseen']||'Da verificare')}</span></td><td class="num">${r.reviewed_resources}</td><td><button class="btn" data-robot="${esc(r.authority_key)}">Apri robot</button></td></tr>`}).join('')||'<tr><td colspan="8">Nessuna Prefettura trovata.</td></tr>'}</tbody></table></div>`)}<div class="note">Una variazione nei file o nei collegamenti richiede verifica: può dipendere anche dal formato della pagina. Gli originali acquisiti sono conservati nell’archivio di evidenze; l’estrazione e la pubblicazione dei dati delle imprese seguono i controlli della fonte. Per ${robots.filter(r=>!r.population_mapping_reviewed).length} autorità la mappatura delle popolazioni e i parser restano da validare.</div>`;
-  view.querySelector('#robot-q').addEventListener('input',e=>{robotState.query=e.target.value;redrawSearch('#robot-q',drawRobots,e.target)});
-  view.querySelector('#robot-filter').addEventListener('change',e=>{robotState.filter=e.target.value;drawRobots()});
-  view.querySelector('#robot-sort').addEventListener('change',e=>{robotState.sort=e.target.value;drawRobots()});
-  view.querySelector('#robot-refresh').addEventListener('click',async e=>{e.target.disabled=true;robotState.loaded=false;await renderRobots()});
-  view.querySelectorAll('[data-robot]').forEach(button=>button.addEventListener('click',()=>{robotState.selected=button.dataset.robot;drawRobots();view.querySelector('.kv')?.scrollIntoView({block:'center'})}));
+    return `<tr><td>${rowToggle(r.name)}<b>${esc(r.name)}</b><div class="small muted">${esc(r.region)}</div></td><td>${esc(robotDate(s?.checked_at))}</td><td>${robotDocumentCell(s)}</td><td>${aligned?(publishedDate?esc(displayDate(publishedDate)):'<span class="muted">Nessuna edizione</span>'):'<span class="muted">Dati non allineati</span>'}</td><td>${aligned?robotBacklogCell(gaps.get(r.authority_key)):'<span class="muted">Non disponibile</span>'}</td><td><span class="badge ${s?.status==='partial'?'warn':''}">${esc(robotLabels[s?.status||'unseen']||'Da verificare')}</span></td><td class="num">${r.reviewed_resources}</td><td><button class="btn" data-robot="${esc(r.authority_key)}">Apri robot</button></td></tr>`}).join('')||'<tr><td colspan="8">Nessuna Prefettura trovata.</td></tr>'}</tbody></table></div>`)}`);
+  view.querySelector('#robot-q').oninput=e=>{robotState.query=e.target.value;redrawSearch('#robot-q',drawRobots,e.target)};
+  view.querySelector('#robot-filter').onchange=e=>{robotState.filter=e.target.value;drawRobots()};
+  view.querySelector('#robot-sort').onchange=e=>{robotState.sort=e.target.value;drawRobots()};
+  view.querySelector('#robot-refresh').onclick=async e=>{e.target.disabled=true;robotState.loaded=false;await renderRobots()};
+  view.querySelectorAll('[data-robot]').forEach(button=>button.onclick=()=>{robotState.selected=button.dataset.robot;drawRobots();view.querySelector('.kv')?.scrollIntoView({block:'center'})});
 }
 
-if(typeof module!=='undefined'&&module.exports){module.exports={robotCandidateDocuments,robotObservedChangeCounts,robotDateInText,robotDocumentDate,robotDocumentHistory,robotLatestDocument,robotLatestFile,robotDocumentPopulation,robotPublicationGap,robotLastPublishedDate,robotPriorityCompare};}
+if(typeof module!=='undefined'&&module.exports){module.exports={robotDocumentaryPanel,robotCandidateDocuments,robotObservedChangeCounts,robotDateInText,robotDocumentDate,robotDocumentHistory,robotLatestDocument,robotLatestFile,robotDocumentPopulation,robotPublicationGap,robotLastPublishedDate,robotPriorityCompare};}

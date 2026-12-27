@@ -88,3 +88,81 @@ def test_existing_lookup_compares_complete_labels_and_rehashes_matching_snapshot
     monkeypatch.setattr('white_list_archive.acquisition.auto_transform.read_snapshot_verified', verify)
     assert existing_snapshot(Connection(), job)
     assert read == ['exact']
+
+
+def test_budget_deferral_does_not_count_as_verified_or_block_missing_work():
+    from white_list_archive.acquisition.snapshot_recheck import RecheckDeferred
+    first = approved_job()
+    other = deepcopy(first)
+    other['source_key'] = 'another'
+    def lookup(job):
+        if job is first:
+            raise RecheckDeferred()
+        return False
+    result = backfill([first, other], limit=1, lookup=lookup,
+                      materialise=lambda j: dict(database_readback='verified', qa_flags=[],
+                                                 publication_approved=False))
+    assert result['existing_verified'] == result['quarantined'] == result['publications'] == 0
+    assert result['materialised'] == result['deferred'] == 1
+
+
+def test_recheck_budget_is_persistent_per_utc_shard_and_never_marks_a_partial_claim(monkeypatch):
+    from test_candidate_extract import _store
+    from white_list_archive.acquisition import snapshot_recheck as check
+
+    store = _store()
+    monkeypatch.setattr(check, 'DAILY_BYTES', 100)
+    first = check.SnapshotRecheck(store, 0)
+    first._reserve('2027-01-01', 67)
+    with pytest.raises(check.RecheckDeferred):
+        first._reserve('2027-01-01', 34)
+    first._reserve('2027-01-01', 33)
+    assert first.remaining == 0
+    with pytest.raises(check.RecheckDeferred):
+        check.SnapshotRecheck(store, 0)._reserve('2027-01-01', 1)
+    check.SnapshotRecheck(store, 1)._reserve('2027-01-01', 1)
+    first._reserve('2027-01-02', 100)
+    with pytest.raises(ValueError, match='daily'):
+        first._reserve('2027-01-02', 101)
+    assert first.metrics['recheck_body_bytes'] == 200
+    assert first.metrics['recheck_oversize'] == 1
+    with pytest.raises(ValueError, match='shard'):
+        check.SnapshotRecheck(store, 4)
+    monkeypatch.setattr(check, '_get', lambda *args: b'wrong')
+    with pytest.raises(RuntimeError, match='allowance'):
+        first._reserve('2027-01-03', 1)
+    assert first.remaining == 0
+
+
+def test_locked_duplicate_defers_only_when_the_claim_exists_and_store_faults_fail_closed(monkeypatch):
+    from test_candidate_extract import _store
+    from white_list_archive.acquisition import snapshot_recheck as check
+
+    class Locked(Exception):
+        response = {"Error": {"Code": "10069"}}
+
+    class Denied(Exception):
+        response = {"Error": {"Code": "AccessDenied"}}
+
+    def locked(**kwargs):
+        raise Locked()
+
+    def denied(**kwargs):
+        raise Denied()
+
+    store = _store()
+    check.SnapshotRecheck(store, 0)._reserve('2027-01-01', 1)
+    monkeypatch.setattr(store.client, "put_object", locked)
+    with pytest.raises(check.RecheckDeferred):
+        check.SnapshotRecheck(store, 0)._reserve('2027-01-01', 1)
+    with pytest.raises(RuntimeError, match="no existing"):
+        check.SnapshotRecheck(store, 0)._reserve('2027-01-02', 1)
+    store.client.objects["oversize"] = b"x" * 1025
+    with pytest.raises(ValueError, match="size"):
+        check._get(store, "oversize")
+    monkeypatch.setattr(store.client, "get_object", denied)
+    with pytest.raises(Denied):
+        check._get(store, "unreadable")
+    monkeypatch.setattr(store.client, "put_object", denied)
+    with pytest.raises(Denied):
+        check.SnapshotRecheck(store, 0)._reserve('2027-01-03', 1)

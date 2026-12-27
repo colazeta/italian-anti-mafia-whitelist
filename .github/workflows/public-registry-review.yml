@@ -7,12 +7,40 @@ on:
     paths:
       - 'data/publication/archive_replay_requests/**'
       - 'scripts/stage_reviewed_national_candidate.py'
+      - 'scripts/coverage_census.py'
+      - 'src/white_list_archive/acquisition/worksheet_labels.py'
+      - 'src/white_list_archive/publishing/public_robots.py'
+      - 'scripts/coverage_queue.py'
+      - '.github/workflows/public-pages.yml'
+      - 'scripts/successor_review.py'
+      - 'scripts/public_check_receipt.py'
+      - 'src/white_list_archive/publishing/public_links.py'
+      - 'src/white_list_archive/acquisition/first_delivery.py'
+      - 'src/white_list_archive/parsers/oristano_ods.py'
+      - 'scripts/refresh_queue.py'
+      - 'src/white_list_archive/acquisition/milano_refresh.py'
+      - 'src/white_list_archive/acquisition/potenza_refresh.py'
+      - 'src/white_list_archive/acquisition/first_edition.py'
+      - 'src/white_list_archive/acquisition/intake_evidence.py'
+      - 'src/white_list_archive/acquisition/*_intake.py'
+      - 'src/white_list_archive/acquisition/siena_presence_audit.py'
+      - 'data/publication/archive_trials/**'
+      - 'data/publication/reuse_requests/**'
+      - 'docs/publication/societa/checks/**'
+      - 'src/white_list_archive/publishing/companies.py'
+      - 'src/white_list_archive/acquisition/reuse_profile.py'
+      - 'src/white_list_archive/acquisition/reuse_evidence.py'
+      - 'src/white_list_archive/acquisition/archive_delivery.py'
+      - 'src/white_list_archive/acquisition/archive_commit.py'
+      - 'src/white_list_archive/acquisition/archive_selection.py'
+      - 'src/white_list_archive/acquisition/taranto_private_check.py'
+      - 'src/white_list_archive/acquisition/replay_queue.py'
       - 'scripts/reviewed_bundle_release.py'
       - 'scripts/restore_protected_candidate.py'
       - 'data/publication/multi_prefecture_pilot.json'
       - 'data/publication/incremental_release_intent.json'
       - 'src/white_list_archive/publishing/publication_handoff.py'
-      - 'src/white_list_archive/acquisition/release_readiness.py'
+      - 'data/publication/directory_release_intent.json'
       - 'data/publication/preserved_public_sources.json'
       - 'data/publication/approved_semantic_public_derivative.json'
       - 'src/white_list_archive/publishing/public_candidate_gate.py'
@@ -108,12 +136,40 @@ on:
       - 'src/white_list_archive/publishing/como_review.py'
       - 'scripts/qualify_como_candidate.py'
       - 'scripts/stage_reviewed_national_candidate.py'
+      - 'scripts/coverage_census.py'
+      - 'src/white_list_archive/acquisition/worksheet_labels.py'
+      - 'src/white_list_archive/publishing/public_robots.py'
+      - 'scripts/coverage_queue.py'
+      - '.github/workflows/public-pages.yml'
+      - 'scripts/successor_review.py'
+      - 'scripts/public_check_receipt.py'
+      - 'src/white_list_archive/publishing/public_links.py'
+      - 'src/white_list_archive/acquisition/first_delivery.py'
+      - 'src/white_list_archive/parsers/oristano_ods.py'
+      - 'scripts/refresh_queue.py'
+      - 'src/white_list_archive/acquisition/milano_refresh.py'
+      - 'src/white_list_archive/acquisition/potenza_refresh.py'
+      - 'src/white_list_archive/acquisition/first_edition.py'
+      - 'src/white_list_archive/acquisition/intake_evidence.py'
+      - 'src/white_list_archive/acquisition/*_intake.py'
+      - 'src/white_list_archive/acquisition/siena_presence_audit.py'
+      - 'data/publication/archive_trials/**'
+      - 'data/publication/reuse_requests/**'
+      - 'docs/publication/societa/checks/**'
+      - 'src/white_list_archive/publishing/companies.py'
+      - 'src/white_list_archive/acquisition/reuse_profile.py'
+      - 'src/white_list_archive/acquisition/reuse_evidence.py'
+      - 'src/white_list_archive/acquisition/archive_delivery.py'
+      - 'src/white_list_archive/acquisition/archive_commit.py'
+      - 'src/white_list_archive/acquisition/archive_selection.py'
+      - 'src/white_list_archive/acquisition/taranto_private_check.py'
+      - 'src/white_list_archive/acquisition/replay_queue.py'
       - 'scripts/reviewed_bundle_release.py'
       - 'scripts/restore_protected_candidate.py'
       - 'data/publication/multi_prefecture_pilot.json'
       - 'data/publication/incremental_release_intent.json'
       - 'src/white_list_archive/publishing/publication_handoff.py'
-      - 'src/white_list_archive/acquisition/release_readiness.py'
+      - 'data/publication/directory_release_intent.json'
       - 'data/publication/preserved_public_sources.json'
       - 'data/publication/approved_semantic_public_derivative.json'
       - 'src/white_list_archive/publishing/public_candidate_gate.py'
@@ -123,13 +179,22 @@ on:
       - 'tests/public_portal_browser.cjs'
       - '.github/workflows/public-registry-review.yml'
   workflow_dispatch:
+    inputs:
+      coverage_census:
+        description: Check archived role evidence for every uncovered authority
+        type: boolean
+        default: false
+      archive_trial:
+        description: Optional tracked private trial name without directory or extension
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
   group: public-registry-candidate-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   stage-reviewed:
@@ -141,13 +206,13 @@ jobs:
     timeout-minutes: 30
     environment: evidence-archive
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - run: python -m pip install -e '.[publication,storage,database]'
+      - run: python -m pip install -e '.[publication,storage]'
       - name: Build reviewed national candidate from verified private manifest
         id: stage
         env:
@@ -158,17 +223,54 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.EVIDENCE_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
           AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
-          EVIDENCE_DATABASE_URL: ${{ secrets.EVIDENCE_DATABASE_URL }}
+          PREVIOUS_REVISION: ${{ github.event.before }}
+          ARCHIVE_TRIAL: ${{ inputs.archive_trial }}
           AWS_EC2_METADATA_DISABLED: 'true'
         run: python scripts/stage_reviewed_national_candidate.py /tmp/reviewed-national
-      - uses: actions/upload-artifact@v4
+      - name: Identify changed coverage checks and prepare the independent DOC reader
+        id: census
+        if: github.event_name == 'push' || inputs.coverage_census
+        env:
+          PREVIOUS_REVISION: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            [[ "$PREVIOUS_REVISION" =~ ^[0-9a-f]{40}$ ]]
+            # Keep the ordinary push filter and the protected census dependencies in sync.
+            if git diff --quiet "$PREVIOUS_REVISION" HEAD -- scripts/{coverage_census,refresh_queue,successor_review}.py \
+                .github/workflows/public-registry-review.yml \
+                src/white_list_archive/acquisition/worksheet_labels.py \
+                src/white_list_archive/parsers/oristano_ods.py \
+                src/white_list_archive/acquisition/{first_edition,first_delivery,intake_evidence}.py \
+                src/white_list_archive/acquisition/{milano,potenza}_refresh.py \
+                src/white_list_archive/acquisition/siena_presence_audit.py \
+                'src/white_list_archive/acquisition/*_intake.py'; then exit 0; fi
+          fi
+          if ! command -v antiword >/dev/null; then
+            (sudo apt-get -o Acquire::Retries=1 update -qq && sudo apt-get install -y --no-install-recommends antiword) \
+              || echo '::warning::Independent DOC comparison unavailable. Keep Rovigo under review.'
+          fi
+          echo "run=true" >> "$GITHUB_OUTPUT"
+      - name: Verify the territorial evidence for unselected sources
+        if: steps.census.outputs.run == 'true'
+        env:
+          EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+          EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
+          EVIDENCE_REGION: ${{ vars.EVIDENCE_REGION }}
+          EVIDENCE_POLICY_EVIDENCE: ${{ vars.EVIDENCE_POLICY_EVIDENCE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.EVIDENCE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: python scripts/coverage_census.py
+      - uses: actions/upload-artifact@v6
         id: upload
         with:
           name: reviewed-national-${{ github.run_id }}-${{ github.run_attempt }}
           path: /tmp/reviewed-national/
           if-no-files-found: ignore
           retention-days: 30
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: rebased-review-proposals-${{ github.run_id }}-${{ github.run_attempt }}
           path: /tmp/reviewed-national-proposals/
@@ -189,11 +291,11 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: reviewed-national-${{ github.run_id }}-${{ github.run_attempt }}
           path: /tmp/reviewed-national/
@@ -204,6 +306,8 @@ jobs:
         run: python scripts/reviewed_bundle_release.py /tmp/reviewed-national "$GITHUB_SHA"
 
   build:
+    outputs:
+      decision: ${{ steps.intent.outputs.decision }}
     needs: stage-reviewed
     if: >-
       always() && !cancelled() &&
@@ -215,28 +319,22 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.13'
-      - name: Prepare runner package sources
+      - name: Limit package resolution to signed Ubuntu sources
         run: |
-          # GitHub-hosted images can declare Chrome through either a classic .list
-          # file or a deb822 .sources file. The portal does not depend on that
-          # repository, so remove only files that actually reference it. Keep this
-          # cleanup before both our package install and Playwright's later apt work.
-          while IFS= read -r source_file; do
-            [ -n "$source_file" ] && sudo rm -f "$source_file"
-          done < <(grep -rlE 'dl\.google\.com/linux/chrome|packages\.google\.com/chrome' /etc/apt/sources.list.d 2>/dev/null || true)
-          if [ -f /etc/apt/sources.list ]; then
-            sudo sed -i '\|dl\.google\.com/linux/chrome|d;\|packages\.google\.com/chrome|d' /etc/apt/sources.list
-          fi
-          if grep -RqsE 'dl\.google\.com/linux/chrome|packages\.google\.com/chrome' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null; then
-            echo "Chrome APT source remained after targeted cleanup" >&2
-            grep -RHnE 'dl\.google\.com/linux/chrome|packages\.google\.com/chrome' /etc/apt/sources.list /etc/apt/sources.list.d 2>/dev/null || true
-            exit 1
-          fi
+          # These packages and Playwright's system dependencies are from Ubuntu.
+          # Scope APT only on this ephemeral build runner; leave signing checks intact.
+          test -s /etc/apt/sources.list.d/ubuntu.sources
+          sudo tee /etc/apt/apt.conf.d/99-whitelist-ubuntu-sources >/dev/null <<'EOF'
+          Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources";
+          Dir::Etc::sourceparts "-";
+          EOF
+          apt-config dump | grep -Fx 'Dir::Etc::sourcelist "/etc/apt/sources.list.d/ubuntu.sources";'
+          apt-config dump | grep -Fx 'Dir::Etc::sourceparts "-";'
       - name: Install publication runtime
         run: |
           for attempt in 1 2 3; do
@@ -1009,46 +1107,80 @@ jobs:
       # protected preserver. PRs get no Git write, release or deploy authority.
       # Keep the review receipt outside the public build/artifact.
       - name: Validate the finite publication intent before merge
+        id: intent
         run: |
           python -m white_list_archive.publishing.public_snapshot pack \
             --output /tmp/public-intent-review --tag public-data-review-${{ github.run_id }}
           python -m white_list_archive.publishing.publication_handoff --review-only \
             --candidate-manifest /tmp/public-intent-review/manifest.json \
             --candidate-data public-site/data --output /tmp/public-intent-review-result
+          decision=$(python -c 'import json; print(json.load(open("/tmp/public-intent-review-result/proposal.json"))["state"])')
+          echo "decision=$decision" >> "$GITHUB_OUTPUT"
+          echo "Candidate decision: $decision. Live publications at this stage: 0." >> "$GITHUB_STEP_SUMMARY"
+          case "$decision" in
+            selector_proposal_ready|no_release_delta) ;;
+            *) echo "Finite release review required before distributing derivatives"; exit 1 ;;
+          esac
+      - name: Look for matching main evidence on an unchanged selection
+        id: proof
+        if: steps.intent.outputs.decision == 'no_release_delta'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DECISION: ${{ steps.intent.outputs.decision }}
+        run: python scripts/public_check_receipt.py prepare
       - name: Install browser acceptance test runtime
+        if: steps.proof.outputs.reuse != 'true'
         run: |
           npm install --no-save --package-lock=false playwright@1.55.0
           npx playwright install --with-deps chromium
       - name: Test public registry at desktop and mobile widths
+        if: steps.proof.outputs.reuse != 'true'
         run: |
           python -m http.server 8765 --directory public-site > /tmp/public-preview-server.log 2>&1 &
           node tests/public_portal_browser.cjs
+      - name: Verify official-source links
+        if: ${{ !cancelled() && steps.validate_public.outcome == 'success' }}
+        env:
+          REUSE: ${{ steps.proof.outputs.reuse }}
+        run: |
+          if [ "$REUSE" = true ]; then
+            python scripts/public_check_receipt.py refresh
+          else
+            python -m white_list_archive.publishing.public_links public-site /tmp/public-link-audit.json
+          fi
+      - name: Record fresh public checks alongside the rendered evidence
+        if: >-
+          success() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+          && steps.proof.outputs.reuse != 'true' && steps.proof.outputs.fingerprint != ''
+        env:
+          FINGERPRINT: ${{ steps.proof.outputs.fingerprint }}
+        run: python scripts/public_check_receipt.py record
       - name: Save rendered acceptance evidence
-        if: always()
-        uses: actions/upload-artifact@v4
+        if: always() && steps.proof.outputs.reuse != 'true'
+        uses: actions/upload-artifact@v6
         with:
           name: public-rendered-evidence-attempt-${{ github.run_attempt }}
           path: test-results/
           retention-days: 14
-      - name: Verify official-source links
-        if: ${{ !cancelled() && steps.validate_public.outcome == 'success' }}
-        run: python -m white_list_archive.publishing.public_links public-site /tmp/public-link-audit.json
       - name: Save link verification report
         if: ${{ !cancelled() && steps.validate_public.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: public-link-audit-attempt-${{ github.run_attempt }}
           path: /tmp/public-link-audit.json
           retention-days: 14
+      - name: Confirm no public history delta
+        if: success() && steps.intent.outputs.decision == 'no_release_delta'
+        run: echo 'Verified no release delta; no new public history to retain.'
       - name: Save reviewable public build
-        if: success()
-        uses: actions/upload-artifact@v4
+        if: success() && steps.intent.outputs.decision == 'selector_proposal_ready'
+        uses: actions/upload-artifact@v6
         with:
           name: public-portal-review-attempt-${{ github.run_attempt }}
           path: public-site/
           retention-days: 14
   preserve:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.build.outputs.decision == 'selector_proposal_ready'
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -1056,10 +1188,10 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Resolve the successful build artifact across preserve-only retries
@@ -1077,7 +1209,7 @@ jobs:
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write('artifact_name=' + artifact + '\n')
           PY
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v7
         with:
           name: ${{ steps.public-build.outputs.artifact_name }}
           path: public-site/
@@ -1105,6 +1237,18 @@ jobs:
           state=$(python -c 'import json; print(json.load(open("/tmp/public-selection-proposal/proposal.json"))["state"])')
           if [ "$state" = no_release_delta ]; then
             echo 'Already selected source observations: no duplicate release or selector branch.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          test "$state" = selector_proposal_ready
+          branch=$(python -c 'import json; print(json.load(open("/tmp/public-selection-proposal/proposal.json"))["branch"])')
+          existing=$(git ls-remote --heads origin "refs/heads/$branch")
+          if [ -n "$existing" ]; then
+            # Revalidate the earlier proposal and its durable assets. Never
+            # issue a second public tag just because a main run was repeated.
+            python -m white_list_archive.publishing.publication_handoff \
+              --candidate-manifest /tmp/public-registry-release/manifest.json \
+              --candidate-data public-site/data --output /tmp/public-selection-proposal --resume-branch
+            cat /tmp/public-selection-proposal/proposal.json >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
@@ -1137,8 +1281,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install source-only workbook QA
@@ -1153,8 +1297,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install -e '.[publication]'
@@ -1168,8 +1312,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install -e '.[publication]'
@@ -1177,7 +1321,7 @@ jobs:
         env:
           ALESSANDRIA_QA_DIR: /tmp/public-actions/alessandria-source-qa
         run: python scripts/qualify_alessandria_candidate.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: alessandria-safe-source-qa
           path: /tmp/public-actions/alessandria-source-qa
@@ -1191,8 +1335,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install -e '.[publication]'

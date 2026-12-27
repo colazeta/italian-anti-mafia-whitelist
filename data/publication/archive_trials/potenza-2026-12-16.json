@@ -1,0 +1,51 @@
+{
+  "config": {
+    "schema_version": 1,
+    "verified_at": "2026-09-11",
+    "sources": [
+      {
+        "source_key": "potenza-combined",
+        "parser": "potenza_combined",
+        "authority_key": "potenza",
+        "authority_name": "Prefettura di Potenza",
+        "register_key": "potenza-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "listed_and_applicant",
+        "reference_date": "2026-12-16",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/potenza/white-list",
+        "resource_url": "https://www.utgpotenza.it/data/vis_imprese.php?action=list&jtStartIndex=0&jtPageSize=2000&jtSorting=ragione_sociale%20ASC&cerca_ragione_sociale=&cerca_sede_legale=&cerca_stato_richiesta=0&cerca_sezione=0",
+        "sha256": "559a7ac1728be403369afe74d344fbaf65b3a76f836cc62604dbebaeec27a431",
+        "expected_source_rows": 1063,
+        "approval_mode": "semantic_sha256",
+        "semantic_sha256": "9cd138b04b4199b1bdcae876400b2fbe236f92dac6133f9d39503843dd67c853",
+        "last_source_update": "2026-12-16",
+        "last_source_update_basis": "Observed official mutable-source boundary on 16 December 2026 after matching two independently archived responses. No edition timestamp or legal effect inferred.",
+        "notes": "Private trial only. Keep the two matching archived responses and all source observations. See docs/sources/potenza-private-trial-2026-12-16.md."
+      }
+    ]
+  },
+  "changes": {
+    "potenza-combined": {
+      "count": 1063,
+      "statuses": {
+        "listed": 271,
+        "pending": 381,
+        "renewal_update_in_progress": 411
+      },
+      "parser": "potenza_combined",
+      "sha256": "559a7ac1728be403369afe74d344fbaf65b3a76f836cc62604dbebaeec27a431",
+      "reference_date": "2026-12-16",
+      "records_sha256": "a697e47078df951480b3b67b5aed88ab8d7a5b32d9c43fd36ad6514618b0b115"
+    }
+  },
+  "parser_versions": {
+    "potenza-combined": "2"
+  },
+  "robot_revision": "fbf313378d24738411f5a3fd6c0c9dfbe243384f",
+  "trial": {
+    "schema_version": 1,
+    "baseline_manifest_sha256": "cb82e24c9785df4a8974ae8fb477084f48dc8c7d9a20173236d47af18550a150",
+    "source_config_sha256": "6183efc7737f3bc12921e4c9d1c90615cb67bc7525c262ded7661e7c3250d070",
+    "review_document": "docs/sources/potenza-private-trial-2026-12-16.md"
+  }
+}

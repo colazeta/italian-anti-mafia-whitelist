@@ -86,7 +86,7 @@ def _header_key(value):
     return " ".join(re.sub(r"[^\w]+", " ", value.casefold()).split())
 
 
-def _leading_sheet_clues(leading_rows, population):
+def _leading_sheet_clues(leading_rows, population, candidate_date=None):
     roles = set()
     labeled_dates = set()
     header_row = None
@@ -110,7 +110,7 @@ def _leading_sheet_clues(leading_rows, population):
                                            int(day or iso_day)).isoformat())
                 except ValueError:
                     pass
-    expected_date = DATE_CLUES[population]
+    expected_date = candidate_date or DATE_CLUES[population]
     return {
         "expected_population_title_found": population in roles,
         "other_population_title_found": bool(roles - {population}),
@@ -236,7 +236,9 @@ def _second_sheet_reference_diagnostic(peer_layouts, candidate_rows):
     return counts
 
 
-def profile_ods(raw, *, population=None):
+def profile_ods(raw, *, population=None, candidate_date=None, legacy_exception=True):
+    if candidate_date is not None and date.fromisoformat(candidate_date).isoformat() != candidate_date:
+        raise ValueError("Invalid candidate date clue")
     if population is not None and population not in DATE_CLUES:
         raise ValueError("Unexpected population")
     if not isinstance(raw, bytes) or not 0 < len(raw) <= MAX_PACKAGE:
@@ -257,7 +259,7 @@ def profile_ods(raw, *, population=None):
     for sheet_index, sheet in enumerate(sheets):
         rows = nonempty = repeated = max_populated = formulas = physical = 0
         leading_rows = []
-        inspect_exception = population == "listed" and sheet_index == EXCEPTION_SHEET_INDEX
+        inspect_exception = legacy_exception and population == "listed" and sheet_index == EXCEPTION_SHEET_INDEX
         diagnostic_rows = full_width_rows = ordinal_rows = adjacent_ordinal_steps = 0
         previous_ordinal = None
         first_exact_header = None
@@ -273,7 +275,7 @@ def profile_ods(raw, *, population=None):
             inspect = population is not None and len(leading_rows) < LEADING_NONEMPTY_ROWS
             diagnose = inspect_exception and nonempty + r <= EXCEPTION_NONEMPTY_ROWS
             first_visible_value = ""
-            track_peer = (population == "listed" and not inspect_exception and inspect
+            track_peer = (legacy_exception and population == "listed" and not inspect_exception and inspect
                           and not seen_peer_identity_header and r == 1)
             track_exception = diagnose and r == 1
             header_name_cols, header_id_cols, text_cols, id_cols = set(), set(), set(), set()
@@ -366,7 +368,7 @@ def profile_ods(raw, *, population=None):
                        "nonempty_row_slots": nonempty, "repeated_nonempty_runs": repeated,
                        "max_populated_columns": max_populated, "formula_slots": formulas})
         if population is not None:
-            result[-1]["leading_clues"] = _leading_sheet_clues(leading_rows, population)
+            result[-1]["leading_clues"] = _leading_sheet_clues(leading_rows, population, candidate_date)
         if inspect_exception:
             result[-1]["bounded_layout_diagnostic"] = {
                 "nonempty_slots_examined": diagnostic_rows,
@@ -376,7 +378,7 @@ def profile_ods(raw, *, population=None):
                 "consecutive_integer_steps": adjacent_ordinal_steps,
                 "nonempty_slots_before_exact_header": first_exact_header,
             }
-    if population == "listed" and len(sheets) > EXCEPTION_SHEET_INDEX:
+    if legacy_exception and population == "listed" and len(sheets) > EXCEPTION_SHEET_INDEX:
         result[EXCEPTION_SHEET_INDEX]["peer_identity_layout_diagnostic"] = _second_sheet_reference_diagnostic(
             peer_layouts, exception_literal_rows
         )
@@ -408,16 +410,82 @@ def audit(store, pins=PINS):
             "rows_released": 0, "source_writes": 0, "results": reports}
 
 
+
+SUCCESSOR_REVISION = "00bc2f89347b9c59c87f027a4b02838af1281fe0"
+SUCCESSOR_DATE_CLUE = "2026-12-09"
+SUCCESSOR_PINS = {
+    "listed": ("https://prefettura.interno.gov.it/sites/default/files/69/2026-12/iscritti_white_list_al-09.12.2026.ods",
+               "ba2ff1df3201e92d3785a6d85815af4bacfe20fead56bd80ffb0c368a3e46880", 50719),
+    "applicant": ("https://prefettura.interno.gov.it/sites/default/files/69/2026-12/richiedenti_iscrizione_alle_white-list_al-09.12.2026.ods",
+                  "ae36c6de4d7aff793955996d1ccec36444c285373be787d42ea11edada9d0e36", 27926),
+}
+
+
+def audit_successor(state, store, revision):
+    """Verify the two role-linked original captures independently of old sheet assumptions."""
+    from .asti_oristano_review import ORISTANO_LANDINGS, read_current, oristano_links
+    from .auto_transform import persist_operational_report
+    result = {"scope": "oristano_december_ods_successor_source_only", "robot_revision": revision,
+              "report_verified": False, "originals_sha_verified": 0, "physical_profiles_completed": 0,
+              "edition_approved": False, "privacy_approved": False, "publication_eligible": False,
+              "rows_released": 0, "source_writes": 0, "results": []}
+    if revision != SUCCESSOR_REVISION or state.get("schema_version") != 1:
+        result["review_status"] = "frozen_revision_mismatch"
+        return result
+    proofs = {}
+    for population, landing in zip(("listed", "applicant"), ORISTANO_LANDINGS[1:], strict=True):
+        pin = SUCCESSOR_PINS[population]
+        row = {"population": population, "role_link_verified": False, "source_bytes_verified": False}
+        result["results"].append(row)
+        try:
+            page, proof = read_current(state, store, "oristano", "landing", landing)
+            evidence, _ = oristano_links(page, landing[0])
+            matching = [x for x in evidence if x["official_url"] == pin[0]]
+            if len(matching) != 1 or matching[0]["roles"] != [population]:
+                raise ValueError("Unresolved exact role link")
+            row["role_link_verified"] = True
+            proofs[population + "_landing"] = proof
+            raw, proof = read_current(state, store, "oristano", "candidate", pin)
+            if len(raw) != pin[2] or sha256(raw).hexdigest() != pin[1]:
+                raise ValueError("Original differs from pin")
+            row["source_bytes_verified"] = True
+            proofs[population + "_original"] = proof
+            row["physical_profile"] = profile_ods(raw, population=population,
+                                                   candidate_date=SUCCESSOR_DATE_CLUE, legacy_exception=False)
+        except Exception:
+            row["review_status"] = "successor_review_incomplete"
+    result["originals_sha_verified"] = sum(r["source_bytes_verified"] for r in result["results"])
+    result["physical_profiles_completed"] = sum("physical_profile" in r for r in result["results"])
+    # Persist even a bounded partial outcome; successful readback does not approve any source.
+    try:
+        persist_operational_report(store, {"summary": {k: v for k, v in result.items() if k != "report_verified"},
+                                           "proofs": proofs})
+        result["report_verified"] = True
+    except Exception:
+        result["review_status"] = "receipt_readback_failed"
+    return result
+
+
 def main():
+    import argparse
+    from pathlib import Path
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--successor-state', type=Path)
+    parser.add_argument('--robot-revision')
+    args = parser.parse_args()
     try:
         config = StoreConfig.from_env()
         store = EvidenceStore(client_for(config), config)
-        receipt = audit(store)
+        receipt = (audit_successor(json.loads(args.successor_state.read_bytes()), store, args.robot_revision)
+                   if args.successor_state else audit(store))
     except Exception:
-        receipt = {"scope": "oristano_exact_ods_pair_second_sheet_multi_identifier_source_only",
+        receipt = {"scope": ("oristano_december_ods_successor_source_only" if args.successor_state
+                             else "oristano_exact_ods_pair_second_sheet_multi_identifier_source_only"),
+                   "report_verified": False,
                    "review_status": "protected_readback_unavailable", "publication_eligible": False}
     print(json.dumps(receipt, sort_keys=True))
-    return 0 if receipt.get("physical_profiles_completed") == 2 else 1
+    return 0 if (receipt.get("physical_profiles_completed") == 2 and
+                 (not args.successor_state or receipt.get("report_verified") is True)) else 1
 
 
 if __name__ == "__main__":

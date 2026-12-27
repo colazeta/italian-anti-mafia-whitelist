@@ -12,8 +12,9 @@ def test_frozen_sources_cover_each_section_once_and_are_not_assumed_same_edition
     }
     assert len({p[1] for p in rg.PINS}) == len(rg.PINS) == 11
     assert {p[1].split("/")[0] for p in rg.PINS} == {
-        "2026-09", "2026-10", "2026-11", "2026-12",
+        "2026-09", "2026-11", "2026-12",
     }
+    assert len({p[2] for p in rg.PINS}) == 11
 
 
 @pytest.mark.parametrize("opposite,wrong_title,original_ok,expected", [

@@ -17,15 +17,24 @@ _REVISION = re.compile(r"[0-9a-f]{40}")
 INTERPRETATION_PATHS = (
     "src/white_list_archive/parsers",
     "src/white_list_archive/publishing",
+    "src/white_list_archive/acquisition/savona_intake.py",
+    "src/white_list_archive/acquisition/venezia_intake.py",
+    "src/white_list_archive/acquisition/venezia_december_archive_qa.py",
+    "src/white_list_archive/acquisition/late_november_pdf_preflight.py",
+    "src/white_list_archive/acquisition/reuse_profile.py",
+    "src/white_list_archive/acquisition/oristano_intake.py",
+    "src/white_list_archive/acquisition/oristano_ods_preflight.py",
     "src/white_list_archive/acquisition/national_index.py",
     "pyproject.toml",
 )
-# These two modules inspect already parsed output or prepare a release selector.
+# These modules inspect already parsed output or prepare a release selector.
 # Physical extraction/normalisation never imports them. Every other existing or
 # newly added publishing object remains in the conservative interpretation key.
 POST_INTERPRETATION_PATHS = frozenset({
     "src/white_list_archive/publishing/publication_handoff.py",
     "src/white_list_archive/publishing/como_review.py",
+    "src/white_list_archive/publishing/companies.py",
+    "src/white_list_archive/publishing/public_artifact.py",
 })
 
 

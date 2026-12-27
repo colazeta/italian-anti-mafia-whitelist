@@ -177,12 +177,80 @@ def _genova_same_table_candidate(rows, layouts, index):
             "competing_compatible_neighbour_clues")[candidates]
 
 
+_FOGGIA_HEADER_CUES = {
+    "name": re.compile(r"\b(?:ragione sociale|denominazione)\b"),
+    "identity": re.compile(r"\b(?:codice fiscale|partita\s+i\.?\s*v\.?\s*a)\b"),
+    "expiry": re.compile(r"\bscadenza\b"),
+    "application": re.compile(r"\b(?:presentazione|istanza|domanda)\b"),
+    "listing": re.compile(r"\b(?:iscrizione|inserimento)\b"),
+    "outcome": re.compile(r"\b(?:esito|stato|istruttoria|annotazioni|note)\b"),
+    "activity": re.compile(r"\b(?:attivit[aà]|settore|sezione)\b"),
+}
+_FOGGIA_ID_SHAPE = re.compile(r"(?<![A-Z0-9])(?:[0-9]{11}|[A-Z]{6}[0-9]{2}[A-Z][0-9]{2}[A-Z][0-9]{3}[A-Z])(?![A-Z0-9])")
+_FOGGIA_DATE_SHAPE = re.compile(r"(?<![0-9])[0-3]?[0-9]\s*[/.-]\s*[01]?[0-9]\s*[/.-]\s*(?:20[0-9]{2}|[0-9]{2})(?![0-9])")
+
+
+def _foggia_grid_slots(counts, cells, is_header):
+    """Report only fixed semantic labels and counts; do not recover record values."""
+    if len(cells) not in {7, 9}:
+        counts["unexpected_width_rows"] += 1
+        return
+    for i, cell in enumerate(cells, start=1):
+        if not cell:
+            continue
+        slot = f"w{len(cells)}c{i}"
+        if is_header:
+            words = " ".join(cell.casefold().split())
+            for key, pattern in _FOGGIA_HEADER_CUES.items():
+                if pattern.search(words):
+                    counts[f"{slot}_header_{key}"] += 1
+        else:
+            counts[f"{slot}_body_nonempty"] += 1
+            if _FOGGIA_ID_SHAPE.search(cell.upper()):
+                counts[f"{slot}_body_identifier_shape"] += 1
+            if _FOGGIA_DATE_SHAPE.search(cell):
+                counts[f"{slot}_body_date_shape"] += 1
+
+
+
+def _foggia_applicant_partition(cells, flags):
+    """Classify a physical row; no row values, repaired fields or inferred status."""
+    from white_list_archive.parsers.foggia_tables import _clean, _parse_date, _strict_identifiers
+
+    if flags["empty_table_rows"]:
+        return "blank"
+    if flags["header_like_rows"]:
+        return "header"
+    if len(cells) != 7:
+        return "unexpected_width"
+    name, _, _, identity, activity, application, outcome = map(_clean, cells)
+    if flags["single_nonblank_cell_rows"]:
+        return "single_cell_unassigned"
+    if not name or not activity or not outcome:
+        return "required_field_missing"
+    if outcome != "ISTRUTTORIA":
+        return "unreviewed_outcome"
+    day = _parse_date(application)
+    if not day:
+        return "missing_or_invalid_application_date"
+    if day > "2026-12-16":
+        return "application_after_edition"
+    identifiers = _strict_identifiers(identity)
+    if len(identifiers) == 0:
+        return "pending_without_identifier_shape"
+    if len(identifiers) > 1:
+        return "pending_with_multiple_identifier_shapes"
+    return "pending_with_one_identifier_shape"
+
+
+
 def profile_pages(pages, authority, population):
     """Count all physical rows, including unresolved shapes; never stitch rows."""
-    if (authority not in PINS and authority != "genova") or population not in _POPULATION:
+    if (authority not in PINS and authority not in {"foggia", "genova", "teramo", "treviso"}) or population not in _POPULATION:
         raise ValueError("Unreviewed candidate scope")
     counts, widths, shapes, positional = Counter(), Counter(), Counter(), Counter()
     genova_unanchored, genova_adjacency = Counter(), Counter()
+    foggia_slots, foggia_applicants = Counter(), Counter()
     date_cue = _DATE_CLUES.get(authority)
     authority_pattern = re.compile(r"\bprefettura\s+(?:di\s+)?" +
                                    re.escape(authority.replace("-", " ")) + r"\b", re.I)
@@ -225,6 +293,10 @@ def profile_pages(pages, authority, population):
                 flags = row_shape_clues(row)
                 shapes.update(key for key, flag in flags.items() if flag)
                 cells = [str(cell or "").strip() for cell in row]
+                if authority == "foggia":
+                    _foggia_grid_slots(foggia_slots, cells, flags["header_like_rows"])
+                    if population == "applicant":
+                        foggia_applicants[_foggia_applicant_partition(cells, flags)] += 1
                 # Mutually exclusive physical buckets, not logical records.
                 if flags["empty_table_rows"]:
                     counts["blank_rows"] += 1
@@ -261,6 +333,11 @@ def profile_pages(pages, authority, population):
                "multicell_identifier_shape_rows", "unresolved_multicell_rows")
     if not counts["pages"] or not counts["physical_rows"] or sum(counts[k] for k in buckets) != counts["physical_rows"]:
         raise ValueError("Unreconciled physical census")
+    foggia_check = {}
+    if authority == "foggia" and population == "applicant":
+        if sum(foggia_applicants.values()) != counts["physical_rows"]:
+            raise ValueError("Unreconciled Foggia applicant physical partition")
+        foggia_check["foggia_applicant_partition_not_record_dispositions"] = dict(foggia_applicants)
     genova_check = {}
     if authority == "genova":
         if (sum(genova_unanchored.values()) != shapes["unanchored_nonheader_nonblank_rows"]
@@ -273,7 +350,9 @@ def profile_pages(pages, authority, population):
     return {"counts": dict(counts), "physical_widths": dict(widths),
             "row_shape_clues": dict(shapes), "positional_clues_not_logical_rows": dict(positional),
             "logical_record_census_approved": False, "official_edition_date_approved": False,
-            **genova_check}
+            **genova_check, **foggia_check,
+            **({"foggia_grid_clues_not_record_dispositions": dict(foggia_slots)}
+               if authority == "foggia" else {})}
 
 
 def scan_pdf(raw, authority, population):
@@ -1135,17 +1214,23 @@ def audit_savona_printed_dates(store):
             "pairs": pairs}
 
 
+def savona_landing_pair(suffix, printed_date, digest, size, pins):
+    """Reuse the role URLs and originals from an exact reviewed page variant."""
+    paths = {"listed": "whitelist", "applicant": "richieste"}
+    attachments = tuple(
+        (role, f"{_SAVONA_ATTACHMENT_ROOT}{paths[role]}-{suffix}.pdf",
+         sha, bytes_, printed_date)
+        for role, sha, bytes_ in pins
+    )
+    return (_SAVONA_LANDING, digest, size), attachments
+
+
 def audit_savona_landings(store, variants=_SAVONA_LANDING_VARIANTS):
     """Match each exact archived page only to its own role-labelled pair."""
     pairs = []
     for revision, suffix, printed_date, digest, size, pins in variants:
-        paths = {"listed": "whitelist", "applicant": "richieste"}
-        attachments = tuple(
-            (role, f"{_SAVONA_ATTACHMENT_ROOT}{paths[role]}-{suffix}.pdf",
-             sha, bytes_, printed_date)
-            for role, sha, bytes_ in pins
-        )
-        report = audit_landings(store, {"savona": ((_SAVONA_LANDING, digest, size), attachments)})
+        pair = savona_landing_pair(suffix, printed_date, digest, size, pins)
+        report = audit_landings(store, {"savona": pair})
         rows = report["results"][0]["results"]
         strict_role_links = (
             report["exact_pairs_linked"] == 1

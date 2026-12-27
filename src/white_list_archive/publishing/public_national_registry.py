@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-from white_list_archive.acquisition.national_index import discover_national_index
+from white_list_archive.acquisition.national_index import NationalIndexEntry, discover_national_index
 from white_list_archive.parsers.cosenza_combined_v2 import PARSER_NAME as COSENZA_PARSER_NAME
 from white_list_archive.parsers.cosenza_combined_v2 import PARSER_VERSION as COSENZA_PARSER_VERSION
 from white_list_archive.parsers.cosenza_combined_v2 import parse_pdf as parse_cosenza
@@ -71,6 +71,7 @@ from white_list_archive.parsers.milano_webapp import PARSERS as MILANO_PARSERS
 from white_list_archive.parsers.modena_tables import PARSERS as MODENA_PARSERS
 from white_list_archive.parsers.como_html import PARSERS as COMO_PARSERS
 from white_list_archive.parsers.firenze_sources import parse_firenze_applicants, parse_firenze_listed
+from white_list_archive.parsers.oristano_ods import PARSERS as ORISTANO_PARSERS
 from white_list_archive.parsers.taranto_html import PARSERS as TARANTO_PARSERS
 from white_list_archive.parsers.lecce_tables import PARSERS as LECCE_PARSERS
 from white_list_archive.parsers.messina_tables import PARSERS as MESSINA_PARSERS
@@ -1160,6 +1161,9 @@ def _apply_parser_lineage(batch: ParsedBatch, parser_name: str, legacy_version: 
 
 
 def _parse_source(path: Path | dict[str, Path], cfg: dict[str, Any]) -> ParsedBatch:
+    from ..parsers import selective
+    if cfg["parser"] in selective.PARSERS:
+        return selective.parse(path, cfg)
     if cfg["parser"] == PORDENONE_LISTED_PARSER:
         if not isinstance(path, dict):
             raise RuntimeError("Pordenone listed source requires an explicitly acquired bundle")
@@ -1223,6 +1227,7 @@ def _parse_source(path: Path | dict[str, Path], cfg: dict[str, Any]) -> ParsedBa
         or MODENA_PARSERS.get(cfg["parser"])
         or COMO_PARSERS.get(cfg["parser"])
         or FIRENZE_PARSERS.get(cfg["parser"])
+        or ORISTANO_PARSERS.get(cfg["parser"])
         or TARANTO_PARSERS.get(cfg["parser"])
         or LECCE_PARSERS.get(cfg["parser"])
         or MESSINA_PARSERS.get(cfg["parser"])
@@ -1673,8 +1678,11 @@ def build_prefecture_index(
     config: dict[str, Any],
     verified_pages: Path,
     source_series: Path,
+    *,
+    entries: list[NationalIndexEntry] | None = None,
 ) -> dict[str, Any]:
-    entries = discover_national_index(max_pages=12, timeout=45)
+    if entries is None:
+        entries = discover_national_index(max_pages=12, timeout=45)
     if len(entries) < 90:
         raise RuntimeError(f"National White List index unexpectedly small: {len(entries)} entries")
 

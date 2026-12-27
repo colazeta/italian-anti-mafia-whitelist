@@ -15,6 +15,7 @@ dist/
 
 node_modules/
 test-results/
+/public-site/data/companies.json
 /public-site/data/registry.json
 /public-site/data/registry.csv
 /public-site/data/prefectures.json

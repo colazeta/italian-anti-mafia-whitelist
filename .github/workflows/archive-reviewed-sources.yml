@@ -32,8 +32,8 @@ jobs:
       EVIDENCE_DATABASE_URL: ${{ secrets.EVIDENCE_DATABASE_URL }}
       AWS_EC2_METADATA_DISABLED: 'true'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - run: python -m pip install -e '.[storage,database]'
@@ -45,7 +45,7 @@ jobs:
             --output /tmp/public-actions/reviewed-source-captures.json
       - name: Retain safe capture receipts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: reviewed-source-captures-${{ github.run_id }}-${{ github.run_attempt }}
           path: /tmp/public-actions/reviewed-source-captures.json

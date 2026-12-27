@@ -1,0 +1,16 @@
+{
+  "revision": "29ccf467cdfc82c31f10fc609cc1a5d355d444d3",
+  "release_tag": "public-data-50489731937-1",
+  "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50803414835/job/156783236348",
+  "editions": [
+    {
+      "authority": "prato",
+      "register": "prato-ordinary",
+      "originals": {
+        "applicant": "7b222a0addce52d71c3d064b92bd406d886b9c2c693b6263f6acf3b62759f7aa",
+        "listed": "af04dc9edebd7d599a216d627faf76fe7e77d5921c683037832c17f326ec75bc"
+      },
+      "verified": false
+    }
+  ]
+}

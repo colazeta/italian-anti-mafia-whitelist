@@ -70,10 +70,33 @@ Each successful extraction carries `review_status=unapproved_candidate_extractio
 The original unbound discovery capture remains unbound. No source
 administrative date, canonical entity decision or publication event is inferred.
 
-One shard attempts no more than six *new* candidate parser runs per execution.
-Existing privately staged results can be reused without consuming that limit.
-Backlog, ambiguous candidates, parser failures and access problems remain
-visible as aggregate counts for later evaluation.
+Each shard budgets six new attempts per execution, four for documents verified
+on the robot's latest check and two for history. Both queues rotate across
+authorities by UTC day. When one queue is exhausted the other uses its spare
+capacity. A reused receipt consumes no attempt. See `current_check_attempts`
+and `historical_attempts`. A recent check alone cannot establish an edition
+date. Deferred work receives no processing credit.
+
+### Progress across commits
+
+A repository commit formerly invalidated all extraction results, including
+quarantines, even for an unrelated operational note. Schema 2 retains the
+exact producing commit and capture manifest digest inside each private
+receipt. Its identity uses URL, source, digest, byte length, configuration,
+parser hypothesis and the Git objects for the interpretation, extraction,
+archive reader, persistence code and runtime definition. Reuse requires
+matching objects at the producing and consuming revisions, exact private
+readback, the receipt checksum and an unapproved outcome. Missing Git history
+limits the lookup to the exact commit. Legacy receipts stay untouched.
+
+The public summary distinguishes `new_attempts`, `attempted_authorities`,
+`fresh_quarantines`, `reused_quarantines` and `unverified_attempts`. A
+verified quarantine remains a failure and uses no new slot on reuse. A failed
+archive read, filesystem error or failed receipt check consumes one attempt
+and remains retryable. The combined quarantine count includes unverified
+attempts. Do not equate that total with newly interpreted documents. Only
+aggregate counts leave the protected worker. Discovery for authorities with
+no reviewed mapping stays separate from parser selection.
 
 ## Where outputs go
 

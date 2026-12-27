@@ -10,7 +10,7 @@ credential, environment, scheduler or publisher is added.
 
 | State | Meaning | Existing orchestrator action |
 | --- | --- | --- |
-| `no_release_delta` | Exact public observations and source identities are already selected; only technical check/generation metadata differs | Keep the selected release. Do not create a duplicate release, branch or PR. Archive/check history continues independently. |
+| `no_release_delta` | The registry is already selected and there is no active reviewed change to the directory | Keep the selected release. Do not create a duplicate release, branch or PR. Archive/check history continues independently. |
 | `review_intent_required` | The candidate passed build gates but its changed scopes have no committed finite publication intent | Preserve the candidate. Finish source review and merge its intent; never manufacture approval from candidate output. |
 | `selector_proposal_ready` | Reviewed intent, source scopes, full observation digests, unchanged unrelated reports and byte identities agree | Read the release's `proposal.json`, verify current main/intent, open or resume the indicated selector PR, require its checks, then merge serially. |
 | Failure | Missing/corrupt public asset, stale main/intent, incomplete populations, unexpected scope, conflicting proposal or changed reviewed values | Retain the selected release; record the exact gate and resume after correction. A successful preserve is not publication. |
@@ -24,6 +24,53 @@ GitHub access. This is an explicit continuation boundary, not a new unattended
 approval mechanism or a promise that a quarantined document will publish.
 
 ## Pre-merge review
+
+### Ripresa automatica fino alla verifica online
+
+Il coordinatore già abilitato controlla prima le consegne aperte. Usa una
+sola PR di selezione alla volta e ricontrolla l'esecuzione di produzione
+anche se il ciclo precedente si è interrotto. Una verifica dell'interfaccia
+o una nuova bozza privata non bastano per contare un'edizione.
+
+1. Leggere le ricevute più recenti di `White List operational queues`.
+   Per `refresh_pending` seguire il numero indicato fino alla successiva
+   coda. Verificare che `archive_refresh_run` o `transform_run` corrisponda
+   alla revisione e al tentativo. Riprendere le prove verificate anche se
+   la persistenza analitica ha un esito separato. Non mescolare esecuzioni.
+2. Esaminare per prima ogni proposta già prodotta su `main` dal job
+   `preserve` di `Public registry candidate`. Riconciliare il suo
+   `proposal.json` con il risultato del job, la selezione corrente, le
+   decisioni di riuso e il ramo verificato. Per `selector_proposal_ready`
+   con `branch_state=verified`, aprire o riprendere la PR dal ramo indicato.
+   Il commit della PR deve essere quello della ricevuta. Nessun nuovo ramo
+   per una versione già selezionata. Rispettare le bozze e le chiusure.
+3. Su `release/select-validated-*`, `Public retro portal` ricostruisce la
+   proposta con la versione di partenza della PR e confronta i byte dei
+   soli due file ammessi. Recuperare dal log del confronto
+   `selector_pr_verified`, `base`, `proposal_identity` e `release_tag`.
+   Devono coincidere con il commit proposto, il commit di base, l'identità
+   della proposta preservata e l'edizione candidata. Se cambia la base
+   verificare gli input interessati e ripetere il confronto sulla nuova
+   base prima di procedere. Una discordanza sospende quella consegna.
+4. Verificare tutti i controlli previsti sul commit esatto, compresi CI e
+   portale. Verificare che la PR sia integrabile e che i rilievi siano
+   risolti. Solo allora effettuare il merge con `expected_head_sha`.
+   Riprendere automaticamente i controlli ancora attivi. Per i prodotti
+   aggregati e societari seguire le rispettive PR di ammissione senza
+   modificare la selezione dell'archivio.
+5. Seguendo il commit di merge, verificare CI, il rilascio di
+   `Public retro portal` e `deployment_readback` con `blocked=[]`.
+   Richiedere i cinque file di archivio, entrambe le esportazioni nazionali
+   e le ricevute del prodotto modificato. Se il rilascio è superato seguire
+   il successore e verificare che includa ancora la modifica. Chiudere solo
+   le richieste effettivamente soddisfatte. In assenza di variazioni
+   registrare zero nuove edizioni.
+
+Il controllo della PR ha accesso in lettura. Non attribuisce approvazioni
+e non distribuisce file. Il coordinatore usa la connessione GitHub già
+autorizzata per aprire e integrare le PR.
+
+### Candidate verification
 
 The existing candidate build also runs the identical five-file/full-record
 intent gate with `--review-only` before browser and link acceptance. It reads the
@@ -65,6 +112,39 @@ satisfy its population. A combined source represents both without duplication.
 Source dates cannot move backwards. All observations/status totals and full
 digests must match the intent. Every unrelated observation and source report,
 including its original verification time, must remain exact.
+
+## Staging the first release for an authority
+
+The [protected staging script](../../scripts/stage_reviewed_national_candidate.py) previously substituted existing keys only. A reviewed addition disappeared before the configuration digest check. The [synthetic regression](../../tests/test_stage_expansion.py) exercises the producer, the national validation gate, the two-file selector proposal and the five-file bundle reader with isolated private inputs.
+
+1. Complete date, physical census, source binding and field-level privacy review. Complete the [private archive trial](archive-delivery.md) and independently verify the committed capture, input and catalogue receipts for each source. A discovery link alone does not authorise a replay.
+2. Submit the finite request under `data/publication/archive_replay_requests/` and link its evidence. Put the exact sorted list of new monitored authorities in `publication.expansion_authorities`. Use the same keys in `config.sources`, `parser_versions` and `changes`. Retain the national envelope and require both populations for each register, combined or separate. Keep existing-authority refreshes separate.
+3. Compute the candidate configuration hash over the national sources in their existing order followed by the reviewed additions in request order. Keep the actual national configuration and selector unchanged in this first PR. If the selector advances, re-review against the new baseline. A completed exact selection needs no further replay.
+4. On trusted main the protected worker reconstructs the frozen manifest, replays the reviewed inputs and validates every old and new scope. Inspect the verified bundle and the proposed files in the existing `rebased-review-proposals-*` artifact. Check the intent hash, unchanged preserved keys and full reviewed configuration. An artifact confers no approval.
+5. Apply those exact inputs only through the ordinary configuration PR and tested selector process. Once selected, rechecking the identical registry must return `no_release_delta`, zero approvals and no proposal. Enrol preservation only after the five live assets match. Record completion as described below. Keep the original request in place.
+
+## Review the proposal and close the request
+
+A successful private replay can return a proposal even if the selected baseline has not changed. Its directory is the canonical SHA-256 of the proposed intent. The sole coordinator checks that candidate against current main, reconciles conflicts and opens a configuration PR using these files together.
+
+| Proposed files | Destination and checks |
+|---|---|
+| `incremental_release_intent.json`, `multi_prefecture_pilot.json`, `preserved_public_sources.json` | `data/publication/`. Check exact reviewed changes, composed national config and every unchanged key. An unrelated selector transition permits a refresh rebase only after the protected comparison against both baselines. Re-review a stale expansion. |
+| `prefecture_robots.json` | `data/source_registry/`. Regenerate and compare. The bindings identify reviewed originals. A prospective addition must not enable an export before selection. |
+| `unreviewed_official_pages.csv` when present | `data/source_registry/`. Confirm the only removed hints belong to the newly reviewed authorities. Source history and captures remain intact. |
+| `catalog.csv` | `data/`. Confirm the changed units and counts. Check for intervening edits before application. |
+
+After the selector PR, check the successful production deployment job and its five-file receipt. Save the aggregate receipt as JSON and obtain the exact registry bytes from that verified release in a temporary directory. Generate a proposed completion record using the following command.
+
+```sh
+python -m white_list_archive.acquisition.replay_queue "$REQUEST" \
+  --manifest data/publication/public_snapshot.json \
+  --registry "$VERIFIED_REGISTRY" --live "$LIVE_RECEIPT" --job "$DEPLOY_JOB_ID"
+```
+
+Check the job ID and its aggregate output independently on GitHub. The command checks the supplied receipt against the manifest and the complete reviewed groups against the selected registry. It does not authenticate a job ID. Merge only the matching entry into [fulfilled_replays.json](../../data/publication/fulfilled_replays.json) in the reviewed preservation PR. Update its record count in `data/catalog.csv` and check for other pending work. Never commit the working registry. No editor or worker may close a request on the basis of a build, selector commit or failed deployment alone.
+
+The [November delivery](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/44162122477/job/134319694108) supplies the first receipt. A directory-only release does not retire any new registry work. Repeated recovery skips the exact completed requests before opening SQL or fetching a national baseline. A mismatch fails closed. Keep all evidence, including each original request, in place. A later edition has its own request and review.
 
 ## Integrity, identity and retry
 
@@ -138,14 +218,11 @@ completed private replay or a passed publication candidate. Legacy stand-alone
 builder calls remain available for existing migration tests and are not
 mistaken for this protected release gate.
 
-This is a code-level capability and regression boundary, **not** evidence that
-the frozen Taranto inputs have been supplied to or verified by the publication
-workflow. PR checks remain unprivileged: they must not receive new R2 secrets or
-publish archived individual source rows. Before any main-only candidate can
-proceed, the existing authorised protected runner must provide a reviewable,
-source-key-exact frozen manifest and run the replay and five-asset tests.
-Publication handoff remains conditional on reviewed intent, complete public
-digests, unchanged outside-scope reports and the existing sole publisher.
-A failed or unavailable protected replay leaves the selected Como release
-untouched. No new SourceEdition, administrative status, semantic or canonical
-observation follows merely from successful source replay.
+The [6 November Taranto pair](../../data/publication/archive_replay_requests/taranto-2026-11-06.json)
+is already present in the selected public release. The [11 December staging
+check](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48884075393/job/150333064528)
+confirmed exact reuse. The later Taranto observations still require a separate
+source review, private provenance and a new intent. Unprivileged PR checks
+receive only approved public derivatives. A failed protected replay leaves the
+selected release unchanged. No administrative or canonical status follows from
+a successful replay.

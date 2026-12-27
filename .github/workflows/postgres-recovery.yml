@@ -40,8 +40,8 @@ jobs:
       RECOVERY_TEST_DSN: postgresql://restore_test:ephemeral_restore_only@localhost:5432/synthetic_source
       RECOVERY_ROUNDTRIP_DSN: postgresql://restore_test:ephemeral_restore_only@localhost:5432/clean_restore
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install synthetic test runtime
@@ -81,8 +81,8 @@ jobs:
       RESTORE_DATABASE_URL: postgresql://restore_test:ephemeral_restore_only@localhost:5432/clean_restore
       AWS_EC2_METADATA_DISABLED: 'true'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install private database recovery runtime

@@ -1,0 +1,80 @@
+{
+  "config": {
+    "schema_version": 1,
+    "verified_at": "2026-09-11",
+    "sources": [
+      {
+        "source_key": "oristano-listed",
+        "parser": "selective_oristano_listed",
+        "authority_key": "oristano",
+        "authority_name": "Prefettura di Oristano",
+        "register_key": "oristano-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "listed",
+        "reference_date": "2026-12-09",
+        "last_source_update": "2026-12-09",
+        "last_source_update_basis": "Explicit date on the attachment link and the matching role notice.",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-iscritte",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/69/2026-12/iscritti_white_list_al-09.12.2026.ods",
+        "sha256": "ba2ff1df3201e92d3785a6d85815af4bacfe20fead56bd80ffb0c368a3e46880",
+        "approval_mode": "raw_sha256",
+        "expected_source_rows": 353
+      },
+      {
+        "source_key": "oristano-applicants",
+        "parser": "selective_oristano_applicant",
+        "authority_key": "oristano",
+        "authority_name": "Prefettura di Oristano",
+        "register_key": "oristano-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "applicant",
+        "reference_date": "2026-12-09",
+        "last_source_update": "2026-12-09",
+        "last_source_update_basis": "Explicit date on the attachment link and the matching role notice.",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-richiedenti-iscrizione",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/69/2026-12/richiedenti_iscrizione_alle_white-list_al-09.12.2026.ods",
+        "sha256": "ae36c6de4d7aff793955996d1ccec36444c285373be787d42ea11edada9d0e36",
+        "approval_mode": "raw_sha256",
+        "expected_source_rows": 19
+      }
+    ]
+  },
+  "changes": {
+    "oristano-listed": {
+      "count": 353,
+      "statuses": {
+        "listed": 151,
+        "other_or_unknown": 202
+      },
+      "records_sha256": "4b6ad44d7d7a616ac2afdf47878c7841d4b5fac7455ea1012c947143d275685a",
+      "reference_date": "2026-12-09",
+      "parser": "selective_oristano_listed",
+      "sha256": "ba2ff1df3201e92d3785a6d85815af4bacfe20fead56bd80ffb0c368a3e46880"
+    },
+    "oristano-applicants": {
+      "count": 19,
+      "statuses": {
+        "other_or_unknown": 10,
+        "pending": 9
+      },
+      "records_sha256": "faf77a46373964ba927fd0ef58ff3ffaac94b8865ddd8336114f3919f58f08ab",
+      "reference_date": "2026-12-09",
+      "parser": "selective_oristano_applicant",
+      "sha256": "ae36c6de4d7aff793955996d1ccec36444c285373be787d42ea11edada9d0e36"
+    }
+  },
+  "robot_revision": "fbf313378d24738411f5a3fd6c0c9dfbe243384f",
+  "parser_versions": {
+    "oristano-listed": "1",
+    "oristano-applicants": "1"
+  },
+  "trial": {
+    "schema_version": 1,
+    "baseline_manifest_sha256": "cb82e24c9785df4a8974ae8fb477084f48dc8c7d9a20173236d47af18550a150",
+    "source_config_sha256": "678b20ec734a222b13f6928878016188cf9e94d9aec4fdaa992578160a81782f",
+    "expansion_authorities": [
+      "oristano"
+    ],
+    "review_document": "docs/sources/selective-private-trial.md"
+  }
+}

@@ -27,10 +27,29 @@ INTENT = "data/publication/incremental_release_intent.json"
 PROPOSAL_PATHS = (SELECTOR, MONITORING)
 APPROVAL_PATHS = (
     "src/white_list_archive/publishing", "src/white_list_archive/parsers",
+    "src/white_list_archive/acquisition/archive_delivery.py",
+    "src/white_list_archive/acquisition/reuse_profile.py",
+    "src/white_list_archive/acquisition/reuse_evidence.py",
+    "src/white_list_archive/acquisition/reuse_decision.py",
+    "src/white_list_archive/acquisition/reuse_sheet.py",
+    "src/white_list_archive/acquisition/archive_selection.py",
+    "src/white_list_archive/acquisition/archive_commit.py",
+    "src/white_list_archive/acquisition/replay_queue.py",
+    "src/white_list_archive/acquisition/recover_reviewed_manifest.py",
+    "src/white_list_archive/acquisition/taranto_private_check.py",
+    "src/white_list_archive/acquisition/taranto_field_review.py",
+    "src/white_list_archive/storage", "src/white_list_archive/acquisition/auto_transform.py",
     "src/white_list_archive/acquisition/published_monitoring.py",
+    "src/white_list_archive/acquisition/savona_intake.py",
+    "src/white_list_archive/acquisition/venezia_intake.py",
+    "src/white_list_archive/acquisition/venezia_december_archive_qa.py",
+    "src/white_list_archive/acquisition/late_november_pdf_preflight.py",
+    "src/white_list_archive/acquisition/reuse_profile.py",
+    "src/white_list_archive/acquisition/oristano_intake.py",
+    "src/white_list_archive/acquisition/oristano_ods_preflight.py",
     "src/white_list_archive/acquisition/national_index.py",
     "src/white_list_archive/acquisition/release_readiness.py", "scripts", "data/source_registry",
-    "data/publication", "public-site", "pyproject.toml",
+    "data/publication", "docs/sources", "public-site", "pyproject.toml",
     ".github/workflows/public-registry-review.yml", ".github/workflows/public-pages.yml",
     "tests/public_portal_browser.cjs", "tests/public_snapshot_browser.cjs",
 )
@@ -86,14 +105,24 @@ def prepare_proposal(*, selected_manifest, candidate_manifest, selected_bytes, c
         raise ValueError("Incremental handoff cannot change source coverage")
     existing_changes = {key for key in before if records_digest(before[key]) != records_digest(after[key])
                         or _without_check_time(old_reports[key]) != _without_check_time(reports[key])}
+    # The selector may have advanced to the reviewed expansion before the
+    # preservation list is enrolled. Revalidate the exact profiles on replay.
+    changed = existing_changes | added
+    replay = expansion and not changed
+    reviewed = changed
     if expansion:
         authorities = intent["expansion_authorities"]
-        expected = {reports[key]["authority_key"] for key in added}
+        if replay:
+            if (selected_bytes != candidate_bytes or not isinstance(intent.get("changes"), dict)
+                    or not isinstance(authorities, list)):
+                raise ValueError("An expansion replay requires the exact selected registry")
+            reviewed = {key for key, report in reports.items() if report["authority_key"] in authorities}
+        expected = {reports[key]["authority_key"] for key in reviewed}
         monitored = {row["authority_key"] for row in monitoring["prefectures"]}
         selected_authorities = {report["authority_key"] for report in old_reports.values()}
         if (not isinstance(authorities, list) or not authorities
                 or any(not isinstance(key, str) or not key for key in authorities)
-                or authorities != sorted(expected) or expected & selected_authorities
+                or authorities != sorted(expected) or (not replay and expected & selected_authorities)
                 or not expected <= monitored or existing_changes):
             raise ValueError("Expansion requires exactly the newly reviewed authorities and unchanged selected sources")
         if (candidate["meta"]["authority_count"] != len(selected_authorities | expected)
@@ -103,7 +132,6 @@ def prepare_proposal(*, selected_manifest, candidate_manifest, selected_bytes, c
         for field in ("authority_count", "register_count", "source_count"):
             if selected["meta"][field] != candidate["meta"][field]:
                 raise ValueError("Incremental handoff changed public coverage")
-    changed = existing_changes | added
     receipt = {"schema_version": 1, "state": "no_release_delta" if not changed else "review_intent_required",
                "candidate_release_tag": candidate_manifest["release_tag"],
                "selected_release_tag": selected_manifest["release_tag"],
@@ -111,21 +139,25 @@ def prepare_proposal(*, selected_manifest, candidate_manifest, selected_bytes, c
                "candidate_manifest_sha256": _digest(candidate_manifest),
                "source_config_sha256": _digest(config), "changed_sources": sorted(changed),
                "publications": 0, "approval_granted": False}
-    if not changed or intent is None:
+    if (not changed and not replay) or intent is None:
         return receipt, {}
     intent_fields = {"schema_version", "baseline_manifest_sha256", "source_config_sha256", "review_document", "changes"}
     if expansion:
         intent_fields.add("expansion_authorities")
+    baseline = intent.get("baseline_manifest_sha256")
+    selected_digest = receipt["selected_manifest_sha256"]
     if (set(intent) != intent_fields
             or type(intent["schema_version"]) is not int or intent["schema_version"] != 1
-            or intent["baseline_manifest_sha256"] != _digest(selected_manifest)
-            or intent["source_config_sha256"] != _digest(config)):
+            or not isinstance(baseline, str) or not re.fullmatch(r"[0-9a-f]{64}", baseline)
+            or (not replay and baseline != selected_digest)
+            or (replay and baseline == selected_digest)
+            or intent["source_config_sha256"] != receipt["source_config_sha256"]):
         raise ValueError("Stale or unreviewed publication intent")
     document = intent["review_document"]
     if (not isinstance(document, str) or not re.fullmatch(r"docs/sources/[A-Za-z0-9_-]+\.md", document)):
         raise ValueError("Publication intent lacks a source review document")
     changes = intent["changes"]
-    if not isinstance(changes, dict) or set(changes) != changed:
+    if not isinstance(changes, dict) or set(changes) != reviewed:
         raise ValueError("Candidate differs from the explicitly reviewed source scope")
     configured = {row["source_key"]: row for row in config["sources"]}
     if len(configured) != len(config["sources"]) or set(configured) != set(after):
@@ -165,12 +197,108 @@ def prepare_proposal(*, selected_manifest, candidate_manifest, selected_bytes, c
     for key in set(before) - changed:
         if old_reports[key] != reports[key]:
             raise ValueError("Unrelated source verification report changed")
+    if replay:
+        return receipt, {}
     identity = _digest({"baseline": _digest(selected_manifest), "config": _digest(config), "intent": intent})
     receipt.update(state="selector_proposal_ready", review_document=document,
                    proposal_identity=identity, branch="release/select-validated-" + identity[:24])
     updated = synchronise(monitoring, candidate_manifest, candidate_bytes)
     return receipt, {SELECTOR: json.dumps(candidate_manifest, indent=2) + "\n",
                      MONITORING: json.dumps(updated, ensure_ascii=False, indent=2) + "\n"}
+
+
+def directory_delta(before, after, aliases, pages, series):
+    """Allow only documented discovery → source_mapped transitions on the same roster."""
+    previous = {}
+    for row in before['prefectures']:
+        key = aliases.get(row['authority_key'], row['authority_key'])
+        previous[key] = {**row, 'authority_key': key}
+    current = {row['authority_key']: row for row in after['prefectures']}
+    if (len(previous) != len(before['prefectures']) or len(current) != len(after['prefectures'])
+            or previous.keys() != current.keys()):
+        raise ValueError('Directory roster drift or alias collision')
+    changed = []
+    for key, row in current.items():
+        old = previous[key]
+        if old == row:
+            continue
+        evidence = [p for p in pages if p['authority_key'] == key]
+        sources = [s for s in series if s['authority_key'] == key]
+        if (len(evidence) != 1 or evidence[0]['verification_status'] != 'verified'
+                or evidence[0]['landing_url'] not in old['official_white_list_urls']
+                or old['mapping_status'] != 'discovered' or old['mapped'] or old['published']
+                or not sources or len({s['source_series_key'] for s in sources}) != len(sources)):
+            raise ValueError('Unexpected directory change or missing landing evidence')
+        page = evidence[0]
+        scopes = defaultdict(list)
+        for source in sources:
+            if (source['series_url'] != page['landing_url']
+                    or source['resource_resolution_status'] != 'landing_page_resolved'
+                    or not source['regime_code'] or not source['publication_model']):
+                raise ValueError('Unverified directory series')
+            date.fromisoformat(source['verified_date'])
+            scopes[source['regime_code']].append(source['population_scope'])
+        if any(sorted(roles) not in (['applicant', 'listed'], ['listed_and_applicant'])
+               for roles in scopes.values()):
+            raise ValueError('Incomplete or ambiguous directory populations')
+        expected = {**old, 'mapping_status': 'source_mapped', 'mapped': True,
+                    'series_count': len(sources),
+                    'publication_models': sorted({s['publication_model'] for s in sources}),
+                    'last_project_check': date.fromisoformat(page['verification_date']).isoformat(),
+                    'verified_primary_page': page['landing_url']}
+        if row != expected:
+            raise ValueError('Directory change exceeds verified source scope')
+        changed.append(key)
+    counts = dict(Counter(r['mapping_status'] for r in current.values()))
+    expected_meta = {**before['meta'], 'generated_at': after['meta']['generated_at'],
+                     'mapped_count': before['meta']['mapped_count'] + len(changed),
+                     'status_counts': counts}
+    if (after != {'meta': expected_meta, 'prefectures': after['prefectures']}
+            or datetime.fromisoformat(expected_meta['generated_at']).tzinfo is None):
+        raise ValueError('Directory metadata mismatch')
+    return sorted(changed)
+
+
+def _directory_proposal(root, receipt, selected_manifest, candidate_manifest, selected_dir,
+                        candidate_dir, monitoring, candidate_bytes):
+    """A finite, separately reviewed directory release never approves a registry row."""
+    path = root / 'data/publication/directory_release_intent.json'
+    if not path.exists():
+        return None
+    review = json.loads(path.read_text())
+    if review['baseline_manifest_sha256'] != receipt['selected_manifest_sha256']:
+        return None  # Consumed or superseded. No authority to act on a different selector.
+    if (receipt['state'] != 'no_release_delta' or any(
+            selected_manifest['files'][name] != candidate_manifest['files'][name]
+            for name in ('history.json', 'registry.json', 'registry.csv'))):
+        raise ValueError('A directory review cannot change registry or history')
+    import csv
+
+    def rows(name):
+        with (root / 'data/source_registry' / name).open(encoding='utf-8', newline='') as stream:
+            return list(csv.DictReader(stream))
+
+    aliases = {r['national_index_key']: r['catalog_authority_key']
+               for r in rows('national_index_authority_aliases.csv')}
+    before = json.loads((selected_dir / 'prefectures.json').read_bytes())
+    after = json.loads((candidate_dir / 'prefectures.json').read_bytes())
+    changed = directory_delta(before, after, aliases, rows('verified_primary_pages.csv'),
+                              rows('source_series_inventory.csv'))
+    document = review['review_document']
+    expected = dict(schema_version=1, baseline_manifest_sha256=receipt['selected_manifest_sha256'],
+                    source_config_sha256=receipt['source_config_sha256'], review_document=document,
+                    mapped_authorities=changed, directory_rows_sha256=_digest(after['prefectures']),
+                    csv_sha256=candidate_manifest['files']['prefectures.csv']['sha256'])
+    if (not changed or review != expected or not re.fullmatch(r'docs/sources/[A-Za-z0-9_-]+\.md', document)
+            or not (root / document).is_file()):
+        raise ValueError('Directory does not match the reviewed change list and hashes')
+    identity = _digest(review)
+    receipt.update(state='selector_proposal_ready', change_kind='directory_only',
+                   mapped_authorities=changed, review_document=document,
+                   proposal_identity=identity, branch='release/select-validated-' + identity[:24])
+    updated = synchronise(monitoring, candidate_manifest, candidate_bytes)
+    return receipt, {SELECTOR: json.dumps(candidate_manifest, indent=2) + '\n',
+                     MONITORING: json.dumps(updated, ensure_ascii=False, indent=2) + '\n'}
 
 
 def _git(*args, data=None, env=None):
@@ -204,7 +332,7 @@ def verify_candidate_files(manifest, directory):
     return (directory / "registry.json").read_bytes()
 
 
-def write_proposal_branch(files, receipt, base_revision, *, remote="origin", existing_validator=None):
+def write_proposal_branch(files, receipt, base_revision, *, remote="origin", existing_validator=None, resume_only=False):
     """Append one two-file proposal branch; never force-push or mutate main."""
     if set(files) != set(PROPOSAL_PATHS) or receipt.get("state") != "selector_proposal_ready":
         raise ValueError("Unapproved proposal write surface")
@@ -224,6 +352,8 @@ def write_proposal_branch(files, receipt, base_revision, *, remote="origin", exi
         elif old_files != files:
             raise ValueError("Existing proposal branch has conflicting selector bytes")
         return sha, False
+    if resume_only:
+        raise ValueError("Existing selector disappeared during readback")
     with tempfile.TemporaryDirectory(prefix="publication-proposal-index-") as td:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(td) / "index"),
                "GIT_AUTHOR_NAME": "github-actions[bot]", "GIT_COMMITTER_NAME": "github-actions[bot]",
@@ -247,6 +377,8 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--write-branch", action="store_true")
+    mode.add_argument("--resume-branch", action="store_true",
+                      help="Revalidate an existing proposal only, without creating any branch")
     mode.add_argument("--review-only", action="store_true",
                       help="Validate the exact reviewed tree without any Git remote or branch operation")
     args = parser.parse_args(argv)
@@ -270,17 +402,25 @@ def main(argv=None):
     intent = json.loads(intent_path.read_text()) if intent_path.exists() else None
     if intent and not (root / intent.get("review_document", "")).is_file():
         raise ValueError("Reviewed source document is unavailable")
-    with tempfile.TemporaryDirectory(prefix="publication-handoff-baseline-") as td:
-        restore(selected_manifest, Path(td))
-        selected_bytes = (Path(td) / "registry.json").read_bytes()
-    receipt, files = prepare_proposal(selected_manifest=selected_manifest, candidate_manifest=candidate_manifest,
-        selected_bytes=selected_bytes, candidate_bytes=candidate_bytes, config=config, monitoring=monitoring, intent=intent)
+    def evaluate(manifest, directory, raw):
+        with tempfile.TemporaryDirectory(prefix="publication-handoff-baseline-") as td:
+            restore(selected_manifest, Path(td))
+            receipt, files = prepare_proposal(
+                selected_manifest=selected_manifest, candidate_manifest=manifest,
+                selected_bytes=(Path(td) / "registry.json").read_bytes(), candidate_bytes=raw,
+                config=config, monitoring=monitoring, intent=intent)
+            return _directory_proposal(root, receipt, selected_manifest, manifest, Path(td),
+                                       directory, monitoring, raw) or (receipt, files)
+
+    receipt, files = evaluate(candidate_manifest, args.candidate_data, candidate_bytes)
     if args.review_only:
         receipt["review_only"] = True
         files = {}  # Only a safe aggregate receipt; no selector files even locally.
     else:
         receipt.update(build_revision=build, base_revision=base)
-    if files and args.write_branch:
+    if args.resume_branch and not files:
+        raise ValueError("No matching selector proposal to resume")
+    if files and (args.write_branch or args.resume_branch):
         # Release byte readback may take time. Recheck main immediately before
         # staging the branch and preserve independently newer monitoring facts.
         subprocess.run(["git", "fetch", "--no-tags", "origin", "main"], check=True)
@@ -296,9 +436,7 @@ def main(argv=None):
             with tempfile.TemporaryDirectory(prefix="publication-existing-proposal-") as td:
                 restore(old_manifest, Path(td))
                 raw = (Path(td) / "registry.json").read_bytes()
-                old_receipt, _ = prepare_proposal(selected_manifest=selected_manifest,
-                    candidate_manifest=old_manifest, selected_bytes=selected_bytes, candidate_bytes=raw,
-                    config=config, monitoring=monitoring, intent=intent)
+                old_receipt, _ = evaluate(old_manifest, Path(td), raw)
             if (old_receipt["state"] != "selector_proposal_ready"
                     or old_receipt["proposal_identity"] != receipt["proposal_identity"]
                     or json.loads(old_files[MONITORING]) != synchronise(monitoring, old_manifest, raw)):
@@ -306,7 +444,8 @@ def main(argv=None):
             receipt.update(old_receipt)
             files.clear()
             files.update(old_files)
-        receipt["commit"], _ = write_proposal_branch(files, receipt, base, existing_validator=verify_existing)
+        receipt["commit"], _ = write_proposal_branch(
+            files, receipt, base, existing_validator=verify_existing, resume_only=args.resume_branch)
         receipt["branch_state"] = "verified"
     args.output.mkdir(parents=True, exist_ok=True)
     for path, body in files.items():

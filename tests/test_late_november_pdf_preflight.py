@@ -958,3 +958,44 @@ def test_savona_optical_archive_readback_refuses_unpinned_bytes_without_renderin
     assert result["review_only"] and not result["source_edition_approved"]
     assert result["public_promotions"] == result["postgresql_writes"] == 0
     assert "private unpinned" not in repr(result)
+
+
+def test_foggia_profile_counts_embedded_shapes_without_exporting_cells():
+    from collections import Counter
+    from white_list_archive.acquisition.late_november_pdf_preflight import _foggia_grid_slots
+
+    c = Counter()
+    _foggia_grid_slots(c, ["N.", "Ragione sociale", "", "Codice fiscale\nPartita IVA",
+                           "Data iscrizione", "Scadenza", "Esito", "", ""], True)
+    _foggia_grid_slots(c, ["1", "PRIVATE NAME", "", "CF / 01234567890",
+                           "10/12/2026", "11/12/2026", "PRIVATE NOTE", "", ""], False)
+    _foggia_grid_slots(c, ["unknown width"], False)
+    assert c["w9c2_header_name"] == c["w9c4_header_identity"] == 1
+    assert c["w9c4_body_identifier_shape"] == c["w9c5_body_date_shape"] == 1
+    assert c["w9c7_body_nonempty"] == c["unexpected_width_rows"] == 1
+    assert all(value not in repr(c) for value in ("NAME", "NOTE", "01234567890", "10/12/2026"))
+
+
+def test_foggia_applicants_partition_does_not_infer_dates_or_status():
+    from white_list_archive.acquisition.late_november_pdf_preflight import (
+        _foggia_applicant_partition, row_shape_clues,
+    )
+
+    row = ["EXAMPLE", "", "", "01234567890", "ACTIVITY", "16/12/2026", "ISTRUTTORIA"]
+
+    def partition(**changes):
+        names = {"identity": 3, "activity": 4, "day": 5, "outcome": 6}
+        cells = list(row)
+        for key, value in changes.items():
+            cells[names[key]] = value
+        return _foggia_applicant_partition(cells, row_shape_clues(cells))
+
+    assert partition() == "pending_with_one_identifier_shape"
+    assert partition(identity="") == "pending_without_identifier_shape"
+    assert partition(identity="01234567890 / 01234567891") == "pending_with_multiple_identifier_shapes"
+    assert partition(day="17/12/2026") == "application_after_edition"
+    assert partition(day="31/11/2026") == "missing_or_invalid_application_date"
+    assert partition(outcome="OTHER") == "unreviewed_outcome"
+    assert partition(activity="") == "required_field_missing"
+    one_cell = ["pagina", "", "", "", "", "", ""]
+    assert _foggia_applicant_partition(one_cell, row_shape_clues(one_cell)) == "single_cell_unassigned"
