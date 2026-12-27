@@ -63,3 +63,22 @@ def codes(record, companies):
                 label = "fonte"
         result.append(dict(value=value, kind=label, valid=companies.valid_number(value)))
     return result
+
+
+def edition_form(name, companies):
+    """Extra rule only for reviewed, edition-specific corrections."""
+    known = literal(name, companies)
+    if known is not None:
+        return known
+    # A complete business name with no numbers, field delimiters, links or
+    # contact details can contain a surname, initials or a trade abbreviation.
+    if not isinstance(name, str) or BLOCK.search(name) or re.search(r"[\d:/@,;=+]", name):
+        return None
+    form = companies.corporate_name(name)
+    if not form:
+        return None
+    folded = companies._fold(name)
+    markers = {m[0] for m in MIXED.finditer(folded)}
+    if markers and markers <= {"PIAZZA", "TEL", "CF", "DOMICILIO"} and not re.search(r"\bVIA\b",folded):
+        return form[0]
+    return None
