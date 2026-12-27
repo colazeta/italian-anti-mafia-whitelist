@@ -340,6 +340,16 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#pos-list summary').nth(24).click();
       const dossier=page.locator('dialog.dossier[open]');
       await dossier.locator('[data-dates]').click();
+      assert.equal(await dossier.locator('.source-date time').count(),1);
+      const eventDates=await dossier.locator('.file-events time').evaluateAll(nodes=>nodes.map(el=>el.dateTime));
+      assert.deepEqual(eventDates,[...eventDates].sort());
+      const destination=await dossier.locator('.file-footer a').getAttribute('href');
+      await dossier.locator('[data-source]').click();
+      assert.equal(await dossier.locator('.file-footer a').getAttribute('href'),destination);
+      assert.equal(await dossier.locator('.file-extra[open]').count(),0);
+      await dossier.locator('.file-extra summary').first().click();
+      assert.ok(await dossier.locator('[data-copy]').isVisible());
+      await dossier.locator('.file-tabs button').nth(1).click();
       await page.keyboard.press('ArrowRight');
       assert.equal(await page.locator('#pos-page').inputValue(),'2');
       assert.equal(await dossier.locator('[aria-pressed=true]').innerText(),'Date');
@@ -356,6 +366,18 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await dossier.getByRole('button',{name:'Chiudi fascicolo'}).click();
       await page.waitForFunction(()=>document.activeElement===document.querySelectorAll('#pos-list summary')[24]);
       await page.evaluate(()=>window.scrollTo(0,0));
+      // An observation is never a substitute for an individual date.
+      const undated=corporateSeries.flatMap(s=>s.rows).find(r=>r.position&&!r.application&&!r.listed&&!r.expiry);
+      if(undated){
+        await page.locator('#pos-query').fill(undated.position);
+        await firstRow.click();
+        await dossier.locator('[data-dates]').click();
+        assert.equal(await dossier.locator('.file-events').count(),0);
+        assert.ok(await dossier.locator('.missing-date').isVisible());
+        assert.equal(await dossier.locator('time').count(),1);
+        await page.keyboard.press('Escape');
+        await page.locator('#pos-clear').click();
+      }
       // A punctuation-free alias must still return the source spelling.
       const sample=await page.locator('#pos-list .pos-name').first().textContent();
       const alias=sample.replace(/[^A-Za-z0-9 ]/g,'').trim();
@@ -501,7 +523,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         assert.ok(await fields.isVisible());
         const id=await fields.locator('b').first().textContent();
         await file.locator('.file-tabs button').nth(1).click();
-        assert.ok(await file.locator('time').count()>0);
+        assert.equal(await file.locator('.source-date time').count(),1);
+        assert.ok(await file.locator('.file-events time,.missing-date').count()>0);
         await file.locator('.file-tabs button').nth(2).click();
         assert.equal(await file.locator('a[href^="https:"]').count(),1);
         await page.keyboard.press('Escape');

@@ -100,7 +100,7 @@ async function checkCsv(page,series){
       await first.locator('summary').click();
       const file=page.locator('dialog.dossier[open]');
       await file.getByRole('button',{name:'Fonti',exact:true}).click();
-      const dataTab=file.getByRole('button',{name:'Dati',exact:true});
+      const dataTab=file.locator('[data-fields]');
       await dataTab.click();
       assert.equal(await file.locator('.pos-fields b').first().textContent(),item.identifier);
       assert.equal(await first.locator('strong').textContent(),item.name||'Denominazione omessa');
