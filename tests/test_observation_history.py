@@ -50,3 +50,20 @@ def test_reference_inventory_keeps_repeated_capture_and_missing_authority(histor
                         "b": {"resources": {}}}}
     result = history.capture_index(Memory(), state, "a"*40)
     assert (result["roster"], result["with_references"], result["references"]) == (2,1,2)
+
+
+def test_catalogue_proves_day_when_timestamp_is_null(history, monkeypatch):
+    from white_list_archive.storage import catalogue_recovery
+    from white_list_archive.storage import capture_catalogue
+    key = "reggio-emilia"
+    meta = history.OBSERVATIONS[key]
+    event = dict(sha256=meta["sha256"], captured_at=None, capture_id="legacy")
+    state = {"robots": {key: {"resources": {meta["url"]: {"capture_history": [event]}}},
+                        "reggio-calabria": {"resources": {}}}}
+    seen = []
+    def lookup(*args, **kwargs):
+        seen.append(kwargs["capture_id"])
+        return dict(resource_url=meta["url"], resolved_url=meta["url"], captured_at="2025-12-21"), {}
+    monkeypatch.setattr(capture_catalogue, "CaptureCatalogue", lambda store: None)
+    monkeypatch.setattr(catalogue_recovery, "load_catalogued_capture", lookup)
+    assert history.locate(None, [state]) == {} and seen == ["legacy"]
