@@ -426,6 +426,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         assert.match(await page.locator('#pos-coverage').innerText(),/Copertura parziale.*Stato attuale non verificato/);
         const observed=doc.reference_date.split('-').reverse().join('/');
         if(corporateSeries.some(s=>s.key===doc.source_key)){
+          assert.ok(await page.locator('#pos-query').isVisible());
+          assert.ok(await page.locator('#company-csv').isVisible());
           const first=page.locator('#pos-list summary').first();
           assert.ok((await first.innerText()).includes('Osservata il '+observed));
           assert.ok((await first.innerText()).includes(doc.population_scope==='listed'?'Iscrizione riportata':'Domanda documentata'));
