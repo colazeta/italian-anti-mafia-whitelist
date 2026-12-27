@@ -109,3 +109,20 @@ def test_balance_explains_each_row_and_preserves_duplicate(history):
     assert [r[3] for r in result] == ["header", "distinct", "repeat", "blank",
                                      "unverified", "missing_field", "other_table"]
     assert result[1][-1] == result[2][-1] and result[1][:3] != result[2][:3]
+
+
+def test_documentary_candidates_and_exceptions(history, monkeypatch):
+    import datetime as dt
+    import json
+    from depth_reggio import candidate, exceptions
+    key = "reggio-calabria"
+    meta = dict(history.OBSERVATIONS[key], count=1)
+    monkeypatch.setitem(history.OBSERVATIONS, key, meta)
+    row = ["", "ALFA SRL", "Comune", "", "", "", "12-GEN-22", ""]
+    accepted = [(0, 0, row, dt.datetime(2022,1,12))]
+    for agree in (True, False):
+        item = json.loads(candidate(key, accepted, {(0,0):(agree,True)}))[0][2]
+        assert item["name"] == ("ALFA SRL" if agree else "")
+        assert item["application"] == "2022-01-12" and not item["listed"]
+        assert item["status"] == "documented_request" and not item["identifier"]
+    assert exceptions(meta, [[[row]]], [[0,0,0,"unverified",None]], {(0,0):(True,False)}) == [[1,1,"date_readers"]]
