@@ -38,6 +38,16 @@ e scaricamento in JSON e CSV.
 Le integrazioni non sostituiscono le osservazioni prive di una corrispondenza
 verificata. I file storici restano riproducibili con i criteri originari.
 
+### Varianti della stessa impresa
+
+Nelle serie invariate del registro pubblico già verificato, una grafia
+diversa in un'altra edizione non cancella la denominazione di una riga
+già pubblicata. Per completare la scheda si richiede una sola osservazione
+in quella serie, data e codice, con piena concordanza di forma, stato, date
+e sezioni e con i consueti controlli sui campi misti. Il testo proviene
+esclusivamente dalla riga corrispondente. Non si aggiungono presenze e
+non si attribuisce alla variante il valore di denominazione corrente.
+
 ### Prove della decisione
 
 - [Registro di base](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52091587932/job/161071437694).
