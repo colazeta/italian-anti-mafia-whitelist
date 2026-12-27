@@ -541,11 +541,10 @@ def test_retention_requires_verified_payload_even_after_concurrent_create(tmp_pa
 def test_reviewed_trade_cells_bound_to_exact_position():
     from white_list_archive.publishing.public_artifact import validate_position
     from white_list_archive.publishing.reviewed_initials import CELLS
-    from white_list_archive.publishing.source_positions import edition_form
-    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.field_boundaries import trade_form
     for (key, day, ordinal), name in CELLS.items():
         group = dict(key=key, date=day, total=ordinal)
-        row = dict(position=f"{key}/{day}/{ordinal}", form=edition_form(name, companies),
+        row = dict(position=f"{key}/{day}/{ordinal}", form=trade_form(name),
                    name=name, status="listed", status_text="listed", identifier="", source_codes=[],
                    listed="", expiry="", application="", sections=[])
         validate_position(group, row, set())
@@ -554,3 +553,12 @@ def test_reviewed_trade_cells_bound_to_exact_position():
         if key == "benevento-listed":
             with pytest.raises(ValueError):
                 validate_position(group, dict(row, position=f"{key}/{day}/1"), set())
+
+
+def test_field_boundaries():
+    from white_list_archive.publishing.field_boundaries import display_name, trade_form
+    for role in ("LEGALE RAPPRESENTANTE", "Amministratore", "Legale amministratore"):
+        assert display_name("pescara-listed", "TEST SRL – "+role+" X") == "TEST SRL"
+    assert display_name("modena-provincial-listed", "(cid:9)TEST SRL") == "TEST SRL"
+    assert display_name("other", "(cid:9)TEST SRL") == "(cid:9)TEST SRL"
+    assert trade_form("+ TEST SRL") is None

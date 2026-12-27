@@ -321,8 +321,8 @@ def missing_names():
 
 def recover_positions(data, records, original):
     from white_list_archive.publishing.reviewed_initials import CELLS
-    from white_list_archive.publishing.source_positions import edition_form
     from residual_review import difference, detail
+    from white_list_archive.publishing.field_boundaries import display_name, trade_form
     keys = {k for k, _, _ in CELLS} & original
     sources = defaultdict(list)
     for record in records:
@@ -333,11 +333,11 @@ def recover_positions(data, records, original):
         if key not in keys:
             continue
         for ordinal, record in difference(sources[key], group):
-            name = record["name"]
+            name = display_name(key, record["name"])
             if CELLS.get((key, group["date"], ordinal)) != name:
                 continue
             status, listed, expiry, application, sections = detail(record)
-            form = edition_form(name, companies)
+            form = trade_form(name)
             if not form or status not in companies.STATUS:
                 raise ValueError("Unexpected reviewed position")
             group["rows"].append(dict(position=f'{key}/{group["date"]}/{ordinal}',
