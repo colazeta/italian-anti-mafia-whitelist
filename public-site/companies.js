@@ -48,7 +48,9 @@ window.createCompanyIndex=async function(data){
         !text(row.identifier)||(!(row.position&&row.identifier==='')&&!/^[0-9]{11}$/.test(row.identifier))||
         ![row.listed,row.expiry,row.application].every(value=>value===''||date(value))||
         !Array.isArray(row.sections)||!row.sections.every(text))throw Error();
-      entries.push({series,row,query:fold([row.name,row.source_name||'',row.abbreviation||'',row.annotation||'',row.previous_name||'',row.annotation_type||'',row.annotation_date||'',row.identifier,row.position||'',sourceCodes(row),row.form,row.single_member?'unipersonale':''].join(' '))});
+      const aliases=[row.name,row.source_name,row.abbreviation,row.previous_name]
+        .filter(Boolean).map(name=>fold(name).replace(/[^a-z0-9]/g,'')).join(' ');
+      entries.push({series,row,aliases,query:fold([row.name,row.source_name||'',row.abbreviation||'',row.annotation||'',row.previous_name||'',row.annotation_type||'',row.annotation_date||'',row.identifier,row.position||'',sourceCodes(row),row.form,row.single_member?'unipersonale':''].join(' '))});
       if(entries.length%BATCH===0)await pause();
     }
   }
@@ -177,6 +179,7 @@ window.createCompanyIndex=async function(data){
       [key,label.replace(/^Prefettura (?:di |del |della )?/,'').replace(/^dell['’]Aquila$/,'L’Aquila')])
       .sort((a,b)=>compare(a[1],b[1]));
     const filters=positionFilters;
+    const years=[...new Set(sources.map(s=>s.date.slice(0,4)))].sort().reverse();
     const forms=[...new Set(pool.map(e=>e.row.form).filter(Boolean))].sort(compare);
     const knownSections=new Set(pool.flatMap(e=>e.row.sections));
     const sections=['I','II','III','IV','V','VI','VII','VIII','IX','X'].filter(v=>knownSections.has(v));
@@ -205,6 +208,7 @@ window.createCompanyIndex=async function(data){
               <label ${national?'':'hidden'}>Schede<select id="pos-kind"><option value="compact">Compatta</option><option value="all">Singole posizioni</option><option value="company">Societarie</option><option value="minimal">Minimizzate</option><option value="grouped">Minimizzate raggruppate</option></select></label>
               <label>Forma giuridica <select id="pos-form">${option('','Tutte',filters.form)}${forms.map(v=>option(v,v,filters.form)).join('')}</select></label>
               <label>Sezione riportata <select id="pos-section">${option('','Tutte',filters.section)}${sections.map(v=>option(v,v,filters.section)).join('')}</select></label>
+              <label>Anno della fonte<select id="pos-year">${option('','Tutti',filters.year)}${years.map(y=>option(y,y,filters.year)).join('')}</select></label>
               <span>Le sezioni possono includere attività solo richieste.</span>
             </div>
           </details>
@@ -253,6 +257,7 @@ window.createCompanyIndex=async function(data){
       const totals=partial?`${fmt(n)} schede pubblicabili su ${fmt(sourceRows)} ${unit} · Copertura parziale`:
         national?`${fmt(n)} schede consultabili · ${fmt(residual)} minimizzate · ${fmt(n+residual)} presenze`:
         `${fmt(n)} schede consultabili`;
+      el('coverage').classList.toggle('partial',partial||documents);
       el('coverage').innerHTML=documents?
         '<strong>Copertura parziale.</strong> Stato attuale non verificato.'+
           (scoped.some(s=>s.population==='applicant')?' Una domanda non attesta un’iscrizione.':''):
@@ -324,25 +329,163 @@ window.createCompanyIndex=async function(data){
         ${r.sections.length?'<span>Sezioni '+esc(r.sections.join(' · '))+'</span>':''}
         <span>${source(s,'Fonte ufficiale')} · ${esc(datePrefix(s)+displayDate(s.date))}</span></div></details>`;
     }
+    // Keep only references to visible rows. Minimized cohorts stay inline.
+    const visible=[];
+    const mark=name=>document.querySelector('.menubar [data-view="'+name+'"] .pixel')?.outerHTML||'';
+    const folder='<svg aria-hidden="true" viewBox="0 0 24 24" shape-rendering="crispEdges"><path fill="#102046" d="M0 5h10v2h12v5h2v3h-1v3h-1v4H0Z"/><path fill="#efab21" d="M1 6h8v2h12v5H3v4H1Z"/><path fill="#263860" d="M4 2h12v2h2v2h2v10H4Z"/><path fill="#fff" d="M5 3h10v4h4v8H5Z"/><path fill="#3265b0" d="M7 5h6v1H7Zm0 3h10v1H7Zm0 2h9v1H7Z"/><path fill="#ffe269" d="M4 13h19v2h-1v3h-1v3H2v-3h1v-3h1Z"/></svg>';
+    const dialog=document.createElement('dialog');
+    dialog.className='dossier';
+    dialog.setAttribute('aria-labelledby','dossier-name');
+    view.append(dialog);
+    let origin;
+    dialog.onclose=()=>{if(origin?.isConnected&&view.getClientRects().length)origin.focus({preventScroll:true})};
+    const field=(label,value)=>value?'<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>':'';
+    function dossier(index,tab=0){
+      const {row:r,series:s}=visible[index];
+      const dates=[
+        ['Domanda',r.application],['Iscrizione',r.listed],['Scadenza indicata',r.expiry],
+        [isObserved(s)?'Osservazione della fonte':'Data della fonte',s.date]
+      ].filter(([,d])=>d).sort((a,b)=>a[1].localeCompare(b[1]));
+      const stamp=datePrefix(s)+displayDate(s.date);
+      const note='Lo stato riguarda la fonte indicata. Una domanda non attesta un’iscrizione. Verifica la posizione attuale presso la Prefettura.';
+      const link=source(s,s.url.includes('/sites/default/files/')?'Apri documento ufficiale ↗':'Apri fonte ufficiale ↗');
+      const tabs=['Sintesi','Storico','Fonti','Dati'];
+      const panels=[
+        ()=>`<div class="record-grid"><section>
+          <h3>${esc(labelsByStatus[r.status])}</h3>${esc(stamp)}
+          <dl>${field('Domanda',r.application&&displayDate(r.application))}
+          ${field('Iscrizione',r.listed&&displayDate(r.listed))}
+          ${field('Scadenza indicata',r.expiry&&displayDate(r.expiry))}</dl>
+          ${r.status==='documented_request'?'Prima istanza · stato attuale non indicato':''}</section>
+          <section><h3>Dati della posizione</h3><dl>${field('Elenco',seriesLabel(s))}
+          ${field('Forma giuridica',r.form)}${field('Sezioni riportate',r.sections.join(' · '))}
+          ${field('Codice societario',r.identifier)}</dl></section></div>
+          <p>${link}</p><small>${note}</small>`,
+        ()=>`<section><h3>Date documentate nella scheda</h3><ol>${dates.map(([label,d])=>
+          `<li><time datetime="${esc(d)}">${esc(displayDate(d))}</time> · ${esc(label)}</li>`).join('')}</ol>
+          <small>La scadenza indicata non prova una cancellazione. Le edizioni dell’elenco non provano la presenza della singola impresa.</small>
+          <p><a href="#history">Storico degli elenchi</a></p></section>`,
+        ()=>`<section><h3>${esc(s.label)}</h3><dl>${field('Elenco',seriesLabel(s))}${field('Data',stamp)}
+          ${field('Serie',s.key)}${field('ID presenza',r.position)}</dl>${link}</section>`,
+        ()=>`<section><h3>Campi pubblicati</h3>${el('list').children[index].querySelector('.pos-fields').outerHTML}</section>`
+      ];
+      const next=step=>{
+        let i=index+step;
+        while(visible[i]?.anonymous)i+=step;
+        return visible[i]?i:null;
+      };
+      const prev=next(-1),after=next(1);
+      const opening=!dialog.open;
+      dialog.innerHTML=`<div class="file-title">Fascicolo impresa<button aria-label="Chiudi fascicolo" autofocus>×</button></div>
+        <div class="file-name">${folder}<h2 id="dossier-name">${esc(r.name||'Denominazione omessa')}</h2>${esc(s.label)}</div>
+        <div class="file-tabs">${tabs.map((name,i)=>`<button aria-pressed="${tab===i}">${mark(['registry','history','prefectures','statistics'][i])}${name}</button>`).join('')}</div>
+        <div class="file-body">${panels[tab]()}</div>
+        <div class="file-footer"><button>← Registro</button><small>Riga ${fmt(filters.page*filters.size+index+1)} di ${fmt(count)}</small>
+        <button aria-label="Scheda precedente nella pagina" ${prev===null?'disabled':''}>‹</button>
+        <button aria-label="Scheda successiva nella pagina" ${after===null?'disabled':''}>›</button></div>`;
+      dialog.querySelector('.file-title button').onclick=()=>dialog.close();
+      dialog.querySelectorAll('.file-tabs button').forEach((btn,i)=>btn.onclick=()=>dossier(index,i));
+      const [back,left,right]=dialog.querySelectorAll('.file-footer button');
+      back.onclick=()=>dialog.close();
+      left.onclick=()=>dossier(prev,tab);
+      right.onclick=()=>dossier(after,tab);
+      if(opening)dialog.showModal();
+      else dialog.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      dialog.scrollTop=0;
+    }
+
+    // Only the desktop tree needs the region directory. A missing directory
+    // must not prevent searches, exports or the ordinary authority picker.
+    let updateTree=()=>{};
+    if(national){
+      const panel=view.closest('#national-panel');
+      const toggle=document.createElement('button');
+      toggle.type='button';
+      toggle.className='btn folders';
+      toggle.textContent='Cartelle';
+      toggle.setAttribute('aria-controls','registry-tree');
+      toggle.setAttribute('aria-expanded','true');
+      panel.querySelector('.registry-tools').append(toggle);
+      const tree=document.createElement('aside');
+      tree.id='registry-tree';
+      tree.setAttribute('aria-label','Esplora archivio');
+      view.before(tree);
+      toggle.onclick=()=>{
+        tree.hidden=!tree.hidden;
+        toggle.setAttribute('aria-expanded',String(!tree.hidden));
+      };
+      const wide=matchMedia('(min-width:1100px)');
+      const branch=(title,body,open=false)=>`<details ${open?'open':''}><summary>${esc(title)}</summary>${body}</details>`;
+      const pick=(key,value,label)=>`<button data-filter="${key}" data-value="${esc(value)}">${esc(label)}</button>`;
+      async function populate(){
+        if(!wide.matches||!tree.isConnected)return;
+        wide.removeEventListener('change',populate);
+        const directory=await loadData('robots').catch(()=>null);
+        const regions=new Map((directory?.robots||[]).map(r=>[r.authority_key,r.region]));
+        const areas=new Map();
+        for(const [id,label] of authorities){
+          const area=regions.get(id)||'Altre autorità';
+          if(!areas.has(area))areas.set(area,[]);
+          areas.get(area).push(pick('national-authority',id,label));
+        }
+        const items=[...areas].sort(([a],[b])=>compare(a,b)).map(([region,buttons])=>
+          branch(region,buttons.join(''))).join('');
+        tree.innerHTML='<b>Esplora archivio</b>'+pick('pos-clear','','Tutte le posizioni')+
+          branch('Territorio',items,true)+branch('Stato nella fonte',Object.entries(labelsByStatus).map(([v,l])=>pick('pos-state',v,l)).join(''))+
+          branch('Sezione riportata',sections.map(v=>pick('pos-section',v,'Sezione '+v)).join(''))+
+          branch('Anno della fonte',years.map(y=>pick('pos-year',y,y)).join(''));
+        let previousChoice;
+        updateTree=()=>{
+          const choice=[presenceAuthority,filters.state,filters.section,filters.year].join('|');
+          if(previousChoice===choice)return;
+          previousChoice=choice;
+          for(const btn of tree.querySelectorAll('button[data-filter]')){
+            const control=document.getElementById(btn.dataset.filter);
+            if(control!==el('clear'))btn.setAttribute('aria-pressed',String(control.value===btn.dataset.value));
+          }
+        };
+        updateTree();
+        tree.onclick=event=>{
+          const button=event.target.closest('button');
+          if(!button)return;
+          const control=document.getElementById(button.dataset.filter);
+          if(control===el('clear'))control.click();
+          else{
+            if(control===el('section')||control===el('year'))el('extra').open=true;
+            control.value=control.value===button.dataset.value?'':button.dataset.value;
+            if(control===authority&&!control.value)control.value='all';
+            control.dispatchEvent(new Event('change'));
+          }
+          window.scrollTo(0,0);
+        };
+      }
+      wide.addEventListener('change',populate);
+      populate();
+    }
     let matches=[],count=0,presences=0;
     let previous=null;
     function filter(){
-      const terms=fold(filters.query).trim().split(/\s+/).filter(Boolean);
-      const allowed=new Set(local.filter(s=>filters.series==='all'||s.key===filters.series).map(s=>s.key));
+      updateTree();
+      const terms=fold(filters.query).trim().split(/\s+/).filter(Boolean).map(t=>{
+        if(/^[a-z0-9_-]+\/\d{4}-\d{2}-\d{2}\/\d+$/.test(t))return e=>e.row.position===t;
+        const compact=/[a-z]/.test(t)?t.replace(/[^a-z0-9]/g,''):'';
+        return e=>e.query.includes(t)||Boolean(compact&&e.aliases.includes(compact));
+      });
+      const allowed=new Set(local.filter(s=>(!filters.year||s.date.startsWith(filters.year))&&(filters.series==='all'||s.key===filters.series)).map(s=>s.key));
       const keep=e=>allowed.has(e.series.key)&&(!filters.state||e.row.status===filters.state);
       const minimalOnly=['minimal','grouped'].includes(filters.kind);
       const companyFilter=terms.length||filters.form||filters.section;
       const everything=!terms.length&&!filters.form&&!filters.section&&!filters.state&&allowed.size===sources.length;
       // Typing more letters can only narrow the last result, so search within it.
       const query=fold(filters.query).trimStart();
-      const scope=JSON.stringify([presenceAuthority,filters.series,filters.state,filters.form,filters.section]);
-      const base=previous&&previous.scope===scope&&query.startsWith(previous.query)?previous.rows:pool;
+      const scope=JSON.stringify([presenceAuthority,filters.series,filters.state,filters.form,filters.section,filters.year]);
+      const base=previous&&previous.scope===scope&&query.startsWith(previous.query)&&/^[a-z0-9 ]+$/.test(previous.query)?previous.rows:pool;
       companies=minimalOnly?[]:everything?pool:base.filter(e=>keep(e)&&(!filters.form||filters.form===e.row.form)&&
-        (!filters.section||e.row.sections.includes(filters.section))&&terms.every(t=>/^[a-z0-9_-]+\/\d{4}-\d{2}-\d{2}\/\d+$/.test(t)?e.row.position===t:e.query.includes(t)));
+        (!filters.section||e.row.sections.includes(filters.section))&&terms.every(test=>test(e)));
       // Extending an ordinal changes the exact match instead of narrowing it.
       previous=minimalOnly||query.includes('/')?null:{scope,query,rows:companies};
       matches=companies.concat(companyFilter||filters.kind==='company'?[]:groups.filter(keep));
-      const active=[national&&filters.kind!=='compact'?el('kind').selectedOptions[0].textContent:'',filters.form,filters.section?'Sezione '+filters.section:''].filter(Boolean);
+      const active=[filters.year,national&&filters.kind!=='compact'?el('kind').selectedOptions[0].textContent:'',filters.form,filters.section?'Sezione '+filters.section:''].filter(Boolean);
       el('active').textContent=active.length?' · '+active.join(' · '):'';
       if(filters.sort==='date')matches.sort((a,b)=>b.series.date.localeCompare(a.series.date));
       if(filters.sort==='authority')matches.sort((a,b)=>compare(a.series.label,b.series.label));
@@ -363,7 +506,7 @@ window.createCompanyIndex=async function(data){
       const unit=filters.kind==='grouped'?' gruppi':' righe';
       const compactTotal=grouped()&&presences===national.total&&presences!==count&&filters.kind==='compact';
       const totals=compactTotal?fmt(count)+' righe compatte':grouped()&&(presences!==count||filters.kind==='grouped')?
-        fmt(presences)+' presenze · '+(count===1?'1 '+(filters.kind==='grouped'?'gruppo':'riga'):fmt(count)+unit):fmt(count)+' risultati';
+        fmt(presences)+' presenze · '+(count===1?'1 '+(filters.kind==='grouped'?'gruppo':'riga'):fmt(count)+unit):(count===1?'1 risultato':fmt(count)+' risultati');
       el('count').textContent=totals+(pages>1?range:'');
       el('range-bottom').parentElement.hidden=pages===1;
       el('page').parentElement.hidden=pages===1;
@@ -372,11 +515,13 @@ window.createCompanyIndex=async function(data){
       for(const suffix of ['', '-bottom']){
         el('prev'+suffix).disabled=page===0;el('next'+suffix).disabled=page>=pages-1;
       }
+      visible.length=0;
       let skip=page*limit,remaining=limit,html='';
       for(const e of matches){
         const size=weight(e);
         if(skip>=size){skip-=size;continue}
         const copies=Math.min(remaining,size-skip);
+        for(let i=0;i<copies;i++)visible.push(e);
         html+=card(e).repeat(copies);
         skip=0;remaining-=copies;
         if(!remaining)break;
@@ -393,7 +538,7 @@ window.createCompanyIndex=async function(data){
       };
     }
     function sync(){
-      for(const key of ['query','kind','state','size','sort','form','section'])el(key).value=filters[key];
+      for(const key of ['query','kind','state','size','sort','form','section','year'])el(key).value=filters[key];
       authority.value=presenceAuthority;
       coverage();
       filter();
@@ -407,7 +552,7 @@ window.createCompanyIndex=async function(data){
     }
     authority.onchange=()=>changeAuthority(authority.value);
     seriesSelect.onchange=()=>{filters.series=seriesSelect.value;filters.page=0;coverage();filter()};
-    for(const key of ['query','kind','state','size','sort','form','section']){
+    for(const key of ['query','kind','state','size','sort','form','section','year']){
       el(key)[key==='query'?'oninput':'onchange']=()=>{
         filters[key]=key==='size'?Number(el(key).value):el(key).value;
         if(key==='kind'&&['minimal','grouped'].includes(filters.kind)){
@@ -420,6 +565,13 @@ window.createCompanyIndex=async function(data){
       };
     }
     el('list').onclick=event=>{
+      const summary=event.target.closest('summary');
+      if(summary&&!summary.closest('.minimal-card')&&dialog.showModal){
+        event.preventDefault();
+        origin=summary;
+        dossier([...el('list').children].indexOf(summary.parentElement));
+        return;
+      }
       const button=event.target.closest('[data-expand-group]');
       if(!button)return;
       const offset=[...el('list').children].indexOf(button.closest('details'));
@@ -447,7 +599,7 @@ window.createCompanyIndex=async function(data){
     for(const suffix of ['', '-bottom']){
       el('prev'+suffix).onclick=()=>jump(filters.page-1);el('next'+suffix).onclick=()=>jump(filters.page+1);
     }
-    el('extra').open=Boolean(filters.form||filters.section||filters.kind!=='compact');
+    el('extra').open=Boolean(filters.year||filters.form||filters.section||filters.kind!=='compact');
     sync();
     const tools=el('tools');
     tools.before(sourcePanel);

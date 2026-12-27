@@ -22,21 +22,17 @@
   <div class="desktop">
     <main class="window" aria-labelledby="app-title">
       <header class="titlebar">
-        <svg class="archive-mark" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
-          <path fill="#fff" d="M6 4.2A1.2 1.2 0 0 1 7.2 3h7.3L18 6.5V14H6z"/>
-          <path stroke="#142570" stroke-width="1.4" stroke-linecap="round" d="M9 7.3h3.5M9 10h6"/>
-          <path fill="#ffc940" d="M3 12.5h18V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>
-          <rect fill="#142570" x="9" y="15.6" width="6" height="2.4" rx="1.2"/>
-        </svg>
+        <svg class="pixel" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#142035" d="M1 2h14v14H1z"/><path fill="#afb9cc" d="M2 3h12v5H2zm0 6h12v6H2z"/><path fill="#fff" d="M2 3h12v1H2zm0 6h12v1H2z"/><path fill="#192953" d="M5 5h6v2H5zm0 6h6v2H5z"/><path fill="#ffd75e" d="M3 4V1h4V0h5v4z"/></svg>
         <span id="app-title"><span>Archivio delle </span>White List antimafia</span>
         <span id="bar-title" aria-hidden="true"></span>
+        <button type="button" id="wl-theme" aria-label="Modalità scura" title="Cambia modalità"><svg class="pixel" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#ffd75e" stroke="#24335f" d="M8 1A7 7 0 1 0 15 9Q6 11 8 1"/><path fill="#1e3d83" d="M12 1h1v5h-1zm-2 2h5v1h-5z"/></svg></button>
         <button class="tab" data-view="privacy"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path class="fill" d="M12 3.5 19 6v5.5c0 4.3-2.9 7.5-7 9-4.1-1.5-7-4.7-7-9V6z"/><path d="m9 12 2.2 2.2L15.3 10"/></svg>Privacy</button>
       </header>
       <nav class="menubar" aria-label="Sezioni del portale">
-        <button class="tab active" data-view="registry"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path class="fill" d="M5 5a2 2 0 0 1 2-2h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z"/><path d="M14 3v5h5M9 12.5h6M9 16.5h4"/></svg>Registro</button>
-        <button class="tab" data-view="prefectures"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path class="fill" d="M3 9.5 12 4l9 5.5z"/><path d="M5.5 9.5V17M10 9.5V17M14 9.5V17M18.5 9.5V17M3.5 20.5h17"/></svg>Prefetture</button>
-        <button class="tab" data-view="statistics"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect class="fill" x="3.5" y="11" width="4" height="9.5" rx="1"/><rect class="fill" x="10" y="3.5" width="4" height="17" rx="1"/><rect class="fill" x="16.5" y="8" width="4" height="12.5" rx="1"/></svg>Statistiche</button>
-        <button class="tab" data-view="history"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><circle class="fill" cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>Storico</button>
+        <button class="tab active" data-view="registry"><svg class="pixel" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#142035" d="M1 2h14v14H1z"/><path fill="#afb9cc" d="M2 3h12v5H2zm0 6h12v6H2z"/><path fill="#fff" d="M2 3h12v1H2zm0 6h12v1H2z"/><path fill="#192953" d="M5 5h6v2H5zm0 6h6v2H5z"/><path fill="#ffd75e" d="M3 4V1h4V0h5v4z"/></svg>Registro</button>
+        <button class="tab" data-view="prefectures"><svg class="pixel" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#182956" d="M0 5 8 0l8 5v2H0zm1 2h14v7H1zM0 14h16v2H0z"/><path fill="#f3f5ff" d="M0 5h16v1H0zm2 2h2v6H2zm5 0h2v6H7zm5 0h2v6h-2zM1 13h14v1H1z"/><path fill="#ffd75e" d="M7 2h2v2H7z"/></svg>Prefetture</button>
+        <button class="tab" data-view="statistics"><svg class="pixel" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#172642" d="M0 15h16v1H0zM1 8h4v7H1zm5-7h4v14H6zm5 4h4v10h-4z"/><path fill="#3473df" d="M1 8h3v6H1z"/><path fill="#00977b" d="M6 1h3v13H6z"/><path fill="#ffca42" d="M11 5h3v9h-3z"/></svg>Statistiche</button>
+        <button class="tab" data-view="history"><svg class="pixel" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><circle cx="8" cy="8" r="7" stroke="#13264a" fill="#6ec7ef"/><circle cx="8" cy="8" r="5" fill="#fff"/><path fill="#16275e" d="M7 4h1v4h3v1H7z"/></svg>Storico</button>
         <button type="button" id="more-toggle" aria-expanded="false" aria-controls="more-tabs"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><g class="dots"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></g></svg>Altro</button>
         <div id="more-tabs">
           <button class="tab" data-view="robots"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><rect class="fill" x="4.5" y="8" width="15" height="11.5" rx="3"/><path d="M12 8V4.5M2.5 12.5v3M21.5 12.5v3M9.5 15.8h5"/><g class="dots"><circle cx="9" cy="12.3" r="1.2"/><circle cx="15" cy="12.3" r="1.2"/><circle cx="12" cy="3.8" r="1.2"/></g></svg>Robot</button>
