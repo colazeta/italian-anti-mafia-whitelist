@@ -12,7 +12,10 @@ from replay_companies import _verified_pair
 from white_list_archive.publishing.presences import SELECTION, exports
 
 
-def measure(*, bundle=False, revised=False, official=False):
+def measure(*, bundle=False, revised=False, official=False, exact=False):
+    from company_index import restore_edition_names, apply_official
+    local_entries = []
+    local_stats = Counter()
     from white_list_archive.publishing.official_names import candidates
     from company_index import reason
     corporate = []
@@ -47,6 +50,15 @@ def measure(*, bundle=False, revised=False, official=False):
             entries, counts = candidates(scope["records"], keys, companies, reason)
             corporate.extend(entries)
             metrics.update(counts)
+            if exact or not bundle:
+                from copy import deepcopy
+                copy = deepcopy(projection)
+                dates = {s["source_key"]: s["reference_date"] for s in selected}
+                apply_official(copy, entries, dates)
+                remaining = [(group["key"], group["date"], item) for group in copy["series"]
+                             for item in group["rows"] if not item["name"]]
+                local_stats.update(restore_edition_names(copy, scope["records"], keys))
+                local_entries.extend([key, day, item] for key, day, item in remaining if item["name"])
         additions = defaultdict(list)
         stats = diagnose(scope, projection, projection, {'series': selected}, collect=additions)
         qualified += stats.get("qualified_for_review", 0)
@@ -70,11 +82,14 @@ def measure(*, bundle=False, revised=False, official=False):
     payload = companies.encode(sorted(extra, key=companies.encode))
     new = companies.encode(sorted(extended, key=companies.encode))
     names = companies.encode(sorted(corporate, key=companies.encode))
+    updated = companies.encode(sorted(corporate + local_entries, key=companies.encode))
     if official:
-        return names
+        return updated if exact else names
     if bundle:
         return new if revised else payload
-    return dict(official_sha=companies.digest(names), official_bytes=len(names), official_count=len(corporate),
+    return dict(exact_count=len(corporate) + len(local_entries), exact_bytes=len(updated),
+                exact_sha=companies.digest(updated), local_fields=dict(local_stats),
+                official_sha=companies.digest(names), official_bytes=len(names), official_count=len(corporate),
                 official_fields=dict(metrics), analysis=dict(analysis), revised_sha=companies.digest(new), revised_bytes=len(new),
                 revised_count=len(extended), cohort_sha256=companies.digest(payload), cohort_bytes=len(payload),
                 suffix_markers=dict(detail), qualified_for_review=qualified,
