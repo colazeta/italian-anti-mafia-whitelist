@@ -265,5 +265,16 @@ def test_punctuation_variants_preserve_source_spelling():
     names = ["ALFA SRL UNIPERSONALE", "Alfa SRL Unipersonale"]
     rows = [dict(raw, source_key=k, name=n) for k, n in zip("ab", names)]
     extra = {k: [(("SRL", "ALFA"), dict(identifier="12345678903", name=""))] for k in "ab"}
-    assert ci.restore_names({"records": rows}, extra) == 2
+    assert ci.restore_names({"records": rows}, extra, expanded=True) == 2
     assert [extra[k][0][1]["name"] for k in "ab"] == names
+
+
+def test_prefix_is_preserved_in_public_bytes(batch):
+    from white_list_archive.publishing.public_artifact import prefix_stem
+    assert prefix_stem("S.R.L. ALFA SCAVI") == "ALFA SCAVI S R L"
+    assert not prefix_stem("SRL DI ALFA")
+    assert not prefix_stem("SRL ALFA SPA")
+    item = next(row for group in batch["series"] for row in group["rows"])
+    item.update(name="S.R.L. ALFA SCAVI", form="SRL")
+    assert ci.report(batch)["sha256"] == ci.digest(encode(batch))
+    assert item["name"] == "S.R.L. ALFA SCAVI"
