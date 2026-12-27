@@ -66,3 +66,32 @@ Le 321 aggiunte sono minimizzate, senza identificativi o ordine di origine.
 Le 47.585 presenze societarie, le 174 serie preesistenti e i cinque file
 dell'archivio selezionato restano invariati. Sono parziali 32 autorità.
 La ricerca delle prime domande resta aperta per Isernia, Nuoro, Rimini e Vercelli.
+
+## Salerno · verifica puntuale della selezione successiva
+
+La [selezione estesa](documentary-depth-2026-12-26.md) sostituisce il primo
+campione di 215 iscrizioni. Le 696 iscrizioni e 352 prime istanze si contano
+una sola volta. Il riscontro protetto produce una proiezione temporanea con
+l’ordinale nella tabella delle istanze (pagina da 40 righe), la data di
+osservazione, le sezioni, le date presenti, la denominazione leggibile e il
+codice numerico di fonte. Una prima istanza con stato vuoto non attesta che
+la procedura sia pendente. Nessuna sede o nota libera entra nella proiezione.
+
+Il rapporto espone conteggi, dimensione e impronta. Separa i problemi di prima
+istanza per primo controllo fallito e le divergenze di stato per tipo. Questi
+numeri sono sottogruppi delle esclusioni, non presenze ulteriori. I periodi
+storici restano separati. La verifica non modifica la selezione pubblica.
+
+Il [riscontro del 27 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52112405015/job/161140424923)
+conferma 696 iscrizioni e 348 prime domande consultabili. Per le altre
+quattro domande il controllo segnala il primo ostacolo senza riportare
+testi. Per le divergenze di stato rileva separatamente il primo indicatore
+lessicale e la presenza di contenuto in «In Agg.». Non sommare le due
+ripartizioni. Nessun indicatore dimostra da solo un aggiornamento o un esito.
+
+Il [secondo riscontro](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52113752300/job/161142465185)
+ha isolato tre casi di spaziatura e un marcatore di campo misto. Nella
+prova successiva si normalizzano gli spazi nella sola resa delle denominazioni
+con spazi non stampabili. La verifica di identità resta sui valori originali.
+Le 340 divergenze di stato presentano tutte un richiamo ad aggiornamento e
+una cella «In Agg.» valorizzata. Non si presume una proroga o un rinnovo.

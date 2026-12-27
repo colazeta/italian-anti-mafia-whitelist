@@ -275,3 +275,42 @@ e le esclusioni in ambiente riservato. Nessuna nuova edizione attribuita.
 ### Localizzazione storica dei gruppi XLSX di Brescia (#723)
 
 Il replay semantico può ricostruire i membri fisici dei gruppi della selezione del 10 settembre 2026 con il lettore originario, solo sui byte corrispondenti al pin. Il riferimento `s1:rN` identifica la riga effettiva del primo foglio già verificato dal parser, non l'ordinale dell'osservazione aggregata. Il controllo richiede copertura e unicità delle righe fisiche, corrispondenza delle osservazioni selezionate e rifiuta impronte diverse. I riferimenti esistono solo nel replay; l'output produttivo e le decisioni di pubblicazione restano invariati. Contabilizzare l'incremento soltanto dopo la prova del censimento semantico; se l'originale non è disponibile o non coincide, mantenere il residuo.
+
+## Conservazione integrale delle osservazioni · 27 dicembre 2026
+
+Per tutte le autorità, conservare anche le righe con periodo concluso, stato
+non interpretato o aggiornamento in corso. Non dedurre un esito dall'assenza
+successiva o dal superamento di una data. Non unire righe solo per nome
+o codice. Preservare ruolo, regime, versione del lettore, valori letterali,
+date e riferimenti fisici quando disponibili. L'archivio privato e le
+decisioni di diffusione hanno ambiti distinti.
+
+Il censimento protetto esistente esegue scripts/observation_history.py
+sullo stato congelato. In history/v1 nel deposito privato registra gli
+indici di acquisizione disponibili, i byte del registro di base verificato
+e la selezione nazionale con la revisione del robot. Scrittura condizionale
+per digest, compressione e rilettura integrale. I riferimenti non certificano
+la disponibilità di ogni originale. Una serie solo documentale non fornisce
+automaticamente osservazioni individuali. Il rapporto distingue le conferme
+dalle verifiche mancanti. Non rimuovere vecchie versioni durante il rollback.
+Per le due Reggio richiedere identificazione nel catalogo e rilettura del PDF
+del 21 dicembre prima di derivare schede. Nessuna modifica al perimetro pubblico.
+
+Il job protetto delle edizioni ricostruisce anche le serie sostitutive e
+parziali quando cambia la selezione. Conserva tutte le righe della serie
+prima delle esclusioni e lega ciascuna versione alla decisione verificata.
+Nel controllo esterno depth, Salerno conserva le dieci tabelle settoriali e
+le 53 pagine di domande. Per le due Reggio si conservano tutte le tabelle
+estratte dai PDF, nell'ordine di pagina, tabella, riga e cella, comprese
+intestazioni, celle nulle e ripetizioni. Il conteggio distinto è una
+verifica separata. Il solo digest senza ricevuta conferma il contenuto,
+non la data di acquisizione. Il PDF rimane la fonte per eventuali elementi
+fuori tabella. Non dedurre rinnovi o esiti dalla presenza in archivio.
+
+Il bilancio Reggio lega ogni riga al digest della tabella mediante indici
+di pagina, tabella e riga a partire da zero. Le ripetizioni usano la chiave
+documentale preesistente (denominazione, sede e giorno), senza dedurre
+l'identità dell'impresa. Le intestazioni sono riconosciute per etichette.
+Le righe non risolte rimangono nel deposito e sono contate separatamente.
+
+See [automation ownership and recovery](schedule-health.md) for schedule checks and handover.

@@ -15,16 +15,16 @@ async function checkCsv(page,series){
   const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#company-csv').click()]);
   assert.equal(file.suggestedFilename(),'societa-white-list.csv');
   const lines=fs.readFileSync(await file.path(),'utf8').trimEnd().split('\r\n');
-  assert.equal(lines.shift(),'prefettura,registro,serie,data_fonte,denominazione,forma,identificativo,stato,data_iscrizione,scadenza,data_domanda,sezioni,fonte,denominazione_originale,annotazione_societaria,abbreviazione,unipersonale_esplicita,denominazione_precedente,tipo_annotazione,data_annotazione');
+  assert.equal(lines.shift(),'prefettura,registro,serie,data_fonte,denominazione,forma,identificativo,stato,data_iscrizione,scadenza,data_domanda,sezioni,fonte,denominazione_originale,annotazione_societaria,abbreviazione,unipersonale_esplicita,denominazione_precedente,tipo_annotazione,data_annotazione,id_presenza,codici_fonte,stato_fonte');
   const actual=lines.map(line=>{
     const fields=line.match(/"(?:[^"]|"")*"/g);
-    assert.equal(fields.length,20);
+    assert.equal(fields.length,23);
     assert.equal(fields.join(','),line);
     const cells=fields.map(field=>field.slice(1,-1).replaceAll('""','"'));
     for(const cell of cells)assert.doesNotMatch(cell.normalize('NFKC'),/^[\s\p{Cf}]*[=+@-]|[\x00-\x1f\x7f]/u);
-    return [cells[2],cells[3],cells[6],cells[7],cells[12],cells[4],cells[13],cells[14],cells[15],cells[16],cells[17],cells[18],cells[19]];
+    return [cells[2],cells[3],cells[6],cells[7],cells[12],cells[4],cells[13],cells[14],cells[15],cells[16],cells[17],cells[18],cells[19],cells[20],cells[21],cells[22]];
   });
-  const expected=series.flatMap(s=>s.rows.map(r=>[s.key,s.date,r.identifier,r.status,s.url,r.name,r.source_name||r.name,r.annotation||'',r.abbreviation||'',r.single_member?'sì':'',r.previous_name||'',r.annotation_type||'',r.annotation_date||'']));
+  const expected=series.flatMap(s=>s.rows.map(r=>[s.key,s.date,r.identifier,r.status,s.url,r.name,r.source_name||r.name,r.annotation||'',r.abbreviation||'',r.single_member?'sì':'',r.previous_name||'',r.annotation_type||'',r.annotation_date||'',r.position||'',(r.source_codes||[]).map(c=>c.kind+' '+c.value+(c.valid?'':' · controllo formale fallito')).join(' | '),r.status_text||r.status]));
   assert.deepEqual(actual.sort(),expected.sort());
   await file.delete();
 }
@@ -92,9 +92,10 @@ async function checkCsv(page,series){
       await status.selectOption('pending');
       assert.equal(await total(),pending.length);
       assert.ok(await page.locator('#pos-prev').isDisabled());
-      const item=pending.find(r=>!r.name)||pending[0];
+      const alone=r=>!r.position&&r.identifier&&!pending.some(x=>x!==r&&(x.identifier===r.identifier||x.source_codes?.some(c=>c.value===r.identifier)));
+      const item=pending.find(r=>alone(r)&&!r.name)||pending.find(alone);
       await query.fill(item.identifier);
-      assert.equal(await total(),pending.filter(r=>r.identifier===item.identifier).length);
+      assert.equal(await total(),pending.filter(r=>r.identifier===item.identifier||r.source_codes?.some(c=>c.value===item.identifier)).length);
       const first=table.first();
       await first.locator('summary').click();
       assert.equal(await first.locator('.pos-fields b').first().textContent(),item.identifier);
@@ -103,6 +104,20 @@ async function checkCsv(page,series){
       assert.equal(await first.locator('a').getAttribute('href'),source.url);
       assert.ok((await first.locator('.pos-date').textContent()).includes(displayDate(source.date)));
       assert.ok(await fits());
+      const independent=pending.filter(r=>r.position).sort((a,b)=>b.position.length-a.position.length)[0];
+      if(independent){
+        if(/\/\d{2,}$/.test(independent.position)){
+          const prefix=independent.position.slice(0,-1);
+          await query.fill(prefix);
+          assert.equal(await total(),pending.filter(r=>r.position===prefix).length);
+        }
+        await query.fill(independent.position);
+        assert.equal(await total(),1);
+        assert.equal(await table.first().locator('strong').textContent(),independent.name);
+        await table.first().locator('summary').click();
+        assert.ok((await table.first().innerText()).includes(independent.position));
+        assert.ok(await fits());
+      }
       await query.fill('nessun-risultato-12345678901234567890');
       assert.equal(await total(),0);
       assert.ok(await page.locator('#company-csv').isDisabled());

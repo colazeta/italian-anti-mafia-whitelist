@@ -38,6 +38,41 @@ e scaricamento in JSON e CSV.
 Le integrazioni non sostituiscono le osservazioni prive di una corrispondenza
 verificata. I file storici restano riproducibili con i criteri originari.
 
+### Presenze di fonte senza collegamento automatico · 27 dicembre 2026
+
+Il curatore ha esteso il perimetro alle denominazioni delle imprese
+individuali, anche quando il campo contiene soltanto un nominativo.
+La consultazione serve a verificare la singola presenza alla data indicata.
+Un nome coincidente non autorizza un collegamento tra imprese o persone.
+
+- Si conserva la denominazione leggibile della riga, anche per forme
+  ignote, lasciando vuota la forma giuridica se non determinabile.
+- L'identificativo interno combina serie, data e ordinale nella proiezione
+  verificata. Non identifica un soggetto e non segue l'impresa nel tempo.
+- Si mantengono separati i valori numerici di 11 cifre riconosciuti nel
+  campo della fonte, con etichetta solo se esplicita, zeri iniziali e
+  indicazione di controllo formale. Non si scelgono codici tra più candidati.
+  I codici fiscali personali alfanumerici restano fuori da questa nuova
+  proiezione pubblica. Il riesame della diffusione integrale rimane aperto.
+- Le varianti conservano osservazioni separate. Una riga già rappresentata
+  viene sottratta una sola volta. Le corrispondenze ambigue sono rinviate.
+- Stato dell'edizione e dicitura di fonte sono distinti. Si conserva
+  la dicitura riconosciuta quando isolabile, altrimenti il valore del
+  campo source_status, anche se non classificabile. Nessuna deduzione
+  sugli esiti attuali o sulle cause. Il testo libero resta nella fonte.
+- Il CSV aggiunge id_presenza, codici_fonte e stato_fonte. In JSON
+  position riguarda le osservazioni aggiuntive, source_codes contiene
+  valore, etichetta e verifica formale. Le righe precedenti restano valide.
+
+[Verifica per edizione](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52104897615/job/161114381012).
+18.338 osservazioni dalla base, 2.168 dalle sostituzioni. 318 da riesaminare.
+Le 7.808 presenze documentali restano distinte. La prova della base è
+`7d40de1e7f372ccc214ef841bafa09bbb9a831db12134992eb643b886dfaff81`.
+Il derivato integrato contiene 7.484 record, 2.311.061 byte, impronta
+`ea6330d60faefd3664e0610a57372be153cd6c0c294b68264e047bc782692261`. La ricostruzione iniziale
+confronta il precedente indice verificato prima di pubblicare il nuovo.
+Il precedente indice è necessario per una riproduzione storica.
+
 ### Annotazioni e confronto con le presenze minime
 
 La parola «via» prima della forma giuridica è ammessa nella denominazione,
@@ -250,3 +285,33 @@ ha identificato 67 candidate e verificato 64 righe, di cui 48 con nome.
 L'impronta di chiavi, date e campi autorizzati è `ec402aff280bcb64144a17256c96422e619e92b79ab9cb82c72a8b9015784923`.
 Le serie sostituite e i codici già presenti non vengono aggiunti.
 Restano le finalità e i criteri di rettifica e riesame dell'indice societario.
+
+## Salerno · dati osservati il 26 dicembre 2026
+
+[Prova su 136 acquisizioni](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52110944813/job/161133574629).
+Selezione dei campi di fonte secondo le regole del 27 dicembre per ricerca
+e verifica delle singole presenze. Le 696 iscrizioni e 348 prime istanze
+sostituiscono altrettanti conteggi minimi. Le quattro istanze non risolte
+rimangono conteggiate. La data di osservazione non è una data di edizione.
+Una prima istanza con stato vuoto non attesta un procedimento in corso.
+L'ordinale si riferisce alla griglia delle 2.119 prime istanze, comprese
+quelle già riscontrate fra le iscritte. I settori non moltiplicano le righe.
+
+La proiezione conserva denominazione, codice numerico senza attribuirgli
+una tipologia, date e sezioni. Escluse sedi e note. Nessuna pubblicazione
+dei 414 periodi storici o dei 340 stati discordanti tramite questa decisione.
+La classificazione documentale della fonte rimane invariata. Il derivato
+di 431.820 byte è vincolato a entrambe le impronte di fonte e al digest
+`8966f590aa3af9310679163df7bb65113808841c0d910ebd061e7ac16bc934bd`.
+Per una rettifica rivalutare anche gli asset già distribuiti.
+
+### Revisione della spaziatura
+
+La [rilettura successiva](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52114352759/job/161144397747)
+conferma 696 iscrizioni e 351 prime istanze con denominazione consultabile.
+Il confronto tra le due letture avviene sulla grafia originale. Solo per
+tre prime istanze sono stati uniformati gli spazi nella resa del nome.
+Resta una riga con un possibile indicatore di recapito nel campo nome.
+Il derivato sostitutivo di 432.984 byte ha impronta
+`1af13c1104bf8097f380e760ff129c8b9d82333f5821e3f701003b60905edb19`.
+Il totale resta 1.048. Nessuna nuova valutazione sullo stato corrente.

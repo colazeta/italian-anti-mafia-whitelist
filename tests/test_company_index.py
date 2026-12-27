@@ -438,3 +438,72 @@ def test_public_annotation_fields_are_bound_to_source():
         with pytest.raises(ValueError):
             public_artifact.validate_index(data)
         row[field] = original
+
+
+def test_source_positions_keep_observations_distinct():
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.source_positions import literal
+    batch = script("residual_review").batch
+    group = dict(key="a", date="2026-01-01", total=4, rows=[])
+    row = dict(source_key="a", reference_date=group["date"], name="Mario Rossi", source_status="pending",
+               identifiers=[], identifier_field_raw="")
+    pair = dict(row, identifiers=["12345678903","01234567897"], identifier_field_raw="12345678903 / 01234567897")
+    invalid = dict(row, name="Trasporti di Mario Rossi", identifiers=["12345678904"], identifier_field_raw="12345678904")
+    personal = dict(row, identifiers=["XXXXXX00X00X000X"], identifier_field_raw="XXXXXX00X00X000X")
+    items, counts = batch([row, pair, invalid, personal], [group], {"a"})
+    assert len({r["position"] for _, _, r in items}) == counts["visible"] == 4
+    assert all(not r["identifier"] for _, _, r in items)
+    assert counts["invalid"] == counts["multiple"] == counts["personal"] == 1
+    assert b"XXXXXX00X00X000X" not in encode(items)
+    assert literal("Rossi CF XXXXXX00X00X000X", companies) is None
+    assert literal("Mario Rossi Via Roma 23", companies) is None
+    remaining, stats = batch([row, pair, invalid, personal], [group], {"a"}, {("a", 1)})
+    assert len(remaining) == 3 and stats["already_proposed"] == 1
+    group["rows"] = [r for _, _, r in items]
+    assert not batch([row, pair, invalid, personal], [group], {"a"})[0]
+
+
+def test_source_fields_bound_to_edition():
+    from white_list_archive.publishing import public_artifact
+    item = dict(identifier="", position="a/2026-01-01/1", name="Mario Rossi", form="",
+                status="other_or_unknown", status_text="in verifica", listed="", expiry="",
+                application="", sections=[], source_codes=[dict(kind="CF", value="12345678904", valid=False)])
+    group = dict(key="a", authority="roma", label="Roma", register="white", date="2026-01-01",
+                 url="https://prefettura.interno.gov.it/it", population="listed", total=2, rows=[item])
+    data = dict(schema_version=1, series=[group])
+    public_artifact.validate_index(data)
+    for change in (dict(position="b/2026-01-01/1"), dict(identifier="12345678904"),
+                   dict(status_text="Mario Rossi"), dict(form="SRL"), dict(name="Alfa PEC x@example.it"),
+                   dict(source_codes=[dict(kind="CF", value="XXXXXX00X00X000X", valid=False)])):
+        group["rows"] = [dict(item, **change)]
+        with pytest.raises(ValueError):
+            public_artifact.validate_index(data)
+    group["rows"] = [item, item]
+    with pytest.raises(ValueError):
+        public_artifact.validate_index(data)
+
+
+def test_salerno_verified_documentary_overlay():
+    from white_list_archive.publishing import public_artifact
+    from white_list_archive.publishing.documentary_depth import groups, source_cells
+    applicant = next(s for s in groups("salerno") if s["population_scope"] == "applicant")
+    key = applicant["source_key"]
+    item = dict(identifier="12345678903", position=key+"/2026-12-26/2119", name="Alfa SRL", form="SRL",
+                status="documented_request", status_text="documented_request", listed="", expiry="",
+                application="2026-06-15", sections=["I"], source_codes=[dict(kind="fonte", value="12345678903", valid=True)])
+    group = dict(key=key, authority="salerno", label=applicant["authority_name"], register=applicant["register_key"],
+                 date="2026-12-26", url=applicant["source_url"], population="applicant", total=352, rows=[item])
+    public_artifact.validate_index(dict(schema_version=1, series=[group]))
+    assert source_cells(applicant, None) == {"documented_request": 352}
+    with pytest.raises(ValueError):
+        source_cells(applicant, group)
+    group["rows"] = [dict(item, position=key+"/2026-12-26/"+str(i)) for i in range(1,352)]
+    assert source_cells(applicant, group) == {"withheld": 1}
+    for change in (dict(total=351), dict(date="2026-12-27"), dict(population="listed")):
+        with pytest.raises(ValueError):
+            source_cells(applicant, dict(group, **change))
+    item["status"] = "pending"
+    with pytest.raises(ValueError):
+        public_artifact.validate_index(dict(schema_version=1, series=[dict(group, rows=[item])]))
+    with pytest.raises(ValueError):
+        ci.salerno_series(b"[]")

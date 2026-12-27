@@ -76,7 +76,23 @@ def replay(key, directory):
         import depth_salerno
         sectors, pages = parts[55:65], parts[2:55]
         audit = {}
-        result = depth_salerno.review(sectors, pages, audit=audit)
+        from white_list_archive.publishing import companies
+        positions, diagnostics = [], {}
+        history = {}
+        result = depth_salerno.review(sectors, pages, audit=audit, positions=positions, diagnostics=diagnostics, spacing=True, history=history)
+        tables._save(directory / "tables.json", json.dumps(history, ensure_ascii=False).encode())
+        for role in ("listed", "applicant"):
+            require(diagnostics.get(role + "_ready", 0) + diagnostics.get(role + "_review", 0) == result[role])
+        for prefix, total in (("first_", "request_invalid_first"), ("status_", "request_status")):
+            require(sum(v for k, v in diagnostics.items() if k.startswith(prefix)) == audit.get(total, 0))
+        require(sum(v for k, v in diagnostics.items() if k.startswith("hold_")) ==
+                sum(diagnostics.get(role + "_review", 0) for role in ("listed", "applicant")))
+        require(sum(v for k, v in diagnostics.items() if k.startswith("hint_")) ==
+                diagnostics.get("status_other", 0) ==
+                diagnostics.get("update_present", 0) + diagnostics.get("update_empty", 0))
+        result.update(diagnostics)
+        body = companies.encode(sorted(positions, key=companies.encode))
+        result.update(projection_bytes=len(body), projection_sha256=tables._hash(body))
         result.update(audit)
         result.update(listed_sha256=bundle(sectors), applicant_sha256=bundle(pages))
     elif key == "sondrio":
@@ -106,6 +122,22 @@ def safe(key, result):
             require(type(result[k]) is int and 0 <= result[k] <= 10000)
             report[k] = result[k]
     if key == 'salerno':
+        if "projection_sha256" in result:
+            require(re.fullmatch("[a-f0-9]{64}", result["projection_sha256"]))
+            require(type(result["projection_bytes"]) is int and 0 < result["projection_bytes"] <= 2_000_000)
+            report.update(projection_sha256=result["projection_sha256"], projection_bytes=result["projection_bytes"])
+            for name in ("listed_ready", "listed_review", "applicant_ready", "applicant_review",
+                         "first_name_or_seat", "first_key_shape", "first_check_digit", "first_date",
+                         "first_activity", "status_blank", "status_expiry_differs", "status_other",
+                         "hold_code", "hold_contact_or_digits", "hold_leading_sign", "hold_spacing", "hold_control",
+                         "hold_mixed_marker", "hold_via", "hold_typography", "hold_alphabet", "hold_other",
+                         "hint_update", "hint_renewal", "hint_deadline", "hint_suspension", "hint_removal",
+                         "hint_negative", "hint_review", "hint_registration", "hint_unclassified",
+                         "update_present", "update_empty", "marker_identifier", "marker_contact",
+                         "marker_address", "marker_other"):
+                n = result.get(name, 0)
+                require(type(n) is int and 0 <= n <= result["applicant_rows"])
+                report[name] = n
         for prefix in ('sector_', 'request_'):
             for cause in ('invalid_first', 'ambiguous', 'status_only', 'sector_conflict',
                           'identity', 'status', 'update', 'dates', 'chronology', 'unmatched',
@@ -127,8 +159,16 @@ def run(key, directory, stage):
     stage["step"] = "offline"
     child = subprocess.run([sys.executable, __file__, key, str(directory)], env={"PYTHONUTF8": "1"},
                            capture_output=True, timeout=800, check=True)
+    report = safe(key, json.loads(child.stdout))
+    if key == "salerno":
+        from observation_history import encoded, retain
+        history = json.loads(tables._read(directory / "tables.json", tables.LIMIT))
+        for field, role in (("sectors", "listed"), ("applications", "applicant")):
+            require(sum(map(len, history[field])) == report[role + "_rows"])
+        report["history_digest"] = retain(store, "source", encoded(dict(
+            authority=key, observed_on="2026-12-26", receipts=proof, tables=history)))
     return dict(authority=key, archive_readback_verified=True, files=len(proof), observed_on="2026-12-26",
-                reference_date=None, approved=False, publications=0, **safe(key, json.loads(child.stdout)))
+                reference_date=None, approved=False, publications=0, **report)
 
 
 def main(args):

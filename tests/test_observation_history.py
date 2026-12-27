@@ -1,0 +1,111 @@
+"""Private archive fixtures only, without external traffic."""
+import gzip
+import io
+from types import SimpleNamespace
+import pytest
+
+
+@pytest.fixture
+def history(monkeypatch):
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    import observation_history
+    return observation_history
+
+
+class Memory:
+    def __init__(self):
+        self.items = {}
+        self.client = self
+        self.config = SimpleNamespace(bucket="private")
+
+    def put_object(self, **args):
+        assert args["IfNoneMatch"] == "*"
+        if args["Key"] in self.items:
+            error = RuntimeError()
+            error.response = {"Error": {"Code": "412"}}
+            raise error
+        self.items[args["Key"]] = args["Body"]
+
+    def get_object(self, **args):
+        return {"Body": io.BytesIO(self.items[args["Key"]])}
+
+
+def test_complete_versions_and_repeated_occurrences(history):
+    store = Memory()
+    rows = [{"status": "expired_observed"}]*2 + [{"status": "renewal_update_in_progress"}]
+    original = history.encoded(rows)
+    key = history.retain(store, "observations", original)
+    assert history.retain(store, "observations", original) == key
+    assert history.retain(store, "observations", history.encoded(rows[1:])) != key
+    assert len(store.items) == 2 and gzip.decompress(next(iter(store.items.values()))) == original
+    store.items[next(iter(store.items))] = gzip.compress(b"changed")
+    with pytest.raises(ValueError):
+        history.retain(store, "observations", original)
+
+
+def test_reference_inventory_keeps_repeated_capture_and_missing_authority(history):
+    entry = dict(capture_id="first", sha256="a"*64)
+    state = {"robots": {"a": {"resources": {"url": {"capture_history": [entry, dict(entry, capture_id="second")]}}},
+                        "b": {"resources": {}}}}
+    result = history.capture_index(Memory(), state, "a"*40)
+    assert (result["roster"], result["with_references"], result["references"]) == (2,1,2)
+
+
+def test_catalogue_proves_day_when_timestamp_is_null(history, monkeypatch):
+    from white_list_archive.storage import catalogue_recovery
+    from white_list_archive.storage import capture_catalogue
+    key = "reggio-emilia"
+    meta = history.OBSERVATIONS[key]
+    event = dict(sha256=meta["sha256"], captured_at=None, capture_id="legacy")
+    state = {"robots": {key: {"resources": {meta["url"]: {"capture_history": [event]}}},
+                        "reggio-calabria": {"resources": {}}}}
+    seen = []
+    def lookup(*args, **kwargs):
+        seen.append(kwargs["capture_id"])
+        return dict(resource_url=meta["url"], resolved_url=meta["url"], captured_at="2025-12-21"), {}
+    monkeypatch.setattr(capture_catalogue, "CaptureCatalogue", lambda store: None)
+    monkeypatch.setattr(catalogue_recovery, "load_catalogued_capture", lookup)
+    assert history.locate(None, [state]) == {} and seen == ["legacy"]
+
+
+def test_retention_selects_series_without_status_filter(history, tmp_path):
+    import json
+    from retain_editions import preserve
+    path = tmp_path / "edition.json"
+    path.write_text('{"changes":{"a":{}}}')
+    rows = [dict(source_key=k, source_status=s) for k, s in (
+        ("a", "expired_observed"), ("a", "renewal_update_in_progress"),
+        ("b", "expired_observed"), ("a", "expired_observed"))]
+    store = Memory()
+    report = preserve(store, path, {}, dict(records=rows))
+    assert (report["rows"], report["expired"], report["updating"]) == (3, 2, 1)
+    assert json.loads(gzip.decompress(next(iter(store.items.values()))))["records"] == rows[:2]+rows[3:]
+
+
+@pytest.mark.parametrize("key", ["reggio-emilia", "reggio-calabria"])
+def test_source_rows_keep_coordinates_nulls_and_repeats(history, key):
+    import json
+    from depth_reggio import save
+    store = Memory()
+    pages = [[], [[["header"], *([["test", None]] * history.OBSERVATIONS[key]["count"])],
+                  [["extra"]]]]
+    result = save(store, key, pages)
+    assert result["table_rows"] == result["distinct"] + 2
+    assert result["pages_without_tables"] == 1
+    assert json.loads(gzip.decompress(next(iter(store.items.values()))))["pages"] == pages
+    with pytest.raises(ValueError):
+        save(store, key, [[]])
+
+
+def test_balance_explains_each_row_and_preserves_duplicate(history):
+    import datetime as dt
+    from depth_reggio import balance
+    meta = dict(layout=[3, 1, 2], count=1)
+    row = ["Impresa", "Sede", "01/02/2025"]
+    pages = [[[["Denominazione", "Sede", "Data iscrizione"], row, row, [None]*3,
+               ["Impresa", "Sede", "?"], ["x", None, None]], [["other"]]]]
+    result = balance(meta, pages, [(0, i, row, dt.datetime(2025,2,1)) for i in [1,2]])
+    assert [r[3] for r in result] == ["header", "distinct", "repeat", "blank",
+                                     "unverified", "missing_field", "other_table"]
+    assert result[1][-1] == result[2][-1] and result[1][:3] != result[2][:3]

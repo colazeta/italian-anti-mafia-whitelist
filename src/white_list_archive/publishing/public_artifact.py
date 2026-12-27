@@ -249,6 +249,52 @@ def prefix_stem(value):
     return stem if form and form[1] else None
 
 
+def validate_position(group, row, seen):
+    from .source_positions import literal, TOKEN, OUTCOME
+    fields = set("position name form status status_text identifier source_codes listed expiry application sections".split())
+    if set(row) != fields:
+        raise ValueError("Unexpected source fields")
+    key = row["position"]
+    prefix = f'{group["key"]}/{group["date"]}/'
+    from .documentary_depth import SALERNO_ROWS
+    limit = group["total"]
+    if group["key"] in SALERNO_ROWS:
+        # The ordinal refers to the 2,119-row first-application grid.
+        limit = 2119
+        expected = "documented_listing" if group["population"] == "listed" else "documented_request"
+        if row["status"] != expected or row["status_text"] != expected:
+            raise ValueError("Wrong Salerno population")
+    elif row["status"] in {"documented_request", "documented_listing"}:
+        raise ValueError("Unexpected documentary status")
+    if (not isinstance(key, str) or not key.startswith(prefix) or key in seen
+            or not re.fullmatch("[1-9][0-9]{0,8}", key[len(prefix):])
+            or int(key[len(prefix):]) > limit):
+        raise ValueError("Invalid source position")
+    seen.add(key)
+    form = literal(row["name"], companies)
+    if (form is None or form != row["form"] or not isinstance(row["status"], str)
+            or row["status"] not in companies.STATUS | SOURCE_STATUSES
+            or not isinstance(row["status_text"], str) or not row["status_text"].isprintable()
+            or (row["status_text"] != row["status"] and not OUTCOME.fullmatch(row["status_text"]))
+            or any(companies._date(row[k]) != row[k] for k in ("listed", "expiry", "application"))
+            or type(row["sections"]) is not list or row["sections"] != companies._sections(row["sections"])):
+        raise ValueError("Invalid source observation")
+    ids = row["source_codes"]
+    if not isinstance(ids, list):
+        raise ValueError("Expected source codes")
+    for code in ids:
+        if (not isinstance(code, dict) or set(code) != {"value", "kind", "valid"}
+                or not isinstance(code["value"], str) or not TOKEN.fullmatch(code["value"])
+                or code["kind"] not in {"CF", "PIVA", "fonte"}
+                or code["valid"] is not companies.valid_number(code["value"])):
+            raise ValueError("Unexpected source code")
+    if row["identifier"] != "" and (len(ids) != 1 or not ids[0]["valid"] or row["identifier"] != ids[0]["value"]):
+        raise ValueError("Ambiguous identifier")
+
+
+SOURCE_STATUSES = {"documented_request", "documented_listing", "cancellation_related", "expired_observed", "other_or_unknown", "rejected_or_denied"}
+
+
 def _normalised(data):
     # Validate a copy against the original schema. The original source
     # value (including the qualifier) is always the value hashed and served.
@@ -258,7 +304,11 @@ def _normalised(data):
         if type(group["rows"]) is not list or len(group["rows"]) > group["total"]:
             raise ValueError("Invalid corporate row count")
         rows = []
+        seen = set()
         for row in group["rows"]:
+            if "position" in row:
+                validate_position(group, row, seen)
+                continue
             if "source_name" in row:
                 rich = bool(DETAILS.intersection(row))
                 derived = (structured if rich else parse)(row["source_name"], companies.FORMS)
@@ -297,7 +347,7 @@ def index_summary(data):
     return dict(schema_version=1, sha256=companies.digest(body), bytes=len(body), series=len(data["series"]),
                 authorities=len({s["authority"] for s in data["series"] if s["rows"]}),
                 observations=sum(s["total"] for s in data["series"]), corporate=len(rows),
-                identifiers=len({r["identifier"] for r in rows}), names=sum(bool(r["name"]) for r in rows))
+                identifiers=len({r["identifier"] for r in rows if r["identifier"]}), names=sum(bool(r["name"]) for r in rows))
 
 
 def main() -> None:

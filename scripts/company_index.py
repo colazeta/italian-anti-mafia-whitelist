@@ -96,9 +96,10 @@ def fetch(sha, entry):
 # Aggregate proof produced by the protected replay of the selected trial pairs.
 LEGACY_SHA = "234f170993c6b7ae92575695b68bb5d2851fd212082f4a93df39dd7d0478490c"
 STRUCTURED_SHA = "da7118551cbc14039916062e6c545a39aedb48ac72a9ec77eac134e88d093281"
-EXTRA_SHA = "c6b5f54d05bb272eced57300b34995b52efab7f59bf16d797232de741369ae23"
-EXTRA_BYTES = 1580222
-EXTRA_COUNT = 5316
+SOURCE_PROOF = "7d40de1e7f372ccc214ef841bafa09bbb9a831db12134992eb643b886dfaff81"
+EXTRA_SHA = "ea6330d60faefd3664e0610a57372be153cd6c0c294b68264e047bc782692261"
+EXTRA_BYTES = 2311061
+EXTRA_COUNT = 7484
 NAME_PROOF = "d9effc875d7f5b0774c095d7b725a12368cd92ccef6dc7d1d562adb9a9da5cde"
 INTERNAL_COUNT = 103
 INTERNAL_SHA = "4b96b46a54fe917e71865d1b71c424f9d13e9a1579ae743bdc7bf09b5fe4d56d"
@@ -143,7 +144,7 @@ def checked_extra(body):
     for key, day, item in rows:
         src = sources[key]
         if (day != src["reference_date"] or key not in allowed or companies._date(day) != day or not day
-                or not item.get('source_name')):
+                or not (item.get('source_name') or item.get('position'))):
             raise ValueError("Unexpected replacement metadata")
         from white_list_archive.publishing.public_artifact import validate_index
         validate_index(dict(schema_version=1, series=[dict(
@@ -179,7 +180,7 @@ def prepare_extra(directory):
     logging.disable(logging.CRITICAL)
     try:
         with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
-            body = measure(bundle=True, official=True, exact=True, partial=True, expanded=True)
+            body = measure(bundle=True, official=True, exact=True, partial=True, expanded=True, positions=True)
             checked_extra(body)
     except (Exception, SystemExit):
         raise ValueError("Reviewed replacement replay unavailable") from None
@@ -217,6 +218,68 @@ def add_extra(data, rows):
     return result, sum(map(len, extra.values()))
 
 
+from white_list_archive.publishing.documentary_depth import (
+    SALERNO_SHA, SALERNO_BYTES, SALERNO_ROWS, groups as documentary_groups, source_cells,
+)
+
+
+def salerno_series(body):
+    from white_list_archive.publishing.public_artifact import validate_index
+    if len(body) != SALERNO_BYTES or digest(body) != SALERNO_SHA:
+        raise ValueError("Unreviewed Salerno positions")
+    entries = json.loads(body)
+    result = []
+    for src in documentary_groups("salerno"):
+        key = src["source_key"]
+        items = [row for k, date, row in entries if (k, date) == (key, src["reference_date"])]
+        group = dict(key=key, label=src["authority_name"], authority="salerno",
+                     register=src["register_key"], date=src["reference_date"], population=src["population_scope"],
+                     url=src["source_url"], total=src["presences"], rows=sorted(items, key=encode))
+        source_cells(src, group)
+        result.append(group)
+    if len(entries) != sum(SALERNO_ROWS.values()):
+        raise ValueError("Salerno release mismatch")
+    validate_index(dict(schema_version=1, series=result))
+    return result
+
+
+def fetch_salerno():
+    url = f"{REPO}/releases/download/companies-{SALERNO_SHA}/{SALERNO_SHA}.json"
+    return salerno_series(snapshot.download(url, SALERNO_BYTES))
+
+
+def missing_salerno():
+    try:
+        fetch_salerno()
+    except HTTPError as exc:
+        if exc.code != 404:
+            raise
+        return True
+    return False
+
+
+def prepare_salerno(directory):
+    if not missing_salerno():
+        return 0
+    import logging
+    from contextlib import redirect_stdout, redirect_stderr
+    from salerno_release import reproduce
+    prior = logging.root.manager.disable
+    logging.disable(logging.CRITICAL)
+    try:
+        with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
+            raw = reproduce()
+            salerno_series(raw)
+    except (Exception, SystemExit):
+        raise ValueError("Salerno replay unavailable") from None
+    finally:
+        logging.disable(prior)
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (directory / (SALERNO_SHA + ".json")).open("xb") as target:
+        target.write(raw)
+    return 1
+
+
 def probe():
     missing = False
     for sha, entry in reviews().items():
@@ -226,11 +289,11 @@ def probe():
             if exc.code != 404:
                 raise
             missing = True
-    output('missing', missing or missing_extra())
+    output('missing', missing or missing_extra() or missing_salerno())
 
 
 def prepare(directory, *, include_extra=False):
-    generated = prepare_extra(directory) if include_extra else 0
+    generated = (prepare_extra(directory) + prepare_salerno(directory)) if include_extra else 0
     for sha, entry in reviews().items():
         receipt = ROOT/'review_receipts'/entry[0].name
         if receipt.exists() or receipt.is_symlink():
@@ -260,15 +323,20 @@ def retain(directory):
     if not paths:
         raise ValueError('No verified corporate assets')
     for path in paths:
-        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or (path.stem != EXTRA_SHA and path.stem not in pins):
+        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or (path.stem not in (EXTRA_SHA, SALERNO_SHA) and path.stem not in pins):
             raise ValueError('Unexpected corporate asset')
-        if path.stem == EXTRA_SHA:
+        if path.stem == SALERNO_SHA:
+            salerno_series(path.read_bytes())
+        elif path.stem == EXTRA_SHA:
             checked_extra(path.read_bytes())
         else:
             checked(path.read_bytes(), *pins[path.stem])
     for path in paths:
         sha = path.stem
-        if sha == EXTRA_SHA:
+        if sha == SALERNO_SHA:
+            title = "Salerno · osservazioni del 26 dicembre 2026"
+            notes = f"Iscrizioni e prime istanze documentate. {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/README.md"
+        elif sha == EXTRA_SHA:
             title = "Riesame delle forme societarie nelle edizioni sostitutive"
             notes = f"Verifica e limiti {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/README.md"
         else:
@@ -281,7 +349,9 @@ def retain(directory):
                         '--notes',notes],check=True)
         for attempt in range(5):
             try:
-                if sha == EXTRA_SHA:
+                if sha == SALERNO_SHA:
+                    fetch_salerno()
+                elif sha == EXTRA_SHA:
                     fetch_extra()
                 else:
                     fetch(sha, pins[sha])
@@ -850,8 +920,12 @@ def build(preview=False, site=SITE):
     except HTTPError as exc:
         if not preview or exc.code != 404:
             raise
-        official = []
-        print("Preview only. Awaiting verified replacement supplement.")
+        old = "c6b5f54d05bb272eced57300b34995b52efab7f59bf16d797232de741369ae23"
+        prior_release = snapshot.download(f"{REPO}/releases/download/companies-{old}/{old}.json", 1580222)
+        if digest(prior_release) != old:
+            raise ValueError("Invalid preview reference")
+        official = json.loads(prior_release)
+        print("Preview only. Awaiting verified source observations.")
     legacy = snapshot.download(f"{REPO}/releases/download/companies-{LEGACY_SHA}/{LEGACY_SHA}.json", 5339)
     if len(legacy) != 5339 or digest(legacy) != LEGACY_SHA:
         raise ValueError("Changed historical supplement")
@@ -927,6 +1001,8 @@ def build(preview=False, site=SITE):
                     raise ValueError("Partial coverage changed")
                 partial_keys.add(key)
                 current[key] = active[key]
+    positions = [entry for entry in official if "position" in entry[2]]
+    official = [entry for entry in official if "position" not in entry[2]]
     apply_official(data, evidence + official, current, existing_only=partial_keys)
     if digest(body) == REVIEWED_REGISTRY:
         restore_edition_names(data, registry["records"], original & frozen, allow_repeated=True)
@@ -942,6 +1018,42 @@ def build(preview=False, site=SITE):
                 types[row["annotation_type"]] += 1
         group["rows"].sort(key=encode)
     print(encode(dict(annotation_types=types)).decode())
+    if digest(body) == REVIEWED_REGISTRY:
+        from residual_review import batch
+        additions_by_source, metrics = batch(registry["records"], data["series"], original & frozen)
+        if original == frozen and digest(encode(additions_by_source)) != SOURCE_PROOF:
+            raise ValueError("Unreviewed source observations")
+        # A later selection can retire keys, never introduce new source
+        # records here. Each surviving row comes from the pinned registry.
+        if not original.issubset(frozen):
+            raise ValueError("Unreviewed source edition")
+        positions.extend(additions_by_source)
+    groups = {g["key"]: g for g in data["series"]}
+    metrics = Counter()
+    for k, day, row in positions:
+        if k not in current or k in partial_keys or current[k] != day:
+            continue
+        groups[k]["rows"].append(row)
+        metrics["published"] += 1
+        metrics["no_form"] += int(not row["form"])
+        metrics["multiple_codes"] += int(len(row["source_codes"]) > 1)
+        metrics["invalid_code"] += int(any(not i["valid"] for i in row["source_codes"]))
+        metrics["no_display_code"] += int(not row["source_codes"])
+        metrics["other_status"] += int(row["status"] not in companies.STATUS)
+    for group in data["series"]:
+        group["rows"].sort(key=encode)
+    print(encode(dict(source_positions=metrics)).decode())
+    if all(src in national["series"] for src in documentary_groups("salerno")):
+        try:
+            salerno = fetch_salerno()
+        except HTTPError as exc:
+            if not preview or exc.code != 404:
+                raise
+            print("Salerno pending verified replay on main")
+        else:
+            data["series"].extend(salerno)
+            data["series"].sort(key=lambda s: s["key"])
+            print(encode(dict(salerno_verified={g["key"]: len(g["rows"]) for g in salerno})).decode())
     after = summary_names(data)
     coverage = {s["source_key"]: s.get("coverage", "national") for s in national["series"]}
     remaining = Counter()

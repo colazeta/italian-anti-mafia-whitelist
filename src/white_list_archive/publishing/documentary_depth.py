@@ -120,3 +120,34 @@ def validate(rows):
                 raise ValueError('Unreviewed external observation')
     if expected:
         raise ValueError('Incomplete documentary selection')
+
+
+# Source selection remains documentary. An independently reviewed derivative
+# may complete observations without changing the source total or date basis.
+SALERNO_SHA = "1af13c1104bf8097f380e760ff129c8b9d82333f5821e3f701003b60905edb19"
+SALERNO_BYTES = 432984
+SALERNO_ROWS = {"salerno-listed-observed-20261226": 696, "salerno-applicant-observed-20261226": 351}
+SALERNO_INPUTS = {
+    "listed": "72cc151ba02288a13a553fb4cc232da08d38c8fa8ba807dbd97d31fbd8c2389c",
+    "applicant": "ebffc7d8bffb3f05ba9f70dc494119d94ded535bf499a9287ffaa36d6f8b333e",
+}
+
+
+def source_cells(source, group):
+    role = source["population_scope"]
+    label = {"listed": "documented_listing", "applicant": "documented_request"}[role]
+    total = source["presences"]
+    if total < 10:
+        raise ValueError("Unsafe documentary cohort: invalid total")
+    if group is None:
+        return {label: total}
+    key = source["source_key"]
+    if (key not in SALERNO_ROWS or source not in groups("salerno")
+            or source["sha256"] != SALERNO_INPUTS[role]
+            or group["total"] != total or len(group["rows"]) != SALERNO_ROWS[key]
+            or any(group[a] != source[b] for a, b in (
+                ("key", "source_key"), ("authority", "authority_key"), ("register", "register_key"),
+                ("population", "population_scope"), ("date", "reference_date"), ("url", "source_url")))
+            or any(row["status"] != label for row in group["rows"])):
+        raise ValueError("Unsafe documentary cohort: unreviewed rows")
+    return {"withheld": total - len(group["rows"])} if len(group["rows"]) < total else {}

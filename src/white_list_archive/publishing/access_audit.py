@@ -21,10 +21,11 @@ def partition(national, companies, minimal):
             raise ValueError('Invalid edition or multiplicity')
         residual = sum(cells.values())
         if kind == 'documentary_only':
-            label = {'listed': 'documented_listing', 'applicant': 'documented_request'}
-            if key in index or total < 10 or cells != {label[source['population_scope']]: total}:
-                raise ValueError('Invalid documentary partition')
-            count = 0
+            from .documentary_depth import source_cells
+            group = index.get(key)
+            if cells != source_cells(source, group):
+                raise ValueError("Invalid documentary partition")
+            count = len(group["rows"]) if group else 0
         else:
             company = index.get(key)
             if (kind not in ('national', 'corporate_only') or not company

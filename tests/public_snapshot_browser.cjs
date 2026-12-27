@@ -42,9 +42,17 @@ for(const n of documents){
   assert.equal(n.date_basis,'observation');
   assert.equal(n.reference_date,expanded.get(n.authority_key)?.[n.population_scope]?.[1]||recentDocuments.get(n.authority_key)?.[1]||'2026-12-21');
   assert.match(n.sha256,/^[a-f0-9]{64}$/);
+  if(n.authority_key==='salerno'&&corporateSeries.some(s=>s.key===n.source_key)){
+    const group=corporateSeries.find(s=>s.key===n.source_key);
+    const listed=n.population_scope==='listed';
+    assert.equal(group.rows.length,listed?696:351);
+    assert.ok(group.rows.every(r=>r.status===(listed?'documented_listing':'documented_request')));
+    assert.deepEqual(minimalData.series[n.source_key].cells,listed?{}:{withheld:1});
+    continue;
+  }
   assert.deepEqual(minimalData.series[n.source_key].cells,{[n.population_scope==='listed'?'documented_listing':'documented_request']:n.presences});
 }
-const selectedSeries=nationalData.series.filter(n=>!documents.includes(n)).map(n=>{
+const selectedSeries=nationalData.series.filter(n=>!documents.includes(n)||corporateSeries.some(s=>s.key===n.source_key)).map(n=>{
   const s=corporateSeries.find(item=>item.key===n.source_key);
   assert.equal(s.date,n.reference_date);
   assert.equal(n.coverage==='corporate_only'?s.rows.length:s.total,n.presences);
@@ -465,6 +473,25 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       for(const [key,expected] of expanded){
         await page.locator('#national-authority').selectOption(key);
         const groups=documents.filter(s=>s.authority_key===key);
+        if(key==='salerno'&&corporateSeries.some(s=>s.authority===key)){
+          assert.equal(corporateSeries.filter(s=>s.authority===key).length,2);
+          assert.equal(await page.locator('#pos-query').isVisible(),true);
+          assert.equal(dateNumber((await page.locator('#pos-count').innerText()).split(' ')[0]),1048);
+          for(const row of groups){
+            await page.locator('#company-series').selectOption(row.source_key);
+            const summary=page.locator('#pos-list summary').first();
+            const listed=row.population_scope==='listed';
+            assert.equal(dateNumber((await page.locator('#pos-count').innerText()).split(' ')[0]),listed?696:352);
+            assert.ok((await summary.innerText()).includes(listed?'Iscrizione riportata':'Domanda documentata'));
+            assert.ok((await summary.innerText()).includes('Osservata il 26/12/2026'));
+            assert.equal(await page.locator('#company-csv').isEnabled(),true);
+            await summary.click();
+            if(!listed)assert.ok((await page.locator('#pos-list details[open]').innerText()).includes('stato attuale non indicato'));
+            assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+          }
+          await page.locator('#company-series').selectOption('all');
+          continue;
+        }
         assert.equal(await page.locator('#pos-state').isVisible(),false);
         assert.equal(groups.length,Object.keys(expected).length);
         const sum=Object.values(expected).reduce((a,[n])=>a+n,0);
