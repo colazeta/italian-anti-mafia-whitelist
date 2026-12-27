@@ -55,3 +55,14 @@ Le 15 serie già sostituite sono escluse. Le ulteriori sostituzioni ritirano
 le righe precedenti senza estendere questa decisione ai nuovi dati. Un diverso
 registro di base richiede un riesame. Si applicano i canali di rettifica e
 le verifiche di riuso dell'indice. Riferimento operativo #759.
+
+
+### Riesame delle denominazioni del 27 dicembre
+
+La decisione successiva per le medesime 373 presenze estende il controllo
+sul nome alla dicitura finale «unipersonale» o «a socio unico». L'indice
+mostra la denominazione originale completa quando la parte che precede la
+dicitura supera le verifiche di pubblicazione del nome e tutte le occorrenze
+dello stesso codice nel registro coincidono. Le altre denominazioni restano
+da verificare. La verifica delle precedenti edizioni usa il filtro storico.
+La ricerca per nome e lo scaricamento usano la stessa stringa della fonte.
