@@ -66,3 +66,15 @@ def test_boundary(check, monkeypatch, capsys):
     assert check.main(["sondrio"]) == 1
     out, err = capsys.readouterr()
     assert "PRIVATE" not in out + err and "blocked" in out
+
+
+def test_six_cohort_incomplete_readback_is_visible(check, monkeypatch, capsys):
+    from documentary_six import SOURCES
+    outcomes = {key: {"digest":"b" * 64, "rows":20, "names":19, "size":500} for key in SOURCES}
+    monkeypatch.setattr(check,"run",lambda *_: {"six_sources":outcomes})
+    assert check.main(["salerno"]) == 0
+    outcomes[SOURCES[1]] = {"unverified":"retention"}
+    assert check.main(["salerno"]) == 1
+    assert "retention" in capsys.readouterr().out
+    outcomes.pop(SOURCES[1])
+    assert check.main(["salerno"]) == 1
