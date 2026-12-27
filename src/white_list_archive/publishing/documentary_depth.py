@@ -133,6 +133,29 @@ SALERNO_INPUTS = {
 }
 
 
+# Authority, source digest, approved derivative digest and length.
+REGGIO = {
+    "reggio-emilia-observed-20261221": ("reggio-emilia", "listed", 1000,
+        "38ed86dec9852fb1d70fd59a57a36da140515af894b4433f1ecb0cd075bb58a2",
+        "f29b29649f8c99c72cd3e666cb4d43e74d11b3f978e4e073b1f3197e8d9b15cc", 318810),
+    "reggio-calabria-observed-20261221": ("reggio-calabria", "applicant", 669,
+        "4268aaaeb290cdd78e807b17ce4f32c62ae9c0e435c880fb64ddaf2cb830b791",
+        "020e92e642f70adafa634a106d00e6c5a8d7020481d1bbdc45932f521f00a6d2", 223507),
+}
+
+
+def reggio_source(key):
+    from .observations import AUTHORITY_NAMES, OBSERVATIONS
+    authority, role, count, sha, _, _ = REGGIO[key]
+    meta = OBSERVATIONS[authority]
+    if (meta["sha256"], meta["count"], meta["role"], meta["observed_on"]) != (sha, count, role, "2026-12-21"):
+        raise ValueError("Recheck documentary source")
+    return dict(authority_key=authority, authority_name=AUTHORITY_NAMES.get(authority, "Prefettura di "+authority.title()),
+                register_key=authority+"-white-list", source_key=key, population_scope=role,
+                reference_date="2026-12-21", presences=count, coverage="documentary_only",
+                date_basis="observation", source_url=meta["url"], sha256=sha, digest_basis="raw")
+
+
 def source_cells(source, group):
     role = source["population_scope"]
     label = {"listed": "documented_listing", "applicant": "documented_request"}[role]
@@ -142,9 +165,13 @@ def source_cells(source, group):
     if group is None:
         return {label: total}
     key = source["source_key"]
-    if (key not in SALERNO_ROWS or source not in groups("salerno")
-            or source["sha256"] != SALERNO_INPUTS[role]
-            or group["total"] != total or len(group["rows"]) != SALERNO_ROWS[key]
+    expected = SALERNO_ROWS.get(key)
+    if key in REGGIO:
+        approved = source == reggio_source(key)
+        expected = REGGIO[key][2]
+    else:
+        approved = key in SALERNO_ROWS and source in groups("salerno") and source["sha256"] == SALERNO_INPUTS[role]
+    if (not approved or group["total"] != total or len(group["rows"]) != expected
             or any(group[a] != source[b] for a, b in (
                 ("key", "source_key"), ("authority", "authority_key"), ("register", "register_key"),
                 ("population", "population_scope"), ("date", "reference_date"), ("url", "source_url")))
