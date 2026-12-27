@@ -38,7 +38,7 @@ def partial_names():
     return result, stats
 
 
-def measure(*, bundle=False, revised=False, official=False, exact=False, partial=False, expanded=False):
+def measure(*, bundle=False, revised=False, official=False, exact=False, partial=False, expanded=False, positions=False):
     replacement_rows = []
     from company_index import restore_edition_names, apply_official
     local_entries = []
@@ -119,6 +119,9 @@ def measure(*, bundle=False, revised=False, official=False, exact=False, partial
             from residual_review import proposals
             additions_v2 = proposals(replacement_rows, seen)
             detailed = companies.encode(sorted(corporate + local_entries + matched + additions_v2, key=companies.encode))
+            if positions:
+                from residual_review import census
+                return census(replacement_rows, seen, package=json.loads(detailed))
             if expanded:
                 return detailed
         if partial:
@@ -128,8 +131,11 @@ def measure(*, bundle=False, revised=False, official=False, exact=False, partial
     if bundle:
         return new if revised else payload
     from residual_review import census
-    audit = census(replacement_rows, seen)
-    return dict(residual_census=audit, expanded_bytes=len(detailed), expanded_count=len(json.loads(detailed)),
+    delta = []
+    audit = census(replacement_rows, seen, collect=delta)
+    release = companies.encode(sorted(json.loads(detailed) + delta, key=companies.encode))
+    return dict(position_bytes=len(release), position_count=len(json.loads(release)), position_sha=companies.digest(release),
+                residual_census=audit, expanded_bytes=len(detailed), expanded_count=len(json.loads(detailed)),
                 expanded_sha=companies.digest(detailed), partial_fields=dict(holds), combined_count=len(corporate) + len(local_entries) + len(matched),
                 combined_bytes=len(combined), combined_sha=companies.digest(combined),
                 exact_count=len(corporate) + len(local_entries), exact_bytes=len(updated),
