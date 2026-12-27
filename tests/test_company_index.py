@@ -481,3 +481,29 @@ def test_source_fields_bound_to_edition():
     group["rows"] = [item, item]
     with pytest.raises(ValueError):
         public_artifact.validate_index(data)
+
+
+def test_salerno_verified_documentary_overlay():
+    from white_list_archive.publishing import public_artifact
+    from white_list_archive.publishing.documentary_depth import groups, source_cells
+    applicant = next(s for s in groups("salerno") if s["population_scope"] == "applicant")
+    key = applicant["source_key"]
+    item = dict(identifier="12345678903", position=key+"/2026-12-26/2119", name="Alfa SRL", form="SRL",
+                status="documented_request", status_text="documented_request", listed="", expiry="",
+                application="2026-06-15", sections=["I"], source_codes=[dict(kind="fonte", value="12345678903", valid=True)])
+    group = dict(key=key, authority="salerno", label=applicant["authority_name"], register=applicant["register_key"],
+                 date="2026-12-26", url=applicant["source_url"], population="applicant", total=352, rows=[item])
+    public_artifact.validate_index(dict(schema_version=1, series=[group]))
+    assert source_cells(applicant, None) == {"documented_request": 352}
+    with pytest.raises(ValueError):
+        source_cells(applicant, group)
+    group["rows"] = [dict(item, position=key+"/2026-12-26/"+str(i)) for i in range(1,349)]
+    assert source_cells(applicant, group) == {"withheld": 4}
+    for change in (dict(total=351), dict(date="2026-12-27"), dict(population="listed")):
+        with pytest.raises(ValueError):
+            source_cells(applicant, dict(group, **change))
+    item["status"] = "pending"
+    with pytest.raises(ValueError):
+        public_artifact.validate_index(dict(schema_version=1, series=[dict(group, rows=[item])]))
+    with pytest.raises(ValueError):
+        ci.salerno_series(b"[]")

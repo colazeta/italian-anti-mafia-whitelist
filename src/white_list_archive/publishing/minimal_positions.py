@@ -40,10 +40,10 @@ def render(folder, archive, companies):
     for row in national['series']:
         key = row['source_key']
         if row.get('coverage') == 'documentary_only':
-            if key in by_key or row['presences'] < 10:
-                raise ValueError('Unsafe documentary cohort')
-            status = {'listed': 'documented_listing', 'applicant': 'documented_request'}[row['population_scope']]
-            result[key] = dict(date=row['reference_date'], cells={status: row['presences']})
+            from .documentary_depth import source_cells
+            group = by_key.get(key)
+            result[key] = dict(date=row["reference_date"], cells=source_cells(row, group))
+            public += len(group["rows"]) if group else 0
             continue
         info = by_key[key]
         partial = row.get('coverage') == 'corporate_only'

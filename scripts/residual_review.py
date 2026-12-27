@@ -200,9 +200,10 @@ def census(replacements, keys, *, package=None, collect=None):
                 markers[why] += 1
             vacant[s["authority"]] += 1
     documentary = Counter()
+    covered = {s["key"]: len(s["rows"]) for s in published["series"]}
     for entry in national["series"]:
         if entry.get("coverage") == "documentary_only":
-            documentary[entry["authority_key"]] += entry["presences"]
+            documentary[entry["authority_key"]] += entry["presences"] - covered.get(entry["source_key"], 0)
     expected = sum(s["presences"] for s in active.values())
     expected -= sum(len(s["rows"]) for s in published["series"] if s["key"] in active)
     if (seen != set(active) or sum(totals.values()) != expected

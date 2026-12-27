@@ -218,6 +218,68 @@ def add_extra(data, rows):
     return result, sum(map(len, extra.values()))
 
 
+from white_list_archive.publishing.documentary_depth import (
+    SALERNO_SHA, SALERNO_BYTES, SALERNO_ROWS, groups as documentary_groups, source_cells,
+)
+
+
+def salerno_series(body):
+    from white_list_archive.publishing.public_artifact import validate_index
+    if len(body) != SALERNO_BYTES or digest(body) != SALERNO_SHA:
+        raise ValueError("Unreviewed Salerno positions")
+    entries = json.loads(body)
+    result = []
+    for src in documentary_groups("salerno"):
+        key = src["source_key"]
+        items = [row for k, date, row in entries if (k, date) == (key, src["reference_date"])]
+        group = dict(key=key, label=src["authority_name"], authority="salerno",
+                     register=src["register_key"], date=src["reference_date"], population=src["population_scope"],
+                     url=src["source_url"], total=src["presences"], rows=sorted(items, key=encode))
+        source_cells(src, group)
+        result.append(group)
+    if len(entries) != sum(SALERNO_ROWS.values()):
+        raise ValueError("Salerno release mismatch")
+    validate_index(dict(schema_version=1, series=result))
+    return result
+
+
+def fetch_salerno():
+    url = f"{REPO}/releases/download/companies-{SALERNO_SHA}/{SALERNO_SHA}.json"
+    return salerno_series(snapshot.download(url, SALERNO_BYTES))
+
+
+def missing_salerno():
+    try:
+        fetch_salerno()
+    except HTTPError as exc:
+        if exc.code != 404:
+            raise
+        return True
+    return False
+
+
+def prepare_salerno(directory):
+    if not missing_salerno():
+        return 0
+    import logging
+    from contextlib import redirect_stdout, redirect_stderr
+    from salerno_release import reproduce
+    prior = logging.root.manager.disable
+    logging.disable(logging.CRITICAL)
+    try:
+        with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
+            raw = reproduce()
+            salerno_series(raw)
+    except (Exception, SystemExit):
+        raise ValueError("Salerno replay unavailable") from None
+    finally:
+        logging.disable(prior)
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (directory / (SALERNO_SHA + ".json")).open("xb") as target:
+        target.write(raw)
+    return 1
+
+
 def probe():
     missing = False
     for sha, entry in reviews().items():
@@ -227,11 +289,11 @@ def probe():
             if exc.code != 404:
                 raise
             missing = True
-    output('missing', missing or missing_extra())
+    output('missing', missing or missing_extra() or missing_salerno())
 
 
 def prepare(directory, *, include_extra=False):
-    generated = prepare_extra(directory) if include_extra else 0
+    generated = (prepare_extra(directory) + prepare_salerno(directory)) if include_extra else 0
     for sha, entry in reviews().items():
         receipt = ROOT/'review_receipts'/entry[0].name
         if receipt.exists() or receipt.is_symlink():
@@ -261,15 +323,20 @@ def retain(directory):
     if not paths:
         raise ValueError('No verified corporate assets')
     for path in paths:
-        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or (path.stem != EXTRA_SHA and path.stem not in pins):
+        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or (path.stem not in (EXTRA_SHA, SALERNO_SHA) and path.stem not in pins):
             raise ValueError('Unexpected corporate asset')
-        if path.stem == EXTRA_SHA:
+        if path.stem == SALERNO_SHA:
+            salerno_series(path.read_bytes())
+        elif path.stem == EXTRA_SHA:
             checked_extra(path.read_bytes())
         else:
             checked(path.read_bytes(), *pins[path.stem])
     for path in paths:
         sha = path.stem
-        if sha == EXTRA_SHA:
+        if sha == SALERNO_SHA:
+            title = "Salerno · osservazioni del 26 dicembre 2026"
+            notes = f"Iscrizioni e prime istanze documentate. {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/README.md"
+        elif sha == EXTRA_SHA:
             title = "Riesame delle forme societarie nelle edizioni sostitutive"
             notes = f"Verifica e limiti {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/README.md"
         else:
@@ -282,7 +349,9 @@ def retain(directory):
                         '--notes',notes],check=True)
         for attempt in range(5):
             try:
-                if sha == EXTRA_SHA:
+                if sha == SALERNO_SHA:
+                    fetch_salerno()
+                elif sha == EXTRA_SHA:
                     fetch_extra()
                 else:
                     fetch(sha, pins[sha])
@@ -974,6 +1043,17 @@ def build(preview=False, site=SITE):
     for group in data["series"]:
         group["rows"].sort(key=encode)
     print(encode(dict(source_positions=metrics)).decode())
+    if all(src in national["series"] for src in documentary_groups("salerno")):
+        try:
+            salerno = fetch_salerno()
+        except HTTPError as exc:
+            if not preview or exc.code != 404:
+                raise
+            print("Salerno pending verified replay on main")
+        else:
+            data["series"].extend(salerno)
+            data["series"].sort(key=lambda s: s["key"])
+            print(encode(dict(salerno_verified={g["key"]: len(g["rows"]) for g in salerno})).decode())
     after = summary_names(data)
     coverage = {s["source_key"]: s.get("coverage", "national") for s in national["series"]}
     remaining = Counter()

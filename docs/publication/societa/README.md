@@ -285,3 +285,22 @@ ha identificato 67 candidate e verificato 64 righe, di cui 48 con nome.
 L'impronta di chiavi, date e campi autorizzati è `ec402aff280bcb64144a17256c96422e619e92b79ab9cb82c72a8b9015784923`.
 Le serie sostituite e i codici già presenti non vengono aggiunti.
 Restano le finalità e i criteri di rettifica e riesame dell'indice societario.
+
+## Salerno · dati osservati il 26 dicembre 2026
+
+[Prova su 136 acquisizioni](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52110944813/job/161133574629).
+Selezione dei campi di fonte secondo le regole del 27 dicembre per ricerca
+e verifica delle singole presenze. Le 696 iscrizioni e 348 prime istanze
+sostituiscono altrettanti conteggi minimi. Le quattro istanze non risolte
+rimangono conteggiate. La data di osservazione non è una data di edizione.
+Una prima istanza con stato vuoto non attesta un procedimento in corso.
+L'ordinale si riferisce alla griglia delle 2.119 prime istanze, comprese
+quelle già riscontrate fra le iscritte. I settori non moltiplicano le righe.
+
+La proiezione conserva denominazione, codice numerico senza attribuirgli
+una tipologia, date e sezioni. Escluse sedi e note. Nessuna pubblicazione
+dei 414 periodi storici o dei 340 stati discordanti tramite questa decisione.
+La classificazione documentale della fonte rimane invariata. Il derivato
+di 431.820 byte è vincolato a entrambe le impronte di fonte e al digest
+`8966f590aa3af9310679163df7bb65113808841c0d910ebd061e7ac16bc934bd`.
+Per una rettifica rivalutare anche gli asset già distribuiti.
