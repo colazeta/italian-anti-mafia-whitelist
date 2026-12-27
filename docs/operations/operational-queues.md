@@ -321,3 +321,13 @@ sono localizzate per pagina e riga di tabella, entrambe da uno. La data
 deve concordare tra lettori. Un nome difforme o misto resta solo nella
 fonte privata. Per altri sette PDF il recupero storico per digest conserva
 le tabelle prima dei filtri, senza attribuire una ricevuta o una nuova data.
+
+Rilettura [52123722048](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52123722048/job/161174264058).
+Le schede pubbliche delle due Reggio sono vincolate ai digest delle proiezioni
+e alle serie del 21 dicembre. Reggio Emilia, 1.000 iscrizioni senza ripartizione
+per regime, 989 nomi. Reggio Calabria, 669 domande, 668 nomi. Data di fonte
+e ID documentale per tutte. Nessun identificativo fiscale o esito dedotto.
+Il numero progressivo è interno alla proiezione e non identifica un'impresa.
+Residui esterni al conteggio, pagina/riga di tabella da uno: Emilia 7/12
+(disaccordo sulla data), Calabria 18/7 e 52/2 (data non interpretata),
+47/9 e 67/8 (sede assente). Preservare i cinque originali.
