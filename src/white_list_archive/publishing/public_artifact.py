@@ -256,9 +256,19 @@ def validate_position(group, row, seen):
         raise ValueError("Unexpected source fields")
     key = row["position"]
     prefix = f'{group["key"]}/{group["date"]}/'
+    from .documentary_depth import SALERNO_ROWS
+    limit = group["total"]
+    if group["key"] in SALERNO_ROWS:
+        # The ordinal refers to the 2,119-row first-application grid.
+        limit = 2119
+        expected = "documented_listing" if group["population"] == "listed" else "documented_request"
+        if row["status"] != expected or row["status_text"] != expected:
+            raise ValueError("Wrong Salerno population")
+    elif row["status"] in {"documented_request", "documented_listing"}:
+        raise ValueError("Unexpected documentary status")
     if (not isinstance(key, str) or not key.startswith(prefix) or key in seen
             or not re.fullmatch("[1-9][0-9]{0,8}", key[len(prefix):])
-            or int(key[len(prefix):]) > group["total"]):
+            or int(key[len(prefix):]) > limit):
         raise ValueError("Invalid source position")
     seen.add(key)
     form = literal(row["name"], companies)
@@ -282,7 +292,7 @@ def validate_position(group, row, seen):
         raise ValueError("Ambiguous identifier")
 
 
-SOURCE_STATUSES = {"cancellation_related", "expired_observed", "other_or_unknown", "rejected_or_denied"}
+SOURCE_STATUSES = {"documented_request", "documented_listing", "cancellation_related", "expired_observed", "other_or_unknown", "rejected_or_denied"}
 
 
 def _normalised(data):
