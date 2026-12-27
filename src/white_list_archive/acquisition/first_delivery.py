@@ -205,6 +205,27 @@ def trial_path(request):
     return TRIALS / (name + '.json')
 
 
+def _same_partial_edition(path, prior, request):
+    """Recognise an existing company-only decision, never rebase its receipt."""
+    from ..publishing.presences import PARTIAL, exports
+
+    if path.stem not in PARTIAL or digest(prior) != PARTIAL[path.stem][0]:
+        return False
+    folder = path.parent.parent
+    selector = json.loads((folder / 'public_snapshot.json').read_bytes())
+    config = json.loads((folder / 'multi_prefecture_pilot.json').read_bytes())
+    target = dict(config, sources=config['sources'] + prior['config']['sources'])
+    if digest(target) != prior['trial']['source_config_sha256']:
+        return False
+    expected = dict(prior, robot_revision=request['robot_revision'],
+                    trial=dict(prior['trial'], baseline_manifest_sha256=digest(selector)))
+    if not re.fullmatch('[a-f0-9]{40}', request['robot_revision']) or digest(expected) != digest(request):
+        return False
+    # Rebuild the current projection, including the decision and partition checks.
+    exports(folder)
+    return True
+
+
 def rehearse(request, runner):
     """One provisional trial only. A durable distribution decision still needs a tracked replay."""
     path = trial_path(request)
@@ -212,8 +233,11 @@ def rehearse(request, runner):
         raise ValueError('Unexpected trial path')
     if path.exists():
         prior = json.loads(path.read_bytes())
-        return ('check_tracked_receipt' if all(prior.get(k) == request[k]
-                for k in ('trial', 'config', 'changes', 'parser_versions')) else 'review_trial_conflict')
+        if all(prior.get(k) == request[k] for k in ('trial', 'config', 'changes', 'parser_versions')):
+            return 'check_tracked_receipt'
+        if _same_partial_edition(path, prior, request):
+            return 'review_remaining_partition'
+        return 'review_trial_conflict'
     # Never overwrite a tracked trial. Keep the existing protected stage and its
     # exact path contract. Only metadata is transiently on disk outside the stage.
     with path.open('x', encoding='utf-8') as stream:
