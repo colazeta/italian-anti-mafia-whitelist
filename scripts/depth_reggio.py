@@ -310,6 +310,26 @@ def historical(key):
                                                        reader="pdfplumber-0.11.9", receipt=None)))
         total = sum(len(t) for page in tables for t in page)
         result = dict(authority=key, tables_digest=digest, pages=len(tables), table_rows=total, catalogue=False)
+        layout = meta["layout"]
+        labels = Counter()
+        widths = Counter()
+        changes = Counter()
+        for page in tables:
+            for t,table in enumerate(page):
+                for row in table:
+                    widths[str((t==0,len(row)))] += 1
+                    if not t and len(row)==layout[0]:
+                        cell = clean(row[layout[2]])
+                        if "DATA" in cell or "SCADENZA" in cell:
+                            for token in ("SCADENZA","ISCRIZ","RICHIEST","DOMANDA","ISTANZA","PROTOCOL","RINNOV","AGGIORN","PRESENTAZ"):
+                                if token in cell:
+                                    labels[token]+=1
+                        if len(layout)>4:
+                            state = clean(row[layout[4]])
+                            for token in ("AGGIORN","SCADUT","RINNOV","SOSPES","CANCELL","ISCRITTA"):
+                                if token in state:
+                                    changes[token]+=1
+        result.update(widths=dict(widths), labels=dict(labels), state_tokens=dict(changes))
         if not (root / "links.json").exists():
             return dict(result, replay_unverified=True)
         links = json.loads(_read(root / "links.json", LIMIT))
@@ -339,7 +359,11 @@ def main(args):
             try:
                 from second_pass import project, classify
                 evidence = {}
-                accepted = list(pdf_rows(root / meta["file"], *meta["layout"], coordinates=True,evidence=evidence))
+                ordered = {}
+                accepted = list(pdf_rows(root / meta["file"], *meta["layout"], coordinates=True,evidence=evidence,ordered=ordered))
+                for pair,agree in ordered.items():
+                    if agree:
+                        evidence[pair] = True, evidence[pair][1]
                 links = partition(meta, pages, accepted)
                 _save(root / "proposal.json",project(args[0],meta,accepted,links,evidence))
                 _save(root / "residual.json",encoded(classify(meta,pages,evidence,links)))
