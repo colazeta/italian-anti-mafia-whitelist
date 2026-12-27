@@ -17,6 +17,13 @@ from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, clie
 
 
 PAIRS = {
+    "nuoro": (("nuoro-robot-discovery", "8ea9b00d-bbd1-4f2d-a001-0350a5fc4268"),
+              ("nuoro-robot-discovery", "6db9d56e-2a84-4d5e-b9b9-c98e339f305b")),
+    "rovigo": (("rovigo-robot-discovery", "412c97a1-1fc9-44b5-b79f-e79100bd10b5"),
+               ("rovigo-robot-discovery", "ba1009cd-0154-454c-b5c1-824a06fada91")),
+    "rieti-26": (("rieti-robot-discovery", "2fd08b86-cd06-4993-9ad8-bcaeba08e461"),
+                 ("rieti-robot-discovery", "c12bad31-4126-4618-b849-d31f86125e22"),
+                 ("rieti-robot-discovery", "f7bdb919-4b96-4c39-bdc4-806e2c0759de")),
     "monza-e-della-brianza": (("monza-e-della-brianza-robot-discovery", "a480373a-b6e7-41db-b8e3-540b00c2e202"),),
     "la-spezia": (("la-spezia-robot-discovery", "a96b6816-b35b-44ec-9c4a-abe3759e4547"),
                   ("la-spezia-robot-discovery", "ab7d2385-eb80-423a-8f97-f3201084328a")),
@@ -66,6 +73,16 @@ METRICS.update(("legacy_overlap legacy_retained active_sections pages dated_list
                 "doc_header_rows doc_native_columns doc_other_columns doc_other_rows doc_layout_equal doc_roles "
                 "doc_date_headers doc_name_headers doc_address_headers doc_id_headers doc_dated_rows doc_complete_rows "
                 "doc_unclassified_rows doc_duplicate_rows doc_overlap_rows doc_reader_ready doc_body_rows").split())
+METRICS.update(("prior_listed prior_retained alternate_headers header_rows geometry_rejected reader_rejected "
+                "pixels_rejected secondary_headers update_headers doc_status_headers doc_note_distinct "
+                "doc_note_first doc_note_start doc_note_pending doc_note_unknown doc_note_blocked doc_code11 "
+                "doc_code16 doc_code_partial doc_code_mixed doc_code_invalid doc_code_blank doc_id_cf doc_id_vat").split())
+METRICS.update(("formula_identity formula_status formula_listing_date formula_expiry_date formula_other formula_empty "
+                "formula_date formula_number formula_text formula_error formula_unsupported applicant_formulas "
+                "formula_excluded_rows accepted_formula_rows numeric_code").split())
+PAGE_COUNTS = set(("parsers_agree visible_text_equal h1_equal links_equal links_before links_after "
+                   "expected_pdf_before expected_pdf_after pdf_targets_before pdf_targets_after "
+                   "applicant_hints_before applicant_hints_after applicant_links_before applicant_links_after").split())
 METRICS.update(role + "_" + reason for role in ("listed", "applicant")
                for reason in ("collision", "repeated", "status", "sector", "date", "identifier",
                               "unusable", "secondary", "overlap"))
@@ -77,6 +94,21 @@ def require(ok):
 
 
 def pins(key):
+    if key == "nuoro":
+        from depth_nuoro import PINS
+        return list(PINS)
+    if key == "rovigo":
+        from white_list_archive.acquisition.rovigo_intake import _DEC21_PINS
+        digest, size = _DEC21_PINS["applicant"]
+        return [OBSERVATIONS[key], dict(
+            url="https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-wl_1.doc",
+            sha256=digest, byte_size=size)]
+    if key == "rieti-26":
+        from depth_rieti import PINS_26
+        base = "https://prefettura.interno.gov.it/sites/default/files/7/2026-12/"
+        return [dict(url=base + name, sha256=PINS_26[role][0], byte_size=PINS_26[role][1])
+                for role, name in (("listed", "iscritti-new_0.xlsx"), ("applicant", "richiedenti-iscrizione-new_1.xlsx"))
+                ] + [OBSERVATIONS["rieti"]]
     if key == "la-spezia":
         from depth_la_spezia import PIN
         return [PIN, OBSERVATIONS[key]]
@@ -113,7 +145,11 @@ def checked(raw, expected):
     return raw
 
 
-def validate(metrics):
+def validate(metrics, key=None):
+    if key == "nuoro":
+        require(set(metrics) == PAGE_COUNTS)
+        require(all(type(v) is int and 0 <= v <= 10000 for v in metrics.values()))
+        return metrics
     report = {k: v for k, v in metrics.items() if k in METRICS}
     require(all(type(v) is int and 0 <= v <= 10000 for v in report.values()))
     require({"listed", "listed_rows", "applicant_rows"} <= report.keys())
@@ -122,10 +158,19 @@ def validate(metrics):
 
 def analyze(key, folder):
     docs = [checked((folder / f"{i}.bin").read_bytes(), pin) for i, pin in enumerate(pins(key))]
+    if key == "nuoro":
+        import depth_nuoro
+        return dict(counts=validate(depth_nuoro.diagnostics(*docs), key), candidate=False)
+    if key == "rieti-26":
+        import depth_rieti
+        return dict(counts=validate(depth_rieti.diagnostics_26(*docs)), candidate=False)
     if key == "terni":
         import depth_terni
         return dict(counts=validate(depth_terni.diagnostics(*docs)), candidate=False)
-    if key == "monza-e-della-brianza":
+    if key == "rovigo":
+        import depth_rovigo as reader
+        values = reader.diagnostics(*docs)
+    elif key == "monza-e-della-brianza":
         import depth_monza as reader
         values = reader.diagnostics(*docs)
     elif key == "la-spezia":
@@ -174,8 +219,8 @@ def process(key, folder, progress):
         manifest, receipt = load_catalogued_capture(CaptureCatalogue(store), source_key=source, capture_id=cid)
         require(manifest["resource_url"] == pin["url"] and manifest["sha256"] == pin["sha256"]
                 and manifest["byte_size"] == pin["byte_size"])
-        if key in {"la-spezia", "trieste", "siena", "monza-e-della-brianza", "rieti"}:
-            day = "2026-12-21" if key == "rieti" else "2026-12-26"
+        if key in {"nuoro", "rovigo", "rieti-26", "la-spezia", "trieste", "siena", "monza-e-della-brianza", "rieti"}:
+            day = "2026-12-21" if key == "rieti" or (key == "rieti-26" and i == 2) else "2026-12-26"
             require(manifest["captured_at"][:10] == day and manifest["resolved_url"] == pin["url"])
         if key == "ragusa":
             require(manifest["captured_at"][:10] == "2026-12-26" and manifest["resolved_url"] == pin["url"])
@@ -191,8 +236,8 @@ def process(key, folder, progress):
     if "refused" in metrics:
         require(type(metrics["refused"]) is int and 0 <= metrics["refused"] <= 20)
         return dict(authority=key, refused=metrics["refused"], candidate=False, approved=False)
-    return dict(authority=key, evidence=evidence, counts=validate(metrics["counts"]),
-                candidate=metrics["candidate"] is True, approved=False, publications=0)
+    return dict(authority=key, evidence=evidence, counts=validate(metrics["counts"], key),
+                candidate=key not in {"nuoro", "rieti-26"} and metrics["candidate"] is True, approved=False, publications=0)
 
 
 def main(args):

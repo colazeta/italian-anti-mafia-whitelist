@@ -204,3 +204,71 @@ def test_native_recounts_word_delimiters_and_keeps_raw_first_paragraphs(reader, 
     substitute(values, 1, 2, key(17))
     with pytest.raises(ValueError):
         reader._doc_native(b"synthetic")
+
+
+def test_literal_fiscal_code_requires_permitted_column_and_no_veto(reader):
+    values = rows()
+    for i, code in enumerate(("XXXXXX00A01X001O", "XXXXXX00A71X001V"), 1):
+        substitute(values, i, 2, code)
+        substitute(values, i, 5, "Avvio del procedimento in data 11/12/2026")
+    result = reader._screen(native(values), secondary(values), [])
+    assert result["applicant"] == result["valid_code"] == 17
+    assert (result["doc_code11"], result["doc_code16"], result["doc_note_start"]) == (15, 2, 2)
+    assert not reader._screen(native(values), secondary(values), ["xxxxxx00a71x001v"])["applicant"]
+    substitute(values, 0, 2, "Partita IVA")
+    result = reader._screen(native(values), secondary(values), [])
+    assert result["doc_id_cf"] == result["applicant"] == 0
+    assert result["doc_id_vat"] == 1 and result["valid_code"] == 15
+
+
+def test_literal_checksum_omocodia_and_calendar(reader):
+    assert reader._fiscal("XXXXXX00A01X00LS")
+    for bad in ("XXXXXX00A01X00LP", "XXXXXX00A01X001A", "XXXXXX00C00X001T", "XXXXXX00B30X001R",
+                "XXXXXX00A40X001T", "XXXXXX00L72X001D", "XXXXXX00A01X001o", "XXXXXX 00A01X001O"):
+        assert not reader._fiscal(bad)
+
+
+@pytest.mark.parametrize(("note", "kind", "accept"), [
+    ("Prima istanza di iscrizione", "first", True),
+    ("Domanda per la prima iscrizione", "first", True),
+    ("Istruttoria in corso", "pending", True),
+    ("In fase di istruttoria", "pending", True),
+    ("Istanza in istruttoria", "pending", True),
+    ("Avvio del procedimento", "start", True),
+    ("comunicazione di avvio del procedimento del 10/12/2026", "start", True),
+    ("Avvio del procedimento del 09/12/2026", "unknown", False),
+    ("Avvio del procedimento del 20/12/2026", "unknown", False),
+    ("Revoca", "blocked", False),
+    ("Avvio del procedimento di rinnovo", "blocked", False),
+    ("Istanza di prima iscrizione respinta", "unknown", False),
+    ("Non in istruttoria", "unknown", False),
+    ("In corso", "unknown", False),
+    ("Iscritta", "unknown", False),
+])
+def test_whole_procedural_phrase(reader, note, kind, accept):
+    values = rows()
+    for i in range(1, len(values)):
+        substitute(values, i, 5, note)
+    counts = reader._screen(native(values), secondary(values), [])
+    assert counts["doc_status_headers"] == counts["doc_note_distinct"] == 1
+    assert counts["doc_note_" + kind] == 17 and counts["no_note"] == 0
+    assert counts["applicant"] == (17 if accept else 0)
+
+
+def test_separate_blank_partial_mixed_invalid_and_ambiguous_notes(reader):
+    grid = rows()
+    for i, cell in enumerate(("", key(1)[1:], key(2) + " / " + key(3), "00000000000"), 1):
+        substitute(grid, i, 2, cell)
+    report = reader._screen(native(grid), secondary(grid), [])
+    assert report["applicant"] == 0 and report["doc_code11"] == 13
+    assert all(report["doc_code_" + k] == 1 for k in ("blank", "partial", "mixed", "invalid"))
+    grid = rows()
+    substitute(grid, 0, 3, "Stato")
+    result = reader._screen(native(grid), secondary(grid), [])
+    assert result["doc_status_headers"] == 2 and result["applicant"] == 0
+
+
+def test_even_one_blank_body_row_holds_the_pinned_group(reader):
+    values = rows()
+    values[1] = ("",) * len(values[1])
+    assert not reader._screen(native(values), secondary(values), [])["applicant"]

@@ -23,11 +23,15 @@ def _listing(page, boxes, left, right, aligned):
         return False
     name, seat, key, work, first, renewal, listed = left
     end = _date(listed)
-    if not end or renewal or not grid._identifier(key):
+    if not end or not grid._identifier(key):
         return False
     if not all(grid._name(v) for v in (name, seat, work)):
         return False
     if first and (not (start := _date(first)) or start > end):
+        return False
+    # A separately dated permanence request does not erase the earlier
+    # documented listing. Never count that request as a second observation.
+    if renewal and (not (later := _date(renewal)) or later <= end):
         return False
     # Check ink and empty cells on the original at 144 dpi, not just text.
     return all(grid._blank(page, boxes[i]) == (not left[i]) for i in (4, 5, 6))
@@ -43,7 +47,7 @@ def _compare(doc, other):
             counts["aligned_geometry"] += 1
             counts["dated_listing_rows"] += int(bool(_date(left[6])))
             counts["renewal_rows"] += int(bool(left[5]))
-        eligible.append(_listing(page, boxes, left, right, aligned))
+        eligible.append((_listing(page, boxes, left, right, aligned), bool(left[5])))
 
     # The unmodified application test also vetoes repetition anywhere on
     # the 220 pages. A key from an incomplete box still blocks an addition.
@@ -51,15 +55,16 @@ def _compare(doc, other):
     applicants = grid._count(doc, rows)
     names = Counter(r[0] for r in rows)
     codes = Counter(r[1] for r in rows)
-    listed = 0
-    for (name, code, _, application), selected in zip(rows, eligible, strict=True):
+    listed = legacy = 0
+    for (name, code, _, application), (selected, renewal) in zip(rows, eligible, strict=True):
         if selected and application is not None:
             raise ValueError("Overlapping roles")
         if selected and names[name] == codes[code] == 1:
             listed += 1
+            legacy += int(not renewal)
     if applicants != 49 or len(rows) != grid._ROWS:
         raise ValueError("Baseline mismatch")
-    return dict(counts, listed=listed, applicant=applicants,
+    return dict(counts, listed=listed, legacy_retained=legacy, applicant=applicants,
                 listed_rows=counts["dated_listing_rows"], applicant_rows=applicants,
                 held_rows=len(rows) - listed - applicants)
 
@@ -75,7 +80,7 @@ def diagnostics(raw):
 
 
 def review_metrics(counts):
-    if (counts["listed"] < 10 or counts["applicant"] != 49 or counts["held_rows"] < 10
+    if (counts["legacy_retained"] != 106 or counts["listed"] < 106 or counts["applicant"] != 49 or counts["held_rows"] < 10
             or counts["listed"] + counts["applicant"] + counts["held_rows"] != grid._ROWS):
         raise ValueError("No releasable pair")
     return counts

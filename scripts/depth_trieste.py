@@ -131,13 +131,115 @@ def _extract(tables):
     return rows
 
 
-def _page(source, page, expected, first):
+_BASELINE = 47
+_FIELDS = ("name", "seat", "secondary", "code", "start", "expiry", "update")
+
+
+def _labels(chars, boxes, top):
+    labels = []
+    for left, _, right, _ in boxes:
+        lines = []
+        for y, x, text in sorted((y, x, t) for x, y, t in chars if left < x < right and y < top):
+            if not lines or y - lines[-1][0] > 2:
+                lines.append((y, []))
+            lines[-1][1].append((x, text))
+        labels.append(base._name("".join(t for _, line in lines for _, t in sorted(line))))
+    return labels
+
+
+def _signals(labels):
+    name, seat, secondary, code, start, end, update = labels
+    return (any(word in name for word in ("ragionesociale", "denominazione")),
+            "sedelegale" in seat, "sedesecondaria" in secondary,
+            any(word in code for word in ("codfisc", "codicefiscale", "partitaiva", "cfpiva")),
+            "iscrizion" in start and "data" in start and "scadenz" not in start,
+            "scadenz" in end, "aggiornament" in update and "corso" in update)
+
+
+def _heading(source, page, left, right):
+    import fitz
+
+    # An aligned row supplies only the column edges. Require literal heading
+    # evidence from both engines in all seven distinct bands above it.
+    a = [((c["x0"]+c["x1"])/2, (c["top"]+c["bottom"])/2, c["text"]) for c in source.chars]
+    b = []
+    for block in page.get_text("rawdict", flags=fitz.TEXTFLAGS_RAWDICT & ~fitz.TEXT_PRESERVE_IMAGES)["blocks"]:
+        for line in block.get("lines", []):
+            for span in line["spans"]:
+                for c in span["chars"]:
+                    x, y, u, v = c["bbox"]
+                    b.append(((x+u)/2, (y+v)/2, c["c"]))
+    best = (False,) * 7
+    for boxes, values in left[:6]:
+        if len(values) != 7 or None in boxes:
+            continue
+        top = boxes[0][1]
+        if top > source.height * 0.48:
+            continue
+        for other, _ in right[:6]:
+            if not _aligned(boxes, other, source.width, source.height):
+                continue
+            one = _signals(_labels(a, boxes, top))
+            two = _signals(_labels(b, other, other[0][1]))
+            matches = tuple(x and y for x, y in zip(one, two, strict=True))
+            if all(matches):
+                return _edges(boxes), matches, top
+            if sum(matches) > sum(best):
+                best = matches
+    return (), best, 0
+
+
+def _expanded_page(source, page, left, right, state, first):
+    import fitz
+
+    if first:
+        state["edges"], state["signals"], state["top"] = _heading(source, page, left, right)
+    edges = state["edges"]
+    if not edges:
+        return
+    safe = (not source.rotation and not page.rotation and not page.first_annot and not page.first_widget
+            and _match((source.width, source.height), (page.rect.width, page.rect.height)))
+    images = [fitz.Rect(info["bbox"]) for info in page.get_image_info()]
+    image = page.get_pixmap(matrix=fitz.Matrix(2, 2), colorspace=fitz.csGRAY, alpha=False).pil_image()
+    result = state["rows"]
+    start_size = len(result)
+    used = set()
+    for boxes, a in left:
+        if _header(a):
+            state["header_rows"] += 1
+            continue
+        # A multi-line or unboxed header can shift the row indices. Pair
+        # strictly by all seven rectangles, never by textual resemblance.
+        possible = [(j, b) for j, (other, b) in enumerate(right) if j not in used
+                    and _aligned(boxes, other, source.width, source.height)]
+        bound = bool(safe and len(possible) == 1 and _match(_edges(boxes), edges)
+                     and not any(rect.intersects(fitz.Rect(cell)) for rect in images for cell in boxes))
+        if first and boxes and boxes[0] and boxes[0][3] <= state["top"] + 0.6:
+            state["header_rows"] += 1
+            # Keep all preamble values for collision screening.
+            bound = False
+        b = ()
+        if len(possible) == 1:
+            j, b = possible[0]
+            used.add(j)
+        agreed = bound and _identity(a) == _identity(b)
+        visible = agreed and a[3:] == b[3:] and base._visible(image, boxes)
+        result.append((a, b, bound, agreed, visible))
+    for j, (_, b) in enumerate(right):
+        if j not in used and not _header(b):
+            result.append(((), b, False, False, False))
+    state["issues"] += int(len(result) == start_size or any(not r[2] for r in result[start_size:]))
+
+
+def _page(source, page, expected, first, state=None):
     import fitz
 
     width, height = source.width, source.height
     _require(0 < width < 2000 and 0 < height < 2000)
     left = _extract(source.find_tables())
     right = _extract(page.find_tables().tables)
+    if state is not None:
+        _expanded_page(source, page, left, right, state, first)
     safe = (not source.rotation and not page.rotation and not page.first_annot
             and not page.first_widget and not page.get_images()
             and _match((width, height), (page.rect.width, page.rect.height)))
@@ -185,17 +287,22 @@ def _document(raw, sector):
     with fitz.open(stream=raw, filetype="pdf") as doc, pdfplumber.open(BytesIO(raw)) as other:
         _require(len(doc) == len(other.pages) == _PAGES[sector])
         rows, blocked, issues = [], set(), 0
+        state = dict(edges=(), signals=(True,) * 7, header_rows=0, rows=[], issues=0)
         expected = base._X if sector == 0 else None
         for index, source in enumerate(other.pages):
             if sector == 0:
                 rows.extend(_legacy(source, doc[index], index))
             else:
-                body, expected, veto, problem = _page(source, doc[index], expected, index == 0)
+                body, expected, veto, problem = _page(source, doc[index], expected, index == 0, state)
                 rows.extend(body)
                 blocked.update(veto)
                 issues += problem
             source.close()
-        return rows, bool(expected), blocked, issues
+        original = (rows, bool(expected), blocked, issues)
+        alternate = original
+        if not expected and state["edges"]:
+            alternate = (state["rows"], True, blocked, state["issues"])
+        return original, alternate, state["signals"], state["header_rows"]
 
 
 def _previous(rows):
@@ -208,7 +315,7 @@ def _previous(rows):
     return prior
 
 
-def _counts(groups):
+def _counts(groups, accepted=None):
     _require(len(groups) == 10)
     prior = _previous(groups[0][0])
     names, codes = Counter(), Counter()
@@ -266,10 +373,30 @@ def _counts(groups):
         selected.add(identity)
         active.update(occurrences)
     _require(prior <= selected)
+    if accepted is not None:
+        accepted.update(selected)
     result.update(listed=len(selected), listed_repetitions=repeats, active_sections=len(active),
                   legacy_retained=len(prior & selected),
                   listed_excluded_rows=result["listed_rows"] - len(selected) - repeats)
     _require(result["listed_excluded_rows"] >= 0)
+    return result
+
+
+def _expanded(documents):
+    before, after = set(), set()
+    initial = _counts([d[0] for d in documents], before)
+    groups = [d[1] for d in documents]
+    result = _counts(groups, after)
+    _require(len(before) == initial["listed"] == _BASELINE and before <= after and len(after) == result["listed"])
+    result.update(prior_listed=len(before), prior_retained=len(before & after),
+                  alternate_headers=result["header_sections"]-initial["header_sections"],
+                  header_rows=sum(d[3] for d in documents),
+                  geometry_rejected=result["listed_rows"]-result["aligned_geometry"],
+                  reader_rejected=result["aligned_geometry"]-result["listed_agree_rows"],
+                  pixels_rejected=sum(int(agreed and a[3:] == b[3:] and base._candidate(a) and not visible)
+                                      for rows, _, _, _ in groups for a, b, _, agreed, visible in rows))
+    for i, label in enumerate(_FIELDS):
+        result[label + "_headers"] = sum(d[2][i] for d in documents)
     return result
 
 
@@ -281,7 +408,7 @@ def diagnostics(*docs: bytes) -> dict:
             _require(type(raw) is bytes and len(raw) == pin["byte_size"] and sha256(raw).hexdigest() == pin["sha256"])
         with redirect_stdout(StringIO()), redirect_stderr(StringIO()), warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            return _counts([_document(raw, i) for i, raw in enumerate(docs)])
+            return _expanded([_document(raw, i) for i, raw in enumerate(docs)])
     except Exception:
         raise ValueError("Trieste private review failed") from None
 

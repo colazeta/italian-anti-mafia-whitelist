@@ -6,6 +6,7 @@ No individual value or application status may leave this process.
 """
 from collections import Counter
 from contextlib import redirect_stderr, redirect_stdout
+from datetime import date
 from hashlib import sha256
 from io import BytesIO, StringIO
 from pathlib import Path
@@ -216,6 +217,69 @@ def _identifier(code):
     return (sum(digits[::2]) + sum(2 * d - (9 if d >= 5 else 0) for d in digits[1::2])) % 10 == 0
 
 
+def _fiscal(code):
+    """DM 23 December 1976, arts 2, 5–7. Transcription check only.
+
+    Check letter substitutions as printed. Decode only the date positions for
+    calendar validation. No rewritten key, parsed attributes or lookup.
+    """
+    digits = r"[0-9LMNPQRSTUV]"
+    months = "ABCDEHLMPRST"
+    if not re.fullmatch(rf"[A-Z]{{6}}{digits}{{2}}[{months}]{digits}{{2}}[A-Z]{digits}{{3}}[A-Z]", code):
+        return False
+    decoded = str.maketrans("LMNPQRSTUV", "0123456789")
+    day = int(code[9:11].translate(decoded))
+    try:
+        date(2000 + int(code[6:8].translate(decoded)), months.index(code[8]) + 1,
+             day - 40 if day > 40 else day)
+    except ValueError:
+        return False
+    odd = (1, 0, 5, 7, 9, 13, 15, 17, 19, 21, 2, 4, 18, 20, 11, 3, 6, 8, 12, 14, 16, 10, 22, 25, 24, 23)
+    values = [int(c) if c.isdigit() else ord(c) - 65 for c in code[:15]]
+    return sum(v if j % 2 else odd[v] for j, v in enumerate(values)) % 26 == ord(code[-1]) - 65
+
+
+def _code_kind(code):
+    if _identifier(code):
+        return "11"
+    if _fiscal(code):
+        return "16"
+    if not code:
+        return "blank"
+    if re.fullmatch(r"[0-9]{1,10}", code):
+        return "partial"
+    if not re.fullmatch(r"[0-9]{11}|[A-Za-z0-9]{16}", code) and word._IDS.search(code):
+        return "mixed"
+    return "invalid"
+
+
+_BLOCK = re.compile(r"rinnov|permanenz|aggiornament|cancellaz|revoca|rinunci|rigett|sospens|diniego|rigettat")
+
+
+def _note_kind(note, stamp):
+    """Accept only whole application/procedural labels. Never infer an outcome."""
+    if not note:
+        return "blank"
+    value = note.casefold().replace("’", "'")
+    if _BLOCK.search(_token(value)):
+        return "blocked"
+    if re.fullmatch(r"(?:prima (?:istanza|domanda|richiesta)(?: di iscrizione)?|"
+                    r"(?:istanza|domanda|richiesta) (?:di |per la )?prima iscrizione)\.?", value):
+        return "first"
+    if re.fullmatch(r"(?:(?:istanza|domanda|richiesta) )?(?:in (?:fase di |corso di )?istruttoria|"
+                    r"istruttoria in corso)\.?", value):
+        return "pending"
+    start = re.fullmatch(r"(?:(?:comunicazione (?:di )?)?avvio (?:del )?procedimento|"
+                         r"procedimento avviato|avvio (?:dell')?istruttoria|istruttoria avviata)"
+                         r"(?: (?:per (?:la )?prima iscrizione|di iscrizione|d'iscrizione))?"
+                         r"(?: (?:del |il |in data )?([0-9]{1,2}[./-][0-9]{1,2}[./-][0-9]{4}))?\.?", value)
+    if start:
+        when = start[1]
+        if not when or (stamp and _stamp(when) and stamp <= _stamp(when)):
+            return "start"
+    return "unknown"
+
+
 def _align(native, converted, first):
     # The first cell may contain multiple paragraphs. Each consumed part
     # must be a complete suffix from the very same physical Word cell.
@@ -242,7 +306,11 @@ def _screen(native, other, veto):
                 applicant_agree_rows=sum(a == b for a, b in zip(rows, converted)),
                 doc_dated_rows=sum(any(_stamp(c) for c in r) for r in rows),
                 doc_body_rows=0, doc_complete_rows=0, doc_unclassified_rows=0, doc_duplicate_rows=0,
-                doc_overlap_rows=0, valid_code=0, named=0, complete_dates=0)
+                doc_overlap_rows=0, valid_code=0, named=0, complete_dates=0, no_note=0,
+                doc_status_headers=0, doc_note_distinct=0, doc_note_first=0, doc_note_start=0,
+                doc_note_pending=0, doc_note_unknown=0, doc_note_blocked=0, doc_code11=0, doc_code16=0,
+                doc_code_partial=0, doc_code_mixed=0, doc_code_invalid=0, doc_code_blank=0,
+                doc_id_cf=0, doc_id_vat=0)
     clues = [_columns(row) for row in rows]
     for field in ("name", "address", "date", "id"):
         info["doc_" + field + "_headers"] = sum(bool(c.get(field)) for c in clues)
@@ -252,10 +320,15 @@ def _screen(native, other, veto):
         return info
     start, = heads
     header = clues[start]
+    info["doc_status_headers"] = len(header.get("status", []))
     if (any(len(v) != 1 for v in header.values()) or set(header) & {"listed", "renewal"}
             or any(any(r) for r in rows[:start])):
         return info
     col = {label: item[0] for label, item in header.items()}
+    id_label = _token(rows[start][col["id"]]) if "id" in col else ""
+    info["doc_id_cf"] = int(any(k in id_label for k in ("codicefiscale", "codfisc", "cf")))
+    info["doc_id_vat"] = int("iva" in id_label)
+    notes = set()
     names, codes = Counter(), Counter()
     complete = []
     for i, row in enumerate(rows[start + 1:], start + 1):
@@ -271,7 +344,20 @@ def _screen(native, other, veto):
         if code:
             codes[code] += 1
         date = _stamp(row[col["date"]])
-        valid = _identifier(code)
+        kind = _code_kind(code)
+        if "id" in col:
+            info["doc_code" + (kind if kind.isdigit() else "_" + kind)] += 1
+        valid = kind == "11" or (kind == "16" and bool(info["doc_id_cf"]))
+        note = row[col["status"]] if "status" in col else ""
+        if note:
+            notes.add(note.casefold())
+        else:
+            info["no_note"] += 1
+        note_kind = _note_kind(note, date)
+        if any(_BLOCK.search(_token(v)) for v in row):
+            note_kind = "blocked"
+        if note_kind != "blank":
+            info["doc_note_" + note_kind] += 1
         labelled = all(sum(c.isalpha() for c in v) >= 2 and v not in {"omissis", "nd"}
                        for v in ([name, seat] if "address" in col else [name]))
         info["named"] += int(labelled)
@@ -279,21 +365,21 @@ def _screen(native, other, veto):
         info["complete_dates"] += int(date is not None)
         if not date or not labelled or ("id" in col and not valid):
             continue
-        if "status" in col and row[col["status"]]:
-            continue
-        if any(re.search(r"rinnov|permanenz|aggiornament|cancellaz|revoca", _token(v)) for v in row):
+        if note_kind in {"unknown", "blocked"}:
             continue
         complete.append((name, code))
+    info["doc_note_distinct"] = len(notes)
     info["doc_unclassified_rows"] = info["doc_body_rows"] - len(complete)
     info["doc_complete_rows"] = len(complete)
     for name, code in complete:
         if names[name] != 1 or (code and codes[code] != 1):
             info["doc_duplicate_rows"] += 1
-        if any(name in text or (code and code.lstrip("0") in text) for text in veto):
+        if any(name in text or (code and code.casefold().lstrip("0") in text) for text in veto):
             info["doc_overlap_rows"] += 1
+    # The pinned replay yielded a single header and seventeen application rows.
     # A partial subset of this small table would expose a small residual.
     if (info["doc_roles"] == 2 and info["doc_layout_equal"] and info["applicant_agree_rows"] == _ROWS
-            and len(complete) >= 10 and not any(info[k] for k in
+            and len(complete) == _ROWS - 1 and not any(info[k] for k in
                 ("doc_unclassified_rows", "doc_overlap_rows", "doc_duplicate_rows"))):
         info["applicant"] = len(complete)
     return info

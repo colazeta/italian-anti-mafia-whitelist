@@ -121,9 +121,10 @@ def test_exact_pins_order_and_closed_logging(ts, capsys, monkeypatch):
 
     def read(_, section):
         print("never log document data")
-        return groups[section]
+        return groups[section], groups[section], (True,) * 7, 0
 
     monkeypatch.setattr(ts, "_document", read)
+    monkeypatch.setattr(ts, "_BASELINE", 49)
     assert ts.review(*raw) == dict(listed=49, listed_rows=112, applicant=0, applicant_rows=0)
     for wrong in [raw[:-1], raw + raw[:1], raw[::-1], raw[:9] + [b"changed"]]:
         with pytest.raises(ValueError, match="^Trieste private review failed$"):
@@ -160,9 +161,41 @@ def test_both_real_readers_and_pixels_for_ten_pinned_synthetic_sections(ts, monk
     _pin(ts, docs, monkeypatch)
     monkeypatch.setattr(ts, "_PAGES", (1,) * 10)
     monkeypatch.setattr(ts, "_PRIOR", 2)
+    monkeypatch.setattr(ts, "_BASELINE", 11)
     monkeypatch.setattr(ts.base, "_ROWS", (2,))
     result = ts.diagnostics(*docs)
     assert result["listed"] == 11 and result["legacy_retained"] == 2
     assert result["listed_rows"] == 20 and result["listed_repetitions"] == 9
     assert result["layout_issues"] == result["listed_excluded_rows"] == 0
     assert result["header_sections"] == result["active_sections"] == 10
+
+
+def test_column_bands_can_bind_a_split_header_but_never_fill_a_missing_heading(ts):
+    boxes = [(i*90, 60, (i+1)*90, 120) for i in range(7)]
+    parts = [("Ragione", "sociale"), ("Sede", "legale"), ("Sede", "secondaria"),
+             ("Codice", "fiscale"), ("Data", "di iscrizione"), ("Data di", "scadenza"),
+             ("Aggiornamento", "in corso")]
+    chars = [(90*k + 10, 20 + i*10, value) for k, pair in enumerate(parts)
+             for i, value in enumerate(pair)]
+    assert all(ts._signals(ts._labels(chars, boxes, 60)))
+    assert not all(ts._signals(ts._labels(chars[:-1], boxes, 60)))
+    assert not all(ts._signals(ts._labels(chars, boxes, 24)))
+
+
+def test_different_selection_of_equal_size_cannot_replace_baseline(ts, monkeypatch):
+    prior = _groups()
+    new = _groups()
+    new[5][0][2] = _entry(199)
+    monkeypatch.setattr(ts, "_BASELINE", 49)
+    with pytest.raises(ValueError):
+        ts._expanded([(a, b, (True,) * 7, 1) for a, b in zip(prior, new, strict=True)])
+
+
+def test_new_header_preserves_all_previous_members(ts, monkeypatch):
+    prior = _groups()
+    new = _groups()
+    prior[2] = (prior[2][0], False, set(), 1)
+    monkeypatch.setattr(ts, "_BASELINE", ts._counts(prior)["listed"])
+    result = ts._expanded([(a, b, (True,) * 7, 1) for a, b in zip(prior, new, strict=True)])
+    assert result["prior_listed"] == result["prior_retained"] == 47
+    assert result["listed"] == 49 and result["alternate_headers"] == 1
