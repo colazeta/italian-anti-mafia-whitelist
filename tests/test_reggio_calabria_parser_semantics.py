@@ -36,3 +36,26 @@ def test_reggio_calabria_identifiers_are_not_repaired() -> None:
     assert _strict_identifiers("MRBNMR66S56H224D") == ["MRBNMR66S56H224D"]
     assert _strict_identifiers("03205300803)") == []
     assert _strict_identifiers("988220802") == []
+
+
+def test_historical_pair_rejects_bad_bytes_and_cross_role_before_reading(tmp_path):
+    import pytest
+    from white_list_archive.parsers import reggio_calabria_tables as r
+    p = tmp_path / "input.pdf"
+    p.write_bytes(b"not the original")
+    for key, cfg in r.HISTORICAL_INPUTS.items():
+        read = r.HISTORICAL_READERS[cfg["parser"]]
+        with pytest.raises(RuntimeError, match="input mismatch"):
+            read(p, dict(cfg))
+        for field in ("authority_key", "population_scope", "resource_url", "reference_date", "sha256", "register_key"):
+            with pytest.raises(RuntimeError, match="configuration mismatch"):
+                read(p, dict(cfg, **{field:"other"}))
+
+
+def test_historical_pair_denominators_are_separate():
+    from white_list_archive.parsers import reggio_calabria_tables as r
+    pins = r.HISTORICAL_INPUTS
+    assert len(pins) == 2
+    assert sum(r._LISTED_PAGE_ROWS) == pins["reggio-calabria-listed"]["expected_source_rows"] + 1 == 533
+    assert sum(r._APPLICANT_PAGE_ROWS) == pins["reggio-calabria-applicants"]["expected_source_rows"] == 732
+    assert len(r._LISTED_PAGE_ROWS) == 65 and len(r._APPLICANT_PAGE_ROWS) == 79

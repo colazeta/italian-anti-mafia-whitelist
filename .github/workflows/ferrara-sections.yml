@@ -1,0 +1,37 @@
+name: Ferrara section evidence
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/ferrara-sections.yml'
+      - 'scripts/review_ferrara_sections.py'
+      - 'src/white_list_archive/semantic/ferrara_sections.py'
+      - 'tests/test_ferrara_sections.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ferrara-sections.yml'
+      - 'scripts/review_ferrara_sections.py'
+      - 'src/white_list_archive/semantic/ferrara_sections.py'
+      - 'tests/test_ferrara_sections.py'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: python -m pip install 'pdfplumber>=0.11,<0.12'
+      - run: command -v pdftotext || (sudo apt-get update && sudo apt-get install -y poppler-utils)
+      - name: Verify the original and audit aggregate section coverage
+        run: python scripts/review_ferrara_sections.py

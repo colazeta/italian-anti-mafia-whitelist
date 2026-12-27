@@ -1,0 +1,43 @@
+{
+  "revision": "81508d37038e71d3f59f234dac6aeb0361303246",
+  "release_tag": "public-data-50489731937-1",
+  "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51052804942/job/157629208261",
+  "editions": [
+    {
+      "authority": "brindisi",
+      "register": "brindisi-ordinary",
+      "originals": {
+        "applicant": "4452fabf8e1fc9b27a8403330ab4539a593c1289f46f249547b42b3c29cf42b3",
+        "listed": "378ac4858b473f62441edbe658c52963121229aae8c587efa0c057fce64ccc6d"
+      },
+      "verified": true
+    },
+    {
+      "authority": "foggia",
+      "register": "foggia-ordinary",
+      "originals": {
+        "applicant": "e74993bbc5e08118ef6ef7d7f3e04588e426df71fdd1da04c474e5bc3090b193",
+        "listed": "d552067f33805df0b791f3324ca99ebb2a1f7391eca9a5f1a5f09c8c07a7915c"
+      },
+      "verified": false
+    },
+    {
+      "authority": "perugia",
+      "register": "perugia-ordinary",
+      "originals": {
+        "applicant": "3c7e9ef9e52ffbeffdc0fc6585cd5b6779a491477fa6ad0fcc221d768e1a3584",
+        "listed": "d0a8b71f5684d1123f9e04a80abed46d112ca17e5b53c8a91a08436ea92b66ad"
+      },
+      "verified": false
+    },
+    {
+      "authority": "prato",
+      "register": "prato-ordinary",
+      "originals": {
+        "applicant": "d422e8b02f2d1b252e56afb9efb7f028936a49de30d3a206b5fe7e5e48daf179",
+        "listed": "149dbf22d358902aaf21f518aa0062292e1ab42539d58564a9e8929cebb338bb"
+      },
+      "verified": false
+    }
+  ]
+}

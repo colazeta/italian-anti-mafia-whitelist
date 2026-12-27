@@ -162,6 +162,47 @@ A register scope is `source_population_complete = true` **only when both target 
 
 This means that finding the listed-company PDF never allows the discovery workflow to declare the Prefecture complete if the applicant population has not also been accounted for.
 
+`source_population_complete` is deliberately an **inventory** flag. It does not prove that original documents were captured, that a parser was approved, or that a public release contains the scope. Calling it without evidence inputs preserves this legacy behaviour and output shape.
+
+### Evidence-aware scope status
+
+Supplying both optional inputs adds a separate reconciliation without redefining the inventory flag:
+
+- `prefecture_robots.json` (`robots`);
+- `reviewed_capture_bindings.json` (`bindings`).
+
+Every evidence entry must reconcile to an inventory `source_series_key` with the same authority and population role. Approved robot evidence additionally requires `population_mapping_reviewed = true`, a URL, a parser and a valid approved SHA-256. Reviewed capture evidence requires the landing/source URLs, capture SHA-256, positive byte size and review URL. Missing or invalid fields do not count as evidence. Unmatched keys and invalid entries remain explicit configuration issues; authority/role conflicts block the affected scope rather than being silently ignored.
+
+The optional `--publication-config` provides the frozen descriptor for one exact comparison. The [Ascoli Piceno check](../sources/ascoli-piceno-operational-check-2026-09-10.md) identifies the registered-company input as the comprehensive PDF for 11 August. The [protected check](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51864901770/job/160348362309) on 25 December at 23:37:31 UTC confirms its immutable provenance, SHA-256 and 544 source observations. The same run reports zero publication or database writes for this check.
+
+The ledger records `coverage_key_match` only for `ascoli-piceno-listed` against `ascoli-piceno-listed-comprehensive`. It checks the unique robot source, registered scope and selected descriptor against the pinned authority, URLs, parser, role, date, digest and row count. The ten sector files remain outside this match. Missing publication input, conflicting keys, duplicates or changed descriptors prevent this match. Both original keys remain intact. No binding, stored capture, parser snapshot or release is created or relabelled.
+
+Each scope then receives one `evidence_status` and a rule-derived `next_gate`:
+
+- `APPROVED_ROBOT_PAIR`: reviewed robot sources with approved parser/hash evidence cover both populations;
+- `REVIEWED_CAPTURE_PAIR_NOT_APPROVED`: reviewed captures cover both populations, but an approved robot pair is not reconciled;
+- `PARTIAL_DOCUMENT_EVIDENCE`: no complete approved robot or reviewed capture pair is reconciled; evidence is partial or split across inputs;
+- `INVENTORY_ONLY`: the inventory accounts for both populations, but reconciled document evidence does not;
+- `INVENTORY_INCOMPLETE`: the legacy inventory ledger itself remains incomplete;
+- `EVIDENCE_CONFLICT_REQUIRES_REVIEW`: contradictory authority or population-role declarations require resolution.
+
+These states measure source/document readiness only. An approved robot pair is a configuration/approval reconciliation, not a new durable-capture receipt; original-byte readback remains a separate gate. The states do not assert freshness, canonical entity coverage or public dissemination.
+
+`next_gate` preserves the gate implied by the evidence state. `automation_next_gate` is the separate routing instruction for automation: role/authority conflicts keep their specific gate, while invalid or unmatched evidence receives `RESOLVE_EVIDENCE_CONFIGURATION` before any acquisition or approval work. This routing priority never rewrites `evidence_status`, an approved-pair count or a documentary approval. Per-scope `configuration_issues` include conflicts, invalid entries and unmatched entries, so their counts reconcile with the top-level totals.
+
+Conflicts and invalid entries reconciled to an inventory row have an exact scope. An unmatched source key is assigned to a scope only when its authority has exactly one resolved register/regime scope. A missing source key, an invalid entry without an exact inventory scope, an authority outside coverage, multiple regimes, or only `UNRESOLVED_REGISTER` leaves the issue in top-level `unscoped_configuration_issues` and sets `automation_routing_complete` to `false`. The flag is repeated on every scope and CSV row: unattended routing must stop rather than guess a regime, even when the consumer reads only the ledger. `scoped_configuration_issue_count + unscoped_configuration_issue_count` always reconciles to `configuration_issue_count`, and the sum of per-scope issue counts equals the scoped total.
+
+Generate the deterministic report and scope ledger with:
+
+```bash
+PYTHONPATH=src python -m white_list_archive.acquisition.source_population_coverage \
+  --robot-profiles data/source_registry/prefecture_robots.json \
+  --reviewed-capture-bindings data/source_registry/reviewed_capture_bindings.json \
+  --publication-config data/publication/multi_prefecture_pilot.json \
+  --output-json data/monitoring/source_population_evidence.json \
+  --output-scope-csv data/monitoring/source_population_evidence.csv
+```
+
 ## 9. Combined publications
 
 A source series with `population_scope = listed_and_applicant` satisfies both logical targets.
@@ -186,16 +227,17 @@ Completeness is assessed per register/regime, not merely per authority.
 
 Bologna demonstrates why: the ordinary provincial White List and the post-earthquake regime are distinct scopes. Discovering both populations for the ordinary register cannot silently satisfy the special-register coverage requirement.
 
-## 12. Current baseline effect
+## 12. Current baseline at 26 December 2026
 
-With the current 34 verified authority pages and 59 inventoried source series, the deterministic coverage generator creates **35 register/regime scopes**.
+The 102 verified authority pages and 198 inventoried source series cover **106 register/regime scopes**. Each scope accounts for `listed` and `applicant`. Four of the 106 authorities still require discovery. The reviews of [Massa-Carrara](../sources/massa-carrara-directory-2026-12-26.md), [Livorno and Pavia](../sources/livorno-pavia-directory-2026-12-26.md), [Terni](../sources/terni-directory-2026-12-26.md) and [Mantova and Monza e della Brianza](../sources/mantova-monza-directory-2026-12-26.md) identify six combined series.
 
-At the current inventory stage:
+The [evidence report](../../data/monitoring/source_population_evidence.json) identifies 75 approved robot pairs in 73 authorities. The other 31 scopes comprise 10 reviewed capture pairs awaiting approval, one scope with partial evidence (Ferrara reconstruction) and 20 with inventory only.
 
-- **30 scopes** account for both `listed` and `applicant`;
-- **5 scopes** remain incomplete/unresolved: Bari, Crotone, Milano, Sassari and Udine.
+The sole remaining configuration issue concerns `parma-operational`. The [selected descriptor](../../data/publication/multi_prefecture_pilot.json) records two PDFs with distinct byte digests but identical extracted text. The one operational table uses row outcomes. Its `operational_mixed` scope cannot satisfy either source role by itself. Parma retains `INVENTORY_ONLY` and the `RESOLVE_EVIDENCE_CONFIGURATION` gate with reason `MIXED_SCOPE_REQUIRES_POPULATION_REVIEW`. Compare the two labelled inputs and reconcile the populations without duplicating observations. One scoped issue and zero unscoped issues leave `automation_routing_complete = true`.
 
-These numbers are a discovery-progress metric, not a statement that applicants are absent in the unresolved authorities.
+The [JSON report](../../data/monitoring/source_population_evidence.json) retains the full issues and per-population details; the [CSV ledger](../../data/monitoring/source_population_evidence.csv) provides the 106-scope queue, evidence gates and automation gates.
+
+These numbers are discovery/evidence-progress metrics, not statements that applicants are absent, that editions are current, or that scopes have been published.
 
 ## 13. Scale-out rule
 
@@ -208,6 +250,7 @@ Before a source family is considered production-ready for a Prefecture/register:
 5. inventory all physical source series;
 6. bind each series to a validated parser family;
 7. validate that parser output preserves the population role;
-8. only then mark source-population coverage complete.
+8. reconcile exact source keys, authority/role mappings, original hashes and review evidence;
+9. only then mark the scope `APPROVED_ROBOT_PAIR`, while preserving the separate inventory flag.
 
-This rule is enforced by tests so that national scale-out cannot regress into “we found one White List file, therefore this Prefecture is done”.
+A reviewed capture pair remains `REVIEWED_CAPTURE_PAIR_NOT_APPROVED` until the source/parser approval gate is actually passed. These rules are enforced by tests so that national scale-out cannot regress into “we found one White List file, therefore this Prefecture is done” or “we captured two files, therefore both populations are approved”.

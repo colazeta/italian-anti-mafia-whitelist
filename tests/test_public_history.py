@@ -177,3 +177,74 @@ def test_optional_previous_release_network_failure_is_explicit(monkeypatch,capsy
 
 def test_js_history_invariants():
     subprocess.run(['node','--test','tests/public_history.test.cjs'],cwd=ROOT,check=True)
+
+
+def test_independent_public_history_updates_converge_without_duplicate_editions():
+    """Two releases start from the same ledger and retry after a competing append."""
+    base = empty_history()
+    first = build_history(fixture_registry(), base)
+    second = build_history(fixture_registry("2026-07-01", "b" * 64), base)
+
+    combined = merge_histories(first, second)
+    validate_history(combined)
+    assert len(combined["editions"]) == 2
+    assert {row["id"] for row in combined["editions"]} == {
+        first["editions"][0]["id"], second["editions"][0]["id"]
+    }
+    assert combined == merge_histories(second, first)
+    assert merge_histories(combined, first, second) == combined
+    assert merge_histories(combined, empty_history()) == combined
+    assert base == empty_history()
+
+
+def test_history_delivery_routes(tmp_path):
+    import os
+    import sys
+
+    remote = tmp_path / "remote"
+    checkout = tmp_path / "checkout"
+    def git(*args, cwd=checkout):
+        return subprocess.check_output(["git", *args], cwd=cwd, text=True).strip()
+
+    git("init", "--bare", "-b", "main", str(remote), cwd=tmp_path)
+    git("clone", str(remote), str(checkout), cwd=tmp_path)
+    ledger = "data/history/public_history.json"
+    target = checkout / ledger
+    target.parent.mkdir(parents=True)
+    target.write_text(json.dumps(empty_history()))
+    git("add", ledger)
+    git("-c", "user.name=Test", "-c", "user.email=test@example.test", "commit", "-m", "seed")
+    git("push", "origin", "HEAD:main")
+    release = tmp_path / "release.json"
+    summary = tmp_path / "summary"
+    first = build_history(fixture_registry(), empty_history())
+    second = build_history(fixture_registry("2026-07-01", "b" * 64), empty_history())
+
+    def deliver(history, run, via_pr):
+        release.write_text(json.dumps(history))
+        env = dict(os.environ, GITHUB_ACTIONS="true", GITHUB_RUN_ID=str(run),
+                   GITHUB_RUN_ATTEMPT="1", GITHUB_STEP_SUMMARY=str(summary),
+                   HISTORY_VIA_PR=via_pr, INCOMING_HISTORY=str(release),
+                   PYTHONPATH=str(ROOT / "src"),
+                   PATH=str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"])
+        subprocess.run(["bash", str(ROOT / "scripts/persist_public_history.sh")],
+                       env=env, cwd=checkout, check=True)
+
+    def read(ref):
+        return json.loads(git("show", f"{ref}:{ledger}", cwd=remote))
+
+    deliver(first, 1, "false")
+    assert read("main") == first
+    deliver(first, 2, "true")
+    assert not summary.exists()
+    hook = remote / "hooks/update"
+    hook.write_text('#!/bin/sh\ntest "$1" != refs/heads/main\n')
+    hook.chmod(0o755)
+    deliver(second, 3, "false")
+    deliver(second, 4, "true")
+    assert read("main") == first
+    for run in (3, 4):
+        branch = f"history/pending-{run}-1"
+        assert read(branch) == merge_histories(first, second)
+        assert git("diff", "--name-only", "main", branch, cwd=remote) == ledger
+        assert git("rev-parse", branch, cwd=remote) in summary.read_text()

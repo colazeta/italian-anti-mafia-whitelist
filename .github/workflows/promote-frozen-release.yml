@@ -18,7 +18,7 @@ concurrency:
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     environment: evidence-archive
     env:
@@ -33,7 +33,7 @@ jobs:
       AWS_EC2_METADATA_DISABLED: 'true'
     steps:
       - name: Checkout reviewed release catalogue on main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -65,7 +65,8 @@ jobs:
               raise SystemExit('release_manifest must name an existing JSON file')
           subprocess.run(['git', 'ls-files', '--error-unmatch', raw], check=True)
           manifest = json.loads(candidate.read_text(encoding='utf-8'))
-          if manifest.get('schema_version') != 1:
+          version = manifest.get('schema_version')
+          if type(version) is not int or version not in (1, 2):
               raise SystemExit('Unsupported frozen release schema_version')
           release_id = manifest.get('release_id')
           if not isinstance(release_id, str) or not release_id.strip():
@@ -91,7 +92,7 @@ jobs:
           PY
 
       - name: Checkout exact code revision pinned by release
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ steps.release.outputs.code_revision }}
           clean: true
@@ -236,7 +237,7 @@ jobs:
 
       - name: Save rendered acceptance evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: frozen-public-rendered-evidence-attempt-${{ github.run_attempt }}
           path: test-results/
@@ -248,7 +249,7 @@ jobs:
 
       - name: Save link verification report
         if: ${{ !cancelled() && steps.validate_public.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: frozen-public-link-audit-attempt-${{ github.run_attempt }}
           path: /tmp/public-link-audit.json
@@ -256,7 +257,7 @@ jobs:
 
       - name: Save reviewable frozen public candidate
         if: ${{ !cancelled() && steps.validate_public.outcome == 'success' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: frozen-public-review-${{ steps.release.outputs.release_id }}-attempt-${{ github.run_attempt }}
           path: public-site/

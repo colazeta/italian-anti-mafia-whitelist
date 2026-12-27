@@ -1,0 +1,80 @@
+{
+  "config": {
+    "schema_version": 1,
+    "verified_at": "2026-09-11",
+    "sources": [
+      {
+        "source_key": "como-listed",
+        "parser": "como_html_listed",
+        "authority_key": "como",
+        "authority_name": "Prefettura di Como",
+        "register_key": "como-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "listed",
+        "reference_date": "2026-12-24",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/como/elenco-ditte-iscritte-white-list",
+        "resource_url": "https://prefettura.interno.gov.it/it/prefetture/como/elenco-ditte-iscritte-white-list",
+        "sha256": "d3794c9118084e1ce57d86aaf1514b87e6857f34e4ceb970c386daa83fa9f652",
+        "semantic_sha256": "0fced7c7c25425007ea147e9b5d816dea6561323a00a05308b7d8c2d857c049c",
+        "approval_mode": "raw_sha256",
+        "expected_source_rows": 399,
+        "last_source_update": "2026-12-24",
+        "last_source_update_basis": "Explicit official page update verified against the archived HTML, independent of administrative events.",
+        "notes": "Private comparison only. Keep source exceptions for review. See docs/sources/como-private-trial-2026-12-24.md."
+      },
+      {
+        "source_key": "como-applicants",
+        "parser": "como_html_applicants",
+        "authority_key": "como",
+        "authority_name": "Prefettura di Como",
+        "register_key": "como-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "applicant",
+        "reference_date": "2026-12-24",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/como/elenco-ditte-fase-iscrizione-white-list",
+        "resource_url": "https://prefettura.interno.gov.it/it/prefetture/como/elenco-ditte-fase-iscrizione-white-list",
+        "sha256": "92143d3140ec5760b3a351bd0685e22a27acd5cc8674440048817a0f8db6836a",
+        "semantic_sha256": "397c80cb6b0604cefc01d4d9af469648c797da13c52bde843be87171fbb098f5",
+        "approval_mode": "raw_sha256",
+        "expected_source_rows": 19,
+        "last_source_update": "2026-12-24",
+        "last_source_update_basis": "Explicit official page update verified against the archived HTML, independent of administrative events.",
+        "notes": "Private comparison only. Keep source exceptions for review. See docs/sources/como-private-trial-2026-12-24.md."
+      }
+    ]
+  },
+  "changes": {
+    "como-listed": {
+      "count": 399,
+      "statuses": {
+        "listed": 358,
+        "renewal_update_in_progress": 41
+      },
+      "reference_date": "2026-12-24",
+      "sha256": "d3794c9118084e1ce57d86aaf1514b87e6857f34e4ceb970c386daa83fa9f652",
+      "parser": "como_html_listed",
+      "records_sha256": "76c31c85470e7ad5f2b30e8229d79eb426a93ff147e521a91e1aa5032c1dc1b0"
+    },
+    "como-applicants": {
+      "count": 19,
+      "statuses": {
+        "pending": 19
+      },
+      "reference_date": "2026-12-24",
+      "sha256": "92143d3140ec5760b3a351bd0685e22a27acd5cc8674440048817a0f8db6836a",
+      "parser": "como_html_applicants",
+      "records_sha256": "5e34feba7570a9e2d2ce359da018a84cfc3e21bcf627d70ca69e667dca15a98f"
+    }
+  },
+  "parser_versions": {
+    "como-listed": "2",
+    "como-applicants": "2"
+  },
+  "trial": {
+    "schema_version": 1,
+    "baseline_manifest_sha256": "fffb409401d0402a59a61b1684a9fd0390c25e020d571386f068949ccec6f9fa",
+    "source_config_sha256": "f4b96bf7c91619c6d9463366d9656135e2d86a6a786397d4a6e3387be8462ad4",
+    "review_document": "docs/sources/como-private-trial-2026-12-24.md"
+  },
+  "robot_revision": "2032dfb77c5920c48e92d72b4e90afe28a3c79ac"
+}

@@ -1,6 +1,13 @@
+"""Historical replay of two fixed September inputs only. No live parser binding.
+
+The date is the label in the archived proposal. It is not proof of a first
+publication or legal effect. Keep the output in the protected review area.
+"""
 from __future__ import annotations
 
 import re
+from io import BytesIO
+from hashlib import sha256
 from collections import Counter
 from datetime import date
 from pathlib import Path
@@ -9,6 +16,35 @@ from typing import Any
 import pdfplumber
 
 from white_list_archive.parsers.multi_prefecture_tables import ParsedBatch, _clean, _record
+
+HISTORICAL_INPUTS = {'reggio-calabria-applicants': {'approval_mode': 'raw_sha256',
+                                'authority_key': 'reggio-calabria',
+                                'authority_name': 'Prefettura di Reggio Calabria',
+                                'byte_size': 372194,
+                                'expected_source_rows': 732,
+                                'parser': 'reggio_calabria_applicants',
+                                'population_scope': 'applicant',
+                                'reference_date': '2026-09-24',
+                                'register_key': 'reggio-calabria-ordinary',
+                                'register_name': 'White List ordinaria',
+                                'resource_url': 'https://prefettura.interno.gov.it/sites/default/files/0/2026-09/elenco-richieste-iscrizioni-white-list-foglio-del-24-set-2026.pdf',
+                                'sha256': 'da60df92f7ffdfc1148ead109395e00ae34e11cb53c01ccc6928bbdff0c71d53',
+                                'source_key': 'reggio-calabria-applicants',
+                                'source_page_url': 'https://prefettura.interno.gov.it/it/prefetture/reggio-calabria/evidenza/white-list'},
+ 'reggio-calabria-listed': {'approval_mode': 'raw_sha256',
+                            'authority_key': 'reggio-calabria',
+                            'authority_name': 'Prefettura di Reggio Calabria',
+                            'byte_size': 266878,
+                            'expected_source_rows': 532,
+                            'parser': 'reggio_calabria_listed',
+                            'population_scope': 'listed',
+                            'reference_date': '2026-09-24',
+                            'register_key': 'reggio-calabria-ordinary',
+                            'register_name': 'White List ordinaria',
+                            'resource_url': 'https://prefettura.interno.gov.it/sites/default/files/0/2026-09/white-list-foglio-unico-nuove-attivita-24-set-2026.pdf',
+                            'sha256': 'f93a63a89c2c22f9fee27af29654c3dd5e97b58452dde92224b4b2259d3f148f',
+                            'source_key': 'reggio-calabria-listed',
+                            'source_page_url': 'https://prefettura.interno.gov.it/it/prefetture/reggio-calabria/evidenza/white-list'}}
 
 PARSER_VERSION = "1"
 REFERENCE_DATE = "2026-09-24"
@@ -124,18 +160,18 @@ def _applicant_status(outcome: str) -> str:
     return "other_or_unknown"
 
 
-def _validate_cfg(cfg: dict[str, Any], source_key: str, population_scope: str) -> None:
-    if cfg.get("source_key") != source_key:
-        raise RuntimeError(f"Reggio Calabria parser/source mismatch: {cfg.get('source_key')!r}")
-    if cfg.get("authority_key") != "reggio-calabria":
-        raise RuntimeError("Reggio Calabria parser bound to another authority")
-    if cfg.get("population_scope") != population_scope:
-        raise RuntimeError("Reggio Calabria population-scope mismatch")
-    if cfg.get("reference_date") != REFERENCE_DATE:
-        raise RuntimeError(f"Reggio Calabria reference-date drift: {cfg.get('reference_date')!r}")
+def _verified(path: Path, cfg: dict[str, Any], key: str) -> BytesIO:
+    pin = HISTORICAL_INPUTS[key]
+    if any(cfg.get(k) != value for k, value in pin.items() if k != "byte_size"):
+        raise RuntimeError("Historical configuration mismatch")
+    with path.open("rb") as source:
+        raw = source.read(pin["byte_size"] + 1)
+    if len(raw) != pin["byte_size"] or sha256(raw).hexdigest() != pin["sha256"]:
+        raise RuntimeError("Historical input mismatch")
+    return BytesIO(raw)
 
 
-def _extract_rows(path: Path, *, pages: int, expected_page_rows: list[int], header_pages: set[int]) -> list[tuple[int, int, list[str]]]:
+def _extract_rows(path: BytesIO, *, pages: int, expected_page_rows: list[int], header_pages: set[int]) -> list[tuple[int, int, list[str]]]:
     extracted: list[tuple[int, int, list[str]]] = []
     observed_page_rows: list[int] = []
     observed_headers: set[int] = set()
@@ -168,9 +204,9 @@ def _extract_rows(path: Path, *, pages: int, expected_page_rows: list[int], head
 
 
 def parse_reggio_calabria_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
-    _validate_cfg(cfg, "reggio-calabria-listed", "listed")
+    body = _verified(path, cfg, "reggio-calabria-listed")
     rows = _extract_rows(
-        path, pages=_LISTED_PAGES, expected_page_rows=_LISTED_PAGE_ROWS, header_pages={1}
+        body, pages=_LISTED_PAGES, expected_page_rows=_LISTED_PAGE_ROWS, header_pages={1}
     )
     if any(len(cells) != 9 for _, _, cells in rows):
         raise RuntimeError("Reggio Calabria listed column-count drift")
@@ -277,9 +313,9 @@ def parse_reggio_calabria_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch
 
 
 def parse_reggio_calabria_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
-    _validate_cfg(cfg, "reggio-calabria-applicants", "applicant")
+    body = _verified(path, cfg, "reggio-calabria-applicants")
     rows = _extract_rows(
-        path,
+        body,
         pages=_APPLICANT_PAGES,
         expected_page_rows=_APPLICANT_PAGE_ROWS,
         header_pages=set(range(1, _APPLICANT_PAGES + 1)),
@@ -340,9 +376,9 @@ def parse_reggio_calabria_applicants(path: Path, cfg: dict[str, Any]) -> ParsedB
         records.append(record)
 
     if typo_outcomes != _REVIEWED_APPLICANT_TYPOS:
-        raise RuntimeError(f"Reggio Calabria applicant reviewed-typo drift: {dict(typo_outcomes)!r}")
+        raise RuntimeError("Reggio Calabria applicant reviewed-typo drift")
     if unknown_outcomes != _REVIEWED_APPLICANT_UNKNOWN_OUTCOMES:
-        raise RuntimeError(f"Reggio Calabria applicant unknown-outcome drift: {dict(unknown_outcomes)!r}")
+        raise RuntimeError("Reggio Calabria applicant unknown-outcome drift")
     if unparsed_dates != _EXPECTED_APPLICANT_UNPARSED_DATE_ROWS:
         raise RuntimeError(f"Reggio Calabria applicant malformed-date drift: {sorted(unparsed_dates)!r}")
     statuses = Counter(record["source_status"] for record in records)
@@ -368,7 +404,7 @@ def parse_reggio_calabria_applicants(path: Path, cfg: dict[str, Any]) -> ParsedB
     })
 
 
-PARSERS = {
+HISTORICAL_READERS = {
     LISTED_PARSER_NAME: parse_reggio_calabria_listed,
     APPLICANT_PARSER_NAME: parse_reggio_calabria_applicants,
 }

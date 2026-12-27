@@ -2,12 +2,15 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import os
 import tempfile
 from collections import Counter
 from pathlib import Path
+from urllib.parse import urlparse
 
+from white_list_archive.acquisition.national_index import NATIONAL_INDEX_URL, NationalIndexEntry
 from white_list_archive.publishing.frozen_release import (
     PUBLIC_PROJECTOR_REVISION,
     build_registry_from_release,
@@ -19,6 +22,7 @@ from white_list_archive.publishing.public_snapshot import restore
 from white_list_archive.publishing.public_national_registry import (
     build_prefecture_index,
     build_registry,
+    _authority_key_from_url,
     _semantic_digest,
     write_prefecture_csv,
     write_registry_csv,
@@ -27,6 +31,18 @@ from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, clie
 
 # Existing publication adapter keys deliberately differ from their physical
 # parser diagnostic names. Keep the mapping explicit; unrelated identities fail.
+# Exact reviewed binding for a public-field adapter whose output differs from
+# the parser's source-semantic payload. This is scoped to the old approved release,
+# not a way to approve or substitute a newer mutable source.
+APPROVED_PUBLIC_DERIVATIVE_BINDING = (
+    Path(__file__).resolve().parents[3] / 'data/publication/approved_semantic_public_derivative.json'
+)
+# A separate, exact reviewed binding for a multi-resource source whose parser's
+# previously approved public derivative must not be rebuilt with altered fields.
+APPROVED_BUNDLE_PUBLIC_DERIVATIVE_BINDING = (
+    Path(__file__).resolve().parents[3] / 'data/publication/approved_bundle_public_derivative.json'
+)
+
 DECLARED_PARSER_IDENTITIES = {
     'cosenza_combined_v2': 'white_list_archive.parsers.cosenza_combined_v2',
     'ferrara-provincial-listed': 'ferrara_ordinary',
@@ -49,6 +65,38 @@ def _write_rows(path: Path, rows: list[dict[str, str]], fieldnames: list[str]) -
         writer.writerows(rows)
 
 
+SOURCE_REGISTRY = Path(__file__).resolve().parents[3] / "data/source_registry"
+
+
+def _selected_index_entries(directory: dict, aliases: Path) -> list[NationalIndexEntry]:
+    """Take only the Ministry directory identities from the verified five-file restore."""
+    expected = {row["authority_key"] for row in _read_rows(SOURCE_REGISTRY / "territorial_authorities.csv")}
+    canonical = {row["national_index_key"]: row["catalog_authority_key"] for row in _read_rows(aliases)}
+    meta, rows = directory["meta"], directory["prefectures"]
+    if (meta["national_index_url"] != NATIONAL_INDEX_URL or meta["authority_count"] != len(rows)
+            or len(rows) != len(expected) or len(expected) != 106):
+        raise ValueError("Selected national directory has an invalid origin or denominator")
+    seen, entries = set(), []
+    for row in rows:
+        key = canonical.get(row["authority_key"], row["authority_key"])
+        urls = row["official_white_list_urls"]
+        name, title = row["jurisdiction_name"], row["national_index_title"]
+        if (key not in expected or key in seen or not isinstance(urls, list) or not urls
+                or len(urls) != len(set(urls)) or not name or not title):
+            raise ValueError("Invalid or duplicate selected territorial identity")
+        seen.add(key)
+        for url in urls:
+            parsed = urlparse(url)
+            slug = _authority_key_from_url(url, name)
+            italian = parsed.path.startswith("/it/prefetture/")
+            german = key == "bolzano-bozen" and parsed.path.startswith("/de/prefetture/bolzano/")
+            if (parsed.scheme != "https" or parsed.netloc != "prefettura.interno.gov.it"
+                    or not (italian or german) or canonical.get(slug, slug) != key):
+                raise ValueError("Selected Ministry link does not match its territorial identity")
+            entries.append(NationalIndexEntry(name, title, url, NATIONAL_INDEX_URL))
+    return entries
+
+
 def _alias_inputs(
     verified_pages: Path,
     source_series: Path,
@@ -64,6 +112,13 @@ def _alias_inputs(
         catalog_key = alias["catalog_authority_key"]
 
         matches = [row for row in verified if row["authority_key"] == catalog_key]
+        # A reviewed territorial alias can predate verification of the populations.
+        # It must resolve to an actual robot landing page, and grants no mapping.
+        if not matches and not any(row["authority_key"] == catalog_key for row in series):
+            robots = json.loads((SOURCE_REGISTRY / "prefecture_robots.json").read_bytes())["robots"]
+            landing = f"https://prefettura.interno.gov.it/it/prefetture/{national_key}/evidenza/white-list"
+            if [r["authority_key"] for r in robots if landing in r["landing_pages"]] == [catalog_key]:
+                continue
         if len(matches) != 1:
             raise RuntimeError(
                 f"Authority alias {national_key}->{catalog_key}: expected exactly one verified primary page, got {len(matches)}"
@@ -202,6 +257,8 @@ def _build_registry_from_selected_inputs(
     runtime_code_revision: str | None = None,
     preserved_source_keys: tuple[str, ...] = (),
     public_snapshot_manifest: Path | None = None,
+    require_archived_changes: bool = False,
+    selected_directory: Path | None = None,
 ) -> dict:
     """Select live legacy mode or strict archive-backed release replay.
 
@@ -213,10 +270,20 @@ def _build_registry_from_selected_inputs(
     """
     if bool(preserved_source_keys) != bool(public_snapshot_manifest):
         raise ValueError("Public source preservation requires both explicit source keys and a reviewed snapshot manifest")
+    if release_manifest_path is not None and not runtime_code_revision:
+        raise ValueError("Frozen release replay requires an explicit runtime code revision")
+    # A mixed candidate has new source scopes. Their approved frozen originals
+    # must be supplied explicitly: never substitute mutable official URLs when
+    # the unprivileged PR runner has no access to the protected archive.
+    if require_archived_changes and preserved_source_keys and len(preserved_source_keys) != len(config["sources"]) and release_manifest_path is None:
+        raise ValueError("Mixed public preservation requires an explicit frozen archive release manifest; live source fallback is forbidden")
     if preserved_source_keys:
-        if release_manifest_path is not None:
-            raise ValueError("Public derivative preservation cannot be mixed with original-source frozen replay")
-        return _build_with_preserved_public_sources(config, work_dir, preserved_source_keys, public_snapshot_manifest)
+        return _build_with_preserved_public_sources(
+            config, work_dir, preserved_source_keys, public_snapshot_manifest,
+            release_manifest_path=release_manifest_path,
+            selected_directory=selected_directory,
+            runtime_code_revision=runtime_code_revision,
+        )
     release_manifest = None
     if release_manifest_path is None:
         registry = _build_registry_with_network_retries(config, work_dir)
@@ -238,7 +305,60 @@ def _build_registry_from_selected_inputs(
     return registry
 
 
-def _build_with_preserved_public_sources(config: dict, work_dir: Path, keys: tuple[str, ...], manifest_path: Path) -> dict:
+def _public_scope_digest(value: object) -> str:
+    return hashlib.sha256(json.dumps(value, ensure_ascii=False, sort_keys=True,
+                                     separators=(",", ":")).encode()).hexdigest()
+
+
+def _bound_public_scope_matches(binding: dict, cfg: dict, manifest: dict,
+                                records: list[dict], report: dict) -> bool:
+    """A later release can carry a scope only when every approved field is identical.
+
+    Schema 1 remains bound to its single release tag. Schema 2 additionally pins
+    all public observations and their original verification report, allowing the
+    exact already approved derivative to survive a change of national release.
+    restore() independently validates the entire selected five-file snapshot.
+    """
+    common = {"schema_version", "snapshot_tag", "purpose", "source"}
+    if binding.get("source") != cfg:
+        return False
+    if binding.get("schema_version") == 1:
+        return set(binding) == common and binding.get("snapshot_tag") == manifest.get("release_tag")
+    if binding.get("schema_version") != 2 or set(binding) != common | {"records_sha256", "report_sha256"}:
+        return False
+    if not isinstance(binding.get("snapshot_tag"), str) or not binding["snapshot_tag"].startswith("public-data-"):
+        return False
+    return (binding["records_sha256"] == _public_scope_digest(sorted(records, key=lambda r: r["record_locator"]))
+            and binding["report_sha256"] == _public_scope_digest(report))
+
+
+def _read_scope_binding(path: Path, cfg: dict) -> dict:
+    """Select exactly one approved scope; retain legacy single-binding formats."""
+    value = json.loads(path.read_text(encoding='utf-8'))
+    if not isinstance(value, dict):
+        raise ValueError('Invalid public derivative binding')
+    if value.get('schema_version') != 3:
+        return value
+    if set(value) != {'schema_version', 'bindings'} or not isinstance(value['bindings'], list) or not value['bindings']:
+        raise ValueError('Invalid public derivative binding collection')
+    by_key = {}
+    for binding in value['bindings']:
+        if not isinstance(binding, dict) or not isinstance(binding.get('source'), dict):
+            raise ValueError('Invalid public derivative scope binding')
+        key = binding['source'].get('source_key')
+        if not isinstance(key, str) or not key or key in by_key:
+            raise ValueError('Missing or duplicate public derivative scope binding')
+        by_key[key] = binding
+    if cfg['source_key'] not in by_key:
+        raise ValueError('Approved public derivative scope binding unavailable')
+    return by_key[cfg['source_key']]
+
+
+def _build_with_preserved_public_sources(
+    config: dict, work_dir: Path, keys: tuple[str, ...], manifest_path: Path,
+    *, release_manifest_path: Path | None = None, runtime_code_revision: str | None = None,
+    selected_directory: Path | None = None,
+) -> dict:
     """Compose explicit approved public editions with newly checked source scopes.
 
     This is selected before acquisition, never as an automatic error fallback. It
@@ -251,14 +371,16 @@ def _build_with_preserved_public_sources(config: dict, work_dir: Path, keys: tup
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
     with tempfile.TemporaryDirectory(prefix='approved-public-editions-') as temporary:
         restore(manifest, Path(temporary))
+        if selected_directory is not None:
+            selected_directory.write_bytes((Path(temporary) / "prefectures.json").read_bytes())
         approved = json.loads((Path(temporary) / 'registry.json').read_text(encoding='utf-8'))
     validate_registry(approved)
     preserved_records, preserved_reports = [], []
     for key in keys:
         cfg = by_key[key]
         approval_mode = cfg.get('approval_mode', 'raw_sha256')
-        if approval_mode not in {'raw_sha256', 'semantic_sha256'} or cfg.get('resources'):
-            raise ValueError(f'{key}: public preservation requires one resource and a supported approval mode')
+        if approval_mode not in {'raw_sha256', 'semantic_sha256'}:
+            raise ValueError(f'{key}: public preservation requires a supported approval mode')
         reports = [s for s in approved['meta']['sources'] if s['source_key'] == key]
         if len(reports) != 1:
             raise ValueError(f'{key}: approved public edition is absent or ambiguous')
@@ -274,21 +396,57 @@ def _build_with_preserved_public_sources(config: dict, work_dir: Path, keys: tup
         records = [r for r in approved['records'] if r['source_key'] == key]
         if not records or (cfg.get('expected_source_rows') is not None and len(records) != cfg['expected_source_rows']):
             raise ValueError(f'{key}: preserved observation count differs from reviewed configuration')
+        if cfg.get('resources'):
+            if approval_mode != 'raw_sha256':
+                raise ValueError(f'{key}: bundled public preservation requires raw SHA approval')
+            try:
+                binding = _read_scope_binding(APPROVED_BUNDLE_PUBLIC_DERIVATIVE_BINDING, cfg)
+            except (OSError, ValueError) as exc:
+                raise ValueError(f'{key}: approved public source bundle binding unavailable') from exc
+            if not _bound_public_scope_matches(binding, cfg, manifest, records, report):
+                raise ValueError(f'{key}: approved bundle/public derivative provenance mismatch')
         if approval_mode == 'semantic_sha256' and _semantic_digest(records) != cfg.get('semantic_sha256'):
-            # Preserve only a projection that independently recomputes to the
-            # configured approved semantics. Its actual original raw digest stays
-            # bound to the verified snapshot and records, never to today's URL.
-            raise ValueError(f'{key}: preserved observations differ from approved semantic digest')
+            # Some source parsers undergo an explicitly reviewed *public field*
+            # projection after the approved raw semantic SHA is computed.
+            # Rehashing those published fields as if they were the raw parser
+            # payload will reject the already approved immutable derivative.
+            # Permit reuse ONLY when the complete original approved source
+            # descriptor matches an independently reviewed, release-specific
+            # binding. restore() has already verified every byte of the approved
+            # public snapshot; this does not check/approve today's live source.
+            try:
+                binding = _read_scope_binding(APPROVED_PUBLIC_DERIVATIVE_BINDING, cfg)
+            except (OSError, ValueError) as exc:
+                raise ValueError(f'{key}: reviewed public derivative binding unavailable') from exc
+            if not _bound_public_scope_matches(binding, cfg, manifest, records, report):
+                raise ValueError(f'{key}: preserved observations differ from approved semantic digest')
         for record in records:
             for field in ('authority_key', 'register_key', 'population_scope', 'reference_date', 'source_page_url', 'resource_url'):
                 if record.get(field) != cfg.get(field):
                     raise ValueError(f'{key}: preserved observation differs from configured {field}')
-            if record.get('parser_name') != cfg['parser'] or not record.get('parser_version'):
+            if record.get('parser_name') not in (cfg['parser'], DECLARED_PARSER_IDENTITIES.get(cfg['parser'], cfg['parser'])) or not record.get('parser_version'):
                 raise ValueError(f'{key}: preserved parser provenance is missing or different')
         preserved_records.extend(records)
         preserved_reports.append(report)
+    # Once every source in a selected public release has been reviewed and
+    # explicitly carried forward, replay the fully verified prior derivative.
+    # Never fetch mutable live HTML merely to rebuild an unchanged edition.
+    # Each scope above has independently passed the descriptor, provenance,
+    # parser and complete-public-record checks against the verified snapshot.
+    if len(keys) == len(config['sources']):
+        if (len(preserved_records) != len(approved['records'])
+                or len(preserved_reports) != len(approved['meta']['sources'])):
+            raise ValueError('All-preserved release does not cover every approved observation and report')
+        return approved
     fresh_config = {**config, 'sources': [s for s in config['sources'] if s['source_key'] not in keys]}
-    registry = _build_registry_from_selected_inputs(fresh_config, work_dir, None)
+    # The frozen manifest MUST contain every and only the non-preserved source.
+    # Its existing validator authenticates source/config, each catalogue receipt,
+    # original SHA, runtime and parser revisions before any result is combined.
+    # A replay failure must never fall back to mutable source URLs.
+    registry = _build_registry_from_selected_inputs(
+        fresh_config, work_dir, release_manifest_path,
+        runtime_code_revision=runtime_code_revision,
+    )
     registry['records'].extend(preserved_records)
     registry['meta']['sources'].extend(preserved_reports)
     meta = registry['meta']
@@ -305,6 +463,19 @@ def _build_with_preserved_public_sources(config: dict, work_dir: Path, keys: tup
     return registry
 
 
+def _retain_directory_timestamp(directory: dict, selected_bytes: bytes) -> dict:
+    """An identical, fully preserved directory is not a new edition.
+
+    Only reuse the selected generation time if doing so reconstructs *all*
+    verified bytes, including mapping status, dates, links and row order.
+    """
+    selected_time = json.loads(selected_bytes)["meta"]["generated_at"]
+    prior = {**directory, "meta": {**directory["meta"], "generated_at": selected_time}}
+    if json.dumps(prior, ensure_ascii=False, separators=(",", ":")).encode() == selected_bytes:
+        return prior
+    return directory
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Build public national registry and Prefecture index with explicit source/canonical authority aliases"
@@ -318,6 +489,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--registry-csv", type=Path, required=True)
     parser.add_argument("--prefectures-json", type=Path, required=True)
     parser.add_argument("--prefectures-csv", type=Path, required=True)
+    parser.add_argument('--require-archived-changes', action='store_true',
+                        help='Fail closed if mixed preserved/new source scopes lack a frozen archive manifest.')
     parser.add_argument('--preserve-public-source', action='append', default=[],
                         help='Explicitly reuse an unchanged approved public source edition; repeat for each scope.')
     parser.add_argument('--preserved-public-sources', type=Path,
@@ -352,6 +525,7 @@ def main(argv: list[str] | None = None) -> int:
             args.authority_aliases,
             Path(tmp),
         )
+        selected_directory = Path(tmp) / "prefectures.json" if args.public_snapshot_manifest else None
         registry = _build_registry_from_selected_inputs(
             config,
             args.work_dir,
@@ -359,16 +533,23 @@ def main(argv: list[str] | None = None) -> int:
             runtime_code_revision=args.runtime_code_revision,
             preserved_source_keys=tuple(preserved_keys),
             public_snapshot_manifest=args.public_snapshot_manifest,
+            require_archived_changes=args.require_archived_changes,
+            selected_directory=selected_directory,
         )
         prefectures = build_prefecture_index(
             _alias_publication_config(config, args.authority_aliases),
             verified,
             series,
+            entries=_selected_index_entries(json.loads(selected_directory.read_bytes()), args.authority_aliases)
+            if selected_directory is not None else None,
         )
         prefectures = _canonicalise_prefecture_authority_keys(
             prefectures,
             args.authority_aliases,
         )
+
+        if selected_directory is not None and len(preserved_keys) == len(config["sources"]):
+            prefectures = _retain_directory_timestamp(prefectures, selected_directory.read_bytes())
 
     args.registry_json.parent.mkdir(parents=True, exist_ok=True)
     args.registry_json.write_text(
@@ -396,7 +577,9 @@ def main(argv: list[str] | None = None) -> int:
                 "prefectures_in_national_index": prefectures["meta"]["authority_count"],
                 "mapped_prefectures": prefectures["meta"]["mapped_count"],
                 "published_prefectures": prefectures["meta"]["published_count"],
-                "source_mode": "archived_frozen_release" if args.release_manifest else "legacy_live_migration_mode",
+                "directory_mode": "verified_selected_snapshot" if selected_directory else "live_discovery",
+                "source_mode": "archived_frozen_release" if args.release_manifest else (
+                    "preserved_public_derivatives" if preserved_keys else "legacy_live_migration_mode"),
             },
             ensure_ascii=False,
         )

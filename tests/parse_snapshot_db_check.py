@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 import hashlib
+import json
 import os
 import threading
 import time
@@ -10,6 +11,7 @@ import time
 import psycopg
 
 from white_list_archive.persistence.parse_snapshot import persist_parse_snapshot, snapshot_sha256
+from white_list_archive.acquisition.auto_transform import _check_committed_inputs
 
 
 def _sha(data: bytes) -> str:
@@ -31,7 +33,8 @@ records = [
         "source_fields": {"physical_locator": "row:2", "sections": ["II"]},
     },
 ]
-diagnostics = {"source_rows": 2, "public_records": 2, "warnings": []}
+diagnostics = {"source_rows": 2, "public_records": 2, "warnings": [],
+               "section_counts": {n: n+2 for n in range(1, 11)}}
 
 with psycopg.connect(dsn) as conn:
     with conn.cursor() as cur:
@@ -211,7 +214,8 @@ with psycopg.connect(dsn) as conn:
         )
         persisted_records, persisted_diagnostics = cur.fetchone()
         assert persisted_records == records
-        assert persisted_diagnostics == diagnostics
+        assert persisted_diagnostics == json.loads(json.dumps(diagnostics))
+        assert snapshot_sha256(persisted_records, persisted_diagnostics) == first["snapshot_sha256"]
         cur.execute(
             "SELECT count(*) FROM source.source_edition WHERE series_id=%s",
             (series_id,),
@@ -343,6 +347,33 @@ with psycopg.connect(dsn) as conn:
         )
         assert cur.fetchone()[0] == 0
 
+    # Read each labelled capture back through its actual input and series.
+    # An additional link to an earlier check of the same original is legitimate.
+    listed_manifest = dict(
+        capture_id=capture_ids[0], source_key="ci-parse-snapshot",
+        resource_url="https://official.example.test/snapshot.pdf",
+        captured_at="2026-09-23T05:00:00Z", sha256=content_sha, byte_size=len(content_bytes))
+    applicant_manifest = dict(
+        capture_id=other_capture_id, source_key="ci-parse-snapshot",
+        resource_url="https://official.example.test/applicants.pdf",
+        captured_at="2026-09-23T05:20:00Z", sha256=other_sha, byte_size=len(other_bytes))
+    inputs = {"listed": listed_manifest, "applicants": applicant_manifest}
+    _check_committed_inputs(conn, first["parse_run_id"], "ci-parse-snapshot", {"primary": listed_manifest})
+    _check_committed_inputs(conn, bundle["parse_run_id"], "ci-parse-snapshot", inputs)
+    for wrong in (
+        {"listed": applicant_manifest, "applicants": listed_manifest},
+        {"listed": listed_manifest},
+        dict(inputs, listed=dict(listed_manifest, capture_id=capture_ids[1])),
+        dict(inputs, applicants=dict(applicant_manifest, resource_url="https://ci.invalid/other")),
+        dict(inputs, listed=dict(listed_manifest, byte_size=1)),
+    ):
+        try:
+            _check_committed_inputs(conn, bundle["parse_run_id"], "ci-parse-snapshot", wrong)
+        except RuntimeError as exc:
+            assert "labelled interpretation input" in str(exc)
+        else:
+            raise AssertionError("Mismatched capture graph was accepted")
+
     # Input provenance is immutable too.
     try:
         with conn.transaction():
@@ -359,7 +390,225 @@ with psycopg.connect(dsn) as conn:
     else:
         raise AssertionError("Mutable parser input provenance was accepted")
 
+    # Successful rich parser input without edition attribution must fail before
+    # projection activity or any semantic rows can be written. This is synthetic
+    # capture-only input; no administrative edition is created for the test.
+    from white_list_archive.semantic.combined_whitelist_v1 import (
+        EditionAttributionRequired, project_series,
+    )
+    rich = dict(common, parser_name="white_list_archive.parsers.cosenza_combined_v2")
+    rich_run = persist_parse_snapshot(conn, capture_id=capture_ids[0], **rich)
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO source.source_schema(series_id,schema_name) "
+            "VALUES (%s,'CI capture-only rich layout') RETURNING source_schema_id",
+            (series_id,),
+        )
+        schema_id = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO source.source_schema_version("
+            "source_schema_id,structural_fingerprint,first_observed_at) "
+            "VALUES (%s,'ci-capture-only-rich',%s) RETURNING schema_version_id",
+            (schema_id, started),
+        )
+        schema_version = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO source.parsed_record(parse_run_id,schema_version_id,record_locator,record_hash) "
+            "VALUES (%s,%s,'row:000001',%s)",
+            (rich_run["parse_run_id"], schema_version, _sha(b"synthetic rich row")),
+        )
+        cur.execute("SELECT count(*) FROM provenance.processing_activity")
+        activity_count = cur.fetchone()[0]
+        cur.execute("SELECT count(*) FROM semantic.projection_run")
+        projection_count = cur.fetchone()[0]
+        cur.execute("SELECT count(*) FROM semantic.entity_observation")
+        observation_count = cur.fetchone()[0]
+    # A savepoint also proves that a rejected request leaves the transaction
+    # usable; a caller can roll it back without losing previously committed data.
+    with conn.transaction():
+        try:
+            project_series(conn, "ci-parse-snapshot")
+        except EditionAttributionRequired as exc:
+            assert str(exc) == (
+                "Rich parse runs require source-edition attribution before semantic projection"
+            )
+        else:
+            raise AssertionError("Capture-only input must require edition attribution")
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM provenance.processing_activity")
+        assert cur.fetchone()[0] == activity_count
+        cur.execute("SELECT count(*) FROM semantic.projection_run")
+        assert cur.fetchone()[0] == projection_count
+        cur.execute("SELECT count(*) FROM semantic.entity_observation")
+        assert cur.fetchone()[0] == observation_count
+        cur.execute(
+            "SELECT count(*) FROM semantic.projection_run WHERE parse_run_id=%s",
+            (rich_run["parse_run_id"],),
+        )
+        assert cur.fetchone()[0] == 0
+        cur.execute("SELECT count(*) FROM source.source_edition WHERE series_id=%s", (series_id,))
+        assert cur.fetchone()[0] == 0
+
+    # Mixed-series regression: the historical inner-join selection can see one
+    # explicitly attributed CI input but would silently omit the first rich run.
+    # This edition is synthetic test setup only, never created by the projector.
+    attributed_rich = persist_parse_snapshot(conn, capture_id=other_capture_id, **rich)
+    with conn.cursor() as cur:
+        cur.execute(
+            "INSERT INTO source.parsed_record(parse_run_id,schema_version_id,record_locator,record_hash) "
+            "VALUES (%s,%s,'row:000001',%s)",
+            (attributed_rich["parse_run_id"], schema_version, _sha(b"synthetic attributed rich row")),
+        )
+        cur.execute(
+            "INSERT INTO source.source_edition("
+            "series_id,edition_code,reference_period,edition_identity_status_code,"
+            "population_scope_completeness_code,sector_scope_completeness_code) "
+            "VALUES (%s,'CI-SYNTHETIC-ATTRIBUTED-INPUT',"
+            "daterange('2026-09-23','2026-09-24','[)'),'explicit','unknown','unknown') "
+            "RETURNING edition_id",
+            (series_id,),
+        )
+        fixture_edition_id = cur.fetchone()[0]
+        cur.execute(
+            "INSERT INTO source.capture_edition("
+            "capture_id,edition_id,relation_type_code,attribution_status_code) "
+            "VALUES (%s,%s,'is_representation_of','explicit')",
+            (other_capture_id, fixture_edition_id),
+        )
+        # Reproduce the old inner joins independently: there is a nonempty
+        # attributed subset, not the already rejected all-capture-only case.
+        cur.execute(
+            """
+            SELECT DISTINCT run.parse_run_id::text
+            FROM source.parse_run run
+            JOIN provenance.processing_activity pa
+              ON pa.processing_activity_id=run.processing_activity_id
+            JOIN source.parsed_record pr ON pr.parse_run_id=run.parse_run_id
+            JOIN source.source_schema_version sv ON sv.schema_version_id=pr.schema_version_id
+            JOIN source.source_schema ss ON ss.source_schema_id=sv.source_schema_id
+            JOIN source.source_series s ON s.series_id=ss.series_id
+            JOIN source.source_capture cap ON cap.content_object_id=run.content_object_id
+            JOIN source.capture_edition ce ON ce.capture_id=cap.capture_id
+            JOIN source.source_edition e ON e.edition_id=ce.edition_id AND e.series_id=s.series_id
+            WHERE s.series_code=%s AND run.status_code='succeeded'
+              AND pa.software_name='white_list_archive.parsers.cosenza_combined_v2'
+            """,
+            ("ci-parse-snapshot",),
+        )
+        assert cur.fetchall() == [(attributed_rich["parse_run_id"],)]
+        cur.execute("SELECT count(*) FROM provenance.processing_activity")
+        mixed_activity_count = cur.fetchone()[0]
+        cur.execute("SELECT count(*) FROM source.source_edition WHERE series_id=%s", (series_id,))
+        assert cur.fetchone()[0] == 1
+    with conn.transaction():
+        try:
+            project_series(conn, "ci-parse-snapshot")
+        except EditionAttributionRequired as exc:
+            assert str(exc) == (
+                "Rich parse runs require source-edition attribution before semantic projection"
+            )
+        else:
+            raise AssertionError("A mixed attributed/capture-only series must fail closed")
+    with conn.cursor() as cur:
+        cur.execute("SELECT count(*) FROM provenance.processing_activity")
+        assert cur.fetchone()[0] == mixed_activity_count
+        cur.execute("SELECT count(*) FROM semantic.projection_run")
+        assert cur.fetchone()[0] == projection_count
+        cur.execute("SELECT count(*) FROM semantic.entity_observation")
+        assert cur.fetchone()[0] == observation_count
+        cur.execute(
+            "SELECT count(*) FROM semantic.projection_run WHERE parse_run_id IN (%s,%s)",
+            (rich_run["parse_run_id"], attributed_rich["parse_run_id"]),
+        )
+        assert cur.fetchone()[0] == 0
+        cur.execute("SELECT edition_id FROM source.source_edition WHERE series_id=%s", (series_id,))
+        assert cur.fetchall() == [(fixture_edition_id,)]
+    # Exact pins isolate one attributed interpretation without silently including
+    # the unrelated capture-only run rejected above. No edition is minted here.
+    from white_list_archive.semantic.combined_whitelist_v1 import (
+        ProjectionSelectionRequired, _parse_run_contexts, _ensure_projection_run,
+    )
+    with conn.cursor() as cur:
+        contexts = _parse_run_contexts(
+            cur, "ci-parse-snapshot", parse_run_id=attributed_rich["parse_run_id"],
+            capture_id=other_capture_id,
+        )
+        assert len(contexts) == 1
+        assert str(contexts[0]["edition_id"]) == str(fixture_edition_id)
+        try:
+            _parse_run_contexts(cur, "ci-parse-snapshot",
+                                parse_run_id=attributed_rich["parse_run_id"],
+                                capture_id=capture_ids[0])
+        except ProjectionSelectionRequired:
+            pass
+        else:
+            raise AssertionError("An unlinked capture must not be selected by byte association")
+        context = contexts[0]
+        projection_id, created = _ensure_projection_run(
+            cur, context["parse_run_id"], context["parse_run_code"], capture_id=other_capture_id,
+        )
+        assert created
+        repeat_id, created = _ensure_projection_run(
+            cur, context["parse_run_id"], context["parse_run_code"], capture_id=other_capture_id,
+        )
+        assert repeat_id == projection_id and not created
+        cur.execute("SELECT source_capture_id FROM semantic.projection_run WHERE projection_run_id=%s",
+                    (projection_id,))
+        assert str(cur.fetchone()[0]) == other_capture_id
+    try:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                cur.execute("UPDATE semantic.projection_run SET source_capture_id=NULL "
+                            "WHERE projection_run_id=%s", (projection_id,))
+    except psycopg.DatabaseError as exc:
+        assert "capture selection is immutable" in str(exc)
+    else:
+        raise AssertionError("A pinned projection capture was relabelled")
+    try:
+        with conn.transaction():
+            with conn.cursor() as cur:
+                _ensure_projection_run(cur, rich_run["parse_run_id"], "ci-invalid-capture-link",
+                                       capture_id=other_capture_id)
+    except psycopg.DatabaseError as exc:
+        assert "projection_capture_parse_input_fk" in str(exc)
+    else:
+        raise AssertionError("A projection accepted a capture not linked to its parse run")
+    with conn.cursor() as cur:
+        # A second code interpretation over unchanged bytes must not be selected
+        # alongside the first for one edition in legacy broad-series mode.
+        competing = persist_parse_snapshot(conn, capture_id=other_capture_id,
+                                           **dict(rich, code_revision="f" * 40))
+        cur.execute(
+            "INSERT INTO source.parsed_record(parse_run_id,schema_version_id,record_locator,record_hash) "
+            "VALUES (%s,%s,'row:000001',%s)",
+            (competing["parse_run_id"], schema_version, _sha(b"competing rich revision")),
+        )
+        # Attribute the earlier input to a different synthetic edition as well,
+        # so the broad guard reaches revision ambiguity instead of missing edition.
+        cur.execute(
+            "INSERT INTO source.capture_edition(capture_id,edition_id,relation_type_code,attribution_status_code) "
+            "VALUES (%s,%s,'is_representation_of','explicit')",
+            (capture_ids[0], fixture_edition_id),
+        )
+        try:
+            _parse_run_contexts(cur, "ci-parse-snapshot")
+        except ProjectionSelectionRequired:
+            pass
+        else:
+            raise AssertionError("Competing rich interpretation revisions were silently mixed")
+        assert len(_parse_run_contexts(cur, "ci-parse-snapshot",
+                   parse_run_id=attributed_rich["parse_run_id"], capture_id=other_capture_id)) == 1
+    from cosenza_preflight_db_check import check_cosenza_preflight_relational
+    check_cosenza_preflight_relational(
+        conn, capture_id=capture_ids[0], parse_run_id=rich_run["parse_run_id"],
+        mismatched_capture_id=other_capture_id,
+    )
     conn.rollback()
+
+with psycopg.connect(dsn) as rollback_check:
+    with rollback_check.cursor() as cur:
+        cur.execute("SELECT count(*) FROM source.source_series WHERE series_code='ci-parse-snapshot'")
+        assert cur.fetchone()[0] == 0
 
 # Prove actual concurrent retries are idempotent rather than relying only on the
 # unique parse_run_code index. The first transaction creates the interpretation
@@ -481,6 +730,12 @@ finally:
         first_conn.close()
 
 with psycopg.connect(dsn) as verify_conn:
+    _check_committed_inputs(verify_conn, concurrent_first["parse_run_id"],
+        "ci-parse-snapshot-concurrent", {"primary": dict(
+            capture_id=concurrent_capture_id, source_key="ci-parse-snapshot-concurrent",
+            resource_url="https://official.example.test/concurrent.pdf",
+            captured_at="2026-09-23T06:00:00Z", sha256=concurrent_sha,
+            byte_size=len(concurrent_bytes))})
     with verify_conn.cursor() as cur:
         cur.execute(
             "SELECT count(*) FROM source.parse_run WHERE content_object_id=%s",

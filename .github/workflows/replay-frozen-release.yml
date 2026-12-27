@@ -33,7 +33,7 @@ jobs:
       AWS_EC2_METADATA_DISABLED: 'true'
     steps:
       - name: Checkout release catalogue on main
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           fetch-depth: 0
 
@@ -64,7 +64,8 @@ jobs:
           if candidate.suffix.lower() != '.json' or not candidate.is_file():
               raise SystemExit('release_manifest must name an existing JSON file')
           manifest = json.loads(candidate.read_text(encoding='utf-8'))
-          if manifest.get('schema_version') != 1:
+          version = manifest.get('schema_version')
+          if type(version) is not int or version not in (1, 2):
               raise SystemExit('Unsupported frozen release schema_version')
           release_id = manifest.get('release_id')
           if not isinstance(release_id, str) or not release_id.strip():
@@ -92,7 +93,7 @@ jobs:
           git ls-files --error-unmatch "$RELEASE_MANIFEST_INPUT" >/dev/null
 
       - name: Checkout exact code revision pinned by release
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: ${{ steps.release.outputs.code_revision }}
           clean: true

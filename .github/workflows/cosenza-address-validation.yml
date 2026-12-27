@@ -44,8 +44,8 @@ jobs:
       TEST_DSN: postgresql://whitelist:whitelist@localhost:5432/whitelist
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
 
@@ -310,7 +310,7 @@ jobs:
             --output artifacts/public-actions/cosenza-address-validation/verification.json
 
       - name: Upload redacted public Cosenza address verification
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: cosenza-address-validation-verification-${{ github.run_attempt }}
           path: artifacts/public-actions/cosenza-address-validation/

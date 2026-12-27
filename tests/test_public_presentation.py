@@ -122,3 +122,86 @@ for(const bad of [{fromYear:2026,toYear:2025},{fromYear:NaN},{fromYear:0},{toYea
 """
     for timezone in ['UTC', 'Europe/Rome', 'America/Los_Angeles']:
         subprocess.run(['node', '-e', script], cwd=ROOT, env={**os.environ, 'TZ': timezone}, check=True)
+
+
+def test_robot_updates_distinguish_pages_candidates_and_reviewed_sources():
+    script = r"""
+const assert = require('node:assert/strict');
+const {robotCandidateDocuments,robotObservedChangeCounts} = require('./public-site/robots.js');
+const domain='https://prefettura.interno.gov.it/';
+const candidate=domain+'sites/default/files/18/2026-11/white-list-iscritti-aggiornato-13-novembre-2026.xlsx';
+const irrelevant=domain+'sites/default/files/0/2026-11/mezzi-sequestrati-da-pubblicare-sul-sito-2026-62.xlsx';
+const landing=domain+'it/prefetture/catania/evidenza/white-list';
+const reviewed=domain+'sites/default/files/18/2026-11/white-list-iscritti-aggiornato-06-novembre-2026.xlsx';
+const oldCandidate=domain+'sites/default/files/18/2026-10/elenco-imprese-richiedenti.pdf';
+const state={
+ changed_urls:[landing,reviewed],
+ new_urls:[candidate,irrelevant],
+ resources:{
+  [candidate]:{role:'candidate',archived_sha256:'known',last_modified:'Fri, 13 Nov 2026 14:15:32 GMT'},
+  [irrelevant]:{role:'candidate',archived_sha256:'known'},
+  [landing]:{role:'landing'},
+  [reviewed]:{role:'source'},
+  [oldCandidate]:{role:'candidate',last_modified:'Tue, 13 Oct 2026 12:00:00 GMT'}
+ }
+};
+assert.deepEqual(robotObservedChangeCounts(state),{
+ landingPages:1,associatedSources:1,newCandidateDocuments:1
+});
+const docs=robotCandidateDocuments(state);
+assert.equal(docs.length,2);
+assert.equal(docs[0].url,candidate);
+assert.equal(docs[0].newInLastCheck,true);
+assert.equal(docs[1].newInLastCheck,false);
+assert.equal(docs.some(doc=>doc.url===irrelevant),false);
+assert.deepEqual(robotObservedChangeCounts(null),{
+ landingPages:0,associatedSources:0,newCandidateDocuments:0
+});
+assert.deepEqual(robotCandidateDocuments(null),[]);
+assert.equal(robotCandidateDocuments({resources:{
+ 'https://attacker.example/white-list-iscritti.pdf':{role:'candidate'}
+}}).length,0);
+"""
+    subprocess.run(['node', '-e', script], cwd=ROOT, check=True)
+
+
+def test_robot_document_filename_fallback():
+    subprocess.run(['node', 'tests/robot_documents.test.cjs'], cwd=ROOT, check=True)
+
+
+def test_robot_public_baseline_matches_selected_release_manifest():
+    import json
+    from white_list_archive.publishing.public_robots import public_directory, _selected_public_sources
+
+    catalog = json.loads((ROOT / 'data/source_registry/prefecture_robots.json').read_text())
+    ledger = json.loads((ROOT / 'data/monitoring/national_coverage.json').read_text())
+    snapshot = json.loads((ROOT / 'data/publication/public_snapshot.json').read_text())
+    assert ledger['selected_publication']['registry_sha256'] == snapshot['files']['registry.json']['sha256']
+    directory = public_directory(catalog)
+    assert len(directory['robots']) == 106
+    sources = [item for row in directory['robots'] for item in row['selected_public_sources']]
+    assert len(sources) == ledger['selected_publication']['source_count']
+    assert len({s['source_key'] for s in sources}) == len(sources)
+    assert sum(bool(r['selected_public_sources']) for r in directory['robots']) == ledger['selected_publication']['authority_count']
+    assert directory['robots'][0]['selected_public_sources'] == _selected_public_sources()[directory['robots'][0]['authority_key']]
+    for row in directory['robots']:
+        selected = row['selected_public_sources']
+        assert all(set(s) == {'source_key', 'register_key', 'population_scope', 'reference_date', 'sha256'} for s in selected)
+        assert max((s['reference_date'] for s in selected), default=None) == next(
+            x['latest_selected_public_reference_date'] for x in ledger['prefectures']
+            if x['authority_key'] == row['authority_key']
+        )
+
+
+def test_robot_public_baseline_rejects_mismatched_snapshot(monkeypatch, tmp_path):
+    import json
+    import pytest
+    import white_list_archive.publishing.public_robots as robots
+
+    bad = json.loads(robots.MONITORING.read_text())
+    bad['selected_publication']['registry_sha256'] = '0' * 64
+    path = tmp_path / 'monitoring.json'
+    path.write_text(json.dumps(bad))
+    monkeypatch.setattr(robots, 'MONITORING', path)
+    with pytest.raises(ValueError, match='selected release ledger'):
+        robots._selected_public_sources()

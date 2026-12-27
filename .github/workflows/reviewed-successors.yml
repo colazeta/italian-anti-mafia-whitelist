@@ -1,0 +1,159 @@
+name: Reviewed edition preparation
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/reviewed-successors.yml'
+      - '.github/workflows/transform-reviewed-captures.yml'
+      - 'data/**'
+      - 'scripts/**'
+      - 'src/**'
+      - 'pyproject.toml'
+      - 'requirements*'
+      - 'setup.cfg'
+      - 'setup.py'
+      - 'uv.lock'
+      - '!scripts/operational_queues.py'
+      # These four inputs already trigger a fresh sweep and both reports.
+      - '!data/source_registry/reviewed_capture_bindings.json'
+      - '!data/source_registry/prefecture_robots.json'
+      - '!src/white_list_archive/acquisition/capture_bindings.py'
+      - '!src/white_list_archive/acquisition/prefecture_robots.py'
+  workflow_run:
+    workflows: ['Prefecture robots']
+    types: [completed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reviewed-edition-preparation-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  freeze-inputs:
+    # Never execute PR-originated code or consume untrusted run artifacts.
+    if: >-
+      github.ref == 'refs/heads/main' && (
+      github.event_name == 'push' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       (github.event.workflow_run.event == 'push' ||
+        github.event.workflow_run.event == 'schedule' ||
+        github.event.workflow_run.event == 'workflow_dispatch')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code_revision: ${{ steps.freeze.outputs.code_revision }}
+      robot_state_revision: ${{ steps.freeze.outputs.robot_state_revision }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+      - name: Freeze trusted main and acquisition revisions
+        id: freeze
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin robot-state
+          echo "code_revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "robot_state_revision=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+
+  successors:
+    needs: freeze-inputs
+    runs-on: ubuntu-latest
+    environment: evidence-archive
+    timeout-minutes: 33
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.freeze-inputs.outputs.code_revision }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Set up the document readers
+        run: |
+          set -euo pipefail
+          while IFS= read -r source_file; do
+            [ -n "$source_file" ] && sudo rm -f "$source_file"
+          done < <(grep -rlE 'dl\.google\.com/linux/chrome|packages\.google\.com/chrome' /etc/apt/sources.list.d 2>/dev/null || true)
+          if [ -f /etc/apt/sources.list ]; then
+            sudo sed -i '\|dl\.google\.com/linux/chrome|d;\|packages\.google\.com/chrome|d' /etc/apt/sources.list
+          fi
+          for attempt in 1 2 3; do
+            sudo rm -rf /var/lib/apt/lists/*
+            if sudo apt-get update -qq -o Acquire::Retries=3 &&
+               sudo apt-get install -y --no-install-recommends poppler-utils antiword; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo 'Parser dependency installation failed' >&2
+              exit 1
+            fi
+            sleep $((attempt * 3))
+          done
+          python -m pip install -e '.[publication,storage,database]' pytest
+      - name: Measure reviewed successor pairs from independent archive receipts
+        env:
+          EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+          EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
+          EVIDENCE_REGION: ${{ vars.EVIDENCE_REGION }}
+          EVIDENCE_POLICY_EVIDENCE: ${{ vars.EVIDENCE_POLICY_EVIDENCE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.EVIDENCE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
+          ROBOT_STATE_REVISION: ${{ needs.freeze-inputs.outputs.robot_state_revision }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: python scripts/reviewed_successors.py
+      # For pushes the robot sweep may predate a new trial or selector. Rebuild
+      # both reports from this single protected checkout. Never start a sweep,
+      # access SQL, or retain an intermediate document on the public artifact.
+      - name: Recompute both archived refresh reports
+        if: github.event_name == 'push'
+        timeout-minutes: 17
+        env:
+          EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+          EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
+          EVIDENCE_REGION: ${{ vars.EVIDENCE_REGION }}
+          EVIDENCE_POLICY_EVIDENCE: ${{ vars.EVIDENCE_POLICY_EVIDENCE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.EVIDENCE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
+          ROBOT_STATE_REVISION: ${{ needs.freeze-inputs.outputs.robot_state_revision }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse refs/remotes/origin/robot-state)" = "$ROBOT_STATE_REVISION"
+          state="$RUNNER_TEMP/archive-robot-state.json"
+          trap 'rm -f "$state"' EXIT
+          git show "$ROBOT_STATE_REVISION:state.json" > "$state"
+          test -s "$state"
+          python scripts/coverage_census.py
+          python -m white_list_archive.acquisition.release_readiness \
+            --state "$state" --source-config data/publication/multi_prefecture_pilot.json
+      - name: Audit replacement cohorts on a change to the diagnostic
+        if: github.event_name == 'push'
+        timeout-minutes: 14
+        env:
+          EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+          EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
+          EVIDENCE_REGION: ${{ vars.EVIDENCE_REGION }}
+          EVIDENCE_POLICY_EVIDENCE: ${{ vars.EVIDENCE_POLICY_EVIDENCE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.EVIDENCE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
+          ROBOT_STATE_REVISION: ${{ needs.freeze-inputs.outputs.robot_state_revision }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: |
+          set -euo pipefail
+          if git diff --name-only HEAD^ HEAD -- scripts/retain_editions.py scripts/replay_companies.py src/white_list_archive/publishing/presences.py data/publication/ | grep . >/dev/null; then
+            python scripts/retain_editions.py
+          fi
+          if git diff --name-only HEAD^ HEAD -- scripts/audit_replacements.py | grep -Fxq scripts/audit_replacements.py; then
+            python scripts/audit_replacements.py
+          fi

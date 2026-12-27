@@ -208,3 +208,126 @@ def test_corrupt_governed_object_is_not_misreported_as_missing(tmp_path):
     row = inventory["captures"][0]
     assert row["status"] == "not_verified"
     assert row["provider_check_error_class"] == "ValueError"
+
+
+def test_only_original_bytes_are_cached_within_one_inventory(tmp_path, monkeypatch):
+    evidence = store()
+    captures = [archived(tmp_path / str(i), evidence,
+        capture_id=f'{i:08d}-1111-4111-8111-111111111111',
+        data=b'shared bytes' if i < 3 else b'different bytes') for i in range(1, 4)]
+    original_get = evidence.client.get_object
+    calls = []
+    def tracked(**kwargs):
+        calls.append(kwargs['Key'])
+        return original_get(**kwargs)
+    monkeypatch.setattr(evidence.client, 'get_object', tracked)
+    expectations = envelope([expectation(c) for c in captures])
+    inventory = build_archive_inventory(expectations, evidence)
+    assert inventory['metrics']['verified'] == 3
+    assert len([k for k in calls if k.startswith('sha256/')]) == 2
+    for capture in captures:
+        assert calls.count(capture.catalogue_receipt['catalogue_key']) == 1
+    # Next invocation must independently verify originals again.
+    calls.clear()
+    evidence.client.objects[object_key(captures[0].manifest)] = b'corrupted'
+    inventory = build_archive_inventory(expectations, evidence)
+    assert inventory['metrics']['verified'] == 1
+    assert calls.count(object_key(captures[0].manifest)) == 2  # failures never cached
+    assert len([k for k in calls if k.startswith('sha256/')]) == 3
+
+
+def test_cached_bytes_never_bypass_capture_catalogue_or_conflicting_size(tmp_path, monkeypatch):
+    from copy import deepcopy
+    evidence = store()
+    first = archived(tmp_path / 'first', evidence,
+        capture_id='51515151-5151-4151-8151-515151515151', data=b'shared')
+    second = archived(tmp_path / 'second', evidence,
+        capture_id='61616161-6161-4161-8161-616161616161', data=b'shared')
+    broken = expectation(second)
+    evidence.client.objects[second.catalogue_receipt['catalogue_key']] = b'corrupt'
+    inventory = build_archive_inventory(envelope([expectation(first), broken]), evidence)
+    assert [r['status'] for r in inventory['captures']] == ['verified', 'not_verified']
+    assert inventory['captures'][1]['durable_original_verified'] is True
+    # Same digest and wrong size must not hit the positive identity cache.
+    broken = deepcopy(broken)
+    broken['capture']['byte_size'] += 1
+    inventory = build_archive_inventory(envelope([expectation(first), broken]), evidence)
+    assert inventory['captures'][1]['durable_original_verified'] is False
+    assert inventory['captures'][1]['status'] == 'not_verified'
+
+
+def test_parallel_inventory_deduplicates_inflight_bytes_but_checks_every_catalogue(tmp_path, monkeypatch):
+    import threading
+    import time
+    from white_list_archive.storage.capture_catalogue import CaptureCatalogue
+    evidence = store()
+    captures = [archived(tmp_path / str(i), evidence,
+        capture_id=f'{i:08d}-2222-4222-8222-222222222222', data=b'same original')
+        for i in range(1, 9)]
+    expected = envelope([expectation(c) for c in captures])
+    original_read = evidence.read_verified
+    catalogue_read = CaptureCatalogue.verify_receipt
+    lock = threading.Lock()
+    counts = {'original': 0, 'catalogue': 0, 'active': 0, 'peak': 0}
+
+    def slow_original(capture):
+        with lock:
+            counts['original'] += 1
+        time.sleep(0.03)  # All workers contend for the same original identity.
+        return original_read(capture)
+
+    def slow_catalogue(catalogue, capture, receipt):
+        with lock:
+            counts['catalogue'] += 1
+            counts['active'] += 1
+            counts['peak'] = max(counts['peak'], counts['active'])
+        time.sleep(0.01 * (4 - int(capture['capture_id'][:8]) % 4))
+        try:
+            return catalogue_read(catalogue, capture, receipt)
+        finally:
+            with lock:
+                counts['active'] -= 1
+
+    monkeypatch.setattr(evidence, 'read_verified', slow_original)
+    monkeypatch.setattr(CaptureCatalogue, 'verify_receipt', slow_catalogue)
+    result = build_archive_inventory(expected, evidence)
+    assert counts['original'] == 1
+    assert counts['catalogue'] == 8
+    assert 1 < counts['peak'] <= 4
+    assert [r['capture_id'] for r in result['captures']] == [c.manifest['capture_id'] for c in captures]
+    # Serial and concurrent output are identical; verification state never leaks.
+    serial = build_archive_inventory(expected, evidence, max_workers=1)
+    assert serial == result
+    assert counts['original'] == 2
+    assert counts['catalogue'] == 16
+    # One corrupt catalogue is never masked by another capture's valid bytes.
+    evidence.client.objects[captures[3].catalogue_receipt['catalogue_key']] = b'corrupt'
+    changed = build_archive_inventory(expected, evidence)
+    assert changed['metrics']['verified'] == 7
+    assert changed['captures'][3]['status'] == 'not_verified'
+    assert counts['catalogue'] == 24
+
+
+def test_parallel_inventory_bounds_outstanding_work_on_unexpected_failure(tmp_path, monkeypatch):
+    import pytest
+    import white_list_archive.storage.archive_inventory as module
+    evidence = store()
+    captures = [archived(tmp_path / str(i), evidence,
+        capture_id=f'{i:08d}-3333-4333-8333-333333333333', data=b'same original')
+        for i in range(1, 13)]
+    rows = [expectation(c) for c in captures]
+    for row in rows:
+        row['catalogue'] = None
+    reads = []
+    def unavailable(capture):
+        reads.append(capture['capture_id'])
+        raise RuntimeError('unavailable')
+    def unexpected(*args, **kwargs):
+        raise RuntimeError('unexpected recovery failure')
+    monkeypatch.setattr(evidence, 'read_verified', unavailable)
+    monkeypatch.setattr(module, '_verified_recovery_copy', unexpected)
+    with pytest.raises(RuntimeError, match='unexpected recovery failure'):
+        build_archive_inventory(envelope(rows), evidence)
+    assert 1 <= len(reads) <= 4
+    with pytest.raises(ValueError, match='between one and four'):
+        build_archive_inventory(envelope(rows), evidence, max_workers=5)

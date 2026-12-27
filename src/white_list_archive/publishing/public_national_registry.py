@@ -16,7 +16,7 @@ from typing import Any
 from urllib.parse import urlparse
 from urllib.request import Request, urlopen
 
-from white_list_archive.acquisition.national_index import discover_national_index
+from white_list_archive.acquisition.national_index import NationalIndexEntry, discover_national_index
 from white_list_archive.parsers.cosenza_combined_v2 import PARSER_NAME as COSENZA_PARSER_NAME
 from white_list_archive.parsers.cosenza_combined_v2 import PARSER_VERSION as COSENZA_PARSER_VERSION
 from white_list_archive.parsers.cosenza_combined_v2 import parse_pdf as parse_cosenza
@@ -46,7 +46,9 @@ from white_list_archive.parsers.bolzano_docx import (
     parse_bolzano_listed,
 )
 from white_list_archive.parsers.caserta_tables import PARSERS as CASERTA_PARSERS
+from white_list_archive.parsers.alessandria_october import PARSERS as ALESSANDRIA_OCTOBER_PARSERS
 from white_list_archive.parsers.catania_openxml import PARSERS as CATANIA_PARSERS
+from white_list_archive.parsers.catania_openxml_november import PARSERS as CATANIA_NOVEMBER_PARSERS
 from white_list_archive.parsers.genova_tables import PARSERS as GENOVA_PARSERS
 from white_list_archive.parsers.foggia_tables import parse_foggia_applicants, parse_foggia_listed
 from white_list_archive.parsers.forli_cesena_combined import parse_forli_cesena_combined
@@ -55,6 +57,7 @@ from white_list_archive.parsers.gorizia_tables import parse_gorizia_applicants, 
 from white_list_archive.parsers.napoli_tables import PARSERS as NAPOLI_PARSERS
 from white_list_archive.parsers.padova_tables import PARSERS as PADOVA_PARSERS
 from white_list_archive.parsers.perugia_tables import PARSERS as PERUGIA_PARSERS
+from white_list_archive.parsers.perugia_tables_november import PARSERS as PERUGIA_NOVEMBER_PARSERS
 from white_list_archive.parsers.trento_tables import parse_trento_applicants, parse_trento_listed
 from white_list_archive.parsers.torino_tables import parse_torino_applicants, parse_torino_listed
 from white_list_archive.parsers.potenza_webapp import PARSERS as POTENZA_PARSERS
@@ -68,6 +71,7 @@ from white_list_archive.parsers.milano_webapp import PARSERS as MILANO_PARSERS
 from white_list_archive.parsers.modena_tables import PARSERS as MODENA_PARSERS
 from white_list_archive.parsers.como_html import PARSERS as COMO_PARSERS
 from white_list_archive.parsers.firenze_sources import parse_firenze_applicants, parse_firenze_listed
+from white_list_archive.parsers.oristano_ods import PARSERS as ORISTANO_PARSERS
 from white_list_archive.parsers.taranto_html import PARSERS as TARANTO_PARSERS
 from white_list_archive.parsers.lecce_tables import PARSERS as LECCE_PARSERS
 from white_list_archive.parsers.messina_tables import PARSERS as MESSINA_PARSERS
@@ -83,7 +87,6 @@ from white_list_archive.parsers.trapani_tables import PARSERS as TRAPANI_PARSERS
 from white_list_archive.parsers.palermo_positioned import PARSERS as PALERMO_PARSERS
 from white_list_archive.parsers.matera_openxml import PARSERS as MATERA_PARSERS
 from white_list_archive.parsers.siracusa_tables import PARSERS as SIRACUSA_PARSERS
-from white_list_archive.parsers.reggio_calabria_tables import PARSERS as REGGIO_CALABRIA_PARSERS
 from white_list_archive.parsers.macerata_tables import PARSERS as MACERATA_PARSERS
 from white_list_archive.parsers.ferrara_tables import (
     PARSERS as FERRARA_PARSERS,
@@ -1158,6 +1161,9 @@ def _apply_parser_lineage(batch: ParsedBatch, parser_name: str, legacy_version: 
 
 
 def _parse_source(path: Path | dict[str, Path], cfg: dict[str, Any]) -> ParsedBatch:
+    from ..parsers import selective
+    if cfg["parser"] in selective.PARSERS:
+        return selective.parse(path, cfg)
     if cfg["parser"] == PORDENONE_LISTED_PARSER:
         if not isinstance(path, dict):
             raise RuntimeError("Pordenone listed source requires an explicitly acquired bundle")
@@ -1174,6 +1180,7 @@ def _parse_source(path: Path | dict[str, Path], cfg: dict[str, Any]) -> ParsedBa
         return _adapt_cosenza(path, cfg)
     parser = (
         PARSERS.get(cfg["parser"])
+        or ALESSANDRIA_OCTOBER_PARSERS.get(cfg["parser"])
         or AREZZO_PARSERS.get(cfg["parser"])
         or AVELLINO_PARSERS.get(cfg["parser"])
         or PESARO_PARSERS.get(cfg["parser"])
@@ -1197,6 +1204,7 @@ def _parse_source(path: Path | dict[str, Path], cfg: dict[str, Any]) -> ParsedBa
         or BOLZANO_PARSERS.get(cfg["parser"])
         or CASERTA_PARSERS.get(cfg["parser"])
         or CATANIA_PARSERS.get(cfg["parser"])
+        or CATANIA_NOVEMBER_PARSERS.get(cfg["parser"])
         or GENOVA_PARSERS.get(cfg["parser"])
         or FOGGIA_PARSERS.get(cfg["parser"])
         or FORLI_CESENA_PARSERS.get(cfg["parser"])
@@ -1205,6 +1213,7 @@ def _parse_source(path: Path | dict[str, Path], cfg: dict[str, Any]) -> ParsedBa
         or NAPOLI_PARSERS.get(cfg["parser"])
         or PADOVA_PARSERS.get(cfg["parser"])
         or PERUGIA_PARSERS.get(cfg["parser"])
+        or PERUGIA_NOVEMBER_PARSERS.get(cfg["parser"])
         or TRENTO_PARSERS.get(cfg["parser"])
         or TORINO_PARSERS.get(cfg["parser"])
         or POTENZA_PARSERS.get(cfg["parser"])
@@ -1218,6 +1227,7 @@ def _parse_source(path: Path | dict[str, Path], cfg: dict[str, Any]) -> ParsedBa
         or MODENA_PARSERS.get(cfg["parser"])
         or COMO_PARSERS.get(cfg["parser"])
         or FIRENZE_PARSERS.get(cfg["parser"])
+        or ORISTANO_PARSERS.get(cfg["parser"])
         or TARANTO_PARSERS.get(cfg["parser"])
         or LECCE_PARSERS.get(cfg["parser"])
         or MESSINA_PARSERS.get(cfg["parser"])
@@ -1233,7 +1243,6 @@ def _parse_source(path: Path | dict[str, Path], cfg: dict[str, Any]) -> ParsedBa
         or PALERMO_PARSERS.get(cfg["parser"])
         or MATERA_PARSERS.get(cfg["parser"])
         or SIRACUSA_PARSERS.get(cfg["parser"])
-        or REGGIO_CALABRIA_PARSERS.get(cfg["parser"])
         or MACERATA_PARSERS.get(cfg["parser"])
         or FERRARA_PARSERS.get(cfg["parser"])
         or PORDENONE_PARSERS.get(cfg["parser"])
@@ -1263,8 +1272,8 @@ def _parse_source(path: Path | dict[str, Path], cfg: dict[str, Any]) -> ParsedBa
         batch = _adapt_napoli_public_fields(batch, cfg["parser"])
     if cfg["parser"] in PADOVA_PARSERS:
         batch = _adapt_padova_public_fields(batch, cfg["parser"])
-    if cfg["parser"] in PERUGIA_PARSERS:
-        batch = _adapt_perugia_public_fields(batch, cfg["parser"])
+    if cfg["parser"] in PERUGIA_PARSERS or cfg["parser"] in PERUGIA_NOVEMBER_PARSERS:
+        batch = _adapt_perugia_public_fields(batch, cfg["parser"].removesuffix("_2026_11"))
     if cfg["parser"] in TRENTO_PARSERS:
         batch = _adapt_trento_public_fields(batch, cfg["parser"])
     if cfg["parser"] in LODI_PARSERS:
@@ -1281,7 +1290,11 @@ def _parse_source(path: Path | dict[str, Path], cfg: dict[str, Any]) -> ParsedBa
         batch = _adapt_ravenna_public_fields(batch, cfg["parser"])
     if cfg["parser"] in PIACENZA_PARSERS:
         batch = _adapt_piacenza_public_fields(batch, cfg["parser"])
-    legacy_version = "2" if cfg["parser"] in NAPOLI_PARSERS or cfg["parser"] in POTENZA_PARSERS else "1"
+    legacy_version = (
+        "2" if cfg["parser"] in CATANIA_NOVEMBER_PARSERS
+        or cfg["parser"] in NAPOLI_PARSERS or cfg["parser"] in POTENZA_PARSERS
+        else "1"
+    )
     return _apply_parser_lineage(batch, cfg["parser"], legacy_version)
 
 
@@ -1665,8 +1678,11 @@ def build_prefecture_index(
     config: dict[str, Any],
     verified_pages: Path,
     source_series: Path,
+    *,
+    entries: list[NationalIndexEntry] | None = None,
 ) -> dict[str, Any]:
-    entries = discover_national_index(max_pages=12, timeout=45)
+    if entries is None:
+        entries = discover_national_index(max_pages=12, timeout=45)
     if len(entries) < 90:
         raise RuntimeError(f"National White List index unexpectedly small: {len(entries)} entries")
 

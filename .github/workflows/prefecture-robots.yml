@@ -5,10 +5,14 @@ on:
     branches: [main]
     paths:
       - 'data/source_registry/prefecture_robots.json'
+      - 'data/source_registry/reviewed_capture_bindings.json'
+      - 'src/white_list_archive/acquisition/capture_bindings.py'
       - 'src/white_list_archive/acquisition/prefecture_robots.py'
       - '.github/workflows/prefecture-robots.yml'
   schedule:
-    - cron: '17 4 * * *'
+    - cron: '17 4 * * 0'
+    - cron: '17 4 * * 1-6'
+    - cron: '17 16 * * *'
   workflow_dispatch:
     inputs:
       authority:
@@ -40,21 +44,48 @@ jobs:
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
       count: ${{ steps.plan.outputs.count }}
+      intake: ${{ steps.plan.outputs.intake }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - id: plan
         env:
+          BEFORE: ${{ github.event.before }}
           AUTHORITY: ${{ inputs.authority || 'all' }}
         run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            [[ "$BEFORE" =~ ^[0-9a-f]{40}$ ]]
+            git fetch --no-tags --depth=1 origin "$BEFORE"
+          fi
           python - <<'PY'
-          import json, os
+          import json, os, subprocess
           robots = json.load(open('data/source_registry/prefecture_robots.json'))['robots']
           key = os.environ['AUTHORITY']
           if key != 'all' and key not in {r['authority_key'] for r in robots}:
               raise SystemExit('Unknown authority key')
           count = 12 if key == 'all' else 1
+          shards = list(range(count))
+          intake = False
+          if os.environ['GITHUB_EVENT_NAME'] == 'push':
+              changed = set(subprocess.check_output(
+                  ['git','diff','--name-only',os.environ['BEFORE'],'HEAD','--','data/source_registry'],
+                  text=True).splitlines())
+              pins = 'data/source_registry/reviewed_capture_bindings.json'
+              if pins in changed and 'data/source_registry/prefecture_robots.json' not in changed:
+                  with open(pins) as src:
+                      rows = json.load(src)['bindings']
+                  previous = subprocess.run(['git','show',os.environ['BEFORE']+':'+pins],
+                                            capture_output=True, check=False)
+                  before = json.loads(previous.stdout)['bindings'] if previous.returncode == 0 else []
+                  targets = {p['authority_key'] for p in rows if p not in before}
+                  if not targets:
+                      targets = {p['authority_key'] for p in rows if 'replaces_sha256' not in p}
+                      targets -= {r['authority_key'] for r in robots if r['sources']}
+                  if targets and targets <= {r['authority_key'] for r in robots}:
+                      intake, shards, count = True, sorted(targets), 1
           with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
-              print('shards=' + json.dumps(list(range(count))), file=out)
+              print('intake=' + json.dumps(intake), file=out)
+              print('shards=' + json.dumps(shards), file=out)
               print('count=' + str(count), file=out)
           PY
   robots:
@@ -77,8 +108,8 @@ jobs:
       AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
       AWS_EC2_METADATA_DISABLED: 'true'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install capture runtime
@@ -98,19 +129,25 @@ jobs:
         env:
           AUTHORITY: ${{ inputs.authority || 'all' }}
           MODE: ${{ inputs.mode || 'capture' }}
+          SCHEDULE: ${{ github.event.schedule }}
           FORCE: ${{ inputs.force || false }}
+          INTAKE: ${{ needs.plan.outputs.intake }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.plan.outputs.count }}
         run: |
           set -euo pipefail
+          if [ "$INTAKE" = true ]; then
+            AUTHORITY="$SHARD"
+            SHARD=0
+          fi
           args=(--authority "$AUTHORITY" --mode "$MODE" --shard "$SHARD" --shards "$SHARDS"
                 --state /tmp/robot-previous.json --output /tmp/public-actions/robot-report/report.json)
           # Weekly full-byte verification supplements conditional HTTP requests.
-          if [ "$FORCE" = true ] || [ "$(date -u +%u)" = 7 ]; then args+=(--force); fi
+          if [ "$FORCE" = true ] || [ "$SCHEDULE" = '17 4 * * 0' ]; then args+=(--force); fi
           python -m white_list_archive.acquisition.prefecture_robots "${args[@]}"
       - name: Preserve safe check metadata
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: robot-report-${{ matrix.shard }}
           path: /tmp/public-actions/robot-report/report.json
@@ -124,8 +161,8 @@ jobs:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
         with:
           pattern: robot-report-*
           path: /tmp/robot-reports
@@ -147,7 +184,7 @@ jobs:
           from pathlib import Path
           from collections import Counter
           state = json.load(open('/tmp/robot-previous.json'))
-          reports = list(Path('/tmp/robot-reports').glob('*/report.json'))
+          reports = list(Path('/tmp/robot-reports').rglob('report.json'))
           if not reports:
               raise SystemExit('No robot reached the check boundary; previous state is preserved')
           seen = set()
@@ -159,11 +196,31 @@ jobs:
                   state['robots'][key] = report
           Path('/tmp/robot-state.json').write_text(json.dumps(state, ensure_ascii=False, indent=2)+'\n')
           counts = Counter(state['robots'][k]['status'] for k in seen)
+          checked = [state['robots'][k] for k in seen]
+          verified = sum(1 for r in checked if r['population_mapping_reviewed']
+                         and any(item.get('reviewed_capture_history') and
+                             item['reviewed_capture_history'][-1].get('checked_at') == r['checked_at']
+                             for item in r['resources'].values()))
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as out:
               print('## Prefecture robot results\n', file=out)
               print(f'{len(seen)} authorities checked. Status: {dict(counts)}.\n', file=out)
+              print(f'{verified} authorities acquired complete reviewed pairs outside the selector.', file=out)
               print('Partial checks and access errors remain explicit. New captures await source/parser review; the public company register is not changed.', file=out)
           PY
+          # Compute from trusted main, never execute anything from robot-state.
+          # Failed reporting must not discard evidence or replace the last valid series.
+          quality="$(mktemp -d)"
+          if timeout 300 env PYTHONPATH=src python scripts/national_quality.py /tmp/robot-state.json \
+              "$quality/verified" "$GITHUB_SHA" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+              >"$quality/log" 2>&1; then
+            ready=true
+          else
+            ready=false
+            cause=$(grep -Ex 'validation|schema|dependencies|timeout|readback|unclassified' "$quality/log" | head -n1 || true)
+            echo "::warning::National readback incomplete (${cause:-interrupted}). Check selection and Pages."
+            echo '## Controllo nazionale non verificato' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Conservato l’ultimo confronto riuscito. Acquisizioni indipendenti.' >> "$GITHUB_STEP_SUMMARY"
+          fi
           if git show-ref --verify --quiet refs/remotes/origin/robot-state; then
             git switch --force-create robot-state origin/robot-state
           else
@@ -173,6 +230,20 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add state.json
+          if [ "$ready" = true ] && { [ ! -e indicatori.csv ] || head -n1 indicatori.csv | cmp -s - "$quality/verified/header"; }; then
+            cp "$quality/verified/qualita.json" "$quality/verified/qualita.md" .
+            if [ ! -e indicatori.csv ]; then cp "$quality/verified/header" indicatori.csv; fi
+            if ! grep -q "^$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT," indicatori.csv; then
+              cat "$quality/verified/row" >> indicatori.csv
+            fi
+            printf 'Verificato nel ciclo %s-%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > qualita-stato.txt
+            git add qualita.json qualita.md indicatori.csv
+            cat qualita.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Quality snapshot not advanced for this cycle."
+            printf 'Non verificato nel ciclo %s-%s. I dati precedenti sono storici.\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > qualita-stato.txt
+          fi
+          git add qualita-stato.txt
           git diff --cached --quiet && exit 0
           git commit -m 'Record independent Prefecture source checks'
           git push origin HEAD:refs/heads/robot-state

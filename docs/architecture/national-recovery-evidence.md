@@ -150,3 +150,88 @@ Repository reconciliation and operational materialisation tooling do not by them
 - or that a historical version is missing unless the explicit positive-absence and completed-search gates are satisfied.
 
 Those claims require their own positive acceptance evidence under issue #163.
+
+## Repeatable private inventory checkpoints
+
+The existing protected inventory proof also supports explicit manual dispatch from
+`main`; it has no new schedule. After every selected capture and the one-for-one
+legacy migration have passed their integrity and denominator checks, it retains
+the complete resulting inventory under a fresh
+`operations/v1/recovery-inventory/<UUID>.json.gz` key in the existing private store.
+The report pins the executing code and frozen robot-state revisions, retains all
+item statuses and recovery evidence, and includes discovery/unbound exclusions.
+It is conditionally created and fully read back before success is reported.
+A failed readback fails the proof and leaves earlier reports untouched. Public
+logs receive only the report digest and verification boolean alongside the
+existing bounded metrics; the report is never uploaded as an Actions artifact.
+
+This operations namespace has application-level conditional creation; it does not
+claim the original-object namespace's Bucket Lock. A private checkpoint is an
+inventory, not an independent backup or restore test, and its existence does not
+close historical gaps or establish national replay. Positive-absence and
+completed-search requirements for `missing` remain unchanged.
+
+The full JSON report has a 50 MB uncompressed limit and a 10 MB gzip limit.
+Compression preserves the complete denominator and repeated evidence references;
+no items are truncated to fit. Both the compressed bytes and the decompressed JSON
+are compared exactly after provider readback. The logged digest identifies the
+uncompressed canonical JSON, and either size limit fails before storage writes.
+
+Within a single inventory invocation, one successful SHA-256/size readback of an
+immutable original may support multiple capture checks of the same byte identity.
+Only successful original-byte checks are cached; mismatched sizes, provider
+failures and catalogue results are never cached. Every capture/check still gets
+its own independent immutable catalogue verification. The cache is discarded
+when the invocation returns; the next run rereads the provider. Known historical
+versions may reuse those same positive original-byte checks without becoming
+verified captures when temporal provenance is missing. Catalogue hydration uses
+at most four read-only workers and preserves deterministic reference order. Any
+failed identity aborts hydration rather than returning a successful partial list.
+
+Per-capture inventory verification likewise uses at most four read-only workers,
+with at most four outstanding tasks and deterministic report order. A separate
+lock for each validated SHA-256/byte-size pair lets simultaneous checks reuse only
+one successful original-byte read. Failed original reads remain retryable by
+another capture; catalogue checks remain individual and uncached. Counters are
+computed from ordered completed rows after workers finish, avoiding shared counter
+updates. Unexpected worker exceptions cancel outstanding queued work and prevent
+a final inventory from being returned. These execution changes preserve the
+existing per-item uncertainty, recovery and positive-absence rules.
+
+## Bounded complete-denominator verification
+
+The national proof runs as four deterministic robot-capture shards, with at most
+two protected jobs active together. A read-only preparation job freezes the code
+revision, exact retained robot-state head, checkpoint timestamp, full expected
+identity count and SHA-256 of the complete expected denominator. All later jobs
+check out that code and recompute the same denominator from those frozen inputs.
+A moving `robot-state` branch cannot silently change a job's selected captures.
+
+Each shard independently rehydrates its assigned capture identities and verifies
+both their original bytes and their individual immutable catalogue provenance.
+The existing two live controls, two recovered Cosenza controls and repository
+known-version baseline are shared control scopes, rechecked by every shard.
+Cosenza's two legacy versions are replaced one-for-one as before. A shard writes
+its full private result only after all its selected captures have passed. It is
+explicitly labelled `complete_denominator: false` and `shard_complete: true`.
+Its create-only, bounded gzip checkpoint is retained within the existing private
+operations namespace, under a key specific to the GitHub run and attempt.
+Private shard reports, source rows and storage keys are never uploaded as Actions
+artifacts or returned as public job outputs.
+
+The final protected reducer reads all four private checkpoints independently. It
+rejects absent shards, results from another run/attempt, revision or timestamp,
+duplicate or unexpected identities, missing expected identities, captures lacking
+either original or provenance verification, and conflicting evidence in the shared
+controls. It reconstructs counters from the exact union instead of summing shard
+counters or double-counting shared controls. Only this successful reduction emits
+the existing complete private national inventory checkpoint and full metrics.
+A successful shard or a failed/partial workflow is never national completion.
+
+Every run attempt performs current provider readback. No successful or failed
+original-byte cache is shared between runs. To retry a failed cycle, start a new
+run or rerun **all** jobs; rerunning only failed jobs may leave an incomplete new
+attempt and will fail closed rather than reuse checkpoints from another attempt.
+Earlier partial checkpoints remain preserved as bounded operational evidence.
+The workflow has no new schedule and remains separate from interpretation,
+normalisation, independent backup/restore and public release promotion.

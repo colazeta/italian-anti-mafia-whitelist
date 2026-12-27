@@ -1,16 +1,16 @@
 > Public-language revision: see [the before/after audit](public-language-audit.md).
 > The registry contract and approved company attributes below are preserved.
-> Navigation now uses Registro / Prefetture / Storico / Aggiornamenti / Metodo e fonti,
-> with Qualità dei dati secondary. Page-update dates are distinct from edition dates;
-> source-discovery history does not assert permanent archival custody.
-
 # Public retro portal
 
-## Purpose
+## One search for current observations
 
-The public portal is the primary public-interest interface for the White List archive. It reuses the restrained late-1990s/early-2000s management-system visual language of the Dataset Explorer, but its main purpose is practical consultation: users should be able to search the published White List population and inspect the attributes and provenance behind each source observation.
+The national register opens the positions and the filters together. The same renderer, local search, paging and expandable rows serve the national register and the independent corporate projection. The original source and the limits of each projection stay visible.
 
-The publication principle is **public-first, audit-transparent**. The register is the main interface; methodology, validation, source provenance and implementation audit remain accessible as a second level of depth.
+- `#registry` and `#registry/<authority>` reconcile each company series with the national counts and the approved residual cells. A mismatch stops position display and leaves the counts and retry action available. Indistinguishable residuals are expanded only for the page being read. The grouped view counts groups.
+- `#societa` and `#societa/<authority>` still work if the national or historical data cannot be retrieved. These routes use the same search with just the company projection. The national view offers the equivalent company filter for matched series. The filtered CSV includes only corporate rows across the full selection. No query text or individual identifiers are added to the URL.
+- `#archive` opens the separate historical search. The national view does not load the 113 MB historical registry. Statistics that use historical observations open these records directly. `#history` compares editions.
+
+A single observation can recur across source lists. The count is never a count of unique companies. The directory uses the current national series for dates, with the historical files still available separately. Source references, observation dates and page checks are distinct. See [public data access](../data-access.md) for the hash types. Browser acceptance runs against the assembled Pages site at widths of 320, 390, 768 and 1440 pixels.
 
 ## Public contract v3
 
