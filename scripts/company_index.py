@@ -432,19 +432,21 @@ def missing_documentary():
     return missing
 
 
-SMALL_SHA = "b0b8e7d40ee4a3e0a788302e31942bd39ccc2ef20a3a766f91b7891045d6bae3"
-SMALL_SIZE = 3303
-SMALL_COUNT = 12
+SMALL_SHA = "33d637e62c6d5d93d19e4bd794721cb7fb1df603b3751f6aa08dcf9fb9b0a0a4"
+SMALL_SIZE = 3552
+SMALL_COUNT = 13
 
 
 def checked_small(body):
-    from white_list_archive.publishing.small_positions import matched_form
+    from white_list_archive.publishing.small_positions import matched_form, confirmed_cagliari
     if len(body) != SMALL_SIZE or digest(body) != SMALL_SHA:
         raise ValueError("Unreviewed residual positions")
     entries = json.loads(body)
     if len(entries) != SMALL_COUNT or len({r["position"] for _,_,r in entries}) != SMALL_COUNT:
         raise ValueError("Invalid residual count")
     for key, day, row in entries:
+        if confirmed_cagliari(key, day, row):
+            continue
         if (row["identifier"] or row["source_codes"] or not row["name"]
                 or not row["position"].startswith(f"{key}/{day}/")
                 or matched_form(key, day, row["name"]) != row["form"]

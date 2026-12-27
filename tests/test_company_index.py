@@ -627,3 +627,16 @@ def test_pordenone_application_needs_same_office_and_unique_match():
         with pytest.raises(ValueError):
             recover_name([base]*27,27,parser,{other["source_key"]:peers})
     assert recover_name([base]*27,27,parser,{other["source_key"]:[other]}) == "ALFA SRL"
+
+
+def test_cagliari_blank_is_never_an_edition_wide_exception(monkeypatch):
+    from white_list_archive.publishing.small_positions import confirmed_cagliari
+    key, day = "cagliari-listed", "2026-12-13"
+    row = dict(position=f"{key}/{day}/1",name="",form="",identifier="",source_codes=[],
+               listed="",expiry="",application="",sections=[],status="listed",status_text="listed")
+    assert not confirmed_cagliari(key, day, row)
+    body = ci.encode([[key,day,row]])
+    for field,value in (("SMALL_COUNT",1),("SMALL_SIZE",len(body)),("SMALL_SHA",ci.digest(body))):
+        monkeypatch.setattr(ci,field,value)
+    with pytest.raises(ValueError):
+        ci.checked_small(body)

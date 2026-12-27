@@ -173,3 +173,12 @@ SPELLINGS = {
     ("brescia-applicants", "2026-12-15", "dc6e2a6d1189ea321c195700c1e6ff11f13ced86bf90b903f42f84c0247f229c"): "SRL",
     ("brescia-applicants", "2026-12-15", "bb6e5951364cd8dd50ceec486bf03ab19406e7a1ff091434c0a1450beee13bee"): "SRL",
 }
+
+
+
+def confirmed_cagliari(key, day, row):
+    """Pin the complete observation, including its ordinal and empty name."""
+    from .companies import digest, encode
+    return ((key, day) == ("cagliari-listed", "2026-12-13")
+            and row["name"] == "" and row["identifier"] == "" and row["source_codes"] == []
+            and digest(encode(row)) == "12a95d084618f3944578972562c673c3cbdcaf58a20734203317e81aac8e21e8")
