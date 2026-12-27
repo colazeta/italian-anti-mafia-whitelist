@@ -26,6 +26,57 @@ def edition_key(authority, register, originals):
     return digest(dict(authority=authority, register=register, originals=originals))
 
 
+OBSERVATION_BASIS = 'First recorded acquisition of the exact document. Official edition date unknown.'
+
+
+def observation_checks(pair, evidence, snapshot):
+    """No fallback for conflicting dates, stale receipts or unverified content."""
+    checks = evidence['document_checks']
+    if any(v.get('date_signal') == 'observation' for v in checks.values()):
+        raise ValueError('Observation must be derived from the archive')
+    if not any(v.get('date_signal') == 'no_explicit_date' for v in checks.values()):
+        return checks
+    if (snapshot['status'] not in ('changed', 'unchanged', 'baseline')
+            or snapshot['checked_at'] != snapshot['last_successful_check_at']
+            or set(checks) != {'listed', 'applicant'} or len(pair) != 2):
+        raise ValueError('Partial check')
+    result = {}
+    for src in pair:
+        role = src['population_scope']
+        check = checks[role]
+        if check.get('comparison') != 'different_tokens':
+            raise ValueError('Content not confirmed')
+        if check['date_signal'] != 'no_explicit_date':
+            if check['date_signal'] not in ('concordant', 'label_only', 'margin_only') or not check.get('candidate_date'):
+                raise ValueError('Conflicting date')
+            result[role] = check
+            continue
+        if check.get('candidate_date') is not None:
+            raise ValueError('Conflicting date')
+        sha = evidence['originals'][role]
+        url, = [u for u in snapshot['discovered_documents'] if u in snapshot['captured_urls']
+                and snapshot['resources'][u]['sha256'] == sha]
+        doc = snapshot['resources'][url]
+        if (doc['archived_sha256'] != sha or doc['last_checked_at'] != snapshot['checked_at']
+                or doc['resolved_url'] != url or snapshot['authority_key'] != src['authority_key']):
+            raise ValueError('Missing current evidence')
+        times = []
+        for event in doc['capture_history']:
+            if (event['sha256'] != sha or event['source_key'] != src['authority_key'] + '-robot-discovery'
+                    or event['http_status'] != 200 or event['byte_size'] != doc['byte_size']
+                    or not event.get('capture_id') or not event.get('captured_at')):
+                continue
+            at = datetime.fromisoformat(event['captured_at'])
+            if at.tzinfo is None:
+                raise ValueError('Missing timezone')
+            times.append(at.astimezone(timezone.utc))
+        day = min(times).date()
+        if not date.fromisoformat(src['reference_date']) < day <= date.fromisoformat(snapshot['checked_at'][:10]):
+            raise ValueError('Observation outside review window')
+        result[role] = dict(check, date_signal='observation', candidate_date=day.isoformat())
+    return result
+
+
 def binding_packet(pair, candidate, snapshot, robot, review_url):
     """Only propose metadata for a replacement already attributed by the census."""
     if (len(pair) != 2 or {s['population_scope'] for s in pair} != {'listed', 'applicant'}
@@ -38,14 +89,15 @@ def binding_packet(pair, candidate, snapshot, robot, review_url):
             or snapshot['checked_at'] != snapshot['last_successful_check_at']
             or len(set(candidate['originals'].values())) != 2):
         raise ValueError('Review acquisition')
+    resolved = observation_checks(pair, candidate, snapshot)
     rows = []
     for src in pair:
         role = src['population_scope']
-        check = candidate['document_checks'][role]
+        check = resolved[role]
         sha = candidate['originals'][role]
         if (src['authority_key'] != owner or src.get('resources')
                 or check['comparison'] != 'different_tokens'
-                or check['date_signal'] not in {'label_only', 'margin_only', 'concordant'}
+                or check['date_signal'] not in {'label_only', 'margin_only', 'concordant', 'observation'}
                 or not date.fromisoformat(src['reference_date']) < date.fromisoformat(check['candidate_date'])
                 <= date.fromisoformat(snapshot['checked_at'][:10])):
             raise ValueError('Review source or date')
@@ -224,10 +276,17 @@ def plan(census, revision, selector, national, state, catalog, gaps, review_url,
         if version in tracked:
             item.update(action='resume_tracked_review', trial=tracked[version])
             continue
-        if not item['verified']:
+        snapshot = state['robots'][key]
+        try:
+            resolved = observation_checks(group, hint, snapshot)
+            if not item['verified']:
+                observed = {k:v['candidate_date'] for k,v in resolved.items() if v['date_signal']=='observation'}
+                if not observed:
+                    raise ValueError('Unverified change')
+                item['observed_on'] = observed
+        except (KeyError, ValueError, TypeError):
             item['action'] = 'review_dates_or_contents'
             continue
-        snapshot = state['robots'][key]
         try:
             rows = binding_packet(group, hint, snapshot, robot, review_url)
         except (ValueError, KeyError, TypeError):
@@ -242,7 +301,7 @@ def plan(census, revision, selector, national, state, catalog, gaps, review_url,
             for p in rows:
                 _indexed_capture(snapshot, p['source_key'], dict(resource_url=p['url'],
                     sha256=p['sha256'], byte_size=p['byte_size'], population_scope=p['population_scope']),
-                    hint['document_checks'][p['population_scope']]['candidate_date'])
+                    resolved[p['population_scope']]['candidate_date'])
         except (KeyError, TypeError, ValueError):
             item['action'] = 'recover_series_receipt'
         else:
@@ -477,7 +536,8 @@ def reproduce(measurement, item, group, pins, national, selector, revision, chec
         key, role = previous['source_key'],previous['population_scope']
         change = measurement['changes'][key]
         pin, = [p for p in pins if p['source_key']==key]
-        day = checks[role]['candidate_date']
+        observed = item.get('observed_on', {}).get(role)
+        day = observed or checks[role]['candidate_date']
         if (previous['authority_key'] != item['authority'] or previous['register_key'] != item['register']
                 or pin['replaces_sha256'] != previous['sha256'] or pin['population_scope'] != role
                 or pin['sha256'] != item['originals'][role] or change['sha256'] != pin['sha256']
@@ -493,6 +553,8 @@ def reproduce(measurement, item, group, pins, national, selector, revision, chec
                      if checks[role]['date_signal']=='margin_only' else
                      'Explicit date on the reviewed official attachment label.'),
                    notes='Archive comparison. Keep the two source populations and all source exceptions separate.')
+        if observed:
+            row.update(last_source_update=None, last_source_update_basis=OBSERVATION_BASIS)
         diagnostics = measurement['profiles'][key]['diagnostics']
         if 'sector_rows' in diagnostics:
             row['expected_sector_rows'] = diagnostics['sector_rows']

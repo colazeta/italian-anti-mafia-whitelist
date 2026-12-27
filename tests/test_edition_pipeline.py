@@ -296,3 +296,29 @@ def test_product_receipts_do_not_transfer_across_channels():
     for product in ('companies', 'register', 'aggregates'):
         assert counts[product]['validated'] == 4
         assert counts[product]['approved'] == counts[product]['live'] == 0
+
+
+def test_undated_pair_only_from_matching_receipts():
+    pair, hint, snapshot, robot = fixture()
+    for doc in snapshot['resources'].values():
+        event, = doc['capture_history']
+        event['captured_at'] = '2099-12-01T10:00:00Z'
+        doc['capture_history'].append(dict(event, captured_at='2099-11-30T09:00:00Z'))
+    for role in hint['document_checks']:
+        hint['document_checks'][role] = dict(comparison='different_tokens', date_signal='no_explicit_date')
+    checks = pipeline.observation_checks(pair, hint, snapshot)
+    assert checks['listed']['candidate_date'] == '2099-11-30'
+    assert checks['applicant']['date_signal'] == 'observation'
+    assert len(pipeline.binding_packet(pair, hint, snapshot, robot, review)) == 2
+    assert 'candidate_date' not in hint['document_checks']['listed']
+    with pytest.raises(ValueError):
+        pipeline.observation_checks(pair, hint, dict(snapshot, status='partial'))
+    for field, value in [('date_signal','review_dates'), ('comparison','unverified'),
+                         ('date_signal','observation'), ('candidate_date','2099-11-28')]:
+        bad = deepcopy(hint)
+        bad['document_checks']['listed'][field] = value
+        with pytest.raises(ValueError):
+            pipeline.observation_checks(pair, bad, snapshot)
+    next(iter(snapshot['resources'].values()))['capture_history'] = []
+    with pytest.raises(ValueError):
+        pipeline.observation_checks(pair, hint, snapshot)
