@@ -331,7 +331,8 @@ window.createCompanyIndex=async function(data){
       const base=previous&&previous.scope===scope&&query.startsWith(previous.query)?previous.rows:pool;
       companies=minimalOnly?[]:everything?pool:base.filter(e=>keep(e)&&(!filters.form||filters.form===e.row.form)&&
         (!filters.section||e.row.sections.includes(filters.section))&&terms.every(t=>/^[a-z0-9_-]+\/\d{4}-\d{2}-\d{2}\/\d+$/.test(t)?e.row.position===t:e.query.includes(t)));
-      previous=minimalOnly?null:{scope,query,rows:companies};
+      // Extending an ordinal changes the exact match instead of narrowing it.
+      previous=minimalOnly||query.includes('/')?null:{scope,query,rows:companies};
       matches=companies.concat(companyFilter||filters.kind==='company'?[]:groups.filter(keep));
       const active=[national&&filters.kind!=='compact'?el('kind').selectedOptions[0].textContent:'',filters.form,filters.section?'Sezione '+filters.section:''].filter(Boolean);
       el('active').textContent=active.length?' · '+active.join(' · '):'';
