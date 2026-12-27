@@ -678,3 +678,19 @@ def test_vercelli_abbreviated_labels_are_discovery_only(label):
                           page, [host], "vercelli") == ([], [], [])
     assert discover_links(f'<a href="{target}">W.L. altro</a>'.encode(),
                           page, [host], "vercelli") == ([], [], [])
+
+
+def test_pistoia_separates_selected_pdf_receipts_from_html_access_errors():
+    from white_list_archive.acquisition.prefecture_robots import pistoia_pdf_check
+    catalog = json.loads((ROOT/'data/source_registry/prefecture_robots.json').read_bytes())['robots']
+    cfg, = [r for r in catalog if r['authority_key'] == 'pistoia']
+    sources = cfg['sources']
+    resources = {s['url']: dict(last_checked_at='now', resolved_url=s['url'], sha256=s['approved_sha256'],
+        archived_sha256=s['approved_sha256'], capture_ids=['id'],
+        capture_history=[dict(http_status=200, capture_id='id', sha256=s['approved_sha256'])]) for s in sources}
+    errors = [dict(url=u, http_status=403) for u in cfg['landing_pages'][1:]]
+    check = pistoia_pdf_check(cfg, resources, list(resources), 'now', errors, [])
+    assert check['selected_pair_verified'] and check['html_forbidden'] == 2 and not check['hub_archived']
+    assert len(errors) == 2
+    resources[sources[0]['url']]['last_checked_at'] = 'yesterday'
+    assert not pistoia_pdf_check(cfg, resources, list(resources), 'now', errors, [])['selected_pair_verified']
