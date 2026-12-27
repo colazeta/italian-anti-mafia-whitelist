@@ -12,7 +12,11 @@ from replay_companies import _verified_pair
 from white_list_archive.publishing.presences import SELECTION, exports
 
 
-def measure(*, bundle=False):
+def measure(*, bundle=False, revised=False):
+    from form_review import scan
+    from company_index import restore_names
+    analysis = Counter()
+    extended = []
     extra = []
     national = json.loads(exports(SELECTOR.parent)['presenze.json'])
     totals = Counter()
@@ -39,7 +43,13 @@ def measure(*, bundle=False):
         stats = diagnose(scope, projection, projection, {'series': selected}, collect=additions)
         qualified += stats.get("qualified_for_review", 0)
         dates = {s["source_key"]: s["reference_date"] for s in selected}
-        extra.extend([key, dates[key], item] for key, entries in additions.items() for _, item in entries)
+        extra.extend([key, dates[key], dict(item)] for key, entries in additions.items() for _, item in entries)
+        if not bundle or revised:
+            outcome, parsed = scan(scope["records"], keys)
+            analysis.update(outcome)
+            analysis["names"] += restore_names(scope, additions)
+            extended.extend([key, dates[key], item] for key, entries in additions.items() for _, item in entries)
+            extended.extend([key, dates[key], item] for key, entries in parsed.items() for item in entries)
         detail.update(breakdown(scope["records"], suffix_group))
         totals.update(stats['first_failure'])
         seen.update(keys)
@@ -50,9 +60,11 @@ def measure(*, bundle=False):
     if len(extra) != qualified:
         raise ValueError("Unbalanced corporate additions")
     payload = companies.encode(sorted(extra, key=companies.encode))
+    new = companies.encode(sorted(extended, key=companies.encode))
     if bundle:
-        return payload
-    return dict(cohort_sha256=companies.digest(payload), cohort_bytes=len(payload),
+        return new if revised else payload
+    return dict(analysis=dict(analysis), revised_sha=companies.digest(new), revised_bytes=len(new),
+                revised_count=len(extended), cohort_sha256=companies.digest(payload), cohort_bytes=len(payload),
                 suffix_markers=dict(detail), qualified_for_review=qualified,
                 replayed_series=len(seen), exclusions=sum(totals.values()),
                 reasons=dict(totals), publications=0)
