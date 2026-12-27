@@ -76,6 +76,14 @@ def edition_form(name, companies):
         return None
     form = companies.corporate_name(name)
     if not form:
+        # A non-numeric TEL token inside a name can be a trade abbreviation.
+        # Require a separate, explicit terminal form and no further labels.
+        folded = companies._fold(name)
+        suffix = companies._FORM.search(folded)
+        if (suffix and NAME.fullmatch(name) and not re.search(r"\bVIA\b",folded)
+                and [m[0] for m in MIXED.finditer(folded)] == ["TEL"]
+                and not companies._CONFLICT.search(folded[:suffix.start()])):
+            return next(k for k in companies.FORMS if suffix[k])
         return None
     folded = companies._fold(name)
     markers = {m[0] for m in MIXED.finditer(folded)}
