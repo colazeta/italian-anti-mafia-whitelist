@@ -217,7 +217,7 @@ def qualified_stem(value):
     return None
 
 
-def benefit_stem(value):
+def benefit_stem(value, *, recognition_only=False):
     """Literal terminal qualifier, never an abbreviated or alternative name."""
     if not companies._ALLOWED_NAME.fullmatch(value):
         return None
@@ -228,7 +228,7 @@ def benefit_stem(value):
     form = companies.corporate_name(stem)
     text = companies._fold(stem)
     markers = re.findall(r"\b(?:" + "|".join(companies.FORMS.values()) + r")\b", text)
-    if (form and form[0] in {"SRL", "SRLS", "SPA"} and len(markers) == 1
+    if (form and (recognition_only or form[1]) and form[0] in {"SRL", "SRLS", "SPA"} and len(markers) == 1
             and not re.search(r"\b(?:IN BREVE|BENEFIT|LIQUIDAZIONE|CONCORDATO|PROCEDURA)\b", text)):
         return stem
     return None
