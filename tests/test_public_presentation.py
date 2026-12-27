@@ -66,3 +66,142 @@ assert.deepEqual(latestPublishedRows(superseded),[superseded[2]]);
 assert.deepEqual(latestPublishedRows(superseded.slice().reverse()),[superseded[2]]);
 """
     subprocess.run(['node', '-e', script], cwd=ROOT, check=True)
+
+
+def test_temporal_distributions_preserve_dates_statuses_and_reconcile_every_presence():
+    script = r"""
+const assert=require('node:assert/strict');
+const {calendarDate,publicStatistics,defaultStatisticsPeriod,publicDateDistributions}=require('./public-site/summary.js');
+const row=(status,application,expiry,extra={})=>({authority_key:'a',authority_name:'A',register_key:'ordinary',source_key:'mixed',reference_date:'2026-09-01',capture_sha256:'same',source_status:status,application_date:application,observed_expiry_date:expiry,...extra});
+const rows=[
+ row('pending','2025-01-01','2026-02-01'),row('pending','1/1/2025'),
+ row('pending','2025-03-31'),row('pending','2024-12-31'),row('pending','2026-01-01'),
+ row('pending',null,'2025-01-01'),row('pending',''),row('pending','02/2025'),
+ row('pending','2025-02-29'),row('pending','2024-02-29'),row('pending','5201-05-28'),
+ row('pending','1202-04-15'),row('pending','2025-01-01',null,{authority_key:'b',authority_name:'B'}),
+ row('renewal_update_in_progress','2024-01-01','2025-12-31'),
+ row('renewal_update_in_progress','2025-01-01',null),
+ row('renewal_update_in_progress',null,'2026-09-30'), // Future expiry is not a rejection.
+ row('renewal_requested',null,'2025-12-31'),row('listed','2025-01-01','2025-12-31'),
+ row('pending','2025-01-01',null,{reference_date:'2025-08-01',capture_sha256:'old'})
+];
+const before=JSON.stringify(rows),s=publicStatistics(rows,'a');
+assert.deepEqual(defaultStatisticsPeriod(s.latest),{fromYear:2017,toYear:2027,interval:'year'});
+const period={fromYear:2025,toYear:2025,interval:'month'};
+const [p,u]=publicDateDistributions(s.selected,period);
+assert.equal(p.total,12);
+assert.deepEqual([p.inPeriod,p.missing,p.uninterpretable,p.before,p.after],[3,2,2,3,2]);
+assert.deepEqual(p.bins.map(b=>b.count),[2,0,1,0,0,0,0,0,0,0,0,0]);
+assert.equal(p.bins[0].period,'2025-01');assert.equal(p.bins[11].period,'2025-12');
+assert.deepEqual(p.outsideYears,[{year:1202,count:1},{year:2024,count:2},{year:2026,count:1},{year:5201,count:1}]);
+assert.equal(p.min,'1202-04-15');assert.equal(p.max,'5201-05-28');assert.equal(p.afterReference,1);
+assert.equal(u.total,3);assert.equal(u.inPeriod,1);assert.equal(u.bins[11].count,1);
+assert.equal(u.missing,1);assert.equal(u.after,1);assert.equal(u.afterReference,0);
+for(const d of [p,u]){
+ assert.equal(d.total,d.inPeriod+d.missing+d.uninterpretable+d.before+d.after);
+ assert.equal(d.inPeriod,d.bins.reduce((sum,b)=>sum+b.count,0));
+ assert.equal(d.before+d.after,d.outsideYears.reduce((sum,b)=>sum+b.count,0));
+}
+const annual=publicDateDistributions(s.selected,{...period,fromYear:2024,toYear:2026,interval:'year'});
+assert.deepEqual(annual[0].bins,[{period:'2024',count:2},{period:'2025',count:3},{period:'2026',count:1}]);
+assert.equal(publicDateDistributions(publicStatistics(rows).selected,period)[0].inPeriod,4);
+assert.deepEqual(publicDateDistributions(s.selected.slice().reverse(),period),[p,u]);
+assert.equal(JSON.stringify(rows),before);
+assert.equal(calendarDate('0000-01-01').kind,'invalid');
+assert.equal(calendarDate('1900-02-29').kind,'invalid');
+assert.equal(calendarDate('2000-02-29').iso,'2000-02-29');
+assert.equal(calendarDate('01/02/26').kind,'unrecognized');
+assert.equal(calendarDate('2026-01-01T00:00:00Z').kind,'unrecognized');
+assert.equal(calendarDate('   ').kind,'unrecognized');
+for(const d of publicDateDistributions([],period)){
+ assert.equal(d.total,0);assert.equal(d.min,null);assert.equal(d.max,null);assert.equal(d.bins.length,12);
+ assert.ok(d.bins.every(b=>b.count===0));
+}
+for(const bad of [{fromYear:2026,toYear:2025},{fromYear:NaN},{fromYear:0},{toYear:10000},{fromYear:1.5},{interval:'day'},{fromYear:1202,toYear:5201}])
+ assert.throws(()=>publicDateDistributions(s.selected,{...period,...bad}));
+"""
+    for timezone in ['UTC', 'Europe/Rome', 'America/Los_Angeles']:
+        subprocess.run(['node', '-e', script], cwd=ROOT, env={**os.environ, 'TZ': timezone}, check=True)
+
+
+def test_robot_updates_distinguish_pages_candidates_and_reviewed_sources():
+    script = r"""
+const assert = require('node:assert/strict');
+const {robotCandidateDocuments,robotObservedChangeCounts} = require('./public-site/robots.js');
+const domain='https://prefettura.interno.gov.it/';
+const candidate=domain+'sites/default/files/18/2026-11/white-list-iscritti-aggiornato-13-novembre-2026.xlsx';
+const irrelevant=domain+'sites/default/files/0/2026-11/mezzi-sequestrati-da-pubblicare-sul-sito-2026-62.xlsx';
+const landing=domain+'it/prefetture/catania/evidenza/white-list';
+const reviewed=domain+'sites/default/files/18/2026-11/white-list-iscritti-aggiornato-06-novembre-2026.xlsx';
+const oldCandidate=domain+'sites/default/files/18/2026-10/elenco-imprese-richiedenti.pdf';
+const state={
+ changed_urls:[landing,reviewed],
+ new_urls:[candidate,irrelevant],
+ resources:{
+  [candidate]:{role:'candidate',archived_sha256:'known',last_modified:'Fri, 13 Nov 2026 14:15:32 GMT'},
+  [irrelevant]:{role:'candidate',archived_sha256:'known'},
+  [landing]:{role:'landing'},
+  [reviewed]:{role:'source'},
+  [oldCandidate]:{role:'candidate',last_modified:'Tue, 13 Oct 2026 12:00:00 GMT'}
+ }
+};
+assert.deepEqual(robotObservedChangeCounts(state),{
+ landingPages:1,associatedSources:1,newCandidateDocuments:1
+});
+const docs=robotCandidateDocuments(state);
+assert.equal(docs.length,2);
+assert.equal(docs[0].url,candidate);
+assert.equal(docs[0].newInLastCheck,true);
+assert.equal(docs[1].newInLastCheck,false);
+assert.equal(docs.some(doc=>doc.url===irrelevant),false);
+assert.deepEqual(robotObservedChangeCounts(null),{
+ landingPages:0,associatedSources:0,newCandidateDocuments:0
+});
+assert.deepEqual(robotCandidateDocuments(null),[]);
+assert.equal(robotCandidateDocuments({resources:{
+ 'https://attacker.example/white-list-iscritti.pdf':{role:'candidate'}
+}}).length,0);
+"""
+    subprocess.run(['node', '-e', script], cwd=ROOT, check=True)
+
+
+def test_robot_document_filename_fallback():
+    subprocess.run(['node', 'tests/robot_documents.test.cjs'], cwd=ROOT, check=True)
+
+
+def test_robot_public_baseline_matches_selected_release_manifest():
+    import json
+    from white_list_archive.publishing.public_robots import public_directory, _selected_public_sources
+
+    catalog = json.loads((ROOT / 'data/source_registry/prefecture_robots.json').read_text())
+    ledger = json.loads((ROOT / 'data/monitoring/national_coverage.json').read_text())
+    snapshot = json.loads((ROOT / 'data/publication/public_snapshot.json').read_text())
+    assert ledger['selected_publication']['registry_sha256'] == snapshot['files']['registry.json']['sha256']
+    directory = public_directory(catalog)
+    assert len(directory['robots']) == 106
+    sources = [item for row in directory['robots'] for item in row['selected_public_sources']]
+    assert len(sources) == ledger['selected_publication']['source_count']
+    assert len({s['source_key'] for s in sources}) == len(sources)
+    assert sum(bool(r['selected_public_sources']) for r in directory['robots']) == ledger['selected_publication']['authority_count']
+    assert directory['robots'][0]['selected_public_sources'] == _selected_public_sources()[directory['robots'][0]['authority_key']]
+    for row in directory['robots']:
+        selected = row['selected_public_sources']
+        assert all(set(s) == {'source_key', 'register_key', 'population_scope', 'reference_date', 'sha256'} for s in selected)
+        assert max((s['reference_date'] for s in selected), default=None) == next(
+            x['latest_selected_public_reference_date'] for x in ledger['prefectures']
+            if x['authority_key'] == row['authority_key']
+        )
+
+
+def test_robot_public_baseline_rejects_mismatched_snapshot(monkeypatch, tmp_path):
+    import json
+    import pytest
+    import white_list_archive.publishing.public_robots as robots
+
+    bad = json.loads(robots.MONITORING.read_text())
+    bad['selected_publication']['registry_sha256'] = '0' * 64
+    path = tmp_path / 'monitoring.json'
+    path.write_text(json.dumps(bad))
+    monkeypatch.setattr(robots, 'MONITORING', path)
+    with pytest.raises(ValueError, match='selected release ledger'):
+        robots._selected_public_sources()

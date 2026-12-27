@@ -1,0 +1,50 @@
+{
+  "approved": false,
+  "code_revision": "c984df66b8e12c4ebfd9a09c9aa8ddd107899638",
+  "corporate_projection": {
+    "authorities": 1,
+    "bytes": 281493,
+    "corporate": 1848,
+    "identifiers": 1357,
+    "names": 1226,
+    "observations": 3187,
+    "schema_version": 1,
+    "series": 2,
+    "sha256": "d3b1449ee656edb46675060775327dc279c64b0b3efa74ecb386ed12f9608bdd"
+  },
+  "hosted_database_used": false,
+  "private_readback": true,
+  "private_trial_verified": true,
+  "publications": 0,
+  "records": 3187,
+  "reuse_evidence": {
+    "profile": {
+      "counts": {
+        "additional_review_rows": 1044,
+        "contact_clue_rows": 0,
+        "identifier_rows": 3186,
+        "identifier_shape_rows": 265,
+        "malformed_date_rows": 16,
+        "name_rows": 3187,
+        "notes_rows": 181,
+        "office_rows": 3187,
+        "other_field_shape_rows": 635,
+        "raw_only_rows": 80,
+        "status_review_rows": 0,
+        "unique_status_dates_activities_rows": 2077,
+        "unique_status_dates_rows": 611
+      },
+      "publication_approved": false,
+      "review_required": true,
+      "rows": 3187,
+      "schema_version": 1,
+      "series": 2
+    },
+    "purpose": "historical_research_and_civic_monitoring",
+    "schema_version": 1,
+    "sections": null
+  },
+  "reuse_sha256": "ddf79ee423a70d21988b2a210a55a2f57a1780a6ce601aa5866cc53a1d270a79",
+  "sources": 2,
+  "trial_sha256": "13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629"
+}

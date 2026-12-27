@@ -1,15 +1,28 @@
 name: CI
 
 on:
+  # Test the proposed merge on each PR and the integrated tree on main.
+  # A topic branch push would otherwise run the entire database suite twice.
   push:
+    branches: [main]
+    tags: ['**']
   pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   static-and-db:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:18-alpine
+        # Same postgres:18-alpine manifest as successful CI 49894775178.
+        image: mirror.gcr.io/library/postgres@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
         env:
           POSTGRES_DB: whitelist
           POSTGRES_USER: whitelist
@@ -27,14 +40,16 @@ jobs:
       TEST_DSN: postgresql://whitelist:whitelist@localhost:5432/whitelist
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.13"
       - name: Install project and Python test dependencies
         run: python -m pip install -e .[dev,database,storage]
       - name: Run repository tests
         run: pytest -q
+      - name: Validate isolated research contracts
+        run: python -m unittest discover -s research/white_list_performance_pilot/tests -v
       - name: Generate synthetic Cosenza parser outputs
         run: |
           white-list-cosenza-mentions \
@@ -87,6 +102,10 @@ jobs:
           exit 1
       - name: Apply schema and seeds
         run: psql -h localhost -U whitelist -d whitelist -v ON_ERROR_STOP=1 -f db/apply.sql
+      - name: Verify approved backfill lookup on the actual PostgreSQL schema
+        env:
+          BACKFILL_TEST_DSN: ${{ env.TEST_DSN }}
+        run: python -m pytest -q tests/test_approved_snapshot_backfill_db.py
       - name: Run database integrity tests
         run: psql -h localhost -U whitelist -d whitelist -v ON_ERROR_STOP=1 -f db/test.sql
       - name: Persist frozen Cosenza capture manifests twice
@@ -116,5 +135,17 @@ jobs:
       - name: Validate parsed-record persistence
         run: psql -h localhost -U whitelist -d whitelist -v ON_ERROR_STOP=1 -f db/tests/003_cosenza_parsed_record_persistence.sql
 
+      - name: Verify the internal census on the synthetic PostgreSQL fixture
+        env:
+          CENSUS_TEST_DSN: ${{ env.TEST_DSN }}
+        run: python -m pytest -q -s tests/test_internal_census.py
       - name: Test evidence storage promotion against PostgreSQL (mock object transport)
         run: python tests/evidence_db_check.py
+      - name: Test immutable parse snapshots against PostgreSQL
+        run: python tests/parse_snapshot_db_check.py
+      - name: Test capture-only rich source persistence against PostgreSQL
+        run: python tests/capture_rich_db_check.py
+      - name: Test read-only rich source QA against PostgreSQL
+        run: python tests/cosenza_qa_db_check.py
+      - name: Test immutable private review candidates against PostgreSQL
+        run: python tests/cosenza_review_db_check.py

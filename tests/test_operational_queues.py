@@ -1,0 +1,461 @@
+"""Only one trusted transform attempt may supply both reports."""
+import importlib.util
+import sys
+from types import SimpleNamespace
+from unittest.mock import Mock
+
+import pytest
+
+spec = importlib.util.spec_from_file_location("ops_runner", "scripts/operational_queues.py")
+ops = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(ops)
+
+
+def test_pinned_jobs(monkeypatch):
+    import json
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/project")
+    run = dict(path=".github/workflows/" + ops.WORKFLOW, head_branch="main", event="schedule",
+               head_repository={"full_name": "owner/project"}, status="completed",
+               id=10, run_attempt=2, head_sha="abc")
+    jobs = json.dumps({"jobs": [
+        dict(id=i+1, name=f"transform ({i})", head_sha="abc", run_attempt=2,
+             conclusion="failure", steps=[dict(name=name, conclusion="success")])
+        for i, name in enumerate(("Prepare first editions independently of analytical storage",
+                                  "Prepare bounded archived release-readiness metadata (no approval)"))
+    ]})
+    api = Mock(side_effect=[jobs, b"one", b"two"] * 2)
+    monkeypatch.setattr(ops, "api", api)
+    evidence = Mock(return_value=(None, "current"))
+    monkeypatch.setitem(sys.modules, "prepare_refresh_trial", SimpleNamespace(evidence=evidence))
+    with pytest.raises(ValueError):
+        ops.jobs_for(dict(run, head_branch="other"), "current")
+    api.assert_not_called()
+    with pytest.raises(ValueError):
+        ops.jobs_for(run, "stale")
+    assert ops.jobs_for(run, "current")[1] == "current"
+    assert api.call_args_list[0].args[0] == "runs/10/attempts/2/jobs?per_page=100"
+    evidence.assert_called_with("one", "two")
+
+
+def test_potenza_draft_requires_current_verified_pair(monkeypatch):
+    from pathlib import Path
+    import json
+    from hashlib import sha256
+
+    def digest(value):
+        return sha256(json.dumps(value, sort_keys=True, ensure_ascii=False,
+                                 separators=(",", ":")).encode()).hexdigest()
+
+    def trial(day):
+        return json.loads(Path(f"data/publication/archive_trials/potenza-2026-12-{day}.json").read_bytes())
+
+    previous, expected = trial(13), trial(16)
+    old = previous["config"]["sources"][0]
+    queue = SimpleNamespace(comparison_trial=lambda _: previous, comparable=lambda *_: old)
+    monkeypatch.setitem(sys.modules, "prepare_refresh_trial", SimpleNamespace(queue=queue, digest=digest))
+    key = "potenza-combined"
+    target = expected["config"]["sources"][0]
+    national = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())
+    state = {"robots": {"potenza": {"resources": {old["resource_url"]: {"sha256": target["sha256"]}}}}}
+    selector = {"release_tag": "test"}
+    inputs = (None, expected["robot_revision"], state, national, selector)
+    sig = dict(independently_verified_receipts=2, publication_approved=False, parser_revision="potenza_combined@2",
+               official_edition_date_verified=False, observed_on=target["reference_date"],
+               source_sha256=target["sha256"], semantic_sha256=target["semantic_sha256"],
+               public_records_sha256=expected["changes"][key]["records_sha256"])
+    entry = dict(state="review_changed_records", baseline_date=old["reference_date"], observations=1063,
+                 physical_reconciled=True, next_trial_signatures=sig, physical_census=dict(
+                     complete=True, observations=1063, physical_rows=1063, **expected["changes"][key]["statuses"]))
+    summary = dict(selector="test", revision=inputs[1], report_verified=True,
+                   selected_refresh=dict(trial_comparisons={key: entry}))
+    draft = ops.potenza_draft(summary, inputs)
+    assert draft["config"]["sources"] == [target]
+    assert draft["changes"] == expected["changes"]
+    assert draft["trial"]["baseline_manifest_sha256"] == digest(selector)
+    for field, value in [("independently_verified_receipts", 1), ("publication_approved", True),
+                         ("observed_on", old["reference_date"]), ("source_sha256", old["sha256"])]:
+        before = sig[field]
+        sig[field] = value
+        with pytest.raises(ValueError):
+            ops.potenza_draft(summary, inputs)
+        sig[field] = before
+
+
+def test_source_only_push_uses_one_robot_triggered_attempt(monkeypatch):
+    import json
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/project")
+    monkeypatch.setenv("SOURCE_RUN", "20")
+    push = dict(path=".github/workflows/" + ops.WORKFLOW, head_branch="main",
+                event="push", head_repository={"full_name": "owner/project"},
+                status="completed", id=20, run_attempt=1, head_sha="a" * 40)
+    sweep = dict(push, event="workflow_run", id=19, head_sha="b" * 40)
+    api = Mock(side_effect=[json.dumps(push), json.dumps({"workflow_runs": [sweep]})])
+    compatible = Mock()
+    monkeypatch.setattr(ops, "api", api)
+    monkeypatch.setattr(ops, "require_compatible_inputs", compatible)
+    assert ops.select_transform() == sweep
+    assert "event=workflow_run" in api.call_args_list[1].args[0]
+    compatible.assert_called_once_with(sweep)
+
+    # A robot-triggered source remains pinned, even if its reports fail.
+    monkeypatch.setenv("SOURCE_RUN", "19")
+    api.side_effect = [json.dumps(sweep)]
+    api.reset_mock()
+    assert ops.select_transform() == sweep
+    api.assert_called_once_with("runs/19")
+
+
+def test_queue_push_or_dispatch_requires_robot_trigger_and_compatible_inputs(monkeypatch):
+    import json
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/project")
+    monkeypatch.delenv("SOURCE_RUN", raising=False)
+    sweep = dict(path=".github/workflows/" + ops.WORKFLOW, head_branch="main",
+                 event="workflow_run", head_repository={"full_name": "owner/project"},
+                 status="completed", id=19, run_attempt=1, head_sha="b" * 40)
+    api = Mock(return_value=json.dumps({"workflow_runs": [sweep]}))
+    monkeypatch.setattr(ops, "api", api)
+    compatible = Mock(side_effect=ValueError("Changed refresh inputs"))
+    monkeypatch.setattr(ops, "require_compatible_inputs", compatible)
+    with pytest.raises(ValueError, match="Changed refresh inputs"):
+        ops.select_transform()
+    compatible.assert_called_once_with(sweep)
+    api.return_value = json.dumps({"workflow_runs": [dict(sweep, event="push")]})
+    with pytest.raises(ValueError, match="Expected robot-triggered transform"):
+        ops.select_transform()
+
+
+def test_compatible_inputs_require_ancestor_and_unchanged_review_paths(monkeypatch):
+    run = {"head_sha": "b" * 40}
+    execute = Mock(side_effect=[SimpleNamespace(returncode=0), SimpleNamespace(returncode=1)])
+    monkeypatch.setattr(ops.subprocess, "run", execute)
+    with pytest.raises(ValueError, match="Changed refresh inputs"):
+        ops.require_compatible_inputs(run)
+    commands = [c.args[0] for c in execute.call_args_list]
+    assert commands[0] == ["git", "merge-base", "--is-ancestor", run["head_sha"], "HEAD"]
+    assert "data" in commands[1] and "src" in commands[1] and "scripts" in commands[1]
+    execute.reset_mock()
+    execute.side_effect = [SimpleNamespace(returncode=0)] * 2
+    ops.require_compatible_inputs(run)
+    assert execute.call_count == 2
+
+
+def test_blocked_stage_reports_only_known_guards(capsys):
+    ops.report_blocked("refresh", ValueError("Changed refresh inputs"))
+    ops.report_blocked("national", ValueError("Live national register mismatch"))
+    ops.report_blocked("reuse", ValueError("Changed refresh inputs\nprivate-row"))
+    ops.report_blocked("coverage", KeyError("https://example.test/secret"))
+    ops.report_blocked("refresh", RuntimeError("Stale robot state", "secret"))
+    assert capsys.readouterr().out.splitlines() == [
+        "refresh blocked ValueError Changed refresh inputs",
+        "national blocked ValueError Live national register mismatch",
+        "reuse blocked ValueError unclassified",
+        "coverage blocked KeyError unclassified",
+        "refresh blocked RuntimeError unclassified",
+    ]
+
+
+def test_no_completed_robot_run_and_stale_shard_stop_before_log_access(monkeypatch):
+    import json
+    monkeypatch.delenv("SOURCE_RUN", raising=False)
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/project")
+    api = Mock(return_value=b'{"workflow_runs":[]}')
+    monkeypatch.setattr(ops, "api", api)
+    with pytest.raises(ValueError, match="No completed robot transform"):
+        ops.select_transform()
+    run = dict(path=".github/workflows/" + ops.WORKFLOW, head_branch="main", event="workflow_run",
+               head_repository={"full_name": "owner/project"}, status="completed",
+               id=10, run_attempt=2, head_sha="abc")
+    api.reset_mock()
+    api.return_value = json.dumps({"jobs": [
+        {"id": 1, "name": "transform (0)", "head_sha": "abc", "run_attempt": 1},
+        {"id": 2, "name": "transform (1)", "head_sha": "abc", "run_attempt": 2},
+    ]})
+    with pytest.raises(ValueError, match="Missing or ambiguous transform job"):
+        ops.jobs_for(run, "current")
+    api.assert_called_once_with("runs/10/attempts/2/jobs?per_page=100")
+
+
+def test_national_queue_verifies_both_exports_before_splitting_archive_gaps(monkeypatch):
+    import json
+    from pathlib import Path
+    from white_list_archive.publishing.presences import exports
+
+    monkeypatch.syspath_prepend("scripts")
+    import verify_documentary_publication as documentary
+
+    expected = exports(Path("data/publication"))
+    rows = json.loads(expected["presenze.json"])
+    robots = json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes())["robots"]
+    archive = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
+    all_keys = {r["authority_key"] for r in robots}
+    national = {r["authority_key"] for r in rows["series"]}
+    selected = {r["authority_key"] for r in archive}
+    calls = []
+
+    def fetch(url, size):
+        assert url.startswith(ops.public_snapshot.PAGES_URL + "data/")
+        name = url.partition("?")[0].split("/")[-1]
+        assert len(expected[name]) == size
+        calls.append(name)
+        return expected[name]
+
+    monkeypatch.setattr(documentary, "download", fetch)
+    queue = ops.verify_national()
+    assert sorted(calls) == ["presenze.csv", "presenze.json"]
+    assert queue["national_presences_verified"]["total"] == rows["total"]
+    assert queue["delivery_credit"] is None
+    review = queue["mapping_review"]
+    ledger = json.loads(Path("data/monitoring/source_population_evidence.json").read_bytes())
+    inventoried = {s["authority_key"] for s in ledger["scopes"]}
+    assert review["inventory_authorities"] == len(inventoried)
+    assert review["register_scopes"] == len(ledger["scopes"])
+    assert [r["authority"] for r in review["pending"]] == sorted(
+        all_keys - inventoried, key=lambda k: (k in national, k))
+    assert all(r["next_action"] for r in review["pending"])
+    assert {r["authority"] for r in queue["first_presence"]} == all_keys - national
+    assert {r["authority"] for r in queue["extend_coverage"]} == national - selected
+    assert set(queue["partial_counts"]) == national - selected
+    assert queue["partial_counts"]["salerno"] == {"listed": 696, "applicant": 352}
+    assert queue["partial_counts"]["varese"] == {"listed": 199}
+    assert queue["partial_counts"]["savona"]["applicant"] == 0
+    assert queue["partial_with_both_roles"] == sum(
+        min(roles.get("listed", 0), roles.get("applicant", 0)) > 0
+        for roles in queue["partial_counts"].values())
+    assert queue["absent"] + queue["partial"] + queue["archive_selected"] == len(all_keys)
+    assert not any(token in json.dumps(queue) for token in ("https:", "source_url", "records"))
+
+    monkeypatch.setattr(documentary.time, "sleep", lambda _: None)
+    for stale in ("presenze.csv", "presenze.json"):
+        monkeypatch.setattr(documentary, "download",
+                            lambda url, size: b"old" if stale in url else fetch(url, size))
+        with pytest.raises(ValueError, match="Live national register mismatch"):
+            ops.verify_national()
+
+
+def test_national_review_keeps_separate_regimes_and_rejects_bad_evidence():
+    import json
+    from hashlib import sha256
+
+    rows = [{"authority_key": "a", "source_key": "one", "presences": 20},
+            {"authority_key": "b", "source_key": "two", "population_scope": "listed", "presences": 10, "coverage": "corporate_only"},
+            {"authority_key": "b", "source_key": "three", "population_scope": "applicant", "presences": 0, "coverage": "corporate_only"}]
+    data = dict(series=rows, authorities=2, total=30, partial_authorities=1, latest="2026-10-12")
+    files = {"presenze.csv": b"csv", "presenze.json": json.dumps(data).encode()}
+    receipt = dict(files={k: sha256(v).hexdigest() for k, v in files.items()},
+                   authorities=2, total=30, latest=data["latest"], series=3)
+    robots = [dict(authority_key=k) for k in "abcd"]
+    archive = [dict(authority_key="a")]
+    first = dict(authority_key="d", regime_code="one", automation_next_gate="REVIEW_SOURCE_PARSER_AND_APPROVAL",
+                 next_gate="untrusted", automation_routing_complete=True)
+    second = dict(first, regime_code="two", automation_next_gate="RESOLVE_EVIDENCE_CONFIGURATION")
+    ledger = dict(scopes=[first, second], register_scope_count=2, automation_routing_complete=True)
+
+    def review():
+        return ops.national_review(files, receipt, robots, archive, ledger)
+
+    q = review()
+    assert q["mapping_review"] == dict(inventory_authorities=1, register_scopes=2, pending=[
+        dict(authority="c", coverage="absent", next_action="review_documentary_roles"),
+        dict(authority="a", coverage="national", next_action="review_documentary_roles"),
+        dict(authority="b", coverage="corporate_only", next_action="review_documentary_roles")])
+    assert ops.review_summary(q).count("| Prima presenza |") == 2
+    assert q["partial_counts"] == {"b": {"listed": 10, "applicant": 0}}
+    assert q["partial_with_both_roles"] == 0
+    assert "| b | corporate_only | 10 | 0 |" in ops.review_summary(q)
+    assert q["selected_reviews"] == [dict(authority="a", coverage="national", automation_next_gate={})]
+    assert q["first_presence"] == [
+        dict(authority="d", coverage="absent", automation_next_gate={
+            "one": first["automation_next_gate"], "two": second["automation_next_gate"]}),
+        dict(authority="c", coverage="absent", automation_next_gate={}),
+    ]
+    assert q["extend_coverage"] == [dict(authority="b", coverage="corporate_only", automation_next_gate={})]
+    for obj, key, wrong in ((ledger, "automation_routing_complete", False),
+                            (first, "automation_routing_complete", False),
+                            (first, "automation_next_gate", None),
+                            (first, "automation_next_gate", "arbitrary message"),
+                            (second, "regime_code", "one"),
+                            (receipt, "files", {"presenze.csv": "stale"}),
+                            (receipt, "total", 29),
+                            (robots[-1], "authority_key", "b")):
+        old = obj[key]
+        obj[key] = wrong
+        with pytest.raises(ValueError):
+            review()
+        obj[key] = old
+
+
+def test_national_mismatch_does_not_skip_other_checks(monkeypatch, capsys):
+    import json
+    from pathlib import Path
+    selector = json.loads(Path("data/publication/public_snapshot.json").read_bytes())
+    monkeypatch.setitem(sys.modules, "edition_pipeline", SimpleNamespace(
+        load_cohorts=lambda: [], load_progress=lambda: [], progress=lambda *_: {}))
+    monkeypatch.setattr(ops, "verify_national", Mock(side_effect=ValueError("Live national register mismatch")))
+    checks = Mock(side_effect=["revision", json.dumps(dict(
+        robot_revision="revision", selector=selector["release_tag"])), b"{}"])
+    monkeypatch.setattr(ops.subprocess, "check_output", checks)
+    refresh = Mock()
+    monkeypatch.setattr(ops, "prepare", refresh)
+    pages = Mock(return_value={"live_files_verified": selector["files"]})
+    monkeypatch.setattr(ops.public_snapshot, "verify_live", pages)
+    assert ops.main() == 1
+    assert checks.call_count == 3
+    refresh.assert_called_once()
+    pages.assert_called_once_with(selector)
+    lines = capsys.readouterr().out.splitlines()
+    assert not any("national_review" in line for line in lines)
+    assert json.loads(lines[-1]) == dict(mode="review_only", blocked=["national"], delivery_credit=None)
+
+
+def test_production_receipt_precedes_selector_reconciliation():
+    from pathlib import Path
+    raw = Path(".github/workflows/operational-queues.yml").read_text()
+    assert '"Public retro portal"' in raw.partition("  workflow_dispatch:")[0]
+    assert "data/publication/public_snapshot.json" not in raw.split("  push:")[1].split("permissions:")[0]
+    assert "workflow_run.head_repository.full_name == github.repository" in raw
+    assert "workflow_run.head_branch == 'main'" in raw
+    assert "workflow_run.event == 'push'" in raw and "workflow_run.conclusion == 'success'" in raw
+    assert "SOURCE_RUN: ${{ github.event.workflow_run.name == 'Transform reviewed captures into private observations' && github.event.workflow_run.id || '' }}" in raw
+    assert "contents: read" in raw and "actions: read" in raw and ": write" not in raw
+
+
+def test_deploy_readback_keeps_all_seven_files_and_never_uses_stale_census(tmp_path, monkeypatch, capsys):
+    import json
+    from pathlib import Path
+    run = dict(name="Public retro portal", path=".github/workflows/public-pages.yml", event="push",
+               conclusion="success", head_repository={"full_name": "owner/project"},
+               head_branch="main", head_sha="b"*40)
+    event = tmp_path / "event"
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_run")
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/project")
+    for field, wrong in (("event", "pull_request"), ("head_branch", "other"), ("head_sha", "-a"),
+                         ("head_repository", {"full_name":"other/project"}), ("conclusion","failure")):
+        event.write_text(json.dumps({"workflow_run": dict(run, **{field:wrong})}))
+        with pytest.raises(ValueError, match="Untrusted Pages"):
+            ops.pages_event()
+    event.write_text(json.dumps({"workflow_run": run}))
+    summary = tmp_path / "summary"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    monkeypatch.syspath_prepend("scripts")
+    import verify_documentary_publication as documentary
+    from white_list_archive.publishing.presences import exports
+    expected = exports(Path("data/publication"))
+    monkeypatch.setattr(documentary, "download", lambda url, size: expected[url.split("?")[0].split("/")[-1]])
+    monkeypatch.setattr(ops.subprocess, "check_output", Mock(side_effect=lambda cmd, **kw:
+        json.dumps({"robots": {}}) if cmd[1] == "show" else "revision"))
+    monkeypatch.setattr(ops, "prepare", Mock(side_effect=AssertionError))
+    monkeypatch.setattr(ops, "deployment_superseded", Mock(return_value=True))
+    pages = Mock(return_value={"live_files_verified": dict.fromkeys("abcde")})
+    monkeypatch.setattr(ops.public_snapshot, "verify_live", pages)
+    assert ops.main() == 0
+    assert "superseded_deployment" in capsys.readouterr().out
+    pages.assert_not_called()
+    assert not summary.exists()
+    ops.deployment_superseded.return_value = False
+    assert ops.main() == 0
+    assert "deployment_readback" in capsys.readouterr().out
+    table = summary.read_text()
+    assert "## Tempestività" in table and "| agrigento | missing |" in table
+    data = json.loads(expected["presenze.json"])
+    robots = json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes())["robots"]
+    roster = {r["authority_key"] for r in robots}
+    covered = {r["authority_key"] for r in data["series"] if r["presences"]}
+    partial = {r["authority_key"] for r in data["series"]
+               if r.get("coverage") in {"documentary_only", "corporate_only"}}
+    # Empty first-presence queues have no placeholder row. Keep the extension
+    # queue for every partial authority, including those without both sources.
+    for title, keys in (("Prima presenza", roster - covered), ("Estensione", partial)):
+        rows = [line.split("|")[2].strip() for line in table.splitlines()
+                if line.startswith(f"| {title} |")]
+        assert sorted(rows) == sorted(keys)
+    assert f"{len(covered)}/{len(roster)} autorità" in table
+    assert f"{len(roster - covered)} senza presenze" in table
+    assert str(data["total"]) in table and "https:" not in table
+    pages.assert_called_once()
+    monkeypatch.setattr(ops, "verify_national", Mock(side_effect=ValueError("Live national register mismatch")))
+    assert ops.main() == 1
+    assert pages.call_count == 2
+    assert summary.read_text() == table
+    ops.prepare.assert_not_called()
+
+
+def test_superseded_only_on_new_export_inputs(monkeypatch):
+    from subprocess import CompletedProcess, CalledProcessError
+    for code in (0, 1, 128):
+        git = Mock(side_effect=[CompletedProcess([],0), CompletedProcess([],code)])
+        monkeypatch.setattr(ops.subprocess, "run", git)
+        if code == 128:
+            with pytest.raises(CalledProcessError):
+                ops.deployment_superseded("b"*40)
+        else:
+            assert ops.deployment_superseded("b"*40) is bool(code)
+        assert git.call_args_list[0].kwargs["check"] is True
+        assert "src/white_list_archive/publishing/observations.py" in git.call_args.args[0]
+        assert "src/white_list_archive/publishing/documentary_depth.py" in git.call_args.args[0]
+        paths = git.call_args.args[0]
+        assert "data/publication/archive_trials" not in paths
+        assert "data/publication/archive_trials/potenza-2026-12-16.json" not in paths
+        assert "data/publication/archive_trials/biella-2026-12-14.json" in paths
+        assert "docs/publication/societa/editions/savona-2026-12-18.json" in paths
+
+
+def test_age_and_last_attempt_are_not_publication_lag():
+    from datetime import datetime, timezone
+    now = datetime(2026, 12, 27, tzinfo=timezone.utc)
+    rows = [dict(authority_key="a", source_key="a-listed", reference_date="2026-09-01",
+                 date_basis="source_reference"),
+            dict(authority_key="a", source_key="a-applicant", reference_date="2026-12-26",
+                 date_basis="observation")]
+    scopes = [dict(authority_key="a", regime_code=code, automation_next_gate=action)
+              for code, action in [("ordinary", "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS"),
+                                   ("other", "REVIEW_SOURCE_PARSER_AND_APPROVAL")]]
+    reports = {"a": dict(status="partial", checked_at=now.isoformat(),
+                         last_successful_check_at="2026-12-23T12:00:00Z", resources="SENSITIVE"),
+               "b": dict(status="unchanged", checked_at="2026-12-21T12:00:00Z")}
+    result = ops.freshness_summary(rows, scopes, {"a", "b", "c"}, reports, now)
+    assert "mediana 117 giorni" in result and "oss. 2026-12-26" in result
+    assert "0 con tutti" in result and "SENSITIVE" not in result
+    assert "| a | partial | 2026-12-27 00:00 | 2026-12-23 12:00 |" in result
+    assert "| b | stale |" in result and "| c | missing |" in result
+    assert "mediana —" in ops.freshness_summary(rows[1:], [], {"a"}, {}, now)
+    with pytest.raises(ValueError):
+        ops.freshness_summary([dict(rows[0], date_basis="unknown")], [], {"a"}, {}, now)
+
+
+@pytest.mark.parametrize("status", ["completed", "in_progress", "queued"])
+def test_rollout_never_accepts_stale_bytes(monkeypatch, status):
+    import json
+    monkeypatch.setenv("GH_TOKEN", "test")
+    monkeypatch.setattr(ops, "api", lambda _: json.dumps({"workflow_runs": [{"status": status}]}))
+    sleep = Mock()
+    monkeypatch.setattr(ops.time, "sleep", sleep)
+    mismatch = ValueError("Live national register mismatch")
+    confirm = Mock(side_effect=[mismatch, mismatch])
+    with pytest.raises(ValueError, match="Live national register mismatch"):
+        ops.confirm_during_rollout(confirm)
+    assert confirm.call_count == (1 if status == "completed" else 2)
+    if status == "completed":
+        sleep.assert_not_called()
+    else:
+        sleep.assert_called_once_with(180)
+        receipt = {"verified": True}
+        assert ops.confirm_during_rollout(Mock(side_effect=[mismatch, receipt])) is receipt
+
+
+def test_four_dates_and_partial_diagnostics():
+    from datetime import datetime, timezone
+    event = dict(sha256="x", http_status=200, capture_id="id", captured_at="2026-12-10T01:00:00Z")
+    reports = {"a": dict(resources={"private": dict(capture_history=[
+        event, dict(event, captured_at="2026-12-20T01:00:00Z"), dict(event, sha256="y")])},
+        status="partial", errors=[dict(url="private", stage="acquisition", http_status=403)])}
+    series = dict(authority_key="a", source_key="a-listed", sha256="x", digest_basis="raw",
+                  date_basis="observation", reference_date="2026-12-09")
+    now = datetime(2026, 12, 27, tzinfo=timezone.utc)
+    a, b = ops.series_timeline([series, dict(series, digest_basis="semantic",
+                                date_basis="source_reference")], reports, now)
+    assert a["edition_date"] is None and a["first_observed_at"] == "2026-12-09"
+    assert a["last_acquired_at"].startswith("2026-12-20") and a["release_published_at"] is None
+    assert b["edition_date"] == "2026-12-09" and b["last_acquired_at"] is None
+    issue, = ops.partial_diagnostics(reports, [dict(authority_key="a", landing_pages=["private"], sources=[])])
+    assert issue["issues"][0]["role"] == "page" and "private" not in str(issue)

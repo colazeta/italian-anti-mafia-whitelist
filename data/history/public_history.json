@@ -21804,9 +21804,271 @@
       "checked_at": "2026-09-22T07:52:54+00:00",
       "edition_id": "16f9446417d2ff8d87e7fed072ef9e8e767f9d18d7dd85520db77da3da71cb2d",
       "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T19:00:22+00:00",
+      "edition_id": "0782c87c6aa45a18e597567bd91896f51f12869aea6cc927888043d0c24a8a82",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T19:00:22+00:00",
+      "edition_id": "b5c1908c389701e4b2c43ee4ad789b31eb829a4713db9a4cd4c70c144510851a",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T19:00:22+00:00",
+      "edition_id": "b809aa3df7cafcc1011b5366b05c503fc6b693b5fbd6f2d443022400873563d8",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T19:00:35+00:00",
+      "edition_id": "bb469063f32b340b7c811e902c3c3cd7837184f3280c00f7dc39ff30e8f9d59e",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T19:00:38+00:00",
+      "edition_id": "7cc7ce104440215f1b28e0127999091f4f36978c500f1a6bb61ddfd972c86527",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T19:00:44+00:00",
+      "edition_id": "278af9dd12886e3c012580c6a1b20a9b9e9c46d5fd2fae65bea2eaa9858610e0",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T19:48:43+00:00",
+      "edition_id": "0782c87c6aa45a18e597567bd91896f51f12869aea6cc927888043d0c24a8a82",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T19:48:43+00:00",
+      "edition_id": "b5c1908c389701e4b2c43ee4ad789b31eb829a4713db9a4cd4c70c144510851a",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T19:48:43+00:00",
+      "edition_id": "b809aa3df7cafcc1011b5366b05c503fc6b693b5fbd6f2d443022400873563d8",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T19:49:04+00:00",
+      "edition_id": "bb469063f32b340b7c811e902c3c3cd7837184f3280c00f7dc39ff30e8f9d59e",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T19:49:09+00:00",
+      "edition_id": "7cc7ce104440215f1b28e0127999091f4f36978c500f1a6bb61ddfd972c86527",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T19:49:19+00:00",
+      "edition_id": "278af9dd12886e3c012580c6a1b20a9b9e9c46d5fd2fae65bea2eaa9858610e0",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T21:15:54+00:00",
+      "edition_id": "0782c87c6aa45a18e597567bd91896f51f12869aea6cc927888043d0c24a8a82",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T21:15:54+00:00",
+      "edition_id": "b5c1908c389701e4b2c43ee4ad789b31eb829a4713db9a4cd4c70c144510851a",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T21:15:54+00:00",
+      "edition_id": "b809aa3df7cafcc1011b5366b05c503fc6b693b5fbd6f2d443022400873563d8",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T21:16:07+00:00",
+      "edition_id": "bb469063f32b340b7c811e902c3c3cd7837184f3280c00f7dc39ff30e8f9d59e",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T21:16:10+00:00",
+      "edition_id": "7cc7ce104440215f1b28e0127999091f4f36978c500f1a6bb61ddfd972c86527",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-09-27T21:16:15+00:00",
+      "edition_id": "278af9dd12886e3c012580c6a1b20a9b9e9c46d5fd2fae65bea2eaa9858610e0",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T18:13:44+00:00",
+      "edition_id": "b5c1908c389701e4b2c43ee4ad789b31eb829a4713db9a4cd4c70c144510851a",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T18:14:04+00:00",
+      "edition_id": "bb469063f32b340b7c811e902c3c3cd7837184f3280c00f7dc39ff30e8f9d59e",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T18:14:09+00:00",
+      "edition_id": "7cc7ce104440215f1b28e0127999091f4f36978c500f1a6bb61ddfd972c86527",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T18:14:19+00:00",
+      "edition_id": "278af9dd12886e3c012580c6a1b20a9b9e9c46d5fd2fae65bea2eaa9858610e0",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T19:55:25+00:00",
+      "edition_id": "b5c1908c389701e4b2c43ee4ad789b31eb829a4713db9a4cd4c70c144510851a",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T19:55:30+00:00",
+      "edition_id": "0fca2956ff7447f67e3fd7473ca12f4df64bcd5252548f1f3b9e091073c686cb",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T19:55:31+00:00",
+      "edition_id": "0265a4c5ed524ac37cad1386fd5f5e830461798573ea9708e296c0750282c933",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T19:55:43+00:00",
+      "edition_id": "bb469063f32b340b7c811e902c3c3cd7837184f3280c00f7dc39ff30e8f9d59e",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T19:55:48+00:00",
+      "edition_id": "278af9dd12886e3c012580c6a1b20a9b9e9c46d5fd2fae65bea2eaa9858610e0",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T20:52:23+00:00",
+      "edition_id": "b5c1908c389701e4b2c43ee4ad789b31eb829a4713db9a4cd4c70c144510851a",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T20:52:38+00:00",
+      "edition_id": "01223b24519e5f72b02c87805eb5b594f16c8be8307812667956ae3a95ccaa07",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T20:52:52+00:00",
+      "edition_id": "0d4b97b38dc5e10e372d7f78dfb91077df57f6c119a85f9f8a9c88ed0c4587d0",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T20:53:06+00:00",
+      "edition_id": "bb469063f32b340b7c811e902c3c3cd7837184f3280c00f7dc39ff30e8f9d59e",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T20:53:12+00:00",
+      "edition_id": "278af9dd12886e3c012580c6a1b20a9b9e9c46d5fd2fae65bea2eaa9858610e0",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T23:06:11+00:00",
+      "edition_id": "b5c1908c389701e4b2c43ee4ad789b31eb829a4713db9a4cd4c70c144510851a",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T23:06:17+00:00",
+      "edition_id": "8ec282a78caa095471fab89a7af45de9007964f8e89153057c9e0e4b678cbc7a",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T23:06:17+00:00",
+      "edition_id": "945306767c21d8efe783e9b5cb069729795d4de7d22f06e4b57cc69d447fbb64",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T23:06:32+00:00",
+      "edition_id": "bb469063f32b340b7c811e902c3c3cd7837184f3280c00f7dc39ff30e8f9d59e",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-13T23:06:39+00:00",
+      "edition_id": "278af9dd12886e3c012580c6a1b20a9b9e9c46d5fd2fae65bea2eaa9858610e0",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-15T14:43:39+00:00",
+      "edition_id": "29f201fb7ed8536505a4212dbe3ef94dd9e120c3df7a8aaea007aefb932a3d2b",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-15T14:43:39+00:00",
+      "edition_id": "db55492b03a8b86c6f9780f675d2332d261efe83679300b647f001e1640fc7db",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-15T16:05:45+00:00",
+      "edition_id": "29f201fb7ed8536505a4212dbe3ef94dd9e120c3df7a8aaea007aefb932a3d2b",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-15T16:05:45+00:00",
+      "edition_id": "db55492b03a8b86c6f9780f675d2332d261efe83679300b647f001e1640fc7db",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-15T16:26:55+00:00",
+      "edition_id": "29f201fb7ed8536505a4212dbe3ef94dd9e120c3df7a8aaea007aefb932a3d2b",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-15T16:26:55+00:00",
+      "edition_id": "db55492b03a8b86c6f9780f675d2332d261efe83679300b647f001e1640fc7db",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-15T16:38:13+00:00",
+      "edition_id": "8d90c309e7b65152b49c7a5e95b080fe614eba8f3d4a9aeebbf4f2b6da26cc8d",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-15T16:38:13+00:00",
+      "edition_id": "fdb9feec4b5cd9857b99195d40e6a87ce53819e2fef0ce10af423635d118025d",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-15T16:45:30.181642+00:00",
+      "edition_id": "155a1c0390a0fca429ebba6155074da3d32ff73517de66ac7e07ede3ae8d0839",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-15T16:45:33.601260+00:00",
+      "edition_id": "492a95dbe729acc4b097f6e8a0212a28d1abe2ffb6141ba003d01bffd5b16050",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-15T16:56:26+00:00",
+      "edition_id": "8d90c309e7b65152b49c7a5e95b080fe614eba8f3d4a9aeebbf4f2b6da26cc8d",
+      "kind": "approved_document_verification"
+    },
+    {
+      "checked_at": "2026-11-15T16:56:26+00:00",
+      "edition_id": "fdb9feec4b5cd9857b99195d40e6a87ce53819e2fef0ce10af423635d118025d",
+      "kind": "approved_document_verification"
     }
   ],
   "comparisons": [
+    {
+      "added": null,
+      "after_id": "492a95dbe729acc4b097f6e8a0212a28d1abe2ffb6141ba003d01bffd5b16050",
+      "basis": "exact_identifier_observations_v1",
+      "before_id": "0ab299a2f61ca36c61f3e898634731fc2b2e9df9107313e26f8882cd3fd3dad3",
+      "common": 211,
+      "content_changed": 0,
+      "disappeared": null,
+      "evidence": [
+        "approved-public-registry",
+        "exact_identifier_observations_v1"
+      ],
+      "status_changed": 0,
+      "transition_counts": {},
+      "unresolved_after": 1,
+      "unresolved_before": 1
+    },
     {
       "added": null,
       "after_id": "3a9e9207e0454e5ed5d93ee0cecb379714f368f946be1fc7759e905b1ee61b48",
@@ -21879,6 +22141,25 @@
     },
     {
       "added": null,
+      "after_id": "155a1c0390a0fca429ebba6155074da3d32ff73517de66ac7e07ede3ae8d0839",
+      "basis": "exact_identifier_observations_v1",
+      "before_id": "57ca5d04bd354baab683aa8584caf3e94066b41fa858903c935c03d23b6e5907",
+      "common": 377,
+      "content_changed": 26,
+      "disappeared": null,
+      "evidence": [
+        "approved-public-registry",
+        "exact_identifier_observations_v1"
+      ],
+      "status_changed": 26,
+      "transition_counts": {
+        "listed->renewal_update_in_progress": 26
+      },
+      "unresolved_after": 6,
+      "unresolved_before": 7
+    },
+    {
+      "added": null,
       "after_id": "684884d0b03aefa3aee7d72f01827d4ff6c07b294505bbf71f51aff60b327f8d",
       "basis": "exact_identifier_observations_v1",
       "before_id": "63f140d9ef538d23f049dc9f91ca27f7ee7ffbe4e7e732a212b4db732f345e27",
@@ -21892,6 +22173,26 @@
       "status_changed": 1,
       "transition_counts": {
         "listed->renewal_update_in_progress": 1
+      },
+      "unresolved_after": 1,
+      "unresolved_before": 1
+    },
+    {
+      "added": null,
+      "after_id": "0782c87c6aa45a18e597567bd91896f51f12869aea6cc927888043d0c24a8a82",
+      "basis": "exact_identifier_observations_v1",
+      "before_id": "684884d0b03aefa3aee7d72f01827d4ff6c07b294505bbf71f51aff60b327f8d",
+      "common": 1035,
+      "content_changed": 8,
+      "disappeared": null,
+      "evidence": [
+        "approved-public-registry",
+        "exact_identifier_observations_v1"
+      ],
+      "status_changed": 8,
+      "transition_counts": {
+        "listed->renewal_update_in_progress": 2,
+        "renewal_update_in_progress->listed": 6
       },
       "unresolved_after": 1,
       "unresolved_before": 1
@@ -22175,6 +22476,30 @@
     {
       "authority_key": "alessandria",
       "authority_name": "Prefettura di Alessandria",
+      "data_fingerprint": "ed151773ed4ba5debd1cb34241c7ea4ef6e827abb6f7f98f9fb5c6dcd461a9eb",
+      "document_sha256": "b10733818c5e7f04b40c3b7d76da837acbe12e300e2d2e9b79f249bd48837b34",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "8ec282a78caa095471fab89a7af45de9007964f8e89153057c9e0e4b678cbc7a",
+      "parser_signature": "alessandria_applicants_2026_10@1",
+      "population_scope": "applicant",
+      "reference_date": "2026-10-28",
+      "reference_date_raw": "2026-10-28",
+      "register_key": "alessandria-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://prefettura.interno.gov.it/sites/default/files/14/2026-10/elenco-imprese-richiedenti-iscrizione-in-white-list-28-ottobre-2026.pdf",
+      "source_key": "alessandria-applicants",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/alessandria/evidenza/white-list",
+      "status_counts": {
+        "other_or_unknown": 1,
+        "pending": 64
+      },
+      "total": 65
+    },
+    {
+      "authority_key": "alessandria",
+      "authority_name": "Prefettura di Alessandria",
       "data_fingerprint": "35db30fe36e6e466990b0f932cac69a57ba24dbbca104e4038d45654e53b530c",
       "document_sha256": "78606eafbfd6237b0c513ffd9faea1826f39cbda228538d197a42bcf20317b95",
       "evidence": [
@@ -22196,6 +22521,31 @@
         "renewal_update_in_progress": 135
       },
       "total": 363
+    },
+    {
+      "authority_key": "alessandria",
+      "authority_name": "Prefettura di Alessandria",
+      "data_fingerprint": "a3b3c99c8969473eb296e51925c40c8095cdb635f71d7cb961f2454aadc55641",
+      "document_sha256": "7081de5f4bd1a583abc2a9024396857db3717e2ed6d1ad0f5a4d6e30dc7152cf",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "945306767c21d8efe783e9b5cb069729795d4de7d22f06e4b57cc69d447fbb64",
+      "parser_signature": "alessandria_listed_2026_10@1",
+      "population_scope": "listed",
+      "reference_date": "2026-10-28",
+      "reference_date_raw": "2026-10-28",
+      "register_key": "alessandria-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://prefettura.interno.gov.it/sites/default/files/14/2026-10/white-list-28-ottobre-2026.pdf",
+      "source_key": "alessandria-listed",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/alessandria/evidenza/white-list",
+      "status_counts": {
+        "listed": 272,
+        "other_or_unknown": 2,
+        "renewal_update_in_progress": 116
+      },
+      "total": 390
     },
     {
       "authority_key": "ancona",
@@ -23347,6 +23697,31 @@
     {
       "authority_key": "biella",
       "authority_name": "Prefettura di Biella",
+      "data_fingerprint": "2a34defcd9abb6a3a516f2a7bae5a9ecc4dc4ec509281d37ef62bb5ae01a4a9b",
+      "document_sha256": "2f12c48f90ac54c3dc8f7039ede87377b98ed13e1adabfb81d0456f0d889b53a",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "db55492b03a8b86c6f9780f675d2332d261efe83679300b647f001e1640fc7db",
+      "parser_signature": "biella_html_applicants@2",
+      "population_scope": "applicant",
+      "reference_date": "2026-11-12",
+      "reference_date_raw": "2026-11-12",
+      "register_key": "biella-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://prefettura.interno.gov.it/it/prefetture/biella/evidenza/white-list",
+      "source_key": "biella-applicants",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/biella/evidenza/white-list",
+      "status_counts": {
+        "listed": 91,
+        "pending": 16,
+        "renewal_update_in_progress": 4
+      },
+      "total": 111
+    },
+    {
+      "authority_key": "biella",
+      "authority_name": "Prefettura di Biella",
       "data_fingerprint": "c0be361913280ef7eaa0d5ab6052b4ebeb0875447005189620cabb8f51d09272",
       "document_sha256": "a78cbc294a55be2a9cd2136a2656b5ec49a61d3c6821b4e16f406b38722db7b2",
       "evidence": [
@@ -23897,6 +24272,30 @@
       "total": 130
     },
     {
+      "authority_key": "biella",
+      "authority_name": "Prefettura di Biella",
+      "data_fingerprint": "b26f959aeb79d6588f64e5e6dd118f50134d3a6bc279ee5115b99243eefbab6a",
+      "document_sha256": "2f12c48f90ac54c3dc8f7039ede87377b98ed13e1adabfb81d0456f0d889b53a",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "29f201fb7ed8536505a4212dbe3ef94dd9e120c3df7a8aaea007aefb932a3d2b",
+      "parser_signature": "biella_html_listed@2",
+      "population_scope": "listed",
+      "reference_date": "2026-11-12",
+      "reference_date_raw": "2026-11-12",
+      "register_key": "biella-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://prefettura.interno.gov.it/it/prefetture/biella/evidenza/white-list",
+      "source_key": "biella-listed",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/biella/evidenza/white-list",
+      "status_counts": {
+        "listed": 108,
+        "renewal_update_in_progress": 24
+      },
+      "total": 132
+    },
+    {
       "authority_key": "bologna",
       "authority_name": "Prefettura di Bologna",
       "data_fingerprint": "433c0ad29f42338e0cde530a139d3307a7a11580dfec626a3334569e1744c8ba",
@@ -24347,6 +24746,29 @@
     {
       "authority_key": "catania",
       "authority_name": "Prefettura di Catania",
+      "data_fingerprint": "2e28d8478f7826e8f22100bc2a5b101b2b71363de5d78bd92c3d4356085d7141",
+      "document_sha256": "adb590642773f68047e207beeb6aace3555ece674b6b64872c1347c0c7d4ffbb",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "0265a4c5ed524ac37cad1386fd5f5e830461798573ea9708e296c0750282c933",
+      "parser_signature": "catania_applicants_2026_11@2026-11-06.1",
+      "population_scope": "applicant",
+      "reference_date": "2026-11-06",
+      "reference_date_raw": "2026-11-06",
+      "register_key": "catania-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://prefettura.interno.gov.it/sites/default/files/18/2026-11/white-list-richiedenti-aggiornato-06-novembre-2026.xlsx",
+      "source_key": "catania-applicants",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/catania/comunicazioni/white-list-provinciale",
+      "status_counts": {
+        "pending": 173
+      },
+      "total": 173
+    },
+    {
+      "authority_key": "catania",
+      "authority_name": "Prefettura di Catania",
       "data_fingerprint": "dae2c70bfab751dbb964a8fdc4fb266291f12f09198f9edea424b636eef39c78",
       "document_sha256": "1d2cbba0751998da03ed7335c6525a8392bd3ec12513e81ee5f3f020e498a291",
       "evidence": [
@@ -24367,6 +24789,30 @@
         "renewal_update_in_progress": 351
       },
       "total": 1632
+    },
+    {
+      "authority_key": "catania",
+      "authority_name": "Prefettura di Catania",
+      "data_fingerprint": "73d78f805404a819adb325fb4388f35a1678e332a57257d173b4e312866c694f",
+      "document_sha256": "ccd1a9abbf8144ae4edb43c7df07c1648c0273196a7aff278c03c62b39b733ff",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "0fca2956ff7447f67e3fd7473ca12f4df64bcd5252548f1f3b9e091073c686cb",
+      "parser_signature": "catania_listed_2026_11@2026-11-06.1",
+      "population_scope": "listed",
+      "reference_date": "2026-11-06",
+      "reference_date_raw": "2026-11-06",
+      "register_key": "catania-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://prefettura.interno.gov.it/sites/default/files/18/2026-11/white-list-iscritti-aggiornato-06-novembre-2026.xlsx",
+      "source_key": "catania-listed",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/catania/comunicazioni/white-list-provinciale",
+      "status_counts": {
+        "listed": 1662,
+        "renewal_update_in_progress": 202
+      },
+      "total": 1864
     },
     {
       "authority_key": "catanzaro",
@@ -24860,6 +25306,29 @@
     {
       "authority_key": "como",
       "authority_name": "Prefettura di Como",
+      "data_fingerprint": "e71be6fe137d47beb3c25209200012d07f60d6273f09ef4a1eaf77ba4d9dec0d",
+      "document_sha256": "afd73b6ee1286a4a4d8ac1cd26f2b44214c5b69150f87409bc612cdbc2241d8a",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "8d90c309e7b65152b49c7a5e95b080fe614eba8f3d4a9aeebbf4f2b6da26cc8d",
+      "parser_signature": "como_html_applicants@2",
+      "population_scope": "applicant",
+      "reference_date": "2026-11-10",
+      "reference_date_raw": "2026-11-10",
+      "register_key": "como-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://prefettura.interno.gov.it/it/prefetture/como/elenco-ditte-fase-iscrizione-white-list",
+      "source_key": "como-applicants",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/como/elenco-ditte-fase-iscrizione-white-list",
+      "status_counts": {
+        "pending": 18
+      },
+      "total": 18
+    },
+    {
+      "authority_key": "como",
+      "authority_name": "Prefettura di Como",
       "data_fingerprint": "e8d24dca0b76c70d84f1e1fcbb12e3bceae8356e3825f15db2df7fc863ff9b12",
       "document_sha256": "4274d624b8087f655681a773661bad67ad40277023d98fdc72f842b1a7e89bee",
       "evidence": [
@@ -25266,6 +25735,30 @@
       "total": 391
     },
     {
+      "authority_key": "como",
+      "authority_name": "Prefettura di Como",
+      "data_fingerprint": "a8f4cfc645f2cc148087b00e28a561820504653e1ab705c3a9f21c7b5abb87f6",
+      "document_sha256": "f8ea7067f3e2218d9e5b9ff1994dc6f30ba8fca3518ee39cde4a5af7b4733900",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "fdb9feec4b5cd9857b99195d40e6a87ce53819e2fef0ce10af423635d118025d",
+      "parser_signature": "como_html_listed@2",
+      "population_scope": "listed",
+      "reference_date": "2026-11-10",
+      "reference_date_raw": "2026-11-10",
+      "register_key": "como-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://prefettura.interno.gov.it/it/prefetture/como/elenco-ditte-iscritte-white-list",
+      "source_key": "como-listed",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/como/elenco-ditte-iscritte-white-list",
+      "status_counts": {
+        "listed": 361,
+        "renewal_update_in_progress": 39
+      },
+      "total": 400
+    },
+    {
       "authority_key": "cosenza",
       "authority_name": "Prefettura di Cosenza",
       "data_fingerprint": null,
@@ -25440,6 +25933,31 @@
         "renewal_update_in_progress": 66
       },
       "total": 468
+    },
+    {
+      "authority_key": "enna",
+      "authority_name": "Prefettura di Enna",
+      "data_fingerprint": "bde218d3abbf00894dee93e0f9e0347aa270c39b2ecb97d8c7f019cf9c9f0db0",
+      "document_sha256": "1a5dc0bc8cd6eef69724c1afe767108abdecc325f7f01e8ef80620cca0d622c6",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "278af9dd12886e3c012580c6a1b20a9b9e9c46d5fd2fae65bea2eaa9858610e0",
+      "parser_signature": "enna_combined@1",
+      "population_scope": "listed_and_applicant",
+      "reference_date": "2026-09-18",
+      "reference_date_raw": "2026-09-18",
+      "register_key": "enna-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-09/wl-enna_3.pdf",
+      "source_key": "enna-combined",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/enna/evidenza/white-list",
+      "status_counts": {
+        "listed": 417,
+        "pending": 41,
+        "renewal_update_in_progress": 57
+      },
+      "total": 515
     },
     {
       "authority_key": "fermo",
@@ -26229,6 +26747,30 @@
       "total": 169
     },
     {
+      "authority_key": "lodi",
+      "authority_name": "Prefettura di Lodi",
+      "data_fingerprint": "13436d735b065adc0aa39a054bc932fa2564f02301786882590d02c47b7409f6",
+      "document_sha256": "0cb78eec4e7c902a9ec9e6fa3b64ef52c276a2de32cd86cba3e59cf68775d945",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "b809aa3df7cafcc1011b5366b05c503fc6b693b5fbd6f2d443022400873563d8",
+      "parser_signature": "lodi_listed@6",
+      "population_scope": "listed",
+      "reference_date": "2026-09-27",
+      "reference_date_raw": "2026-09-27",
+      "register_key": "lodi-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://docs.google.com/spreadsheets/d/e/2PACX-1vSTOZ3x5FBo4IanDtISccAnqZmVLPmGhEYaj0YrDn4aP6ZpwY8kzpiHhAX0i26IwipgD6bvsWhSigwz/pub?gid=0&single=true&output=csv",
+      "source_key": "lodi-listed",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/lodi/evidenza/white-list",
+      "status_counts": {
+        "listed": 145,
+        "renewal_update_in_progress": 24
+      },
+      "total": 169
+    },
+    {
       "authority_key": "lucca",
       "authority_name": "Prefettura di Lucca",
       "data_fingerprint": "fe19c26446ff7218a9b6ba5d172602fd4cab4d1ec58f5c5b4b18cc9fe2c6cebb",
@@ -26865,6 +27407,31 @@
     {
       "authority_key": "perugia",
       "authority_name": "Prefettura di Perugia",
+      "data_fingerprint": "adc2c84e1f099288da4699f83f6c5e80100fed62f77bdb9ed8bdd5c700471978",
+      "document_sha256": "c049e8ec3d94f3a87ec7e6749cdd5f88b769c318156d38a51bba07b777762e77",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "0d4b97b38dc5e10e372d7f78dfb91077df57f6c119a85f9f8a9c88ed0c4587d0",
+      "parser_signature": "perugia_applicants_2026_11@2",
+      "population_scope": "applicant",
+      "reference_date": "2026-11-05",
+      "reference_date_raw": "2026-11-05",
+      "register_key": "perugia-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-11/elenco-delle-imprese-richiedenti-l-iscrizione_0.pdf",
+      "source_key": "perugia-applicants",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/perugia/evidenza/white-list",
+      "status_counts": {
+        "listed": 1038,
+        "other_or_unknown": 1,
+        "pending": 204
+      },
+      "total": 1243
+    },
+    {
+      "authority_key": "perugia",
+      "authority_name": "Prefettura di Perugia",
       "data_fingerprint": "b36db3067536bc01fb422e3aaa97129363b5930dfd9418fc9c20c4d51e2a0498",
       "document_sha256": "c9cd39452fb2f751c2b9e105c10ecf0b9e57569006138af7f766d6851748029f",
       "evidence": [
@@ -26885,6 +27452,30 @@
         "renewal_update_in_progress": 342
       },
       "total": 1016
+    },
+    {
+      "authority_key": "perugia",
+      "authority_name": "Prefettura di Perugia",
+      "data_fingerprint": "861df2f9249341331b268292673c035c5947944788a3d69e9be2c8f91c3c5bda",
+      "document_sha256": "d8dd83ac23e8fd1fa3b3913423d0b08ff5b1bc12a964738d4ff1a8499fa274f8",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "01223b24519e5f72b02c87805eb5b594f16c8be8307812667956ae3a95ccaa07",
+      "parser_signature": "perugia_listed_2026_11@2",
+      "population_scope": "listed",
+      "reference_date": "2026-11-05",
+      "reference_date_raw": "2026-11-05",
+      "register_key": "perugia-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-11/elenco-delle-imprese-iscritte-white_list_perugia_0.pdf",
+      "source_key": "perugia-listed",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/perugia/evidenza/white-list",
+      "status_counts": {
+        "listed": 642,
+        "renewal_update_in_progress": 378
+      },
+      "total": 1020
     },
     {
       "authority_key": "pesaro-e-urbino",
@@ -27267,6 +27858,31 @@
         "listed": 214,
         "pending": 378,
         "renewal_update_in_progress": 444
+      },
+      "total": 1036
+    },
+    {
+      "authority_key": "potenza",
+      "authority_name": "Prefettura di Potenza",
+      "data_fingerprint": "e0f67543c6d64e2840455101f06e2a10fff9df5c30ae5596cdf05ac81937fa3e",
+      "document_sha256": "69317d249f8968b5a4a39811a78bb47f53fae03b593c1fc1aea4e1c52ca4909b",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "0782c87c6aa45a18e597567bd91896f51f12869aea6cc927888043d0c24a8a82",
+      "parser_signature": "potenza_combined@2",
+      "population_scope": "listed_and_applicant",
+      "reference_date": "2026-09-27",
+      "reference_date_raw": "2026-09-27",
+      "register_key": "potenza-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://www.utgpotenza.it/data/vis_imprese.php?action=list&jtStartIndex=0&jtPageSize=2000&jtSorting=ragione_sociale%20ASC&cerca_ragione_sociale=&cerca_sede_legale=&cerca_stato_richiesta=0&cerca_sezione=0",
+      "source_key": "potenza-combined",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/potenza/white-list",
+      "status_counts": {
+        "listed": 218,
+        "pending": 378,
+        "renewal_update_in_progress": 440
       },
       "total": 1036
     },
@@ -27837,6 +28453,29 @@
     {
       "authority_key": "taranto",
       "authority_name": "Prefettura di Taranto",
+      "data_fingerprint": "fd5bc00afabebfebaf7a0eebb05b47e95c1e4447a6bbc187480de9a2c0d608a4",
+      "document_sha256": "c873e011a424e278f91a1bf80abec69282fc5ea53d310aa7118e49693c81c970",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "492a95dbe729acc4b097f6e8a0212a28d1abe2ffb6141ba003d01bffd5b16050",
+      "parser_signature": "taranto_html_applicants@1",
+      "population_scope": "applicant",
+      "reference_date": "2026-11-06",
+      "reference_date_raw": "2026-11-06",
+      "register_key": "taranto-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://prefettura.interno.gov.it/it/prefetture/taranto/elenco-imprese-richiedenti-liscrizione-nella-white-list",
+      "source_key": "taranto-applicants",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/taranto/elenco-imprese-richiedenti-liscrizione-nella-white-list",
+      "status_counts": {
+        "pending": 226
+      },
+      "total": 226
+    },
+    {
+      "authority_key": "taranto",
+      "authority_name": "Prefettura di Taranto",
       "data_fingerprint": "a3339b21e832bf06275f4e96b9b30ebc0b27ac8d4c7e7ccf38c2f2349cce2d73",
       "document_sha256": "effed8a004f72a373afd0123b8c1c5642060f7ba5a33c199554ec2a037e7d730",
       "evidence": [
@@ -28217,6 +28856,30 @@
         "renewal_update_in_progress": 176
       },
       "total": 388
+    },
+    {
+      "authority_key": "taranto",
+      "authority_name": "Prefettura di Taranto",
+      "data_fingerprint": "a1e320a434181a6991b2d8fa1aa8c4c0b943bd40332c6c7df73693209889fe6a",
+      "document_sha256": "013cc91b1a62e353e77ab0e773299b6c0ed25c930d9d26d9bd62ec4613ed9396",
+      "evidence": [
+        "approved-public-registry"
+      ],
+      "id": "155a1c0390a0fca429ebba6155074da3d32ff73517de66ac7e07ede3ae8d0839",
+      "parser_signature": "taranto_html_listed@1",
+      "population_scope": "listed",
+      "reference_date": "2026-11-06",
+      "reference_date_raw": "2026-11-06",
+      "register_key": "taranto-ordinary",
+      "register_name": "White List ordinaria",
+      "resource_url": "https://prefettura.interno.gov.it/it/prefetture/taranto/white-list-elenco-imprese-iscritte",
+      "source_key": "taranto-listed",
+      "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/taranto/white-list-elenco-imprese-iscritte",
+      "status_counts": {
+        "listed": 183,
+        "renewal_update_in_progress": 200
+      },
+      "total": 383
     },
     {
       "authority_key": "torino",

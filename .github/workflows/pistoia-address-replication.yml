@@ -40,7 +40,8 @@ jobs:
     timeout-minutes: 40
     services:
       postgres:
-        image: postgres:18-alpine
+        # Same postgres:18-alpine manifest as successful CI 49894775178.
+        image: mirror.gcr.io/library/postgres@sha256:5a7b763f3942d5a6fb42d1d966db8b86de69dfb6ebe7a95670231bc110622a9d
         env:
           POSTGRES_DB: whitelist
           POSTGRES_USER: whitelist
@@ -58,8 +59,8 @@ jobs:
       TEST_DSN: postgresql://whitelist:whitelist@localhost:5432/whitelist
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
 
@@ -158,7 +159,7 @@ jobs:
           rm -f artifacts/pistoia-replication/istat-acquisition.json
 
       - name: Upload redacted public Pistoia verification
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: pistoia-address-replication-verification-${{ github.run_attempt }}
           path: artifacts/public-actions/pistoia-address-replication/

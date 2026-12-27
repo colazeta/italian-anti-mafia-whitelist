@@ -14,12 +14,6 @@ ASSESSMENT = {"official_publication_surface_verified": True,
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def ledger_public_authorities() -> set[str]:
-    """The operational ledger must follow every public-source expansion."""
-    config = json.loads((ROOT / "data/publication/multi_prefecture_pilot.json").read_text())
-    return {source["authority_key"] for source in config["sources"]}
-
-
 @pytest.fixture
 def ledger():
     return json.loads((ROOT / "data/monitoring/national_coverage.json").read_text())
@@ -30,7 +24,18 @@ def test_national_ledger_matches_existing_authorities_and_preserves_public_bound
         keys = {r["authority_key"] for r in csv.DictReader(f)}
     validate(ledger, keys)
     assert len(keys) == 106
-    assert {r["authority_key"] for r in ledger["prefectures"] if r["public_export_enabled"]} == ledger_public_authorities()
+    # A reviewed candidate can be ahead of the selector during a two-PR handoff.
+    manifest = json.loads((ROOT / "data/publication/public_snapshot.json").read_text())
+    selected = ledger["selected_publication"]
+    assert selected["release_tag"] == manifest["release_tag"]
+    assert selected["registry_sha256"] == manifest["files"]["registry.json"]["sha256"]
+    exported = {r["authority_key"] for r in ledger["prefectures"] if r["public_export_enabled"]}
+    assert exported == {r["authority_key"] for r in ledger["prefectures"] if r["selected_public_sources"]}
+    assert exported == {r["authority_key"] for r in ledger["prefectures"] if r["selected_public_source_presences"] > 0}
+    assert len(exported) == selected["authority_count"]
+    sources = [s for row in ledger["prefectures"] for s in row["selected_public_sources"]]
+    assert len(sources) == len({s["source_key"] for s in sources}) == selected["source_count"]
+    assert len({s["register_key"] for s in sources}) == selected["register_count"]
     assert ledger["mode"] == "EXPANSION_MODE"
     assert not any(r["coverage_status"] == "PUBLISHED" for r in ledger["prefectures"])
 
@@ -91,7 +96,9 @@ def test_new_content_does_not_publish_or_overwrite_the_previous_check(ledger):
 
 
 def test_expansion_prioritises_existing_validated_work_then_actionable_issues(ledger):
+    # First isolate stage/canonical ordering; live operational issues change daily.
     for row in ledger["prefectures"]:
+        row["actionable_issue"] = False
         if row["public_export_enabled"]:
             row["coverage_status"] = "VALIDATED"
     assert priority_queue(ledger)[0]["authority_key"] == "cosenza"
@@ -176,10 +183,12 @@ def test_verified_storage_requires_evidence_and_does_not_authorise_publication(l
 
 
 def test_http_availability_or_incomplete_population_cannot_advance_success(ledger):
-    # Keep this safety invariant attached to an authority that remains at the
-    # source-identified stage. The fixture must not depend on the current primary
-    # expansion Prefecture remaining unadvanced.
-    authority_key = "enna"
+    # Keep this safety invariant independent of whichever Prefecture is currently
+    # being expanded. Any row with no prior successful source check is sufficient:
+    # an incomplete assessment must never create the first success.
+    candidates = [r for r in ledger["prefectures"] if r["last_successful_source_check_at"] is None]
+    assert candidates
+    authority_key = min(r["authority_key"] for r in candidates)
     row = next(r for r in ledger["prefectures"] if r["authority_key"] == authority_key)
     assert row["last_successful_source_check_at"] is None
     for assessment in [None, {}, {**ASSESSMENT, "listed_and_applicant_accounted_for": False}]:

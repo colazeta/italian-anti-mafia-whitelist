@@ -18,11 +18,12 @@ permissions:
 
 jobs:
   history:
-    runs-on: ubuntu-latest
+    # Playwright 1.55 does not provide Chromium for the ubuntu-26.04 runner image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
       - name: Install test runtime

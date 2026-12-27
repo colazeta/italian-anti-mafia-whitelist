@@ -2,7 +2,7 @@ name: Persist public edition history
 
 on:
   workflow_run:
-    workflows: ['Public retro portal']
+    workflows: ['Public registry candidate']
     types: [completed]
 
 permissions:
@@ -23,44 +23,56 @@ jobs:
     steps:
       # Never check out or execute the workflow artifact's code. Only consume
       # the closed-contract aggregate JSON, using trusted current-main code.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           ref: main
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.13'
+      - name: Resolve verified no-op for the exact upstream attempt
+        id: history-mode
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM_RUN_ID: ${{ github.event.workflow_run.id }}
+          UPSTREAM_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$UPSTREAM_RUN_ID/attempts/$UPSTREAM_ATTEMPT/jobs?per_page=100" > "$RUNNER_TEMP/public-history-jobs.json"
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          report = json.loads(Path(os.environ["RUNNER_TEMP"], "public-history-jobs.json").read_text())
+          jobs = report["jobs"]
+          builds = [job for job in jobs if job.get("name") == "build"]
+          no_delta = False
+          if report["total_count"] == len(jobs) and len(builds) == 1 and builds[0].get("conclusion") == "success":
+              steps = builds[0]["steps"]
+              def exact_result(name, result):
+                  return [step.get("conclusion") for step in steps if step.get("name") == name] == [result]
+              no_delta = (
+                  exact_result("Confirm no public history delta", "success")
+                  and exact_result("Save reviewable public build", "skipped")
+              )
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"no_delta={str(no_delta).lower()}", file=output)
+          if no_delta:
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+                  print("Upstream confirmed no release delta; no public history artifact expected.", file=summary)
+          PY
       - name: Download the successful main release
-        uses: actions/download-artifact@v4
+        if: steps.history-mode.outputs.no_delta != 'true'
+        uses: actions/download-artifact@v7
         with:
           github-token: ${{ github.token }}
           run-id: ${{ github.event.workflow_run.id }}
           name: public-portal-review-attempt-${{ github.event.workflow_run.run_attempt }}
           path: ${{ runner.temp }}/public-history-release
       - name: Reconcile and append aggregate history
+        if: steps.history-mode.outputs.no_delta != 'true'
         env:
+          HISTORY_VIA_PR: ${{ vars.HISTORY_VIA_PR }}
           PYTHONPATH: src
           INCOMING_HISTORY: ${{ runner.temp }}/public-history-release/data/history.json
         run: |
-          set -euo pipefail
-          test -f "$INCOMING_HISTORY"
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          # Optimistic reconciliation, not a force-push. Each attempt rebuilds
-          # the union against current main; incoming evidence stays in /tmp.
-          for attempt in 1 2 3 4; do
-            git fetch origin main
-            git reset --hard origin/main
-            python -m white_list_archive.publishing.public_history \
-              --ledger data/history/public_history.json \
-              --merge "$INCOMING_HISTORY"
-            if git diff --quiet -- data/history/public_history.json; then
-              echo 'All release evidence is already preserved.'
-              exit 0
-            fi
-            git add -- data/history/public_history.json
-            git commit -m 'Preserve approved public edition aggregates and checks'
-            if git push origin HEAD:main; then exit 0; fi
-            sleep $((attempt * 2))
-          done
-          echo 'Concurrent updates prevented a safe history append; no force-push attempted.' >&2
-          exit 1
+          bash scripts/persist_public_history.sh

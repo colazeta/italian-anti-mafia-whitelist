@@ -1,0 +1,146 @@
+"""Synthetic predecessor layouts. No real identifiers, capture bytes or source rows."""
+from contextlib import nullcontext
+from hashlib import sha256
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from test_candidate_extract import _store, SHA_CODE
+from white_list_archive.acquisition import candidate_extract as pipeline
+from white_list_archive.parsers import candidate_pdf_tables as pdf
+from white_list_archive.publishing import public_national_registry as registry
+
+
+def source(key):
+    cfg, = [s for s in json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
+            if s["source_key"] == key]
+    return dict(cfg, reference_date="")
+
+
+def example(shape):
+    width, name, ident, main, expiry = shape
+    header, row = [""]*width, [""]*width
+    header[name], header[ident] = "Ragione sociale", "Codice Fiscale / Partita IVA"
+    header[main] = "Data iscrizione" if expiry is not None else "Data presentazione istanza"
+    row[name], row[ident], row[main] = "Fictional example", "00000000000", "12/12/2026"
+    if expiry is not None:
+        row[expiry], header[expiry] = "12/12/2027", "Data scadenza"
+    return header, row
+
+
+def page(*tables):
+    return SimpleNamespace(width=650, height=800, extract_tables=lambda:list(tables), close=lambda:None)
+
+
+@pytest.mark.parametrize("key,shape", [(k,s) for k,v in pdf.LAYOUTS.items() for s in v])
+def test_closed_layout_and_literal_positions(key, shape):
+    cfg = source(key)
+    assert pdf.matches(cfg)
+    head, row = example(shape)
+    result = pdf._read([page([head, row, row])], cfg)
+    assert len(result.records) == 2  # No collapsing across sections.
+    assert result.diagnostics["physical_rows"] == 3
+    assert not result.diagnostics["publication_approved"] and not result.diagnostics["edition_verified"]
+    for i, record in enumerate(result.records, 2):
+        assert record["source_fields"]["physical_position"] == [1, 1, i]
+        assert record["source_status"] == "other_or_unknown"
+        assert not record["identifiers"] and not record["reference_date"]
+        assert not record["application_date"] and not record["observed_listing_date"]
+    assert pipeline._parser_revision(result, pdf.NAME) == pdf.NAME+"@1"
+    for field in ("population_scope", "authority_key", "parser", "source_key", "register_key"):
+        assert not pdf.matches(dict(cfg, **{field:"different"}))
+
+
+def test_incomplete_rows_are_held_without_losing_positions_or_repairing_other_rows():
+    cfg = source("catanzaro-listed")
+    head, row = example(pdf.LAYOUTS[cfg["source_key"]][0])
+    row[3] = "* 00000000000"
+    bad = [row[:3] + [v] + row[4:] for v in ("", "123", "FICTITIOUS000000", "00000000000 11111111111")]
+    bad += [row[:4]+[v]+row[5:] for v in ("31/02/2026", "01/01/2029")]
+    batch = pdf._read([page([head, *bad, row, [], ["drift"], row], [row]), page()], cfg)
+    assert batch.records[0]["identifier_field_raw"] == "* 00000000000"
+    assert batch.records[0]["source_fields"]["physical_position"] == [1,1,8]
+    d = batch.diagnostics
+    assert len(batch.records) == d["tableless_pages"] == d["blank"] == 1
+    assert len(d["held_positions"]) == 9
+    assert d["physical_rows"] == d["headers"]+d["blank"]+len(batch.records)+len(d["held_positions"])
+    assert "incomplete_physical_coverage" in d["candidate_quality_flags"]
+
+
+@pytest.mark.parametrize("case", ["missing", "ambiguous", "other_role", "shifted", "outside", "empty", "limit"])
+def test_no_guessing_from_shape_alone(case):
+    cfg = source("laquila-listed")
+    head, row = example(pdf.LAYOUTS[cfg["source_key"]][0])
+    if case == "missing":
+        head = []
+    elif case == "ambiguous":
+        head[3] = "column 4"
+    elif case == "other_role":
+        head[5] = "Presentazione istanza"
+    elif case == "shifted":
+        head[0],head[1] = head[1],head[0]
+    elif case == "outside":
+        row.append("outside")
+    elif case == "empty":
+        row = [""]*8
+    pages = [page([head,row])]*(151 if case == "limit" else 1)
+    with pytest.raises(ValueError):
+        pdf._read(pages,cfg)
+
+
+def test_no_public_parser_or_edition_and_exact_reuse(monkeypatch, tmp_path):
+    cfg = source("lucca-listed")
+    head,row = example(pdf.LAYOUTS[cfg["source_key"]][0])
+    raw = b"%PDF-1.6 test"
+    digest = sha256(raw).hexdigest()
+    data = {"source_key":"lucca-robot-discovery","capture_id":"fake", "sha256":digest,"byte_size":len(raw)}
+    job = dict(config=cfg,authority_key="lucca",url="https://example.test/one.pdf",capture=data)
+    calls = []
+    def verify(*args):
+        calls.append(True)
+        return data, {}, raw
+    monkeypatch.setattr(pipeline, "_verified_capture", verify)
+    monkeypatch.setattr(pdf.pdfplumber, "open", lambda p:nullcontext(SimpleNamespace(pages=[page([head,row,row[:-1]])])))
+    store = _store()
+    first = pipeline.extract_one(job, store=store, code_revision=SHA_CODE)
+    other = pipeline.extract_one(job, store=store, code_revision=SHA_CODE)
+    assert len(calls) == 1 and store.client.writes == 1
+    assert first["held_grid_rows"] == first["records"] == 1
+    assert first["private_readback"] and not first["publication_approved"]
+    assert other["status"] == "reused_candidate_extraction" and "held_grid_rows" not in other
+    assert "Fictional" not in json.dumps([first,other])
+    payload = json.loads(next(iter(store.client.objects.values())))
+    assert payload["identity"]["parser_hypothesis"] == pdf.NAME
+    assert payload["records"][0]["source_key"] == data["source_key"]
+    assert payload["identity"]["source_reference_date"] is None
+    path = tmp_path/"doc.pdf"
+    path.write_bytes(raw)
+    with pytest.raises(ValueError):
+        pdf.parse(path, dict(cfg,sha256="0"*64))
+    with pytest.raises(ValueError):
+        pdf.parse(path, dict(cfg,sha256=digest,reference_date="2026-01-01"))
+    with pytest.raises(KeyError):
+        registry._parse_source(path,dict(cfg,parser=pdf.NAME))
+
+
+@pytest.mark.parametrize("role", ["listed", "applicants"])
+def test_crotone_months_do_not_inherit_historical_date_repairs(role):
+    key = "crotone-" + role
+    cfg = source(key)
+    layout, = pdf.LAYOUTS[key]
+    header, row = example(layout)
+    primary, expiry = layout[3:]
+    row[primary] = "1° Agosto 2025"
+    if expiry is not None:
+        row[expiry] = "23 settembre 2026"
+    body = [header, row]
+    for bad in ("31 febbraio 2026", "23 giungo 2025", "23 settembre 2026 Richiesta rinnovo"):
+        other = row.copy()
+        other[primary] = bad
+        body.append(other)
+    batch = pdf._read([page(body)], cfg)
+    assert len(batch.records) == 1 and len(batch.diagnostics["held_positions"]) == 3
+    assert batch.records[0]["source_fields"]["primary_date_raw"] == row[primary]
+    assert pdf._calendar("1° agosto 2025", "foggia") is None

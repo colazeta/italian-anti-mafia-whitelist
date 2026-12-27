@@ -1,0 +1,33 @@
+{
+  "code_revision": "83eabc0744ad06f09ebcc5273a99fae9a73a0aeb",
+  "reuse_evidence": {
+    "profile": {
+      "counts": {
+        "additional_review_rows": 175,
+        "contact_clue_rows": 0,
+        "identifier_rows": 244,
+        "identifier_shape_rows": 20,
+        "malformed_date_rows": 0,
+        "name_rows": 244,
+        "notes_rows": 110,
+        "office_rows": 244,
+        "other_field_shape_rows": 53,
+        "raw_only_rows": 43,
+        "status_review_rows": 0,
+        "unique_status_dates_activities_rows": 239,
+        "unique_status_dates_rows": 204
+      },
+      "publication_approved": false,
+      "review_required": true,
+      "rows": 244,
+      "schema_version": 1,
+      "series": 2
+    },
+    "purpose": "historical_research_and_civic_monitoring",
+    "schema_version": 1,
+    "sections": null
+  },
+  "reuse_sha256": "3a721ed3784ac930eb86f90cbec351a4d830d75d310f955155220798c5879037",
+  "trial_sha256": "856dec6b7f05d3a8acef4d48ebe7282a8ed03cb7bced77672bede4db13e21e4c",
+  "verification_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49103334748/job/151046212877"
+}

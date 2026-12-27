@@ -1,0 +1,624 @@
+name: Transform reviewed captures into private observations
+
+on:
+  # Reviewable code changes bootstrap a full protected production acceptance run.
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/transform-reviewed-captures.yml'
+      - 'data/publication/multi_prefecture_pilot.json'
+      - 'data/publication/archive_replay_requests/**'
+      - 'src/white_list_archive/acquisition/recover_reviewed_manifest.py'
+      - 'data/source_registry/source_series_inventory.csv'
+      - 'src/white_list_archive/parsers/**'
+      - 'src/white_list_archive/publishing/public_national_registry.py'
+      - 'src/white_list_archive/acquisition/auto_transform.py'
+      - 'src/white_list_archive/acquisition/interpretation_code.py'
+      - 'src/white_list_archive/acquisition/release_readiness.py'
+      - 'src/white_list_archive/acquisition/asti_oristano_review.py'
+      - 'src/white_list_archive/acquisition/approved_snapshot_backfill.py'
+      - 'src/white_list_archive/acquisition/ascoli_private_source_qa.py'
+      - 'src/white_list_archive/acquisition/ascoli_private_snapshot_backfill.py'
+      - 'src/white_list_archive/acquisition/candidate_extract.py'
+      - 'src/white_list_archive/acquisition/catania_november13_archive_qa.py'
+      - 'src/white_list_archive/acquisition/catania_november20_archive_qa.py'
+      - 'src/white_list_archive/acquisition/catania_december04_archive_qa.py'
+      - 'src/white_list_archive/acquisition/catania_november20_tail_review.py'
+      - 'src/white_list_archive/acquisition/reggio_archive_census.py'
+      - 'src/white_list_archive/acquisition/new_authority_archive_probe.py'
+      - 'src/white_list_archive/acquisition/dec03_family_census.py'
+      - 'src/white_list_archive/acquisition/dec03_landing_review.py'
+      - 'src/white_list_archive/acquisition/ancona_dec04_source_review.py'
+      - 'src/white_list_archive/acquisition/catanzaro_dec07_source.py'
+      - 'src/white_list_archive/acquisition/catanzaro_dec07_layout.py'
+      - 'src/white_list_archive/acquisition/catanzaro_dec07_residuals.py'
+      - 'src/white_list_archive/acquisition/ragusa_archive_preflight.py'
+      - 'src/white_list_archive/acquisition/ragusa_header_review.py'
+      - 'src/white_list_archive/acquisition/treviso_archive_preflight.py'
+      - 'src/white_list_archive/acquisition/treviso_edition_evidence.py'
+      - 'src/white_list_archive/acquisition/roma_december_archive_qa.py'
+      - 'src/white_list_archive/acquisition/roma_december_field_qa.py'
+      - 'src/white_list_archive/acquisition/dec03_projection_review.py'
+      - 'src/white_list_archive/acquisition/late_november_pdf_preflight.py'
+      - 'src/white_list_archive/acquisition/verona_archive_preflight.py'
+      - 'src/white_list_archive/acquisition/la_spezia_archive_preflight.py'
+      - 'src/white_list_archive/acquisition/sondrio_landing_preflight.py'
+      - 'src/white_list_archive/acquisition/lecce_archive_preflight.py'
+      - 'src/white_list_archive/acquisition/cagliari_archive_preflight.py'
+      - 'src/white_list_archive/acquisition/chieti_archive_preflight.py'
+      - 'src/white_list_archive/acquisition/dec04_chieti_oristano_review.py'
+      - 'src/white_list_archive/acquisition/oristano_ods_preflight.py'
+      - 'src/white_list_archive/acquisition/oristano_section_crosscheck.py'
+      - 'src/white_list_archive/acquisition/belluno_archive_preflight.py'
+      - 'src/white_list_archive/acquisition/messina_archive_preflight.py'
+      - 'src/white_list_archive/acquisition/catania_tail_private_review.py'
+      - 'src/white_list_archive/parsers/catania_candidate.py'
+      - 'src/white_list_archive/acquisition/production_checkpoint.py'
+      - 'src/white_list_archive/acquisition/transform_resilience.py'
+      - 'src/white_list_archive/acquisition/database_preflight.py'
+      - 'src/white_list_archive/acquisition/historical_source_qualification.py'
+      - 'src/white_list_archive/storage/historical_capture_provenance_audit.py'
+      - 'src/white_list_archive/storage/historical_capture_reconciliation.py'
+  # Weekly catch-up in case an upstream workflow_run event is missed.
+  schedule:
+    - cron: '43 18 * * 0'
+  workflow_run:
+    workflows: ['Prefecture robots']
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: transform-reviewed-captures
+  cancel-in-progress: false
+
+jobs:
+  freeze-inputs:
+    # Never execute PR-originated code or consume untrusted run artifacts.
+    if: >-
+      github.ref == 'refs/heads/main' && (
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'push' ||
+      github.event_name == 'schedule' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository &&
+       (github.event.workflow_run.event == 'push' ||
+        github.event.workflow_run.event == 'schedule' ||
+        github.event.workflow_run.event == 'workflow_dispatch')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code_revision: ${{ steps.freeze.outputs.code_revision }}
+      robot_state_revision: ${{ steps.freeze.outputs.robot_state_revision }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 1
+      - name: Freeze one trusted code and robot-state revision for all shards
+        id: freeze
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin robot-state
+          echo "code_revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "robot_state_revision=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+
+  database-probe:
+    needs: freeze-inputs
+    runs-on: ubuntu-latest
+    environment: evidence-archive
+    timeout-minutes: 6
+    outputs:
+      available: ${{ steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.freeze-inputs.outputs.code_revision }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install probe dependencies without credentials
+        run: python -m pip install -e '.[publication,storage,database]'
+      - name: Check private database availability without exposing provider details
+        id: db-preflight
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          EVIDENCE_DATABASE_URL: ${{ secrets.EVIDENCE_DATABASE_URL }}
+        run: timeout --kill-after=5s 45s python -m white_list_archive.acquisition.database_preflight
+
+  transform:
+    needs: [freeze-inputs, database-probe]
+    # A probe setup error must not suppress the independent archive stages.
+    if: ${{ !cancelled() && needs.freeze-inputs.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    environment: evidence-archive
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: [0, 1, 2, 3]
+    env:
+      EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+      EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
+      EVIDENCE_REGION: ${{ vars.EVIDENCE_REGION }}
+      EVIDENCE_POLICY_EVIDENCE: ${{ vars.EVIDENCE_POLICY_EVIDENCE }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.EVIDENCE_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
+      AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
+      EVIDENCE_DATABASE_URL: ${{ secrets.EVIDENCE_DATABASE_URL }}
+      ROBOT_STATE_REVISION: ${{ needs.freeze-inputs.outputs.robot_state_revision }}
+      AWS_EC2_METADATA_DISABLED: 'true'
+    steps:
+      - name: Check out frozen trusted main revision
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.freeze-inputs.outputs.code_revision }}
+          # Historical Git objects prove whether interpretation code changed.
+          # No old code is executed, and absent objects forbid cross-revision reuse.
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Prepare parser runtime
+        run: |
+          set -euo pipefail
+          while IFS= read -r source_file; do
+            [ -n "$source_file" ] && sudo rm -f "$source_file"
+          done < <(grep -rlE 'dl\.google\.com/linux/chrome|packages\.google\.com/chrome' /etc/apt/sources.list.d 2>/dev/null || true)
+          if [ -f /etc/apt/sources.list ]; then
+            sudo sed -i '\|dl\.google\.com/linux/chrome|d;\|packages\.google\.com/chrome|d' /etc/apt/sources.list
+          fi
+          for attempt in 1 2 3; do
+            sudo rm -rf /var/lib/apt/lists/*
+            if sudo apt-get update -qq -o Acquire::Retries=3 &&
+               sudo apt-get install -y --no-install-recommends poppler-utils antiword; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo 'Parser dependency installation failed' >&2
+              exit 1
+            fi
+            sleep $((attempt * 3))
+          done
+          python -m pip install -e '.[publication,storage,database]' pytest
+      # One archive-only pass per successful territorial sweep. Never consume a PR artifact.
+      - name: Prepare first editions independently of analytical storage
+        id: first-editions
+        if: github.event_name == 'workflow_run' && matrix.shard == 0
+        timeout-minutes: 12
+        continue-on-error: true
+        env:
+          EVIDENCE_DATABASE_URL: ''
+        run: python scripts/coverage_census.py
+      - name: Require an affirmative shared probe before any database stage
+        id: db-preflight
+        env:
+          PROBE_OK: ${{ needs.database-probe.result == 'success' && needs.database-probe.outputs.available == 'true' }}
+        run: |
+          if [ "$PROBE_OK" = true ]; then
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+            echo '::warning::Database not verified. Continue independent archive checks only.'
+          fi
+      - name: Prepare the bounded Savona header OCR runtime
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Read the exact Savona December authority strip') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+      # Finite archive-only QA, independent of failed database stages.
+      - name: Audit finite late-November Perugia Reggio Savona PDFs (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() }}
+        continue-on-error: true
+        env:
+          REVIEW_SAVONA_DECEMBER_EXACT_PAIR: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Savona December preheader') }}
+          REVIEW_SAVONA_DECEMBER_AUTHORITY_STRIP: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'Read the exact Savona December authority strip') }}
+        run: python -m white_list_archive.acquisition.late_november_pdf_preflight
+      # Current exact Chieti DOC and Oristano HTML originals; source-only diagnostics.
+      - name: Audit exact Chieti and Oristano current population pairs (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.dec04_chieti_oristano_review
+      - name: Audit the exact Arezzo observations (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && (contains(github.event.head_commit.message, 'Audit the December Arezzo observations') || contains(github.event.head_commit.message, 'Classify the two exact Arezzo import blockers')) }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.arezzo_december_archive_qa
+      - name: Audit the exact Venezia populations (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the two exact Venezia source pairs') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.venezia_december_archive_qa
+      - name: Audit the pinned Ragusa partitions (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Ragusa source partitions') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.ragusa_archive_preflight
+      - name: Review first-page headings of the pinned Ragusa PDFs
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Review Ragusa PDF edition headings') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.ragusa_header_review
+      - name: Review the exact current Treviso pair (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Treviso source pair') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.treviso_archive_preflight
+      - name: Separate Treviso edition wording from other printed dates
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Disambiguate the Treviso printed dates') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.treviso_edition_evidence
+      # Exact December Rovigo Word pair; the earlier November pair remains separate.
+      - name: Review the exact December Rovigo source pair (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact December Rovigo Word pair') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.rovigo_current_preflight
+      # Audit the new Caserta edition without changing the existing public parser.
+      - name: Review the exact December Caserta PDF pair (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact December Caserta PDF pair') }}
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python -m white_list_archive.acquisition.caserta_current_preflight
+      - name: Separate the Caserta applicant printed date from edition evidence
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Disambiguate the Caserta applicant heading date') }}
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m white_list_archive.acquisition.caserta_heading_context
+      - name: Review the exact December Catanzaro edition evidence (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Catanzaro December edition evidence') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.catanzaro_dec07_source
+      - name: Reconcile the two exact Catanzaro December layouts (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Reconcile the exact Catanzaro December layouts') }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python -m white_list_archive.acquisition.catanzaro_dec07_layout
+      - name: Classify the exact Catanzaro December residual shapes (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Classify the exact Catanzaro December residual shapes') }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: python -m white_list_archive.acquisition.catanzaro_dec07_residuals
+      - name: Read the first-page headings of the exact December Napoli originals (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Napoli December PDF headings') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.napoli_dec07_heading
+      - name: Review the exact Parma November source pair (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Parma November source pair') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.parma_nov13_source
+      # One protected review of a distinct archived PDF and its exact landing.
+      - name: Review the exact Belluno December 7 edition (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Belluno December 7 edition') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.belluno_dec07_source
+      # Exact Roma December fingerprints; narrow exception evidence only, no database.
+      - name: Check archived Roma December field gates (source only)
+        if: ${{ matrix.shard == 2 && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.roma_december_field_qa --candidate-exceptions
+      # Exact archived ODS only, under the same evidence-archive boundary.
+      - name: Reconcile Oristano headerless slots without emitting identifiers
+        if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify Oristano list titles against headed peer sheets') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.oristano_section_crosscheck
+      # Read one exact archived combined PDF and its two frozen official landings.
+      - name: Audit the pinned Belluno combined PDF and landings (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.belluno_archive_preflight
+      # Exact archived Messina pair and landing; no output rows or writes.
+      - name: Audit the pinned Messina November pair (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.messina_archive_preflight
+      - name: Recover and replay reviewed archive manifests
+        id: archive_replay
+        if: ${{ matrix.shard == 1 && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.recover_reviewed_manifest
+      # Read exactly four publicly documented legacy SHA pins in the primary
+      # protected store. No live requests, capture/materialisation, source rows,
+      # approval or new runner. This is not a backup/restore acceptance test.
+      - name: Read back historical Lodi and Milano originals without reacquisition
+        if: matrix.shard == 0
+        run: python -m white_list_archive.acquisition.historical_object_audit
+      - name: Qualify exact historical Lodi bytes with reviewed strict parsers (source-only)
+        if: matrix.shard == 0
+        run: python -m white_list_archive.acquisition.historical_source_qualification
+      - name: Qualify exact Ascoli comprehensive original and immutable catalogue (read-only)
+        if: matrix.shard == 0
+        run: python -m white_list_archive.acquisition.ascoli_private_source_qa
+      # Isolated source-only write for the exact Ascoli original. All full-source,
+      # registered-series and immutable provenance gates are rechecked before
+      # the existing relational writer is called; never approve or publish.
+      - name: Materialise exact reviewed Ascoli source snapshot (private only)
+        id: ascoli-write
+        if: ${{ matrix.shard == 0 && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.ascoli_private_snapshot_backfill
+      # The preceding Ascoli materialisation may fail independently. Keep its
+      # job failure visible while still running this read-only Reggio probe.
+      - name: Census exact Reggio Calabria 16 November candidate originals (read-only)
+        if: ${{ matrix.shard == 0 && !cancelled() }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.reggio_archive_census
+      # Additional complete listed/applicant pair preflight on pre-existing
+      # archived robot candidates. No capture, source approval or publishing.
+      - name: Read back three unpublished authority XLSX pairs (source-only)
+        if: ${{ matrix.shard == 0 && !cancelled() }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.new_authority_archive_probe
+      # One shot in the existing protected job; no public promotion.
+      - name: Review the exact December Ancona combined original (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact December Ancona combined original') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -m white_list_archive.acquisition.ancona_dec04_source_review
+      # Exact new landing for four previously reviewed Novara alternatives; archive only.
+      - name: Review the exact Novara four-alternative landing (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the exact Novara four-alternative landing') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: python -c 'from white_list_archive.acquisition.dec03_landing_review import main_novara_landing; raise SystemExit(main_novara_landing())'
+      # Physical-only readback of both separately archived Verona PDF originals.
+      # No new capture, reviewed edition, public source or publisher.
+      - name: Audit archived Verona listed/applicant PDFs (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.verona_archive_preflight
+      # Independently SHA-check the already archived official La Spezia HTML
+      # pair and describe physical tables only. No date, edition or privacy approval.
+      - name: Audit archived La Spezia listed/applicant HTML (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.la_spezia_archive_preflight
+      # One finite source-discovery readback, not a recurrent external crawler.
+      - name: Review exact Sondrio December landing links (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Review exact Sondrio December landing links') }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.sondrio_landing_preflight
+      # Current-delta review, independent of database and unrelated failures.
+      - name: Audit archived Lecce 25 November PDF pair (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() }}
+        continue-on-error: true
+        env:
+          CHECK_PINNED_DATE_TREATMENT: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'Preserve unresolved Lecce dates without correction') }}
+        run: |
+          args=(--edition 2026-11-25)
+          if [[ "$CHECK_PINNED_DATE_TREATMENT" == "true" ]]; then args+=(--date-treatment); fi
+          python -m white_list_archive.acquisition.lecce_archive_preflight "${args[@]}"
+      # Independent archived current-delta pair review; no source approval.
+      - name: Audit archived Cagliari November pairs (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() }}
+        continue-on-error: true
+        env:
+          CHECK_EXACT_CAGLIARI_CURRENT_LAYOUT: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify the four Cagliari forms against their local heading') }}
+        run: python -m white_list_archive.acquisition.cagliari_archive_preflight
+      # Read-only Chieti delta audit; no new acquisition, parser binding or publisher.
+      - name: Audit archived Chieti 20 November DOC pair (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.chieti_archive_preflight
+      - name: Check exact Catania 13 November candidate originals (read-only)
+        if: matrix.shard == 0
+        run: python -m white_list_archive.acquisition.catania_november13_archive_qa
+      # Independently check the newer 20 November filename pair on archived
+      # SHA pins. No source-date attribution or public approval. An unrelated
+      # failed shard-0 stage must not suppress this read-only diagnostic.
+      - name: Audit newer Catania 20 November archived candidates (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.catania_november20_archive_qa
+      - name: Audit exact Catania 4 December archived candidates (source only)
+        if: ${{ matrix.shard == 0 && !cancelled() }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.catania_december04_archive_qa
+      # Same frozen 20 Nov R2 original; preserve ten ambiguous source rows only
+      # in an immutable private review packet, with a full repeat readback.
+      # A prior Ascoli failure must not suppress this independent lane.
+      - name: Stage exact Catania 20 November private ambiguous-row review packet
+        if: ${{ matrix.shard == 0 && !cancelled() }}
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.catania_november20_tail_review
+      # Positive immutable catalogue provenance only; never infer missing bytes from listings.
+      - name: Stage immutable private Catania tail review packet
+        if: matrix.shard == 0
+        continue-on-error: true
+        run: python -m white_list_archive.acquisition.catania_tail_private_review
+      # Exact SHA verification and a private review packet do not prove that
+      # the original was catalogued as an immutable acquisition. Read only.
+      - name: Audit exact Catania 13 November immutable capture provenance
+        if: matrix.shard == 0
+        run: python -m white_list_archive.storage.catania_capture_provenance_audit
+      - name: Read back bounded historical Lodi and Milano capture provenance
+        if: matrix.shard == 0
+        run: python -m white_list_archive.storage.historical_capture_provenance_audit
+      # Reuse the existing protected writer for complete, immutable historical
+      # source capture checks; never create an edition or public release.
+      - name: Reconcile exact historical capture checks in PostgreSQL (source only)
+        id: historical-write
+        if: ${{ matrix.shard == 0 && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
+        continue-on-error: true
+        run: python -m white_list_archive.storage.historical_capture_reconciliation
+      - name: Validate transformer and candidate-extraction selection contracts
+        id: transform-contracts
+        run: python -m pytest -q tests/test_database_preflight.py tests/test_roma_december_archive_qa.py tests/test_auto_transform.py tests/test_candidate_extract.py tests/test_catania_candidate.py tests/test_catania_november13_archive_qa.py tests/test_catania_november20_archive_qa.py tests/test_catania_december04_archive_qa.py tests/test_catania_november20_tail_review.py tests/test_catania_tail_private_review.py tests/test_catania_capture_provenance_audit.py tests/test_approved_snapshot_backfill.py tests/test_ascoli_private_source_qa.py tests/test_ascoli_private_snapshot_backfill.py tests/test_reggio_archive_census.py tests/test_new_authority_archive_probe.py tests/test_verona_archive_preflight.py tests/test_la_spezia_archive_preflight.py tests/test_oristano_ods_preflight.py tests/test_belluno_archive_preflight.py tests/test_vercelli_archive_preflight.py tests/test_messina_archive_preflight.py
+      - name: Load safe current capture index
+        id: load-capture-index
+        run: |
+          set -euo pipefail
+          # Robot state is a discovery index, not authoritative source bytes.
+          # Original files and capture provenance are read from the private store.
+          git fetch --no-tags origin robot-state
+          git show "$ROBOT_STATE_REVISION:state.json" > "${RUNNER_TEMP}/robot-state.json"
+          test -s "${RUNNER_TEMP}/robot-state.json"
+      - name: Verify Vercelli December successor (source only)
+        if: ${{ always() && matrix.shard == 0 && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify Vercelli December successor') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          pin=38b6e223748d0fb7f49cd65f611dd636cd770a6b
+          git merge-base --is-ancestor "$pin" "$ROBOT_STATE_REVISION"
+          git show "$pin:state.json" > "${RUNNER_TEMP}/vercelli-successor-state.json"
+          python -m white_list_archive.acquisition.vercelli_archive_preflight \
+            --successor-state "${RUNNER_TEMP}/vercelli-successor-state.json"
+      - name: Verify Vercelli 21 December edition clues (source only)
+        if: ${{ always() && matrix.shard == 0 && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify Vercelli 21 December source') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          pin=26201a9ac3c26cc7e6616c206e6840f750fe81d1
+          git merge-base --is-ancestor "$pin" "$ROBOT_STATE_REVISION"
+          git show "$pin:state.json" > "${RUNNER_TEMP}/vercelli-dec21-state.json"
+          python -m white_list_archive.acquisition.vercelli_archive_preflight \
+            --dec21-state "${RUNNER_TEMP}/vercelli-dec21-state.json"
+      - name: Verify Oristano December ODS successors (source only)
+        if: ${{ always() && matrix.shard == 2 && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' && github.event_name == 'push' && contains(github.event.head_commit.message, 'Verify Oristano December ODS successors') }}
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          set -euo pipefail
+          # The successor evidence belongs to a specific historical robot state.
+          # A later national sweep must not invalidate or silently substitute it.
+          pin=00bc2f89347b9c59c87f027a4b02838af1281fe0
+          git merge-base --is-ancestor "$pin" "$ROBOT_STATE_REVISION"
+          git show "$pin:state.json" > "${RUNNER_TEMP}/oristano-successor-state.json"
+          python -m white_list_archive.acquisition.oristano_ods_preflight \
+            --successor-state "${RUNNER_TEMP}/oristano-successor-state.json" \
+            --robot-revision "$pin"
+      # Candidate triage has its own outcome. A quarantined source or population
+      # cannot prevent another complete authority from reaching source review.
+      - name: Prepare bounded archived release-readiness metadata (no approval)
+        if: ${{ always() && matrix.shard == 1 && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' }}
+        run: >-
+          python -m white_list_archive.acquisition.release_readiness
+          --state "${RUNNER_TEMP}/robot-state.json"
+          --source-config data/publication/multi_prefecture_pilot.json
+      - name: Interpret changed captures from verified archive objects
+        if: ${{ steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          python -m white_list_archive.acquisition.auto_transform \
+            --state "${RUNNER_TEMP}/robot-state.json" \
+            --source-config data/publication/multi_prefecture_pilot.json \
+            --authority-registry data/source_registry/territorial_authorities.csv \
+            --series-registry data/source_registry/source_series_inventory.csv \
+            --shard "$SHARD" \
+            --shards 4 \
+            --code-revision "$(git rev-parse HEAD)" \
+            --report "${RUNNER_TEMP}/auto-transform-summary.json" \
+            --public-report /tmp/public-actions/white-list-auto-transform/summary.json
+      - name: Backfill bounded missing snapshots of exact approved archived inputs
+        if: ${{ always() && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' }}
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          python -m white_list_archive.acquisition.approved_snapshot_backfill \
+            --state "${RUNNER_TEMP}/robot-state.json" \
+            --source-config data/publication/multi_prefecture_pilot.json \
+            --code-revision "$(git rev-parse HEAD)" \
+            --shard "$SHARD" --shards 4 --limit 4
+      - name: Retain consistent private database KPI checkpoint
+        if: ${{ always() && matrix.shard == 0 && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
+        run: |
+          set -euo pipefail
+          python -m white_list_archive.acquisition.production_checkpoint \
+            --code-revision "$(git rev-parse HEAD)"
+
+      # A new URL remains an unbound robot-discovery capture. Parser matching
+      # only stages an unapproved candidate in the protected evidence store;
+      # it never assigns an official edition date or writes the public registry.
+      # Run even when the reviewed-source transformer quarantines another input.
+      - name: Extract unbound archived candidates for private review
+        if: ${{ always() && steps.load-capture-index.outcome == 'success' }}
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          python -m white_list_archive.acquisition.candidate_extract \
+            --state "${RUNNER_TEMP}/robot-state.json" \
+            --source-config data/publication/multi_prefecture_pilot.json \
+            --robot-catalog data/source_registry/prefecture_robots.json \
+            --shard "$SHARD" \
+            --shards 4 \
+            --code-revision "$(git rev-parse HEAD)" \
+            --report "${RUNNER_TEMP}/candidate-extract-summary.json" \
+            --public-report /tmp/public-actions/white-list-candidate-extract/summary.json
+      - name: Retain aggregate candidate-extraction status only
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: white-list-candidate-extract-status-${{ matrix.shard }}-${{ github.run_id }}
+          path: /tmp/public-actions/white-list-candidate-extract/summary.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Record safe operational totals
+        if: always()
+        run: |
+          if [ -f "${RUNNER_TEMP}/auto-transform-summary.json" ]; then
+            python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          data = json.loads((Path(os.environ['RUNNER_TEMP']) / 'auto-transform-summary.json').read_text())
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as out:
+              out.write(f"## Reviewed capture transformations: shard {data['shard']}\n\n")
+              out.write(f"Changed reviewed sources: **{data['changed_sources']}**. ")
+              out.write(f"Persisted private interpretations: **{data['transformed']}**. ")
+              out.write(f"Quarantined: **{data['quarantined']}**. ")
+              out.write(f"Blocked: **{data['blocked']}**. ")
+              out.write(f"Deferred: **{data['deferred']}**. ")
+              out.write(f"Database readbacks: **{data['database_verified']}**. ")
+              out.write(f"Source QA flags: **{data['source_quality_flags']}**. ")
+              out.write(f"Client TLS verified: **{data['database_tls_verified']}**. ")
+              out.write(f"Private report readback: **{data['private_report_verified']}**. ")
+              out.write(f"Reused interpretations: **{data['reused']}**. ")
+              out.write("Public promotions: **0**.\n")
+          PY
+          fi
+
+      - name: Retain aggregate public operational verification only
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: white-list-transform-status-${{ matrix.shard }}-${{ github.run_id }}
+          path: /tmp/public-actions/white-list-auto-transform/summary.json
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Surface incomplete territorial evidence after independent work
+        if: always() && steps.first-editions.outcome == 'failure'
+        run: exit 1
+
+      - name: Surface blocked private database stages after independent work
+        if: ${{ always() && !cancelled() && (steps.db-preflight.outcome != 'success' || steps.db-preflight.outputs.available != 'true' || steps.ascoli-write.outcome == 'failure' || steps.historical-write.outcome == 'failure') }}
+        run: |
+          echo 'Private database availability or required database write not verified'
+          exit 1
+
+      - name: Surface incomplete reviewed archive replay after independent work
+        if: always() && steps.archive_replay.outcome == 'failure'
+        run: exit 1
+
+# Does not write to main/robot-state, upload original/source row data, alter
+# publication approval, create a public release or deploy a Pages artifact.
+# Public promotion remains the serial reviewed frozen-release process.

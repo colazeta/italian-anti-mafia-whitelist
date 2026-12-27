@@ -1,0 +1,814 @@
+"""Read-only coordination on trusted main. Never export logs or private drafts."""
+import json
+import os
+import re
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+from white_list_archive.publishing import public_snapshot
+
+WORKFLOW = "transform-reviewed-captures.yml"
+ARCHIVE_WORKFLOW = "reviewed-successors.yml"
+
+
+def api(path):
+    # Job logs redirect to a short-lived signed URL. curl drops the GitHub
+    # Authorization header on cross-host redirects. Never log the destination.
+    label = "log" if path.endswith("/logs") else "jobs" if "/jobs?" in path else "run"
+    url = "https://api.github.com/repos/{}/actions/{}".format(os.environ["GITHUB_REPOSITORY"], path)
+    result = subprocess.run(
+        ["curl", "--silent", "--location", "--proto", "=https", "--max-redirs", "3",
+         "--retry", "2", "--max-time", "75", "--header", "@-", "--write-out", "%{http_code}", url],
+        input=("Authorization: Bearer " + os.environ["GH_TOKEN"] + "\n").encode(),
+        stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=240)
+    code = result.stdout[-3:]
+    print("actions_api", label, result.returncode, int(code) if code.isdigit() else 0)
+    if result.returncode or code != b"200":
+        raise RuntimeError("Unavailable Actions evidence")
+    return result.stdout[:-3]
+
+
+class CensusInProgress(Exception):
+    """Only the producer's completion event can resume this attempt."""
+
+    def __init__(self, run):
+        self.run_id = run["id"]
+        self.attempt = run["run_attempt"]
+        self.resume_on = "preparation_completed" if archived(run) else "transform_completed"
+
+
+class SupersededInputs(ValueError):
+    """A real input diff, distinct from a Git error or unrelated history."""
+
+
+def archived(run):
+    return run["path"] == ".github/workflows/" + ARCHIVE_WORKFLOW and run["event"] == "push"
+
+
+def require_trusted_transform(run, *, allow_running=False, archive=False):
+    expected = archived(run) if archive else run["path"] == ".github/workflows/" + WORKFLOW
+    if (not expected or run["head_branch"] != "main"
+            or run["event"] not in {"workflow_run", "push", "workflow_dispatch", "schedule"}
+            or (not allow_running and run["status"] != "completed")
+            or any(type(run[k]) is not int or run[k] < 1 for k in ("id", "run_attempt"))
+            or run["head_repository"]["full_name"] != os.environ["GITHUB_REPOSITORY"]):
+        raise ValueError("Untrusted transform")
+
+
+def require_compatible_inputs(run):
+    """Do not reuse a completed census across changed interpretation inputs."""
+    head = run["head_sha"]
+    if not re.fullmatch("[0-9a-f]{40}", head):
+        raise ValueError("Untrusted transform")
+    # Only independently invoked diagnostics are outside the producer inputs.
+    # No directory or wildcard exclusions. New scripts block until reviewed.
+    diagnostics = (
+        "preserve_salerno_review", "review_ferrara_sections", "review_temporal_evidence",
+        "replay_field_evidence", "verify_identity_history", "depth_workbooks", "depth_replay",
+        "depth_ragusa", "depth_salerno", "depth_sondrio", "depth_varese", "depth_novara",
+        "depth_latina", "depth_mantova", "depth_terni", "depth_vicenza",
+    )
+    for command in (
+        ["git", "merge-base", "--is-ancestor", head, "HEAD"],
+        ["git", "diff", "--quiet", "--no-ext-diff", head, "HEAD", "--",
+         "data", "src", "scripts", "pyproject.toml", "requirements*", "setup.cfg",
+         "setup.py", "uv.lock",
+         ".github/workflows/" + WORKFLOW, ".github/workflows/reviewed-successors.yml",
+         ":(exclude)scripts/operational_queues.py",
+         *(f":(exclude)scripts/{name}.py" for name in diagnostics),
+         ":(exclude)src/white_list_archive/acquisition/vercelli_archive_preflight.py"],
+    ):
+        code = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+        if command[1] == "diff" and code == 1:
+            raise SupersededInputs("Changed refresh inputs")
+        if code:
+            raise ValueError("Changed refresh inputs")
+
+
+def ready(run, *, archive=False):
+    require_trusted_transform(run, archive=archive, allow_running=True)
+    if not archive and run["event"] != "workflow_run":
+        raise ValueError("Expected robot-triggered transform")
+    require_compatible_inputs(run)
+    if run["status"] in {"requested", "waiting", "pending", "queued", "in_progress"} and run.get("conclusion") is None:
+        raise CensusInProgress(run)
+    require_trusted_transform(run, archive=archive)
+    if archive and run.get("conclusion") != "success":
+        raise ValueError("Incomplete protected refresh step")
+    return run
+
+
+def current_census(run, *, archive=False):
+    try:
+        return ready(run, archive=archive)
+    except SupersededInputs:
+        # A new protected push must recompute BOTH reports. Never combine a
+        # stale census with newer readiness, retry bad evidence or relax a pin.
+        candidates = json.loads(api(f"workflows/{ARCHIVE_WORKFLOW}/runs?branch=main"
+                                    "&event=push&per_page=1"))["workflow_runs"]
+        if not candidates or candidates[0]["head_sha"] == run["head_sha"]:
+            raise ValueError("Changed refresh inputs") from None
+        replacement, = candidates
+        return ready(replacement, archive=True)
+
+
+def select_transform():
+    # The producer runs coverage_census only for workflow_run (robot sweep).
+    # A source-only push can have readiness but cannot supply that census.
+    # Pin a completion to its own attempt. Other triggers must see the newest
+    # robot run INCLUDING any queued/in-progress one. Filtering to completed
+    # runs previously sent pushes to stale evidence during a new sweep.
+    source = os.environ.get("SOURCE_RUN")
+    replay = os.environ.get("PREPARATION_RUN")
+    if source and replay:
+        raise ValueError("Untrusted transform")
+    if source or replay:
+        requested = int(source or replay)
+        run = json.loads(api("runs/" + str(requested)))
+        require_trusted_transform(run, archive=bool(replay))
+        attempt = os.environ.get("PRODUCER_ATTEMPT")
+        if run["id"] != requested or (attempt and run["run_attempt"] != int(attempt)):
+            raise ValueError("Untrusted transform")
+        if replay:
+            return current_census(run, archive=True)
+        if run["event"] == "workflow_run":
+            return current_census(run)
+        print("refresh_source_without_census", run["id"], run["event"])
+    runs = json.loads(api(f"workflows/{WORKFLOW}/runs?branch=main"
+                         "&event=workflow_run&per_page=1"))["workflow_runs"]
+    if not runs:
+        raise ValueError("No completed robot transform")
+    run, = runs
+    return current_census(run)
+
+
+def jobs_for(run, revision, *, include_summary=False):
+    replay = archived(run)
+    require_trusted_transform(run, archive=replay)
+    try:
+        jobs = json.loads(api(f"runs/{run['id']}/attempts/{run['run_attempt']}/jobs?per_page=100"))["jobs"]
+    except RuntimeError:
+        latest = json.loads(api(f"runs/{run['id']}/jobs?filter=latest&per_page=100"))["jobs"]
+        jobs = [j for j in latest if j["run_attempt"] == run["run_attempt"]]
+    logs = []
+    first_job = None
+    expected = (("successors", "Recompute both archived refresh reports"),) if replay else (
+        ("transform (0)", "Prepare first editions independently of analytical storage"),
+        ("transform (1)", "Prepare bounded archived release-readiness metadata (no approval)"),
+    )
+    for name, required in expected:
+        matches = [j for j in jobs if j["name"] == name and j["head_sha"] == run["head_sha"]
+                   and j.get("run_attempt", run["run_attempt"]) == run["run_attempt"]]
+        if len(matches) != 1:
+            raise ValueError("Missing or ambiguous transform job")
+        job = matches[0]
+        # A separate database stage may fail. Neither evidence step may fail,
+        # be skipped or be inferred from a partial JSON line in the job log.
+        proofs = [step["conclusion"] for step in job.get("steps", []) if step["name"] == required]
+        if proofs != ["success"] or (replay and (run.get("conclusion") != "success" or job.get("conclusion") != "success")):
+            raise ValueError("Incomplete protected refresh step")
+        if first_job is None:
+            first_job = int(job['id'])
+        logs.append(api(f"jobs/{job['id']}/logs").decode("utf-8-sig"))
+    import prepare_refresh_trial as refresh
+    # In archive recovery the single job carries both reports and the frozen
+    # revision. The same strict one-of-each parser still validates them.
+    inputs = refresh.evidence(logs[0], logs[-1])
+    if inputs[1] != revision:
+        raise ValueError("Stale robot state")
+    if include_summary:
+        census = refresh._one(logs[0], "scope", "coverage_census")
+        census['verification_job'] = first_job
+        first = {}
+        for line in refresh._lines(logs[0]):
+            if line.startswith('{"coverage_result":'):
+                detail = json.loads(line)['coverage_result']
+                key = detail['authority']
+                if key in first:
+                    raise ValueError('Ambiguous first edition route')
+                first[key] = detail['delivery']
+        if len(first) != census['gaps']:
+            raise ValueError('Incomplete first edition routes')
+        census['first_delivery'] = first
+        return inputs, census
+    return inputs
+
+
+def potenza_draft(summary, inputs):
+    """Derive review metadata only, using the same evidence as the HTML queue."""
+    from datetime import date
+    import re
+    import prepare_refresh_trial as refresh
+    _, revision, state, national, selector = inputs
+    key = "potenza-combined"
+    entry = summary["selected_refresh"]["trial_comparisons"].get(key, {})
+    if entry.get("state") != "review_changed_records":
+        return None
+    sig = entry.get("next_trial_signatures", {})
+    if (sig.get("independently_verified_receipts") != 2 or sig.get("publication_approved") is not False
+            or sig.get("official_edition_date_verified") is not False
+            or sig.get("parser_revision") != "potenza_combined@2"
+            or entry.get("physical_reconciled") is not True):
+        raise ValueError("Require two verified observations")
+    day = date.fromisoformat(sig["observed_on"])
+    counts = entry["physical_census"]
+    n = counts["observations"]
+    statuses = {k: counts[k] for k in ("listed", "pending", "renewal_update_in_progress")}
+    source, = [s for s in national["sources"] if s["source_key"] == key]
+    old = refresh.queue.comparable(source, refresh.queue.comparison_trial("potenza"))
+    robot = state["robots"]["potenza"]
+    current = robot["resources"][source["resource_url"]]
+    if (summary["revision"] != revision or summary["report_verified"] is not True
+            or summary["selector"] != selector["release_tag"] or counts["complete"] is not True
+            or n != sum(statuses.values()) or n != counts["physical_rows"] or n != entry["observations"]
+            or old["reference_date"] != entry["baseline_date"] or day.isoformat() <= old["reference_date"]
+            or current["sha256"] != sig["source_sha256"] or current["sha256"] == old["sha256"]
+            or any(not re.fullmatch("[a-f0-9]{64}", sig[k]) for k in (
+                "source_sha256", "semantic_sha256", "public_records_sha256"))):
+        raise ValueError("Inconsistent observed series")
+    doc = f"docs/sources/potenza-private-trial-{day}.md"
+    label = f"{day.day} {('January February March April May June July August September October November December').split()[day.month-1]} {day.year}"
+    item = dict(old, sha256=current["sha256"], reference_date=str(day), last_source_update=str(day),
+                expected_source_rows=n, semantic_sha256=sig["semantic_sha256"],
+                last_source_update_basis=f"Observed official mutable-source boundary on {label} after matching two independently archived responses. No edition timestamp or legal effect inferred.",
+                notes=f"Private trial only. Keep the two matching archived responses and all source observations. See {doc}.")
+    change = dict(count=n, statuses=statuses, parser=item["parser"], sha256=item["sha256"],
+                  reference_date=str(day), records_sha256=sig["public_records_sha256"])
+    target = dict(national, sources=[item if s["source_key"] == key else s for s in national["sources"]])
+    return dict(config=dict(national, sources=[item]), changes={key: change}, parser_versions={key: "2"},
+                robot_revision=revision, trial=dict(schema_version=1, review_document=doc,
+                baseline_manifest_sha256=refresh.digest(selector), source_config_sha256=refresh.digest(target)))
+
+
+
+def latest_preparation(source):
+    """Wait only for an already running trusted measurement on this head."""
+    workflow = "reviewed-successors.yml"
+    path = (f"workflows/{workflow}/runs?branch=main&event=workflow_run"
+            f"&head_sha={source['head_sha']}&per_page=5")
+    for delay in (0, 20, 40, 60):
+        if delay:
+            time.sleep(delay)
+        matches = [r for r in json.loads(api(path))["workflow_runs"]
+                   if r["head_sha"] == source["head_sha"] and r["head_branch"] == "main"
+                   and r["head_repository"]["full_name"] == os.environ["GITHUB_REPOSITORY"]
+                   and r["path"] == ".github/workflows/" + workflow and r["event"] == "workflow_run"]
+        if not matches:
+            break
+        run = max(matches, key=lambda r: int(r["id"]))
+        if run["status"] == "completed" and run["conclusion"] == "success":
+            return run
+        if run["status"] not in {"queued", "in_progress", "pending", "requested"}:
+            break
+    raise ValueError("No matching protected preparation")
+
+
+def successor_evidence(source, revision, selector):
+    """Never borrow an older run or mix attempts when the latest result is unusable."""
+    import prepare_refresh_trial as refresh
+    run = source if archived(source) else latest_preparation(source)
+    jobs = json.loads(api(f"runs/{run['id']}/jobs?filter=latest&per_page=100"))["jobs"]
+    job, = [j for j in jobs if j["name"] == "successors" and j["conclusion"] == "success"
+            and j["head_sha"] == run["head_sha"] and j["run_attempt"] == run["run_attempt"]]
+    data = api(f"jobs/{job['id']}/logs").decode("utf-8-sig")
+    result, = [json.loads(line) for line in refresh._lines(data)
+               if line.startswith('{') and '"scope": "reviewed_successors"' in line]
+    if result["revision"] != revision or result["selector"] != selector:
+        raise ValueError("No matching protected preparation")
+    print("reviewed_successors_run", run["id"], "job", job["id"])
+    return result
+
+
+def prepare(root, revision, report=None):
+    import prepare_refresh_trial as refresh
+    run = select_transform()
+    print("archive_refresh_run" if archived(run) else "transform_run",
+          run["id"], "attempt", run["run_attempt"], "head", run["head_sha"])
+    inputs, summary = jobs_for(run, revision, include_summary=True)
+    if report is not None:
+        from edition_pipeline import review
+        source = (f'https://github.com/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/'
+                  f'{int(run["id"])}/job/{summary["verification_job"]}')
+        production, packets = review(report, inputs, summary, source)
+        if any(item['action']=='review_physical_profile' for item in production['work']):
+            from edition_pipeline import follow_measurement
+            try:
+                result = successor_evidence(run, revision, summary['selector'])
+            except (ValueError, KeyError, TypeError, RuntimeError):
+                print("successor_measurement_pending")
+            else:
+                follow_measurement(production['work'], result, summary, inputs, root)
+                from collections import Counter
+                production['actions'] = dict(Counter(item['action'] for item in production['work']))
+        for item in production.pop("work"):
+            print(json.dumps(dict(edition_route=item), sort_keys=True))
+        print(json.dumps(dict(edition_pipeline=production), sort_keys=True))
+        # Never export private drafts or source URLs. Pin the exact proposal
+        # and re-create it only with the same trusted run, state and selector.
+        packet_dir = root / 'bindings'
+        packet_dir.mkdir()
+        from edition_pipeline import write_review_packet
+        for key in sorted(packets):
+            write_review_packet(refresh.digest(packets[key]), key, packets, packet_dir / (key+'.json'))
+    for name in refresh.queue.HTML_PAIRS:
+        try:
+            draft = refresh.prepare(name, *inputs)
+        except (KeyError, ValueError, TypeError, AttributeError):
+            print(name, "hold_for_review")
+            continue
+        if draft:
+            with (root / (name + ".json")).open("x") as out:
+                json.dump(draft, out)
+            print(name, "private_draft_for_review", refresh.digest(draft))
+        else:
+            print(name, "already_compared")
+
+    try:
+        draft = potenza_draft(summary, inputs)
+        if draft:
+            with (root / "potenza.json").open("x") as out:
+                json.dump(draft, out)
+            print("potenza private_draft_for_review", refresh.digest(draft))
+        else:
+            print("potenza", summary["selected_refresh"]["trial_comparisons"].get(
+                "potenza-combined", {}).get("state", "no_comparison"))
+    except (ValueError, KeyError, TypeError, AttributeError):
+        print("potenza hold_for_review")
+
+
+# Only literal, known guard names may leave the job. Other exceptions can
+# contain private capture fields, commands, signed URLs or parser input.
+SAFE_GUARDS = frozenset({
+    "Untrusted transform", "Changed refresh inputs", "Stale robot state",
+    "Expected robot-triggered transform", "No completed robot transform",
+    "Missing or ambiguous transform job", "Incomplete protected refresh step",
+    "Different selector, revision or incomplete readback",
+    "Unavailable Actions evidence", "Ambiguous first edition route",
+    "Incomplete first edition routes", "Incomplete readback",
+    "Live national register mismatch", "Incomplete national readback",
+    "Inconsistent national coverage", "Incomplete evidence routing",
+    "Unverified national inputs", "Coverage report has moved",
+    "Incomplete national plan", "Incomplete selected series",
+    "Mismatched first edition evidence", "Not a diagnostic report",
+})
+
+
+def report_blocked(name, exc):
+    if type(exc) is SupersededInputs:
+        exc = ValueError("Changed refresh inputs")
+    reason = "unclassified"
+    if (type(exc) in (ValueError, RuntimeError) and len(exc.args) == 1
+            and type(exc.args[0]) is str and exc.args[0] in SAFE_GUARDS):
+        reason = exc.args[0]
+    print(name, "blocked", type(exc).__name__, reason)
+
+
+# Only finite routing labels are emitted. Never infer a population from a
+# renewal, a web form, an older workbook or a repeated sector document.
+MAPPING_ACTIONS = {
+    "isernia": "find_separate_application_evidence",
+    "livorno": "review_combined_status_column",
+    "mantova": "verify_consultation_target",
+    "monza-e-della-brianza": "separate_register_from_portal_manual",
+    "nuoro": "distinguish_application_from_update",
+    "pavia": "review_combined_status_column",
+    "rimini": "compare_full_list_and_sector_copies",
+    "terni": "verify_current_workbook_application_cells",
+    "vercelli": "verify_current_documents_by_role",
+}
+
+
+def national_review(files, receipt, robots, archive, ledger):
+    """Split the archive backlog using only the two confirmed national exports."""
+    from hashlib import sha256
+    from collections import Counter, defaultdict
+
+    if (set(files) != {"presenze.csv", "presenze.json"}
+            or receipt["files"] != {k: sha256(v).hexdigest() for k, v in files.items()}):
+        raise ValueError("Incomplete national readback")
+    data = json.loads(files["presenze.json"])
+    rows = data["series"]
+    roster = {r["authority_key"] for r in robots}
+    selected = {r["authority_key"] for r in archive}
+    coverage = {}
+    populations = defaultdict(Counter)
+    counts = Counter()
+    for row in rows:
+        key, status = row["authority_key"], row.get("coverage", "national")
+        if (key not in roster or status not in {"national", "documentary_only", "corporate_only"}
+                or coverage.setdefault(key, status) != status
+                or type(row["presences"]) is not int or row["presences"] < 0):
+            raise ValueError("Inconsistent national coverage")
+        counts[key] += row["presences"]
+        if status != "national":
+            role = row["population_scope"]
+            if role not in {"listed", "applicant"}:
+                raise ValueError("Invalid partial population")
+            populations[key][role] += row["presences"]
+    partial = coverage.keys() - selected
+    absent = roster - coverage.keys()
+    if (len(roster) != len(robots) or {k for k, v in coverage.items() if v == "national"} != selected
+            or len({r["source_key"] for r in rows}) != len(rows)
+            or not counts or min(counts.values()) <= 0
+            or len(partial) != data["partial_authorities"]
+            or not len(coverage) == data["authorities"] == receipt["authorities"]
+            or not sum(counts.values()) == data["total"] == receipt["total"]
+            or receipt["series"] != len(rows) or receipt["latest"] != data["latest"]):
+        raise ValueError("Inconsistent national coverage")
+
+    # Routing evidence is separate from coverage. Retain every regime, even
+    # when the same authority has a second, separately governed population.
+    from white_list_archive.acquisition.source_population_coverage import (
+        NEXT_GATES, RESOLVE_EVIDENCE_CONFIGURATION)
+    allowed = {*NEXT_GATES.values(), RESOLVE_EVIDENCE_CONFIGURATION}
+    gates = defaultdict(dict)
+    if (ledger.get("automation_routing_complete") is not True
+            or len(ledger["scopes"]) != ledger["register_scope_count"]):
+        raise ValueError("Incomplete evidence routing")
+    for scope in ledger["scopes"]:
+        key, regime = scope["authority_key"], scope["regime_code"]
+        if (scope.get("automation_routing_complete") is not True or key not in roster
+                or regime in gates[key] or scope.get("automation_next_gate") not in allowed
+                or not re.fullmatch(r"[a-z0-9-]+", key)
+                or not re.fullmatch(r"[A-Za-z0-9_-]+", regime)):
+            raise ValueError("Incomplete evidence routing")
+        gates[key][regime] = scope["automation_next_gate"]
+
+    def route(key):
+        return dict(authority=key, coverage=coverage.get(key, "absent"),
+                    automation_next_gate=gates.get(key, {}))
+
+    # Order each list by evidence readiness. No mapped scope means the
+    # populations still need discovery, not that the source is unpublished.
+    order = ("RESOLVE_EVIDENCE_CONFIGURATION", "RESOLVE_ROLE_OR_AUTHORITY_CONFLICT",
+             "REVIEW_SOURCE_PARSER_AND_APPROVAL",
+             "COMPLETE_OR_REVIEW_DOCUMENT_EVIDENCE_PAIR", "ACQUIRE_AND_REVIEW_DOCUMENT_EVIDENCE")
+
+    def priority(key):
+        return next((i for i, gate in enumerate(order) if gate in gates.get(key, {}).values()),
+                    len(order)), key
+
+    # A missing regime is not a fabricated regime in the per-register map.
+    # Rebuild from the actual ledger on each run, so a resolved authority
+    # disappears immediately even when its partial coverage stays unchanged.
+    missing_scopes = roster - gates.keys()
+    mapping_review = dict(inventory_authorities=len(gates), register_scopes=len(ledger["scopes"]),
+                          pending=[dict(authority=k, coverage=coverage.get(k, "absent"),
+                                        next_action=MAPPING_ACTIONS.get(k, "review_documentary_roles"))
+                                   for k in sorted(missing_scopes, key=lambda k: (k not in absent, k))])
+    # No positive count is evidence of a complete role. Preserve a zero
+    # published count separately from a missing group in the public export.
+    partial_counts = {k: dict(populations[k]) for k in sorted(partial)}
+    both = sum(all(values.get(role, 0) > 0 for role in ("listed", "applicant"))
+               for values in partial_counts.values())
+    if any(sum(partial_counts[k].values()) != counts[k] for k in partial):
+        raise ValueError("Partial counts mismatch")
+    # Published observations do not discharge outstanding evidence work.
+    # Include non-routine regimes even when an authority already has rows.
+    maintenance = "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS"
+    selected_reviews = [route(k) for k in sorted(selected, key=priority)
+                        if not gates.get(k) or set(gates[k].values()) != {maintenance}]
+    return dict(authorities=len(roster), archive_selected=len(selected), mapping_review=mapping_review,
+                selected_reviews=selected_reviews, partial_counts=partial_counts,
+                partial_with_both_roles=both,
+                national_presences_verified=receipt, absent=len(absent), partial=len(partial),
+                first_presence=[route(k) for k in sorted(absent, key=priority)],
+                extend_coverage=[route(k) for k in sorted(partial, key=priority)],
+                delivery_credit=None)
+
+
+def series_timeline(series, reports, now, published_at=None):
+    """Match only raw document identities. Deployment is the current release, not first publication."""
+    from collections import defaultdict
+    from datetime import datetime, timezone
+
+    wanted = {(r["authority_key"], r["sha256"]) for r in series if r["digest_basis"] == "raw"}
+    history = defaultdict(list)
+    for owner, robot in reports.items():
+        for resource in robot.get("resources", {}).values():
+            for event in resource.get("capture_history", ()):
+                key = (owner, event.get("sha256"))
+                if (key not in wanted or event.get("http_status") != 200
+                        or not event.get("capture_id") or not event.get("captured_at")):
+                    continue
+                try:
+                    when = datetime.fromisoformat(event["captured_at"])
+                except (TypeError, ValueError):
+                    continue
+                if when.tzinfo and when <= now:
+                    history[key].append(when.astimezone(timezone.utc))
+    for row in series:
+        times = history.get((row["authority_key"], row["sha256"]), []) if row["digest_basis"] == "raw" else []
+        observed = row["reference_date"] if row["date_basis"] == "observation" else None
+        first = min(times).isoformat() if times else None
+        if observed and (not first or observed < first[:10]):
+            first = observed
+        yield dict(authority=row["authority_key"], source=row["source_key"],
+                   edition_date=row["reference_date"] if row["date_basis"] == "source_reference" else None,
+                   first_observed_at=first, last_acquired_at=max(times).isoformat() if times else None,
+                   release_published_at=published_at)
+
+
+def partial_diagnostics(reports, catalog):
+    for robot in catalog:
+        key = robot["authority_key"]
+        state = reports.get(key, {})
+        if state.get("status") != "partial":
+            continue
+        pages = robot["landing_pages"]
+        sources = [s["url"] for s in robot["sources"]]
+        issues = []
+        for err in state.get("errors", []):
+            url = err.get("url")
+            role = ("page" if url in pages else "source" if url in sources else "other")
+            stage = err.get("stage")
+            code = err.get("http_status")
+            name = err.get("error")
+            issues.append(dict(role=role, index=(pages.index(url) if role == "page" else
+                               sources.index(url) if role == "source" else None),
+                               stage=stage if stage in ("acquisition", "archive", "discovery",
+                               "response_validation", "state_validation") else "other",
+                               http=code if type(code) is int else None,
+                               error=name if name in ("HTTPError", "ValueError", "URLError",
+                               "TimeoutError", "RuntimeError", "ConnectionError") else "other"))
+        yield dict(authority=key, pending=len(state.get("pending_urls", [])), issues=issues)
+
+
+def release_time(deployed):
+    if not deployed:
+        return None
+    run = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())["workflow_run"]
+    if not run.get("id") or not run.get("run_attempt"):
+        return None
+    try:
+        path = f"runs/{int(run['id'])}/attempts/{int(run['run_attempt'])}/jobs?per_page=100"
+        job, = [j for j in json.loads(api(path))["jobs"] if j["name"] == "deploy"
+                and j["head_sha"] == deployed and j["conclusion"] == "success"]
+        return job["completed_at"]
+    except (RuntimeError, ValueError, KeyError, subprocess.TimeoutExpired):
+        return None
+
+
+def freshness_summary(series, scopes, roster, reports, now):
+    """Report source age separately from polling and approval, without raw robot output."""
+    from collections import Counter, defaultdict
+    from datetime import date, datetime, timezone
+    from statistics import median
+
+    def stamp(value):
+        if not value:
+            return None
+        parsed = datetime.fromisoformat(value)
+        if parsed.tzinfo is None or parsed > now:
+            raise ValueError("Invalid check timestamp")
+        return parsed.astimezone(timezone.utc)
+
+    groups = defaultdict(list)
+    gates = defaultdict(list)
+    ages = []
+    observed = 0
+    for item in series:
+        key = item["authority_key"]
+        day = date.fromisoformat(item["reference_date"])
+        age = (now.date() - day).days
+        if key not in roster or age < 0:
+            raise ValueError("Invalid publication reference")
+        if item["date_basis"] == "source_reference":
+            ages.append(age)
+            label = f"{day} ({age} g)"
+        elif item["date_basis"] == "observation":
+            observed += 1
+            label = f"oss. {day}"
+        else:
+            raise ValueError("Unknown date basis")
+        groups[key].append((item["source_key"], label))
+    for scope in scopes:
+        gates[scope["authority_key"]].append((scope["regime_code"], scope["automation_next_gate"]))
+
+    totals = Counter()
+    table = []
+    for key in sorted(roster):
+        report = reports.get(key, {})
+        checked = stamp(report.get("checked_at"))
+        success = stamp(report.get("last_successful_check_at"))
+        status = report.get("status", "missing")
+        if status not in {"changed", "unchanged", "partial", "missing"}:
+            status = "other"
+        if not checked or (now - checked).total_seconds() > 86400:
+            status = "stale" if checked else "missing"
+        totals[status] += 1
+        approved = bool(gates[key]) and all(
+            action == "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS" for _, action in gates[key])
+        totals["approved"] += int(approved)
+        priority = (status not in {"missing", "stale", "partial", "other"}, approved, key)
+        dates = "<br>".join(f"{source} · {day}" for source, day in sorted(groups[key]))
+        actions = "<br>".join(f"{regime} · {action}" for regime, action in sorted(gates[key]))
+        def fmt(t):
+            return t.strftime("%Y-%m-%d %H:%M") if t else "—"
+        table.append((priority, f"| {key} | {status} | {fmt(checked)} | {fmt(success)} | "
+                      f"{dates or '—'} | {actions or 'Verificare mappatura'} |"))
+    summary = [
+        f"\n## Tempestività al {now.date()} UTC",
+        "",
+        f"{len(roster)} autorità, {totals['approved']} con tutti i regimi censiti approvati.",
+        f"Serie con riferimento di fonte {len(ages)}, età mediana {median(ages) if ages else '—'} giorni, "
+        f"oltre 90 giorni {sum(n > 90 for n in ages)}. Sole osservazioni escluse dal calcolo {observed}.",
+        "Controlli · " + ", ".join(f"{k} {totals[k]}" for k in sorted(totals) if k != "approved"),
+        "",
+        "Stale indica un tentativo più vecchio di 24 ore. Changed può riguardare la sola pagina. "
+        "L’età della fonte non misura il ritardo rispetto a una nuova edizione ufficiale.",
+        "",
+        "| Autorità | Esito | Tentativo UTC | Ultimo successo UTC | Serie e date | Azione per regime |",
+        "|---|---|---|---|---|---|",
+    ]
+    return "\n".join(summary + [line for _, line in sorted(table)]) + "\n"
+
+
+def confirm_during_rollout(confirm):
+    """Retry the complete byte comparison once during a concurrent Pages push."""
+    try:
+        return confirm(public_snapshot.PAGES_URL)
+    except ValueError as exc:
+        if str(exc) != "Live national register mismatch" or not os.environ.get("GH_TOKEN"):
+            raise
+        runs = json.loads(api("workflows/public-pages.yml/runs?branch=main&event=push&per_page=5"))
+        if not any(run["status"] in {"queued", "in_progress", "waiting", "pending"}
+                   for run in runs["workflow_runs"]):
+            raise
+        print("National register differs during Pages rollout. Rechecking in 180 seconds.")
+        time.sleep(180)
+        return confirm(public_snapshot.PAGES_URL)
+
+
+def verify_national(*, with_inputs=False):
+    from verify_documentary_publication import confirm_presences
+    from white_list_archive.publishing.presences import exports
+
+    receipt = confirm_during_rollout(confirm_presences)
+    files = exports(Path("data/publication"))
+    robots = json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes())["robots"]
+    archive = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
+    ledger = json.loads(Path("data/monitoring/source_population_evidence.json").read_bytes())
+    review = national_review(files, receipt, robots, archive, ledger)
+    if with_inputs:
+        return review, (json.loads(files["presenze.json"])["series"], ledger["scopes"],
+                        {robot["authority_key"] for robot in robots})
+    return review
+
+
+def pages_event():
+    """Only a successful trusted Pages push can request a delivery-only check."""
+    if os.environ.get("GITHUB_EVENT_NAME") != "workflow_run":
+        return None
+    run = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())["workflow_run"]
+    if run["name"] != "Public retro portal":
+        return None
+    if (run["path"] != ".github/workflows/public-pages.yml" or run["head_branch"] != "main"
+            or run["head_repository"]["full_name"] != os.environ["GITHUB_REPOSITORY"]
+            or run["event"] != "push" or run["conclusion"] != "success"
+            or not re.fullmatch("[0-9a-f]{40}", run["head_sha"])):
+        raise ValueError("Untrusted Pages receipt")
+    return run["head_sha"]
+
+
+def deployment_superseded(sha):
+    """main can advance while a previous build is deploying."""
+    subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"], check=True)
+    # Scope the comparison to all inputs of the two exports and the selector.
+    # An unrelated commit on main must not invalidate a deploy receipt.
+    from white_list_archive.publishing.presences import PARTIAL, SELECTION
+    trials = [f"data/publication/archive_trials/{key}.json" for key in sorted(SELECTION.keys() | PARTIAL.keys())]
+    decisions = [f"docs/publication/societa/editions/{key}.json" for key in sorted(PARTIAL)]
+    result = subprocess.run(["git", "diff", "--quiet", "--no-ext-diff", sha, "HEAD", "--",
+                             "data/publication/public_snapshot.json", "data/publication/multi_prefecture_pilot.json",
+                             *trials, *decisions,
+                             "src/white_list_archive/publishing/presences.py",
+                             "src/white_list_archive/publishing/observations.py",
+                             "src/white_list_archive/publishing/documentary_depth.py"])
+    if result.returncode not in (0, 1):
+        result.check_returncode()
+    return result.returncode == 1
+
+
+def review_summary(queue):
+    """One line per authority, retaining each regime and no source records."""
+    mapping = queue["mapping_review"]
+    n = queue["national_presences_verified"]
+    lines = ["## Registro nazionale", "",
+             f"{n['total']} presenze in {n['series']} elenchi · {n['authorities']}/{queue['authorities']} autorità "
+             f"di cui {queue['partial']} parziali · {queue['absent']} senza presenze",
+             "", f"Inventario delle fonti · {mapping['inventory_authorities']}/{queue['authorities']} autorità "
+             f"e {mapping['register_scopes']} ambiti. I dati pubblicati possono avere verifiche ancora aperte.",
+             "", f"{queue['partial_with_both_roles']} delle {queue['partial']} autorità parziali hanno "
+             "presenze in entrambi i ruoli. Il trattino indica un gruppo assente, lo zero un gruppo senza "
+             "presenze pubblicate.",
+             "", "| Priorità | Autorità | Copertura | Iscrizioni | Domande | Ambito e controllo successivo |",
+             "|---|---|---|---:|---:|---|"]
+    pending = {r["authority"]: r["next_action"] for r in mapping["pending"]}
+    for group, label in (("first_presence", "Prima presenza"), ("extend_coverage", "Estensione"),
+                         ("selected_reviews", "Riesame delle fonti")):
+        for row in queue[group]:
+            key = row["authority"]
+            if not re.fullmatch("[a-z0-9-]+", key):
+                raise ValueError("Incomplete evidence routing")
+            gates = row["automation_next_gate"]
+            action = "<br>".join(f"{r} · `{g}`" for r,g in sorted(gates.items())) if gates else pending[key]
+            roles = queue["partial_counts"].get(key, {})
+            listed, applicant = (roles.get(role, "—") for role in ("listed", "applicant"))
+            lines.append(f"| {label} | {key} | {row['coverage']} | {listed} | {applicant} | {action} |")
+    return "\n".join(lines) + "\n"
+
+
+def main():
+    deployed = pages_event()
+    if deployed and deployment_superseded(deployed):
+        print(json.dumps(dict(mode="superseded_deployment", deployed=deployed, delivery_credit=None)))
+        return 0
+    selector = json.loads(Path("data/publication/public_snapshot.json").read_bytes())
+    revision = subprocess.check_output(["git", "rev-parse", "refs/remotes/origin/robot-state"], text=True).strip()
+    print("robot_revision", revision, "selector", selector["release_tag"])
+    failed = []
+    waiting = None
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        current = {}
+        def published():
+            # The durable cohort is readable even when the new sweep is pending.
+            from edition_pipeline import load_cohorts, load_progress, progress
+            print(json.dumps(dict(tracked_editions=progress(load_cohorts(),load_progress())),sort_keys=True))
+
+        def coverage():
+            report = json.loads(subprocess.check_output([sys.executable, "scripts/coverage_queue.py"],
+                                                        stderr=subprocess.DEVNULL))
+            if report["robot_revision"] != revision or report["selector"] != selector["release_tag"]:
+                raise ValueError("Coverage report has moved")
+            current.update(report)
+            print(json.dumps(report, separators=(",", ":")))
+
+        def reuse():
+            result = subprocess.check_output([sys.executable, "-m", "white_list_archive.acquisition.reuse_queue",
+                                              "--prepare-in", str(root / "reuse")], stderr=subprocess.DEVNULL)
+            print(json.dumps(json.loads(result)))
+
+        def national():
+            review, inputs = verify_national(with_inputs=True)
+            print(json.dumps(dict(national_review=review), sort_keys=True))
+            if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+                with Path(summary).open("a", encoding="utf-8") as file:
+                    file.write(review_summary(review))
+                    from datetime import datetime, timezone
+                    state = json.loads(subprocess.check_output(
+                        ["git", "show", revision + ":state.json"], stderr=subprocess.DEVNULL))
+                    file.write(f"\nRobot `{revision}` · selezione `{selector['release_tag']}`\n")
+                    now = datetime.now(timezone.utc)
+                    file.write(freshness_summary(*inputs, state["robots"], now))
+                    catalog = json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes())
+                    for issue in partial_diagnostics(state["robots"], catalog["robots"]):
+                        print(json.dumps(dict(partial_diagnostic=issue)))
+                    file.write("\n## Date per serie (UTC)\n\n| Serie | Riferimento fonte | Prima osservazione nota | Ultima acquisizione | Rilascio Pages |\n|---|---|---|---|---|\n")
+                    for row in series_timeline(inputs[0], state["robots"], now, release_time(deployed)):
+                        print(json.dumps(dict(series_dates=row)))
+                        file.write("| " + " | ".join(row[k] or "—" for k in (
+                            "source", "edition_date", "first_observed_at", "last_acquired_at",
+                            "release_published_at")) + " |\n")
+
+        def live():
+            result = public_snapshot.verify_live(selector)
+            if len(result["live_files_verified"]) != 5:
+                raise ValueError("Incomplete readback")
+            print(json.dumps(result), "live=5/5")
+
+        checks = [("tracked", published), ("national", national)]
+        if deployed:
+            print("deployment_readback", deployed, "refresh_requires_separate_census")
+        else:
+            checks.extend([("coverage", coverage), ("reuse", reuse),
+                           ("refresh", lambda: prepare(root, revision, current or None))])
+        checks.append(("pages", live))
+        for name, operation in checks:
+            try:
+                operation()
+            except CensusInProgress as pending:
+                if name != "refresh":
+                    raise
+                waiting = dict(run=pending.run_id, attempt=pending.attempt,
+                               resume_on=pending.resume_on, approvals=0, publications=0)
+                print(json.dumps(dict(refresh_pending=waiting)))
+                if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+                    with Path(summary).open("a", encoding="utf-8") as file:
+                        file.write(f"\n## Aggiornamento in attesa\n\nCensimento {pending.run_id}, "
+                                   f"tentativo {pending.attempt}. La coda riparte al completamento. "
+                                   "Nessuna nuova pubblicazione.\n")
+            except Exception as exc:
+                failed.append(name)
+                report_blocked(name, exc)
+    mode = "deployment_readback" if deployed else "refresh_pending" if waiting else "review_only"
+    print(json.dumps(dict(mode=mode, blocked=failed, delivery_credit=None)))
+    return int(bool(failed))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

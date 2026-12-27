@@ -6,9 +6,17 @@ This directory is the documentation entry point for the Open Italian Anti-Mafia 
 
 | Need | Read |
 |---|---|
+| Check national progress, remaining authorities, blockers and next acceptance tests | [Operational roadmap](operations/national-pipeline-state-and-next-actions.md) |
+| Timeliness and automation across 106 authorities | [27 December audit](operations/tempi-2026-12-27.md) |
+| Check how old each published register is and what blocks its update | [Update debt at 22 December 2026](operations/update-debt-2026-12-22.md) |
 | Understand the project in five minutes | [`../README.md`](../README.md) |
 | Find the data that currently exist | [`data-access.md`](data-access.md) and [`../data/catalog.csv`](../data/catalog.csv) |
+| Use the public portal on mobile or desktop | [Public portal controls and data access](product/public-portal.md) |
 | Review the current Dataset Explorer checkpoint | [`product/data-explorer-checkpoint.md`](product/data-explorer-checkpoint.md) |
+| Audit all 106 authorities, source scopes and historical field coverage | [National semantic census](research/national-semantic-census.md) |
+| Rebuild the private longitudinal company panel and check its limits | [Research protocol](research/company-panel.md) |
+| Understand why repeated captures are not new historical data editions | [`product/public-history-identity.md`](product/public-history-identity.md) |
+| Understand how newly discovered Prefecture documents are extracted privately without automatic publication | [`operations/automatic-candidate-extraction.md`](operations/automatic-candidate-extraction.md) |
 | Understand geography enrichment and the mandatory listed/applicant completeness rule | [`architecture/geography-and-population-coverage.md`](architecture/geography-and-population-coverage.md) |
 | Understand original PDF retention and independent parser verification | [`architecture/source-evidence-archive.md`](architecture/source-evidence-archive.md) |
 | Understand the independent evidence backup/restore gate | [`architecture/evidence-recovery.md`](architecture/evidence-recovery.md) |

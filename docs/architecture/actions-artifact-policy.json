@@ -58,27 +58,133 @@
       "classification": "public_operational_verification"
     },
     {
-      "workflow": ".github/workflows/public-pages.yml",
+      "workflow": ".github/workflows/promote-frozen-release.yml",
+      "name": "frozen-public-rendered-evidence-attempt-${{ github.run_attempt }}",
+      "path": "test-results/",
+      "classification": "deliberately_public_publication"
+    },
+    {
+      "workflow": ".github/workflows/promote-frozen-release.yml",
+      "name": "frozen-public-link-audit-attempt-${{ github.run_attempt }}",
+      "path": "/tmp/public-link-audit.json",
+      "classification": "deliberately_public_publication"
+    },
+    {
+      "workflow": ".github/workflows/promote-frozen-release.yml",
+      "name": "frozen-public-review-${{ steps.release.outputs.release_id }}-attempt-${{ github.run_attempt }}",
+      "path": "public-site/",
+      "classification": "deliberately_public_publication"
+    },
+    {
+      "workflow": ".github/workflows/public-registry-review.yml",
       "name": "public-rendered-evidence-attempt-${{ github.run_attempt }}",
       "path": "test-results/",
       "classification": "deliberately_public_publication"
     },
     {
-      "workflow": ".github/workflows/public-pages.yml",
+      "workflow": ".github/workflows/public-registry-review.yml",
       "name": "public-link-audit-attempt-${{ github.run_attempt }}",
       "path": "/tmp/public-link-audit.json",
       "classification": "deliberately_public_publication"
     },
     {
-      "workflow": ".github/workflows/public-pages.yml",
+      "workflow": ".github/workflows/public-registry-review.yml",
       "name": "public-portal-review-attempt-${{ github.run_attempt }}",
       "path": "public-site/",
       "classification": "deliberately_public_publication"
+    },
+    {
+      "workflow": ".github/workflows/public-pages.yml",
+      "name": "public-snapshot-browser-${{ github.run_attempt }}",
+      "path": "test-results/",
+      "classification": "deliberately_public_publication"
+    },
+    {
+      "workflow": ".github/workflows/public-pages.yml",
+      "name": "live-screenshots-${{ github.sha }}-${{ github.run_attempt }}",
+      "path": "test-results/screenshots/",
+      "classification": "deliberately_public_publication"
+    },
+    {
+      "workflow": ".github/workflows/archive-reviewed-sources.yml",
+      "name": "reviewed-source-captures-${{ github.run_id }}-${{ github.run_attempt }}",
+      "path": "/tmp/public-actions/reviewed-source-captures.json",
+      "classification": "public_operational_verification"
+    },
+    {
+      "workflow": ".github/workflows/research-performance-pilot.yml",
+      "name": "research-performance-aggregate-${{ github.run_id }}",
+      "path": "artifacts/public-actions/research-performance/",
+      "classification": "public_operational_verification",
+      "scope": "Only research/white-list-performance-pilot branch; never deployed to the public portal",
+      "content_boundary": "Non-identifying aggregate diagnostics, source hashes and official source URLs, discovery eligibility, synthetic-test receipts and already-public research code. No company-level records, source documents or canonical database exports. Experimental diagnostics are not validated administrative-performance estimates."
+    },
+    {
+      "workflow": ".github/workflows/prefecture-robots.yml",
+      "name": "robot-report-${{ matrix.shard }}",
+      "path": "/tmp/public-actions/robot-report/report.json",
+      "classification": "public_operational_verification"
+    },
+    {
+      "workflow": ".github/workflows/transform-reviewed-captures.yml",
+      "name": "white-list-candidate-extract-status-${{ matrix.shard }}-${{ github.run_id }}",
+      "path": "/tmp/public-actions/white-list-candidate-extract/summary.json",
+      "classification": "public_operational_verification",
+      "scope": "Unapproved private candidate extraction: aggregate verification only; full rows retained exclusively in protected object storage",
+      "content_boundary": "Closed totals-only fields: shard, candidate/extracted/reused/quarantined/blocked/deferred counts, QA-flag totals, exact private readback count and zero public promotions. No candidate URLs, source identities, companies, identifiers, hashes, archive storage keys or source row data."
+    },
+    {
+      "workflow": ".github/workflows/transform-reviewed-captures.yml",
+      "name": "white-list-transform-status-${{ matrix.shard }}-${{ github.run_id }}",
+      "path": "/tmp/public-actions/white-list-auto-transform/summary.json",
+      "classification": "public_operational_verification",
+      "scope": "Private transformer public verification only; source data and private QA remain off Actions artifacts",
+      "content_boundary": "Closed totals-only report: run time, shard, changed/parsed/reused/quarantined/blocked/deferred counts, QA-flag totals, verified database readback counts and zero public promotions. No source keys, companies, records, documents, capture identities, hashes, private storage or database coordinates."
+    },
+    {
+      "workflow": ".github/workflows/public-registry-review.yml",
+      "name": "alessandria-safe-source-qa",
+      "path": "/tmp/public-actions/alessandria-source-qa",
+      "classification": "public_operational_verification"
+    },
+    {
+      "workflow": ".github/workflows/public-registry-review.yml",
+      "name": "reviewed-national-${{ github.run_id }}-${{ github.run_attempt }}",
+      "path": "/tmp/reviewed-national/",
+      "classification": "deliberately_public_publication"
+    },
+    {
+      "workflow": ".github/workflows/public-registry-review.yml",
+      "name": "rebased-review-proposals-${{ github.run_id }}-${{ github.run_attempt }}",
+      "path": "/tmp/reviewed-national-proposals/",
+      "classification": "deliberately_public_publication"
+    },
+    {
+      "workflow": ".github/workflows/public-pages.yml",
+      "name": "approved-companies-${{ github.run_id }}-${{ github.run_attempt }}",
+      "path": "${{ runner.temp }}/approved-companies/*.json",
+      "classification": "deliberately_public_publication"
     }
   ],
-  "pages_artifact": {
-    "workflow": ".github/workflows/public-pages.yml",
-    "path": "public-site",
-    "classification": "deliberately_public_publication"
-  }
+  "pages_artifacts": [
+    {
+      "workflow": ".github/workflows/public-pages.yml",
+      "path": "public-site",
+      "classification": "deliberately_public_publication"
+    }
+  ],
+  "release_assets": [
+    {
+      "workflow": ".github/workflows/public-registry-review.yml",
+      "tag": "public-data-${{ github.run_id }}-${{ github.run_attempt }}",
+      "path": "/tmp/public-registry-release/",
+      "classification": "deliberately_public_publication"
+    },
+    {
+      "workflow": ".github/workflows/public-pages.yml",
+      "tag": "companies-<approved SHA-256>",
+      "path": "${{ runner.temp }}/approved-companies/*.json",
+      "classification": "deliberately_public_publication"
+    }
+  ]
 }

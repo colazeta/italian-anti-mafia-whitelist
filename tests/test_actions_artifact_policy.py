@@ -34,7 +34,7 @@ def _action_step_indent(line: str, action: str) -> int | None:
 
 def _artifact_uploads() -> list[dict[str, str]]:
     uploads: list[dict[str, str]] = []
-    action = "actions/upload-artifact@v4"
+    action = "actions/upload-artifact@v6"
     for workflow in sorted(WORKFLOWS.glob("*.yml")):
         lines = workflow.read_text(encoding="utf-8").splitlines()
         for index, line in enumerate(lines):
@@ -68,7 +68,7 @@ def _artifact_uploads() -> list[dict[str, str]]:
 
 def _pages_upload_paths() -> list[tuple[str, str]]:
     found: list[tuple[str, str]] = []
-    action = "actions/upload-pages-artifact@v4"
+    action = "actions/upload-pages-artifact@v5"
     for workflow in sorted(WORKFLOWS.glob("*.yml")):
         lines = workflow.read_text(encoding="utf-8").splitlines()
         for index, line in enumerate(lines):
@@ -130,12 +130,13 @@ def test_operational_artifacts_cannot_upload_internal_bundles():
         ), item
 
 
-def test_pages_artifact_is_only_the_deliberate_public_site():
+def test_pages_artifacts_are_only_the_deliberate_public_site():
     policy = json.loads(POLICY.read_text(encoding="utf-8"))
-    expected = policy["pages_artifact"]
-    assert _pages_upload_paths() == [(expected["workflow"], expected["path"])]
-    assert expected["path"] == "public-site"
-    assert expected["classification"] == "deliberately_public_publication"
+    expected = policy["pages_artifacts"]
+    assert _pages_upload_paths() == sorted((item["workflow"], item["path"]) for item in expected)
+    assert len(expected) == 1
+    assert all(item["path"] == "public-site" for item in expected)
+    assert all(item["classification"] == "deliberately_public_publication" for item in expected)
 
 
 def test_pistoia_public_verification_drops_rows_urls_and_provider_coordinates(tmp_path: Path):
@@ -269,3 +270,23 @@ def test_cosenza_address_public_verification_binds_but_does_not_emit_rows(tmp_pa
     assert "do-not-publish.example" not in text
     assert record["internal_output_bindings"]["full_address_results"]["sha256"]
     assert record["internal_review_rows_uploaded"] is False
+
+
+def test_every_reviewed_action_runs_on_the_supported_node_runtime():
+    # Node 20 majors only keep working because the runner overrides them.
+    import re
+    minimum = {'checkout': 5, 'setup-python': 6, 'upload-artifact': 6, 'download-artifact': 7,
+               'configure-pages': 6, 'deploy-pages': 5, 'upload-pages-artifact': 5}
+    used = set()
+    for path in (ROOT / '.github/workflows').glob('*.yml'):
+        for name, major in re.findall(r'uses:\s*actions/([a-z-]+)@v(\d+)', path.read_text(encoding='utf-8')):
+            assert int(major) >= minimum[name], (path.name, name, major)
+            used.add(name)
+    assert used == set(minimum)
+
+
+def test_robot_state_reads_one_or_many_downloaded_shard_reports():
+    # Since download-artifact v5 a pattern that matches one artifact extracts it
+    # directly into the target, without the folder named after the artifact.
+    workflow = (ROOT / '.github/workflows/prefecture-robots.yml').read_text(encoding='utf-8')
+    assert "Path('/tmp/robot-reports').rglob('report.json')" in workflow

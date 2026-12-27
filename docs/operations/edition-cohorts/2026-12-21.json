@@ -1,0 +1,214 @@
+{
+  "revision": "0ac14cd62f98b9875b21359d411804a1d4b5068b",
+  "release_tag": "public-data-50489731937-1",
+  "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50794209779/job/156751988911",
+  "editions": [
+    {
+      "authority": "arezzo",
+      "register": "arezzo-ordinary",
+      "originals": {
+        "applicant": "6e2838d00052dd6311cdece3dabd81f0cc239a057e8cff5d97c099a71c47a78a",
+        "listed": "c120c343be3fd85ff86209c4eb1cce0318212aca706df78f90d69418b530492c"
+      },
+      "verified": false
+    },
+    {
+      "authority": "asti",
+      "register": "asti-ordinary",
+      "originals": {
+        "applicant": "62e44f56817651a91b797324ffab08a874b2c1701a754e8c23e675d1e339d78f",
+        "listed": "893a84a675c5371dd8f9a55f18919f1b5184d0b651a9fc233264f6e363de6d5c"
+      },
+      "verified": false
+    },
+    {
+      "authority": "barletta-andria-trani",
+      "register": "barletta-andria-trani-ordinary",
+      "originals": {
+        "applicant": "dd7296d118e5d4b2d4195ea2aa589108048fbeb3123515dcb3a18b36da79bfbe",
+        "listed": "70b01c6070cc25362634b2b39c78119757e541bfbee7f428299e0cb837b64be9"
+      },
+      "verified": false
+    },
+    {
+      "authority": "benevento",
+      "register": "benevento-ordinary",
+      "originals": {
+        "applicant": "53e3772ae3d282810bb6367ff9cf05cf564ca83aad5cd4c7bfb52d6e323c1114",
+        "listed": "adb1bb7f80c0485513d685a6e7448952a640e9d58ebfbe4f04eadf0404634ed1"
+      },
+      "verified": false
+    },
+    {
+      "authority": "bergamo",
+      "register": "bergamo-ordinary",
+      "originals": {
+        "applicant": "9932c1cb195fabcd1b8559468468869935e00616645948e61c7f061e0bb64992",
+        "listed": "7e62637e02e33d30ebffb029d13a495dc8ab56161a636d6018a420548eef8eea"
+      },
+      "verified": false
+    },
+    {
+      "authority": "brescia",
+      "register": "brescia-ordinary",
+      "originals": {
+        "applicant": "eb08f4d579cae4416d7015d7b4f53250764e505fbf942555ba2c70b72537d8c6",
+        "listed": "f2eb5b454dbd6d761fff1a44153c2c75fe9cabdc8f7ab7fe19f9fc6913ff0730"
+      },
+      "verified": true
+    },
+    {
+      "authority": "brindisi",
+      "register": "brindisi-ordinary",
+      "originals": {
+        "applicant": "a359ba6b7c90582aa81f7efb628381420f1af91a49540c0e2dd2ed16852c34b1",
+        "listed": "378ac4858b473f62441edbe658c52963121229aae8c587efa0c057fce64ccc6d"
+      },
+      "verified": true
+    },
+    {
+      "authority": "cagliari",
+      "register": "cagliari-ordinary",
+      "originals": {
+        "applicant": "f6a91e023bcdd3fa5b3dc138cce3d873836f4d13f9d38e926c8ee124bf81c2fe",
+        "listed": "623df45a962a0e29b3758683207888969f837faff089c294e30b89019c54f9aa"
+      },
+      "verified": true
+    },
+    {
+      "authority": "catanzaro",
+      "register": "catanzaro-ordinary",
+      "originals": {
+        "applicant": "85bbd9158845ff4ccd3a2e6e2563ffe6e18abd08ede04b1bc678713fdd191cec",
+        "listed": "73c796e8037e52ee7fd48ee33a82677edad4cd126cc6d60311c64de6ae4a7d4e"
+      },
+      "verified": false
+    },
+    {
+      "authority": "cuneo",
+      "register": "cuneo-ordinary",
+      "originals": {
+        "applicant": "3fb4b3e34ee8641c92b8ff450430847439498222c147683bdd055adc876cf783",
+        "listed": "7740cbb727630bce08f2cd9cb1c2d25d6f89dfd888c0a4118d0cf18433d8d6fc"
+      },
+      "verified": false
+    },
+    {
+      "authority": "foggia",
+      "register": "foggia-ordinary",
+      "originals": {
+        "applicant": "7d274d598fbbcd91a8823ddd887262c4506efe6107c7961a586b24615a3cca7f",
+        "listed": "c03f3fce914508bd0c5c6ddd1ad18f2cb6d2ad1a350fa5b98b73038a96c463c3"
+      },
+      "verified": false
+    },
+    {
+      "authority": "genova",
+      "register": "genova-ordinary",
+      "originals": {
+        "applicant": "4622f8cf36083b1f9086c8ee89de931e49f21c03f33d80901792008613b70091",
+        "listed": "31adeb325a0ff353ddc527998d62ad0dac1927a771341b88c094d2184b84b99a"
+      },
+      "verified": false
+    },
+    {
+      "authority": "grosseto",
+      "register": "grosseto-ordinary",
+      "originals": {
+        "applicant": "6fcc62ed06a275ee3989da21ee26d744ef7db1f0ebc0cb1cecd6613d30d018e1",
+        "listed": "ca0a084bf8f26f767758237dd32cf2347b850ba61a21d739dc72673213775b3f"
+      },
+      "verified": false
+    },
+    {
+      "authority": "laquila",
+      "register": "laquila-ordinary",
+      "originals": {
+        "applicant": "e553c42bab3e36d5670544e2de469b7ade228ed082a728f171fca0e288e5e7cc",
+        "listed": "900c0b696f1b306bdedfee27282c419e163a5ba6d55a54634f636733d72b3267"
+      },
+      "verified": false
+    },
+    {
+      "authority": "lucca",
+      "register": "lucca-ordinary",
+      "originals": {
+        "applicant": "eb8944fa21c310c25a95d824c21f0c92c011500aa02e0132b6d3131ce9f202f7",
+        "listed": "fb0f9f4d8a223379d90a8bae07797522115eadc0aecaf90b0f6dae48c0bb2553"
+      },
+      "verified": true
+    },
+    {
+      "authority": "matera",
+      "register": "matera-ordinary",
+      "originals": {
+        "applicant": "d9eaa4e4a46d479bad8a04346a092a89b0208b12773e58095226cfc0d54649fb",
+        "listed": "466a6c87f281dd8f98935dcd563c7085ac14793bc62ac5b037590f7f782fec70"
+      },
+      "verified": false
+    },
+    {
+      "authority": "messina",
+      "register": "messina-ordinary",
+      "originals": {
+        "applicant": "989e2d4f5d48919d45943b0ab2b48f8974319ccd7e4a3db4d27017e5287d5f1d",
+        "listed": "d9add5621038fc856089dc5276845c0c13f450c3761336c3ac8ce55253838c51"
+      },
+      "verified": false
+    },
+    {
+      "authority": "padova",
+      "register": "padova-ordinary",
+      "originals": {
+        "applicant": "9ccdd054a5ba32fe1292ccfc9de5baadf38953f3aac11dcedb2fa3137482d357",
+        "listed": "77511dd02cc977ad2c31648412bf3cbf1fac9a7eca1252536009e2f15c188e52"
+      },
+      "verified": false
+    },
+    {
+      "authority": "perugia",
+      "register": "perugia-ordinary",
+      "originals": {
+        "applicant": "db4c88c0ed01e440e4493c44e2c2716e1280a1b2241a587bcee6c604fd5a694b",
+        "listed": "07ce2d84102216fb0813a37e65798b1f28cda7f41b7111410a3e0b123c21b1fc"
+      },
+      "verified": false
+    },
+    {
+      "authority": "prato",
+      "register": "prato-ordinary",
+      "originals": {
+        "applicant": "7b222a0addce52d71c3d064b92bd406d886b9c2c693b6263f6acf3b62759f7aa",
+        "listed": "dbfdd4dddda13fb3d5ccaaa2292a7893fad807f64761958b6664a2eba255bac7"
+      },
+      "verified": false
+    },
+    {
+      "authority": "roma",
+      "register": "roma-ordinary",
+      "originals": {
+        "applicant": "9cab25b3992c6f69b809671fa1144e6ea2f657fa5857ce15029d9477a957f5d0",
+        "listed": "abcdca14bb7e0c93bb6d7f005f734ea3a7c32db526076897e1180184c1f84311"
+      },
+      "verified": false
+    },
+    {
+      "authority": "siracusa",
+      "register": "siracusa-ordinary",
+      "originals": {
+        "applicant": "db4648876adc696a1132a1aec4f264b12859377e1cfefaee2d8ae0994ba5b2e1",
+        "listed": "7c71a96d7794ccdbbd2119670ccd0e629fe76fd2b2dcce4553ccbdde21cf3c04"
+      },
+      "verified": false
+    },
+    {
+      "authority": "viterbo",
+      "register": "viterbo-ordinary",
+      "originals": {
+        "applicant": "3fd099afb0b196cb6306af6a822979ccebc4c7230d6e46e073e4974ff095bdd5",
+        "listed": "8656155fd3c1b0ca25cea44fe211a776518ee7f6473f29dd19fabbfe5e1f3fbb"
+      },
+      "verified": false
+    }
+  ]
+}

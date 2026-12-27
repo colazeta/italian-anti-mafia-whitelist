@@ -16,11 +16,48 @@ The current layers are:
 6. **PostgreSQL `geo.*`** — derived geocoding candidates/results and versioned geographic-unit assignments.
 7. **PostgreSQL `mart.*`** — curator/statistical read surfaces, including `mart.address_geography`.
 8. **Dataset Explorer audit package** — private browser with per-table CSVs and preserved original source documents.
-9. [`../data/releases/`](../data/releases/) — deliberately reviewed public/reuse products. There is no row-level public White List release yet.
+9. The [snapshot selector](../data/publication/public_snapshot.json) identifies the reviewed historical release by tag, filename, length and SHA-256. The [public portal](https://colazeta.github.io/italian-anti-mafia-whitelist/) builds the national register from the historical selection, reviewed replacements and partial series. A new national selection can therefore change the national totals while the historical files stay unchanged.
+
+## National register and source evidence
+
+The [national JSON](https://colazeta.github.io/italian-anti-mafia-whitelist/data/presenze.json)
+and [national CSV](https://colazeta.github.io/italian-anti-mafia-whitelist/data/presenze.csv)
+contain one row per selected series. A presence counts one observation in its
+source. Counts can include the same business in several sources. Use
+`source_key` to join series and keep `population_scope` and `register_key`
+separate. A request alone establishes no enrolment.
+
+| Field | Interpretation |
+|---|---|
+| `coverage` | `national` (default when absent in JSON) includes the full selected series. `corporate_only` includes only the approved company subset. `documentary_only` counts a reviewed partial cohort without identifying its individual members. |
+| `source_url` | Official publication page for national and corporate series, or the reviewed public attachment link for documentary cohorts. Content at a URL can change. |
+| `reference_date`, `date_basis` | `observation` marks a check or capture only. `source_reference` preserves the selected reference date, which can reflect a page update. Neither establishes the date of an administrative event. The national `latest` excludes observation-only dates. |
+| `sha256`, `digest_basis` | `raw` identifies the approved original bytes. `bundle` identifies the SHA-256 of concatenated lowercase member digests in sorted label order. `semantic` identifies the approved parser projection. Verify a downloaded file directly against `raw` only. |
+
+The [national projection](../src/white_list_archive/publishing/presences.py)
+selects the approval key from the reviewed source configuration after replacing
+superseded series. When reviewing a successor, record capture-only reference
+dates against the exact series and date in `OBSERVED`. Documentary cohorts
+always carry an observation date. Candidate previews built from unselected
+registry rows omit the approval metadata. Before deployment the build checks
+unique series, official URL scope, digest format and reconciliation of counts.
+
+The [source directory](https://colazeta.github.io/italian-anti-mafia-whitelist/#method)
+groups the current national selection by official link. It includes partial
+coverage. To see the page and resource used for a historical observation, open
+its detail in the [historical archive](https://colazeta.github.io/italian-anti-mafia-whitelist/#archive).
+The directory loads independently of that large historical file.
+
+The [company view](https://colazeta.github.io/italian-anti-mafia-whitelist/#societa)
+uses the same date and partial-coverage labels as the national register when
+the series, authority, register, population and reference date match. The
+company view remains searchable if the national metadata are unavailable.
+For a partial company series, the numerator counts public cards and the
+denominator counts source rows. Zero cards can coexist with recorded requests.
 
 ## National source and parser registry
 
-`data/source_registry/` currently includes 106 territorial authorities, 34 independently verified primary White List pages, 28 qualified recurring source series, parser families, parser bindings, semantic profiles and 11 dated Cosenza editions identified for historical recovery.
+The [operational roadmap](operations/national-pipeline-state-and-next-actions.md) separates inventories, checks, current production evidence and release totals. The [registry](../data/source_registry/) also holds versioned parser and semantic profiles and 11 dated Cosenza editions identified for historical recovery.
 
 ### Mandatory two-population coverage
 
@@ -45,13 +82,17 @@ builds a deterministic ledger with statuses such as:
 - `COVERED_COMBINED_SERIES`;
 - `UNRESOLVED_REQUIRES_REVIEW`.
 
-Missing discovery is never interpreted as “not published”. At the current 34 verified-page / 28 source-series baseline the ledger contains **35 register/discovery scopes**: **12 complete**, **23 unresolved/incomplete**. Bologna contributes a second scope because ordinary and post-sisma registers are treated separately.
+The [public directory](https://colazeta.github.io/italian-anti-mafia-whitelist/#prefectures) covers all 106 authorities. On 26 December 2026 the verified inventory accounts for 198 series across 102 authorities and 106 register scopes. Four additional authorities have links for listed businesses and require a current source for first applications. Bologna, Ferrara, Modena and Reggio Emilia each have two registers. This gives 110 scopes in the full directory. A missing application series is an unresolved question, never a count of zero.
+
+Use **Fonti da completare** to find open cases even where the public register already contains some observations. Search by authority or region. **CSV fonti** downloads the filtered selection for all pages, one row per authority and regime, UTF-8 with a BOM and semicolon separators. The coverage column is territorial. The two population columns and the most recent source check refer to the specific regime.
+
+The public build projects only reviewed link fields from the two inventory CSVs into the existing robot directory. Each [open review](../data/source_registry/pending_source_reviews.csv) supplies an official listed page, a check date and the next question. Where available, the attachment and its recorded SHA-256 form a pair. The [evidence note](sources/pending-source-reviews-2026-12-26.md) identifies the check. The verified inventory takes precedence as soon as both roles are resolved. Neither a shared page nor a dated filename is evidence of a combined series. No review row grants a publication, parsing or capture permission.
 
 The **Copertura nazionale** tab of the internal Explorer shows this matrix directly.
 
 ## Cosenza source/semantic/canonical population
 
-The current parser-v2 profile records:
+The reproducible Cosenza benchmark for the two frozen inputs records:
 
 - 1,327 source observations on 28 June 2026;
 - 1,334 on 3 August 2026;
@@ -60,7 +101,7 @@ The current parser-v2 profile records:
 - 913 observed listing dates;
 - 428 observed nominal expiry dates.
 
-Automatic downstream processing currently materialises:
+The benchmark materialises:
 
 - 2,661 entity observations;
 - 3,258 identifier observations;
@@ -93,7 +134,7 @@ The intended fields include:
 
 The preferred primary source for Italian civic coordinates is **ANNCSU**, with **ISTAT/SITUAS** for administrative units and versioned NUTS for European statistical geography. External geocoding is a labelled fallback.
 
-**Current status:** the schema and relational integrity tests are implemented, but the 1,298 Cosenza canonical addresses have **not yet been bulk-geocoded/enriched**. The public ANNCSU massive-download page is available, but its current download endpoint rejects the automated GitHub runner. This blocker is tracked explicitly; the Explorer therefore shows geography objects as `NOT_YET_POPULATED` / `NOT_YET_PROCESSED`, not as completed data.
+The [Cosenza validation benchmark](../README.md#geography-strategy) found 624 candidates among 1,298 addresses. Keep candidate matches, accepted geocodes and the precision of the accepted locations separate. Read the populated production tables before describing national geographic coverage.
 
 See [`architecture/geography-and-population-coverage.md`](architecture/geography-and-population-coverage.md).
 
@@ -189,9 +230,9 @@ white-list-table-bundle \
   --preview-limit 50
 ```
 
-## What does not exist yet
+## Operational limits
 
-There is still no durable hosted PostgreSQL instance, completed bulk geography enrichment, final public row-level browser or permanent source-document object store. The current database is reproducibly reconstructed in workflows and the audit Explorer remains private/retention-bound.
+The protected archive uses content-addressed R2 storage and a hosted PostgreSQL service. The [operational roadmap](operations/national-pipeline-state-and-next-actions.md) records the current database access limitation, evidence for individual originals and the outstanding independent recovery test. The internal Explorer remains private. Check the selected release and actual deployment separately before reporting public coverage.
 
 ## Interpretation warning
 

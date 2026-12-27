@@ -1,0 +1,31 @@
+{
+  "trial": "lucca-2026-12-15",
+  "trial_sha256": "b5ab85243db42cfaa91d15c4935d2f05e6840fd1524df9b0fde1746d3f180a9e",
+  "trial_job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744",
+  "version": "41da67f8151a96629fb1be0cb58eb0951556e3de5c6ad55997c0f410dca4c3f6",
+  "release_tag": "public-data-50489731937-1",
+  "products": {
+    "companies": {
+      "decision": "https://github.com/colazeta/italian-anti-mafia-whitelist/pull/652",
+      "live_job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50875586598/job/157036353141",
+      "verified_files": 5,
+      "sha256": "fdeec853be5fe325aed3403a586c03aa3f09423d2a9f029014766e0532b6d4a5"
+    },
+    "aggregates": {
+      "decision": "https://github.com/colazeta/italian-anti-mafia-whitelist/pull/652",
+      "live_job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50875586598/job/157036353141",
+      "verified_files": 5,
+      "sha256": "f26b5e252afb78303cf7fac9e781662206595e06b700658a38e939e8de836744",
+      "aggregate": {
+        "authority": "lucca",
+        "basis": "edizione",
+        "day": "2026-12-15",
+        "proof": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744",
+        "total": 463,
+        "listed": 218,
+        "renewal_update_in_progress": 138,
+        "pending": 107
+      }
+    }
+  }
+}
