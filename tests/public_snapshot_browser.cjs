@@ -325,6 +325,22 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         await page.locator('#pos-clear').click();
         await page.locator('#pos-list summary').first().waitFor();
       }
+      // A punctuation-free alias must still return the source spelling.
+      const sample=await page.locator('#pos-list .pos-name').first().textContent();
+      const alias=sample.replace(/[^A-Za-z0-9 ]/g,'').trim();
+      if(alias&&/^[a-z0-9. ]+$/i.test(sample)){
+        await page.locator('#pos-query').fill(alias);
+        assert.ok((await page.locator('#pos-list .pos-name').allTextContents()).includes(sample));
+        await page.locator('#pos-clear').click();
+      }
+      if(width>=1100){
+        const tree=page.locator('#registry-tree');
+        await tree.locator('[data-filter="national-authority"]').first().waitFor({state:'attached'});
+        assert.equal(await tree.locator('[data-filter="national-authority"]').count(),nationalData.authorities);
+        await page.locator('.folders').click();
+        assert.equal(await tree.isVisible(),false);
+        await page.locator('.folders').click();
+      }
       const controls=page.locator('#pos-tools');
       assert.equal(await controls.isVisible(),width<=600);
       if(width<=600){
@@ -426,9 +442,17 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
           continue;
         }
         await page.locator('#pos-list summary').first().click();
-        const fields=page.locator('#pos-list details[open] .pos-fields');
+        const file=page.locator('dialog.dossier[open]');
+        await file.locator('.file-tabs button').nth(3).click();
+        const fields=file.locator('.pos-fields');
         assert.ok(await fields.isVisible());
         const id=await fields.locator('b').first().textContent();
+        await file.locator('.file-tabs button').nth(1).click();
+        assert.ok(await file.locator('time').count()>0);
+        await file.locator('.file-tabs button').nth(2).click();
+        assert.equal(await file.locator('a[href^="https:"]').count(),1);
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('.dossier[open]').count(),0);
         await page.locator('#pos-query').fill(id);
         assert.ok(await page.locator('#pos-list summary').count()>0);
         assert.equal(new URL(page.url()).hash,'#registry/'+authority);
@@ -487,7 +511,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
             assert.ok((await summary.innerText()).includes('Osservata il 26/12/2026'));
             assert.equal(await page.locator('#company-csv').isEnabled(),true);
             await summary.click();
-            if(!listed)assert.ok((await page.locator('#pos-list details[open]').innerText()).includes('stato attuale non indicato'));
+            if(!listed)assert.ok((await page.locator('dialog.dossier[open]').innerText()).includes('stato attuale non indicato'));
+            await page.keyboard.press('Escape');
             assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
           }
           await page.locator('#company-series').selectOption('all');
@@ -840,7 +865,15 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       });
       await app.goto(baseURL+'#registry');
       await app.locator('#pos-list summary').first().waitFor();
-      await app.locator('#pos-list summary').nth(2).tap();
+      const theme=app.locator('#wl-theme');
+      assert.equal(await theme.getAttribute('aria-pressed'),String(colorScheme==='dark'));
+      await theme.tap();
+      assert.equal(await theme.getAttribute('aria-pressed'),String(colorScheme!=='dark'));
+      await theme.tap();
+      const trigger=app.locator('#pos-list summary').nth(2);
+      await trigger.tap();
+      await app.locator('.dossier[open] .file-footer button').first().tap();
+      assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);
       await app.evaluate(()=>window.scrollTo(0,300));
       await app.locator('.menubar [data-view="prefectures"]').tap();
       const row=app.locator('.prefecture-grid tbody tr').first();
@@ -856,7 +889,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         'typing must not replace the field in use');
       await app.locator('.menubar [data-view="registry"]').tap();
       assert.equal(await app.evaluate(()=>window.scrollY),300);
-      assert.equal(await app.locator('#pos-list details[open]').count(),1);
+      assert.equal(await app.locator('.dossier[open]').count(),0);
+      assert.equal(await app.locator('#pos-list summary').count(),25);
       const search=await app.locator('.pos-search').boundingBox();
       assert.ok(search.y>=0&&search.y<120,'the search field stays in reach');
       assert.ok(await app.evaluate(()=>window.layoutShift)<.1);

@@ -98,10 +98,16 @@ async function checkCsv(page,series){
       assert.equal(await total(),pending.filter(r=>r.identifier===item.identifier||r.source_codes?.some(c=>c.value===item.identifier)).length);
       const first=table.first();
       await first.locator('summary').click();
-      assert.equal(await first.locator('.pos-fields b').first().textContent(),item.identifier);
+      const file=page.locator('dialog.dossier[open]');
+      const dataTab=file.getByRole('button',{name:'Dati',exact:true});
+      await dataTab.click();
+      assert.equal(await file.locator('.pos-fields b').first().textContent(),item.identifier);
       assert.equal(await first.locator('strong').textContent(),item.name||'Denominazione omessa');
       const source=local.find(s=>s.rows.includes(item));
-      assert.equal(await first.locator('a').getAttribute('href'),source.url);
+      assert.equal(await file.locator('a').getAttribute('href'),source.url);
+      await file.locator('.file-footer button').first().click();
+      assert.ok(await first.locator('summary').evaluate(el=>document.activeElement===el));
+      assert.equal(await query.inputValue(),item.identifier);
       assert.ok((await first.locator('.pos-date').textContent()).includes(displayDate(source.date)));
       assert.ok(await fits());
       const independent=pending.filter(r=>r.position).sort((a,b)=>b.position.length-a.position.length)[0];
@@ -115,7 +121,10 @@ async function checkCsv(page,series){
         assert.equal(await total(),1);
         assert.equal(await table.first().locator('strong').textContent(),independent.name);
         await table.first().locator('summary').click();
-        assert.ok((await table.first().innerText()).includes(independent.position));
+        await dataTab.click();
+        assert.ok((await file.innerText()).includes(independent.position));
+        await page.keyboard.press('Escape');
+        assert.equal(await file.count(),0);
         assert.ok(await fits());
       }
       await query.fill('nessun-risultato-12345678901234567890');

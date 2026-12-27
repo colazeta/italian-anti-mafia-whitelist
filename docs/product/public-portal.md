@@ -14,7 +14,11 @@ On a screen up to 760 CSS pixels wide, four destinations and **Altro** share a f
 
 ## Visual language
 
-The portal reads as white sheets in an ink-blue filing drawer. Every section opens with its title on the blue front, and the records follow on white. Yellow marks the current section and nothing else. Green, amber and violet mark listed, pending and renewal positions, always next to the status in words. Fonts come from the device. Colours live in the variables at the top of `styles.css`, with a dark set that follows the device setting.
+The B1.3 interface uses a blue title bar, a raised toolbar and inline pixel icons. The moon button switches the light and dark palettes for the current page. No search terms or theme choices go to persistent storage.
+
+At 1100 CSS pixels and above, **Cartelle** toggles the optional directory. It drives the same authority, status, section and year controls as the register. A delayed or unavailable region directory does not block the search. Source year refers to the displayed date, which can be an observation date.
+
+**Fascicolo impresa** opens one published row at a time. The arrows move among named rows on the current results page. **Storico** orders the dates reported in this row. It does not infer a cancellation from expiry or attribute other editions to the same company. **Fonti** links to the official source. **Dati** exposes the existing approved fields. Minimised groups still expand inline. The compact name key ignores punctuation for discovery only and cannot join records or change exports.
 
 On phones wide tables become lists. Rows with the `fold` class show the essential fields and open the others on tap; exceptions, such as a source to be verified, stay visible in the closed row. Filter panels keep native controls, so the phone shows its own pickers.
 
@@ -25,7 +29,7 @@ Text on screen names things and prevents misreadings. Limits that change the mea
 - Each section keeps its scroll position. The national register also keeps its page, filters and open rows.
 - Filters update the results through `patch()` in `app.js`. It changes only the nodes that differ, so the search field, its caret and the phone keyboard are not interrupted. Handlers in redrawn sections use `on…` properties, because a second listener on a kept node would run twice.
 - The company index is checked and sorted in batches, with a pause between them. The order is the same as a single sort.
-- On phones a record opens in a panel from the bottom. The close button, Escape, a tap outside, a downward drag or the Android back gesture closes it.
+- The national dossier occupies the phone screen and returns focus to the selected row on close. In the historical archive a record opens in a panel from the bottom. The close button, Escape, a tap outside, a downward drag or the Android back gesture closes it.
 - Loading states use one skeleton, and data arriving later must not move what is already on screen. The browser suite checks this.
 
 ## Home screen and freshness
