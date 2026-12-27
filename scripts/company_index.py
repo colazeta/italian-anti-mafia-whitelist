@@ -555,7 +555,7 @@ def benefit_rows(records, base, data, original):
         name = row["name"]
         variants[number].add(name)
         if row["source_key"] in frozen and "BENEFIT" in name.upper():
-            stem = benefit_stem(name)
+            stem = benefit_stem(name, recognition_only=True)
             if stem and suffix_group(name) == "unresolved":
                 candidates.append((row, number, companies.corporate_name(stem)))
     admitted = defaultdict(list)
