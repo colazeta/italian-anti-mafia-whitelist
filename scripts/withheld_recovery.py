@@ -9,7 +9,7 @@ from white_list_archive.publishing.source_positions import literal, edition_form
 
 BASE = "c1f935b54d1cd49729ce7b6b81824af9379e1fc674c0ae52ac144867072225b7"
 INDEX = "4d2b1e00121dbec326298862a31763c0218d915e5608064a268142ce313a87e2"
-LIVE = "b0904c6b28885c15f056c4e658c4c19a8dcba34c63dc48db43cd1731c2542404"
+LIVE = "24b0f5ab38d375764fc6c810f0397435b2d52cde66b74f52332111e51d89d38d"
 
 
 def read(store, kind, sha):
@@ -111,7 +111,7 @@ def reconcile(groups, records, reggio):
             if reason == "mixed":
                 marker = MIXED.search(companies._fold(next(iter(matches))))
                 if marker:
-                    reason = "mixed_" + marker[0].replace(" ","_")
+                    reason = "mixed_" + marker[0].replace(" ","_") + ("_digits" if re.search(r"\d", next(iter(matches))) else "_text")
             stats[reason]+=1
             if name:
                 out.append([g["key"],g["date"],companies.digest(companies.encode(item)),name])
@@ -133,7 +133,8 @@ def run(reggio, stage):
         rows.extend(read(store,"observations",entry["digest"])["records"])
     stage["step"]="matching"
     out,stats = reconcile(json.loads(body)["series"], rows, reggio)
-    if sum(stats.values())!=176:
+    if sum(stats.values())!=7:
         raise ValueError()
-    raw = encoded(out)
+    previous = read(store,"observations","1d25c53887e4511c0cbd8cf2a183e7847aff658c63618fe56aa2d225f2a0335d")
+    raw = encoded(sorted(previous+out))
     return dict(recovered=len(out), reasons=stats, size=len(raw), digest=retain(store,"observations",raw))

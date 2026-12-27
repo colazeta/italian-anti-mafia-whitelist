@@ -56,6 +56,17 @@ def pdf_rows(path, width, seat, column, name=0, status=None, *, coordinates=Fals
                 if ordered is not None and len(row) == width and grid.cells[name] and not evidence[i,ordinal][0]:
                     rect = fitz.Rect(grid.cells[name]) * other[i].derotation_matrix
                     ordered[i,ordinal] = clean(other[i].get_textbox(rect)) == clean(row[name])
+                    if not ordered[i,ordinal]:
+                        # Use character centres instead of splitting at word boundaries.
+                        glyphs = []
+                        for block in other[i].get_text("rawdict",clip=fitz.Rect(rect.x0-2,rect.y0-2,rect.x1+2,rect.y1+2))["blocks"]:
+                            for line in block.get("lines",[]):
+                                for span in line["spans"]:
+                                    for char in span["chars"]:
+                                        a,b,c,d = char["bbox"]
+                                        if rect.contains(fitz.Point((a+c)/2,(b+d)/2)):
+                                            glyphs.append((b,a,char["c"]))
+                        ordered[i,ordinal] = clean("".join(v for _,_,v in sorted(glyphs))) == clean(row[name])
                 if len(row) != width or not clean(row[name]) or not clean(row[seat]):
                     continue
                 if status is not None and (clean(row[status]) != 'ISCRITTA' or read(grid.cells[status]) != 'ISCRITTA'):

@@ -72,7 +72,7 @@ def edition_form(name, companies):
         return known
     # A complete business name with no numbers, field delimiters, links or
     # contact details can contain a surname, initials or a trade abbreviation.
-    if not isinstance(name, str) or BLOCK.search(name) or re.search(r"[\d:/@,;=+]", name):
+    if not isinstance(name, str) or BLOCK.search(name) or re.search(r"[\d:/@;=+]", name):
         return None
     form = companies.corporate_name(name)
     if not form:
