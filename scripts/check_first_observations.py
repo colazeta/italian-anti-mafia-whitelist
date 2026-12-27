@@ -28,7 +28,7 @@ def clean(value):
     return ''.join(str(value or '').upper().split())
 
 
-def pdf_rows(path, width, seat, column, name=0, status=None):
+def pdf_rows(path, width, seat, column, name=0, status=None, *, coordinates=False):
     import fitz
     import pdfplumber
 
@@ -49,7 +49,7 @@ def pdf_rows(path, width, seat, column, name=0, status=None):
                 a, b, c, d = box
                 return clean(''.join(w[4] for w in words if a < (w[0]+w[2])/2 < c and b < (w[1]+w[3])/2 < d))
 
-            for grid, row in zip(table.rows, table.extract(), strict=True):
+            for ordinal, (grid, row) in enumerate(zip(table.rows, table.extract(), strict=True)):
                 if len(row) != width or not clean(row[name]) or not clean(row[seat]):
                     continue
                 if status is not None and (clean(row[status]) != 'ISCRITTA' or read(grid.cells[status]) != 'ISCRITTA'):
@@ -71,7 +71,10 @@ def pdf_rows(path, width, seat, column, name=0, status=None):
                     date = dt.datetime.strptime(re.sub('[.-]', '/', value), '%d/%m/%Y')
                 except ValueError:
                     continue
-                yield row, date
+                if coordinates:
+                    yield i, ordinal, row, date
+                else:
+                    yield row, date
 
 
 def sheet_rows(path, skip, seat, column):
