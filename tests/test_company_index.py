@@ -614,3 +614,16 @@ def test_small_supplement_bound_to_edition_and_position(monkeypatch):
         ci.add_small(data,entries)
     with pytest.raises(ValueError):
         ci.checked_small(body+b" ")
+
+
+def test_pordenone_application_needs_same_office_and_unique_match():
+    from white_list_archive.publishing.small_positions import recover_name
+    from types import SimpleNamespace
+    parser = SimpleNamespace(_identifier=lambda r: r["code"])
+    base = dict(source_key="pordenone-provincial-applicants", name="", code="sample",
+                registered_office="Example",reference_date="2026-09-01")
+    other = dict(base,source_key="pordenone-provincial-listed",name="ALFA SRL")
+    for peers in ([other,other],[dict(other,registered_office="Elsewhere")],[dict(other,code="other")]):
+        with pytest.raises(ValueError):
+            recover_name([base]*27,27,parser,{other["source_key"]:peers})
+    assert recover_name([base]*27,27,parser,{other["source_key"]:[other]}) == "ALFA SRL"

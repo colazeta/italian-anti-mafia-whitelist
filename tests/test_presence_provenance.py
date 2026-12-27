@@ -102,3 +102,23 @@ def test_duplicate_mixed_projections_and_miscalculated_totals_stop_export():
     data['total'] += 1
     with pytest.raises(ValueError, match='National totals mismatch'):
         presences._check_selection(data)
+
+
+def test_pordenone_remove_headers_only_for_reviewed_bundle():
+    from white_list_archive.publishing.structural_rows import SOURCE, DAY, BUNDLE, excluded, adjust_selection
+    series = dict(source_key=SOURCE, reference_date=DAY, sha256=BUNDLE, presences=401)
+    data = dict(series=[series], total=401)
+    adjust_selection(data)
+    assert data["total"] == series["presences"] == 399
+    with pytest.raises(ValueError):
+        adjust_selection(data)
+    row = dict(source_key=SOURCE, reference_date=DAY, capture_sha256="bundle:"+BUNDLE,
+               source_row_ordinal=139, name="Ragione Sociale", identifiers=[],
+               source_fields=dict(physical_locators=["V:p1:r2"],
+                                  listing_date_raw_variants=["Data di iscrizione"],
+                                  expiry_date_raw_variants=["Data scadenza iscrizione"]))
+    assert excluded(row)
+    assert not excluded(dict(row,reference_date="2026-12-01"))
+    with pytest.raises(ValueError):
+        excluded(dict(row,name="ALFA SRL"))
+    assert not excluded(dict(row,source_row_ordinal=138))

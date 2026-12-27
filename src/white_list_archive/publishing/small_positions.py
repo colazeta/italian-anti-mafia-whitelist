@@ -2,7 +2,7 @@
 import re
 
 
-def recover_name(records, ordinal, parser):
+def recover_name(records, ordinal, parser, sources=None):
     row = records[ordinal-1]
     name = row["name"]
     key = row["source_key"]
@@ -15,6 +15,25 @@ def recover_name(records, ordinal, parser):
                     "source_key", "reference_date", "observed_listing_date", "observed_expiry_date"))):
             raise ValueError("Unconfirmed repeated position")
         return other["name"]
+    if key == "pordenone-provincial-applicants" and ordinal == 27:
+        token = parser._identifier(row)
+        matches = [r for r in sources["pordenone-provincial-listed"]
+                   if token and parser._identifier(r) == token]
+        if (name or len(matches) != 1 or matches[0]["reference_date"] != row["reference_date"]
+                or not row["registered_office"] or row["registered_office"] != matches[0]["registered_office"]):
+            raise ValueError("Unconfirmed application name")
+        return matches[0]["name"]
+    if key == "pordenone-provincial-listed" and ordinal == 268:
+        return name.split("MONTEREALE VALCELLINA - Via ", 1)[0]
+    if key == "chieti-listed":
+        if ordinal in (41,368,672):
+            return name.split("(",1)[0].strip()
+        if ordinal == 57:
+            return name.removeprefix("-")
+    if key.startswith("modena-"):
+        return name.removeprefix("(cid:9)").strip()
+    if key == "padova-listed" and ordinal == 809:
+        return name.split(" (variazione",1)[0]
     if key == "pistoia-applicants":
         token = parser._identifier(row)
         date = parser._date(row.get("application_date"))
@@ -37,6 +56,55 @@ def recover_name(records, ordinal, parser):
 
 # Complete projected row hashes, including edition, status, dates and empty code fields.
 APPROVED = {
+    ("agrigento-applicants", "2026-09-04", 79): ("SNC", "ae6d7358cc8db087c2fe27d64c8c0765c2c0d3c9543b04dc4647eba69a3a8fd3"),
+    ("agrigento-applicants", "2026-09-04", 169): ("", "b002fdb2a60b7f033570c99b71378c8a412c591a0bf2327338519aef473ff107"),
+    ("agrigento-listed", "2026-09-04", 211): ("SRL", "162edd74bf299aef6a47aea3e35541b156ac7719ed7b0bbfa3bc40b914c8eaad"),
+    ("agrigento-listed", "2026-09-04", 602): ("", "aaf8e1ff6c7073af010112e1920ec2dd647cc349c407d07f2536db0f7ba3b6f8"),
+    ("firenze-applicants", "2026-09-09", 96): ("", "0674c33e56a7bf01c61c74299e2dfcbe0f47dedeb942ed8e434ad8e01638ffaf"),
+    ("firenze-listed", "2026-09-09", 128): ("", "d711ac7aad2efe8a3856c3911af11d95458fb3f1d69a9ab3362567e229c3e44d"),
+    ("firenze-listed", "2026-09-09", 250): ("SNC", "bafeb6e55aab5bcadbeb379f35b7bda2312fc97b72625acb268482606d681010"),
+    ("firenze-listed", "2026-09-09", 429): ("", "e7b3a2ab97b41336a3e838a16688335fc05877b08dd0aaf8e1afe04f94ce92ba"),
+    ("foggia-applicants", "2026-09-10", 371): ("COOP", "f4acc4e9f8c308a3f847af3abf3df73dfa0c3495223774cd485c0059554d2f9b"),
+    ("foggia-applicants", "2026-09-10", 524): ("", "53c21a164d351677f04c2df0c76e7ac39aee84de36a8cf2b03b82abfdf68ef89"),
+    ("foggia-listed", "2026-09-08", 93): ("SRL", "5c79edd1aa1ff0ce4bdd203212f40cb9301b2ada009fde255d40b54889dd0fb1"),
+    ("foggia-listed", "2026-09-08", 317): ("COOP", "8f5d54ffa29226d7cca61d902aa8e4e350865d710e39b32a43821e1cd5ea77ef"),
+    ("milano-combined", "2026-09-21", 1864): ("SAS", "378c610c82d8342dee186c9d5e13b42b223b8cbaaa29a30123d3afe0f9d08813"),
+    ("milano-combined", "2026-09-21", 1937): ("SRL", "96627815bf2772351ab48a04963180ef4a6a2ac50b314ffa4153f36d3a166849"),
+    ("milano-combined", "2026-09-21", 2082): ("SRL", "b0953851c6645fa3bde37e31de01171bbc988c1679feb419f461ebbf223f91b4"),
+    ("milano-combined", "2026-09-21", 2223): ("COOP", "b9333af7b976e61436dd8e793a44e078958967c7f3062a5b1409c2d3752aa1ed"),
+    ("padova-listed", "2026-08-14", 425): ("SRL", "31d9cbb1836dc3354c5dd13a3b18772ab85ed9be5376b460b25826b7d7be1c06"),
+    ("padova-listed", "2026-08-14", 485): ("SRL", "55816bfaba65aecb9657dbdde70a5982159bd1d15d80000615974702cda4a9d9"),
+    ("padova-listed", "2026-08-14", 669): ("SRL", "720747a6e8ca5cfd0ffb476656436da8759ef01221f27a4e9954bc3aef9d8cc4"),
+    ("padova-listed", "2026-08-14", 809): ("SPA", "5ffbce34d6023b6f590cd9a46dbe3165c442d57d5045666cc122134aeeb22e3f"),
+    ("palermo-applicants", "2026-09-17", 108): ("", "f79b2e6f29912a60871086ac74e7fe2a7433fce659cf1f2196982746b2b4d9fc"),
+    ("palermo-listed", "2026-09-18", 141): ("", "65b0d8f4ea4fbe3cd46606633c2a5d7203eb8271a9403798d485473a199df090"),
+    ("palermo-listed", "2026-09-18", 260): ("", "50561bee2ef2c15c326c3c473f089b4e86e9aa2ddf9d4f7647a3cce3a859e148"),
+    ("palermo-listed", "2026-09-18", 632): ("SRL", "776c53acc37a9d2a96640f4432352cb40555e17dd5d430ac29b9b4005bb23784"),
+    ("chieti-listed", "2026-09-18", 41): ("SRL", "e0e1f9faeee8be3af24884f2b9082275a17fa31e9ae1b919f1ca688d64cd14f6"),
+    ("chieti-listed", "2026-09-18", 57): ("SRL", "06533c57bdd09af2db77441ec196df4757e90b891f9481b99cc34ff7d8030fe3"),
+    ("chieti-listed", "2026-09-18", 368): ("SRL", "740259948aff1b07e8c3d4a06a6f87c8c65c00cd141a5cde15e48d4c71150e37"),
+    ("chieti-listed", "2026-09-18", 417): ("", "ac21a8407b3e8837834b095d7f0ebd842ef527acf95e5376aba26b48f1b2f568"),
+    ("chieti-listed", "2026-09-18", 672): ("SRL", "4972929648e2d2284688f6136d283bba895212d7ad984a08ff55646625eeaf74"),
+    ("modena-post-sisma-applicants", "2026-09-16", 6): ("", "bb1746842fc00e149fdb5a3d62a26e032aafa2db31c5a2dbe25d1790ec8f1de9"),
+    ("modena-post-sisma-applicants", "2026-09-16", 8): ("", "e41673c93dedd3228101d432e48028cf67894c327d8e807f3628a17cda4f1099"),
+    ("modena-provincial-applicants", "2026-09-16", 437): ("SAS", "2745e3b8cecfc83d7e45def21979e3f922334edf5fef5d78a50256bd583813aa"),
+    ("modena-provincial-applicants", "2026-09-16", 471): ("SNC", "fda37b058b8cdc65830858ff353550ce683d0b04a45b3b9f712582a77e15be50"),
+    ("modena-provincial-listed", "2026-09-16", 913): ("SRL", "1219f323ee8f626409d06922d91d92c95213d4531b5fb9ac002f7619621ebbac"),
+    ("trapani-applicants", "2026-09-11", 2): ("SRLS", "3de8dd21d6dbcc983590a81c21653aa665a05d3a601eb56d9c6ba7454c083eeb"),
+    ("trapani-applicants", "2026-09-11", 60): ("SRL", "9178b9de899e00a5073fc8cedf7d65ae3f954ee3a6533a04b88baf01bc772b1a"),
+    ("trapani-applicants", "2026-09-11", 107): ("", "23baff74798d65822b731b4909edf43b2fef601efb2ea07a6c6e87c0c04f31e7"),
+    ("trapani-applicants", "2026-09-11", 134): ("", "aa2af0c103fe5486d9004ec57e4d9c7d8c58f8d30162e8a108b82520d4b15baf"),
+    ("trapani-listed", "2026-09-11", 52): ("SRLS", "b4c7892508a4c5ba7b20332fa6bd8a209d442f4d5fed7ef0fc9f4c0507defd0e"),
+    ("perugia-applicants", "2026-11-05", 200): ("COOP", "b128c024a3b887fff6458ca6cd6a3ac7fe6fca6db3c51bceb72f7c256880921d"),
+    ("perugia-applicants", "2026-11-05", 799): ("", "b665266ba729036630191d7f7f227c117474c0c809c0eb6bbc92e4134d9a84a2"),
+    ("perugia-applicants", "2026-11-05", 1239): ("COOP", "82790f6d4c049944e129f26751abf81138e5e66bccc42496bb24885d184b5e82"),
+    ("perugia-listed", "2026-11-05", 256): ("", "82bf27bc3f4de0d149bc6a4bb72430fc17fdf2c1ca8a34d604df52706c1f60f3"),
+    ("perugia-listed", "2026-11-05", 647): ("", "50c6268d6b567f9bff6bdceaf960794c59b5fefb70bab2b907d135a0887916bb"),
+    ("perugia-listed", "2026-11-05", 783): ("COOP", "967c486a6193311b08a9bc82b7c2a1dcb6043879adaeed8f1f387652455a5faf"),
+    ("pordenone-provincial-applicants", "2026-09-01", 27): ("SRL", "fbbdb15e08d76a21fd6623b251499249d6fee34e52d25e4b759230d30976275d"),
+    ("pordenone-provincial-listed", "2026-09-01", 93): ("SRL", "7de90e298ab28d94780f71a412778c55518b18b573c698029cc1a8f4bda74260"),
+    ("pordenone-provincial-listed", "2026-09-01", 268): ("SNC", "fc59c7e5ff2953d5815f171303f1d81e76754ba000f18c6cb2d31af828d192da"),
+    ("pordenone-provincial-listed", "2026-09-01", 353): ("", "f72420c91e7b53fd9d27772c85325471966dc6d9ab6b13236bac844cab31db22"),
     ("arezzo-listed", "2026-09-10", 282): ("COOP", "3f265062633e55703352af5d02a514a15d283f5f1fd3ad7f481c336e6d6a8eb7"),
     ("benevento-listed", "2026-08-31", 124): ("", "7f519119e66292a5bbcfc21e9d66611b5f07fa0446c47d0301cfc424cfe95b69"),
     ("bergamo-listed", "2026-08-27", 431): ("SRL", "34ee5a742a2bff78657f9871e062c49f5428b88b52e5376dd5ca18ebc6af1e84"),
