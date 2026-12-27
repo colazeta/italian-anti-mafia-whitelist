@@ -284,3 +284,10 @@ def test_repeated_name_needs_exact_edition_and_dates(reader):
     assert not corroborate(base,[base,dict(other,reference_date="2026-08-01")])
     assert not corroborate(base,[base,dict(other,observed_listing_date="2026-01-01")])
     assert not corroborate(base,[base,other,dict(other,name="ALT SRL")])
+
+
+def test_reviewed_editions_keep_exact_key_and_strip_address(reader):
+    from small_editions import reviewed_cell
+    assert reviewed_cell("brindisi-listed", "SER…VIZI PER L'AMBIENTE SRL") == ("SER…VIZI PER L'AMBIENTE SRL","SRL")
+    assert reviewed_cell("lucca-listed", "SER…VIZI PER L'AMBIENTE SRL") is None
+    assert reviewed_cell("brindisi-listed", "SER…VIZI PER L'AMBIENTE SRL TEL 00000") is None
