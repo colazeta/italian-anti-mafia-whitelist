@@ -1066,8 +1066,7 @@ body:has(#view-registry.active #national-panel[data-ready]) .statusbar{display:n
 #national-panel .pos-desk{display:block}
 #national-panel #pos-extra summary svg{margin-right:5px}
 #national-panel .pos-desk:has(#pos-tools[aria-expanded=false]) .pos-options{display:none}
-#national-panel #pos-list .pos-date{position:relative;text-align:right;font:13px/1.15 Arial,sans-serif;font-variant-numeric:tabular-nums;padding-right:18px;white-space:nowrap;letter-spacing:0;max-width:none}
-#national-panel .date-note{position:absolute;right:-7px;top:50%;transform:translateY(-50%);background:transparent;border:0;color:var(--accent);font:600 16px Arial;padding:0;width:32px;height:32px;cursor:help}
+#national-panel #pos-list .pos-date{position:relative;text-align:right;font:13px/1.15 Arial,sans-serif;font-variant-numeric:tabular-nums;padding-right:0;white-space:nowrap;letter-spacing:0;max-width:none}
 #national-panel .pos-table-head button:last-child{text-align:right;padding-right:18px}
 #pos-list details:nth-child(even):not([open]):not(:hover){background:color-mix(in srgb,var(--sunken) 55%,var(--surface))}
 #pos-list .pos-status:before{width:6px;height:6px;opacity:.8}
@@ -1095,4 +1094,95 @@ body:has(#view-registry.active #national-panel[data-ready]) .statusbar{display:n
 @media(max-width:360px){
   html:not([data-density=roomy]) #national-panel #pos-list .pos-row-summary{min-height:51px;padding:5px 7px}
   #national-panel #pos-list .pos-name{font-size:14px}
+}
+
+/* B1.7.2 — one target per closed row, controls shared across both lists. */
+.mobile-source-tools,.desk-total,.prefecture-grid tr:not(.open) .pref-actions{display:none}
+#national-panel #pos-list .pos-date,#national-panel .pos-table-head button:last-child{padding-right:0}
+#national-panel .pos-pager{padding-block:0;margin:0}
+#national-panel .pos-page-actions .btn[aria-label]{background:transparent;color:white;box-shadow:none}
+#national-panel .pos-page-actions .btn[aria-label]:disabled{opacity:.55}
+#national-panel .pos-page-actions .btn[aria-label]:not(:disabled):hover{background:#ffffff24}
+#national-panel #pos-page{background:transparent;color:white;box-shadow:none;border:1px solid #ffffff80}
+#national-panel .pos-page-actions :focus-visible{outline-color:white}
+#view-prefectures,#view-prefectures :is(button,input,select){font-family:Arial,sans-serif}
+#view-prefectures h1{font-size:19px;letter-spacing:0;padding:10px 0;color:var(--title);border-image:none}
+#view-prefectures .section:has(.pref-filters){margin:0 0 5px}
+.pref-filters,.pref-settings>div{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pref-filters :is(input,select),#view-prefectures .pref-filters .btn,.pref-settings summary{min-height:44px;background-color:var(--surface);color:var(--title);border:0;border-radius:0;box-shadow:var(--pressed);padding:0 10px}
+#pref-q{padding-left:42px;flex:1;min-width:0;font-size:16px}
+#view-prefectures .pref-filters .btn,.pref-settings summary,.pref-quick-filter,.pref-open{background:var(--face);box-shadow:var(--raised);border:0;border-radius:0;color:var(--text);font-size:14px;font-weight:600;cursor:pointer}
+.pref-settings summary{align-content:center}
+.pref-settings summary::after{content:'';float:right;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;rotate:45deg;margin:3px 4px}
+.pref-settings[open] summary::after{rotate:225deg;margin-top:7px}
+.pref-settings>div{font-size:14px;padding-block:5px}
+#view-prefectures .pref-quick-filters{margin:5px 0;padding:0;gap:3px;flex-wrap:wrap;overflow:visible}
+.pref-quick-filter[aria-pressed=true]{background:var(--caption);box-shadow:var(--pressed);color:white}
+.pref-quick-filter:hover:not([aria-pressed=true]){color:var(--accent)}
+#view-prefectures .pref-visible-count{margin:0;padding:6px 10px;background:var(--caption);color:white}
+#view-prefectures .prefecture-wrap{border-radius:0}
+#view-prefectures .prefecture-grid tr:not(:has([colspan])){position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#view-prefectures .prefecture-grid tbody tr:nth-child(even){background:color-mix(in srgb,var(--sunken) 55%,var(--surface))}
+#view-prefectures .prefecture-grid tr.open{background:var(--sunken)}
+.pref-total{font-weight:600;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
+.pref-actions{grid-column:1/-1;margin-top:6px}
+.pref-open{display:inline-flex;align-items:center;min-height:44px;padding:0 12px;text-decoration:none}
+.prefecture-grid .row-toggle{display:grid;place-items:center;position:absolute;top:6px;right:0;width:44px;height:44px;background:none;border:0}
+.prefecture-grid .row-toggle::before{border-color:var(--accent)}
+.prefecture-grid .badge{border-radius:0;background:transparent;padding:0}
+@media(min-width:761px){
+  .pref-settings{display:contents}
+  .pref-settings summary{display:none}
+  .pref-filters{flex-wrap:nowrap}
+  .pref-settings select{max-width:220px;padding-right:24px}
+  .pref-quick-filter{min-width:120px;justify-content:center}
+  #view-prefectures .prefecture-grid :is(th,td){padding:7px 10px;font-size:14px;vertical-align:middle}
+  #view-prefectures .prefecture-grid th{background:var(--face);color:var(--text);box-shadow:var(--raised)}
+  #view-prefectures .prefecture-grid tr> :first-child{position:relative;padding-left:44px}
+  .prefecture-grid .row-toggle{left:0;right:auto}
+  .prefecture-grid td:first-child .small{display:block}
+  .prefecture-grid tr:not(.open) .pref-official,.prefecture-grid .pref-total{display:none}
+  .prefecture-grid .desk-total{display:block;color:var(--accent);font-weight:700;font-variant-numeric:tabular-nums}
+  #view-prefectures .prefecture-grid tr>:last-child{text-align:right}
+  #view-prefectures .prefecture-grid th:first-child{width:24%}
+  #view-prefectures .prefecture-grid th:last-child{width:15%}
+  #view-prefectures .prefecture-grid tr:not(.open):hover{background:var(--sunken)}
+}
+@media(max-width:1000px) and (min-width:761px){
+  #pref-q{flex-basis:100%}
+  .pref-filters{flex-wrap:wrap}
+  #view-prefectures .prefecture-grid :is(th,td){padding-inline:4px;font-size:12px}
+  #view-prefectures .prefecture-grid tr>:last-child{overflow-wrap:anywhere}
+}
+@media(max-width:760px){
+  #national-panel[data-ready]:has(.public-banner) :is(.public-banner,#open-archive){display:none}
+  .mobile-source-tools{display:flex;gap:5px;flex-wrap:wrap}
+  #national-panel .pos-pager{padding-block:0}
+  #national-panel #pos-page{width:5ch;min-height:38px;text-align:center;padding:0}
+  .menubar>.tab,#more-toggle{font-size:clamp(11px,3.35vw,13px);padding:0;letter-spacing:-.025em}
+  .menubar>.tab .pixel,#more-toggle .icon{width:27px;height:27px}
+  .menubar>.tab.active,.menubar:has(#more-tabs .active) #more-toggle{color:white;background:var(--caption);box-shadow:var(--pressed)}
+  #view-prefectures h1{position:absolute;height:1px;width:1px;overflow:hidden;clip-path:inset(50%);padding:0}
+  #view-prefectures .section:has(.pref-filters){margin-top:0}
+  .pref-filters{display:grid;grid-template-columns:1fr auto auto;gap:4px}.pref-settings[open]+#pref-reset{grid-column:1/3}
+  #pref-q{grid-column:1/-1;width:100%}
+  .pref-settings[open]{grid-column:1/-1}
+  .pref-settings>div{display:grid;grid-template-columns:auto minmax(0,1fr)}
+  .pref-settings select{width:100%;font-size:16px}
+  #view-prefectures .pref-quick-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  .pref-quick-filter{display:flex;flex-direction:column;justify-content:center;gap:2px;white-space:normal;text-align:center;min-width:0;font-size:12px;padding:2px;line-height:1.1}
+  .pref-quick-filter strong{font-size:15px}
+  .pref-quick-filter[data-pref-filter=missing]{grid-column:1/-1;flex-direction:row;gap:5px}
+  #view-prefectures .prefecture-grid tbody tr:not(:has([colspan])){min-height:55px;padding-block:7px}
+  #view-prefectures .prefecture-grid td:first-child{gap:2px 6px}
+  #view-prefectures .prefecture-grid td:first-child b{font-size:15px}
+  #view-prefectures .prefecture-grid td:first-child>.small{font-size:13px}
+  .pref-total{grid-area:1/2/3/3;align-self:center;font-size:13px}
+  .prefecture-grid .pref-actions a{width:100%;text-align:center;justify-content:center}
+  .prefecture-grid tbody tr.open td:last-child{grid-column:1/-1}
+  .prefecture-grid tbody tr.open td:last-child a{min-height:44px}
+}
+@media(max-width:360px){
+  .pref-quick-filter{font-size:11px;letter-spacing:-.03em}
+  .pref-quick-filter[data-pref-filter=documentary]{font-size:10px}
 }

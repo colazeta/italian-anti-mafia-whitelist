@@ -260,7 +260,7 @@ window.createCompanyIndex=async function(data){
         <div id="company-coverage"></div>
         <p>La selezione delle imprese è parziale. Un’impresa può comparire in più elenchi. Gli stati si riferiscono all’edizione indicata. Non documentano di per sé il motivo di un provvedimento. Verifica la posizione attuale presso la Prefettura.</p>
         <p>Le denominazioni riportano il testo della fonte. Un campo vuoto indica che il dato non è stato verificato per questa scheda. L’ID presenza identifica una riga di un’edizione. I codici di fonte non provano che due righe riguardino la stessa impresa. La vista compatta raggruppa le schede minimizzate identiche.</p>
-        <p>Il CSV include le presenze filtrate su tutte le pagine. Importa il codice come testo per conservare gli zeri iniziali. ∗ indica la data di consultazione della fonte.</p>
+        <p>Il CSV include le presenze filtrate su tutte le pagine. Importa il codice come testo per conservare gli zeri iniziali. La scheda distingue la data dell’elenco dalla consultazione della fonte.</p>
         <a id="company-json" href="data/companies.json" download>JSON di tutte le schede</a> · <a href="#history">Storico</a>
       `;
     const sourcePanel=$('#national-sources');
@@ -300,6 +300,8 @@ window.createCompanyIndex=async function(data){
         const open=sourcePanel.querySelector('details')?.open;
         sourcePanel.innerHTML=presencePanel(filters.series,new Map(corp.map(s=>[s.key,s])));
         sourcePanel.querySelector('details').open=Boolean(open);
+        sourcePanel.querySelector('[data-coverage]').onclick=()=>$('#national-coverage').click();
+        sourcePanel.querySelector('[data-archive]').onclick=()=>$('#open-archive').click();
         $('#company-information').innerHTML=documents?'<div id="company-coverage"></div>':info;
         el('query').closest('label').hidden=documents&&!filters.query;
         for(const key of ['form','section']){
@@ -472,12 +474,11 @@ window.createCompanyIndex=async function(data){
       const dateLabel=datePrefix(s)+displayDate(s.date);
       return `<summary class="pos-row-summary" aria-label="${esc(name+' · Prefettura: '+s.label+' · Stato: '+status+' · Data della fonte: '+dateLabel)}">
         <strong class="pos-name">${highlighted(name)}</strong><span class="pos-authority">${highlighted(authorityNames.get(s.authority)||s.label)}</span>
-        <span class="pos-status" data-status="${esc(key)}">${esc(shortStatus)}</span><span class="pos-date">${day}${isObserved(s)?
-          '<button type="button" class="date-note" aria-haspopup="dialog" title="Data di consultazione della fonte" aria-label="Data di consultazione della fonte, '+day+'">∗</button>':''}</span></summary>`;
+        <span class="pos-status" data-status="${esc(key)}">${esc(shortStatus)}</span><span class="pos-date">${day}</span></summary>`;
     }
     function card({series:s,row:r,anonymous,n}){
       if(anonymous)return `<details class="minimal-card">${head(grouped()?fmt(n)+(n===1?' presenza minimizzata':' presenze minimizzate'):'Presenza minimizzata',s,r.status)}
-        <div class="pos-fields"><span>${esc(s.documentary?"Copertura parziale · stato attuale non verificato":seriesLabel(s))}</span><span>${esc(s.key)}</span>
+        <div class="pos-fields"><span>${esc(s.documentary?"Copertura parziale · stato attuale non verificato":seriesLabel(s))}</span><span>${esc(datePrefix(s)+displayDate(s.date))}</span><span>${esc(s.key)}</span>
         ${r.status==='documented_request'||r.status==='pending'?'<span>Una domanda non attesta un’iscrizione.</span>':''}
         <span>${grouped()?'':fmt(n)+' presenze con questi stessi campi. '}Nessun identificativo individuale.</span>
         <span>${source(s,s.documentary&&s.url.includes('/sites/default/files/')?'Documento ufficiale':'Pagina della Prefettura')}</span>
@@ -862,13 +863,6 @@ window.createCompanyIndex=async function(data){
       };
     }
     el('list').onclick=event=>{
-      const note=event.target.closest('.date-note');
-      if(note){
-        event.preventDefault();
-        registerNotice('Data di consultazione della fonte',
-          '<strong>'+esc(note.parentElement.firstChild.textContent)+'</strong><p>Quel giorno l’archivio ha consultato la fonte. La data di pubblicazione può essere diversa.</p>');
-        return;
-      }
       const summary=event.target.closest('summary');
       if(summary&&!summary.closest('.minimal-card')&&dialog.showModal){
         event.preventDefault();
