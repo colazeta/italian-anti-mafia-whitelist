@@ -154,6 +154,49 @@ def confirm(comparison, selected, base_url=public_snapshot.PAGES_URL):
     return {**result, **receipt, "registry_publication": result["state"] == "registry_updated"}
 
 
+def selector_check(pr, base_sha, previous, selected, directory):
+    """Rebuild a protected two-file proposal on the actual PR base before merge."""
+    import subprocess
+    import tempfile
+    from white_list_archive.publishing import publication_handoff as handoff
+
+    head, base = pr["head"], pr["base"]
+    if (pr["draft"] or any(side["repo"]["full_name"] != public_snapshot.REPOSITORY for side in (base, head))
+            or base["ref"] != "main" or base["sha"] != base_sha
+            or not all(re.fullmatch("[a-f0-9]{40}", x) for x in (head["sha"], base_sha))
+            or not re.fullmatch("release/select-validated-[a-f0-9]{24}", head["ref"])):
+        raise ValueError("Invalid selector PR source")
+    changes = subprocess.check_output(
+        ["git", "diff", "--no-renames", "--name-only", base_sha, "HEAD", "--"], text=True).splitlines()
+    if set(changes) != set(handoff.PROPOSAL_PATHS):
+        raise ValueError("Unexpected selector PR files")
+    monitoring = json.loads(subprocess.check_output(["git", "show", base_sha + ":" + handoff.MONITORING]))
+    config = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())
+    intent_path = Path(handoff.INTENT)
+    intent = json.loads(intent_path.read_bytes()) if intent_path.exists() else None
+    if intent and not Path(intent["review_document"]).is_file():
+        raise ValueError("Missing review document")
+    raw = handoff.verify_candidate_files(selected, directory)
+    # Always replay the finite intent against the previous selector, not
+    # against the new selector already present in the proposed merge tree.
+    with tempfile.TemporaryDirectory() as tmp:
+        baseline = Path(tmp)
+        public_snapshot.restore(previous, baseline)
+        receipt, files = handoff.prepare_proposal(
+            selected_manifest=previous, candidate_manifest=selected,
+            selected_bytes=(baseline / "registry.json").read_bytes(), candidate_bytes=raw,
+            config=config, monitoring=monitoring, intent=intent)
+        receipt, files = handoff._directory_proposal(
+            Path.cwd(), receipt, previous, selected, baseline, directory, monitoring, raw) or (receipt, files)
+    if (receipt["state"] != "selector_proposal_ready" or receipt["branch"] != head["ref"]
+            or set(files) != set(handoff.PROPOSAL_PATHS)
+            or any(Path(path).is_symlink() or Path(path).read_bytes() != body.encode("utf-8")
+                   for path, body in files.items())):
+        raise ValueError("Selector differs from the protected proposal")
+    return dict(selector_pr_verified=head["sha"], base=base_sha, release_tag=selected["release_tag"],
+                proposal_identity=receipt["proposal_identity"], publications=0, approval_granted=False)
+
+
 def main(argv=None):
     import os
     import tempfile
@@ -174,6 +217,11 @@ def main(argv=None):
     else:
         previous = json.loads(args.previous.read_bytes())
         if args.prepare_from:
+            if os.environ.get("CHECK_SELECTOR_PR") == "true":
+                event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+                proof = selector_check(event["pull_request"], os.environ["PREVIOUS_REVISION"],
+                                       previous, selected, args.prepare_from)
+                print(json.dumps(proof, sort_keys=True))
             comparison = compare(previous, selected, args.prepare_from)
             if comparison["state"] == "regression":
                 raise SystemExit("Public selection regressed before upload")
