@@ -337,7 +337,7 @@ def recover_positions(data, records, original):
             identity = key, group["date"], ordinal
             status, listed, expiry, application, sections = detail(record)
             if identity in APPROVED:
-                name = recover_name(sources[key], ordinal, companies)
+                name = recover_name(sources[key], ordinal, companies, sources)
                 form, proof = APPROVED[identity]
             else:
                 name = display_name(key, record["name"])
@@ -807,7 +807,10 @@ def diagnose(registry, base, merged, national, *, collect=None):
         key = series["source_key"]
         old = previous[key]
         active = current[key]
-        gap = series["presences"] - len(active["rows"])
+        # Diagnose the unmodified historical registry before structural exclusions.
+        from white_list_archive.publishing.structural_rows import correction
+        gross = series["presences"] + correction(series)
+        gap = gross - len(active["rows"])
         residual += gap
         if old["date"] != active["date"]:
             totals["replacement_requires_replay"] += gap
@@ -834,7 +837,7 @@ def diagnose(registry, base, merged, national, *, collect=None):
                             sections=companies._sections(row.get("requested_activities", [])))))
         admitted = counts.pop("admitted", 0)
         if (admitted != len(old["rows"]) or admitted < len(active["rows"])
-                or sum(counts.values()) + admitted != series["presences"]):
+                or sum(counts.values()) + admitted != gross):
             raise ValueError("Corporate diagnostic drift")
         totals.update(counts)
         totals["combined_conflicts"] += admitted - len(active["rows"])
@@ -1356,6 +1359,15 @@ def build(preview=False, site=SITE):
     except HTTPError as exc:
         if not preview or exc.code != 404:
             raise
+    from white_list_archive.publishing.structural_rows import correction, excluded
+    for series in national["series"]:
+        amount = correction(series)
+        if amount:
+            group = groups[series["source_key"]]
+            if (sum(map(excluded, registry["records"])) != amount
+                    or group["total"] != series["presences"] + amount):
+                raise ValueError("Structural exclusion mismatch")
+            group["total"] = series["presences"]
     after = summary_names(data)
     coverage = {s["source_key"]: s.get("coverage", "national") for s in national["series"]}
     remaining = Counter()

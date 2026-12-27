@@ -84,13 +84,20 @@ window.createCompanyIndex=async function(data){
     const prefix=/^[\s\p{Cf}]*[=+@-]/u.test(cleaned.normalize('NFKC'))?"'":'';
     return '"'+prefix+cleaned.replace(/"/g,'""')+'"';
   }
+  function nameNote(r){
+    if(r.position==='pordenone-provincial-applicants/2026-09-01/27')
+      return 'Nome ricostruito dall’elenco degli iscritti della stessa edizione, riga 288. Coincidono codice e sede.';
+    if(r.position==='chieti-listed/2026-09-18/417')
+      return 'Denominazione assente nella fonte. Attività riportata nella sezione Fornitura di ferro lavorato.';
+    return '';
+  }
   function download(rows){
     const columns=['prefettura','registro','serie','data_fonte','denominazione','forma','identificativo',
       'stato','data_iscrizione','scadenza','data_domanda','sezioni','fonte','denominazione_originale','annotazione_societaria','abbreviazione','unipersonale_esplicita','denominazione_precedente','tipo_annotazione','data_annotazione','id_presenza','codici_fonte','stato_fonte'];
     const lines=[columns.join(',')];
     for(const {series:s,row:r} of rows){
       lines.push([s.label,s.register,s.key,s.date,r.name,r.form,r.identifier,r.status,
-        r.listed,r.expiry,r.application,r.sections.join(' | '),s.url,r.source_name||r.name,r.annotation||'',r.abbreviation||'',r.single_member?'sì':'',r.previous_name||'',r.annotation_type||'',r.annotation_date||'',r.position||'',sourceCodes(r),r.status_text||r.status].map(csvField).join(','));
+        r.listed,r.expiry,r.application,r.sections.join(' | '),s.url,nameNote(r)?'':r.source_name||r.name,nameNote(r)||r.annotation||'',r.abbreviation||'',r.single_member?'sì':'',r.previous_name||'',r.annotation_type||'',r.annotation_date||'',r.position||'',sourceCodes(r),r.status_text||r.status].map(csvField).join(','));
     }
     const url=URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');
@@ -485,7 +492,7 @@ window.createCompanyIndex=async function(data){
         ${grouped()&&n>1?'<button class="btn" type="button" data-expand-group>Mostra le singole posizioni</button>':''}</div></details>`;
       const dates=[['Iscrizione',r.listed],['Scadenza',r.expiry],['Domanda',r.application]].filter(([,d])=>d)
         .map(([label,d])=>`<span>${label} <b>${esc(displayDate(d))}</b></span>`).join('');
-      return `<details>${head(r.name||'Denominazione omessa',s,r.status)}
+      return `<details>${head(r.name||(nameNote(r)?'Nome assente nella fonte':'Denominazione omessa'),s,r.status)}
         <div class="pos-fields">${r.position?'<span>ID presenza <b>'+esc(r.position)+'</b></span><span>Identificativi di fonte <b>'+esc(sourceCodes(r)||'Non esposti')+'</b></span><span>Stato nell’edizione <b>'+esc(r.status_text===r.status?statuses[r.status]:r.status_text)+'</b></span>':'<span>Codice societario <b>'+esc(r.identifier)+'</b></span>'}<span>${esc(r.form||'Forma non determinata')}${r.single_member?' unipersonale':''}</span>
         ${r.abbreviation?'<span>Abbreviazione <b>'+esc(r.abbreviation)+'</b></span>':''}
         ${r.previous_name?'<span>Denominazione precedente <b>'+esc(r.previous_name)+'</b></span>':''}
@@ -605,9 +612,9 @@ window.createCompanyIndex=async function(data){
       origin=el('list').children[index].querySelector('summary');
       origin.setAttribute('aria-current','true');
       dialog.innerHTML=`<div class="file-title"><button aria-label="Chiudi fascicolo" autofocus>← Registro</button>Fascicolo impresa</div>
-        <div class="file-name">${folder}<h2 aria-live="polite" id="dossier-name">${esc(r.name||'Denominazione omessa')}</h2>${esc(s.label)}</div>
+        <div class="file-name">${folder}<h2 aria-live="polite" id="dossier-name">${esc(r.name||(nameNote(r)?'Nome assente nella fonte':'Denominazione omessa'))}</h2>${esc(s.label)}</div>
         <div class="file-tabs">${tabs.map((name,i)=>`<button aria-pressed="${tab===i}">${i===2?docIcon:mark(['registry','history'][i])}${name}</button>`).join('')}</div>
-        <div class="file-body">${panels[tab]()}</div>
+        <div class="file-body">${nameNote(r)?`<p class="missing-date">${esc(nameNote(r))}</p>`:''}${panels[tab]()}</div>
         <div class="file-footer"><button data-prev aria-label="Scheda precedente" ${ordinal===0?'disabled':''}>‹</button>
         <small aria-live="polite">${fmt(ordinal+1)} di ${fmt(named.length)}</small>
         <button data-next aria-label="Scheda successiva" ${ordinal===named.length-1?'disabled':''}>›</button>

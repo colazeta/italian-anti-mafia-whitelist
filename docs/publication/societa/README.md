@@ -357,3 +357,23 @@ esclusivamente dall'edizione selezionata. A Cagliari è esclusa la sede inserita
 nel campo del nome. Nessun identificativo è aggiunto. Per la riga senza
 corrispondenza resta la visualizzazione minimizzata. Il derivato di 3.303 byte
 ha impronta `b0b8e7d40ee4a3e0a788302e31942bd39ccc2ef20a3a766f91b7891045d6bae3`.
+
+### Rettifica di Pordenone e revisione delle serie con 4–6 residui
+
+Nel registro nazionale del 27 dicembre 2026 la serie degli iscritti di
+Pordenone del 1º settembre passa da 401 a 399 osservazioni. Le righe 139 e
+140 (V pagina 1 riga 2, X pagina 1 riga 3) contengono intestazioni in tutti
+i campi, comprese le date. L'esclusione è vincolata all'impronta del gruppo di
+documenti. L'archivio storico, la sua estrazione e gli ordinali sono invariati.
+Il totale nazionale passa da 83.268 a 83.266.
+
+La revisione rende consultabili 49 presenze già conteggiate. Per le domande
+di Pordenone la riga 27 riprende la denominazione della riga 288 della serie
+degli iscritti, dopo verifica univoca di codice, sede e data di edizione.
+I due stati restano indipendenti. La riga 417 di Chieti conserva le date e la
+denominazione vuota. Il fascicolo e il CSV distinguono i due casi.
+Le sigle, i cognomi e i segni tipografici sono ammessi per le sole righe
+verificate. Sono separati i residui di codifica di Modena, le annotazioni
+sulle denominazioni precedenti e la sede concatenata di Pordenone. Nessun
+nuovo identificativo, recapito o indirizzo è trasferito alle schede.
+Per una rettifica riesaminare la singola riga e la relativa impronta.

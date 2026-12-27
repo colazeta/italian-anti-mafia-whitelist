@@ -277,6 +277,8 @@ def exports(folder, registry=None):
     data = project(sources, trials, _trial_baseline(manifest, config))
     from .observations import append_observations
     selection = append_observations(add_partial(data, folder))
+    from .structural_rows import adjust_selection
+    adjust_selection(selection)
     _check_selection(selection)
     return render(selection)
 

@@ -26,7 +26,10 @@ def render(folder, archive, companies):
     folder = Path(folder)
     national = json.loads(presences.exports(folder, archive)['presenze.json'])
     statuses = defaultdict(Counter)
+    from .structural_rows import excluded
     for row in json.loads(archive)['records']:
+        if excluded(row):
+            continue
         statuses[row['source_key']][row['source_status']] += 1
     for stem in presences.SELECTION:
         trial = json.loads((folder/'archive_trials'/(stem+'.json')).read_bytes())
