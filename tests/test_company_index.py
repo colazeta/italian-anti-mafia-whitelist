@@ -536,3 +536,21 @@ def test_retention_requires_verified_payload_even_after_concurrent_create(tmp_pa
     else:
         ci.retain(tmp_path)
     assert len(created) == int(scenario not in ("present", "denied"))
+
+
+def test_reviewed_trade_cells_bound_to_exact_position():
+    from white_list_archive.publishing.public_artifact import validate_position
+    from white_list_archive.publishing.reviewed_initials import CELLS
+    from white_list_archive.publishing.source_positions import edition_form
+    from white_list_archive.publishing import companies
+    for (key, day, ordinal), name in CELLS.items():
+        group = dict(key=key, date=day, total=ordinal)
+        row = dict(position=f"{key}/{day}/{ordinal}", form=edition_form(name, companies),
+                   name=name, status="listed", status_text="listed", identifier="", source_codes=[],
+                   listed="", expiry="", application="", sections=[])
+        validate_position(group, row, set())
+        with pytest.raises(ValueError):
+            validate_position(group, dict(row, name=name+" TEL 12345678"), set())
+        if key == "benevento-listed":
+            with pytest.raises(ValueError):
+                validate_position(group, dict(row, position=f"{key}/{day}/1"), set())
