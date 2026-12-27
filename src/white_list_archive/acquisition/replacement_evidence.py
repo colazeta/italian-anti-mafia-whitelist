@@ -131,6 +131,17 @@ def _scan(pages):
             raise ValueError
         for line in lines:
             tokens.update(TOKEN.findall(line))
+        # A standalone edition heading and its date may occupy two PDF lines.
+        # Never join across pages, across the centre or into a data row.
+        for margin in (lines[:6], lines[-4:]):
+            for heading, value in zip(margin, margin[1:]):
+                cue = " ".join(heading.casefold().split())
+                if (len(cue) <= 80 and len(value) <= 40 and UPDATE.fullmatch(cue)
+                        and cue.rstrip(' :-') != 'aggiornamento'
+                        and DAY.fullmatch(value.casefold())):
+                    clue = labelled(heading + " " + value)
+                    if clue:
+                        days.add(clue)
         for line in lines[:6] + lines[-4:]:
             # Restrict the margin to non-record lines, including a separate update line.
             if TOKEN.search(line) or "|" in line or not re.search(r"[0-9]", line):
