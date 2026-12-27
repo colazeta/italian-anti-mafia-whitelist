@@ -49,7 +49,13 @@ async function checkCsv(page,series){
       stage='company projection';
       const [response]=await Promise.all([page.waitForResponse(projectionURL),page.locator('#taranto-companies').click()]);
       assert.ok(response.ok());
-      const {series}=await response.json();
+      stage='independent download of served projection';
+      // Large response bodies can be evicted from the browser network cache.
+      const copy=await page.request.get(response.url());
+      assert.ok(copy.ok());
+      const {series}=await copy.json();
+      await copy.dispose();
+      stage='compare served series with the rendered index';
       const local=series.filter(s=>s.authority==='taranto');
       const rows=local.flatMap(s=>s.rows);
       const national=series.reduce((n,s)=>n+s.rows.length,0);
@@ -209,8 +215,9 @@ async function checkCsv(page,series){
       await page.close();
     }
   }finally{await browser.close()}
-})().catch(()=>{
+})().catch(error=>{
   // Playwright diagnostics and assertion diffs can contain row values.
   console.error(`Company index check failed at ${stage} (${width||0}px)`);
+  console.error(String(error.stack||'').match(/companies_browser\.cjs:\d+:\d+/)?.[0]||'no test line');
   process.exitCode=1;
 });
