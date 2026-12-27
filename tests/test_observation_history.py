@@ -81,3 +81,18 @@ def test_retention_selects_series_without_status_filter(history, tmp_path):
     report = preserve(store, path, {}, dict(records=rows))
     assert (report["rows"], report["expired"], report["updating"]) == (3, 2, 1)
     assert json.loads(gzip.decompress(next(iter(store.items.values()))))["records"] == rows[:2]+rows[3:]
+
+
+@pytest.mark.parametrize("key", ["reggio-emilia", "reggio-calabria"])
+def test_source_rows_keep_coordinates_nulls_and_repeats(history, key):
+    import json
+    from depth_reggio import save
+    store = Memory()
+    pages = [[], [[["header"], *([["test", None]] * history.OBSERVATIONS[key]["count"])],
+                  [["extra"]]]]
+    result = save(store, key, pages)
+    assert result["table_rows"] == result["distinct"] + 2
+    assert result["pages_without_tables"] == 1
+    assert json.loads(gzip.decompress(next(iter(store.items.values()))))["pages"] == pages
+    with pytest.raises(ValueError):
+        save(store, key, [[]])
