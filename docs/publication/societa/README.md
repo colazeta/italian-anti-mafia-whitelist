@@ -66,3 +66,28 @@ dicitura supera le verifiche di pubblicazione del nome e tutte le occorrenze
 dello stesso codice nel registro coincidono. Le altre denominazioni restano
 da verificare. La verifica delle precedenti edizioni usa il filtro storico.
 La ricerca per nome e lo scaricamento usano la stessa stringa della fonte.
+
+
+### Integrazione delle edizioni sostitutive del 27 dicembre 2026
+
+Il curatore ha richiesto la pubblicazione delle 13 osservazioni aggiuntive
+delle serie sostitutive già esaminate. [Riscontro delle otto prove e delle
+15 serie](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52082876980/job/161043635867).
+Il derivato integrativo di 2.341 byte ha impronta SHA-256
+`fd7b21bad78ddd233bd2d7376850b66976a8d5600f1770b4894652906c25b69a`. Il controllo su main rigenera gli stessi byte
+dagli originali conservati prima di distribuirli. L'integrazione riguarda
+esclusivamente le righe con forma societaria esplicita, qualificatore
+unipersonale, identificativo valido e univoco nella verifica di origine,
+senza conflitti di identità rilevati nel rispettivo gruppo.
+
+Si applicano le finalità di ricerca e verifica documentale e le limitazioni
+delle otto schede di riuso. Per confrontare con l'edizione sono disponibili
+chiave di serie, data, identificativo societario, forma, stato documentale
+e campi temporali e settoriali riconosciuti. Resta esclusa la denominazione
+in attesa di un riscontro specifico sul campo. Nessun dato su soci, sedi
+o recapiti. Si applicano i canali di rettifica dell'indice.
+
+La distribuzione del supplemento è distinta dal conteggio nel registro.
+L'indice verifica l'edizione ancora selezionata e tiene fuori i codici già
+rappresentati o con forme in conflitto. Le righe di un'edizione sostituita
+non confluiscono nella successiva. La versione storica rimane documentata.
