@@ -30,7 +30,10 @@ def test_exact_pair_must_not_approve_or_infer_catanzaro_date_from_anchor():
         assert "PRIVATE" not in json.dumps(report)
         report = audit(Store(),pins,inspect=lambda *_: {"bounded_heading_counts":{"explicit_candidate_date":1}})
         assert report["results"][0]["pair_explicit_evidence"]
-        report = audit(Store(),pins,inspect=lambda *_: {"bounded_heading_counts":{"explicit_candidate_date":1,"other_or_conflicting_date":1}})
+        report = audit(Store(),pins,inspect=lambda *_: {
+            "bounded_heading_counts":{"explicit_candidate_date":1,"other_or_conflicting_date":1},
+            "bounded_heading_line_date_context":{"candidate_edition_cue":1,"other_legal_cue":1},
+        })
         assert not report["results"][0]["pair_explicit_evidence"]
 
 
@@ -71,3 +74,24 @@ def test_sparse_title_not_body_and_no_text_returned():
     assert result["mentions_expected_role"] == 1
     assert "Elenco" not in json.dumps(result)
     assert title_row_context(["Elenco ditte iscritte WHITE LIST", "20/12/2026"], *args) is None
+
+
+def test_local_heading_context_distinguishes_edition_and_legal_reference():
+    from white_list_archive.acquisition.december_successor_pair_preflight import line_date_context
+    day = "2026-12-23"
+    text = "Prefettura di Catanzaro\nLegge del 06/11/2012\nAggiornamento al 23/12/2026\nPRIVATE 22/12/2026"
+    assert line_date_context(text, day) == {"other_legal_cue": 1, "candidate_edition_cue": 1, "other_unattributed": 1}
+    assert line_date_context("Aggiornamento al\n23 dicembre 2026", day) == {"candidate_edition_cue": 1}
+    assert line_date_context("Aggiornamento al\nPRIVATE 23 dicembre 2026", day) == {"candidate_unattributed": 1}
+    assert line_date_context("Legge del 23/12/2026", day) == {"candidate_legal_cue": 1}
+    assert line_date_context("Documento del 23/12/2026", day) == {"candidate_unattributed": 1}
+    assert line_date_context("Legge del 06/11/2012 aggiornato al 23/12/2026", day) == {"other_legal_cue": 1, "candidate_unattributed": 1}
+    assert line_date_context("Edizione del 22/12/2026", day) == {"other_edition_cue": 1}
+    assert line_date_context(None, day) == {}
+    assert "PRIVATE" not in json.dumps(line_date_context(text, day))
+
+
+def test_local_heading_context_does_not_change_approval_gate():
+    report = audit(type("Missing", (), {"read_digest_verified":lambda *_: b"PRIVATE"})())
+    assert not report["source_edition_approved"] and not report["public_release_eligible"]
+    assert report["public_promotions"] == 0
