@@ -283,8 +283,8 @@ def prepare_salerno(directory):
 PDF_SERIES_ASSETS = {v[4]: k for k, v in PDF_SERIES.items()}
 
 
-NAMES_SHA = "1d25c53887e4511c0cbd8cf2a183e7847aff658c63618fe56aa2d225f2a0335d"
-NAMES_SIZE = 22305
+NAMES_SHA = "eda6560f0aaa339a3c1f76ce01a80bf300b4813be2e6923aa62cb310e613f849"
+NAMES_SIZE = 22609
 
 
 def checked_names(body):
