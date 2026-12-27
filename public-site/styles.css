@@ -1046,3 +1046,53 @@ body:has(#pos-picker[open]){overflow:hidden}
   #national-panel .pos-table-head{padding-block:1px}
   #national-panel:not(:has(.dossier[open])) .registry-tools{padding-block:0}
 }
+
+/* B1.7.1 — keep the national register focused on the results. */
+.register-notice{border:0;padding:4px;box-shadow:var(--raised),5px 6px 0 #0003;width:min(380px,92vw);background:var(--face);color:var(--text);font:15px/1.45 Arial,sans-serif}
+.register-notice::backdrop{background:#10204755}
+.register-notice h2{background:var(--caption);color:white;margin:0;padding:8px;font-size:16px}
+.register-notice div{padding:14px}
+.register-notice p{margin:6px 0}
+.register-notice footer{display:flex;justify-content:flex-end;flex-wrap:wrap;gap:6px;padding:4px}
+.register-notice button{min-height:44px}
+body:has(#view-registry.active #national-panel[data-ready]) .statusbar{display:none}
+#national-coverage{padding:0;text-align:left;background:none;color:var(--title);font:700 1em Arial,sans-serif;text-decoration:underline;border:0;min-height:36px}
+#national-panel,#national-panel :is(button,input,select,summary,.pos-desk,.pos-name,.pos-status){font-family:Arial,sans-serif}
+#national-panel #pos-density:before{display:block;width:17px}
+#national-panel :is(#company-csv,#pos-tools,#pos-density):not([hidden]){display:inline-flex;align-items:center;justify-content:center;color:var(--accent);border:0;background:transparent;min-height:44px;width:44px;padding:0}
+#national-panel #pos-tools:after{display:none}
+#national-panel #pos-tools[aria-expanded=true]{box-shadow:var(--pressed)}
+#national-panel .pos-more{gap:0;justify-content:space-between;width:100%}
+#national-panel .pos-desk{display:block}
+#national-panel #pos-extra summary svg{margin-right:5px}
+#national-panel .pos-desk:has(#pos-tools[aria-expanded=false]) .pos-options{display:none}
+#national-panel #pos-list .pos-date{position:relative;text-align:right;font:13px/1.15 Arial,sans-serif;font-variant-numeric:tabular-nums;padding-right:18px;white-space:nowrap;letter-spacing:0;max-width:none}
+#national-panel .date-note{position:absolute;right:-7px;top:50%;transform:translateY(-50%);background:transparent;border:0;color:var(--accent);font:600 16px Arial;padding:0;width:32px;height:32px;cursor:help}
+#national-panel .pos-table-head button:last-child{text-align:right;padding-right:18px}
+#pos-list details:nth-child(even):not([open]):not(:hover){background:color-mix(in srgb,var(--sunken) 55%,var(--surface))}
+#pos-list .pos-status:before{width:6px;height:6px;opacity:.8}
+#national-panel #pos-coverage.partial{order:0;padding:5px 0;font-size:13px}
+#national-panel .pos-pager b{font-variant-numeric:tabular-nums;font-size:14px}
+@media(min-width:761px){
+  #national-panel:has(>.public-banner){display:grid;grid-template-columns:1fr auto;align-items:center}
+  #national-panel:has(>.public-banner)>.section-body{grid-column:1/-1}
+  #national-panel .public-banner:not(#pref-coverage){padding:0 0 0 12px}
+  #national-panel .pos-more{justify-content:flex-start;gap:16px}
+  #national-panel #company-csv{margin-left:auto}
+  #national-panel .pos-options{padding-bottom:6px}
+}
+@media(max-width:760px){
+  #national-panel .public-banner:not(#pref-coverage){min-height:40px;padding:0 82px 0 0;font-size:13px}
+  #national-panel:has(.public-banner) #open-archive:not([data-retry]){height:36px;min-height:36px;padding:0 10px}
+  #national-panel:has([data-retry]) .registry-tools{height:auto}
+  #national-panel:has(.public-banner) #open-archive[data-retry]{position:static;height:auto}
+  html:not([data-density=roomy]) #national-panel #pos-list .pos-row-summary{min-height:53px;padding:6px 10px;gap:3px 6px}
+}
+@media(max-width:360px){
+  #national-panel :is(#company-csv,#pos-tools,#pos-density):not([hidden]){width:36px}
+  #national-panel .pos-pager b,#national-panel .public-banner:not(#pref-coverage){font-size:12px}
+}
+@media(max-width:360px){
+  html:not([data-density=roomy]) #national-panel #pos-list .pos-row-summary{min-height:51px;padding:5px 7px}
+  #national-panel #pos-list .pos-name{font-size:14px}
+}
