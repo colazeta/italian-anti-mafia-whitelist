@@ -41,3 +41,10 @@ def test_inside_company_name():
         assert edition_form("ALFA "+marker+" SRL",companies)
     for name in ("ALFA SRL TEL 1234567","ALFA CF 12345678901 SRL","ALFA PIAZZA ROMA 4 SRL","ALFA TEL: SRL"):
         assert edition_form(name,companies) is None
+
+
+def test_internal_abbreviations_remain_distinct_from_numbers():
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.source_positions import edition_form
+    assert not edition_form("ALFA, TEL 12345 SRL", companies)
+    assert not edition_form("ALFA, TEL: 123 SRL", companies)
