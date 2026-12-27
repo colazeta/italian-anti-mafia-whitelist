@@ -1,17 +1,19 @@
 """Reproduce selected replacements in the evidence environment. No row exports."""
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import redirect_stderr, redirect_stdout
 import json
 import logging
 import os
 
 from company_index import SELECTOR, diagnose, reviews, suffix_group
-from suffix_markers import classify
+from suffix_markers import breakdown
+from white_list_archive.publishing import companies
 from replay_companies import _verified_pair
 from white_list_archive.publishing.presences import SELECTION, exports
 
 
-def measure():
+def measure(*, bundle=False):
+    extra = []
     national = json.loads(exports(SELECTOR.parent)['presenze.json'])
     totals = Counter()
     detail = Counter()
@@ -33,20 +35,25 @@ def measure():
         registry, projection = _verified_pair(path, pin)
         # Match the exact scope of companies.project(registry, trial['changes']).
         scope = {'records': [r for r in registry['records'] if r['source_key'] in keys]}
-        stats = diagnose(scope, projection, projection, {'series': selected})
+        additions = defaultdict(list)
+        stats = diagnose(scope, projection, projection, {'series': selected}, collect=additions)
         qualified += stats.get("qualified_for_review", 0)
-        from white_list_archive.publishing import companies
-        for row in scope["records"]:
-            name = row["name"]
-            if companies._identifier(row) and not companies._FORM.search(companies._fold(name)):
-                detail[classify(name, suffix_group(name))] += 1
+        dates = {s["source_key"]: s["reference_date"] for s in selected}
+        extra.extend([key, dates[key], item] for key, entries in additions.items() for _, item in entries)
+        detail.update(breakdown(scope["records"], suffix_group))
         totals.update(stats['first_failure'])
         seen.update(keys)
     if editions != set(SELECTION):
         raise ValueError('Missing reviewed replacement')
     if sum(detail.values()) != totals["unrecognised_suffix"]:
         raise ValueError("Incomplete suffix census")
-    return dict(suffix_markers=dict(detail), qualified_for_review=qualified,
+    if len(extra) != qualified:
+        raise ValueError("Unbalanced corporate additions")
+    payload = companies.encode(sorted(extra, key=companies.encode))
+    if bundle:
+        return payload
+    return dict(cohort_sha256=companies.digest(payload), cohort_bytes=len(payload),
+                suffix_markers=dict(detail), qualified_for_review=qualified,
                 replayed_series=len(seen), exclusions=sum(totals.values()),
                 reasons=dict(totals), publications=0)
 
