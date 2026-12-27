@@ -8,7 +8,9 @@ import sys
 import tempfile
 import json
 
-from check_first_observations import count
+import datetime as dt
+from collections import Counter
+from check_first_observations import clean, pdf_rows
 from check_external_tables import _read, _save, _hash, LIMIT
 from observation_history import encoded, retain, OBSERVATIONS, REGGIO
 from depth_replay import require
@@ -41,6 +43,53 @@ def original(store, key):
     return raw
 
 
+CATEGORIES = ("distinct", "repeat", "header", "blank", "other_table", "outside_dates",
+              "missing_field", "unverified")
+
+
+def balance(meta, pages, accepted):
+    layout = meta["layout"]
+    name = layout[3] if len(layout) > 3 else 0
+    seat, date = layout[1:3]
+    counts = Counter()
+    seen = set()
+    index = {}
+    for p, r, row, stamp in accepted:
+        require(pages[p][0][r] == row and (p, r) not in index)
+        index[p, r] = stamp.date()
+    ledger = []
+    for p, page in enumerate(pages):
+        for t, table in enumerate(page):
+            for r, row in enumerate(table):
+                fields = [clean(v) for v in row]
+                values = " ".join(fields)
+                link = None
+                if t:
+                    reason = "other_table"
+                elif (p, r) in index:
+                    day = index[p, r]
+                    identity = (fields[name], fields[seat], day)
+                    if not dt.date(2012, 1, 1) <= day <= dt.date(2026, 12, 21):
+                        reason = "outside_dates"
+                    else:
+                        reason = "repeat" if identity in seen else "distinct"
+                        seen.add(identity)
+                        link = _hash(encoded([*identity[:2], day.isoformat()]))
+                elif not any(fields):
+                    reason = "blank"
+                elif any(x in values for x in ("DENOMINAZIONE", "RAGIONESOCIALE", "IMPRESA", "DITTA")) and (
+                        "DATA" in values and ("ISCRIZ" in values or "RICHIEST" in values or "DOMANDA" in values)):
+                    reason = "header"
+                elif len(row) == layout[0] and not all(fields[k] for k in (name, seat, date)):
+                    reason = "missing_field"
+                else:
+                    reason = "unverified"
+                counts[reason] += 1
+                ledger.append([p, t, r, reason, link])
+    require(counts["distinct"] == meta["count"])
+    return ledger
+
+
 def extract(key, root):
     import pdfplumber
     meta = OBSERVATIONS[key]
@@ -48,7 +97,8 @@ def extract(key, root):
     with pdfplumber.open(path) as doc:
         pages = [page.extract_tables() for page in doc.pages]
     _save(root / "tables.json", encoded(pages))
-    require(count(path, meta) == meta["count"])
+    ledger = balance(meta, pages, pdf_rows(path, *meta["layout"], coordinates=True))
+    _save(root / "ledger.json", encoded(ledger))
 
 
 def save(store, key, pages):
@@ -76,7 +126,15 @@ def run(key, stage):
         subprocess.run([sys.executable, __file__, key, directory], env={"PYTHONUTF8": "1"},
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=360, check=True)
         stage["step"] = "retention"
-        return save(store, key, json.loads(_read(root / "tables.json", LIMIT)))
+        report = save(store, key, json.loads(_read(root / "tables.json", LIMIT)))
+        ledger = json.loads(_read(root / "ledger.json", LIMIT))
+        counts = Counter(item[3] for item in ledger)
+        require(len(ledger) == report["table_rows"] and counts["distinct"] == report["distinct"]
+                and not (set(counts) - set(CATEGORIES)))
+        report["balance"] = {k: counts[k] for k in CATEGORIES}
+        report["ledger_digest"] = retain(store, "observations", encoded(dict(
+            source=report["history_digest"], coordinates="zero-based", rows=ledger)))
+        return report
 
 
 def main(args):
