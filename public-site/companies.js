@@ -85,6 +85,8 @@ window.createCompanyIndex=async function(data){
     return '"'+prefix+cleaned.replace(/"/g,'""')+'"';
   }
   function nameNote(r){
+    if(!r.name && r.position?.startsWith('cagliari-listed/2026-12-13/'))
+      return 'Denominazione da verificare. La grafia differisce tra le due edizioni. Le date provengono dall’elenco del 13 dicembre 2026.';
     if(r.position==='pordenone-provincial-applicants/2026-09-01/27')
       return 'Nome ricostruito dall’elenco degli iscritti della stessa edizione, riga 288. Coincidono codice e sede.';
     if(r.position==='chieti-listed/2026-09-18/417')

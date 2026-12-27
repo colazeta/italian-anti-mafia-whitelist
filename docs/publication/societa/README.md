@@ -377,3 +377,13 @@ verificate. Sono separati i residui di codifica di Modena, le annotazioni
 sulle denominazioni precedenti e la sede concatenata di Pordenone. Nessun
 nuovo identificativo, recapito o indirizzo è trasferito alle schede.
 Per una rettifica riesaminare la singola riga e la relativa impronta.
+
+### Cagliari, iscrizioni del 13 dicembre 2026
+
+Il supplemento di 13 osservazioni comprende le 12 già verificate e una
+scheda senza denominazione. Il confronto con la versione precedente
+conferma il codice e la data di iscrizione della sola posizione residua.
+Le due grafie non sono riconciliate. Non si presume un cambio di nome.
+Date, attività e stato derivano esclusivamente dalla versione corrente.
+La verifica vincola l’intera scheda alla sua impronta, senza trasferire
+identificativi. Riscontro riservato del 27 dicembre, run 52156485608.
