@@ -16,7 +16,8 @@ import json
 from pathlib import Path
 import re
 import time
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
+from http.client import IncompleteRead
 from urllib.parse import parse_qs, urldefrag, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -337,9 +338,19 @@ def fetch_url(url, previous, hosts, force=False):
         except HTTPError as error:
             if error.code == 304:
                 return {'status': 304}
-            if attempt == 0 and error.code in (429, 502, 503, 504):
-                time.sleep(2); continue
-            raise
+            if attempt or error.code not in (408, 429, 500, 502, 503, 504):
+                raise
+            delay = (error.headers or {}).get('Retry-After', '2')
+            # Leave HTTP dates and longer waits to the next scheduled cycle.
+            if not re.fullmatch(r'[0-9]{1,2}', delay) or int(delay) > 10:
+                raise
+            error.close()
+            time.sleep(max(2, int(delay)))
+        except (URLError, TimeoutError, ConnectionError, IncompleteRead) as error:
+            reason = error.reason if isinstance(error, URLError) else error
+            if attempt or not isinstance(reason, (TimeoutError, ConnectionError, IncompleteRead)):
+                raise
+            time.sleep(2)
 
 
 def _capture_history(robot, old):
