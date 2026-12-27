@@ -666,6 +666,58 @@ def restore_names(registry, additions, *, expanded=False):
     return count
 
 
+def apply_official(data, entries, active):
+    """Match complete observations within each edition, preserving multiplicity."""
+    from white_list_archive.publishing.public_artifact import validate_index
+    def signature(r):
+        return encode([r[k] for k in ("identifier", "form", "status", "listed", "expiry", "application", "sections")])
+
+    metrics = Counter()
+    by_series = defaultdict(list)
+    forms = defaultdict(set)
+    for s in data["series"]:
+        for r in s["rows"]:
+            forms[r["identifier"]].add(r["form"])
+    for key, day, item in entries:
+        if active.get(key) == day:
+            by_series[key].append(item)
+            forms[item["identifier"]].add(item["form"])
+    for s in data["series"]:
+        key = s["key"]
+        pending = defaultdict(list)
+        existing = {r["identifier"] for r in s["rows"]}
+        for i, row in enumerate(s["rows"]):
+            pending[signature(row)].append(i)
+        for item in by_series[key]:
+            if len(forms[item["identifier"]]) != 1:
+                metrics["form_conflict"] += 1
+                continue
+            slots = pending[signature(item)]
+            if slots:
+                index = slots.pop()
+                old = s["rows"][index]
+                if old["name"] and old["name"] != item["source_name"]:
+                    metrics["literal_conflict"] += 1
+                    continue
+                metrics["restored"] += int(not old["name"])
+                s["rows"][index] = item
+            elif item["identifier"] not in existing:
+                s["rows"].append(item)
+                metrics["added"] += 1
+            else:
+                metrics["unmatched"] += 1
+        s["rows"].sort(key=encode)
+    validate_index(data)
+    for s in data["series"]:
+        for row in s["rows"]:
+            if "source_name" in row:
+                metrics[row["form"]] += 1
+                for field in ("annotation", "abbreviation", "single_member"):
+                    metrics[field] += int(bool(row[field]))
+    print(encode(dict(official_result=metrics)).decode())
+    return metrics
+
+
 def build(preview=False, site=SITE):
     from white_list_archive.publishing import public_artifact as current_index
     manifest = json.loads(SELECTOR.read_bytes())
@@ -756,6 +808,11 @@ def build(preview=False, site=SITE):
             s["rows"].extend(r for r in internal.get(s["key"], []) if r["identifier"] not in taken)
             s["rows"].sort(key=encode)
         benefit_rows(registry["records"], base, data, original)
+        if preview:
+            from white_list_archive.publishing.official_names import candidates
+            evidence, stats = candidates(registry["records"], frozen, companies, reason)
+            print(encode(dict(official_digest=digest(encode(evidence)), official_metrics=stats)).decode())
+            apply_official(data, evidence, {k: active[k] for k in original & frozen})
     result = report(data)
     dest = site/'data/companies.json'
     if dest.is_symlink():
