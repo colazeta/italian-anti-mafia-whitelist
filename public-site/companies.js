@@ -10,7 +10,7 @@ window.createCompanyIndex=async function(data){
     renewal_requested:'Rinnovo richiesto',
     pending:'Domanda di iscrizione',
     cancellation_related:'Riferimento a cancellazione',
-    expired_observed:'Scadenza osservata',
+    expired_observed:'Scadenza riportata',
     rejected_or_denied:'Rigetto o diniego nella fonte',
     other_or_unknown:'Altro o non determinato'
   };
@@ -170,6 +170,10 @@ window.createCompanyIndex=async function(data){
 
   function positions(view,national,minimal,metadata=national){
     const {sources,groups}=national?reconcile(national,minimal):{sources:data.series,groups:[]};
+    if(national){
+      const coverageButton=$('#national-coverage');
+      coverageButton.dataset.totals=`${fmt(minimal.corporate)} schede consultabili · ${fmt(minimal.minimal)} minimizzate · ${fmt(national.total)} presenze`;
+    }
     const selected=new Set(sources.map(s=>s.key));
     const pool=entries.filter(e=>selected.has(e.series.key));
     // Never carry date semantics or partial coverage over to another edition.
@@ -183,7 +187,7 @@ window.createCompanyIndex=async function(data){
       }
     }
     const isObserved=s=>dates.get(s.key)?.date_basis==='observation'||observedPositions.has(s.key)&&s.date==='2026-12-21'||s.key.startsWith('salerno-')&&s.date==='2026-12-26';
-    const datePrefix=s=>isObserved(s)?'Osservata il ':'';
+    const datePrefix=s=>isObserved(s)?'Fonte consultata il ':'';
     const labelsByStatus=national?{...statuses,withheld:'Stato non esposto',
       documented_request:'Domanda documentata',documented_listing:'Iscrizione riportata'}:statuses;
     // The field already says "Prefettura": list the places, so names fit on a phone.
@@ -216,7 +220,7 @@ window.createCompanyIndex=async function(data){
       <div class="pos-desk">
         <div class="pos-more">
           <details class="pos-extra" id="pos-extra">
-            <summary>Filtri<span id="pos-active"></span></summary>
+            <summary><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></svg>Filtri<span id="pos-active"></span></summary>
             <div class="toolbar">
               <label ${national?'':'hidden'}>Schede<select id="pos-kind"><option value="compact">Compatta</option><option value="all">Singole posizioni</option><option value="company">Societarie</option><option value="minimal">Minimizzate</option><option value="grouped">Minimizzate raggruppate</option></select></label>
               <label>Forma giuridica <select id="pos-form">${option('','Tutte',filters.form)}${forms.map(v=>option(v,v,filters.form)).join('')}</select></label>
@@ -232,12 +236,13 @@ window.createCompanyIndex=async function(data){
             <button type="button" class="btn" id="pos-done"></button>
           </details>
           <button type="button" id="pos-density"></button>
-          <button type="button" aria-expanded="false" aria-controls="pos-options" id="pos-tools">Ordina e CSV</button>
+          <button type="button" aria-expanded="false" aria-controls="pos-options" id="pos-tools" title="Ordina e impagina" aria-label="Ordina e impagina"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v16m-4-4 4 4 4-4M13 5h9m-9 6h6m-6 6h3"/></svg></button>
+          <button id="company-csv" type="button"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg></button>
         </div>
         <div class="pos-options" id="pos-options">
           <label>Ordina per <select id="pos-sort"><option value="name">Nome A–Z</option><option value="reverse">Nome Z–A</option><option value="date">Data più recente</option><option value="oldest">Data meno recente</option><option value="authority">Prefettura A–Z</option><option value="backward">Prefettura Z–A</option></select></label>
           <label>Righe <select id="pos-size"><option>25</option><option>50</option><option>100</option></select></label>
-          <button class="btn" id="company-csv" type="button">CSV presenze</button>
+
           <a href="#privacy">Riuso e rettifiche</a>
         </div>
       </div>
@@ -255,7 +260,7 @@ window.createCompanyIndex=async function(data){
         <div id="company-coverage"></div>
         <p>La selezione delle imprese è parziale. Un’impresa può comparire in più elenchi. Gli stati si riferiscono all’edizione indicata. Non documentano di per sé il motivo di un provvedimento. Verifica la posizione attuale presso la Prefettura.</p>
         <p>Le denominazioni riportano il testo della fonte. Un campo vuoto indica che il dato non è stato verificato per questa scheda. L’ID presenza identifica una riga di un’edizione. I codici di fonte non provano che due righe riguardino la stessa impresa. La vista compatta raggruppa le schede minimizzate identiche.</p>
-        <p>Il CSV include le presenze filtrate su tutte le pagine. Importa il codice come testo per conservare gli zeri iniziali. «Osservata» indica la data della verifica.</p>
+        <p>Il CSV include le presenze filtrate su tutte le pagine. Importa il codice come testo per conservare gli zeri iniziali. ∗ indica la data di consultazione della fonte.</p>
         <a id="company-json" href="data/companies.json" download>JSON di tutte le schede</a> · <a href="#history">Storico</a>
       `;
     const sourcePanel=$('#national-sources');
@@ -280,17 +285,16 @@ window.createCompanyIndex=async function(data){
       const sourceRows=scoped.reduce((sum,s)=>sum+s.total,0);
       const unit=scoped.length===1&&scoped[0].population==='applicant'?'domande':'righe nei documenti';
       const documents=scoped.length>0&&scoped.every(s=>s.documentary);
-      const observedOnlyGroup=scoped.length>0&&scoped.every(s=>observedPositions.has(s.key));
+      const documentary=!all&&scoped.some(s=>dates.get(s.key)?.coverage==='documentary_only');
       const totals=partial?`${fmt(n)} schede pubblicabili su ${fmt(sourceRows)} ${unit} · Copertura parziale`:
         national?`${fmt(n)} schede consultabili · ${fmt(residual)} minimizzate · ${fmt(n+residual)} presenze`:
         `${fmt(n)} schede consultabili`;
-      el('coverage').classList.toggle('partial',partial||documents);
-      el('coverage').innerHTML=documents||observedOnlyGroup?
-        '<strong>Copertura parziale.</strong> Stato attuale non verificato.'+
-          (scoped.some(s=>s.population==='applicant')?' Una domanda non attesta un’iscrizione.':''):
+      el('coverage').classList.toggle('partial',partial||documentary);
+      el('coverage').hidden=Boolean(national&&!partial&&!documentary);
+      el('coverage').innerHTML=documentary?
+        '<strong>Copertura parziale.</strong> Stato attuale non verificato.':
         `<strong>${totals}</strong>`+
-          (national?'.':` · <a href="${esc(current)}">Mostra tutte le posizioni</a>.`)+
-          ' Una domanda non attesta un’iscrizione.';
+          (national?'':` · <a href="${esc(current)}">Mostra tutte le posizioni</a>`);
       const corp=(national?scoped:local).filter(s=>!s.documentary);
       if(national){
         const open=sourcePanel.querySelector('details')?.open;
@@ -304,7 +308,7 @@ window.createCompanyIndex=async function(data){
         el('extra').querySelector('.toolbar span').hidden=documents;
         el('states').hidden=el('state').closest('label').hidden=documents&&!filters.state&&!filters.states.length;
         $('#company-csv').hidden=documents;
-        el('tools').textContent=documents?'Ordina e impagina':'Ordina e CSV';
+
         el('kind').querySelector('[value="company"]').disabled=documents&&filters.kind!=='company';
       }
       const sourceDates=[...new Set(corp.map(s=>s.date))].sort();
@@ -372,9 +376,9 @@ window.createCompanyIndex=async function(data){
     const density=el('density');
     function showDensity(){
       const roomy=document.documentElement.dataset.density==='roomy';
-      density.textContent=roomy?'Comoda':'Compatta';
+      density.title=roomy?'Passa alla vista compatta':'Passa alla vista comoda';
       density.setAttribute('aria-pressed',String(roomy));
-      density.setAttribute('aria-label','Densità righe: '+density.textContent);
+      density.setAttribute('aria-label','Righe comode');
     }
     showDensity();
     density.onclick=()=>{
@@ -463,14 +467,18 @@ window.createCompanyIndex=async function(data){
     }
     function head(name,s,key){
       const status=labelsByStatus[key];
+      const shortStatus=({documented_listing:'Iscrizione',documented_request:'Domanda',pending:'Domanda'})[key]||status;
+      const day=esc(displayDate(s.date));
       const dateLabel=datePrefix(s)+displayDate(s.date);
       return `<summary class="pos-row-summary" aria-label="${esc(name+' · Prefettura: '+s.label+' · Stato: '+status+' · Data della fonte: '+dateLabel)}">
         <strong class="pos-name">${highlighted(name)}</strong><span class="pos-authority">${highlighted(authorityNames.get(s.authority)||s.label)}</span>
-        <span class="pos-status" data-status="${esc(key)}">${esc(status)}</span><span class="pos-date">${esc(dateLabel)}</span></summary>`;
+        <span class="pos-status" data-status="${esc(key)}">${esc(shortStatus)}</span><span class="pos-date">${day}${isObserved(s)?
+          '<button type="button" class="date-note" aria-haspopup="dialog" title="Data di consultazione della fonte" aria-label="Data di consultazione della fonte, '+day+'">∗</button>':''}</span></summary>`;
     }
     function card({series:s,row:r,anonymous,n}){
       if(anonymous)return `<details class="minimal-card">${head(grouped()?fmt(n)+(n===1?' presenza minimizzata':' presenze minimizzate'):'Presenza minimizzata',s,r.status)}
         <div class="pos-fields"><span>${esc(s.documentary?"Copertura parziale · stato attuale non verificato":seriesLabel(s))}</span><span>${esc(s.key)}</span>
+        ${r.status==='documented_request'||r.status==='pending'?'<span>Una domanda non attesta un’iscrizione.</span>':''}
         <span>${grouped()?'':fmt(n)+' presenze con questi stessi campi. '}Nessun identificativo individuale.</span>
         <span>${source(s,s.documentary&&s.url.includes('/sites/default/files/')?'Documento ufficiale':'Pagina della Prefettura')}</span>
         ${grouped()&&n>1?'<button class="btn" type="button" data-expand-group>Mostra le singole posizioni</button>':''}</div></details>`;
@@ -516,7 +524,7 @@ window.createCompanyIndex=async function(data){
     };
     dialog.addEventListener('close',()=>{if(!dialog.open)wide.removeEventListener('change',resize)});
     view.addEventListener('keydown',event=>{
-      if(!dialog.open||picker.open||event.altKey||event.metaKey||event.ctrlKey||event.shiftKey||
+      if(!dialog.open||picker.open||document.querySelector('.register-notice[open]')||event.altKey||event.metaKey||event.ctrlKey||event.shiftKey||
         event.target.closest('input,select,textarea'))return;
       if(event.key==='Escape'){event.preventDefault();dialog.close();return}
       if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
@@ -558,7 +566,7 @@ window.createCompanyIndex=async function(data){
         ()=>`<section>
           <h3 class="pos-status" data-status="${esc(r.status)}">${esc(labelsByStatus[r.status])}</h3>
           <small>${esc(isObserved(s)?stamp:'Fonte del '+stamp)}</small>
-          ${events.length?'':'<p class="missing-date">'+missing+'</p>'}<dl class="key-dates">${field('Domanda',r.application&&displayDate(r.application))}
+          ${events.length?'':'<p class="missing-date">'+missing+'</p>'}${['pending','documented_request'].includes(r.status)?'<p>Una domanda non attesta un’iscrizione.</p>':''}<dl class="key-dates">${field('Domanda',r.application&&displayDate(r.application))}
           ${field('Iscrizione',r.listed&&displayDate(r.listed))}
           ${field('Scadenza indicata',r.expiry&&displayDate(r.expiry))}</dl>
           ${r.status==='documented_request'&&observedPositions.has(s.key)?'Domanda riportata · esito non verificato':r.status==='documented_request'?'Prima istanza · stato attuale non indicato':''}
@@ -760,7 +768,8 @@ window.createCompanyIndex=async function(data){
 
 
       $('#company-csv').disabled=!companies.length;
-      $('#company-csv').textContent='CSV presenze ('+fmt(companies.length)+')';
+      $('#company-csv').title='Esporta CSV · '+fmt(companies.length)+' presenze societarie';
+      $('#company-csv').setAttribute('aria-label',$('#company-csv').title);
       named.length=0;
       presences=0;
       let offset=0;
@@ -780,14 +789,16 @@ window.createCompanyIndex=async function(data){
       const page=filters.page=Math.max(0,Math.min(filters.page,pages-1));
       const initial=positionDefaults();
       el('clear').classList.toggle('idle',presenceAuthority==='all'&&Object.keys(initial).every(key=>key==='states'?!filters.states.length:filters[key]===initial[key]));
-      const range=count?` · Righe ${fmt(page*limit+1)}–${fmt(Math.min((page+1)*limit,count))}`:'';
+      const range=`${fmt(page*limit+1)}–${fmt(Math.min((page+1)*limit,count))}`;
       const unit=filters.kind==='grouped'?' gruppi':' righe';
       const compactTotal=grouped()&&presences===national.total&&presences!==count&&filters.kind==='compact';
       const totals=compactTotal?fmt(count)+' righe compatte':grouped()&&(presences!==count||filters.kind==='grouped')?
         fmt(presences)+' presenze · '+(count===1?'1 '+(filters.kind==='grouped'?'gruppo':'riga'):fmt(count)+unit):(count===1?'1 risultato':fmt(count)+' risultati');
       el('done').textContent=filters.from&&filters.to&&filters.from>filters.to?'Intervallo non valido':'Mostra '+totals;
       el('done').disabled=Boolean(filters.from&&filters.to&&filters.from>filters.to);
-      el('count').textContent=totals+(pages>1?range:'');
+      el('count').textContent=pages>1?`${range} di ${fmt(count)}`:totals;
+      el('count').title=totals;
+      el('count').setAttribute('aria-label',pages>1?`Righe ${range} · ${totals}`:totals);
       el('range-bottom').parentElement.hidden=pages===1;
       el('page').parentElement.hidden=pages===1;
       el('range-bottom').textContent=el('count').textContent;
@@ -851,6 +862,13 @@ window.createCompanyIndex=async function(data){
       };
     }
     el('list').onclick=event=>{
+      const note=event.target.closest('.date-note');
+      if(note){
+        event.preventDefault();
+        registerNotice('Data di consultazione della fonte',
+          '<strong>'+esc(note.parentElement.firstChild.textContent)+'</strong><p>Quel giorno l’archivio ha consultato la fonte. La data di pubblicazione può essere diversa.</p>');
+        return;
+      }
       const summary=event.target.closest('summary');
       if(summary&&!summary.closest('.minimal-card')&&dialog.showModal){
         event.preventDefault();
@@ -873,7 +891,7 @@ window.createCompanyIndex=async function(data){
     el('clear').onclick=()=>{Object.assign(filters,positionDefaults());el('extra').open=false;changeAuthority('all');el('query').focus()};
     function jump(to){filters.page=to;draw();el('results-title').focus({preventScroll:true});el('results-title').scrollIntoView({block:'start'})}
     view.addEventListener('keydown',event=>{
-      if(event.key==='/'&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!dialog.open&&!picker.open&&
+      if(event.key==='/'&&!event.altKey&&!event.ctrlKey&&!event.metaKey&&!dialog.open&&!picker.open&&!document.querySelector('.register-notice[open]')&&
           !event.target.closest('input,textarea,select')&&!el('query').closest('label').hidden){
         event.preventDefault();el('query').focus();
       }
