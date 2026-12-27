@@ -182,7 +182,7 @@ def _status_family(value):
     return "unclassified"
 
 
-def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics=None):
+def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics=None, spacing=False):
     # Index every occurrence before screening. Malformed keys and discordant
     # names can veto a candidate but cannot be used to merge two identities.
     listed_by_key = defaultdict(list)
@@ -217,15 +217,30 @@ def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics
         from white_list_archive.publishing import companies
         from white_list_archive.publishing.source_positions import literal
         role = "listed" if record else "applicant"
-        form = literal(row[1], companies)
+        name = row[1]
+        if spacing and not name.isprintable() and all(c.isprintable() or c.isspace() for c in name):
+            name = _space(name)
+        form = literal(name, companies)
         if form is None or not companies.valid_number(row[0]):
             count(role + "_review")
-            count("hold_" + _review_reason(row[1], row[0]))
+            reason = _review_reason(row[1], row[0])
+            count("hold_" + reason)
+            if reason == "mixed_marker":
+                from white_list_archive.publishing.source_positions import MIXED
+                marker = MIXED.search(companies._fold(row[1]))[0]
+                if marker in {"CF", "P IVA", "CODICE FISCALE", "PARTITA IVA"}:
+                    count("marker_identifier")
+                elif marker in {"TEL", "CELL", "PEC", "EMAIL", "FAX", "RECAPITO"}:
+                    count("marker_contact")
+                elif marker in {"PIAZZA", "SEDE LEGALE", "INDIRIZZO", "DOMICILIO"}:
+                    count("marker_address")
+                else:
+                    count("marker_other")
             return
         key = f"salerno-{role}-observed-20261226"
         date_iso = lambda value: datetime.strptime(value, "%d-%m-%Y").date().isoformat()
         status = "documented_listing" if record else "documented_request"
-        item = dict(position=f"{key}/{OBSERVED.isoformat()}/{ordinal}", name=row[1],
+        item = dict(position=f"{key}/{OBSERVED.isoformat()}/{ordinal}", name=name,
                     identifier=row[0], form=form, status=status, status_text=status,
                     source_codes=[dict(kind="fonte", value=row[0], valid=True)],
                     application=day.isoformat(), listed=date_iso(record[4]) if record else "",
@@ -315,7 +330,7 @@ def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics
                 section_i=prior, applicant_excluded_rows=len(applications) - listed - first)
 
 
-def review(sectors: list[bytes], applicants: list[bytes], *, audit=None, positions=None, diagnostics=None) -> dict:
+def review(sectors: list[bytes], applicants: list[bytes], *, audit=None, positions=None, diagnostics=None, spacing=False) -> dict:
     """Input sector parameters 3–12, then application pages 1–53 in order."""
     try:
         _check(len(sectors) == 10 and len(applicants) == _PAGES)
@@ -326,7 +341,7 @@ def review(sectors: list[bytes], applicants: list[bytes], *, audit=None, positio
         pages = [_table(raw, i, applicants=True) for i, raw in enumerate(applicants, 1)]
         _check(len(set(pages)) == _PAGES and sum(map(len, pages)) == _APPLICATIONS)
         result = _reconcile(listed, [row for page in pages for row in page], audit,
-                            positions=positions, diagnostics=diagnostics)
+                            positions=positions, diagnostics=diagnostics, spacing=spacing)
         _check(result["listed"] >= 10 and result["applicant"] >= 10)
         return result
     except Exception:
