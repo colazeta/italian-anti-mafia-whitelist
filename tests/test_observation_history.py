@@ -126,3 +126,30 @@ def test_documentary_candidates_and_exceptions(history, monkeypatch):
         assert item["application"] == "2022-01-12" and not item["listed"]
         assert item["status"] == "documented_request" and not item["identifier"]
     assert exceptions(meta, [[[row]]], [[0,0,0,"unverified",None]], {(0,0):(True,False)}) == [[1,1,"date_readers"]]
+
+
+@pytest.mark.parametrize("authority", ["reggio-emilia", "reggio-calabria"])
+def test_public_reggio_fixture(history, authority, monkeypatch):
+    from white_list_archive.publishing import documentary_depth as depth, companies
+    from white_list_archive.publishing.public_artifact import validate_position
+    import company_index
+    key = authority + "-observed-20261221"
+    src = depth.reggio_source(key)
+    listed = src["population_scope"] == "listed"
+    status = "documented_listing" if listed else "documented_request"
+    day = src["reference_date"]
+    items = [[key, day, dict(position=f"{key}/{day}/{n+1}", name="ALFA SRL" if n else "",
+              form="SRL" if n else "", identifier="", source_codes=[], sections=[], expiry="",
+              listed=day if listed else "", application="" if listed else day,
+              status=status, status_text=status)] for n in range(src["presences"])]
+    from white_list_archive.publishing.source_positions import literal
+    for _, _, row in items[1:]:
+        row["form"] = literal(row["name"], companies)
+    body = companies.encode(items)
+    with pytest.raises(ValueError):
+        company_index.reggio_series(key, body)
+    monkeypatch.setitem(depth.REGGIO, key, (*depth.REGGIO[key][:4], companies.digest(body), len(body)))
+    group = company_index.reggio_series(key, body)
+    assert depth.source_cells(src, group) == {}
+    with pytest.raises(ValueError):
+        validate_position(group, dict(group["rows"][0], expiry=day), set())
