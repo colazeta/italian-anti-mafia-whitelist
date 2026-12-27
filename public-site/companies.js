@@ -7,8 +7,13 @@ window.createCompanyIndex=async function(data){
     listed:'Iscritta',
     renewal_update_in_progress:'Rinnovo o aggiornamento',
     renewal_requested:'Rinnovo richiesto',
-    pending:'Domanda di iscrizione'
+    pending:'Domanda di iscrizione',
+    cancellation_related:'Riferimento a cancellazione',
+    expired_observed:'Scadenza osservata',
+    rejected_or_denied:'Rigetto o diniego nella fonte',
+    other_or_unknown:'Altro o non determinato'
   };
+  const sourceCodes=r=>(r.source_codes||[]).map(c=>c.kind+' '+c.value+(c.valid?'':' · controllo formale fallito')).join(' | ');
   const keys=new Set();
   const entries=[];
   const fold=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLocaleLowerCase('it');
@@ -32,11 +37,17 @@ window.createCompanyIndex=async function(data){
     if(keys.has(series.key))throw Error('Serie duplicata');
     keys.add(series.key);
     for(const row of series.rows){
+      if(row.position){
+        if(!text(row.position)||!row.position.startsWith(series.key+'/'+series.date+'/')||
+           !Array.isArray(row.source_codes)||row.source_codes.some(c=>!/^\d{11}$/.test(c.value)||typeof c.valid!=='boolean'||!['CF','PIVA','fonte'].includes(c.kind))||
+           !text(row.status_text)||!text(row.status)||!/^[a-z][a-z_]{0,60}$/.test(row.status))throw Error();
+
+      }
       if(!text(row.name)||!text(row.form)||!text(row.status)||!Object.hasOwn(statuses,row.status)||
-        !text(row.identifier)||!/^[0-9]{11}$/.test(row.identifier)||
+        !text(row.identifier)||(!(row.position&&row.identifier==='')&&!/^[0-9]{11}$/.test(row.identifier))||
         ![row.listed,row.expiry,row.application].every(value=>value===''||date(value))||
         !Array.isArray(row.sections)||!row.sections.every(text))throw Error();
-      entries.push({series,row,query:fold([row.name,row.source_name||'',row.abbreviation||'',row.annotation||'',row.previous_name||'',row.annotation_type||'',row.annotation_date||'',row.identifier,row.form,row.single_member?'unipersonale':''].join(' '))});
+      entries.push({series,row,query:fold([row.name,row.source_name||'',row.abbreviation||'',row.annotation||'',row.previous_name||'',row.annotation_type||'',row.annotation_date||'',row.identifier,row.position||'',...(row.source_codes||[]).map(c=>c.value),row.form,row.single_member?'unipersonale':''].join(' '))});
       if(entries.length%BATCH===0)await pause();
     }
   }
@@ -72,11 +83,11 @@ window.createCompanyIndex=async function(data){
   }
   function download(rows){
     const columns=['prefettura','registro','serie','data_fonte','denominazione','forma','identificativo',
-      'stato','data_iscrizione','scadenza','data_domanda','sezioni','fonte','denominazione_originale','annotazione_societaria','abbreviazione','unipersonale_esplicita','denominazione_precedente','tipo_annotazione','data_annotazione'];
+      'stato','data_iscrizione','scadenza','data_domanda','sezioni','fonte','denominazione_originale','annotazione_societaria','abbreviazione','unipersonale_esplicita','denominazione_precedente','tipo_annotazione','data_annotazione','id_presenza','codici_fonte','stato_fonte'];
     const lines=[columns.join(',')];
     for(const {series:s,row:r} of rows){
       lines.push([s.label,s.register,s.key,s.date,r.name,r.form,r.identifier,r.status,
-        r.listed,r.expiry,r.application,r.sections.join(' | '),s.url,r.source_name||r.name,r.annotation||'',r.abbreviation||'',r.single_member?'sì':'',r.previous_name||'',r.annotation_type||'',r.annotation_date||''].map(csvField).join(','));
+        r.listed,r.expiry,r.application,r.sections.join(' | '),s.url,r.source_name||r.name,r.annotation||'',r.abbreviation||'',r.single_member?'sì':'',r.previous_name||'',r.annotation_type||'',r.annotation_date||'',r.position||'',sourceCodes(r),r.status_text||r.status].map(csvField).join(','));
     }
     const url=URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');
@@ -171,7 +182,7 @@ window.createCompanyIndex=async function(data){
       <button class="btn" id="pos-next${bottom?'-bottom':''}" type="button" aria-label="Successiva"><span>Successiva</span></button></div></nav>`;
     view.innerHTML=`
       <div class="toolbar pos-filters" role="search" aria-label="Cerca nel registro">
-        <label class="pos-search"><span>Cerca società</span><input id="pos-query" type="search" autocomplete="off" enterkeyhint="search" spellcheck="false" placeholder="Nome, abbreviazione o codice"></label>
+        <label class="pos-search"><span>Cerca impresa</span><input id="pos-query" type="search" autocomplete="off" enterkeyhint="search" spellcheck="false" placeholder="Nome, abbreviazione o codice"></label>
         <label>Prefettura<select id="national-authority">${option('all','Tutte',presenceAuthority)}
           ${authorities.map(([k,v])=>option(k,v,presenceAuthority)).join('')}
           ${unknown()?option(presenceAuthority,'Fonte non disponibile',presenceAuthority):''}</select></label>
@@ -195,7 +206,7 @@ window.createCompanyIndex=async function(data){
         <div class="pos-options" id="pos-options">
           <label>Ordina per <select id="pos-sort"><option value="name">Nome</option><option value="date">Data più recente</option><option value="authority">Prefettura</option></select></label>
           <label>Righe <select id="pos-size"><option>25</option><option>50</option><option>100</option></select></label>
-          <button class="btn" id="company-csv" type="button">CSV società</button>
+          <button class="btn" id="company-csv" type="button">CSV presenze</button>
           <a href="#privacy">Riuso e rettifiche</a>
         </div>
       </div>
@@ -205,10 +216,10 @@ window.createCompanyIndex=async function(data){
       <div id="pos-list"></div>${pager(true)}`;
     const info=`
         <div id="company-coverage"></div>
-        <p>La selezione delle società è parziale. Un’impresa può comparire in più elenchi. Un risultato assente non indica esclusione o revoca. Verifica la posizione attuale presso la Prefettura.</p>
-        <p>Le denominazioni riportano il testo della fonte. Un campo vuoto indica che il dato non è stato verificato per questa scheda. Il controllo formale del codice non certifica l’identità della società. La vista compatta raggruppa le schede minimizzate identiche.</p>
-        <p>Il CSV include le società filtrate su tutte le pagine. Importa il codice come testo per conservare gli zeri iniziali. «Osservata» indica la data della verifica.</p>
-        <a id="company-json" href="data/companies.json" download>JSON di tutte le società</a> · <a href="#history">Storico</a>
+        <p>La selezione delle imprese è parziale. Un’impresa può comparire in più elenchi. Gli stati si riferiscono all’edizione indicata. Non documentano di per sé il motivo di un provvedimento. Verifica la posizione attuale presso la Prefettura.</p>
+        <p>Le denominazioni riportano il testo della fonte. Un campo vuoto indica che il dato non è stato verificato per questa scheda. L’ID presenza identifica una riga di un’edizione. I codici di fonte non provano che due righe riguardino la stessa impresa. La vista compatta raggruppa le schede minimizzate identiche.</p>
+        <p>Il CSV include le presenze filtrate su tutte le pagine. Importa il codice come testo per conservare gli zeri iniziali. «Osservata» indica la data della verifica.</p>
+        <a id="company-json" href="data/companies.json" download>JSON di tutte le schede</a> · <a href="#history">Storico</a>
       `;
     const sourcePanel=$('#national-sources');
     if(!national)sourcePanel.innerHTML=`<details class="national-sources" id="company-info"><summary>Fonti e file</summary>${info}</details>`;
@@ -233,8 +244,8 @@ window.createCompanyIndex=async function(data){
       const unit=scoped.length===1&&scoped[0].population==='applicant'?'domande':'righe nei documenti';
       const documents=scoped.length>0&&scoped.every(s=>s.documentary);
       const totals=partial?`${fmt(n)} schede pubblicabili su ${fmt(sourceRows)} ${unit} · Copertura parziale`:
-        national?`${fmt(n)} schede societarie · ${fmt(residual)} minimizzate · ${fmt(n+residual)} presenze`:
-        `${fmt(n)} schede societarie`;
+        national?`${fmt(n)} schede consultabili · ${fmt(residual)} minimizzate · ${fmt(n+residual)} presenze`:
+        `${fmt(n)} schede consultabili`;
       el('coverage').innerHTML=documents?
         '<strong>Copertura parziale.</strong> Stato attuale non verificato.'+
           (scoped.some(s=>s.population==='applicant')?' Una domanda non attesta un’iscrizione.':''):
@@ -268,7 +279,7 @@ window.createCompanyIndex=async function(data){
       const total=corp.reduce((sum,s)=>sum+s.total,0);
       const requests=local.find(s=>s.population==='applicant'&&!s.rows.length);
       $('#company-coverage').innerHTML=corp.length?
-        `<b>${fmt(rows)} presenze societarie</b> su ${fmt(total)} righe delle fonti · ${esc(when)}`+
+        `<b>${fmt(rows)} schede consultabili</b> su ${fmt(total)} righe delle fonti · ${esc(when)}`+
         (unknownDates?' <p>Per alcune date non è disponibile la distinzione tra riferimento e osservazione.</p>':'')+
         (presenceAuthority==='oristano'&&corp.some(s=>s.date==='2026-12-09')?
           '<p>Selezione parziale del 9 dicembre. Una società può comparire in più sezioni. Sono escluse le 70 posizioni del foglio senza intestazioni certe.</p>':'')+
@@ -295,7 +306,7 @@ window.createCompanyIndex=async function(data){
       const dates=[['Iscrizione',r.listed],['Scadenza',r.expiry],['Domanda',r.application]].filter(([,d])=>d)
         .map(([label,d])=>`<span>${label} <b>${esc(displayDate(d))}</b></span>`).join('');
       return `<details>${head(r.name||'Denominazione omessa',s,r.status)}
-        <div class="pos-fields"><span>Codice societario <b>${esc(r.identifier)}</b></span><span>${esc(r.form)}${r.single_member?' unipersonale':''}</span>
+        <div class="pos-fields">${r.position?'<span>Identificativi di fonte <b>'+esc(sourceCodes(r)||'Non esposti')+'</b></span><span>ID presenza <b>'+esc(r.position)+'</b></span><span>Stato nell’edizione <b>'+esc(r.status_text===r.status?statuses[r.status]:r.status_text)+'</b></span>':'<span>Codice societario <b>'+esc(r.identifier)+'</b></span>'}<span>${esc(r.form||'Forma non determinata')}${r.single_member?' unipersonale':''}</span>
         ${r.abbreviation?'<span>Abbreviazione <b>'+esc(r.abbreviation)+'</b></span>':''}
         ${r.previous_name?'<span>Denominazione precedente <b>'+esc(r.previous_name)+'</b></span>':''}
         ${r.annotation&&!r.previous_name?'<span>Annotazione societaria <b>'+esc(r.annotation)+'</b></span>':''}
@@ -331,7 +342,7 @@ window.createCompanyIndex=async function(data){
       const initial=positionDefaults();
       el('clear').classList.toggle('idle',presenceAuthority==='all'&&Object.keys(initial).every(key=>filters[key]===initial[key]));
       $('#company-csv').disabled=!companies.length;
-      $('#company-csv').textContent='CSV società ('+fmt(companies.length)+')';
+      $('#company-csv').textContent='CSV presenze ('+fmt(companies.length)+')';
       draw();
     }
     const weight=e=>e.anonymous&&!grouped()?e.n:1;
