@@ -152,7 +152,7 @@ def _office(values: dict[str, str]) -> str:
     return _clean(" ".join(part for part in (values["municipality"], values["street"], values["number"]) if part))
 
 
-def parse_bergamo_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
+def parse_bergamo_applicants(path: Path, cfg: dict[str, Any], *, private_positions: bool = False) -> ParsedBatch:
     if cfg.get("reference_date") != _REFERENCE_DATE:
         raise RuntimeError(f"{cfg['source_key']}: unexpected reference date {cfg.get('reference_date')!r}")
     rows = _rows(path, kind="applicant", page_counts=_APPLICANT_PAGE_COUNTS, source_key=cfg["source_key"])
@@ -192,6 +192,10 @@ def parse_bergamo_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
             },
         )
         record["identifiers"] = identifiers
+        if private_positions:
+            # This is the data band extracted on the actual PDF page, not
+            # the ordinal of the national observation. Keep normal output intact.
+            record["source_fields"]["physical_locator"] = f"p{page}:r{row}"
         records.append(record)
     if blank_dates != _APPLICANT_BLANK_APPLICATIONS:
         raise RuntimeError(f"{cfg['source_key']}: reviewed blank-date set drift: {sorted(blank_dates)!r}")
@@ -218,7 +222,7 @@ def parse_bergamo_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
     })
 
 
-def parse_bergamo_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
+def parse_bergamo_listed(path: Path, cfg: dict[str, Any], *, private_positions: bool = False) -> ParsedBatch:
     if cfg.get("reference_date") != _REFERENCE_DATE:
         raise RuntimeError(f"{cfg['source_key']}: unexpected reference date {cfg.get('reference_date')!r}")
     rows = _rows(path, kind="listed", page_counts=_LISTED_PAGE_COUNTS, source_key=cfg["source_key"])
@@ -259,6 +263,10 @@ def parse_bergamo_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
             },
         )
         record["identifiers"] = identifiers
+        if private_positions:
+            # This is the data band extracted on the actual PDF page, not
+            # the ordinal of the national observation. Keep normal output intact.
+            record["source_fields"]["physical_locator"] = f"p{page}:r{row}"
         records.append(record)
     if blank_activities != _LISTED_BLANK_ACTIVITY:
         raise RuntimeError(f"{cfg['source_key']}: reviewed blank-activity set drift: {sorted(blank_activities)!r}")
