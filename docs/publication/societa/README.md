@@ -315,3 +315,25 @@ Resta una riga con un possibile indicatore di recapito nel campo nome.
 Il derivato sostitutivo di 432.984 byte ha impronta
 `1af13c1104bf8097f380e760ff129c8b9d82333f5821e3f701003b60905edb19`.
 Il totale resta 1.048. Nessuna nuova valutazione sullo stato corrente.
+
+### Edizioni con una, due o tre presenze residue · 27 dicembre 2026
+
+La selezione parte dall'indice con impronta
+`0872cec34e6629384972f142ec01e142ec014314108ff837c1cdf66ae2e1fbc7`.
+Le 41 osservazioni di 25 autorità sono già comprese nei totali. Le serie
+sostitutive e Salerno richiedono un riscontro distinto. Ogni riga è vincolata
+a serie, edizione, ordinale e impronta integrale dei campi pubblici.
+Si riportano le denominazioni del registro già distribuito, comprese
+sigle, punteggiatura e caratteri incerti. Per ditte e società di persone
+si conserva la denominazione di fonte, senza altri riferimenti a persone.
+Sono esclusi codici, recapiti, sedi e note. La forma può rimanere vuota.
+La presenza descrive l'edizione e non certifica lo stato attuale.
+
+A Pistoia le righe 13 e 33 contengono più record nella cella del nome.
+Si usano i frammenti della prima impresa solo dopo riscontro con il codice
+e la data della domanda. A Barletta-Andria-Trani la riga 463 è integrata
+dalla 328 della stessa serie sulla base del codice e di entrambe le date.
+Gli stati restano separati. A Caltanissetta si esclude dalla visualizzazione
+la nota sulla denominazione precedente senza modificarne l'originale.
+Per rettificare una decisione, riesaminare l'originale e la proiezione
+prima di sostituire l'impronta. Una nuova edizione non eredita la decisione.

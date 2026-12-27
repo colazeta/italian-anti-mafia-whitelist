@@ -323,7 +323,8 @@ def recover_positions(data, records, original):
     from white_list_archive.publishing.reviewed_initials import CELLS
     from residual_review import difference, detail
     from white_list_archive.publishing.field_boundaries import display_name, trade_form
-    keys = {k for k, _, _ in CELLS} & original
+    from white_list_archive.publishing.small_positions import APPROVED, recover_name
+    keys = {k for k, _, _ in CELLS.keys() | APPROVED.keys()} & original
     sources = defaultdict(list)
     for record in records:
         if record["source_key"] in keys:
@@ -333,17 +334,25 @@ def recover_positions(data, records, original):
         if key not in keys:
             continue
         for ordinal, record in difference(sources[key], group):
-            name = display_name(key, record["name"])
-            if CELLS.get((key, group["date"], ordinal)) != name:
-                continue
+            identity = key, group["date"], ordinal
             status, listed, expiry, application, sections = detail(record)
-            form = trade_form(name, companies)
-            if not form or status not in companies.STATUS:
-                raise ValueError("Unexpected reviewed position")
-            group["rows"].append(dict(position=f'{key}/{group["date"]}/{ordinal}',
+            if identity in APPROVED:
+                name = recover_name(sources[key], ordinal, companies)
+                form, proof = APPROVED[identity]
+            else:
+                name = display_name(key, record["name"])
+                if CELLS.get(identity) != name:
+                    continue
+                form = trade_form(name, companies)
+                if not form or status not in companies.STATUS:
+                    raise ValueError("Unexpected reviewed position")
+            item = dict(position=f'{key}/{group["date"]}/{ordinal}',
                 name=name, form=form, status=status, status_text=status, listed=listed,
                 expiry=expiry, application=application, sections=list(sections),
-                identifier="", source_codes=[]))
+                identifier="", source_codes=[])
+            if identity in APPROVED and digest(encode(item)) != proof:
+                raise ValueError("Reviewed position drift")
+            group["rows"].append(item)
         group["rows"].sort(key=encode)
 
 

@@ -562,3 +562,30 @@ def test_field_boundaries():
     assert display_name("modena-provincial-listed", "(cid:9)TEST SRL") == "TEST SRL"
     assert display_name("other", "(cid:9)TEST SRL") == "(cid:9)TEST SRL"
     assert trade_form("+ TEST SRL", ci.companies) is None
+
+
+def test_reviewed_residue_binds_each_field(monkeypatch):
+    from white_list_archive.publishing.public_artifact import validate_position
+    from white_list_archive.publishing.small_positions import APPROVED
+    group = dict(key="sample-listed", date="2026-09-11", total=2)
+    item = dict(position="sample-listed/2026-09-11/1", form="SRL", name="TEST.IT SRL",
+                status="listed", status_text="listed", identifier="", source_codes=[],
+                listed="", expiry="", application="", sections=[])
+    monkeypatch.setitem(APPROVED, ("sample-listed",group["date"],1),
+                        ("SRL",ci.digest(ci.encode(item))))
+    validate_position(group, item, set())
+    for change in (dict(name="OTHER.IT SRL"),dict(expiry="2027-01-01"),
+                   dict(position="sample-listed/2026-09-11/2"),dict(identifier="12345678901")):
+        with pytest.raises(ValueError):
+            validate_position(group,dict(item,**change),set())
+
+
+def test_mixed_application_requires_own_date_and_code():
+    from white_list_archive.publishing.small_positions import recover_name
+    from types import SimpleNamespace
+    parser = SimpleNamespace(_identifier=lambda row: "123", _date=lambda day:day)
+    row = dict(name="Monsummano ETRURIA TRASPORTI Terme (PT), • autotrasporti per in 123 11.05.2026 s.r.l.s. Viale X",
+               application_date="2026-05-11",source_key="pistoia-applicants")
+    assert recover_name([row]*13,13,parser)=="ETRURIA TRASPORTI s.r.l.s."
+    with pytest.raises(ValueError):
+        recover_name([dict(row,application_date="2026-05-12")]*13,13,parser)
