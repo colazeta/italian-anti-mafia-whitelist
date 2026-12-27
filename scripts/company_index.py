@@ -445,7 +445,7 @@ def checked_small(body):
     if len(entries) != SMALL_COUNT or len({r["position"] for _,_,r in entries}) != SMALL_COUNT:
         raise ValueError("Invalid residual count")
     for key, day, row in entries:
-        if confirmed_cagliari(key, day, row):
+        if confirmed_cagliari(key, day, row, companies):
             continue
         if (row["identifier"] or row["source_codes"] or not row["name"]
                 or not row["position"].startswith(f"{key}/{day}/")

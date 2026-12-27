@@ -176,9 +176,8 @@ SPELLINGS = {
 
 
 
-def confirmed_cagliari(key, day, row):
+def confirmed_cagliari(key, day, row, parser):
     """Pin the complete observation, including its ordinal and empty name."""
-    from .companies import digest, encode
     return ((key, day) == ("cagliari-listed", "2026-12-13")
             and row["name"] == "" and row["identifier"] == "" and row["source_codes"] == []
-            and digest(encode(row)) == "12a95d084618f3944578972562c673c3cbdcaf58a20734203317e81aac8e21e8")
+            and parser.digest(parser.encode(row)) == "12a95d084618f3944578972562c673c3cbdcaf58a20734203317e81aac8e21e8")

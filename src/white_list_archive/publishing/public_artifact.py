@@ -292,7 +292,7 @@ def validate_position(group, row, seen):
         from .field_boundaries import trade_form
         literal = trade_form
     matched = matched_form(group["key"], group["date"], row["name"])
-    if confirmed_cagliari(group["key"], group["date"], row):
+    if confirmed_cagliari(group["key"], group["date"], row, companies):
         form = ""
     elif matched is not None and row["identifier"] == "" and row["source_codes"] == []:
         form = matched

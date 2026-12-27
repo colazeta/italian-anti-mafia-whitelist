@@ -634,7 +634,7 @@ def test_cagliari_blank_is_never_an_edition_wide_exception(monkeypatch):
     key, day = "cagliari-listed", "2026-12-13"
     row = dict(position=f"{key}/{day}/1",name="",form="",identifier="",source_codes=[],
                listed="",expiry="",application="",sections=[],status="listed",status_text="listed")
-    assert not confirmed_cagliari(key, day, row)
+    assert not confirmed_cagliari(key, day, row, ci.companies)
     body = ci.encode([[key,day,row]])
     for field,value in (("SMALL_COUNT",1),("SMALL_SIZE",len(body)),("SMALL_SHA",ci.digest(body))):
         monkeypatch.setattr(ci,field,value)
