@@ -28,7 +28,7 @@ def clean(value):
     return ''.join(str(value or '').upper().split())
 
 
-def pdf_rows(path, width, seat, column, name=0, status=None, *, coordinates=False):
+def pdf_rows(path, width, seat, column, name=0, status=None, *, coordinates=False, evidence=None):
     import fitz
     import pdfplumber
 
@@ -50,6 +50,9 @@ def pdf_rows(path, width, seat, column, name=0, status=None, *, coordinates=Fals
                 return clean(''.join(w[4] for w in words if a < (w[0]+w[2])/2 < c and b < (w[1]+w[3])/2 < d))
 
             for ordinal, (grid, row) in enumerate(zip(table.rows, table.extract(), strict=True)):
+                if evidence is not None and len(row) == width:
+                    evidence[i, ordinal] = tuple(bool(grid.cells[k]) and clean(row[k]) == read(grid.cells[k])
+                                                  for k in (name, column))
                 if len(row) != width or not clean(row[name]) or not clean(row[seat]):
                     continue
                 if status is not None and (clean(row[status]) != 'ISCRITTA' or read(grid.cells[status]) != 'ISCRITTA'):
