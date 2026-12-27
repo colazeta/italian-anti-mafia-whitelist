@@ -176,7 +176,7 @@ async function checkCsv(page,series){
         assert.match(info,/Data di osservazione|Osservazioni dal/);
         for(const s of observed)assert.ok(info.includes('Fonte consultata il '+displayDate(s.date)));
         assert.equal(await total(),observed.reduce((sum,s)=>sum+s.rows.length,0));
-        if(observed.some(s=>s.rows.length))assert.match(await table.first().getAttribute('aria-label'),/Fonte consultata il/);
+        if(observed.some(s=>s.rows.length))assert.match(await table.first().locator('summary').getAttribute('aria-label'),/Fonte consultata il/);
         assert.ok(await fits());
         if(width===1440&&key==='potenza')await checkCsv(page,observed);
       }
