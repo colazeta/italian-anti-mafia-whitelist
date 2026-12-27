@@ -108,6 +108,15 @@ window.createCompanyIndex=async function(data){
     ['listed','Iscritte'],['applicant','Richiedenti'],
     ['listed_and_applicant','Iscritte e richiedenti'],['operational_mixed','Elenco misto']
   ]);
+  const observedPositions=new Map([["reggio-emilia-observed-20261221",["reggio-emilia","listed",1000]],
+    ["reggio-calabria-observed-20261221",["reggio-calabria","applicant",669]],
+    ["livorno-observed-20261221",["livorno","listed",155]],
+    ["nuoro-observed-20261221",["nuoro","listed",285]],
+    ["pavia-observed-20261221",["pavia","listed",219]],
+    ["massa-carrara-observed-20261221",["massa-carrara","listed",130]],
+    ["rimini-observed-20261221",["rimini","listed",426]],
+    ["treviso-observed-20261221",["treviso","applicant",57]],
+    ["teramo-observed-20261221",["teramo","applicant",282]]]);
   const seriesLabel=s=>s.documentary?(s.population==='listed'?'Iscrizioni':'Domande'):
     `${populations.get(s.population)||s.population} · ${registerLabel(s.register)}`;
   // Keep each residual cohort as one counted group. Expand only the requested
@@ -127,9 +136,9 @@ window.createCompanyIndex=async function(data){
       let s=byKey.get(key);
       if(n.coverage==='documentary_only'&&s){
         const label={listed:'documented_listing',applicant:'documented_request'}[n.population_scope];
-        const reggio=(key==='reggio-emilia-observed-20261221'&&n.authority_key==='reggio-emilia'&&n.population_scope==='listed'&&n.presences===1000)||
-          (key==='reggio-calabria-observed-20261221'&&n.authority_key==='reggio-calabria'&&n.population_scope==='applicant'&&n.presences===669);
-        if(n.date_basis!=='observation'||(reggio?n.reference_date!=='2026-12-21'||s.rows.length!==n.presences:
+        const pinned=observedPositions.get(key);
+        const matches=pinned&&pinned[0]===n.authority_key&&pinned[1]===n.population_scope&&pinned[2]===n.presences;
+        if(n.date_basis!=='observation'||(pinned?(!matches||n.reference_date!=='2026-12-21'||s.rows.length!==n.presences):
            n.authority_key!=='salerno'||n.reference_date!=='2026-12-26')||
            s.authority!==n.authority_key||s.register!==n.register_key||s.population!==n.population_scope||
            s.date!==n.reference_date||s.total!==n.presences||s.url!==n.source_url||!label||
@@ -173,7 +182,7 @@ window.createCompanyIndex=async function(data){
            s.population===row.population_scope&&s.date===row.reference_date)dates.set(s.key,row);
       }
     }
-    const isObserved=s=>dates.get(s.key)?.date_basis==='observation'||['reggio-emilia-observed-20261221','reggio-calabria-observed-20261221'].includes(s.key)&&s.date==='2026-12-21'||s.key.startsWith('salerno-')&&s.date==='2026-12-26';
+    const isObserved=s=>dates.get(s.key)?.date_basis==='observation'||observedPositions.has(s.key)&&s.date==='2026-12-21'||s.key.startsWith('salerno-')&&s.date==='2026-12-26';
     const datePrefix=s=>isObserved(s)?'Osservata il ':'';
     const labelsByStatus=national?{...statuses,withheld:'Stato non esposto',
       documented_request:'Domanda documentata',documented_listing:'Iscrizione riportata'}:statuses;
@@ -257,12 +266,12 @@ window.createCompanyIndex=async function(data){
       const sourceRows=scoped.reduce((sum,s)=>sum+s.total,0);
       const unit=scoped.length===1&&scoped[0].population==='applicant'?'domande':'righe nei documenti';
       const documents=scoped.length>0&&scoped.every(s=>s.documentary);
-      const reggioOnly=scoped.length>0&&scoped.every(s=>['reggio-emilia-observed-20261221','reggio-calabria-observed-20261221'].includes(s.key));
+      const observedOnlyGroup=scoped.length>0&&scoped.every(s=>observedPositions.has(s.key));
       const totals=partial?`${fmt(n)} schede pubblicabili su ${fmt(sourceRows)} ${unit} · Copertura parziale`:
         national?`${fmt(n)} schede consultabili · ${fmt(residual)} minimizzate · ${fmt(n+residual)} presenze`:
         `${fmt(n)} schede consultabili`;
       el('coverage').classList.toggle('partial',partial||documents);
-      el('coverage').innerHTML=documents||reggioOnly?
+      el('coverage').innerHTML=documents||observedOnlyGroup?
         '<strong>Copertura parziale.</strong> Stato attuale non verificato.'+
           (scoped.some(s=>s.population==='applicant')?' Una domanda non attesta un’iscrizione.':''):
         `<strong>${totals}</strong>`+
@@ -328,7 +337,7 @@ window.createCompanyIndex=async function(data){
         ${r.annotation&&!r.previous_name?'<span>Annotazione societaria <b>'+esc(r.annotation)+'</b></span>':''}
         ${r.annotation_date?'<span>Data annotazione <b>'+esc(r.annotation_date)+'</b></span>':''}
         ${r.source_name&&r.source_name!==r.name?'<span>Testo della fonte <b>'+esc(r.source_name)+'</b></span>':''}
-        ${r.status==='documented_request'&&s.authority==='reggio-calabria'?'<span>Domanda riportata · esito non verificato</span>':r.status==='documented_request'?'<span>Prima istanza · stato attuale non indicato</span>':''}
+        ${r.status==='documented_request'&&observedPositions.has(s.key)?'<span>Domanda riportata · esito non verificato</span>':r.status==='documented_request'?'<span>Prima istanza · stato attuale non indicato</span>':''}
         <span>${esc(seriesLabel(s))}</span>${dates}
         ${r.sections.length?'<span>Sezioni '+esc(r.sections.join(' · '))+'</span>':''}
         <span>${source(s,'Fonte ufficiale')} · ${esc(datePrefix(s)+displayDate(s.date))}</span></div></details>`;
@@ -388,7 +397,7 @@ window.createCompanyIndex=async function(data){
           <dl class="key-dates">${field('Domanda',r.application&&displayDate(r.application))}
           ${field('Iscrizione',r.listed&&displayDate(r.listed))}
           ${field('Scadenza indicata',r.expiry&&displayDate(r.expiry))}</dl>
-          ${r.status==='documented_request'&&s.authority==='reggio-calabria'?'Domanda riportata · esito non verificato':r.status==='documented_request'?'Prima istanza · stato attuale non indicato':''}
+          ${r.status==='documented_request'&&observedPositions.has(s.key)?'Domanda riportata · esito non verificato':r.status==='documented_request'?'Prima istanza · stato attuale non indicato':''}
           <dl>
           ${field('Forma giuridica',r.form)}${field('Sezioni riportate',r.sections.join(' · '))}
           ${field('Codice societario',r.identifier)}</dl>
