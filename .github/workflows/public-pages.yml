@@ -320,7 +320,7 @@ jobs:
         run: |
           test -n "$PUBLIC_SITE_URL"
           npm install --no-save --package-lock=false playwright@1.55.0
-          npx playwright install --with-deps chromium
+          npx playwright install chromium
           node tests/live_screenshots.cjs
       - uses: actions/upload-artifact@v6
         if: always()
