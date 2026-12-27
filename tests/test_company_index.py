@@ -250,3 +250,20 @@ def test_live_index_verification_uses_only_standard_library():
     subprocess.run([sys.executable, "-S", "-c",
                     "from white_list_archive.publishing.public_artifact import index_summary"],
                    env=dict(os.environ, PYTHONPATH="src"), check=True)
+
+
+def test_activity_dictionary_does_not_override_personal_signals():
+    from white_list_archive.publishing.public_artifact import qualified_stem
+    assert qualified_stem("ALFA CATERING SRL UNIPERSONALE") == "ALFA CATERING SRL"
+    assert not qualified_stem("CATERING DI ALFA SRL UNIPERSONALE")
+    assert not qualified_stem("ALFA BETA CATERING SRL UNIPERSONALE")
+    assert not qualified_stem("A ALFA CATERING SRL UNIPERSONALE")
+
+
+def test_punctuation_variants_preserve_source_spelling():
+    raw = dict(identifiers=["12345678903"], identifier_field_raw="12345678903")
+    names = ["ALFA SRL UNIPERSONALE", "Alfa SRL Unipersonale"]
+    rows = [dict(raw, source_key=k, name=n) for k, n in zip("ab", names)]
+    extra = {k: [(("SRL", "ALFA"), dict(identifier="12345678903", name=""))] for k in "ab"}
+    assert ci.restore_names({"records": rows}, extra) == 2
+    assert [extra[k][0][1]["name"] for k in "ab"] == names
