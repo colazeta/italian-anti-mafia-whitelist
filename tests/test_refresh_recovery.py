@@ -80,7 +80,8 @@ class Recovery(unittest.TestCase):
         for count in (5, 4):
             self.event(self.active)
             pages.return_value = {"live_files_verified": dict.fromkeys("abcde"[:count])}
-            checks.side_effect = ["revision", b'{"robots": {}}',\n                                  json.dumps(dict(robot_revision="revision", selector=tag)), b"{}"]
+            checks.side_effect = ["revision", b'{"robots": {}}',
+                                  json.dumps(dict(robot_revision="revision", selector=tag)), b"{}"]
             with redirect_stdout(StringIO()) as output:
                 self.assertEqual(ops.main(), 0 if count == 5 else 1)
             lines = output.getvalue().splitlines()
