@@ -101,6 +101,27 @@ class ReplayTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reconcile([raw], [dict(selected, capture_sha256="changed")])
 
+    def test_workbook_group_membership_is_not_an_observation_ordinal(self):
+        row = {k: "a" for k in (
+            "source_key", "authority_key", "register_key", "reference_date",
+            "capture_sha256", "population_scope", "source_row_ordinal", "name",
+            "identifier_field_raw", "source_status", "observed_listing_date",
+            "observed_expiry_date", "application_date", "record_locator",
+            "parser_name", "parser_version",
+        )}
+        for key in ("brescia-listed", "brescia-applicants"):
+            selected = dict(row, source_key=key)
+            raw = dict(selected, source_fields={"private_workbook_rows": [5, 18]})
+            result = reconcile([raw], [selected])["a"]
+            self.assertEqual(result["positions"], ["s1:r5", "s1:r18"])
+            self.assertEqual(result["precision"], "row")
+            for bad in (None, [], [True], [0], ["5"], [5, 5]):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    reconcile([dict(raw, source_fields={"private_workbook_rows": bad})], [selected])
+            second = dict(selected, record_locator="b", source_row_ordinal=2)
+            with self.assertRaises(ValueError):
+                reconcile([raw, dict(second, source_fields={"private_workbook_rows": [18]})], [selected, second])
+
     def test_quarantined_sources_remain_unavailable(self):
         before = {"observed": 3, "derived": 2, "unavailable": 7}
         outcome = combined_coverage(
@@ -155,3 +176,40 @@ class ReplayTest(unittest.TestCase):
         for invalid in ({"observed": -1}, {"unavailable": True}, {"other": 1}):
             with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                 series_coverage(invalid)
+
+
+def test_local_content_addressed_workbook_uses_typed_private_path(tmp_path, monkeypatch):
+    import hashlib
+    import openpyxl
+    from test_reviewed_publication_isolation import script
+
+    worker = script("replay_field_evidence")
+    workbook = openpyxl.Workbook()
+    workbook.active.append(["synthetic"])
+    typed = tmp_path / "synthetic.xlsx"
+    workbook.save(typed)
+    raw = typed.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    original = tmp_path / digest
+    typed.rename(original)
+    cfg = {
+        "source_key": "brescia-listed", "authority_key": "brescia",
+        "resource_url": "https://prefettura.interno.gov.it/test.xlsx",
+        "sha256": digest, "expected_source_rows": 1,
+    }
+    selected = [{"record_locator": "a", "capture_sha256": digest}]
+    monkeypatch.setattr(worker, "review", lambda row: {"locator": {"state": "unavailable"}})
+
+    def verify(path, config, rows):
+        assert path.suffix == ".xlsx" and path.read_bytes() == raw
+        with path.open("rb") as stream:
+            book = openpyxl.load_workbook(stream, read_only=True)
+            assert book.active["A1"].value == "synthetic"
+            book.close()
+        return {"a": {"precision": "row"}}
+
+    monkeypatch.setattr(worker, "replay", verify)
+    assert worker.run(cfg, selected, tmp_path) == ("brescia-listed", {"row": 1})
+    assert original.read_bytes() == raw
+    original.write_bytes(b"changed")
+    assert worker.run(cfg, selected, tmp_path) == ("brescia-listed", {"changed_or_unverified": 1})

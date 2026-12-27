@@ -1,3 +1,5 @@
+import hashlib
+
 from datetime import date
 from pathlib import Path
 
@@ -115,6 +117,17 @@ def test_brescia_listed_groups_exact_identity_across_office_variants_and_preserv
     assert repeated[0]["source_fields"]["registered_office_variants"] == ["Brescia via Uno", "Brescia, Via Uno n. 1"]
     assert len(repeated[0]["requested_activities"]) == 2
 
+    cfg = _cfg("brescia_listed", "brescia-listed", "listed")
+    cfg["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    ordinary = bs.parse_brescia_listed(path, cfg)
+    replayed = bs.replay_september_positions(path, cfg)
+    assert replayed.diagnostics == ordinary.diagnostics
+    assert next(r for r in replayed.records if r["name"] == "RIPETUTA SRL")["source_fields"]["private_workbook_rows"] == [5, 10]
+    for private, public in zip(replayed.records, ordinary.records, strict=True):
+        assert "private_workbook_rows" not in public["source_fields"]
+        private["source_fields"].pop("private_workbook_rows")
+        assert private == public
+
     admg = next(record for record in batch.records if record["name"] == "ADMG SRL")
     assert admg["identifier_field_raw"] == ""
     assert admg["identifiers"] == []
@@ -154,6 +167,20 @@ def test_brescia_applicant_exact_duplicate_collapses_but_blank_dates_remain_pend
     assert all(record["source_status"] == "pending" for record in batch.records)
     blank = next(record for record in batch.records if record["name"] == "DUPLICATA SRL")
     assert blank["application_date"] == ""
+    cfg = _cfg("brescia_applicants", "brescia-applicants", "applicant")
+    cfg["sha256"] = hashlib.sha256(path.read_bytes()).hexdigest()
+    ordinary = bs.parse_brescia_applicants(path, cfg)
+    replayed = bs.replay_september_positions(path, cfg)
+    assert replayed.diagnostics == ordinary.diagnostics
+    assert next(r for r in replayed.records if r["name"] == "DUPLICATA SRL")["source_fields"]["private_workbook_rows"] == [3, 4]
+    assert next(r for r in replayed.records if r["name"] == "DATATA SRL")["source_fields"]["private_workbook_rows"] == [5]
+    for private, public in zip(replayed.records, ordinary.records, strict=True):
+        assert "private_workbook_rows" not in public["source_fields"]
+        private["source_fields"].pop("private_workbook_rows")
+        assert private == public
+    import pytest
+    with pytest.raises(ValueError):
+        bs.replay_september_positions(path, {**cfg, "sha256": "0" * 64})
 
 
 def test_brescia_unknown_date_typography_and_update_fail_closed(tmp_path: Path, monkeypatch):

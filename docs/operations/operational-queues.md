@@ -271,3 +271,7 @@ In national il residuo è la differenza rispetto alle schede della stessa serie.
 In documentary_only l'intero gruppo è documentale. Nessuna categoria spiega
 da sola la causa individuale. Per #760 occorre ancora confrontare gli originali
 e le esclusioni in ambiente riservato. Nessuna nuova edizione attribuita.
+
+### Localizzazione storica dei gruppi XLSX di Brescia (#723)
+
+Il replay semantico può ricostruire i membri fisici dei gruppi della selezione del 10 settembre 2026 con il lettore originario, solo sui byte corrispondenti al pin. Il riferimento `s1:rN` identifica la riga effettiva del primo foglio già verificato dal parser, non l'ordinale dell'osservazione aggregata. Il controllo richiede copertura e unicità delle righe fisiche, corrispondenza delle osservazioni selezionate e rifiuta impronte diverse. I riferimenti esistono solo nel replay; l'output produttivo e le decisioni di pubblicazione restano invariati. Contabilizzare l'incremento soltanto dopo la prova del censimento semantico; se l'originale non è disponibile o non coincide, mantenere il residuo.

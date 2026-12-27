@@ -1,4 +1,4 @@
-"""Replay selected PDFs without a production database or a public row export."""
+"""Replay selected PDFs and pinned workbooks without a database or public row export."""
 
 import argparse
 import json
@@ -33,10 +33,11 @@ def run(cfg, rows, directory):
         return key, {"already_covered": len(rows)}
     url = cfg["resource_url"]
     target = urlparse(url)
+    suffix = ".xlsx" if cfg["authority_key"] == "brescia" else ".pdf"
     if (
         target.scheme != "https"
         or target.netloc != "prefettura.interno.gov.it"
-        or not target.path.lower().endswith(".pdf")
+        or not target.path.lower().endswith(suffix)
         or target.query
         or target.fragment
     ):
@@ -46,11 +47,17 @@ def run(cfg, rows, directory):
     ):
         raise ValueError("Selected edition mismatch")
     with tempfile.TemporaryDirectory() as work:
-        path = Path(work) / "source.pdf"
+        path = Path(work) / ("source" + suffix)
         if directory is not None:
-            path = directory / cfg["sha256"]
-            if not path.is_file():
+            original = directory / cfg["sha256"]
+            if not original.is_file():
                 return key, {"missing_original": len(pending)}
+            if suffix == ".xlsx":
+                # Content-addressed names have no extension. The XLSX reader
+                # requires a typed path; copy in the private temporary directory.
+                path.write_bytes(original.read_bytes())
+            else:
+                path = original
         else:
             try:
                 path.write_bytes(public_snapshot.download(url, 32 * 1024 * 1024))

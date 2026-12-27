@@ -17,6 +17,7 @@ MODULES = {
     "trento": "trento_tables",
     "perugia": "perugia_tables_november",
     "torino": "torino_tables",
+    "brescia": "brescia_openxml",
 }
 
 
@@ -66,6 +67,7 @@ def reconcile(parsed, selected):
         raise ReplayMismatch("Observation denominator mismatch")
     result = {}
     torino_positions = set()
+    workbook_positions = set()
     for raw in parsed:
         key = raw["record_locator"]
         if key not in lookup or key in result:
@@ -108,6 +110,18 @@ def reconcile(parsed, selected):
                 raise ReplayMismatch("Repeated Torino data-row coordinate")
             torino_positions.add(identity)
             locators = [position]
+        elif row["source_key"] in {"brescia-listed", "brescia-applicants"}:
+            members = fields.get("private_workbook_rows")
+            if not isinstance(members, list) or not members:
+                raise ReplayMismatch("Missing workbook group membership")
+            locators = []
+            for n in members:
+                position = f"s1:r{_positive(n)}"
+                identity = (row["source_key"], position)
+                if identity in workbook_positions:
+                    raise ReplayMismatch("Repeated workbook source coordinate")
+                workbook_positions.add(identity)
+                locators.append(position)
         else:
             locators = pointers(fields)
         if not locators:
@@ -148,7 +162,8 @@ def replay(path, cfg, selected):
         raise ReplayMismatch("Unexpected source")
     module = importlib.import_module("white_list_archive.parsers." + MODULES[authority])
     parser = getattr(module, "parse_" + authority + "_" + kind)
-    batch = parser(path, cfg)
+    batch = (module.replay_september_positions(path, cfg)
+             if authority == "brescia" else parser(path, cfg))
     parsed = batch.records
     if authority == "caserta":
         pages, width = (89, 9) if kind == "listed" else (68, 8)
