@@ -555,11 +555,27 @@ def freshness_summary(series, scopes, roster, reports, now):
     return "\n".join(summary + [line for _, line in sorted(table)]) + "\n"
 
 
+def confirm_during_rollout(confirm):
+    """Retry the complete byte comparison once during a concurrent Pages push."""
+    try:
+        return confirm(public_snapshot.PAGES_URL)
+    except ValueError as exc:
+        if str(exc) != "Live national register mismatch" or not os.environ.get("GH_TOKEN"):
+            raise
+        runs = json.loads(api("workflows/public-pages.yml/runs?branch=main&event=push&per_page=5"))
+        if not any(run["status"] in {"queued", "in_progress", "waiting", "pending"}
+                   for run in runs["workflow_runs"]):
+            raise
+        print("National register differs during Pages rollout. Rechecking in 180 seconds.")
+        time.sleep(180)
+        return confirm(public_snapshot.PAGES_URL)
+
+
 def verify_national(*, with_inputs=False):
     from verify_documentary_publication import confirm_presences
     from white_list_archive.publishing.presences import exports
 
-    receipt = confirm_presences(public_snapshot.PAGES_URL)
+    receipt = confirm_during_rollout(confirm_presences)
     files = exports(Path("data/publication"))
     robots = json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes())["robots"]
     archive = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]

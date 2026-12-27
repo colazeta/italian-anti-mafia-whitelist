@@ -421,3 +421,23 @@ def test_age_and_last_attempt_are_not_publication_lag():
     assert "mediana —" in ops.freshness_summary(rows[1:], [], {"a"}, {}, now)
     with pytest.raises(ValueError):
         ops.freshness_summary([dict(rows[0], date_basis="unknown")], [], {"a"}, {}, now)
+
+
+@pytest.mark.parametrize("status", ["completed", "in_progress", "queued"])
+def test_rollout_never_accepts_stale_bytes(monkeypatch, status):
+    import json
+    monkeypatch.setenv("GH_TOKEN", "test")
+    monkeypatch.setattr(ops, "api", lambda _: json.dumps({"workflow_runs": [{"status": status}]}))
+    sleep = Mock()
+    monkeypatch.setattr(ops.time, "sleep", sleep)
+    mismatch = ValueError("Live national register mismatch")
+    confirm = Mock(side_effect=[mismatch, mismatch])
+    with pytest.raises(ValueError, match="Live national register mismatch"):
+        ops.confirm_during_rollout(confirm)
+    assert confirm.call_count == (1 if status == "completed" else 2)
+    if status == "completed":
+        sleep.assert_not_called()
+    else:
+        sleep.assert_called_once_with(180)
+        receipt = {"verified": True}
+        assert ops.confirm_during_rollout(Mock(side_effect=[mismatch, receipt])) is receipt
