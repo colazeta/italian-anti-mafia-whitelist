@@ -2,7 +2,82 @@
 
 Lo scopo è rendere verificabili le presenze delle società negli elenchi delle Prefetture per ricerca e monitoraggio civico. Ogni riga rappresenta un’osservazione della fonte. Una domanda non equivale a un’iscrizione. Un’assenza non consente deduzioni sullo stato di un’impresa.
 
-## Controlli di ammissione
+## Regole attive per le denominazioni · 27 dicembre 2026
+
+Il curatore ha richiesto la pubblicazione delle ragioni sociali integrali
+per la ricerca, comprese quelle delle società di persone. Queste regole
+prevalgono sui criteri lessicali storici riportati più avanti. La decisione
+riguarda le edizioni verificate di seguito, con consultazione, ricerca locale
+e scaricamento in JSON e CSV.
+
+1. Leggere il campo della denominazione della fonte. Nomi e cognomi, iniziali,
+   particelle come «di» e parole fuori dizionario non sono motivi autonomi
+   di oscuramento. Conservare «unipersonale» e «a socio unico». Accettare
+   anche SNC, SAS, società semplice per esteso e SAPA quando la forma è
+   esplicita e univoca. Non ricavare identità o ruoli delle persone dal nome.
+2. Il campo `source_name` conserva la grafia originale. `name` è il nome
+   completo senza la nota o la forma breve separata. `annotation` riguarda
+   soltanto indicazioni societarie esplicite come «in liquidazione».
+   `abbreviation` conserva la forma breve dichiarata, senza inventare sigle.
+   `single_member` indica la presenza della dicitura, senza accertare
+   l'assetto societario. Nessuna annotazione modifica lo stato White List.
+3. Verificare identificativo societario, forma, stato, campi misti e
+   corrispondenza con l'edizione. Un codice non risolto o un riferimento
+   separato a rappresentanti, contatti o indirizzi richiede riesame.
+   Non pubblicare ulteriori colonne personali. Non propagare un nome da
+   un'edizione all'altra, né accorpare presenze in base al nome.
+4. La finalità è collegare l'osservazione alla fonte e ricostruire le
+   variazioni storiche. L'omissione di cognomi in una ragione sociale
+   riduce la verificabilità e può confondere imprese diverse. L'indice
+   rende i nomi più facilmente reperibili e riutilizzabili. La presenza
+   documentale riguarda l'impresa, senza valutare i soci. Per segnalazioni,
+   riesame e correzione si applicano i [criteri di riuso](../criteri-riuso.md)
+   e il [canale di rettifica](https://colazeta.github.io/italian-anti-mafia-whitelist/#privacy).
+   Questa istruzione editoriale non certifica la conformità giuridica.
+
+Le integrazioni non sostituiscono le osservazioni prive di una corrispondenza
+verificata. I file storici restano riproducibili con i criteri originari.
+
+### Varianti della stessa impresa
+
+Nelle serie invariate del registro pubblico già verificato, una grafia
+diversa in un'altra edizione non cancella la denominazione di una riga
+già pubblicata. Per completare la scheda si richiede una sola osservazione
+in quella serie, data e codice, con piena concordanza di forma, stato, date
+e sezioni e con i consueti controlli sui campi misti. Il testo proviene
+esclusivamente dalla riga corrispondente. Non si aggiungono presenze e
+non si attribuisce alla variante il valore di denominazione corrente.
+
+Per le righe ripetute del registro di base si ammette anche un gruppo
+con identica denominazione letterale e piena corrispondenza dei campi
+sopra elencati, comprese le molteplicità. Si conservano tutte le righe.
+La prova ha recuperato 16 nomi. Nelle quindici serie sostitutive si
+ammette la sola corrispondenza singola. La nuova verifica sostituisce
+il derivato da 4.942 osservazioni e aggiunge 35 denominazioni.
+
+### Prove della decisione
+
+- [Registro di base](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52091587932/job/161071437694).
+  Derivato ordinato per osservazione con impronta
+  `d9effc875d7f5b0774c095d7b725a12368cd92ccef6dc7d1d562adb9a9da5cde`.
+- [Quindici serie sostitutive](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52094395915/job/161081440287).
+  Le 4.977 osservazioni del derivato di 1.485.017 byte sono vincolate
+  alle otto prove già selezionate e all'impronta
+  `0ea4c7537e57263b81cde0f8c2ce1fde2ba7fe4f7cb40bad9480383318a11c30`.
+  La verifica su main precede la pubblicazione. Le righe già rappresentate
+  vengono aggiornate nella stessa edizione. Il totale delle osservazioni
+  aggiuntive si misura nel registro ricomposto, dopo i controlli incrociati.
+
+- [Integrazione delle sei serie parziali](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52096252798/job/161087032158).
+  Il derivato corrente include le 4.977 osservazioni precedenti e 336
+  completamenti di schede esistenti di Oristano, Savona e Venezia.
+  Sono 162 corrispondenze singole e 174 ripetute con testo identico e
+  piena concordanza degli attributi e delle molteplicità. Per queste sei
+  serie sono vietate aggiunte di righe tramite questo passaggio.
+  Totale 5.313 osservazioni, 1.579.207 byte, impronta
+  `0571b20882f1d1a58934e3eef89243005958d5cf9fb7c1f479191014b1be25b8`.
+
+## Controlli storici delle proiezioni di partenza
 
 1. Partire soltanto da versioni del registro approvate e verificate o da un riesame privato integrale con versioni, fonti, impronte, conteggi e controlli nazionali vincolati. Conservare entrambe le popolazioni anche se una produce zero righe ammissibili.
 2. Richiedere forma societaria esplicita e univoca in coda alla denominazione, fra SRL, SRLS, SPA, SCARL e cooperative riconosciute. Escludere forme personali, titolarità esplicite, contesti contrastanti e campi misti. Accettare un solo identificativo numerico di undici cifre coerente con la colonna originale, salvo etichette note, con cifra di controllo valida e senza conflitti di identità nel perimetro esaminato. Questo controllo non certifica l’esistenza dell’impresa o la titolarità fiscale.
@@ -55,3 +130,100 @@ Le 15 serie già sostituite sono escluse. Le ulteriori sostituzioni ritirano
 le righe precedenti senza estendere questa decisione ai nuovi dati. Un diverso
 registro di base richiede un riesame. Si applicano i canali di rettifica e
 le verifiche di riuso dell'indice. Riferimento operativo #759.
+
+
+### Riesame delle denominazioni del 27 dicembre
+
+La decisione successiva per le medesime 373 presenze estende il controllo
+sul nome alla dicitura finale «unipersonale» o «a socio unico». L'indice
+mostra la denominazione originale completa quando la parte che precede la
+dicitura supera le verifiche di pubblicazione del nome e tutte le occorrenze
+dello stesso codice nel registro coincidono. Le altre denominazioni restano
+da verificare. La verifica delle precedenti edizioni usa il filtro storico.
+La ricerca per nome e lo scaricamento usano la stessa stringa della fonte.
+
+
+### Integrazione delle edizioni sostitutive del 27 dicembre 2026
+
+Il curatore ha richiesto la pubblicazione delle 13 osservazioni aggiuntive
+delle serie sostitutive già esaminate. [Riscontro delle otto prove e delle
+15 serie](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52082876980/job/161043635867).
+Il derivato integrativo di 2.341 byte ha impronta SHA-256
+`fd7b21bad78ddd233bd2d7376850b66976a8d5600f1770b4894652906c25b69a`. Il controllo su main rigenera gli stessi byte
+dagli originali conservati prima di distribuirli. L'integrazione riguarda
+esclusivamente le righe con forma societaria esplicita, qualificatore
+unipersonale, identificativo valido e univoco nella verifica di origine,
+senza conflitti di identità rilevati nel rispettivo gruppo.
+
+Si applicano le finalità di ricerca e verifica documentale e le limitazioni
+delle otto schede di riuso. Per confrontare con l'edizione sono disponibili
+chiave di serie, data, identificativo societario, forma, stato documentale
+e campi temporali e settoriali riconosciuti. Resta esclusa la denominazione
+in attesa di un riscontro specifico sul campo. Nessun dato su soci, sedi
+o recapiti. Si applicano i canali di rettifica dell'indice.
+
+La distribuzione del supplemento è distinta dal conteggio nel registro.
+L'indice verifica l'edizione ancora selezionata e tiene fuori i codici già
+rappresentati o con forme in conflitto. Le righe di un'edizione sostituita
+non confluiscono nella successiva. La versione storica rimane documentata.
+
+
+### Forme interne e riesame per campo del 27 dicembre 2026
+
+Il curatore ha richiesto il recupero dei nomi e delle forme societarie
+esplicite nelle presenze escluse. Questa decisione aggiorna i punti 2 e 3
+per le sole edizioni e osservazioni verificate. Il qualificatore unipersonale
+può seguire la forma e una forma univoca può precedere la denominazione.
+Il parser verifica la posizione senza spostare o abbreviare il nome pubblicato.
+Una parola di attività riconosciuta può accompagnare un marchio. Restano
+sospesi i riferimenti a persone, le combinazioni ambigue e i conflitti.
+Per differenze di sola grafia a parità di parole normalizzate si conserva
+il testo letterale di ciascuna serie se univoco. Nessuna inferenza sul socio.
+
+- [Registro di base](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52086172902/job/161054026183).
+  Le 103 osservazioni aggiuntive sono vincolate all'impronta delle colonne
+  diverse dal nome `4b96b46a54fe917e71865d1b71c424f9d13e9a1579ae743bdc7bf09b5fe4d56d`.
+  La denominazione richiede inoltre prefisso verificato e accordo letterale.
+- [Serie sostitutive](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52086106814/job/161053984270).
+  Il nuovo supplemento di 5.339 byte e impronta
+  `234f170993c6b7ae92575695b68bb5d2851fd212082f4a93df39dd7d0478490c`
+  sostituisce le precedenti 13 righe con 28, fra cui le stesse 13 con
+  otto nomi verificati. Le altre 15 sono nuove osservazioni con prefisso.
+  Si applicano gli stessi vincoli di selezione, rettifica e controllo
+  del codice della decisione precedente.
+
+#### Società di persone
+
+Le 6.110 segnalazioni di SNC, SAS o SS sono occorrenze testuali. SAPA è
+separata. Stato e sezioni vengono ora verificati indipendentemente dal nome.
+I conteggi sulle sezioni riguardano attività richieste riconoscibili, senza
+attribuire un'iscrizione. Le sigle ambigue richiedono riscontro nella fonte.
+
+| Campo | Trattamento nel riesame |
+|---|---|
+| Forma e fonte | Registrare separatamente il marcatore e il ruolo della serie. Verificare che la sigla appartenga al soggetto. |
+| Stato e date | Conservare i valori documentati. Distinguere domanda, iscrizione e rinnovo. Verificare il rischio di identificazione prima della pubblicazione per riga. |
+| Sezioni | Separare richieste e sezioni di iscrizione. Misurare la leggibilità indipendentemente dal nome. |
+| Denominazione | Segnalare riferimenti a soci e titolari. L'assenza di parole di collegamento non prova l'assenza di nomi personali. Non troncare il testo originale. |
+| Codice | Controllare la titolarità dell'impresa. La sola cifra di controllo è insufficiente. |
+| Sedi, note e contatti | Conservare nell'originale. Nessuna estensione del perimetro di diffusione. |
+
+Questo passaggio produce un bilancio aggregato per le società di persone.
+Una decisione ulteriore è necessaria per la diffusione di nuove righe di
+questa categoria. Non sommare questi conteggi al totale nazionale.
+
+
+### Dicitura Società Benefit
+
+Per il medesimo registro di base si ammette la dicitura letterale finale
+«Società Benefit» dopo SRL, SRLS o SPA esplicita e univoca. Si verifica la
+denominazione completa con gli stessi criteri sui riferimenti personali,
+senza cancellare la dicitura. Sono esclusi alias, forme concorrenti e
+identificativi con testi discordanti. Una dicitura non costituisce una
+verifica autonoma della qualifica giuridica.
+
+La [prova sulle serie invariate](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52087461856/job/161058139053)
+ha identificato 67 candidate e verificato 64 righe, di cui 48 con nome.
+L'impronta di chiavi, date e campi autorizzati è `ec402aff280bcb64144a17256c96422e619e92b79ab9cb82c72a8b9015784923`.
+Le serie sostituite e i codici già presenti non vengono aggiunti.
+Restano le finalità e i criteri di rettifica e riesame dell'indice societario.

@@ -93,6 +93,129 @@ def fetch(sha, entry):
     return checked(body, *entry)
 
 
+# Aggregate proof produced by the protected replay of the selected trial pairs.
+LEGACY_SHA = "234f170993c6b7ae92575695b68bb5d2851fd212082f4a93df39dd7d0478490c"
+EXTRA_SHA = "0571b20882f1d1a58934e3eef89243005958d5cf9fb7c1f479191014b1be25b8"
+EXTRA_BYTES = 1579207
+EXTRA_COUNT = 5313
+NAME_PROOF = "d9effc875d7f5b0774c095d7b725a12368cd92ccef6dc7d1d562adb9a9da5cde"
+INTERNAL_COUNT = 103
+INTERNAL_SHA = "4b96b46a54fe917e71865d1b71c424f9d13e9a1579ae743bdc7bf09b5fe4d56d"
+EXTRA_TRIALS = {
+    'biella-2026-12-14': 'ddc1f895a89b949a6a490713150300e9eb086e331d1279033a38910f60547c5b',
+    'como-2026-12-15': '8d3ee6fa42d8eb9d1539308a41c5cb3a3b65d890a2a66d2ebd44d42696933197',
+    'taranto-2026-12-18-rcb6684e66ff7aa35': '0505fcb1ead73199b12a07f98a949a225b0325097fc520c206cecba97a5cda8b',
+    'potenza-2026-12-20': '96bf18534c1025858fd3257c18a50a01eba9d000d935b9b704326d45d55f096e',
+    'brescia-2026-12-15': '13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629',
+    'brindisi-2026-12-18': 'd0755f8ab2aa98ee39c9837401c4913c28dd3ca9cf9ee432828e1b09a5628a04',
+    'cagliari-2026-12-13': '4c05146bb905c1a92162ba0abf0f8ba11c13680b1e6254b51f31ffc926d1f9ef',
+    'lucca-2026-12-15': 'b5ab85243db42cfaa91d15c4935d2f05e6840fd1524df9b0fde1746d3f180a9e',
+}
+
+
+PARTIAL_APPROVED = {
+    'oristano-2026-12-09': ('7d785c4cbb05c4bf203d95b364376688c8377105869955116bccfb744343fc6e',
+        {"oristano-applicants":8,"oristano-listed":117}),
+    'savona-2026-12-18': ('626133ef2d1a5c2eb2d9846b40d8465e8edb3891e66e1aefd4d5e28b367b5741',
+        {"savona-applicants":0,"savona-listed":135}),
+    'venezia-2026-12-18': ('ac2d63c759fa04a0f281d5f40a915d7ea00d12476b2c6fefe174a562f0255830',
+        {"venezia-applicants":166,"venezia-listed":496}),
+}
+
+
+def checked_extra(body):
+    if len(body) != EXTRA_BYTES or digest(body) != EXTRA_SHA:
+        raise ValueError("Unreviewed replacement bytes")
+    rows = json.loads(body)
+    if len(rows) != EXTRA_COUNT or encode(sorted(rows, key=encode)) != body:
+        raise ValueError("Unexpected replacement cohort")
+    from white_list_archive.publishing.presences import fingerprint
+    sources = {}
+    trials = {**EXTRA_TRIALS, **{k: v[0] for k, v in PARTIAL_APPROVED.items()}}
+    allowed = SUPERSEDED.union(*(counts.keys() for _, counts in PARTIAL_APPROVED.values()))
+    for stem, expected in trials.items():
+        trial = json.loads((TRIALS / (stem + ".json")).read_bytes())
+        if fingerprint(trial) != expected:
+            raise ValueError("Changed source for approved additions")
+        for source in trial["config"]["sources"]:
+            sources[source["source_key"]] = source
+    for key, day, item in rows:
+        src = sources[key]
+        if (day != src["reference_date"] or key not in allowed or companies._date(day) != day or not day
+                or not item.get('source_name')):
+            raise ValueError("Unexpected replacement metadata")
+        from white_list_archive.publishing.public_artifact import validate_index
+        validate_index(dict(schema_version=1, series=[dict(
+            key=key, date=day, label=src["authority_name"], authority=src["authority_key"],
+            register=src["register_key"], population=src["population_scope"],
+            url=src["source_page_url"], total=src["expected_source_rows"], rows=[item])]))
+    return rows
+
+
+def fetch_extra():
+    url = f"{REPO}/releases/download/companies-{EXTRA_SHA}/{EXTRA_SHA}.json"
+    return checked_extra(snapshot.download(url, EXTRA_BYTES))
+
+
+def missing_extra():
+    try:
+        fetch_extra()
+    except HTTPError as exc:
+        if exc.code != 404:
+            raise
+        return True
+    return False
+
+
+def prepare_extra(directory):
+    if not missing_extra():
+        return 0
+    import logging
+    from contextlib import redirect_stdout, redirect_stderr
+    from audit_replacements import measure
+
+    prior = logging.root.manager.disable
+    logging.disable(logging.CRITICAL)
+    try:
+        with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
+            body = measure(bundle=True, official=True, exact=True, partial=True)
+            checked_extra(body)
+    except (Exception, SystemExit):
+        raise ValueError("Reviewed replacement replay unavailable") from None
+    finally:
+        logging.disable(prior)
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (directory / (EXTRA_SHA + ".json")).open("xb") as target:
+        target.write(body)
+    return 1
+
+
+def add_extra(data, rows):
+    """Retire an addition as soon as its edition has been superseded."""
+    from white_list_archive.publishing import public_artifact as current_index
+    from white_list_archive.publishing.presences import SELECTION
+    selected = set()
+    for stem, expected in EXTRA_TRIALS.items():
+        if SELECTION.get(stem) == expected:
+            selected.update(json.loads((TRIALS / (stem + ".json")).read_bytes())["changes"])
+    dates = {s["key"]: s["date"] for s in data["series"] if s["key"] in selected}
+    existing = {r["identifier"] for s in data["series"] for r in s["rows"]}
+    variants = defaultdict(set)
+    for key, day, item in rows:
+        variants[item["identifier"]].add(item["form"])
+    extra = defaultdict(list)
+    for key, day, item in rows:
+        if dates.get(key) != day:
+            continue
+        if item["identifier"] in existing or len(variants[item["identifier"]]) != 1:
+            continue
+        extra[key].append(item)
+    result = dict(data, series=[dict(s, rows=sorted(s["rows"] + extra[s["key"]], key=encode))
+                                for s in data["series"]])
+    current_index.validate_index(result)
+    return result, sum(map(len, extra.values()))
+
+
 def probe():
     missing = False
     for sha, entry in reviews().items():
@@ -102,11 +225,11 @@ def probe():
             if exc.code != 404:
                 raise
             missing = True
-    output('missing', missing)
+    output('missing', missing or missing_extra())
 
 
-def prepare(directory):
-    generated = 0
+def prepare(directory, *, include_extra=False):
+    generated = prepare_extra(directory) if include_extra else 0
     for sha, entry in reviews().items():
         receipt = ROOT/'review_receipts'/entry[0].name
         if receipt.exists() or receipt.is_symlink():
@@ -136,20 +259,31 @@ def retain(directory):
     if not paths:
         raise ValueError('No verified corporate assets')
     for path in paths:
-        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or path.stem not in pins:
+        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or (path.stem != EXTRA_SHA and path.stem not in pins):
             raise ValueError('Unexpected corporate asset')
-        checked(path.read_bytes(), *pins[path.stem])
+        if path.stem == EXTRA_SHA:
+            checked_extra(path.read_bytes())
+        else:
+            checked(path.read_bytes(), *pins[path.stem])
     for path in paths:
         sha = path.stem
-        trial, pin = pins[sha]
-        notes = (f"Indice parziale delle società. {pin['corporate_projection']['corporate']} presenze societarie. "
-                 f"Fonti, limiti e verifica {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/editions/{trial.stem}.md")
+        if sha == EXTRA_SHA:
+            title = "Riesame delle forme societarie nelle edizioni sostitutive"
+            notes = f"Verifica e limiti {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/README.md"
+        else:
+            trial, pin = pins[sha]
+            title = 'Indice delle società · '+trial.stem
+            notes = (f"Indice parziale delle società. {pin['corporate_projection']['corporate']} presenze societarie. "
+                     f"Fonti, limiti e verifica {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/editions/{trial.stem}.md")
         subprocess.run(['gh','release','create','companies-'+sha,str(path),'--prerelease',
-                        '--target',os.environ['GITHUB_SHA'],'--title','Indice delle società · '+trial.stem,
+                        '--target',os.environ['GITHUB_SHA'],'--title',title,
                         '--notes',notes],check=True)
         for attempt in range(5):
             try:
-                fetch(sha, pins[sha])
+                if sha == EXTRA_SHA:
+                    fetch_extra()
+                else:
+                    fetch(sha, pins[sha])
                 break
             except HTTPError as exc:
                 if exc.code != 404 or attempt == 4:
@@ -202,7 +336,8 @@ def combine(base, supplements):
 
 
 def report(data):
-    result = summary(data)
+    from white_list_archive.publishing import public_artifact as current_index
+    result = current_index.index_summary(data)
     # Recompute the same compact, non-identifying breakdown from the live bytes.
     # This includes zero-yield series and is independent of the national selector.
     by_authority = defaultdict(dict)
@@ -213,7 +348,7 @@ def report(data):
     # Retain the original receipt for consumers comparing the Taranto baseline.
     if 'taranto' in by_authority:
         local = [s for s in data['series'] if s['authority'] == 'taranto']
-        result['taranto'] = summary(dict(schema_version=1, series=local))
+        result['taranto'] = current_index.index_summary(dict(schema_version=1, series=local))
         result['taranto']['editions'] = by_authority['taranto']
     return result
 
@@ -418,7 +553,254 @@ def recover(data, additions):
     return result, digest(encode(sorted(accepted, key=encode)))
 
 
+BENEFIT_SHA = "ec402aff280bcb64144a17256c96422e619e92b79ab9cb82c72a8b9015784923"
+
+
+def benefit_rows(records, base, data, original):
+    from white_list_archive.publishing.public_artifact import benefit_stem
+    taken = {r["identifier"] for s in data["series"] for r in s["rows"]}
+    variants = defaultdict(set)
+    candidates = []
+    frozen = {s["key"] for s in base["series"]} - SUPERSEDED
+    for row in records:
+        number = companies._identifier(row)
+        if not number:
+            continue
+        name = row["name"]
+        variants[number].add(name)
+        if row["source_key"] in frozen and "BENEFIT" in name.upper():
+            stem = benefit_stem(name, recognition_only=True)
+            if stem and suffix_group(name) == "unresolved":
+                candidates.append((row, number, companies.corporate_name(stem)))
+    admitted = defaultdict(list)
+    for row, number, form in candidates:
+        if reason(row, number, form, variants[number]) == "admitted":
+            admitted[row["source_key"]].append(dict(
+                name=row["name"] if form[1] else "", identifier=number, form=form[0],
+                status=row["source_status"], listed=companies._date(row.get("observed_listing_date")),
+                expiry=companies._date(row.get("observed_expiry_date")),
+                application=companies._date(row.get("application_date")),
+                sections=companies._sections(row.get("requested_activities", []))))
+    reviewed = [[s["key"], s["date"], row] for s in base["series"] for row in admitted[s["key"]]]
+    if digest(encode(sorted(reviewed, key=encode))) != BENEFIT_SHA:
+        raise ValueError("Unexpected benefit observations")
+    print(encode(dict(benefit_candidates=len(candidates), benefit_count=len(reviewed),
+                      benefit_names=sum(bool(row["name"]) for _, _, row in reviewed),
+                      benefit_digest=digest(encode(sorted(reviewed, key=encode))))).decode())
+    selected = []
+    for s in data["series"]:
+        if s["key"] in original:
+            rows = [r for r in admitted[s["key"]] if r["identifier"] not in taken]
+            selected.extend(rows)
+            s["rows"] = sorted(s["rows"] + rows, key=encode)
+    print(encode(dict(benefit_published=len(selected), names=sum(bool(r["name"]) for r in selected))).decode())
+
+
+def examples(records, selected, additions):
+    """Report only closed-vocabulary shapes. No arbitrary source tokens."""
+    from form_review import FORM
+    from suffix_markers import classify, subtype
+    from white_list_archive.publishing import public_artifact as current_index
+    wanted = {r["identifier"] for entries in additions.values() for _, r in entries if not r["name"]}
+    shapes = defaultdict(Counter)
+    labels = {"DI", "DEL", "DELLA", "DEI", "DE", "DA", "IN", "LIQUIDAZIONE",
+              "A", "SOCIO", "UNICO", "CON", "UNIPERSONALE", "SEMPLIFICATA",
+              "SOCIETA", "BENEFIT", "AGRICOLA", "SOCIALE", "IN", "BREVE", "FORMA", "COOPERATIVA", "CONSORTILE", "RESPONSABILITA", "LIMITATA"}
+
+    def mask(value):
+        return " ".join(w if w in labels else "ACT" if w in current_index.ACTIVITY_WORDS
+                        else "KNOWN" if w in companies._BUSINESS else "NUM" if w.isdigit()
+                        else "INITIAL" if len(w) == 1 else "WORD" for w in value.split())
+
+    for row in records:
+        if row["source_key"] not in selected:
+            continue
+        number = companies._identifier(row)
+        name = row["name"]
+        if not number or companies._FORM.search(companies._fold(name)):
+            continue
+        group = classify(name, suffix_group(name))
+        text = companies._fold(name)
+        if number in wanted:
+            category = "name"
+        elif group == "corporate_inside":
+            category = subtype(name, group)
+        elif group in {"partnership_marker", "other_form_inside"}:
+            match = re.search(r"\b(?:S *N *C|S *A *S)\b", text)
+            if match:
+                shapes["partnership"][mask(text[:match.start()]) + " PART " + mask(text[match.end():])] += 1
+            continue
+        else:
+            continue
+        hit = FORM.search(text)
+        if hit:
+            shapes[category][mask(text[:hit.start()]) + " FORM " + mask(text[hit.end():])] += 1
+    for category, totals in sorted(shapes.items()):
+        print(encode(dict(shape=category, examples=totals.most_common(5))).decode())
+
+
+def restore_names(registry, additions, *, expanded=False):
+    """Preserve each literal name only when all occurrences agree."""
+    from white_list_archive.publishing import public_artifact as current_index
+    def accepted(name):
+        stem = current_index.qualified_stem(name)
+        return bool(stem and (expanded or companies.corporate_name(stem)[1]))
+
+    wanted = {item["identifier"] for entries in additions.values() for _, item in entries}
+    values = defaultdict(set)
+    flags = defaultdict(set)
+    per_source = defaultdict(set)
+    for row in registry["records"]:
+        key = companies._identifier(row)
+        if key in wanted:
+            name = row["name"]
+            values[key].add(name if accepted(name) else "")
+            per_source[row.get("source_key"), key].add(name)
+            if not accepted(name):
+                folded = companies._fold(name)
+                flags[key].add("link" if companies._LINK.search(folded) else
+                               "ambiguous_words" if review_form(name) else "other_form")
+    held = Counter()
+    count = 0
+    for source, entries in additions.items():
+        for identity, item in entries:
+            names = values[item["identifier"]]
+            if expanded and len(names) > 1 and "" not in names and len({companies._fold(n) for n in names}) == 1:
+                names = per_source[source, item["identifier"]]
+            if len(names) == 1 and "" not in names:
+                name, = names
+                if review_form(name)[2] != identity:
+                    raise ValueError("Mismatched qualified identity")
+                item["name"] = name
+                count += 1
+            else:
+                reasons = flags[item["identifier"]]
+                held[next(iter(reasons)) if len(reasons) == 1 and len(names) == 1 else "variants"] += 1
+    print(encode(dict(name_holds=dict(held))).decode())
+    return count
+
+
+def restore_edition_names(data, records, selected, *, allow_repeated=False):
+    """Match only already released observations of the exact approved edition."""
+    from white_list_archive.publishing.official_names import parse, MIXED
+    from white_list_archive.publishing.public_artifact import validate_index
+    targets = defaultdict(list)
+    stats = Counter()
+    for series in data["series"]:
+        for item in series["rows"]:
+            if not item["name"]:
+                if series["key"] not in selected:
+                    stats["replacement"] += 1
+                else:
+                    targets[series["key"], series["date"], item["identifier"]].append(item)
+    candidates = defaultdict(list)
+    for row in records:
+        key = row["source_key"], row["reference_date"], companies._identifier(row)
+        if key in targets:
+            candidates[key].append(row)
+    for key, items in targets.items():
+        rows = candidates[key]
+        repeated = len(rows) != 1 or len(items) != 1
+        if repeated and (not allow_repeated or len(rows) != len(items)
+                         or len({r["name"] for r in rows}) != 1):
+            stats["multiplicity"] += len(items)
+            continue
+        row = rows[0]
+        fields = parse(row["name"], companies.FORMS)
+        if not fields:
+            cause = "mixed_marker" if MIXED.search(companies._fold(row["name"])) else "unresolved_text"
+            stats[cause] += len(items)
+            continue
+        if any(reason(r, key[2], fields, {r["name"]}) != "admitted" for r in rows):
+            stats["source_hold"] += len(items)
+            continue
+        expected = Counter(encode([
+            fields["form"], r["source_status"], companies._date(r.get("observed_listing_date")),
+            companies._date(r.get("observed_expiry_date")), companies._date(r.get("application_date")),
+            companies._sections(r.get("requested_activities", []))]) for r in rows)
+        actual = Counter(encode([item[k] for k in ("form", "status", "listed", "expiry", "application", "sections")])
+                         for item in items)
+        if expected != actual:
+            stats["mismatch"] += len(items)
+            continue
+        for item in items:
+            item.update(fields)
+        stats["repeated" if repeated else "restored"] += len(items)
+    for series in data["series"]:
+        series["rows"].sort(key=encode)
+    validate_index(data)
+    print(encode(dict(edition_review=stats)).decode())
+    return stats
+
+
+def summary_names(data):
+    rows = [r for s in data["series"] for r in s["rows"]]
+    return dict(observations=len(rows), visible=sum(bool(r["name"]) for r in rows),
+                missing=sum(not r["name"] for r in rows))
+
+
+def apply_official(data, entries, active, *, existing_only=()):
+    """Match complete observations within each edition, preserving multiplicity."""
+    from white_list_archive.publishing.public_artifact import validate_index
+    def signature(r):
+        return encode([r[k] for k in ("identifier", "form", "status", "listed", "expiry", "application", "sections")])
+
+    metrics = Counter()
+    by_series = defaultdict(list)
+    forms = defaultdict(set)
+    for s in data["series"]:
+        for r in s["rows"]:
+            forms[r["identifier"]].add(r["form"])
+    for key, day, item in entries:
+        if active.get(key) == day:
+            by_series[key].append(item)
+            forms[item["identifier"]].add(item["form"])
+    for s in data["series"]:
+        key = s["key"]
+        existing = defaultdict(list)
+        prepared = defaultdict(list)
+        for i, row in enumerate(s["rows"]):
+            existing[row["identifier"]].append(i)
+        for item in by_series[key]:
+            prepared[item["identifier"]].append(item)
+        for number, candidates in prepared.items():
+            if len(forms[number]) != 1:
+                metrics["form_conflict"] += len(candidates)
+                continue
+            remaining = list(candidates)
+            matches = []
+            # Reserve literal matches first. Blank legacy rows can take only
+            # the remaining observations with identical non-name fields.
+            for index in sorted(existing[number], key=lambda i: not s["rows"][i]["name"]):
+                old = s["rows"][index]
+                literal = old.get("source_name", old["name"])
+                pos = next((i for i, item in enumerate(remaining)
+                            if signature(item) == signature(old)
+                            and (not literal or literal == item["source_name"])), None)
+                if pos is not None:
+                    matches.append((index, remaining.pop(pos)))
+            for index, item in matches:
+                metrics["restored"] += int(not s["rows"][index]["name"])
+                s["rows"][index] = item
+            if key not in existing_only and len(matches) == len(existing[number]):
+                s["rows"].extend(remaining)
+                metrics["added"] += len(remaining)
+            else:
+                metrics["unmatched"] += len(remaining)
+        s["rows"].sort(key=encode)
+    validate_index(data)
+    for s in data["series"]:
+        for row in s["rows"]:
+            if "source_name" in row:
+                metrics[row["form"]] += 1
+                for field in ("annotation", "abbreviation", "single_member"):
+                    metrics[field] += int(bool(row[field]))
+    print(encode(dict(official_result=metrics)).decode())
+    return metrics
+
+
 def build(preview=False, site=SITE):
+    from white_list_archive.publishing import public_artifact as current_index
     manifest = json.loads(SELECTOR.read_bytes())
     snapshot.validate_manifest(manifest)
     body = (site/'data/registry.json').read_bytes()
@@ -441,12 +823,122 @@ def build(preview=False, site=SITE):
     national = json.loads(exports(SELECTOR.parent)['presenze.json'])
     additions = defaultdict(list)
     baseline = diagnose(registry, base, data, national, collect=additions)
-    print(encode(dict(before_recovery=baseline)).decode())
+    from suffix_markers import breakdown
+    active = {s["key"]: s["date"] for s in data["series"]}
+    original = {s["key"] for s in base["series"] if active[s["key"]] == s["date"]}
+    detail = breakdown((r for r in registry["records"] if r["source_key"] in original), suffix_group)
+    if sum(detail.values()) != baseline["first_failure"].get("unrecognised_suffix", 0):
+        raise ValueError("Unbalanced lexical audit")
+    print(encode(dict(before_recovery=baseline, detail=detail)).decode())
+    from form_review import scan
+    checks, internal = scan(registry["records"], original)
+    print(encode(dict(field_review=checks)).decode())
     if digest(body) == REVIEWED_REGISTRY:
         additions = reviewed_additions(registry, base, data, additions)
         data, cohort = recover(data, additions)
+        restored = restore_names(registry, additions, expanded=True)
+        examples(registry["records"], original, additions)
+        for group in data["series"]:
+            group["rows"].sort(key=encode)
+        current_index.validate_index(data)
+        print(encode(dict(restored_names=restored)).decode())
         count = sum(map(len, additions.values()))
         print(encode(dict(recovered=count, cohort_sha256=cohort, residual=baseline["total"]-count)).decode())
+    try:
+        official = fetch_extra()
+    except HTTPError as exc:
+        if not preview or exc.code != 404:
+            raise
+        official = []
+        print("Preview only. Awaiting verified replacement supplement.")
+    legacy = snapshot.download(f"{REPO}/releases/download/companies-{LEGACY_SHA}/{LEGACY_SHA}.json", 5339)
+    if len(legacy) != 5339 or digest(legacy) != LEGACY_SHA:
+        raise ValueError("Changed historical supplement")
+    extra = json.loads(legacy)
+    data, inserted = add_extra(data, extra)
+    print(encode(dict(replacement_recovered=inserted, replacement_reviewed=len(extra),
+                      replacement_names=sum(bool(row["name"]) for _, _, row in extra))).decode())
+    if digest(body) == REVIEWED_REGISTRY:
+        # Reproduce the reviewed set against the original dates even after
+        # refreshes, then retire superseded keys and check cross-edition IDs.
+        frozen = {s["key"] for s in base["series"]} - SUPERSEDED
+        if original != frozen:
+            _, internal = scan(registry["records"], frozen)
+        reviewed = [[s["key"], s["date"], row] for s in base["series"]
+                    for row in internal.get(s["key"], [])]
+        if len(reviewed) != INTERNAL_COUNT or digest(encode(sorted(reviewed, key=encode))) != INTERNAL_SHA:
+            raise ValueError("Unrecognised internal-form additions")
+        taken = {r["identifier"] for s in data["series"] for r in s["rows"]}
+        approved = [[s["key"], s["date"], row] for s in data["series"] if s["key"] in original
+                    for row in internal.get(s["key"], []) if row["identifier"] not in taken]
+        print(encode(dict(internal_count=len(approved), internal_sha=digest(encode(sorted(approved, key=encode))))).decode())
+        new_ids = {row["identifier"] for _, _, row in approved}
+        literals = defaultdict(set)
+        for record in registry["records"]:
+            number = companies._identifier(record)
+            if number in new_ids:
+                literals[number].add(record["name"])
+        displayed = 0
+        for _, _, row in approved:
+            names = literals[row["identifier"]]
+            if len(names) == 1:
+                name, = names
+                if current_index.prefix_stem(name):
+                    row["name"] = name
+                    displayed += 1
+        print(encode(dict(internal_names=displayed)).decode())
+        for s in data["series"]:
+            if s["key"] not in original:
+                continue
+            s["rows"].extend(r for r in internal.get(s["key"], []) if r["identifier"] not in taken)
+            s["rows"].sort(key=encode)
+        benefit_rows(registry["records"], base, data, original)
+        from white_list_archive.publishing.official_names import candidates
+        evidence, stats = candidates(registry["records"], frozen, companies, reason)
+        if digest(encode(evidence)) != NAME_PROOF:
+            raise ValueError("Unreviewed names in base registry")
+        print(encode(dict(official_digest=NAME_PROOF, official_metrics=stats)).decode())
+        current = {k: active[k] for k in original & frozen}
+    else:
+        evidence, current = [], {}
+    from white_list_archive.publishing.presences import SELECTION
+    for stem, expected in EXTRA_TRIALS.items():
+        if SELECTION.get(stem) == expected:
+            for k in json.loads((TRIALS / (stem + ".json")).read_bytes())["changes"]:
+                if k in active:
+                    current[k] = active[k]
+    previous = summary_names(data)
+    if digest(body) == REVIEWED_REGISTRY:
+        prior = [(k, r["identifier"]) for k, entries in additions.items() for _, r in entries if not r["name"]]
+    from white_list_archive.publishing.presences import PARTIAL
+    partial_keys = set()
+    for stem, pair in PARTIAL_APPROVED.items():
+        if PARTIAL.get(stem) == pair:
+            for key, count in pair[1].items():
+                group = next(s for s in data["series"] if s["key"] == key)
+                if len(group["rows"]) != count:
+                    raise ValueError("Partial coverage changed")
+                partial_keys.add(key)
+                current[key] = active[key]
+    apply_official(data, evidence + official, current, existing_only=partial_keys)
+    if digest(body) == REVIEWED_REGISTRY:
+        restore_edition_names(data, registry["records"], original & frozen, allow_repeated=True)
+    after = summary_names(data)
+    coverage = {s["source_key"]: s.get("coverage", "national") for s in national["series"]}
+    remaining = Counter()
+    for group in data["series"]:
+        key = group["key"]
+        scope = "original" if key in original else "replacement" if key in current and key not in partial_keys else coverage.get(key, "other")
+        remaining[scope] += sum(not r["name"] for r in group["rows"])
+    rows = [r for s in data["series"] for r in s["rows"] if r["name"]]
+    fields = {k: sum(bool(r.get(k)) for r in rows) for k in ("annotation", "abbreviation", "single_member")}
+    print(encode(dict(remaining_by_scope=remaining, final_fields=fields, visible_forms=Counter(r["form"] for r in rows))).decode())
+    print(encode(dict(name_balance=dict(before=previous, after=after))).decode())
+    if digest(body) == REVIEWED_REGISTRY:
+        named = {(s["key"], r["identifier"]) for s in data["series"] for r in s["rows"] if r["name"]}
+        old_extra = [(k, r["identifier"]) for k, day, r in extra if not r["name"] and current.get(k) == day]
+        print(encode(dict(supplement_holds=len(old_extra), now_named=sum(pair in named for pair in old_extra))).decode())
+        print(encode(dict(previous_holds=len(prior), now_named=sum(pair in named for pair in prior))).decode())
     result = report(data)
     dest = site/'data/companies.json'
     if dest.is_symlink():
@@ -463,7 +955,8 @@ def build(preview=False, site=SITE):
 
 def public_positions(national, companies):
     """Match only the approved corporate subset of the selected edition."""
-    validate(companies)
+    from white_list_archive.publishing import public_artifact as current_index
+    current_index.validate_index(companies)
     by_key = {s['key']: s for s in companies['series']}
     selected = {}
     for entry in national['series']:
@@ -550,4 +1043,7 @@ if __name__ == '__main__':
         if os.environ.get('GITHUB_REF') != 'refs/heads/main' or os.environ.get('GITHUB_EVENT_NAME') not in ('push','workflow_dispatch'):
             raise SystemExit('Protected main release only')
         directory = Path(os.environ['RUNNER_TEMP'])/'approved-companies'
-        (prepare if args.action=='prepare' else retain)(directory)
+        if args.action == 'prepare':
+            prepare(directory, include_extra=True)
+        else:
+            retain(directory)

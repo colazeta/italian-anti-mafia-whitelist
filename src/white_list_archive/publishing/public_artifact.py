@@ -13,7 +13,6 @@ from tempfile import TemporaryDirectory
 from white_list_archive.publishing.public_history import validate_history_registry
 from white_list_archive.publishing.public_robots import validate_public_robots
 from white_list_archive.publishing.public_contract import validate_registry
-from white_list_archive.publishing.public_national_registry import write_registry_csv, write_prefecture_csv
 
 PUBLIC_FILES = {"manifest.webmanifest", "archivio-192.png", "archivio-512.png", "index.html", "styles.css", "app.js", "summary.js", "history.js", "electoral.js", "robots.js", "companies.js", "data/robots.json", "data/electoral.json", "data/history.json", "data/site.json", "data/registry.json", "data/registry.csv", "data/prefectures.json", "data/prefectures.csv"}
 
@@ -153,6 +152,7 @@ def validate_artifact(root: Path, *, companies: bool = False, national: bool = F
     if {r["authority_key"] for r in rows if r["published"]} != set(registry["meta"]["authority_counts"]):
         raise ValueError("Published coverage and registry disagree")
     with TemporaryDirectory() as temp:
+        from white_list_archive.publishing.public_national_registry import write_registry_csv, write_prefecture_csv
         for name, writer, payload in (("registry", write_registry_csv, registry), ("prefectures", write_prefecture_csv, prefectures)):
             expected = Path(temp) / f"{name}.csv"
             writer(payload, expected)
@@ -177,6 +177,127 @@ def presence_files(root, companies):
     return files
 
 
+from . import companies
+
+
+ACTIVITY_WORDS = frozenset("""
+ACQUE AEREE AGRICOLA AGRICOLI AGRICOLTURA ALIMENTARE ALIMENTARI AMBIENTI ANTINCENDIO
+ASFALTO AUTOCARRI AUTOSPURGO AUTOTRASPORTATORE AUTOVEICOLI BONIFICA BUS CALCESTRUZZO
+CARBURANTI CATERING CAVI CIMITERIALI CLIMATIZZAZIONE COMMERCIALE COMMERCIALI
+COMUNICAZIONE CONGLOMERATI CONSULENZA CONSTRUCTION CONTRACT COSTRUZIONI DEMOLIZIONE
+DISINFESTAZIONE ECOLOGICO EDIFICI ELEVATORI ENERGETICA ENERGETICI FACCHINAGGIO
+FERROVIARIA FORNITURE FUNEBRI FUNERARI FUNERARIE GESTIONE GESTIONI GIARDINAGGIO
+GUARDIANIA IDRICHE IMPIANTISTICHE INGEGNERIA INFORMATICA INGEGNERISTICI INSTALLAZIONE
+INSTALLAZIONI INTEGRATI INTEGRATE INTERNAZIONALE INTERNAZIONALI LAVORAZIONE MACCHINE
+MACCHINARI MANUTENTIVI MARITTIMI MENSA MENSE METALLICI METALLICHE MOBILITA ONORANZE
+PAVIMENTAZIONI PONTEGGI PORTUALI PREFABBRICAZIONE PROGETTAZIONE PROGETTI PRONTO
+PULIZIE RACCOLTA RECUPERO RESTAURO RICICLAGGIO RINNOVABILI RISANAMENTO RISTRUTTURAZIONI
+SANITARI SEGNALETICA SMALTIMENTO SOCCORSO SPURGHI STRUTTURE TECNICA TECNICI TECNOLOGIA
+TELECOMUNICAZIONI TERMOIDRAULICA TRATTAMENTO URBANA URBANI VERIFICHE VETRO
+""".split())
+
+
+def qualified_stem(value):
+    if not companies._ALLOWED_NAME.fullmatch(value):
+        return None
+    match = re.fullmatch(r"(.+?) +(?:UNIPERSONALE|A SOCIO UNICO)", value, re.I | re.ASCII)
+    if not match:
+        return None
+    form = companies.corporate_name(match[1])
+    if form and form[0] in {"SRL", "SRLS", "SPA"}:
+        if form[1]:
+            return match[1]
+        folded = companies._fold(match[1])
+        stem = folded[:companies._FORM.search(folded).start()]
+        words = stem.split()
+        unknown = [w for w in words if not w.isdigit() and w not in companies._BUSINESS | ACTIVITY_WORDS]
+        if (not companies._LINK.search(stem) and len(unknown) <= 1
+                and all(len(w) > 1 for w in unknown) and ACTIVITY_WORDS.intersection(words)):
+            return match[1]
+    return None
+
+
+def benefit_stem(value, *, recognition_only=False):
+    """Literal terminal qualifier, never an abbreviated or alternative name."""
+    if not companies._ALLOWED_NAME.fullmatch(value):
+        return None
+    match = re.fullmatch(r"(.+?) +SOCIET[AÀAaà]['’]? +BENEFIT\.?", value, re.I)
+    if not match:
+        return None
+    stem = match[1]
+    form = companies.corporate_name(stem)
+    text = companies._fold(stem)
+    markers = re.findall(r"\b(?:" + "|".join(companies.FORMS.values()) + r")\b", text)
+    if (form and (recognition_only or form[1]) and form[0] in {"SRL", "SRLS", "SPA"} and len(markers) == 1
+            and not re.search(r"\b(?:IN BREVE|BENEFIT|LIQUIDAZIONE|CONCORDATO|PROCEDURA)\b", text)):
+        return stem
+    return None
+
+
+def prefix_stem(value):
+    """Recognition key only. Never display this reordered value."""
+    if not companies._ALLOWED_NAME.fullmatch(value) or re.search(r"WWW\.|\.IT\b|\.COM\b", value, re.I):
+        return None
+    text = companies._fold(value)
+    pattern = r"\b(?:" + "|".join(companies.FORMS.values()) + r")\b"
+    hits = list(re.finditer(pattern, text))
+    if len(hits) != 1 or hits[0].start() or re.search(r"\b(?:LIQUIDAZIONE|FALLIMENTO|CONCORDATO|PROCEDURA)\b", text):
+        return None
+    hit, = hits
+    stem = text[hit.end():].strip() + " " + hit[0]
+    form = companies.corporate_name(stem)
+    return stem if form and form[1] else None
+
+
+def _normalised(data):
+    # Validate a copy against the original schema. The original source
+    # value (including the qualifier) is always the value hashed and served.
+    from .official_names import parse, FIELDS
+    series = []
+    for group in data["series"]:
+        if type(group["rows"]) is not list or len(group["rows"]) > group["total"]:
+            raise ValueError("Invalid corporate row count")
+        rows = []
+        for row in group["rows"]:
+            if "source_name" in row:
+                derived = parse(row["source_name"], companies.FORMS)
+                if (set(row) != FIELDS | set("name form status identifier listed expiry application sections".split())
+                        or not derived or type(row["single_member"]) is not bool
+                        or any(row[k] != v for k, v in derived.items())
+                        or row["status"] not in companies.STATUS or not companies.valid_number(row["identifier"])
+                        or any(companies._date(row[k]) != row[k] for k in ("listed", "expiry", "application"))
+                        or type(row["sections"]) is not list or row["sections"] != companies._sections(row["sections"])):
+                    raise ValueError("Invalid official name or observation")
+                continue
+            name = row["name"]
+            stem = qualified_stem(name) if isinstance(name, str) else None
+            if not stem and name and isinstance(name, str) and not companies._FORM.search(companies._fold(name)):
+                stem = prefix_stem(name) or benefit_stem(name)
+            if stem:
+                form = companies.corporate_name(stem)
+                if form[0] != row["form"]:
+                    raise ValueError("Mismatched qualified form")
+                rows.append(dict(row, name=form[1]))
+            else:
+                rows.append(row)
+        series.append(dict(group, rows=rows))
+    return dict(data, series=series)
+
+
+def validate_index(data):
+    companies.validate(_normalised(data))
+
+
+def index_summary(data):
+    validate_index(data)
+    body = companies.encode(data)
+    rows = [r for s in data["series"] for r in s["rows"]]
+    return dict(schema_version=1, sha256=companies.digest(body), bytes=len(body), series=len(data["series"]),
+                authorities=len({s["authority"] for s in data["series"] if s["rows"]}),
+                observations=sum(s["total"] for s in data["series"]), corporate=len(rows),
+                identifiers=len({r["identifier"] for r in rows}), names=sum(bool(r["name"]) for r in rows))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("root", type=Path)
@@ -191,8 +312,7 @@ def main() -> None:
                 f.write(body)
     validate_artifact(args.root, companies=args.companies, national=True)
     if args.companies:
-        from .companies import validate
-        validate(json.loads((args.root / "data/companies.json").read_bytes()))
+        validate_index(json.loads((args.root / "data/companies.json").read_bytes()))
     print("Complete public artifact allow-list and aggregates verified.")
 
 

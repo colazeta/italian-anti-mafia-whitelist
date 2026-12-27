@@ -192,3 +192,232 @@ def test_pending_release_has_no_preview_identifiers():
         assert batch['series'] and all(not row['rows'] for row in batch['series'])
         with pytest.raises(ValueError):
             ci.pending_preview(path, {'trial_sha256': '0'*64})
+
+
+def test_qualified_name_round_trip_and_field_holds(batch):
+    from white_list_archive.publishing import public_artifact as current_index
+    assert current_index.qualified_stem("ALFA SRL A SOCIO UNICO") == "ALFA SRL"
+    assert not current_index.qualified_stem("ALFA DI X SRL UNIPERSONALE")
+    assert not current_index.qualified_stem("ALFA SRL UNIPERSONALE DI X")
+    item = next(row for group in batch["series"] for row in group["rows"])
+    item.update(name="ALFA SRL UNIPERSONALE", form="SRL")
+    assert ci.report(batch)["sha256"] == ci.digest(encode(batch))
+    assert item["name"] == "ALFA SRL UNIPERSONALE"
+    item["form"] = "SPA"
+    with pytest.raises(ValueError):
+        current_index.validate_index(batch)
+
+
+def test_literal_name_requires_unanimity():
+    source = dict(identifiers=["12345678903"], identifier_field_raw="12345678903",
+                  name="ALFA SRL UNIPERSONALE")
+    item = dict(identifier="12345678903", name="")
+    extra = {"a": [(("SRL", "ALFA"), item)]}
+    assert ci.restore_names({"records": [source]}, extra) == 1
+    assert item["name"] == source["name"]
+    item["name"] = ""
+    assert ci.restore_names({"records": [source, dict(source, name="ALFA SRL")]}, extra) == 0
+    assert not item["name"]
+
+
+def test_replacement_integrity_and_retirement():
+    from white_list_archive.publishing.presences import SELECTION
+    import json
+    from white_list_archive.publishing.companies import encode
+    key = "biella-listed"
+    day = json.loads((ci.TRIALS/"biella-2026-12-14.json").read_bytes())["changes"][key]["reference_date"]
+    source = dict(key=key, authority="biella", label="Biella", register="white", date=day,
+                  url="https://prefettura.interno.gov.it/it", population="listed", total=2, rows=[])
+    original = dict(schema_version=1, series=[source])
+    item = dict(identifier="12345678903", name="", form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    extra = [[key, day, item]]
+    with pytest.raises(ValueError):
+        ci.checked_extra(encode(extra))
+    if SELECTION.get("biella-2026-12-14") == ci.EXTRA_TRIALS["biella-2026-12-14"]:
+        data, count = ci.add_extra(original, extra)
+        assert count == 1 and not source["rows"]
+        assert ci.add_extra(data, extra)[1] == 0
+        assert ci.add_extra(original, extra + [[key, day, dict(item, form="SPA")]])[1] == 0
+    source["date"] = "2099-01-01"
+    assert ci.add_extra(original, extra)[1] == 0
+
+
+def test_live_index_verification_uses_only_standard_library():
+    import os
+    import subprocess
+    import sys
+    subprocess.run([sys.executable, "-S", "-c",
+                    "from white_list_archive.publishing.public_artifact import index_summary"],
+                   env=dict(os.environ, PYTHONPATH="src"), check=True)
+
+
+def test_activity_dictionary_does_not_override_personal_signals():
+    from white_list_archive.publishing.public_artifact import qualified_stem
+    assert qualified_stem("ALFA CATERING SRL UNIPERSONALE") == "ALFA CATERING SRL"
+    assert not qualified_stem("CATERING DI ALFA SRL UNIPERSONALE")
+    assert not qualified_stem("ALFA BETA CATERING SRL UNIPERSONALE")
+    assert not qualified_stem("A ALFA CATERING SRL UNIPERSONALE")
+
+
+def test_punctuation_variants_preserve_source_spelling():
+    raw = dict(identifiers=["12345678903"], identifier_field_raw="12345678903")
+    names = ["ALFA SRL UNIPERSONALE", "Alfa SRL Unipersonale"]
+    rows = [dict(raw, source_key=k, name=n) for k, n in zip("ab", names)]
+    extra = {k: [(("SRL", "ALFA"), dict(identifier="12345678903", name=""))] for k in "ab"}
+    assert ci.restore_names({"records": rows}, extra, expanded=True) == 2
+    assert [extra[k][0][1]["name"] for k in "ab"] == names
+
+
+def test_prefix_is_preserved_in_public_bytes(batch):
+    from white_list_archive.publishing.public_artifact import prefix_stem
+    assert prefix_stem("S.R.L. ALFA SCAVI") == "ALFA SCAVI S R L"
+    assert not prefix_stem("SRL DI ALFA")
+    assert not prefix_stem("SRL ALFA SPA")
+    item = next(row for group in batch["series"] for row in group["rows"])
+    item.update(name="S.R.L. ALFA SCAVI", form="SRL")
+    assert ci.report(batch)["sha256"] == ci.digest(encode(batch))
+    assert item["name"] == "S.R.L. ALFA SCAVI"
+
+
+def test_benefit_is_a_qualifier_only_when_terminal():
+    from white_list_archive.publishing.public_artifact import benefit_stem
+    assert benefit_stem("ALFA SRL SOCIETÀ BENEFIT") == "ALFA SRL"
+    assert benefit_stem("ALFA S.P.A. Societa' Benefit") == "ALFA S.P.A."
+    for value in ("ALFA SRL SOCIETA BENEFIT IN BREVE ALFA SPA",
+                  "ALFA SAS SOCIETA BENEFIT", "ALFA SOCIETA BENEFIT",
+                  "ALFA SPA SRL SOCIETA BENEFIT", "ALFA SRL IN LIQUIDAZIONE SOCIETA BENEFIT"):
+        assert not benefit_stem(value)
+
+
+def test_benefit_withdrawal_and_duplicate_id(monkeypatch):
+    record = dict(identifiers=["12345678903"], identifier_field_raw="12345678903", source_status="listed",
+                  source_key="a", name="ALFA SRL SOCIETÀ BENEFIT")
+    series = dict(key="a", date="2026-01-01", rows=[])
+    base = dict(series=[series])
+    item = dict(identifier="12345678903", name=record["name"], form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    proof = ci.digest(encode([["a", series["date"], item]]))
+    monkeypatch.setattr(ci, "BENEFIT_SHA", proof)
+    current = deepcopy(base)
+    ci.benefit_rows([record], base, current, set())
+    assert current == base
+    ci.benefit_rows([record], base, current, {"a"})
+    ci.benefit_rows([record], base, current, {"a"})
+    assert current["series"][0]["rows"] == [item]
+    with pytest.raises(ValueError):
+        ci.benefit_rows([record, dict(record, name="BETA SRL")], base, current, {"a"})
+
+
+def test_benefit_held_name_is_rejected_in_actual_payload(batch):
+    from white_list_archive.publishing.public_artifact import benefit_stem, validate_index
+    value = "ALFA DI MARIO ROSSI SRL SOCIETÀ BENEFIT"
+    assert benefit_stem(value, recognition_only=True) == "ALFA DI MARIO ROSSI SRL"
+    assert benefit_stem(value) is None
+    item = next(row for group in batch["series"] for row in group["rows"])
+    item.update(name=value, form="SRL")
+    with pytest.raises(ValueError):
+        validate_index(batch)
+    item["name"] = ""
+    validate_index(batch)
+
+
+def test_official_names_are_matched_by_observation_and_validated():
+    from white_list_archive.publishing import companies, public_artifact
+    from white_list_archive.publishing.official_names import parse
+    item = dict(identifier="12345678903", name="", form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    series = dict(key="a", authority="roma", label="Roma", register="white", date="2026-01-01",
+                  url="https://prefettura.interno.gov.it/it", population="listed", total=2, rows=[item])
+    data = dict(schema_version=1, series=[series])
+    name = parse("Mario Rossi SRL unipersonale", companies.FORMS)
+    partnership = parse("Alfa SNC di Mario Rossi in breve Alfa in liquidazione", companies.FORMS)
+    records = [["a", series["date"], dict(item, **name)],
+               ["a", series["date"], dict(item, **partnership, identifier="01234567897")]]
+    # Use a check-digit-valid synthetic number.
+    assert companies.valid_number(records[1][2]["identifier"])
+    active = {"a": series["date"]}
+    from copy import deepcopy
+    partial = deepcopy(data)
+    scoped = ci.apply_official(partial, records, active, existing_only={"a"})
+    assert scoped["restored"] == 1 and not scoped["added"]
+    assert len(partial["series"][0]["rows"]) == 1
+    assert partial["series"][0]["rows"][0]["name"] == name["name"]
+    report = ci.apply_official(data, records, active)
+    assert report["added"] == report["restored"] == 1
+    assert report["annotation"] == report["abbreviation"] == report["single_member"] == 1
+    assert public_artifact.index_summary(data)["names"] == 2
+    assert ci.apply_official(data, records, active)["added"] == 0
+    series["rows"][0]["annotation"] = "invented"
+    with pytest.raises(ValueError):
+        public_artifact.validate_index(data)
+
+
+def test_liquidation_is_an_observation_not_a_duplicate():
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.official_names import parse
+    item = dict(identifier="12345678903", name="Alfa SRL", form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    series = dict(key="a", authority="roma", label="Roma", register="white", date="2026-01-01",
+                  url="https://prefettura.interno.gov.it/it", population="listed", total=2, rows=[item])
+    data = dict(schema_version=1, series=[series])
+    records = [["a", series["date"], dict(item, **parse(name, companies.FORMS))]
+               for name in ("Alfa SRL in liquidazione", "Alfa SRL")]
+    for expected in [1, 0]:
+        report = ci.apply_official(data, records, {"a": series["date"]})
+        assert report["added"] == expected
+        assert sorted(row["annotation"] for row in series["rows"]) == ["", "in liquidazione"]
+
+
+def test_edition_matching_never_borrows_a_name():
+    item = dict(identifier="12345678903", name="", form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    series = dict(key="a", authority="roma", label="Roma", register="white", date="2026-01-01",
+                  url="https://prefettura.interno.gov.it/it", population="listed", total=2, rows=[item])
+    data = dict(schema_version=1, series=[series])
+    row = dict(source_key="a", reference_date=series["date"], identifiers=[item["identifier"]],
+               identifier_field_raw=item["identifier"], name="Mario Rossi SRL", source_status="listed")
+    other = dict(row, source_key="b", name="Rossi Mario SRL")
+    for rows in [[other], [dict(row, reference_date="2025-01-01")], [row, row],
+                 [dict(row, source_status="pending")], [dict(row, name="Alfa SRL PEC x@example.it")]]:
+        assert not ci.restore_edition_names(data, rows, {"a"})["restored"]
+        assert not item["name"]
+    assert ci.restore_edition_names(data, [row, other], {"a"})["restored"] == 1
+    assert item["name"] == row["name"] and len(series["rows"]) == 1
+
+
+def test_repeat_matching_preserves_counts_and_checks_each_field():
+    item = dict(identifier="12345678903", name="", form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    series = dict(key="a", authority="roma", label="Roma", register="white", date="2026-01-01",
+                  url="https://prefettura.interno.gov.it/it", population="listed", total=2,
+                  rows=[item, dict(item, status="pending")])
+    data = dict(schema_version=1, series=[series])
+    row = dict(source_key="a", reference_date=series["date"], identifiers=[item["identifier"]],
+               identifier_field_raw=item["identifier"], name="Mario Rossi SRL", source_status="listed")
+    pending = dict(row, source_status="pending")
+    for rows in [[row], [row, row], [row, dict(pending, name="Rossi Mario SRL")]]:
+        ci.restore_edition_names(data, rows, {"a"}, allow_repeated=True)
+        assert all(not r["name"] for r in series["rows"])
+    stats = ci.restore_edition_names(data, [pending, row], {"a"}, allow_repeated=True)
+    assert stats["repeated"] == 2
+    assert len(series["rows"]) == 2 and all(r["name"] == row["name"] for r in series["rows"])
+
+
+def test_structured_annotations_and_address_boundary():
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.official_names import structured
+
+    def read(name):
+        return structured(name, companies.FORMS)
+
+    assert read("Edil Via Roma SRL")["name"] == "Edil Via Roma SRL"
+    assert read("Rossi SRL già Bianchi SPA")["previous_name"] == "Bianchi SPA"
+    assert read("Rossi SRL in liquidazione dal 2024")["annotation_date"] == "2024"
+    assert read("Rossi SRL in liquidazione dal 1/5/2024")["annotation_date"] == "2024-05-01"
+    rep = read("Rossi SRL legale rappresentante Mario Rossi")
+    assert rep["name"] == "Rossi SRL" and rep["annotation"] == "legale rappresentante Mario Rossi"
+    for bad in ["Rossi SRL Via Roma", "Via Roma 23 SRL", "Rossi SRL già",
+                "Alfa SRL legale rappresentante Mario Rossi CF XXXXXX",
+                "Rossi SRL in liquidazione dal 31/02/2024"]:
+        assert not read(bad)

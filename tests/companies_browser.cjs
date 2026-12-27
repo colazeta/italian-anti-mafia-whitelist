@@ -15,16 +15,16 @@ async function checkCsv(page,series){
   const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#company-csv').click()]);
   assert.equal(file.suggestedFilename(),'societa-white-list.csv');
   const lines=fs.readFileSync(await file.path(),'utf8').trimEnd().split('\r\n');
-  assert.equal(lines.shift(),'prefettura,registro,serie,data_fonte,denominazione,forma,identificativo,stato,data_iscrizione,scadenza,data_domanda,sezioni,fonte');
+  assert.equal(lines.shift(),'prefettura,registro,serie,data_fonte,denominazione,forma,identificativo,stato,data_iscrizione,scadenza,data_domanda,sezioni,fonte,denominazione_originale,annotazione_societaria,abbreviazione,unipersonale_esplicita');
   const actual=lines.map(line=>{
     const fields=line.match(/"(?:[^"]|"")*"/g);
-    assert.equal(fields.length,13);
+    assert.equal(fields.length,17);
     assert.equal(fields.join(','),line);
     const cells=fields.map(field=>field.slice(1,-1).replaceAll('""','"'));
     for(const cell of cells)assert.doesNotMatch(cell.normalize('NFKC'),/^[\s\p{Cf}]*[=+@-]|[\x00-\x1f\x7f]/u);
-    return [cells[2],cells[3],cells[6],cells[7],cells[12]];
+    return [cells[2],cells[3],cells[6],cells[7],cells[12],cells[4],cells[13],cells[14],cells[15],cells[16]];
   });
-  const expected=series.flatMap(s=>s.rows.map(r=>[s.key,s.date,r.identifier,r.status,s.url]));
+  const expected=series.flatMap(s=>s.rows.map(r=>[s.key,s.date,r.identifier,r.status,s.url,r.name,r.source_name||r.name,r.annotation||'',r.abbreviation||'',r.single_member?'sì':'']));
   assert.deepEqual(actual.sort(),expected.sort());
   await file.delete();
 }
@@ -49,7 +49,13 @@ async function checkCsv(page,series){
       stage='company projection';
       const [response]=await Promise.all([page.waitForResponse(projectionURL),page.locator('#taranto-companies').click()]);
       assert.ok(response.ok());
-      const {series}=await response.json();
+      stage='independent download of served projection';
+      // Large response bodies can be evicted from the browser network cache.
+      const copy=await page.request.get(response.url());
+      assert.ok(copy.ok());
+      const {series}=await copy.json();
+      await copy.dispose();
+      stage='compare served series with the rendered index';
       const local=series.filter(s=>s.authority==='taranto');
       const rows=local.flatMap(s=>s.rows);
       const national=series.reduce((n,s)=>n+s.rows.length,0);
@@ -107,6 +113,17 @@ async function checkCsv(page,series){
       assert.equal(await query.inputValue(),'');
       assert.equal(await total(),national);
       assert.ok(await fits());
+      stage='literal source name and abbreviation search';
+      for(const field of ['annotation','abbreviation']){
+        const sample=series.flatMap(s=>s.rows).find(r=>r[field]);
+        if(!sample)continue;
+        await query.fill(sample.source_name);
+        assert.ok(await total()>0);
+        assert.ok((await table.locator('strong').allTextContents()).includes(sample.name));
+        await query.fill(sample[field]);
+        assert.ok(await total()>0);
+        await query.fill('');
+      }
       const other=series.find(s=>s.authority!=='taranto'&&s.rows.some(r=>r.name));
       await authority.selectOption(other.authority);
       const otherRows=series.filter(s=>s.authority===other.authority).flatMap(s=>s.rows);
@@ -209,8 +226,9 @@ async function checkCsv(page,series){
       await page.close();
     }
   }finally{await browser.close()}
-})().catch(()=>{
+})().catch(error=>{
   // Playwright diagnostics and assertion diffs can contain row values.
   console.error(`Company index check failed at ${stage} (${width||0}px)`);
+  console.error(String(error.stack||'').match(/companies_browser\.cjs:\d+:\d+/)?.[0]||'no test line');
   process.exitCode=1;
 });
