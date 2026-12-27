@@ -78,7 +78,9 @@ def replay(key, directory):
         audit = {}
         from white_list_archive.publishing import companies
         positions, diagnostics = [], {}
-        result = depth_salerno.review(sectors, pages, audit=audit, positions=positions, diagnostics=diagnostics, spacing=True)
+        history = {}
+        result = depth_salerno.review(sectors, pages, audit=audit, positions=positions, diagnostics=diagnostics, spacing=True, history=history)
+        tables._save(directory / "tables.json", json.dumps(history, ensure_ascii=False).encode())
         for role in ("listed", "applicant"):
             require(diagnostics.get(role + "_ready", 0) + diagnostics.get(role + "_review", 0) == result[role])
         for prefix, total in (("first_", "request_invalid_first"), ("status_", "request_status")):
@@ -157,8 +159,16 @@ def run(key, directory, stage):
     stage["step"] = "offline"
     child = subprocess.run([sys.executable, __file__, key, str(directory)], env={"PYTHONUTF8": "1"},
                            capture_output=True, timeout=800, check=True)
+    report = safe(key, json.loads(child.stdout))
+    if key == "salerno":
+        from observation_history import encoded, retain
+        history = json.loads(tables._read(directory / "tables.json", tables.LIMIT))
+        for field, role in (("sectors", "listed"), ("applications", "applicant")):
+            require(sum(map(len, history[field])) == report[role + "_rows"])
+        report["history_digest"] = retain(store, "source", encoded(dict(
+            authority=key, observed_on="2026-12-26", receipts=proof, tables=history)))
     return dict(authority=key, archive_readback_verified=True, files=len(proof), observed_on="2026-12-26",
-                reference_date=None, approved=False, publications=0, **safe(key, json.loads(child.stdout)))
+                reference_date=None, approved=False, publications=0, **report)
 
 
 def main(args):

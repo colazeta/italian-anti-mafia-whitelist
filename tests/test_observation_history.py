@@ -67,3 +67,32 @@ def test_catalogue_proves_day_when_timestamp_is_null(history, monkeypatch):
     monkeypatch.setattr(capture_catalogue, "CaptureCatalogue", lambda store: None)
     monkeypatch.setattr(catalogue_recovery, "load_catalogued_capture", lookup)
     assert history.locate(None, [state]) == {} and seen == ["legacy"]
+
+
+def test_retention_selects_series_without_status_filter(history, tmp_path):
+    import json
+    from retain_editions import preserve
+    path = tmp_path / "edition.json"
+    path.write_text('{"changes":{"a":{}}}')
+    rows = [dict(source_key=k, source_status=s) for k, s in (
+        ("a", "expired_observed"), ("a", "renewal_update_in_progress"),
+        ("b", "expired_observed"), ("a", "expired_observed"))]
+    store = Memory()
+    report = preserve(store, path, {}, dict(records=rows))
+    assert (report["rows"], report["expired"], report["updating"]) == (3, 2, 1)
+    assert json.loads(gzip.decompress(next(iter(store.items.values()))))["records"] == rows[:2]+rows[3:]
+
+
+@pytest.mark.parametrize("key", ["reggio-emilia", "reggio-calabria"])
+def test_source_rows_keep_coordinates_nulls_and_repeats(history, key):
+    import json
+    from depth_reggio import save
+    store = Memory()
+    pages = [[], [[["header"], *([["test", None]] * history.OBSERVATIONS[key]["count"])],
+                  [["extra"]]]]
+    result = save(store, key, pages)
+    assert result["table_rows"] == result["distinct"] + 2
+    assert result["pages_without_tables"] == 1
+    assert json.loads(gzip.decompress(next(iter(store.items.values()))))["pages"] == pages
+    with pytest.raises(ValueError):
+        save(store, key, [[]])
