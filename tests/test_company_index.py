@@ -278,3 +278,13 @@ def test_prefix_is_preserved_in_public_bytes(batch):
     item.update(name="S.R.L. ALFA SCAVI", form="SRL")
     assert ci.report(batch)["sha256"] == ci.digest(encode(batch))
     assert item["name"] == "S.R.L. ALFA SCAVI"
+
+
+def test_benefit_is_a_qualifier_only_when_terminal():
+    from white_list_archive.publishing.public_artifact import benefit_stem
+    assert benefit_stem("ALFA SRL SOCIETÀ BENEFIT") == "ALFA SRL"
+    assert benefit_stem("ALFA S.P.A. Societa' Benefit") == "ALFA S.P.A."
+    for value in ("ALFA SRL SOCIETA BENEFIT IN BREVE ALFA SPA",
+                  "ALFA SAS SOCIETA BENEFIT", "ALFA SOCIETA BENEFIT",
+                  "ALFA SPA SRL SOCIETA BENEFIT", "ALFA SRL IN LIQUIDAZIONE SOCIETA BENEFIT"):
+        assert not benefit_stem(value)
