@@ -94,9 +94,11 @@ def fetch(sha, entry):
 
 
 # Aggregate proof produced by the protected replay of the selected trial pairs.
-EXTRA_SHA = "234f170993c6b7ae92575695b68bb5d2851fd212082f4a93df39dd7d0478490c"
-EXTRA_BYTES = 5339
-EXTRA_COUNT = 28
+LEGACY_SHA = "234f170993c6b7ae92575695b68bb5d2851fd212082f4a93df39dd7d0478490c"
+EXTRA_SHA = "0dbf6364868f4f4f3185a27a7aef6e47902ebaf9f17f4d4f3406c948a2a59b5f"
+EXTRA_BYTES = 1474896
+EXTRA_COUNT = 4942
+NAME_PROOF = "d9effc875d7f5b0774c095d7b725a12368cd92ccef6dc7d1d562adb9a9da5cde"
 INTERNAL_COUNT = 103
 INTERNAL_SHA = "4b96b46a54fe917e71865d1b71c424f9d13e9a1579ae743bdc7bf09b5fe4d56d"
 EXTRA_TRIALS = {
@@ -128,7 +130,7 @@ def checked_extra(body):
     for key, day, item in rows:
         src = sources[key]
         if (day != src["reference_date"] or key not in SUPERSEDED or companies._date(day) != day or not day
-                or item["form"] not in companies.FORMS):
+                or not item.get('source_name')):
             raise ValueError("Unexpected replacement metadata")
         from white_list_archive.publishing.public_artifact import validate_index
         validate_index(dict(schema_version=1, series=[dict(
@@ -164,7 +166,7 @@ def prepare_extra(directory):
     logging.disable(logging.CRITICAL)
     try:
         with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
-            body = measure(bundle=True, revised=True)
+            body = measure(bundle=True, official=True)
             checked_extra(body)
     except (Exception, SystemExit):
         raise ValueError("Reviewed replacement replay unavailable") from None
@@ -666,6 +668,12 @@ def restore_names(registry, additions, *, expanded=False):
     return count
 
 
+def summary_names(data):
+    rows = [r for s in data["series"] for r in s["rows"]]
+    return dict(observations=len(rows), visible=sum(bool(r["name"]) for r in rows),
+                missing=sum(not r["name"] for r in rows))
+
+
 def apply_official(data, entries, active):
     """Match complete observations within each edition, preserving multiplicity."""
     from white_list_archive.publishing.public_artifact import validate_index
@@ -772,12 +780,16 @@ def build(preview=False, site=SITE):
         count = sum(map(len, additions.values()))
         print(encode(dict(recovered=count, cohort_sha256=cohort, residual=baseline["total"]-count)).decode())
     try:
-        extra = fetch_extra()
+        official = fetch_extra()
     except HTTPError as exc:
         if not preview or exc.code != 404:
             raise
-        extra = []
+        official = []
         print("Preview only. Awaiting verified replacement supplement.")
+    legacy = snapshot.download(f"{REPO}/releases/download/companies-{LEGACY_SHA}/{LEGACY_SHA}.json", 5339)
+    if len(legacy) != 5339 or digest(legacy) != LEGACY_SHA:
+        raise ValueError("Changed historical supplement")
+    extra = json.loads(legacy)
     data, inserted = add_extra(data, extra)
     print(encode(dict(replacement_recovered=inserted, replacement_reviewed=len(extra),
                       replacement_names=sum(bool(row["name"]) for _, _, row in extra))).decode())
@@ -816,11 +828,30 @@ def build(preview=False, site=SITE):
             s["rows"].extend(r for r in internal.get(s["key"], []) if r["identifier"] not in taken)
             s["rows"].sort(key=encode)
         benefit_rows(registry["records"], base, data, original)
-        if preview:
-            from white_list_archive.publishing.official_names import candidates
-            evidence, stats = candidates(registry["records"], frozen, companies, reason)
-            print(encode(dict(official_digest=digest(encode(evidence)), official_metrics=stats)).decode())
-            apply_official(data, evidence, {k: active[k] for k in original & frozen})
+        from white_list_archive.publishing.official_names import candidates
+        evidence, stats = candidates(registry["records"], frozen, companies, reason)
+        if digest(encode(evidence)) != NAME_PROOF:
+            raise ValueError("Unreviewed names in base registry")
+        print(encode(dict(official_digest=NAME_PROOF, official_metrics=stats)).decode())
+        current = {k: active[k] for k in original & frozen}
+    else:
+        evidence, current = [], {}
+    from white_list_archive.publishing.presences import SELECTION
+    for stem, expected in EXTRA_TRIALS.items():
+        if SELECTION.get(stem) == expected:
+            for k in json.loads((TRIALS / (stem + ".json")).read_bytes())["changes"]:
+                if k in active:
+                    current[k] = active[k]
+    previous = summary_names(data)
+    apply_official(data, evidence + official, current)
+    after = summary_names(data)
+    print(encode(dict(name_balance=dict(before=previous, after=after))).decode())
+    if digest(body) == REVIEWED_REGISTRY:
+        named = {(s["key"], r["identifier"]) for s in data["series"] for r in s["rows"] if r["name"]}
+        prior = [(k, r["identifier"]) for k, entries in additions.items() for _, r in entries if not r["name"]]
+        old_extra = [(k, r["identifier"]) for k, day, r in extra if not r["name"] and current.get(k) == day]
+        print(encode(dict(supplement_holds=len(old_extra), now_named=sum(pair in named for pair in old_extra))).decode())
+        print(encode(dict(previous_holds=len(prior), now_named=sum(pair in named for pair in prior))).decode())
     result = report(data)
     dest = site/'data/companies.json'
     if dest.is_symlink():
