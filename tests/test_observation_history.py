@@ -128,28 +128,50 @@ def test_documentary_candidates_and_exceptions(history, monkeypatch):
     assert exceptions(meta, [[[row]]], [[0,0,0,"unverified",None]], {(0,0):(True,False)}) == [[1,1,"date_readers"]]
 
 
-@pytest.mark.parametrize("authority", ["reggio-emilia", "reggio-calabria"])
-def test_public_reggio_fixture(history, authority, monkeypatch):
+@pytest.mark.parametrize("authority", ["reggio-emilia","reggio-calabria","livorno","nuoro","pavia","massa-carrara","rimini","treviso","teramo"])
+def test_public_pdf_fixture(history, authority, monkeypatch):
     from white_list_archive.publishing import documentary_depth as depth, companies
     from white_list_archive.publishing.public_artifact import validate_position
     import company_index
     key = authority + "-observed-20261221"
-    src = depth.reggio_source(key)
+    src = depth.pdf_source(key)
     listed = src["population_scope"] == "listed"
+    expiry = authority in {"livorno","pavia"}
     status = "documented_listing" if listed else "documented_request"
     day = src["reference_date"]
     items = [[key, day, dict(position=f"{key}/{day}/{n+1}", name="ALFA SRL" if n else "",
-              form="SRL" if n else "", identifier="", source_codes=[], sections=[], expiry="",
-              listed=day if listed else "", application="" if listed else day,
+              form="SRL" if n else "", identifier="", source_codes=[], sections=[], expiry=day if expiry else "",
+              listed=day if listed and not expiry else "", application="" if listed else day,
               status=status, status_text=status)] for n in range(src["presences"])]
     from white_list_archive.publishing.source_positions import literal
     for _, _, row in items[1:]:
         row["form"] = literal(row["name"], companies)
     body = companies.encode(items)
     with pytest.raises(ValueError):
-        company_index.reggio_series(key, body)
-    monkeypatch.setitem(depth.REGGIO, key, (*depth.REGGIO[key][:4], companies.digest(body), len(body)))
-    group = company_index.reggio_series(key, body)
+        company_index.pdf_series(key, body)
+    monkeypatch.setitem(depth.PDF_SERIES, key, (*depth.PDF_SERIES[key][:4], companies.digest(body), len(body)))
+    group = company_index.pdf_series(key, body)
     assert depth.source_cells(src, group) == {}
     with pytest.raises(ValueError):
-        validate_position(group, dict(group["rows"][0], expiry=day), set())
+        validate_position(group, dict(group["rows"][0], expiry=day,listed=day), set())
+
+
+def test_same_edition_only(history):
+    import company_index as ci
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.public_artifact import validate_index
+    group = dict(key="test-listed",authority="test",label="Test",register="ordinary",date="2026-10-10",
+                 url="https://prefettura.interno.gov.it/test",population="listed",total=2)
+    item = dict(identifier="12345678903",name="",form=companies.corporate_name("ALFA SRL")[0],
+                status=sorted(companies.STATUS)[0],listed="",application="",expiry="",sections=[])
+    group["rows"] = [dict(item),dict(item)]
+    data = dict(schema_version=1,series=[group])
+    updates = [[group["key"], group["date"],companies.digest(companies.encode(item)),name]
+               for name in ("ALFA SRL","BETA SRL")]
+    ci.complete_names(data,[[group["key"], "2025-01-01",*updates[0][2:]]])
+    assert not group["rows"][0]["name"]
+    with pytest.raises(ValueError):
+        ci.complete_names(data,updates[:1])
+    ci.complete_names(data,updates)
+    assert sorted(r["name"] for r in group["rows"]) == ["ALFA SRL","BETA SRL"]
+    validate_index(data)

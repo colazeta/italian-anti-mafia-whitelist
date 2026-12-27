@@ -250,13 +250,13 @@ def prefix_stem(value):
 
 
 def validate_position(group, row, seen):
-    from .source_positions import literal, TOKEN, OUTCOME
+    from .source_positions import edition_form, literal, TOKEN, OUTCOME
     fields = set("position name form status status_text identifier source_codes listed expiry application sections".split())
     if set(row) != fields:
         raise ValueError("Unexpected source fields")
     key = row["position"]
     prefix = f'{group["key"]}/{group["date"]}/'
-    from .documentary_depth import SALERNO_ROWS, REGGIO
+    from .documentary_depth import SALERNO_ROWS, PDF_SERIES
     limit = group["total"]
     if group["key"] in SALERNO_ROWS:
         # The ordinal refers to the 2,119-row first-application grid.
@@ -264,17 +264,19 @@ def validate_position(group, row, seen):
         expected = "documented_listing" if group["population"] == "listed" else "documented_request"
         if row["status"] != expected or row["status_text"] != expected:
             raise ValueError("Wrong Salerno population")
-    elif group["key"] in REGGIO:
-        authority, role, limit, *_ = REGGIO[group["key"]]
+    elif group["key"] in PDF_SERIES:
+        authority, role, limit, *_ = PDF_SERIES[group["key"]]
         listed = role == "listed"
         expected = "documented_listing" if listed else "documented_request"
-        stamp = row["listed" if listed else "application"]
+        field = "expiry" if authority in ("livorno","pavia") else "listed" if listed else "application"
+        latest = "2028-12-21" if field=="expiry" else group["date"]
+        stamp = row[field]
         if (group["authority"] != authority or group["population"] != role or group["total"] != limit
                 or group["date"] != "2026-12-21" or row["status"] != expected or row["status_text"] != expected
-                or not isinstance(stamp, str) or not "2012-01-01" <= stamp <= group["date"]
-                or row["application" if listed else "listed"] != "" or row["expiry"] != ""
+                or not isinstance(stamp, str) or not "2012-01-01" <= stamp <= latest
+                or any(row[k] != "" for k in ("application","expiry","listed") if k!=field)
                 or row["identifier"] != "" or row["source_codes"] != [] or row["sections"] != []):
-            raise ValueError("Unexpected Reggio fields")
+            raise ValueError("Unexpected documentary fields")
     elif row["status"] in {"documented_request", "documented_listing"}:
         raise ValueError("Unexpected documentary status")
     if (not isinstance(key, str) or not key.startswith(prefix) or key in seen
@@ -282,7 +284,7 @@ def validate_position(group, row, seen):
             or int(key[len(prefix):]) > limit):
         raise ValueError("Invalid source position")
     seen.add(key)
-    form = "" if group["key"] in REGGIO and row["name"] == "" else literal(row["name"], companies)
+    form = "" if group["key"] in PDF_SERIES and row["name"] == "" else (edition_form if group["key"] in PDF_SERIES else literal)(row["name"], companies)
     if (form is None or form != row["form"] or not isinstance(row["status"], str)
             or row["status"] not in companies.STATUS | SOURCE_STATUSES
             or not isinstance(row["status_text"], str) or not row["status_text"].isprintable()
@@ -319,6 +321,14 @@ def _normalised(data):
         for row in group["rows"]:
             if "position" in row:
                 validate_position(group, row, seen)
+                continue
+            if "edition_literal" in row:
+                from .source_positions import edition_form
+                original = dict(row)
+                if (original.pop("edition_literal") is not True or not row["name"]
+                        or edition_form(row["name"], companies) is None):
+                    raise ValueError("Invalid edition name")
+                rows.append(dict(original, name=""))
                 continue
             if "source_name" in row:
                 rich = bool(DETAILS.intersection(row))

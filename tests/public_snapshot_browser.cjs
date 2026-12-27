@@ -43,13 +43,14 @@ for(const n of documents){
   assert.equal(n.date_basis,'observation');
   assert.equal(n.reference_date,expanded.get(n.authority_key)?.[n.population_scope]?.[1]||recentDocuments.get(n.authority_key)?.[1]||'2026-12-21');
   assert.match(n.sha256,/^[a-f0-9]{64}$/);
-  if(['reggio-emilia','reggio-calabria'].includes(n.authority_key)&&corporateSeries.some(s=>s.key===n.source_key)){
+  if(["reggio-emilia","reggio-calabria","livorno","nuoro","pavia","massa-carrara","rimini","treviso","teramo"].includes(n.authority_key)&&corporateSeries.some(s=>s.key===n.source_key)){
     const group=corporateSeries.find(s=>s.key===n.source_key);
-    const listed=n.authority_key==='reggio-emilia';
-    assert.equal(group.rows.length,listed?1000:669);
+    const listed=n.population_scope==='listed';
+    const expiry=['livorno','pavia'].includes(n.authority_key);
+    assert.equal(group.rows.length,n.presences);
     assert.equal(new Set(group.rows.map(r=>r.position)).size,n.presences);
     assert.ok(group.rows.every(r=>r.status===(listed?'documented_listing':'documented_request')&&
-      (listed?r.listed:r.application)&&!r.identifier&&!r.expiry));
+      (expiry?r.expiry&&!r.listed:!r.expiry&&(listed?r.listed:r.application))&&!r.identifier));
     assert.deepEqual(minimalData.series[n.source_key].cells,{});
     continue;
   }

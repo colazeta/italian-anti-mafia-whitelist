@@ -134,19 +134,40 @@ SALERNO_INPUTS = {
 
 
 # Authority, source digest, approved derivative digest and length.
-REGGIO = {
+PDF_SERIES = {
     "reggio-emilia-observed-20261221": ("reggio-emilia", "listed", 1000,
         "38ed86dec9852fb1d70fd59a57a36da140515af894b4433f1ecb0cd075bb58a2",
         "f29b29649f8c99c72cd3e666cb4d43e74d11b3f978e4e073b1f3197e8d9b15cc", 318810),
     "reggio-calabria-observed-20261221": ("reggio-calabria", "applicant", 669,
         "4268aaaeb290cdd78e807b17ce4f32c62ae9c0e435c880fb64ddaf2cb830b791",
         "020e92e642f70adafa634a106d00e6c5a8d7020481d1bbdc45932f521f00a6d2", 223507),
+    "livorno-observed-20261221": ("livorno", "listed", 155,
+        "45ed963dbbee7216b8e01d44febbab8b533ade17b503d8978ba7caffade063d6",
+        "6e989dd7da892efde6ea12909f71aa240ad64551e0686d2633fb90aab4e61ce9", 48967),
+    "pavia-observed-20261221": ("pavia", "listed", 219,
+        "2ebff98846759ab6e5f96c93812f704502c505ad0bab31f6b1edd9628feddb0d",
+        "f0e0a27df81349658ce2afaec283e08b86f276020d0f4ccccfa53c9d9b3c4b91", 66446),
+    "nuoro-observed-20261221": ("nuoro", "listed", 285,
+        "754182a24938755c9f552d95e4abce6d5d983b485e0d9c8c2bef659368daa17c",
+        "e3cd3f18484ebadc4028219aef3aa344408d0195766e1917eac7e6d9f826f5bc", 87460),
+    "massa-carrara-observed-20261221": ("massa-carrara", "listed", 130,
+        "e9e136cc190531267b5cabc571108b95b132ced47fb27dd809f744f5f21d9ce2",
+        "308327fd54af41a3bd306393e0f02758c7569ce1665112b219587acba358566b", 41806),
+    "rimini-observed-20261221": ("rimini", "listed", 426,
+        "f87ace18361a4e2b00565eb6fb0c36c4928c5f6fa115ea5706c09f0db33bf2b8",
+        "19696344a142693db05029eb15d88e5be41857aeb8a84eecaa90282703095184", 130481),
+    "treviso-observed-20261221": ("treviso", "applicant", 57,
+        "0c6a6caa39ea0d4f954d3855ea5ae4aff87be4e51f27aa87a07b490c530ab20d",
+        "62c7b46511fb2549005f03d62b032016439f91a2c70f0104006eb38f81bc1542", 17515),
+    "teramo-observed-20261221": ("teramo", "applicant", 282,
+        "d497292647e2e7d70efe94362243daa1c5bf9624643773917f96f515879ae39e",
+        "851870e22c278849410184d764afdc0f9fe22121716d46b492472fd36d8bcb74", 87402),
 }
 
 
-def reggio_source(key):
+def pdf_source(key):
     from .observations import AUTHORITY_NAMES, OBSERVATIONS
-    authority, role, count, sha, _, _ = REGGIO[key]
+    authority, role, count, sha, _, _ = PDF_SERIES[key]
     meta = OBSERVATIONS[authority]
     if (meta["sha256"], meta["count"], meta["role"], meta["observed_on"]) != (sha, count, role, "2026-12-21"):
         raise ValueError("Recheck documentary source")
@@ -166,9 +187,9 @@ def source_cells(source, group):
         return {label: total}
     key = source["source_key"]
     expected = SALERNO_ROWS.get(key)
-    if key in REGGIO:
-        approved = source == reggio_source(key)
-        expected = REGGIO[key][2]
+    if key in PDF_SERIES:
+        approved = source == pdf_source(key)
+        expected = PDF_SERIES[key][2]
     else:
         approved = key in SALERNO_ROWS and source in groups("salerno") and source["sha256"] == SALERNO_INPUTS[role]
     if (not approved or group["total"] != total or len(group["rows"]) != expected

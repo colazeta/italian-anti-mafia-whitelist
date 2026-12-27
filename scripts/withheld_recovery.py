@@ -123,7 +123,7 @@ def run(reggio, stage):
     config = StoreConfig.from_env()
     store = EvidenceStore(client_for(config),config)
     stage["step"]="release"
-    body = snapshot.download(snapshot.PAGES_URL+"data/companies.json",21733859)
+    body = snapshot.download(snapshot.PAGES_URL+"data/companies.json",50_000_000)
     if companies.digest(body)!=LIVE:
         return dict(previous_release_retired=True)
     stage["step"]="registry"
