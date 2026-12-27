@@ -266,7 +266,7 @@ def run(key, stage, names):
         require(all(type(p) is type(r) is int and 0<p<=report["pages"] and 0<r<=100
                     and label in {"web","numbers","mixed","readers"} for p,r,label in holds))
         report["remaining_cells"] = holds
-        add_balance(store, root, report)
+        add_balance(store, root, report, [[p,r,token] for p,t,r,why,token in ledger if token])
         report.update(name_holds=holds, date_shapes=shapes)
         return report
 
@@ -289,7 +289,7 @@ def partition(meta, pages, accepted):
     return links
 
 
-def add_balance(store, root, report):
+def add_balance(store, root, report, links):
     residual = json.loads(_read(root / "residual.json", LIMIT))
     counts = Counter()
     examples = []
@@ -301,6 +301,11 @@ def add_balance(store, root, report):
             require(type(p) is type(r) is int and 0<=p<2000 and 0<=r<5000 and dt.date.fromisoformat(stamp).isoformat()==stamp)
             examples.append([p+1,r+1,reason,stamp])
     source = report.get("tables_digest") or report["history_digest"]
+    from edition_history import reconstruct
+    meta = OBSERVATIONS[report["authority"]]
+    history, counts = reconstruct(meta, json.loads(_read(root / "tables.json", LIMIT)), links, residual)
+    report.update(edition_counts=counts, edition_digest=retain(store, "observations", encoded(dict(
+        source=source, coordinates="zero-based", positions="one-based", **history))))
     report.update(residual_counts=dict(counts), date_examples=examples,
                   residual_digest=retain(store,"observations",encoded(dict(source=source,rows=residual))))
 
@@ -357,7 +362,7 @@ def historical(key, names):
         distinct = len({v for _,_,v in links})
         require(0 <= distinct <= len(links) <= total)
         index = retain(store, "observations", encoded(dict(source=digest, links=links)))
-        add_balance(store, root, result)
+        add_balance(store, root, result, links)
         proposal = _read(root / "proposal.json", LIMIT)
         require(len(json.loads(proposal)) == distinct == meta["count"])
         if key == "rimini":
