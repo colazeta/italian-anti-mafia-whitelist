@@ -15,16 +15,16 @@ async function checkCsv(page,series){
   const [file]=await Promise.all([page.waitForEvent('download'),page.locator('#company-csv').click()]);
   assert.equal(file.suggestedFilename(),'societa-white-list.csv');
   const lines=fs.readFileSync(await file.path(),'utf8').trimEnd().split('\r\n');
-  assert.equal(lines.shift(),'prefettura,registro,serie,data_fonte,denominazione,forma,identificativo,stato,data_iscrizione,scadenza,data_domanda,sezioni,fonte,denominazione_originale,annotazione_societaria,abbreviazione,unipersonale_esplicita');
+  assert.equal(lines.shift(),'prefettura,registro,serie,data_fonte,denominazione,forma,identificativo,stato,data_iscrizione,scadenza,data_domanda,sezioni,fonte,denominazione_originale,annotazione_societaria,abbreviazione,unipersonale_esplicita,denominazione_precedente,tipo_annotazione,data_annotazione');
   const actual=lines.map(line=>{
     const fields=line.match(/"(?:[^"]|"")*"/g);
-    assert.equal(fields.length,17);
+    assert.equal(fields.length,20);
     assert.equal(fields.join(','),line);
     const cells=fields.map(field=>field.slice(1,-1).replaceAll('""','"'));
     for(const cell of cells)assert.doesNotMatch(cell.normalize('NFKC'),/^[\s\p{Cf}]*[=+@-]|[\x00-\x1f\x7f]/u);
-    return [cells[2],cells[3],cells[6],cells[7],cells[12],cells[4],cells[13],cells[14],cells[15],cells[16]];
+    return [cells[2],cells[3],cells[6],cells[7],cells[12],cells[4],cells[13],cells[14],cells[15],cells[16],cells[17],cells[18],cells[19]];
   });
-  const expected=series.flatMap(s=>s.rows.map(r=>[s.key,s.date,r.identifier,r.status,s.url,r.name,r.source_name||r.name,r.annotation||'',r.abbreviation||'',r.single_member?'sì':'']));
+  const expected=series.flatMap(s=>s.rows.map(r=>[s.key,s.date,r.identifier,r.status,s.url,r.name,r.source_name||r.name,r.annotation||'',r.abbreviation||'',r.single_member?'sì':'',r.previous_name||'',r.annotation_type||'',r.annotation_date||'']));
   assert.deepEqual(actual.sort(),expected.sort());
   await file.delete();
 }
