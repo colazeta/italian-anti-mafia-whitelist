@@ -372,34 +372,60 @@ window.createCompanyIndex=async function(data){
     const field=(label,value)=>value?'<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>':'';
     function dossier(index,tab=0){
       const {row:r,series:s}=visible[index];
-      const dates=[
-        ['Domanda',r.application],['Iscrizione',r.listed],['Scadenza indicata',r.expiry],
-        [isObserved(s)?'Osservazione della fonte':'Data della fonte',s.date]
+      const events=[
+        ['Domanda',r.application,'application'],['Iscrizione',r.listed,'listed'],
+        ['Scadenza indicata',r.expiry,'expiry']
       ].filter(([,d])=>d).sort((a,b)=>a[1].localeCompare(b[1]));
+      const observed=isObserved(s);
+      const basis=observed?'Consultazione della fonte':'Data dell’elenco';
+      const pdf=/\.pdf$/i.test(s.url);
+      const direct=pdf||s.url.includes('/sites/default/files/')||/\.(?:xlsx?|ods|csv)$/i.test(s.url);
+      const destination=pdf?'Apri PDF':direct?'Apri file':s.url.includes('regione.vda.it/')?'Regione':'Prefettura';
+      const missing=['pending','documented_request'].includes(r.status)?
+        'Data della domanda non riportata.':'Nessuna data individuale riportata.';
+      const docIcon='<svg class="pixel" aria-hidden="true" viewBox="0 0 24 24" shape-rendering="crispEdges"><path fill="#102046" d="M3 1h12l6 6v16H3z"/><path fill="#fff" d="M4 2h10v6h6v14H4z"/><path fill="#8bbaf0" d="M15 3v4h4z"/><path fill="#2656a0" d="M6 5h6v1H6zm0 5h12v1H6zm0 3h12v1H6zm0 3h8v1H6z"/><path fill="#b02d20" d="M12 17h10v5H12z"/><path fill="#fff" d="M14 19h6v1h-6z"/></svg>';
+      const caption=(picture,title,subtitle)=>`<div class="file-caption">${picture}<div><h3>${esc(title)}</h3><small>${esc(subtitle)}</small></div></div>`;
+      const sourceDate=`<div class="source-date">${docIcon}<span>${basis}</span><time datetime="${esc(s.date)}">${esc(displayDate(s.date))}</time></div>`;
       const stamp=datePrefix(s)+displayDate(s.date);
       const note=r.status==='pending'||r.status==='documented_request'?
         'Una domanda non attesta un’iscrizione.':'Verifica la validità attuale presso la Prefettura.';
-      const link=source(s,s.url.includes('/sites/default/files/')?'Apri documento ufficiale ↗':'Apri fonte ufficiale ↗');
+      const sourceTitle=pdf?'Documento PDF':direct?'Documento ufficiale':'Pagina della '+destination;
+      const sourceHint=direct?s.label:'Nessun link diretto al file';
+      const action=source(s,destination+' ↗');
+      function published(){
+        // Keep the approved fields. The source link is already in the fixed footer.
+        const fields=el('list').children[index].querySelector('.pos-fields').cloneNode(true);
+        fields.querySelector('a')?.closest('span')?.remove();
+        return fields.outerHTML;
+      }
       const tabs=['Sintesi','Date','Fonti'];
       const panels=[
         ()=>`<section>
           <h3 class="pos-status" data-status="${esc(r.status)}">${esc(labelsByStatus[r.status])}</h3>
           <small>${esc(isObserved(s)?stamp:'Fonte del '+stamp)}</small>
-          <dl class="key-dates">${field('Domanda',r.application&&displayDate(r.application))}
+          ${events.length?'':'<p class="missing-date">'+missing+'</p>'}<dl class="key-dates">${field('Domanda',r.application&&displayDate(r.application))}
           ${field('Iscrizione',r.listed&&displayDate(r.listed))}
           ${field('Scadenza indicata',r.expiry&&displayDate(r.expiry))}</dl>
           ${r.status==='documented_request'&&s.authority==='reggio-calabria'?'Domanda riportata · esito non verificato':r.status==='documented_request'?'Prima istanza · stato attuale non indicato':''}
           <dl>
           ${field('Forma giuridica',r.form)}${field('Sezioni riportate',r.sections.join(' · '))}
           ${field('Codice societario',r.identifier)}</dl>
-          <small>${note}</small><button data-dates>Tutte le date ›</button></section>`,
-        ()=>`<section><h3>Date documentate nella scheda</h3><ol>${dates.map(([label,d])=>
-          `<li><time datetime="${esc(d)}">${esc(displayDate(d))}</time> · ${esc(label)}</li>`).join('')}</ol>
-          <small>La scadenza indicata non prova una cancellazione. Le edizioni dell’elenco non provano la presenza della singola impresa.</small>
-          <p><a href="#history">Storico degli elenchi</a></p></section>`,
-        ()=>`<section><h3>${esc(s.label)}</h3><dl>${field('Elenco',seriesLabel(s))}${field('Data',stamp)}
-          ${field('Serie',s.key)}${field('ID presenza',r.position)}</dl>${link}<button data-fields>Dati</button></section>`,
-        ()=>`<section><h3>Campi pubblicati</h3>${el('list').children[index].querySelector('.pos-fields').outerHTML}</section>`
+          <small>${note}</small><button data-dates>${mark('history')}Date della scheda <span>›</span></button></section>`,
+        ()=>`<section>${caption(mark('history'),'Date dell’impresa',labelsByStatus[r.status])}
+          ${events.length?`<ol class="file-events">${events.map(([label,d,type])=>
+            `<li data-event="${type}"><time datetime="${esc(d)}">${esc(displayDate(d))}</time><b>${label}</b></li>`).join('')}</ol>`:
+            `<p class="missing-date">${missing}</p>`}
+          ${sourceDate}
+          ${r.expiry?'<small>La scadenza non attesta la cancellazione.</small>':''}
+          <button data-source>${docIcon}Dettagli della fonte <span>›</span></button>
+          <a class="source-history" href="#history">Storico degli elenchi</a></section>`,
+        ()=>`<section>${caption(direct?docIcon:mark('prefectures'),sourceTitle,sourceHint)}
+          <dl>${field('Elenco',seriesLabel(s))}${field(basis,displayDate(s.date))}
+          ${field('Sezioni riportate',r.sections.join(' · '))}</dl>
+          <details class="file-extra"><summary>Riferimenti tecnici</summary>
+          <dl>${field('Serie',s.key)}${field('ID presenza',r.position)}</dl>
+          <button data-copy>Copia riferimenti</button><small role="status"></small></details>
+          <details class="file-extra"><summary data-fields>Dati pubblicati</summary>${published()}</details></section>`
       ];
       const ordinal=rank[index];
       function move(step){
@@ -416,21 +442,39 @@ window.createCompanyIndex=async function(data){
       origin.setAttribute('aria-current','true');
       dialog.innerHTML=`<div class="file-title"><button aria-label="Chiudi fascicolo" autofocus>← Registro</button>Fascicolo impresa</div>
         <div class="file-name">${folder}<h2 aria-live="polite" id="dossier-name">${esc(r.name||'Denominazione omessa')}</h2>${esc(s.label)}</div>
-        <div class="file-tabs">${tabs.map((name,i)=>`<button aria-pressed="${Math.min(tab,2)===i}">${mark(['registry','history','prefectures'][i])}${name}</button>`).join('')}</div>
+        <div class="file-tabs">${tabs.map((name,i)=>`<button aria-pressed="${tab===i}">${i===2?docIcon:mark(['registry','history'][i])}${name}</button>`).join('')}</div>
         <div class="file-body">${panels[tab]()}</div>
         <div class="file-footer"><button data-prev aria-label="Scheda precedente" ${ordinal===0?'disabled':''}>‹</button>
         <small aria-live="polite">${fmt(ordinal+1)} di ${fmt(named.length)}</small>
         <button data-next aria-label="Scheda successiva" ${ordinal===named.length-1?'disabled':''}>›</button>
-        ${tab<2?source(s,'Apri fonte ↗'):''}</div>`;
+        ${action}</div>`;
       dialog.querySelector('.file-title button').onclick=()=>dialog.close();
       dialog.querySelectorAll('.file-tabs button').forEach((btn,i)=>btn.onclick=()=>dossier(index,i));
       const body=dialog.querySelector('.file-body');
       body.querySelector('[data-dates]')?.addEventListener('click',()=>dossier(index,1));
-      body.querySelector('[data-fields]')?.addEventListener('click',()=>dossier(index,3));
+      body.querySelector('[data-source]')?.addEventListener('click',()=>dossier(index,2));
+      body.querySelector('[data-copy]')?.addEventListener('click',async event=>{
+        const button=event.currentTarget;
+        const refs=[s.label,seriesLabel(s),basis+' '+displayDate(s.date),s.key,r.position,s.url].filter(Boolean).join(' · ');
+        try{
+          await navigator.clipboard.writeText(refs);
+          button.nextElementSibling.textContent='Riferimenti copiati';
+        }catch{
+          if(!button.isConnected)return;
+          const area=document.createElement('textarea');
+          area.readOnly=true;
+          area.setAttribute('aria-label','Riferimenti da copiare');
+          area.value=refs;
+          button.nextElementSibling.textContent='Copia il testo selezionato';
+          button.replaceWith(area);
+          area.focus();
+          area.select();
+        }
+      });
       dialog.querySelector('[data-prev]').onclick=()=>move(-1);
       dialog.querySelector('[data-next]').onclick=()=>move(1);
       let start;
-      body.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null};
+      body.ontouchstart=e=>{start=e.touches.length===1&&!e.target.closest('a,button,summary,textarea')?e.touches[0]:null};
       body.ontouchcancel=()=>{start=null};
       body.ontouchend=e=>{
         if(!start||e.touches.length||wide.matches||!getSelection().isCollapsed)return;
