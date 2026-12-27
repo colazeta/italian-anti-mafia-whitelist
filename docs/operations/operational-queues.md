@@ -339,3 +339,16 @@ Le ripetizioni mantengono le coordinate. Le scadenze sono distinte dalle date
 di iscrizione. Le proposte non cambiano la selezione. Per le denominazioni
 serve una corrispondenza univoca per fonte, edizione, codice, stato, date e
 sezioni oppure il riscontro della cella documentale nella medesima posizione.
+
+Rilettura [52130645953](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52130645953/job/161196446545).
+Le sette serie del 21 dicembre sono selezioni documentali. La scadenza
+(Livorno e Pavia) rimane separata da iscrizione (Nuoro, Massa-Carrara,
+Rimini) e domanda (Treviso e Teramo). I 1.554 ID sono locali alla rispettiva
+serie. Il prospetto di recupero delle denominazioni si applica solo alle
+righe ancora vuote con impronta e molteplicità uguali a quelle controllate.
+Il nome non crea collegamenti tra fonti. 171 nomi recuperati sulla base
+#816, cinque ancora sospesi, oltre a due nella nuova serie di Rimini.
+Conservare nel deposito le posizioni con esiti diversi, le celle discordanti
+e tutte le righe per settore. La seconda lettura per sede facoltativa resta
+separata dal conteggio finché non è stata verificata la corrispondenza
+con le presenze già conteggiate.
