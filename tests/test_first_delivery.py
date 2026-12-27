@@ -132,3 +132,60 @@ def test_automatic_entry_is_single_shard_and_requires_a_frozen_main_sweep():
     step = workflow.split('id: first-editions')[1].split('python scripts/coverage_census.py')[0]
     assert "github.event_name == 'workflow_run' && matrix.shard == 0" in step
     assert "EVIDENCE_DATABASE_URL: ''" in step and 'db-preflight' not in step
+
+
+def _rovigo_args():
+    pins = [dict(authority_key='rovigo', population_scope=role,
+                 source_key='rovigo-' + role, sha256=value[0],
+                 byte_size=value[1], url='https://example.test/' + role)
+            for role, value in d._ROVIGO_REVIEWED_PAIR.items()]
+    row = dict(authority='rovigo', status='distinct_labelled_pair',
+               verified={p['population_scope']: [p['sha256']] for p in pins},
+               intake=dict(status='receipts_verified', physical=dict(state='partial')))
+    robot = dict(authority_key='rovigo', capture_bindings=pins)
+    return row, robot, 'c'*40, dict(release_tag='selected'), dict(sources=[])
+
+
+def test_rovigo_exact_prior_review_moves_only_nonpromoting_work_order():
+    action, packet = d.route(*_rovigo_args())
+    assert action['next_action'] == 'review_listing_residual_and_applicant_identifier_holds'
+    assert packet['next_action'] == action['next_action']
+    assert packet['prior_applicant_grid_review'] == d._ROVIGO_PROOF
+    assert packet['publication_approved'] is False
+    assert 'request' not in packet and 'trial_sha256' not in action
+    assert action['packet_sha256'] == d.digest(packet)
+    assert 'https' not in str(action)
+
+
+@pytest.mark.parametrize('bad', ['sha', 'size', 'wrong_verified', 'extra_verified',
+                                  'different_pair', 'unverified', 'missing_reader',
+                                  'unverified_receipts', 'wrong_role'])
+def test_rovigo_prior_review_never_transfers_to_changed_or_unverified_inputs(bad):
+    row, robot, *_ = args = _rovigo_args()
+    pin = robot['capture_bindings'][0]
+    if bad == 'sha':
+        pin['sha256'] = 'a'*64
+    elif bad == 'size':
+        pin['byte_size'] += 1
+    elif bad == 'wrong_verified':
+        row['verified']['listed'] = ['b'*64]
+    elif bad == 'extra_verified':
+        row['verified']['listed'].append('b'*64)
+    elif bad == 'different_pair':
+        pin['sha256'] = 'a'*64
+        row['verified']['listed'] = ['a'*64]
+    elif bad == 'unverified':
+        row['intake']['physical']['state'] = 'unverified'
+    elif bad == 'missing_reader':
+        row['intake']['physical']['state'] = 'no_reader'
+    elif bad == 'unverified_receipts':
+        row['intake']['status'] = 'review_pins'
+    elif bad == 'wrong_role':
+        row['status'] = 'partial_or_multiple'
+    action, packet = d.route(*args)
+    assert action['next_action'] != 'review_listing_residual_and_applicant_identifier_holds'
+    assert 'request' not in (packet or {})
+    assert 'prior_applicant_grid_review' not in (packet or {})
+    assert 'trial_sha256' not in action
+    if packet:
+        assert packet['publication_approved'] is False

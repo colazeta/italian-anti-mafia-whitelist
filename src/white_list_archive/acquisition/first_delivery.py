@@ -22,6 +22,28 @@ REVIEW = {
 ROLES = first_edition.ROLES
 TRIALS = Path('data/publication/archive_trials')
 
+# Protected review 52043408849/job/160917228198, exact originals only:
+# the applicant body is 42/42 concordant in native and Writer readers,
+# but five nonempty identifier cells fail the existing eleven-digit rule.
+# The separate broader listed geometry/role/date/reuse questions remain.
+_ROVIGO_REVIEWED_PAIR = {
+    'listed': ('35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e', 490496),
+    'applicant': ('0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa', 97280),
+}
+_ROVIGO_PROOF = 'https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52043408849/job/160917228198'
+
+
+def _rovigo_followup(row, pins, action):
+    if (action != REVIEW['rovigo'] or row['authority'] != 'rovigo'
+            or row.get('verified') is None or
+            set(row['verified']) != set(_ROVIGO_REVIEWED_PAIR)):
+        return False
+    return all(
+        (pins[role].get('sha256'), pins[role].get('byte_size')) == expected
+        and row['verified'][role] == [expected[0]]
+        for role, expected in _ROVIGO_REVIEWED_PAIR.items()
+    )
+
 
 def _route(row):
     intake = row['intake']
@@ -139,6 +161,9 @@ def route(row, robot, revision, selector, national):
                   robot_revision=revision, baseline_manifest_sha256=digest(selector),
                   inputs=pins, physical_reader=first_edition.READERS.get(key), next_action=action,
                   publication_approved=False)
+    if _rovigo_followup(row, pins, action):
+        result['next_action'] = packet['next_action'] = 'review_listing_residual_and_applicant_identifier_holds'
+        packet['prior_applicant_grid_review'] = _ROVIGO_PROOF
     if key == 'savona' and row.get('verified') and row.get('pages'):
         from .savona_intake import documentary_date
         day = documentary_date(row, pins)
