@@ -43,3 +43,27 @@ Il [controllo privato](verify-first-observations.md) usa
 `rovigo-listed.doc` e `rovigo-applicants.doc`. Prima di confermare la
 diffusione verificare il CSV e il JSON nazionali, il gruppo minimizzato,
 la ricerca e l'invarianza dell'archivio nominativo e dell'indice societario.
+
+
+## Estensione limitata alle domande — 27 dicembre 2026
+
+Il [riscontro protetto sulla griglia](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52043408849/job/160917228198)
+e il [successivo confronto di contesto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52157766529/job/161283296322)
+verificano lo stesso [DOC delle domande](https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-wl_1.doc),
+97.280 byte, SHA-256 `0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa`.
+La [mappatura dei due ruoli](../../data/source_registry/reviewed_capture_bindings.json)
+lega i due originali alle rispettive fonti. Le due letture concordano sull'intera
+sezione delle 42 righe di domanda; il confronto successivo conferma i contesti
+necessari a contare le posizioni documentali, senza correggere identificativi.
+
+La decisione è limitata a **un unico totale di 42 presenze nell'elenco delle domande**,
+separato dalle 285 presenze già pubblicate delle iscritte. È una misura delle
+posizioni nel documento, non un conteggio di imprese uniche o di domande pendenti.
+Non sono ammessi nomi, identificativi, sedi, date individuali, riferimenti di
+riga, sottogruppi o collegamenti tra elenchi. Si applicano i [criteri di riuso](../publication/criteri-riuso.md)
+per la misurazione aggregata; il riscontro tecnico non autorizza un indice nominativo.
+La data 26 dicembre resta la data di osservazione, non di edizione ufficiale.
+La copertura rimane parziale: il totale delle iscritte è invariato e non certifica
+l'intera popolazione corrente. Riesaminare il gruppo a ogni nuovo originale e
+confermare la pubblicazione mediante il normale controllo HTTP, senza cambiare
+il selettore dell'archivio nominativo.
