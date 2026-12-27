@@ -1005,6 +1005,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await trigger.tap();
       await app.locator('.dossier[open] .file-title button').first().tap();
       assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);
+      // Native focus can return before the queued dialog close handler scrolls the row.
+      await app.waitForFunction(row=>!row.hasAttribute('aria-current'),await trigger.elementHandle());
       await app.evaluate(()=>window.scrollTo(0,300));
       await app.locator('.menubar [data-view="prefectures"]').tap();
       const row=app.locator('.prefecture-grid tbody tr').first();
