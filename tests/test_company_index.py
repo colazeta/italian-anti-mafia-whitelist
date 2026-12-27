@@ -345,3 +345,19 @@ def test_official_names_are_matched_by_observation_and_validated():
     series["rows"][0]["annotation"] = "invented"
     with pytest.raises(ValueError):
         public_artifact.validate_index(data)
+
+
+def test_liquidation_is_an_observation_not_a_duplicate():
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.official_names import parse
+    item = dict(identifier="12345678903", name="Alfa SRL", form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    series = dict(key="a", authority="roma", label="Roma", register="white", date="2026-01-01",
+                  url="https://prefettura.interno.gov.it/it", population="listed", total=2, rows=[item])
+    data = dict(schema_version=1, series=[series])
+    records = [["a", series["date"], dict(item, **parse(name, companies.FORMS))]
+               for name in ("Alfa SRL in liquidazione", "Alfa SRL")]
+    for expected in [1, 0]:
+        report = ci.apply_official(data, records, {"a": series["date"]})
+        assert report["added"] == expected
+        assert sorted(row["annotation"] for row in series["rows"]) == ["", "in liquidazione"]
