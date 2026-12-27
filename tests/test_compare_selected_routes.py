@@ -1,0 +1,79 @@
+from datetime import datetime
+from hashlib import sha256
+from pathlib import Path
+import json
+import pytest
+
+
+@pytest.fixture
+def audit(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    import compare_selected_routes
+    return compare_selected_routes
+
+
+def pair(left, right, source="lodi-applicants"):
+    def pin(raw, day):
+        return day, sha256(raw).hexdigest(), len(raw), f"2026-12-{day}T08:00:00+00:00"
+    data = {"14": left, "27": right}
+    return ((source, "a"*64, pin(left, "14"), pin(right, "27")),
+            lambda key, url, p: (data[p[0]], True))
+
+
+def test_html_and_context(audit):
+    pytest.importorskip("lxml")
+    row = b"<table><tr><td>redacted</td></tr></table>"
+    for second, decision in [(row, "equal"), (row.replace(b"td>", b"td colspan='2'>",1),"different"),
+                             (row+row,"different"), (row.replace(b"redacted", b"other"),"different")]:
+        result = audit.compare("como-listed", *pair(row, b"<h1>changed</h1>"+second, "como-listed"))
+        assert result == dict(tables=decision, catalogue_pair_verified=True)
+    with pytest.raises(ValueError):
+        audit.grid(b"<html>not an attachment</html>", False)
+
+
+def test_lodi_keeps_csv_fields_and_order(audit):
+    a = b'a,b\n"one,two",3\nX,Y\n'
+    assert audit.compare("lodi-applicants", *pair(a, a.replace(b"\n", b"\r\n")))["tables"] == "equal"
+    assert audit.compare("lodi-applicants", *pair(a, b'a,b\nX,Y\n"one,two",3\n'))["tables"] == "different"
+    with pytest.raises(ValueError):
+        audit.grid(b"not csv", True)
+
+
+def test_reject_cross_source_reordering_and_substitution(audit):
+    pins, loader = pair(b"a,b\n1,2", b"a,b\n3,4")
+    with pytest.raises(ValueError):
+        audit.compare("como-listed", pins, loader)
+    with pytest.raises(ValueError):
+        audit.compare("lodi-applicants", (*pins[:2], pins[3], pins[2]), loader)
+    with pytest.raises(ValueError):
+        audit.compare("lodi-applicants", pins, lambda *args: (b"a,b\n9,9", True))
+
+
+def test_diagnostics_cannot_leak_failures(audit, capsys):
+    def fail(*args):
+        print("secret cell")
+        raise ValueError("private value")
+    result = audit.run(fail)
+    assert len(result) == 6 and all(not row["catalogue_pair_verified"] for row in result.values())
+    assert capsys.readouterr() == ("", "")
+    assert "private" not in json.dumps(result)
+
+
+def test_exact_freeze(audit):
+    assert set(audit.PAIRS) == {"biella-applicants","biella-listed","como-applicants","como-listed",
+                                "la-spezia-observed-20261226","lodi-applicants"}
+    assert len({v[1] for v in audit.PAIRS.values()}) == 5
+    assert len({p[0] for v in audit.PAIRS.values() for p in v[2:]}) == 12
+    assert len({p[1] for v in audit.PAIRS.values() for p in v[2:]}) == 10
+    for series, (source, route, old, new) in audit.PAIRS.items():
+        assert len(route) == 64 and int(route, 16)
+        assert old[1] != new[1] and datetime.fromisoformat(old[3]) < datetime.fromisoformat(new[3])
+        assert all(0 < p[2] <= 1_000_000 for p in (old,new))
+
+
+def test_no_fallback_on_conflicting_receipt(audit, monkeypatch):
+    def conflict(*_a, **_kw):
+        raise ValueError("bad provenance")
+    monkeypatch.setattr(audit, "load_catalogued_capture", conflict)
+    with pytest.raises(ValueError,match="bad provenance"):
+        audit.read(object(), *audit.PAIRS["como-listed"][:3])
