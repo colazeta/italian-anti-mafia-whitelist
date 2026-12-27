@@ -441,7 +441,9 @@ def test_public_annotation_fields_are_bound_to_source():
 
 
 def test_source_positions_keep_observations_distinct():
-    from white_list_archive.publishing.source_positions import batch, literal
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.source_positions import literal
+    batch = script("residual_review").batch
     group = dict(key="a", date="2026-01-01", total=4, rows=[])
     row = dict(source_key="a", reference_date=group["date"], name="Mario Rossi", source_status="pending",
                identifiers=[], identifier_field_raw="")
@@ -453,7 +455,9 @@ def test_source_positions_keep_observations_distinct():
     assert all(not r["identifier"] for _, _, r in items)
     assert counts["invalid"] == counts["multiple"] == counts["personal"] == 1
     assert b"XXXXXX00X00X000X" not in encode(items)
-    assert literal("Rossi CF XXXXXX00X00X000X") is None
-    assert literal("Mario Rossi Via Roma 23") is None
+    assert literal("Rossi CF XXXXXX00X00X000X", companies) is None
+    assert literal("Mario Rossi Via Roma 23", companies) is None
+    remaining, stats = batch([row, pair, invalid, personal], [group], {"a"}, {("a", 1)})
+    assert len(remaining) == 3 and stats["already_proposed"] == 1
     group["rows"] = [r for _, _, r in items]
     assert not batch([row, pair, invalid, personal], [group], {"a"})[0]
