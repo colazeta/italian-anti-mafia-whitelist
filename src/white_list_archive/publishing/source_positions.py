@@ -40,6 +40,9 @@ def tokens(record):
     return values
 
 
+OUTCOME = re.compile(r"(?:iscritt[ao]|iscrizione|in corso di (?:iscrizione|aggiornamento|rinnovo)|rinnovo(?: richiesto)?|in aggiornamento|in istruttoria|richiedente|domanda(?: di iscrizione)?|in attesa|in verifica|aggiornamento|non disponibile|n\.?d\.?)(?:\s+dal\s+\d{1,2}/\d{1,2}/\d{4})?", re.I)
+
+
 def codes(record):
     raw = record.get("identifier_field_raw", "")
     result = []
@@ -53,6 +56,13 @@ def codes(record):
             label = "CF"
         elif re.fullmatch(r"\s*P\.?\s*I(?:VA)?\.?\s*:?\s*" + value + r"\s*", raw, re.I):
             label = "PIVA"
+        if raw.count(value) == 1:
+            before = raw.split(value)[0]
+            match = re.search(r"(?:^|[/,:;|\s-])(?P<label>C\.?\s*F\.?|CODICE FISCALE|P\.?\s*I(?:VA)?\.?|PARTITA IVA)\s*:?\s*$", before, re.I)
+            if match and not re.search(r"(?:C\.?F\.?|P\.?I(?:VA)?\.?)\s*[/&-]\s*$", before[:match.start("label")], re.I):
+                label = "CF" if match["label"][0].upper() == "C" else "PIVA"
+            elif match:
+                label = "fonte"
         result.append(dict(value=value, kind=label, valid=companies.valid_number(value)))
     return result
 
@@ -102,7 +112,9 @@ def project(records, group, counts):
         ids = codes(record)
         identifier = ids[0]["value"] if len(ids) == 1 and len(record["identifiers"]) == 1 and ids[0]["valid"] else ""
         pos = f'{group["key"]}/{group["date"]}/{ordinal}'
-        row = dict(position=pos, name=record["name"], form=form, status=status,
+        outcome = record.get("outcome_raw", "")
+        source_status = outcome if outcome.isprintable() and OUTCOME.fullmatch(outcome) else status
+        row = dict(position=pos, status_text=source_status, name=record["name"], form=form, status=status,
                    identifier=identifier, source_codes=ids, listed=listed, expiry=expiry,
                    application=application, sections=list(sections))
         entries.append([group["key"], group["date"], row])
