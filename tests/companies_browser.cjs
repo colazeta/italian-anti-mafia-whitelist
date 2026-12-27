@@ -99,13 +99,14 @@ async function checkCsv(page,series){
       const first=table.first();
       await first.locator('summary').click();
       const file=page.locator('dialog.dossier[open]');
+      await file.getByRole('button',{name:'Fonti',exact:true}).click();
       const dataTab=file.getByRole('button',{name:'Dati',exact:true});
       await dataTab.click();
       assert.equal(await file.locator('.pos-fields b').first().textContent(),item.identifier);
       assert.equal(await first.locator('strong').textContent(),item.name||'Denominazione omessa');
       const source=local.find(s=>s.rows.includes(item));
       assert.equal(await file.locator('a').getAttribute('href'),source.url);
-      await file.locator('.file-footer button').first().click();
+      await file.locator('.file-title button').first().click();
       assert.ok(await first.locator('summary').evaluate(el=>document.activeElement===el));
       assert.equal(await query.inputValue(),item.identifier);
       assert.ok((await first.locator('.pos-date').textContent()).includes(displayDate(source.date)));
@@ -121,6 +122,7 @@ async function checkCsv(page,series){
         assert.equal(await total(),1);
         assert.equal(await table.first().locator('strong').textContent(),independent.name);
         await table.first().locator('summary').click();
+        await file.getByRole("button",{name:"Fonti",exact:true}).click();
         await dataTab.click();
         assert.ok((await file.innerText()).includes(independent.position));
         await page.keyboard.press('Escape');

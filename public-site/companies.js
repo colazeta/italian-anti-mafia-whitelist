@@ -341,8 +341,34 @@ window.createCompanyIndex=async function(data){
     dialog.className='dossier';
     dialog.setAttribute('aria-labelledby','dossier-name');
     view.append(dialog);
-    let origin;
-    dialog.onclose=()=>{if(origin?.isConnected&&view.getClientRects().length)origin.focus({preventScroll:true})};
+    const wide=matchMedia('(min-width:1024px)');
+    let origin,activeTab=0;
+    function restore(){
+      origin?.removeAttribute('aria-current');
+      if(origin?.isConnected&&view.getClientRects().length){
+        origin.focus({preventScroll:true});
+        origin.scrollIntoView({block:'nearest'});
+      }
+    }
+    dialog.onclose=()=>{if(!dialog.open)restore()};
+    // A native modal on small screens, a non-modal inspector alongside the list on desktop.
+    function present(){
+      if(wide.matches)dialog.show();
+      else dialog.showModal();
+    }
+    const resize=()=>{
+      if(dialog.open){dialog.close();present()}
+    };
+    dialog.addEventListener('close',()=>{if(!dialog.open)wide.removeEventListener('change',resize)});
+    view.addEventListener('keydown',event=>{
+      if(!dialog.open||event.altKey||event.metaKey||event.ctrlKey||event.shiftKey||
+        event.target.closest('input,select,textarea'))return;
+      if(event.key==='Escape'){event.preventDefault();dialog.close();return}
+      if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+        event.preventDefault();
+        dialog.querySelector(event.key==='ArrowLeft'?'[data-prev]':'[data-next]').click();
+      }
+    });
     const field=(label,value)=>value?'<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>':'';
     function dossier(index,tab=0){
       const {row:r,series:s}=visible[index];
@@ -351,51 +377,70 @@ window.createCompanyIndex=async function(data){
         [isObserved(s)?'Osservazione della fonte':'Data della fonte',s.date]
       ].filter(([,d])=>d).sort((a,b)=>a[1].localeCompare(b[1]));
       const stamp=datePrefix(s)+displayDate(s.date);
-      const note='Lo stato riguarda la fonte indicata. Una domanda non attesta un’iscrizione. Verifica la posizione attuale presso la Prefettura.';
+      const note=r.status==='pending'||r.status==='documented_request'?
+        'Una domanda non attesta un’iscrizione.':'Verifica la validità attuale presso la Prefettura.';
       const link=source(s,s.url.includes('/sites/default/files/')?'Apri documento ufficiale ↗':'Apri fonte ufficiale ↗');
-      const tabs=['Sintesi','Storico','Fonti','Dati'];
+      const tabs=['Sintesi','Date','Fonti'];
       const panels=[
-        ()=>`<div class="record-grid"><section>
-          <h3>${esc(labelsByStatus[r.status])}</h3>${esc(stamp)}
-          <dl>${field('Domanda',r.application&&displayDate(r.application))}
+        ()=>`<section>
+          <h3 class="pos-status" data-status="${esc(r.status)}">${esc(labelsByStatus[r.status])}</h3>
+          <small>${esc(isObserved(s)?stamp:'Fonte del '+stamp)}</small>
+          <dl class="key-dates">${field('Domanda',r.application&&displayDate(r.application))}
           ${field('Iscrizione',r.listed&&displayDate(r.listed))}
           ${field('Scadenza indicata',r.expiry&&displayDate(r.expiry))}</dl>
-          ${r.status==='documented_request'&&s.authority==='reggio-calabria'?'Domanda riportata · esito non verificato':r.status==='documented_request'?'Prima istanza · stato attuale non indicato':''}</section>
-          <section><h3>Dati della posizione</h3><dl>${field('Elenco',seriesLabel(s))}
+          ${r.status==='documented_request'&&s.authority==='reggio-calabria'?'Domanda riportata · esito non verificato':r.status==='documented_request'?'Prima istanza · stato attuale non indicato':''}
+          <dl>
           ${field('Forma giuridica',r.form)}${field('Sezioni riportate',r.sections.join(' · '))}
-          ${field('Codice societario',r.identifier)}</dl></section></div>
-          <p>${link}</p><small>${note}</small>`,
+          ${field('Codice societario',r.identifier)}</dl>
+          <small>${note}</small><button data-dates>Tutte le date ›</button></section>`,
         ()=>`<section><h3>Date documentate nella scheda</h3><ol>${dates.map(([label,d])=>
           `<li><time datetime="${esc(d)}">${esc(displayDate(d))}</time> · ${esc(label)}</li>`).join('')}</ol>
           <small>La scadenza indicata non prova una cancellazione. Le edizioni dell’elenco non provano la presenza della singola impresa.</small>
           <p><a href="#history">Storico degli elenchi</a></p></section>`,
         ()=>`<section><h3>${esc(s.label)}</h3><dl>${field('Elenco',seriesLabel(s))}${field('Data',stamp)}
-          ${field('Serie',s.key)}${field('ID presenza',r.position)}</dl>${link}</section>`,
+          ${field('Serie',s.key)}${field('ID presenza',r.position)}</dl>${link}<button data-fields>Dati</button></section>`,
         ()=>`<section><h3>Campi pubblicati</h3>${el('list').children[index].querySelector('.pos-fields').outerHTML}</section>`
       ];
-      const next=step=>{
-        let i=index+step;
-        while(visible[i]?.anonymous)i+=step;
-        return visible[i]?i:null;
-      };
-      const prev=next(-1),after=next(1);
+      const ordinal=rank[index];
+      function move(step){
+        const target=named[ordinal+step];
+        if(target===undefined)return;
+        const page=Math.floor(target/filters.size);
+        if(page!==filters.page){filters.page=page;draw(true)}
+        dossier(target%filters.size,tab);
+      }
       const opening=!dialog.open;
-      dialog.innerHTML=`<div class="file-title">Fascicolo impresa<button aria-label="Chiudi fascicolo" autofocus>×</button></div>
-        <div class="file-name">${folder}<h2 id="dossier-name">${esc(r.name||'Denominazione omessa')}</h2>${esc(s.label)}</div>
-        <div class="file-tabs">${tabs.map((name,i)=>`<button aria-pressed="${tab===i}">${mark(['registry','history','prefectures','statistics'][i])}${name}</button>`).join('')}</div>
+      activeTab=tab;
+      origin?.removeAttribute('aria-current');
+      origin=el('list').children[index].querySelector('summary');
+      origin.setAttribute('aria-current','true');
+      dialog.innerHTML=`<div class="file-title"><button aria-label="Chiudi fascicolo" autofocus>← Registro</button>Fascicolo impresa</div>
+        <div class="file-name">${folder}<h2 aria-live="polite" id="dossier-name">${esc(r.name||'Denominazione omessa')}</h2>${esc(s.label)}</div>
+        <div class="file-tabs">${tabs.map((name,i)=>`<button aria-pressed="${Math.min(tab,2)===i}">${mark(['registry','history','prefectures'][i])}${name}</button>`).join('')}</div>
         <div class="file-body">${panels[tab]()}</div>
-        <div class="file-footer"><button>← Registro</button><small>Riga ${fmt(filters.page*filters.size+index+1)} di ${fmt(count)}</small>
-        <button aria-label="Scheda precedente nella pagina" ${prev===null?'disabled':''}>‹</button>
-        <button aria-label="Scheda successiva nella pagina" ${after===null?'disabled':''}>›</button></div>`;
+        <div class="file-footer"><button data-prev aria-label="Scheda precedente" ${ordinal===0?'disabled':''}>‹</button>
+        <small aria-live="polite">${fmt(ordinal+1)} di ${fmt(named.length)}</small>
+        <button data-next aria-label="Scheda successiva" ${ordinal===named.length-1?'disabled':''}>›</button>
+        ${tab<2?source(s,'Apri fonte ↗'):''}</div>`;
       dialog.querySelector('.file-title button').onclick=()=>dialog.close();
       dialog.querySelectorAll('.file-tabs button').forEach((btn,i)=>btn.onclick=()=>dossier(index,i));
-      const [back,left,right]=dialog.querySelectorAll('.file-footer button');
-      back.onclick=()=>dialog.close();
-      left.onclick=()=>dossier(prev,tab);
-      right.onclick=()=>dossier(after,tab);
-      if(opening)dialog.showModal();
-      else dialog.querySelector('[aria-pressed=true]').focus({preventScroll:true});
-      dialog.scrollTop=0;
+      const body=dialog.querySelector('.file-body');
+      body.querySelector('[data-dates]')?.addEventListener('click',()=>dossier(index,1));
+      body.querySelector('[data-fields]')?.addEventListener('click',()=>dossier(index,3));
+      dialog.querySelector('[data-prev]').onclick=()=>move(-1);
+      dialog.querySelector('[data-next]').onclick=()=>move(1);
+      let start;
+      body.ontouchstart=e=>{start=e.touches.length===1?e.touches[0]:null};
+      body.ontouchcancel=()=>{start=null};
+      body.ontouchend=e=>{
+        if(!start||e.touches.length||wide.matches||!getSelection().isCollapsed)return;
+        const end=e.changedTouches[0],dx=end.clientX-start.clientX,dy=end.clientY-start.clientY;
+        start=null;
+        if(Math.abs(dx)>60&&Math.abs(dx)>2*Math.abs(dy))move(dx<0?1:-1);
+      };
+      if(opening){wide.addEventListener('change',resize);present()}
+      dialog.querySelector('[aria-pressed=true]').focus({preventScroll:true});
+      if(wide.matches)origin.scrollIntoView({block:'nearest'});
     }
 
     // Only the desktop tree needs the region directory. A missing directory
@@ -467,6 +512,8 @@ window.createCompanyIndex=async function(data){
       populate();
     }
     let matches=[],count=0,presences=0;
+    // Map named positions to display offsets, including expanded anonymous cohorts.
+    const named=[],rank=[];
     let previous=null;
     function filter(){
       updateTree();
@@ -499,10 +546,17 @@ window.createCompanyIndex=async function(data){
       el('clear').classList.toggle('idle',presenceAuthority==='all'&&Object.keys(initial).every(key=>filters[key]===initial[key]));
       $('#company-csv').disabled=!companies.length;
       $('#company-csv').textContent='CSV presenze ('+fmt(companies.length)+')';
+      named.length=0;
+      let offset=0;
+      for(const entry of matches){
+        if(!entry.anonymous)named.push(offset);
+        offset+=weight(entry);
+      }
       draw();
     }
     const weight=e=>e.anonymous&&!grouped()?e.n:1;
-    function draw(){
+    function draw(navigating=false){
+      if(dialog.open&&!navigating)dialog.close();
       const limit=filters.size;
       pages=Math.max(1,Math.ceil(count/limit));
       const page=filters.page=Math.max(0,Math.min(filters.page,pages-1));
@@ -519,13 +573,16 @@ window.createCompanyIndex=async function(data){
       for(const suffix of ['', '-bottom']){
         el('prev'+suffix).disabled=page===0;el('next'+suffix).disabled=page>=pages-1;
       }
-      visible.length=0;
+      visible.length=rank.length=0;
+      let ordinal=0;
+      while(ordinal<named.length&&named[ordinal]<page*limit)ordinal++;
+
       let skip=page*limit,remaining=limit,html='';
       for(const e of matches){
         const size=weight(e);
         if(skip>=size){skip-=size;continue}
         const copies=Math.min(remaining,size-skip);
-        for(let i=0;i<copies;i++)visible.push(e);
+        for(let i=0;i<copies;i++){visible.push(e);rank.push(e.anonymous?-1:ordinal++)}
         html+=card(e).repeat(copies);
         skip=0;remaining-=copies;
         if(!remaining)break;
@@ -572,8 +629,7 @@ window.createCompanyIndex=async function(data){
       const summary=event.target.closest('summary');
       if(summary&&!summary.closest('.minimal-card')&&dialog.showModal){
         event.preventDefault();
-        origin=summary;
-        dossier([...el('list').children].indexOf(summary.parentElement));
+        dossier([...el('list').children].indexOf(summary.parentElement),dialog.open?activeTab:0);
         return;
       }
       const button=event.target.closest('[data-expand-group]');
