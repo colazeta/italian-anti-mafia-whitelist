@@ -304,3 +304,14 @@ La classificazione documentale della fonte rimane invariata. Il derivato
 di 431.820 byte è vincolato a entrambe le impronte di fonte e al digest
 `8966f590aa3af9310679163df7bb65113808841c0d910ebd061e7ac16bc934bd`.
 Per una rettifica rivalutare anche gli asset già distribuiti.
+
+### Revisione della spaziatura
+
+La [rilettura successiva](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52114352759/job/161144397747)
+conferma 696 iscrizioni e 351 prime istanze con denominazione consultabile.
+Il confronto tra le due letture avviene sulla grafia originale. Solo per
+tre prime istanze sono stati uniformati gli spazi nella resa del nome.
+Resta una riga con un possibile indicatore di recapito nel campo nome.
+Il derivato sostitutivo di 432.984 byte ha impronta
+`1af13c1104bf8097f380e760ff129c8b9d82333f5821e3f701003b60905edb19`.
+Il totale resta 1.048. Nessuna nuova valutazione sullo stato corrente.

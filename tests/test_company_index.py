@@ -497,8 +497,8 @@ def test_salerno_verified_documentary_overlay():
     assert source_cells(applicant, None) == {"documented_request": 352}
     with pytest.raises(ValueError):
         source_cells(applicant, group)
-    group["rows"] = [dict(item, position=key+"/2026-12-26/"+str(i)) for i in range(1,349)]
-    assert source_cells(applicant, group) == {"withheld": 4}
+    group["rows"] = [dict(item, position=key+"/2026-12-26/"+str(i)) for i in range(1,352)]
+    assert source_cells(applicant, group) == {"withheld": 1}
     for change in (dict(total=351), dict(date="2026-12-27"), dict(population="listed")):
         with pytest.raises(ValueError):
             source_cells(applicant, dict(group, **change))
