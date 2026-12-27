@@ -2,7 +2,56 @@
 
 Lo scopo è rendere verificabili le presenze delle società negli elenchi delle Prefetture per ricerca e monitoraggio civico. Ogni riga rappresenta un’osservazione della fonte. Una domanda non equivale a un’iscrizione. Un’assenza non consente deduzioni sullo stato di un’impresa.
 
-## Controlli di ammissione
+## Regole attive per le denominazioni · 27 dicembre 2026
+
+Il curatore ha richiesto la pubblicazione delle ragioni sociali integrali
+per la ricerca, comprese quelle delle società di persone. Queste regole
+prevalgono sui criteri lessicali storici riportati più avanti. La decisione
+riguarda le edizioni verificate di seguito, con consultazione, ricerca locale
+e scaricamento in JSON e CSV.
+
+1. Leggere il campo della denominazione della fonte. Nomi e cognomi, iniziali,
+   particelle come «di» e parole fuori dizionario non sono motivi autonomi
+   di oscuramento. Conservare «unipersonale» e «a socio unico». Accettare
+   anche SNC, SAS, società semplice per esteso e SAPA quando la forma è
+   esplicita e univoca. Non ricavare identità o ruoli delle persone dal nome.
+2. Il campo `source_name` conserva la grafia originale. `name` è il nome
+   completo senza la nota o la forma breve separata. `annotation` riguarda
+   soltanto indicazioni societarie esplicite come «in liquidazione».
+   `abbreviation` conserva la forma breve dichiarata, senza inventare sigle.
+   `single_member` indica la presenza della dicitura, senza accertare
+   l'assetto societario. Nessuna annotazione modifica lo stato White List.
+3. Verificare identificativo societario, forma, stato, campi misti e
+   corrispondenza con l'edizione. Un codice non risolto o un riferimento
+   separato a rappresentanti, contatti o indirizzi richiede riesame.
+   Non pubblicare ulteriori colonne personali. Non propagare un nome da
+   un'edizione all'altra, né accorpare presenze in base al nome.
+4. La finalità è collegare l'osservazione alla fonte e ricostruire le
+   variazioni storiche. L'omissione di cognomi in una ragione sociale
+   riduce la verificabilità e può confondere imprese diverse. L'indice
+   rende i nomi più facilmente reperibili e riutilizzabili. La presenza
+   documentale riguarda l'impresa, senza valutare i soci. Per segnalazioni,
+   riesame e correzione si applicano i [criteri di riuso](../criteri-riuso.md)
+   e il [canale di rettifica](https://colazeta.github.io/italian-anti-mafia-whitelist/#privacy).
+   Questa istruzione editoriale non certifica la conformità giuridica.
+
+Le integrazioni non sostituiscono le osservazioni prive di una corrispondenza
+verificata. I file storici restano riproducibili con i criteri originari.
+
+### Prove della decisione
+
+- [Registro di base](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52091587932/job/161071437694).
+  Derivato ordinato per osservazione con impronta
+  `d9effc875d7f5b0774c095d7b725a12368cd92ccef6dc7d1d562adb9a9da5cde`.
+- [Quindici serie sostitutive](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52091153979/job/161070183858).
+  Le 4.942 osservazioni del derivato di 1.474.896 byte sono vincolate
+  alle otto prove già selezionate e all'impronta
+  `0dbf6364868f4f4f3185a27a7aef6e47902ebaf9f17f4d4f3406c948a2a59b5f`.
+  La verifica su main precede la pubblicazione. Le righe già rappresentate
+  vengono aggiornate nella stessa edizione. Il totale delle osservazioni
+  aggiuntive si misura nel registro ricomposto, dopo i controlli incrociati.
+
+## Controlli storici delle proiezioni di partenza
 
 1. Partire soltanto da versioni del registro approvate e verificate o da un riesame privato integrale con versioni, fonti, impronte, conteggi e controlli nazionali vincolati. Conservare entrambe le popolazioni anche se una produce zero righe ammissibili.
 2. Richiedere forma societaria esplicita e univoca in coda alla denominazione, fra SRL, SRLS, SPA, SCARL e cooperative riconosciute. Escludere forme personali, titolarità esplicite, contesti contrastanti e campi misti. Accettare un solo identificativo numerico di undici cifre coerente con la colonna originale, salvo etichette note, con cifra di controllo valida e senza conflitti di identità nel perimetro esaminato. Questo controllo non certifica l’esistenza dell’impresa o la titolarità fiscale.
