@@ -175,3 +175,37 @@ def test_same_edition_only(history):
     ci.complete_names(data,updates)
     assert sorted(r["name"] for r in group["rows"]) == ["ALFA SRL","BETA SRL"]
     validate_index(data)
+
+
+def test_rovigo_role_groups_are_separate_and_only_aggregate():
+    from white_list_archive.publishing import documentary_depth as depth, observations
+    from copy import deepcopy
+    listed, applicant = depth.groups("rovigo")
+    baseline = observations.OBSERVATIONS["rovigo"]
+    assert listed == dict(authority_key="rovigo", authority_name="Prefettura di Rovigo",
+                          register_key="rovigo-white-list", source_key="rovigo-observed-20261226",
+                          population_scope=baseline["role"], reference_date=baseline["observed_on"],
+                          presences=baseline["count"], coverage="documentary_only",
+                          date_basis="observation", source_url=baseline["url"],
+                          sha256=baseline["sha256"], digest_basis="raw")
+    assert applicant["source_key"] != listed["source_key"]
+    assert applicant["population_scope"] == "applicant" and applicant["presences"] == 42
+    assert applicant["sha256"] == "0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa"
+    assert applicant["reference_date"] == listed["reference_date"] == "2026-12-26"
+    assert applicant["date_basis"] == "observation"
+    assert set(applicant) == set(listed)
+    assert depth.source_cells(listed, None) == {"documented_listing": 285}
+    assert depth.source_cells(applicant, None) == {"documented_request": 42}
+    with pytest.raises(ValueError):
+        depth.source_cells(applicant, {"total": 42, "rows": []})
+    data = observations.append_observations(dict(series=[], total=0, authorities=0, partial_authorities=0))
+    assert [s for s in data["series"] if s["authority_key"] == "rovigo"] == [applicant, listed]
+    assert data["authorities"] == data["partial_authorities"] == len(observations.OBSERVATIONS)
+    assert data["total"] == sum(s["presences"] for s in data["series"])
+    depth.validate(data["series"])
+    changed = deepcopy(data["series"])
+    next(r for r in changed if r["source_key"] == applicant["source_key"])["presences"] = 37
+    with pytest.raises(ValueError):
+        depth.validate(changed)
+    with pytest.raises(ValueError):
+        depth.validate([r for r in data["series"] if r["source_key"] != applicant["source_key"]])

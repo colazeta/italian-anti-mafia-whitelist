@@ -57,6 +57,18 @@ DECISIONS = {
             'f51cb53be28188402e66bb7c8e6a4a71679af32e2e4e70f83e1ef65057cfe8e5',
             'https://prefettura.interno.gov.it/sites/default/files/59/2026-12/elenco-imprese-richiedenti_0.pdf'),
     },
+    # Keep the already published listed group byte-for-byte. The separate
+    # applicant total counts source positions, not deduplicated identities.
+    'rovigo': {
+        'listed': (
+            'rovigo-observed-20261226', '2026-12-26', 285, 'raw',
+            '35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e',
+            'https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-wl_1.doc'),
+        'applicant': (
+            'rovigo-applicant-observed-20261226', '2026-12-26', 42, 'raw',
+            '0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa',
+            'https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-wl_1.doc'),
+    },
     'salerno': {
         'listed': (
             'salerno-listed-observed-20261226', '2026-12-26', 696, 'bundle',
