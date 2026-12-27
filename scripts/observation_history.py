@@ -100,12 +100,16 @@ def locate(store, states):
             source = key+"-robot-discovery"
             resource = state["robots"][key]["resources"].get(meta["url"], {})
             for event in resource.get("capture_history", []):
-                if event.get("sha256") != meta["sha256"] or event.get("captured_at","")[:10] != meta["observed_on"]:
+                stamp = event.get("captured_at")
+                if event.get("sha256") != meta["sha256"] or (isinstance(stamp, str) and stamp[:10] != meta["observed_on"]):
                     continue
-                manifest, receipt = load_catalogued_capture(CaptureCatalogue(store), source_key=source,
-                                                            capture_id=event["capture_id"])
+                try:
+                    manifest, receipt = load_catalogued_capture(CaptureCatalogue(store), source_key=source,
+                                                                capture_id=event["capture_id"])
+                except (KeyError, ValueError, RuntimeError):
+                    continue
                 if (manifest["resource_url"] != meta["url"] or manifest["resolved_url"] != meta["url"]
-                        or manifest["captured_at"][:10] != meta["observed_on"]
+                        or not isinstance(manifest.get("captured_at"), str) or manifest["captured_at"][:10] != meta["observed_on"]
                         or manifest["sha256"] != meta["sha256"] or manifest["byte_size"] != meta["byte_size"]):
                     continue
                 raw = store.read_verified(manifest)
