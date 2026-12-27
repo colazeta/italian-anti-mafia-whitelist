@@ -55,3 +55,12 @@ def test_trade_abbreviation():
     from white_list_archive.publishing.source_positions import edition_form
     assert edition_form('ALFA “TEL” SRL', companies) == "SRL"
     assert not edition_form("ALFA TEL SEDE LEGALE SRL", companies)
+
+
+def test_trade_initials_with_single_member_qualifier():
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.source_positions import edition_form
+    assert edition_form("A.TEL S.R.L.S. - UNIPERSONALE", companies) == "SRLS"
+    for text in ("A TEL 123456 SRLS UNIPERSONALE", "A TEL FAX SRLS UNIPERSONALE",
+                 "A TEL UNIPERSONALE", "A TEL SRL UNIPERSONALE TEL"):
+        assert edition_form(text, companies) is None
