@@ -43,6 +43,16 @@ for(const n of documents){
   assert.equal(n.date_basis,'observation');
   assert.equal(n.reference_date,expanded.get(n.authority_key)?.[n.population_scope]?.[1]||recentDocuments.get(n.authority_key)?.[1]||'2026-12-21');
   assert.match(n.sha256,/^[a-f0-9]{64}$/);
+  if(['reggio-emilia','reggio-calabria'].includes(n.authority_key)&&corporateSeries.some(s=>s.key===n.source_key)){
+    const group=corporateSeries.find(s=>s.key===n.source_key);
+    const listed=n.authority_key==='reggio-emilia';
+    assert.equal(group.rows.length,listed?1000:669);
+    assert.equal(new Set(group.rows.map(r=>r.position)).size,n.presences);
+    assert.ok(group.rows.every(r=>r.status===(listed?'documented_listing':'documented_request')&&
+      (listed?r.listed:r.application)&&!r.identifier&&!r.expiry));
+    assert.deepEqual(minimalData.series[n.source_key].cells,{});
+    continue;
+  }
   if(n.authority_key==='salerno'&&corporateSeries.some(s=>s.key===n.source_key)){
     const group=corporateSeries.find(s=>s.key===n.source_key);
     const listed=n.population_scope==='listed';
@@ -415,6 +425,18 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         assert.equal(dateNumber((await page.locator('#pos-count').innerText()).split(' ')[0]),doc.presences);
         assert.match(await page.locator('#pos-coverage').innerText(),/Copertura parziale.*Stato attuale non verificato/);
         const observed=doc.reference_date.split('-').reverse().join('/');
+        if(corporateSeries.some(s=>s.key===doc.source_key)){
+          const first=page.locator('#pos-list summary').first();
+          assert.ok((await first.innerText()).includes('Osservata il '+observed));
+          assert.ok((await first.innerText()).includes(doc.population_scope==='listed'?'Iscrizione riportata':'Domanda documentata'));
+          await first.click();
+          const fields=page.locator('#pos-list details[open] .pos-fields');
+          assert.ok((await fields.innerText()).includes(doc.source_key+'/2026-12-21/'));
+          assert.ok(!(await fields.innerText()).includes('Prima istanza'));
+          assert.equal(await page.locator('#company-csv').isEnabled(),true);
+          assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+          continue;
+        }
         assert.ok((await page.locator('.minimal-card summary').first().innerText()).includes('Osservata il '+observed));
       }
       for(const authority of ['oristano','savona','venezia','biella','como','potenza','taranto','brindisi','cagliari','lucca']){
@@ -527,6 +549,12 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         const displayedCount=await page.evaluate(n=>new Intl.NumberFormat('it-IT').format(n),count);
         assert.equal(await page.locator('#national-count').innerText(),displayedCount+' presenze · 1 elenco');
         assert.match(await page.locator('.documentary-note').innerText(),description);
+        if(key==='reggio-emilia'&&corporateSeries.some(s=>s.key===source.source_key)){
+          assert.ok(await page.locator('#pos-query').isVisible());
+          assert.equal(await page.locator('.national-series code').textContent(),digest);
+          assert.ok(await page.locator('#company-csv').isEnabled());
+          continue;
+        }
         assert.equal(await page.locator('#pos-query').isVisible(),false);
         assert.equal(await page.locator('#company-information').innerText(),'');
         assert.equal(await page.locator('#pos-tools').textContent(),'Ordina e impagina');
