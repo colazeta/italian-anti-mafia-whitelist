@@ -124,9 +124,9 @@ def validate(rows):
 
 # Source selection remains documentary. An independently reviewed derivative
 # may complete observations without changing the source total or date basis.
-SALERNO_SHA = "8966f590aa3af9310679163df7bb65113808841c0d910ebd061e7ac16bc934bd"
-SALERNO_BYTES = 431820
-SALERNO_ROWS = {"salerno-listed-observed-20261226": 696, "salerno-applicant-observed-20261226": 348}
+SALERNO_SHA = "1af13c1104bf8097f380e760ff129c8b9d82333f5821e3f701003b60905edb19"
+SALERNO_BYTES = 432984
+SALERNO_ROWS = {"salerno-listed-observed-20261226": 696, "salerno-applicant-observed-20261226": 351}
 SALERNO_INPUTS = {
     "listed": "72cc151ba02288a13a553fb4cc232da08d38c8fa8ba807dbd97d31fbd8c2389c",
     "applicant": "ebffc7d8bffb3f05ba9f70dc494119d94ded535bf499a9287ffaa36d6f8b333e",
