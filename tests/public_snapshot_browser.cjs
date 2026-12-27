@@ -335,6 +335,26 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         await page.locator('#pos-clear').click();
         await page.locator('#pos-list summary').first().waitFor();
       }
+      // The named-record cursor must cross page boundaries without losing the tab.
+      await page.locator('#pos-list summary').nth(24).click();
+      const dossier=page.locator('dialog.dossier[open]');
+      await dossier.locator('[data-dates]').click();
+      await page.keyboard.press('ArrowRight');
+      assert.equal(await page.locator('#pos-page').inputValue(),'2');
+      assert.equal(await dossier.locator('[aria-pressed=true]').innerText(),'Date');
+      assert.equal(await firstRow.getAttribute('aria-current'),'true');
+      if(width>=1024){
+        assert.ok(await firstRow.evaluate(el=>el.offsetWidth>400 &&
+          el.getBoundingClientRect().right<=document.querySelector('.dossier').getBoundingClientRect().left));
+        await page.locator('#pos-list summary').nth(1).click();
+        assert.equal(await dossier.locator('[aria-pressed=true]').innerText(),'Date');
+        await page.keyboard.press('ArrowLeft');
+      }
+      await dossier.locator('[data-prev]').click();
+      assert.equal(await page.locator('#pos-page').inputValue(),'1');
+      await dossier.getByRole('button',{name:'Chiudi fascicolo'}).click();
+      await page.waitForFunction(()=>document.activeElement===document.querySelectorAll('#pos-list summary')[24]);
+      await page.evaluate(()=>window.scrollTo(0,0));
       // A punctuation-free alias must still return the source spelling.
       const sample=await page.locator('#pos-list .pos-name').first().textContent();
       const alias=sample.replace(/[^A-Za-z0-9 ]/g,'').trim();
@@ -450,7 +470,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
           await first.click();
           const file=page.locator('dialog.dossier[open]');
           assert.ok(!(await file.innerText()).includes('Prima istanza'));
-          await file.locator('.file-tabs button').nth(3).click();
+          await file.locator('.file-tabs button').nth(2).click();
+          await file.locator('[data-fields]').click();
           const fields=file.locator('.pos-fields');
           assert.ok((await fields.innerText()).includes(doc.source_key+'/2026-12-21/'));
           assert.ok(!(await fields.innerText()).includes('Prima istanza'));
@@ -473,7 +494,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         }
         await page.locator('#pos-list summary').first().click();
         const file=page.locator('dialog.dossier[open]');
-        await file.locator('.file-tabs button').nth(3).click();
+        await file.locator('.file-tabs button').nth(2).click();
+        await file.locator('[data-fields]').click();
         const fields=file.locator('.pos-fields');
         assert.ok(await fields.isVisible());
         const id=await fields.locator('b').first().textContent();
@@ -908,7 +930,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await theme.tap();
       const trigger=app.locator('#pos-list summary').nth(2);
       await trigger.tap();
-      await app.locator('.dossier[open] .file-footer button').first().tap();
+      await app.locator('.dossier[open] .file-title button').first().tap();
       assert.equal(await trigger.evaluate(el=>el===document.activeElement),true);
       await app.evaluate(()=>window.scrollTo(0,300));
       await app.locator('.menubar [data-view="prefectures"]').tap();
