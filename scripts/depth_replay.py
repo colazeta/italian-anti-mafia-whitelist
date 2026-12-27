@@ -174,9 +174,9 @@ def run(key, directory, stage):
             report["small_editions_v3"] = {"unverified": True}
         try:
             from cagliari_last import run as confirm_cagliari
-            report["cagliari_check"] = confirm_cagliari(store)
+            report["cagliari_residual"] = confirm_cagliari(store)
         except Exception:
-            report["cagliari_check"] = {"result":"unverified"}
+            report["cagliari_residual"] = {"result":"unverified"}
     return dict(authority=key, archive_readback_verified=True, files=len(proof), observed_on="2026-12-26",
                 reference_date=None, approved=False, publications=0, **report)
 
