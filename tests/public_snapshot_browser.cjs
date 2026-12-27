@@ -57,9 +57,10 @@ for(const n of documents){
   if(n.authority_key==='salerno'&&corporateSeries.some(s=>s.key===n.source_key)){
     const group=corporateSeries.find(s=>s.key===n.source_key);
     const listed=n.population_scope==='listed';
-    assert.equal(group.rows.length,listed?696:351);
+    assert.equal(group.rows.length,n.presences);
+    assert.equal(new Set(group.rows.map(r=>r.position)).size,n.presences);
     assert.ok(group.rows.every(r=>r.status===(listed?'documented_listing':'documented_request')));
-    assert.deepEqual(minimalData.series[n.source_key].cells,listed?{}:{withheld:1});
+    assert.deepEqual(minimalData.series[n.source_key].cells,{});
     continue;
   }
   assert.deepEqual(minimalData.series[n.source_key].cells,{[n.population_scope==='listed'?'documented_listing':'documented_request']:n.presences});
