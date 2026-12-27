@@ -70,7 +70,7 @@ async function checkCsv(page,series){
       const authority=page.locator('#national-authority');
       const status=page.locator('#pos-state');
       const query=page.locator('#pos-query');
-      const total=async()=>Number((await page.locator('#pos-count').textContent()).split(' ')[0].replaceAll('.',''));
+      const total=async()=>Number((await page.locator('#pos-count').textContent()).split(' di ').at(-1).split(' ')[0].replaceAll('.',''));
       const fits=()=>page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth);
       const table=page.locator('#pos-list details');
       assert.equal(await authority.inputValue(),'taranto');
@@ -174,9 +174,9 @@ async function checkCsv(page,series){
         assert.equal(observed.length,['lodi','aosta'].includes(key)?2:1);
         const info=await page.locator('#company-coverage').textContent();
         assert.match(info,/Data di osservazione|Osservazioni dal/);
-        for(const s of observed)assert.ok(info.includes('Osservata il '+displayDate(s.date)));
+        for(const s of observed)assert.ok(info.includes('Fonte consultata il '+displayDate(s.date)));
         assert.equal(await total(),observed.reduce((sum,s)=>sum+s.rows.length,0));
-        if(observed.some(s=>s.rows.length))assert.match(await table.first().locator('.pos-date').textContent(),/Osservata il/);
+        if(observed.some(s=>s.rows.length))assert.ok(await table.first().locator('.date-note').isVisible());
         assert.ok(await fits());
         if(width===1440&&key==='potenza')await checkCsv(page,observed);
       }
