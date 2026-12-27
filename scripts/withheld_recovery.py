@@ -37,17 +37,49 @@ def checked(name):
     return "",("blocked" if BLOCK.search(name) else "mixed" if MIXED.search(companies._fold(name)) else "syntax")
 
 
+def variants(items, candidates):
+    pool = Counter(candidates)
+    blanks = []
+    for item in items:
+        if item["name"]:
+            label = item.get("source_name",item["name"])
+            if not pool[label]:
+                return []
+            pool[label] -= 1
+        else:
+            blanks.append(item)
+    if not blanks or sum(pool.values()) != len(blanks):
+        return []
+    if len({companies.encode(item) for item in blanks}) != 1:
+        return []
+    names = sorted(pool.elements())
+    for name in names:
+        form = companies.corporate_name(name)
+        if not form or form[0] != blanks[0]["form"] or not checked(name)[0]:
+            return []
+    return names
+
+
+def signature(item):
+    return (item["identifier"],item["status"],item["listed"],item["expiry"],item["application"],tuple(item["sections"]))
+
+
 def reconcile(groups, records, reggio):
-    lookup = defaultdict(set)
+    lookup = defaultdict(list)
     for r in records:
         ident = companies._identifier(r)
         if ident:
             lookup[(r["source_key"],r["reference_date"],ident,r["source_status"],
                     companies._date(r.get("observed_listing_date")),companies._date(r.get("observed_expiry_date")),
-                    companies._date(r.get("application_date")),tuple(companies._sections(r.get("requested_activities",[]))))].add(r["name"])
+                    companies._date(r.get("application_date")),tuple(companies._sections(r.get("requested_activities",[]))))].append(r["name"])
     out = []
     stats = Counter()
     for g in groups:
+        buckets = defaultdict(list)
+        for row in g["rows"]:
+            if "position" not in row:
+                buckets[signature(row)].append(row)
+        plans = {}
         for item in g["rows"]:
             if item["name"]:
                 continue
@@ -57,10 +89,19 @@ def reconcile(groups, records, reggio):
             else:
                 matches = lookup[(g["key"],g["date"],item["identifier"],item["status"],item["listed"],
                                   item["expiry"],item["application"],tuple(item["sections"]))]
-                if len(matches)==1:
+                sig = signature(item)
+                if len(set(matches))==1:
                     name,reason = checked(next(iter(matches)))
+                elif matches:
+                    if sig not in plans:
+                        plans[sig] = variants(buckets[sig],matches)
+                    name,reason = (checked(plans[sig].pop())[0],"variant") if plans[sig] else ("","ambiguous")
                 else:
                     name,reason = "", "ambiguous" if matches else "unmatched"
+            if reason == "mixed":
+                marker = MIXED.search(companies._fold(next(iter(matches))))
+                if marker:
+                    reason = "mixed_" + marker[0].replace(" ","_")
             stats[reason]+=1
             if name:
                 out.append([g["key"],g["date"],companies.digest(companies.encode(item)),name])
