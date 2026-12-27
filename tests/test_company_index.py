@@ -307,3 +307,16 @@ def test_benefit_withdrawal_and_duplicate_id(monkeypatch):
     assert current["series"][0]["rows"] == [item]
     with pytest.raises(ValueError):
         ci.benefit_rows([record, dict(record, name="BETA SRL")], base, current, {"a"})
+
+
+def test_benefit_held_name_is_rejected_in_actual_payload(batch):
+    from white_list_archive.publishing.public_artifact import benefit_stem, validate_index
+    value = "ALFA DI MARIO ROSSI SRL SOCIETÀ BENEFIT"
+    assert benefit_stem(value, recognition_only=True) == "ALFA DI MARIO ROSSI SRL"
+    assert benefit_stem(value) is None
+    item = next(row for group in batch["series"] for row in group["rows"])
+    item.update(name=value, form="SRL")
+    with pytest.raises(ValueError):
+        validate_index(batch)
+    item["name"] = ""
+    validate_index(batch)
