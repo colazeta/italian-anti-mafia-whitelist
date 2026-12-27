@@ -535,26 +535,73 @@ def recover(data, additions):
     return result, digest(encode(sorted(accepted, key=encode)))
 
 
+def examples(records, selected, additions):
+    """Report only closed-vocabulary shapes. No arbitrary source tokens."""
+    from form_review import FORM
+    from suffix_markers import classify, subtype
+    from white_list_archive.publishing import public_artifact as current_index
+    wanted = {r["identifier"] for entries in additions.values() for _, r in entries if not r["name"]}
+    shapes = defaultdict(Counter)
+    labels = {"DI", "DEL", "DELLA", "DEI", "DE", "DA", "IN", "LIQUIDAZIONE",
+              "A", "SOCIO", "UNICO", "CON", "UNIPERSONALE", "SEMPLIFICATA",
+              "SOCIETA", "COOPERATIVA", "CONSORTILE", "RESPONSABILITA", "LIMITATA"}
+
+    def mask(value):
+        return " ".join(w if w in labels else "ACT" if w in current_index.ACTIVITY_WORDS
+                        else "KNOWN" if w in companies._BUSINESS else "NUM" if w.isdigit()
+                        else "INITIAL" if len(w) == 1 else "WORD" for w in value.split())
+
+    for row in records:
+        if row["source_key"] not in selected:
+            continue
+        number = companies._identifier(row)
+        name = row["name"]
+        if not number or companies._FORM.search(companies._fold(name)):
+            continue
+        group = classify(name, suffix_group(name))
+        text = companies._fold(name)
+        if number in wanted:
+            category = "name"
+        elif group == "corporate_inside":
+            category = subtype(name, group)
+        elif group in {"partnership_marker", "other_form_inside"}:
+            match = re.search(r"\b(?:S *N *C|S *A *S)\b", text)
+            if match:
+                shapes["partnership"][mask(text[:match.start()]) + " PART " + mask(text[match.end():])] += 1
+            continue
+        else:
+            continue
+        hit = FORM.search(text)
+        if hit:
+            shapes[category][mask(text[:hit.start()]) + " FORM " + mask(text[hit.end():])] += 1
+    for category, totals in sorted(shapes.items()):
+        print(encode(dict(shape=category, examples=totals.most_common(5))).decode())
+
+
 def restore_names(registry, additions):
     """Preserve each literal name only when all occurrences agree."""
     from white_list_archive.publishing import public_artifact as current_index
     wanted = {item["identifier"] for entries in additions.values() for _, item in entries}
     values = defaultdict(set)
     flags = defaultdict(set)
+    per_source = defaultdict(set)
     for row in registry["records"]:
         key = companies._identifier(row)
         if key in wanted:
             name = row["name"]
             values[key].add(name if current_index.qualified_stem(name) else "")
+            per_source[row.get("source_key"), key].add(name)
             if not current_index.qualified_stem(name):
                 folded = companies._fold(name)
                 flags[key].add("link" if companies._LINK.search(folded) else
                                "ambiguous_words" if review_form(name) else "other_form")
     held = Counter()
     count = 0
-    for entries in additions.values():
+    for source, entries in additions.items():
         for identity, item in entries:
             names = values[item["identifier"]]
+            if len(names) > 1 and "" not in names and len({companies._fold(n) for n in names}) == 1:
+                names = per_source[source, item["identifier"]]
             if len(names) == 1 and "" not in names:
                 name, = names
                 if review_form(name)[2] != identity:
@@ -599,10 +646,14 @@ def build(preview=False, site=SITE):
     if sum(detail.values()) != baseline["first_failure"].get("unrecognised_suffix", 0):
         raise ValueError("Unbalanced lexical audit")
     print(encode(dict(before_recovery=baseline, detail=detail)).decode())
+    from form_review import scan
+    checks, internal = scan(registry["records"], original)
+    print(encode(dict(field_review=checks)).decode())
     if digest(body) == REVIEWED_REGISTRY:
         additions = reviewed_additions(registry, base, data, additions)
         data, cohort = recover(data, additions)
         restored = restore_names(registry, additions)
+        examples(registry["records"], original, additions)
         for group in data["series"]:
             group["rows"].sort(key=encode)
         current_index.validate_index(data)
@@ -618,6 +669,14 @@ def build(preview=False, site=SITE):
         print("Preview only. Awaiting verified replacement supplement.")
     data, inserted = add_extra(data, extra)
     print(encode(dict(replacement_recovered=inserted, replacement_reviewed=len(extra))).decode())
+    if preview and digest(body) == REVIEWED_REGISTRY:
+        taken = {r["identifier"] for s in data["series"] for r in s["rows"]}
+        approved = [[s["key"], s["date"], row] for s in data["series"]
+                    for row in internal.get(s["key"], []) if row["identifier"] not in taken]
+        print(encode(dict(internal_count=len(approved), internal_sha=digest(encode(sorted(approved, key=encode))))).decode())
+        for s in data["series"]:
+            s["rows"].extend(r for r in internal.get(s["key"], []) if r["identifier"] not in taken)
+            s["rows"].sort(key=encode)
     result = report(data)
     dest = site/'data/companies.json'
     if dest.is_symlink():
