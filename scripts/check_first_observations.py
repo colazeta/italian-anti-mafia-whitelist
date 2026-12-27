@@ -28,7 +28,7 @@ def clean(value):
     return ''.join(str(value or '').upper().split())
 
 
-def pdf_rows(path, width, seat, column, name=0, status=None, *, coordinates=False, evidence=None):
+def pdf_rows(path, width, seat, column, name=0, status=None, *, coordinates=False, evidence=None, ordered=None):
     import fitz
     import pdfplumber
 
@@ -53,6 +53,9 @@ def pdf_rows(path, width, seat, column, name=0, status=None, *, coordinates=Fals
                 if evidence is not None and len(row) == width:
                     evidence[i, ordinal] = tuple(bool(grid.cells[k]) and clean(row[k]) == read(grid.cells[k])
                                                   for k in (name, column))
+                if ordered is not None and len(row) == width and grid.cells[name] and not evidence[i,ordinal][0]:
+                    rect = fitz.Rect(grid.cells[name]) * other[i].derotation_matrix
+                    ordered[i,ordinal] = clean(other[i].get_textbox(rect)) == clean(row[name])
                 if len(row) != width or not clean(row[name]) or not clean(row[seat]):
                     continue
                 if status is not None and (clean(row[status]) != 'ISCRITTA' or read(grid.cells[status]) != 'ISCRITTA'):
