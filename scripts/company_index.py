@@ -319,6 +319,16 @@ def missing_names():
     return False
 
 
+def reviewed_initials(records):
+    """Bind the literal to the reviewed edition and the exact unnamed target."""
+    key, day = "trapani-listed", "2026-09-11"
+    matches = [r["name"] for r in records if r["source_key"] == key
+               and r["reference_date"] == day and companies._identifier(r) == "02795040811"]
+    if matches != ["I.TEL S.R.L.S. - UNIPERSONALE"]:
+        return []
+    return [(key, day, "8bcc222bba887634f96c1cd0446cad4a1f5509e36c888368f5db1345c43b3b55", matches[0])]
+
+
 def complete_names(data, entries):
     from white_list_archive.publishing.source_positions import edition_form as literal
     targets = defaultdict(list)
@@ -1238,6 +1248,8 @@ def build(preview=False, site=SITE):
     except HTTPError as exc:
         if not preview or exc.code != 404:
             raise
+    if digest(body) == REVIEWED_REGISTRY:
+        complete_names(data, reviewed_initials(registry["records"]))
     after = summary_names(data)
     coverage = {s["source_key"]: s.get("coverage", "national") for s in national["series"]}
     remaining = Counter()
