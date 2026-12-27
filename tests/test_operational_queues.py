@@ -342,7 +342,8 @@ def test_deploy_readback_keeps_all_seven_files_and_never_uses_stale_census(tmp_p
     from white_list_archive.publishing.presences import exports
     expected = exports(Path("data/publication"))
     monkeypatch.setattr(documentary, "download", lambda url, size: expected[url.split("?")[0].split("/")[-1]])
-    monkeypatch.setattr(ops.subprocess, "check_output", Mock(return_value="revision"))
+    monkeypatch.setattr(ops.subprocess, "check_output", Mock(side_effect=lambda cmd, **kw:
+        json.dumps({"robots": {}}) if cmd[1] == "show" else "revision"))
     monkeypatch.setattr(ops, "prepare", Mock(side_effect=AssertionError))
     monkeypatch.setattr(ops, "deployment_superseded", Mock(return_value=True))
     pages = Mock(return_value={"live_files_verified": dict.fromkeys("abcde")})
@@ -355,6 +356,7 @@ def test_deploy_readback_keeps_all_seven_files_and_never_uses_stale_census(tmp_p
     assert ops.main() == 0
     assert "deployment_readback" in capsys.readouterr().out
     table = summary.read_text()
+    assert "## Tempestività" in table and "| agrigento | missing |" in table
     data = json.loads(expected["presenze.json"])
     robots = json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes())["robots"]
     roster = {r["authority_key"] for r in robots}
@@ -396,3 +398,26 @@ def test_superseded_only_on_new_export_inputs(monkeypatch):
         assert "data/publication/archive_trials/potenza-2026-12-16.json" not in paths
         assert "data/publication/archive_trials/biella-2026-12-14.json" in paths
         assert "docs/publication/societa/editions/savona-2026-12-18.json" in paths
+
+
+def test_age_and_last_attempt_are_not_publication_lag():
+    from datetime import datetime, timezone
+    now = datetime(2026, 12, 27, tzinfo=timezone.utc)
+    rows = [dict(authority_key="a", source_key="a-listed", reference_date="2026-09-01",
+                 date_basis="source_reference"),
+            dict(authority_key="a", source_key="a-applicant", reference_date="2026-12-26",
+                 date_basis="observation")]
+    scopes = [dict(authority_key="a", regime_code=code, automation_next_gate=action)
+              for code, action in [("ordinary", "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS"),
+                                   ("other", "REVIEW_SOURCE_PARSER_AND_APPROVAL")]]
+    reports = {"a": dict(status="partial", checked_at=now.isoformat(),
+                         last_successful_check_at="2026-12-23T12:00:00Z", resources="SENSITIVE"),
+               "b": dict(status="unchanged", checked_at="2026-12-21T12:00:00Z")}
+    result = ops.freshness_summary(rows, scopes, {"a", "b", "c"}, reports, now)
+    assert "mediana 117 giorni" in result and "oss. 2026-12-26" in result
+    assert "0 con tutti" in result and "SENSITIVE" not in result
+    assert "| a | partial | 2026-12-27 00:00 | 2026-12-23 12:00 |" in result
+    assert "| b | stale |" in result and "| c | missing |" in result
+    assert "mediana —" in ops.freshness_summary(rows[1:], [], {"a"}, {}, now)
+    with pytest.raises(ValueError):
+        ops.freshness_summary([dict(rows[0], date_basis="unknown")], [], {"a"}, {}, now)

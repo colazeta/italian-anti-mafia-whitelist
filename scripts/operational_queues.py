@@ -480,7 +480,82 @@ def national_review(files, receipt, robots, archive, ledger):
                 delivery_credit=None)
 
 
-def verify_national():
+def freshness_summary(series, scopes, roster, reports, now):
+    """Report source age separately from polling and approval, without raw robot output."""
+    from collections import Counter, defaultdict
+    from datetime import date, datetime, timezone
+    from statistics import median
+
+    def stamp(value):
+        if not value:
+            return None
+        parsed = datetime.fromisoformat(value)
+        if parsed.tzinfo is None or parsed > now:
+            raise ValueError("Invalid check timestamp")
+        return parsed.astimezone(timezone.utc)
+
+    groups = defaultdict(list)
+    gates = defaultdict(list)
+    ages = []
+    observed = 0
+    for item in series:
+        key = item["authority_key"]
+        day = date.fromisoformat(item["reference_date"])
+        age = (now.date() - day).days
+        if key not in roster or age < 0:
+            raise ValueError("Invalid publication reference")
+        if item["date_basis"] == "source_reference":
+            ages.append(age)
+            label = f"{day} ({age} g)"
+        elif item["date_basis"] == "observation":
+            observed += 1
+            label = f"oss. {day}"
+        else:
+            raise ValueError("Unknown date basis")
+        groups[key].append((item["source_key"], label))
+    for scope in scopes:
+        gates[scope["authority_key"]].append((scope["regime_code"], scope["automation_next_gate"]))
+
+    totals = Counter()
+    table = []
+    for key in sorted(roster):
+        report = reports.get(key, {})
+        checked = stamp(report.get("checked_at"))
+        success = stamp(report.get("last_successful_check_at"))
+        status = report.get("status", "missing")
+        if status not in {"changed", "unchanged", "partial", "missing"}:
+            status = "other"
+        if not checked or (now - checked).total_seconds() > 86400:
+            status = "stale" if checked else "missing"
+        totals[status] += 1
+        approved = bool(gates[key]) and all(
+            action == "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS" for _, action in gates[key])
+        totals["approved"] += int(approved)
+        priority = (status not in {"missing", "stale", "partial", "other"}, approved, key)
+        dates = "<br>".join(f"{source} · {day}" for source, day in sorted(groups[key]))
+        actions = "<br>".join(f"{regime} · {action}" for regime, action in sorted(gates[key]))
+        def fmt(t):
+            return t.strftime("%Y-%m-%d %H:%M") if t else "—"
+        table.append((priority, f"| {key} | {status} | {fmt(checked)} | {fmt(success)} | "
+                      f"{dates or '—'} | {actions or 'Verificare mappatura'} |"))
+    summary = [
+        f"\n## Tempestività al {now.date()} UTC",
+        "",
+        f"{len(roster)} autorità, {totals['approved']} con tutti i regimi censiti approvati.",
+        f"Serie con riferimento di fonte {len(ages)}, età mediana {median(ages) if ages else '—'} giorni, "
+        f"oltre 90 giorni {sum(n > 90 for n in ages)}. Sole osservazioni escluse dal calcolo {observed}.",
+        "Controlli · " + ", ".join(f"{k} {totals[k]}" for k in sorted(totals) if k != "approved"),
+        "",
+        "Stale indica un tentativo più vecchio di 24 ore. Changed può riguardare la sola pagina. "
+        "L’età della fonte non misura il ritardo rispetto a una nuova edizione ufficiale.",
+        "",
+        "| Autorità | Esito | Tentativo UTC | Ultimo successo UTC | Serie e date | Azione per regime |",
+        "|---|---|---|---|---|---|",
+    ]
+    return "\n".join(summary + [line for _, line in sorted(table)]) + "\n"
+
+
+def verify_national(*, with_inputs=False):
     from verify_documentary_publication import confirm_presences
     from white_list_archive.publishing.presences import exports
 
@@ -489,7 +564,11 @@ def verify_national():
     robots = json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes())["robots"]
     archive = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
     ledger = json.loads(Path("data/monitoring/source_population_evidence.json").read_bytes())
-    return national_review(files, receipt, robots, archive, ledger)
+    review = national_review(files, receipt, robots, archive, ledger)
+    if with_inputs:
+        return review, (json.loads(files["presenze.json"])["series"], ledger["scopes"],
+                        {robot["authority_key"] for robot in robots})
+    return review
 
 
 def pages_event():
@@ -587,11 +666,16 @@ def main():
             print(json.dumps(json.loads(result)))
 
         def national():
-            review = verify_national()
+            review, inputs = verify_national(with_inputs=True)
             print(json.dumps(dict(national_review=review), sort_keys=True))
             if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
                 with Path(summary).open("a", encoding="utf-8") as file:
                     file.write(review_summary(review))
+                    from datetime import datetime, timezone
+                    state = json.loads(subprocess.check_output(
+                        ["git", "show", revision + ":state.json"], stderr=subprocess.DEVNULL))
+                    file.write(f"\nRobot `{revision}` · selezione `{selector['release_tag']}`\n")
+                    file.write(freshness_summary(*inputs, state["robots"], datetime.now(timezone.utc)))
 
         def live():
             result = public_snapshot.verify_live(selector)
