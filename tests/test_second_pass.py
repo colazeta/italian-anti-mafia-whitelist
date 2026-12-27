@@ -32,3 +32,12 @@ def test_variants_keep_multiplicity(monkeypatch):
     assert not variants([blank],names)
     assert not variants([blank,dict(blank, form="other")],names)
     assert variants([blank,dict(blank,name=names[0])], names) == [names[1]]
+
+
+def test_inside_company_name():
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.source_positions import edition_form
+    for marker in ("PIAZZA","TEL","CF","DOMICILIO"):
+        assert edition_form("ALFA "+marker+" SRL",companies)
+    for name in ("ALFA SRL TEL 1234567","ALFA CF 12345678901 SRL","ALFA PIAZZA ROMA 4 SRL","ALFA TEL: SRL"):
+        assert edition_form(name,companies) is None
