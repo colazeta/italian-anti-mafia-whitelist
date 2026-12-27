@@ -106,6 +106,11 @@ async function checkCsv(page,series){
       assert.ok(await fits());
       const independent=pending.filter(r=>r.position).sort((a,b)=>b.position.length-a.position.length)[0];
       if(independent){
+        if(/\/\d{2,}$/.test(independent.position)){
+          const prefix=independent.position.slice(0,-1);
+          await query.fill(prefix);
+          assert.equal(await total(),pending.filter(r=>r.position===prefix).length);
+        }
         await query.fill(independent.position);
         assert.equal(await total(),1);
         assert.equal(await table.first().locator('strong').textContent(),independent.name);
