@@ -48,15 +48,22 @@ e sezioni e con i consueti controlli sui campi misti. Il testo proviene
 esclusivamente dalla riga corrispondente. Non si aggiungono presenze e
 non si attribuisce alla variante il valore di denominazione corrente.
 
+Per le righe ripetute del registro di base si ammette anche un gruppo
+con identica denominazione letterale e piena corrispondenza dei campi
+sopra elencati, comprese le molteplicità. Si conservano tutte le righe.
+La prova ha recuperato 16 nomi. Nelle quindici serie sostitutive si
+ammette la sola corrispondenza singola. La nuova verifica sostituisce
+il derivato da 4.942 osservazioni e aggiunge 35 denominazioni.
+
 ### Prove della decisione
 
 - [Registro di base](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52091587932/job/161071437694).
   Derivato ordinato per osservazione con impronta
   `d9effc875d7f5b0774c095d7b725a12368cd92ccef6dc7d1d562adb9a9da5cde`.
-- [Quindici serie sostitutive](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52091153979/job/161070183858).
-  Le 4.942 osservazioni del derivato di 1.474.896 byte sono vincolate
+- [Quindici serie sostitutive](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52094395915/job/161081440287).
+  Le 4.977 osservazioni del derivato di 1.485.017 byte sono vincolate
   alle otto prove già selezionate e all'impronta
-  `0dbf6364868f4f4f3185a27a7aef6e47902ebaf9f17f4d4f3406c948a2a59b5f`.
+  `0ea4c7537e57263b81cde0f8c2ce1fde2ba7fe4f7cb40bad9480383318a11c30`.
   La verifica su main precede la pubblicazione. Le righe già rappresentate
   vengono aggiornate nella stessa edizione. Il totale delle osservazioni
   aggiuntive si misura nel registro ricomposto, dopo i controlli incrociati.
