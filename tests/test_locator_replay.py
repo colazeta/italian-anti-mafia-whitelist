@@ -80,7 +80,7 @@ class ReplayTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reconcile([dict(parsed, source_fields={"source_locator": bad})], [row])
 
-    def test_torino_pinned_data_row_coordinates(self):
+    def test_pinned_data_row_coordinates(self):
         row = {k: "a" for k in (
             "source_key", "authority_key", "register_key", "reference_date",
             "capture_sha256", "population_scope", "source_row_ordinal", "name",
@@ -88,7 +88,7 @@ class ReplayTest(unittest.TestCase):
             "observed_expiry_date", "application_date", "record_locator",
             "parser_name", "parser_version",
         )}
-        for key in ("torino-listed", "torino-applicants"):
+        for key in ("torino-listed", "torino-applicants", "bergamo-listed", "bergamo-applicants"):
             selected = dict(row, source_key=key)
             raw = dict(selected, source_fields={"physical_locator": "p1:r2"})
             self.assertEqual(reconcile([raw], [selected])["a"]["positions"], ["p1:r2"])
@@ -213,3 +213,35 @@ def test_local_content_addressed_workbook_uses_typed_private_path(tmp_path, monk
     assert original.read_bytes() == raw
     original.write_bytes(b"changed")
     assert worker.run(cfg, selected, tmp_path) == ("brescia-listed", {"changed_or_unverified": 1})
+
+
+def test_bergamo_replay_uses_private_data_bands_and_exact_pin(tmp_path, monkeypatch):
+    import hashlib
+    from types import SimpleNamespace
+    from white_list_archive.semantic import locator_replay as loc
+
+    original = tmp_path / "synthetic.pdf"
+    original.write_bytes(b"synthetic pinned document")
+    pin = hashlib.sha256(original.read_bytes()).hexdigest()
+    row = {k: "synthetic" for k in (
+        "source_key", "authority_key", "register_key", "reference_date",
+        "capture_sha256", "population_scope", "source_row_ordinal", "name",
+        "identifier_field_raw", "source_status", "observed_listing_date",
+        "observed_expiry_date", "application_date", "record_locator",
+        "parser_name", "parser_version",
+    )}
+    row.update(source_key="bergamo-listed", authority_key="bergamo",
+               population_scope="listed", capture_sha256=pin)
+    cfg = dict(source_key="bergamo-listed", authority_key="bergamo",
+               population_scope="listed", sha256=pin)
+
+    def parse(path, config, *, private_positions=False):
+        assert private_positions and path == original and config == cfg
+        return SimpleNamespace(records=[dict(row, source_fields={"physical_locator": "p2:r7"})])
+
+    monkeypatch.setattr(loc.importlib, "import_module", lambda name: SimpleNamespace(parse_bergamo_listed=parse))
+    assert loc.replay(original, cfg, [row])["synthetic"]["positions"] == ["p2:r7"]
+    original.write_bytes(b"changed")
+    import pytest
+    with pytest.raises(loc.ReplayMismatch, match="Different capture"):
+        loc.replay(original, cfg, [row])
