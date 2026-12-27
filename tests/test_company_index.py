@@ -218,3 +218,26 @@ def test_literal_name_requires_unanimity():
     item["name"] = ""
     assert ci.restore_names({"records": [source, dict(source, name="ALFA SRL")]}, extra) == 0
     assert not item["name"]
+
+
+def test_replacement_integrity_and_retirement():
+    from white_list_archive.publishing.presences import SELECTION
+    import json
+    from white_list_archive.publishing.companies import encode
+    key = "biella-listed"
+    day = json.loads((ci.TRIALS/"biella-2026-12-14.json").read_bytes())["changes"][key]["reference_date"]
+    source = dict(key=key, authority="biella", label="Biella", register="white", date=day,
+                  url="https://prefettura.interno.gov.it/it", population="listed", total=2, rows=[])
+    original = dict(schema_version=1, series=[source])
+    item = dict(identifier="12345678903", name="", form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    extra = [[key, day, item]]
+    with pytest.raises(ValueError):
+        ci.checked_extra(encode(extra))
+    if SELECTION.get("biella-2026-12-14") == ci.EXTRA_TRIALS["biella-2026-12-14"]:
+        data, count = ci.add_extra(original, extra)
+        assert count == 1 and not source["rows"]
+        assert ci.add_extra(data, extra)[1] == 0
+        assert ci.add_extra(original, extra + [[key, day, dict(item, form="SPA")]])[1] == 0
+    source["date"] = "2099-01-01"
+    assert ci.add_extra(original, extra)[1] == 0
