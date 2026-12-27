@@ -76,7 +76,16 @@ def replay(key, directory):
         import depth_salerno
         sectors, pages = parts[55:65], parts[2:55]
         audit = {}
-        result = depth_salerno.review(sectors, pages, audit=audit)
+        from white_list_archive.publishing import companies
+        positions, diagnostics = [], {}
+        result = depth_salerno.review(sectors, pages, audit=audit, positions=positions, diagnostics=diagnostics)
+        for role in ("listed", "applicant"):
+            require(diagnostics.get(role + "_ready", 0) + diagnostics.get(role + "_review", 0) == result[role])
+        for prefix, total in (("first_", "request_invalid_first"), ("status_", "request_status")):
+            require(sum(v for k, v in diagnostics.items() if k.startswith(prefix)) == audit.get(total, 0))
+        result.update(diagnostics)
+        body = companies.encode(sorted(positions, key=companies.encode))
+        result.update(projection_bytes=len(body), projection_sha256=tables._hash(body))
         result.update(audit)
         result.update(listed_sha256=bundle(sectors), applicant_sha256=bundle(pages))
     elif key == "sondrio":
@@ -106,6 +115,16 @@ def safe(key, result):
             require(type(result[k]) is int and 0 <= result[k] <= 10000)
             report[k] = result[k]
     if key == 'salerno':
+        if "projection_sha256" in result:
+            require(re.fullmatch("[a-f0-9]{64}", result["projection_sha256"]))
+            require(type(result["projection_bytes"]) is int and 0 < result["projection_bytes"] <= 2_000_000)
+            report.update(projection_sha256=result["projection_sha256"], projection_bytes=result["projection_bytes"])
+            for name in ("listed_ready", "listed_review", "applicant_ready", "applicant_review",
+                         "first_name_or_seat", "first_key_shape", "first_check_digit", "first_date",
+                         "first_activity", "status_blank", "status_expiry_differs", "status_other"):
+                n = result.get(name, 0)
+                require(type(n) is int and 0 <= n <= result["applicant_rows"])
+                report[name] = n
         for prefix in ('sector_', 'request_'):
             for cause in ('invalid_first', 'ambiguous', 'status_only', 'sector_conflict',
                           'identity', 'status', 'update', 'dates', 'chronology', 'unmatched',
