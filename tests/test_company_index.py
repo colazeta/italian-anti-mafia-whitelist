@@ -192,3 +192,29 @@ def test_pending_release_has_no_preview_identifiers():
         assert batch['series'] and all(not row['rows'] for row in batch['series'])
         with pytest.raises(ValueError):
             ci.pending_preview(path, {'trial_sha256': '0'*64})
+
+
+def test_qualified_name_round_trip_and_field_holds(batch):
+    from white_list_archive.publishing import current_index
+    assert current_index.qualified_stem("ALFA SRL A SOCIO UNICO") == "ALFA SRL"
+    assert not current_index.qualified_stem("ALFA DI X SRL UNIPERSONALE")
+    assert not current_index.qualified_stem("ALFA SRL UNIPERSONALE DI X")
+    item = next(row for group in batch["series"] for row in group["rows"])
+    item.update(name="ALFA SRL UNIPERSONALE", form="SRL")
+    assert ci.report(batch)["sha256"] == ci.digest(encode(batch))
+    assert item["name"] == "ALFA SRL UNIPERSONALE"
+    item["form"] = "SPA"
+    with pytest.raises(ValueError):
+        current_index.validate(batch)
+
+
+def test_literal_name_requires_unanimity():
+    source = dict(identifiers=["12345678903"], identifier_field_raw="12345678903",
+                  name="ALFA SRL UNIPERSONALE")
+    item = dict(identifier="12345678903", name="")
+    extra = {"a": [(("SRL", "ALFA"), item)]}
+    assert ci.restore_names({"records": [source]}, extra) == 1
+    assert item["name"] == source["name"]
+    item["name"] = ""
+    assert ci.restore_names({"records": [source, dict(source, name="ALFA SRL")]}, extra) == 0
+    assert not item["name"]
