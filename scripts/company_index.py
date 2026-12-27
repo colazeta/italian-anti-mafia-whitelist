@@ -493,33 +493,38 @@ def retain(directory):
                      f"Fonti, limiti e verifica {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/editions/{trial.stem}.md")
         # On retry, skip a release only after verifying the exact payload.
         documentary = sha == NAMES_SHA or sha in PDF_SERIES_ASSETS
-        if documentary:
-            try:
-                if sha == NAMES_SHA:
-                    fetch_names()
-                else:
-                    fetch_documentary(PDF_SERIES_ASSETS[sha])
-            except HTTPError as exc:
-                if exc.code != 404:
-                    raise
+        def verify_remote():
+            if sha == NAMES_SHA:
+                fetch_names()
+            elif sha in PDF_SERIES_ASSETS:
+                fetch_documentary(PDF_SERIES_ASSETS[sha])
+            elif sha == SALERNO_SHA:
+                fetch_salerno()
+            elif sha == EXTRA_SHA:
+                fetch_extra()
             else:
-                continue
-        subprocess.run(['gh','release','create','companies-'+sha,str(path),'--prerelease',
-                        '--target',os.environ['GITHUB_SHA'],'--title',title,
-                        '--notes',notes],check=True)
+                fetch(sha, pins[sha])
+
+        try:
+            verify_remote()
+        except HTTPError as exc:
+            if exc.code != 404:
+                raise
+        else:
+            continue
+        # The probe and creation are not atomic. A competing writer can win.
+        # Never replace its asset. Only the original payload validator can
+        # establish success, even when the CLI reports a duplicate tag.
+        try:
+            subprocess.run(['gh','release','create','companies-'+sha,str(path),'--prerelease',
+                            '--target',os.environ['GITHUB_SHA'],'--title',title,
+                            '--notes',notes],check=True)
+        except subprocess.CalledProcessError:
+            print("Release creation failed. Checking for a verified concurrent publication.")
         attempts = 9 if documentary else 5
         for attempt in range(attempts):
             try:
-                if sha == NAMES_SHA:
-                    fetch_names()
-                elif sha in PDF_SERIES_ASSETS:
-                    fetch_documentary(PDF_SERIES_ASSETS[sha])
-                elif sha == SALERNO_SHA:
-                    fetch_salerno()
-                elif sha == EXTRA_SHA:
-                    fetch_extra()
-                else:
-                    fetch(sha, pins[sha])
+                verify_remote()
                 break
             except HTTPError as exc:
                 if exc.code != 404 or attempt == attempts-1:

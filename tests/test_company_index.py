@@ -507,3 +507,32 @@ def test_salerno_verified_documentary_overlay():
         public_artifact.validate_index(dict(schema_version=1, series=[dict(group, rows=[item])]))
     with pytest.raises(ValueError):
         ci.salerno_series(b"[]")
+
+
+@pytest.mark.parametrize("scenario", ["present", "race", "mismatch", "missing", "denied"])
+def test_retention_requires_verified_payload_even_after_concurrent_create(tmp_path, monkeypatch, scenario):
+    monkeypatch.setenv("GITHUB_SHA", "a" * 40)
+    monkeypatch.setattr(ci, "reviews", lambda: {})
+    monkeypatch.setattr(ci, "checked_extra", lambda data: None)
+    (tmp_path / (ci.EXTRA_SHA + ".json")).write_bytes(b"{}")
+    created = []
+    def create(*args, **kwargs):
+        created.append(True)
+        raise ci.subprocess.CalledProcessError(1, ["gh"])
+    def read():
+        if scenario == "denied":
+            raise HTTPError("fixture", 403, "denied", {}, None)
+        if scenario == "present" or (created and scenario == "race"):
+            return
+        if created and scenario == "mismatch":
+            raise ValueError("invalid payload")
+        raise HTTPError("fixture", 404, "absent", {}, None)
+    monkeypatch.setattr(ci, "fetch_extra", read)
+    monkeypatch.setattr(ci.subprocess, "run", create)
+    monkeypatch.setattr(ci.time, "sleep", lambda _: None)
+    if scenario in ("missing", "denied", "mismatch"):
+        with pytest.raises(ValueError if scenario == "mismatch" else HTTPError):
+            ci.retain(tmp_path)
+    else:
+        ci.retain(tmp_path)
+    assert len(created) == int(scenario not in ("present", "denied"))
