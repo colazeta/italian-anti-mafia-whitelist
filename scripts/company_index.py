@@ -245,7 +245,7 @@ def salerno_series(body):
 
 def fetch_salerno():
     url = f"{REPO}/releases/download/companies-{SALERNO_SHA}/{SALERNO_SHA}.json"
-    return salerno_series(snapshot.download(url, SALERNO_BYTES))
+    return salerno_series(read_release(url, SALERNO_BYTES))
 
 
 def missing_salerno():

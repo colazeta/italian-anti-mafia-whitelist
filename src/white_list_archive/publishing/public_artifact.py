@@ -295,6 +295,8 @@ def validate_position(group, row, seen):
         form, proof = APPROVED[identity]
         if row["identifier"] or row["source_codes"] or companies.digest(companies.encode(row)) != proof:
             raise ValueError("Unexpected reviewed fields")
+    elif group["key"] == "salerno-applicant-observed-20261226":
+        form = edition_form(row["name"], companies) if row["name"] else None
     elif group["key"] in PDF_SERIES:
         form = edition_form(row["name"], companies) if row["name"] != "" else ""
     else:

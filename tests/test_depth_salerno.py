@@ -273,3 +273,14 @@ def test_contextual_application_only(reader):
         if entries:
             assert entries[0][2]["status"] == "documented_request"
             assert entries[0][2]["name"] == name
+
+
+def test_repeated_name_needs_exact_edition_and_dates(reader):
+    from small_editions import corroborate
+    base = dict(source_key="test-listed",reference_date="2026-09-11",name="o",source_status="listed",
+                identifiers=[key(13)],identifier_field_raw=key(13),observed_listing_date="2026-01-02")
+    other = dict(base,name="TEST SRL")
+    assert corroborate(base,[base,other]) == "TEST SRL"
+    assert not corroborate(base,[base,dict(other,reference_date="2026-08-01")])
+    assert not corroborate(base,[base,dict(other,observed_listing_date="2026-01-01")])
+    assert not corroborate(base,[base,other,dict(other,name="ALT SRL")])

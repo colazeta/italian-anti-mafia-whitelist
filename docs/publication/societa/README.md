@@ -337,3 +337,12 @@ Gli stati restano separati. A Caltanissetta si esclude dalla visualizzazione
 la nota sulla denominazione precedente senza modificarne l'originale.
 Per rettificare una decisione, riesaminare l'originale e la proiezione
 prima di sostituire l'impronta. Una nuova edizione non eredita la decisione.
+
+### Salerno · completamento della prima istanza residua
+
+La [rilettura delle 136 risorse](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52148547382)
+conferma 696 iscrizioni e 352 domande. La regola contestuale sulle sigle e sui
+campi separati si applica alle sole prime istanze, con verifica della forma.
+L'impronta del derivato di 433.410 byte è
+`6d4f40c6e8e8ffcd39a5d8696f9a818fa104e122b978ed9adb22df0cb308b90f`.
+Nessuna variazione al numero di presenze o allo stato riportato.

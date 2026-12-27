@@ -169,9 +169,9 @@ def run(key, directory, stage):
             authority=key, observed_on="2026-12-26", receipts=proof, tables=history)))
         try:
             from small_editions import replacements
-            report["small_editions"] = replacements(store)
+            report["small_editions_v2"] = replacements(store)
         except Exception:
-            report["small_editions"] = {"unverified": True}
+            report["small_editions_v2"] = {"unverified": True}
     return dict(authority=key, archive_readback_verified=True, files=len(proof), observed_on="2026-12-26",
                 reference_date=None, approved=False, publications=0, **report)
 
