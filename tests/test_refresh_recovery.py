@@ -70,7 +70,7 @@ class Recovery(unittest.TestCase):
         self.enterContext(patch.object(ops, "pages_event", return_value=None))
         self.enterContext(patch.dict(sys.modules, {"edition_pipeline": SimpleNamespace(
             load_cohorts=lambda: [], load_progress=lambda: [], progress=lambda *_: {})}))
-        self.enterContext(patch.object(ops, "verify_national", return_value={}))
+        self.enterContext(patch.object(ops, "verify_national", return_value=({}, ([], [], set()))))
         self.enterContext(patch.object(ops, "review_summary", return_value=""))
         pages = self.enterContext(patch.object(ops.public_snapshot, "verify_live"))
         checks = self.enterContext(patch.object(ops.subprocess, "check_output"))
@@ -80,7 +80,8 @@ class Recovery(unittest.TestCase):
         for count in (5, 4):
             self.event(self.active)
             pages.return_value = {"live_files_verified": dict.fromkeys("abcde"[:count])}
-            checks.side_effect = ["revision", json.dumps(dict(robot_revision="revision", selector=tag)), b"{}"]
+            checks.side_effect = ["revision", b'{"robots": {}}',
+                                  json.dumps(dict(robot_revision="revision", selector=tag)), b"{}"]
             with redirect_stdout(StringIO()) as output:
                 self.assertEqual(ops.main(), 0 if count == 5 else 1)
             lines = output.getvalue().splitlines()
