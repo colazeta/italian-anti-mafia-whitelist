@@ -93,6 +93,111 @@ def fetch(sha, entry):
     return checked(body, *entry)
 
 
+# Aggregate proof produced by the protected replay of the selected trial pairs.
+EXTRA_SHA = "fd7b21bad78ddd233bd2d7376850b66976a8d5600f1770b4894652906c25b69a"
+EXTRA_BYTES = 2341
+EXTRA_TRIALS = {
+    'biella-2026-12-14': 'ddc1f895a89b949a6a490713150300e9eb086e331d1279033a38910f60547c5b',
+    'como-2026-12-15': '8d3ee6fa42d8eb9d1539308a41c5cb3a3b65d890a2a66d2ebd44d42696933197',
+    'taranto-2026-12-18-rcb6684e66ff7aa35': '0505fcb1ead73199b12a07f98a949a225b0325097fc520c206cecba97a5cda8b',
+    'potenza-2026-12-20': '96bf18534c1025858fd3257c18a50a01eba9d000d935b9b704326d45d55f096e',
+    'brescia-2026-12-15': '13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629',
+    'brindisi-2026-12-18': 'd0755f8ab2aa98ee39c9837401c4913c28dd3ca9cf9ee432828e1b09a5628a04',
+    'cagliari-2026-12-13': '4c05146bb905c1a92162ba0abf0f8ba11c13680b1e6254b51f31ffc926d1f9ef',
+    'lucca-2026-12-15': 'b5ab85243db42cfaa91d15c4935d2f05e6840fd1524df9b0fde1746d3f180a9e',
+}
+
+
+def checked_extra(body):
+    if len(body) != EXTRA_BYTES or digest(body) != EXTRA_SHA:
+        raise ValueError("Unreviewed replacement bytes")
+    rows = json.loads(body)
+    if len(rows) != 13 or encode(sorted(rows, key=encode)) != body:
+        raise ValueError("Unexpected replacement cohort")
+    from white_list_archive.publishing.presences import fingerprint
+    sources = {}
+    for stem, expected in EXTRA_TRIALS.items():
+        trial = json.loads((TRIALS / (stem + ".json")).read_bytes())
+        if fingerprint(trial) != expected:
+            raise ValueError("Changed source for approved additions")
+        for source in trial["config"]["sources"]:
+            sources[source["source_key"]] = source
+    for key, day, item in rows:
+        src = sources[key]
+        if (day != src["reference_date"] or key not in SUPERSEDED or companies._date(day) != day or not day
+                or item["name"] or item["form"] not in {"SRL", "SRLS", "SPA"}):
+            raise ValueError("Unexpected replacement metadata")
+        validate(dict(schema_version=1, series=[dict(
+            key=key, date=day, label=src["authority_name"], authority=src["authority_key"],
+            register=src["register_key"], population=src["population_scope"],
+            url=src["source_page_url"], total=src["expected_source_rows"], rows=[item])]))
+    return rows
+
+
+def fetch_extra():
+    url = f"{REPO}/releases/download/companies-{EXTRA_SHA}/{EXTRA_SHA}.json"
+    return checked_extra(snapshot.download(url, EXTRA_BYTES))
+
+
+def missing_extra():
+    try:
+        fetch_extra()
+    except HTTPError as exc:
+        if exc.code != 404:
+            raise
+        return True
+    return False
+
+
+def prepare_extra(directory):
+    if not missing_extra():
+        return 0
+    import logging
+    from contextlib import redirect_stdout, redirect_stderr
+    from audit_replacements import measure
+
+    prior = logging.root.manager.disable
+    logging.disable(logging.CRITICAL)
+    try:
+        with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
+            body = measure(bundle=True)
+            checked_extra(body)
+    except (Exception, SystemExit):
+        raise ValueError("Reviewed replacement replay unavailable") from None
+    finally:
+        logging.disable(prior)
+    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (directory / (EXTRA_SHA + ".json")).open("xb") as target:
+        target.write(body)
+    return 1
+
+
+def add_extra(data, rows):
+    """Retire an addition as soon as its edition has been superseded."""
+    from white_list_archive.publishing import public_artifact as current_index
+    from white_list_archive.publishing.presences import SELECTION
+    selected = set()
+    for stem, expected in EXTRA_TRIALS.items():
+        if SELECTION.get(stem) == expected:
+            selected.update(json.loads((TRIALS / (stem + ".json")).read_bytes())["changes"])
+    dates = {s["key"]: s["date"] for s in data["series"] if s["key"] in selected}
+    existing = {r["identifier"] for s in data["series"] for r in s["rows"]}
+    variants = defaultdict(set)
+    for key, day, item in rows:
+        variants[item["identifier"]].add(item["form"])
+    extra = defaultdict(list)
+    for key, day, item in rows:
+        if dates.get(key) != day:
+            continue
+        if item["identifier"] in existing or len(variants[item["identifier"]]) != 1:
+            continue
+        extra[key].append(item)
+    result = dict(data, series=[dict(s, rows=sorted(s["rows"] + extra[s["key"]], key=encode))
+                                for s in data["series"]])
+    current_index.validate_index(result)
+    return result, sum(map(len, extra.values()))
+
+
 def probe():
     missing = False
     for sha, entry in reviews().items():
@@ -102,11 +207,11 @@ def probe():
             if exc.code != 404:
                 raise
             missing = True
-    output('missing', missing)
+    output('missing', missing or missing_extra())
 
 
-def prepare(directory):
-    generated = 0
+def prepare(directory, *, include_extra=False):
+    generated = prepare_extra(directory) if include_extra else 0
     for sha, entry in reviews().items():
         receipt = ROOT/'review_receipts'/entry[0].name
         if receipt.exists() or receipt.is_symlink():
@@ -136,20 +241,31 @@ def retain(directory):
     if not paths:
         raise ValueError('No verified corporate assets')
     for path in paths:
-        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or path.stem not in pins:
+        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or (path.stem != EXTRA_SHA and path.stem not in pins):
             raise ValueError('Unexpected corporate asset')
-        checked(path.read_bytes(), *pins[path.stem])
+        if path.stem == EXTRA_SHA:
+            checked_extra(path.read_bytes())
+        else:
+            checked(path.read_bytes(), *pins[path.stem])
     for path in paths:
         sha = path.stem
-        trial, pin = pins[sha]
-        notes = (f"Indice parziale delle società. {pin['corporate_projection']['corporate']} presenze societarie. "
-                 f"Fonti, limiti e verifica {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/editions/{trial.stem}.md")
+        if sha == EXTRA_SHA:
+            title = "Integrazione di 13 presenze unipersonali"
+            notes = f"Verifica e limiti {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/README.md"
+        else:
+            trial, pin = pins[sha]
+            title = 'Indice delle società · '+trial.stem
+            notes = (f"Indice parziale delle società. {pin['corporate_projection']['corporate']} presenze societarie. "
+                     f"Fonti, limiti e verifica {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/editions/{trial.stem}.md")
         subprocess.run(['gh','release','create','companies-'+sha,str(path),'--prerelease',
-                        '--target',os.environ['GITHUB_SHA'],'--title','Indice delle società · '+trial.stem,
+                        '--target',os.environ['GITHUB_SHA'],'--title',title,
                         '--notes',notes],check=True)
         for attempt in range(5):
             try:
-                fetch(sha, pins[sha])
+                if sha == EXTRA_SHA:
+                    fetch_extra()
+                else:
+                    fetch(sha, pins[sha])
                 break
             except HTTPError as exc:
                 if exc.code != 404 or attempt == 4:
@@ -424,11 +540,17 @@ def restore_names(registry, additions):
     from white_list_archive.publishing import public_artifact as current_index
     wanted = {item["identifier"] for entries in additions.values() for _, item in entries}
     values = defaultdict(set)
+    flags = defaultdict(set)
     for row in registry["records"]:
         key = companies._identifier(row)
         if key in wanted:
             name = row["name"]
             values[key].add(name if current_index.qualified_stem(name) else "")
+            if not current_index.qualified_stem(name):
+                folded = companies._fold(name)
+                flags[key].add("link" if companies._LINK.search(folded) else
+                               "ambiguous_words" if review_form(name) else "other_form")
+    held = Counter()
     count = 0
     for entries in additions.values():
         for identity, item in entries:
@@ -439,6 +561,10 @@ def restore_names(registry, additions):
                     raise ValueError("Mismatched qualified identity")
                 item["name"] = name
                 count += 1
+            else:
+                reasons = flags[item["identifier"]]
+                held[next(iter(reasons)) if len(reasons) == 1 and len(names) == 1 else "variants"] += 1
+    print(encode(dict(name_holds=dict(held))).decode())
     return count
 
 
@@ -483,6 +609,15 @@ def build(preview=False, site=SITE):
         print(encode(dict(restored_names=restored)).decode())
         count = sum(map(len, additions.values()))
         print(encode(dict(recovered=count, cohort_sha256=cohort, residual=baseline["total"]-count)).decode())
+    try:
+        extra = fetch_extra()
+    except HTTPError as exc:
+        if not preview or exc.code != 404:
+            raise
+        extra = []
+        print("Preview only. Awaiting verified replacement supplement.")
+    data, inserted = add_extra(data, extra)
+    print(encode(dict(replacement_recovered=inserted, replacement_reviewed=len(extra))).decode())
     result = report(data)
     dest = site/'data/companies.json'
     if dest.is_symlink():
@@ -587,4 +722,7 @@ if __name__ == '__main__':
         if os.environ.get('GITHUB_REF') != 'refs/heads/main' or os.environ.get('GITHUB_EVENT_NAME') not in ('push','workflow_dispatch'):
             raise SystemExit('Protected main release only')
         directory = Path(os.environ['RUNNER_TEMP'])/'approved-companies'
-        (prepare if args.action=='prepare' else retain)(directory)
+        if args.action == 'prepare':
+            prepare(directory, include_extra=True)
+        else:
+            retain(directory)
