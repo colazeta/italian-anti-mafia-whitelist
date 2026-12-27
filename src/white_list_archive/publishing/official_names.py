@@ -16,7 +16,7 @@ MIXED = re.compile(r"\b(?:PEC|TEL|FAX|CELL|EMAIL|DOMICILIO|CODICE FISCALE|CF|P I
 FIELDS = {"source_name", "annotation", "abbreviation", "single_member"}
 
 
-def parse(value, forms):
+def parse(value, forms, *, via=False):
     if (not isinstance(value, str) or not 2 <= len(value) <= 300
             or not re.fullmatch(r"""[A-Za-zÀ-ÖØ-öø-ÿ0-9 .&'’‘"“”(),/:\-–]+""", value)
             or re.search(r"www\.|\.(?:it|com)\b|\d{5}|(?:\d[ .-]*){7}|\b[A-Z]{6}\d{2}[A-Z]\d{2}[A-Z]\d{3}[A-Z]\b", value, re.I)):
@@ -26,7 +26,7 @@ def parse(value, forms):
         return " ".join(re.findall("[A-Z0-9]+", "".join(
             c for c in unicodedata.normalize("NFD", s.upper()) if not unicodedata.combining(c))))
 
-    if MIXED.search(fold(value)):
+    if MIXED.search(re.sub(r"\bVIA\b", "", fold(value)) if via else fold(value)):
         return None
     raw = value.strip()
     annotation = abbreviation = ""
@@ -65,6 +65,8 @@ def parse(value, forms):
     if any(m.lastgroup != form for m in re.finditer(pattern, fold(abbreviation))):
         return None
     left, right = text[:hit.start()].strip(), text[hit.end():].strip()
+    if via and (re.search(r"\bVIA\b", right) or re.search(r"\bVIA\b.*(?:\d|\bSNC\b|\bCIVICO\b)", left)):
+        return None
     if not re.search("[A-Z]", left + right):
         return None
     if re.search(r"\b(?:LIQUIDAZIONE|FALLIMENTO|CONCORDATO|PROCEDURA|GIA|CESSIONARI[AO])\b", text):
@@ -111,3 +113,52 @@ def candidates(records, keys, companies, reason):
         for field in ("annotation", "abbreviation", "single_member"):
             summary[field] += int(bool(item[field]))
     return sorted(output, key=companies.encode), dict(summary)
+
+
+DETAILS = {"previous_name", "annotation_type", "annotation_date"}
+TAIL = re.compile(
+    r"(?:\s+|\s*[,(/–-]\s*)(?P<note>(?:GI[ÀA]\s+(?P<old>.+?)"
+    r"|IN\s+LIQUIDAZIONE(?:\s+VOLONTARIA)?\s+DAL\s+(?P<date>(?:\d{1,2}[./-]\d{1,2}[./-])?(?:19|20)\d{2})"
+    r"|LEGALE\s+RAPPRESENTANTE\s*:?\s+(?P<rep>[A-Za-zÀ-ÖØ-öø-ÿ'’ -]{3,80})))\s*\)?$", re.I)
+
+
+def structured(value, forms):
+    """Keep the original literal, including the precision of any date."""
+    from datetime import date
+    if not isinstance(value, str) or not 2 <= len(value) <= 300 or not value.isprintable():
+        return None
+    tail = TAIL.search(value)
+    head = value[:tail.start()].rstrip(" ,-/(") if tail else value
+    item = parse(head, forms, via=True)
+    if not item:
+        return None
+    old = when = kind = ""
+    if tail:
+        if item["annotation"]:
+            return None
+        if tail["old"]:
+            old = tail["old"].strip()
+            former = parse(old, forms, via=True)
+            if not former or former["annotation"] or former["abbreviation"]:
+                return None
+            kind = "denominazione precedente"
+        elif tail["date"]:
+            raw = tail["date"]
+            when = raw
+            if len(raw) != 4:
+                try:
+                    d, m, y = map(int, re.split("[./-]", raw))
+                    when = date(y, m, d).isoformat()
+                except ValueError:
+                    return None
+            kind = "liquidazione"
+        else:
+            rep = tail["rep"].strip()
+            if (not 2 <= len(rep.split()) <= 6 or MIXED.search(rep.upper())
+                    or not all(re.search("[A-Za-zÀ-ÖØ-öø-ÿ]", w) for w in rep.split())):
+                return None
+            kind = "legale rappresentante"
+        item.update(source_name=value, annotation=tail["note"])
+    elif item["annotation"]:
+        kind = re.sub(r"^in\s+", "", item["annotation"].lower())
+    return dict(item, previous_name=old, annotation_date=when, annotation_type=kind)
