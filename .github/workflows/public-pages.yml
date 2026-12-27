@@ -33,6 +33,7 @@ on:
       - 'tests/test_documentary_publication.py'
       - 'src/white_list_archive/publishing/public_artifact.py'
       - 'tests/public_snapshot_browser.cjs'
+      - 'tests/live_screenshots.cjs'
       - 'tests/test_public_presentation.py'
       - '.github/workflows/public-pages.yml'
   pull_request:
@@ -67,6 +68,7 @@ on:
       - 'tests/test_documentary_publication.py'
       - 'src/white_list_archive/publishing/public_artifact.py'
       - 'tests/public_snapshot_browser.cjs'
+      - 'tests/live_screenshots.cjs'
       - 'tests/test_public_presentation.py'
       - '.github/workflows/public-pages.yml'
   workflow_dispatch:
@@ -231,6 +233,7 @@ jobs:
           python -m http.server 8765 --directory public-site > /tmp/public-preview-server.log 2>&1 &
           node tests/public_snapshot_browser.cjs
           node tests/companies_browser.cjs
+          node tests/live_screenshots.cjs
       - name: Save rendered acceptance evidence
         if: always()
         uses: actions/upload-artifact@v6
@@ -244,6 +247,8 @@ jobs:
         with:
           path: public-site
   deploy:
+    outputs:
+      url: ${{ steps.deployment.outputs.page_url }}
     if: always() && !cancelled() && needs.build.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
@@ -297,3 +302,30 @@ jobs:
         run: |
           set -euo pipefail
           python -m white_list_archive.publishing.public_robots --verify-live "$PAGES_URL" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  screenshots:
+    needs: deploy
+    if: always() && !cancelled() && needs.deploy.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Capture the deployed registry and prefecture directory
+        env:
+          PUBLIC_SITE_URL: ${{ needs.deploy.outputs.url }}
+        run: |
+          test -n "$PUBLIC_SITE_URL"
+          npm install --no-save --package-lock=false playwright@1.55.0
+          npx playwright install --with-deps chromium
+          node tests/live_screenshots.cjs
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: live-screenshots-${{ github.sha }}-${{ github.run_attempt }}
+          path: test-results/screenshots/
+          if-no-files-found: error
+          retention-days: 30
