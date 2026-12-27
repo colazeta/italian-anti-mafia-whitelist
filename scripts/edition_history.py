@@ -86,3 +86,50 @@ def reconstruct(meta, pages, links, residual):
         raise ValueError("Incomplete partition")
     counts["repeat_occurrences"] = len(links)-len(occurrences)
     return dict(occurrences=occurrences, residual=rows), dict(counts)
+
+
+def timelines(meta, pages, history):
+    """Keep row sequences separate when the source has no reliable common key."""
+    layout = meta["layout"]
+    name = layout[3] if len(layout) > 3 else 0
+    seat = layout[1]
+    counts = Counter()
+    groups = defaultdict(list)
+    templates = defaultdict(set)
+    for item in history["residual"]:
+        p,t,r = item["cell"]
+        if t and item["kind"] in {"secondary", "single_cell"}:
+            values = tuple(key(v) for v in pages[p][t][r])
+            templates[values].add(p)
+    for item in history["residual"]:
+        p,t,r = item["cell"]
+        row = pages[p][t][r]
+        if t and item["kind"] in {"secondary", "single_cell"}:
+            values = tuple(key(v) for v in row)
+            repeats = len(templates[values])
+            item["pages_with_same_row"] = repeats
+            kind = "every_page" if repeats == len(pages) and repeats > 1 else "repeated" if repeats > 1 else "one_page"
+            counts[item["kind"]+"_"+kind] += 1
+            if len(row) == 7 and meta["layout"] == [7,1,4]:
+                item["listing"] = interpret(row[4])[0]
+                item["expiry"] = interpret(row[5])[0]
+                item["update_text"] = row[6]
+                if item["listing"] and item["expiry"]:
+                    counts["dated_secondary"] += 1
+                    if item["listing"] > item["expiry"]:
+                        counts["inverted_dates"] += 1
+        if item["kind"] not in {"update", "expiry", "update_expiry", "missing_seat"}:
+            continue
+        label, town = key(row[name]), key(row[seat])
+        identity = (label, town) if label and town else (p,t,r)
+        groups[identity].append(dict(cell=item["cell"], kind=item["kind"],
+            date=item["date"], date_field=item["date_field"], status_text=item.get("status_text")))
+        counts["with_date" if item["date"] else "without_date"] += 1
+        if not town:
+            counts["without_seat"] += 1
+    sequences = []
+    for observations in groups.values():
+        observations.sort(key=lambda i: (i["date"] or "9999", i["cell"]))
+        sequences.append(observations)
+        counts["multiple_rows" if len(observations)>1 else "single_row"] += 1
+    return sequences, dict(counts)

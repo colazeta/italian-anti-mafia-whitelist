@@ -301,9 +301,11 @@ def add_balance(store, root, report, links):
             require(type(p) is type(r) is int and 0<=p<2000 and 0<=r<5000 and dt.date.fromisoformat(stamp).isoformat()==stamp)
             examples.append([p+1,r+1,reason,stamp])
     source = report.get("tables_digest") or report["history_digest"]
-    from edition_history import reconstruct
+    from edition_history import reconstruct, timelines
     meta = OBSERVATIONS[report["authority"]]
-    history, counts = reconstruct(meta, json.loads(_read(root / "tables.json", LIMIT)), links, residual)
+    tables = json.loads(_read(root / "tables.json", LIMIT))
+    history, counts = reconstruct(meta, tables, links, residual)
+    history["sequences"], report["sequence_counts"] = timelines(meta, tables, history)
     report.update(edition_counts=counts, edition_digest=retain(store, "observations", encoded(dict(
         source=source, coordinates="zero-based", positions="one-based", **history))))
     report.update(residual_counts=dict(counts), date_examples=examples,
