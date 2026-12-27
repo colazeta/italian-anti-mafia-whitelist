@@ -124,8 +124,15 @@ def census(replacements, keys):
             vacant[s["authority"]] += 1
         if sum(rest.values()):
             raise ValueError("Unmatched identities")
-    if seen != set(active) or sum(totals.values()) != national["total"] - sum(len(s["rows"]) for s in published["series"]):
+    documentary = Counter()
+    for entry in national["series"]:
+        if entry.get("coverage") == "documentary_only":
+            documentary[entry["authority_key"]] += entry["presences"]
+    expected = sum(s["presences"] for s in active.values())
+    expected -= sum(len(s["rows"]) for s in published["series"] if s["key"] in active)
+    if (seen != set(active) or sum(totals.values()) != expected
+            or expected + sum(documentary.values()) != national["total"] - sum(len(s["rows"]) for s in published["series"])):
         raise ValueError("Unbalanced census")
-    return dict(total=sum(totals.values()), reasons=totals, explicit=markers, largest=vacant.most_common(10),
+    return dict(total=sum(totals.values()), documentary=documentary, reasons=totals, explicit=markers, largest=vacant.most_common(10),
                 matches=extra, baseline=companies.digest(body), base_count=len(base),
                 base_sha=companies.digest(companies.encode(sorted(base, key=companies.encode))))
