@@ -139,6 +139,43 @@ def exceptions(meta, pages, ledger, agreement):
     return issues
 
 
+HINTS = ("reader", "digits_or_web", "mixed", "via", "characters", "initial_sign", "other",
+         "empty", "letters", "numeric_date", "short_month", "other_format")
+
+
+def date_shape(value):
+    import re
+    value = clean(value)
+    if not value:
+        return "empty"
+    if re.fullmatch(r"[0-9]{1,2}[-./][0-9]{1,2}[-./][0-9]{2,4}", value):
+        return "numeric_date"
+    if re.fullmatch(r"[0-9]{1,2}[-./][A-Z]{3}[-./][0-9]{2,4}", value):
+        return "short_month"
+    return "letters" if value.isalpha() else "other_format"
+
+
+def diagnostics(meta, accepted, evidence, pages, issues):
+    import re
+    from white_list_archive.publishing import companies
+    from white_list_archive.publishing.source_positions import literal, BLOCK, MIXED, NAME
+    holds = Counter()
+    for p, r, row, stamp in accepted:
+        name = " ".join(row[0 if meta["role"] == "listed" else 1].split())
+        if not evidence[p, r][0]:
+            holds["reader"] += 1
+        elif literal(name, companies) is None:
+            folded = companies._fold(name)
+            reason = ("digits_or_web" if BLOCK.search(name) else
+                      "initial_sign" if name.startswith(("+","-","=","@")) else
+                      "mixed" if MIXED.search(folded) else
+                      "via" if re.search(r"\bVIA\b", folded) else
+                      "characters" if not NAME.fullmatch(name) else "other")
+            holds[reason] += 1
+    shapes = [date_shape(pages[p-1][0][r-1][meta["layout"][2]]) for p,r,_ in issues]
+    return [holds, shapes]
+
+
 def extract(key, root):
     import pdfplumber
     meta = OBSERVATIONS[key]
@@ -150,7 +187,9 @@ def extract(key, root):
     accepted = list(pdf_rows(path, *meta["layout"], coordinates=True, evidence=evidence))
     ledger = balance(meta, pages, accepted)
     _save(root / "candidate.json", candidate(key, accepted, evidence))
-    _save(root / "issues.json", encoded(exceptions(meta, pages, ledger, evidence)))
+    issues = exceptions(meta, pages, ledger, evidence)
+    _save(root / "issues.json", encoded(issues))
+    _save(root / "diagnostics.json", encoded(diagnostics(meta, accepted, evidence, pages, issues)))
     _save(root / "ledger.json", encoded(ledger))
 
 
@@ -197,10 +236,30 @@ def run(key, stage):
         report.update(exceptions=issues, candidate_bytes=len(raw),
                       candidate_digest=retain(store, "observations", raw),
                       names=sum(bool(item["name"]) for _, _, item in json.loads(raw)))
+        holds, shapes = json.loads(_read(root / "diagnostics.json", 4096))
+        require(all(k in HINTS and type(n) is int and n > 0 for k,n in holds.items())
+                and sum(holds.values()) == report["distinct"] - report["names"]
+                and len(shapes) == len(issues) and all(k in HINTS for k in shapes))
+        report.update(name_holds=holds, date_shapes=shapes)
         return report
 
 
 HISTORY = ("livorno", "pavia", "nuoro", "massa-carrara", "rimini", "treviso", "teramo")
+
+
+def partition(meta, pages, accepted):
+    layout = meta["layout"]
+    name = layout[3] if len(layout) > 3 else 0
+    limit = dt.date(2028 if meta.get("date_field") == "expiry" else 2026, 12, 21)
+    groups = set()
+    links = []
+    for p, r, row, stamp in accepted:
+        require(pages[p][0][r] == row)
+        if dt.date(2012,1,1) <= stamp.date() <= limit:
+            token = _hash(encoded([clean(row[name]), clean(row[layout[1]]), stamp.date().isoformat()]))
+            links.append([p, r, token])
+            groups.add(token)
+    return links
 
 
 def historical(key):
@@ -219,8 +278,16 @@ def historical(key):
         require(sum(len(t) for page in tables for t in page) > 0)
         digest = retain(store, "source", encoded(dict(authority=key, source=meta, pages=tables,
                                                        reader="pdfplumber-0.11.9", receipt=None)))
-        return dict(authority=key, tables_digest=digest, pages=len(tables),
-                    table_rows=sum(len(t) for page in tables for t in page), catalogue=False)
+        total = sum(len(t) for page in tables for t in page)
+        result = dict(authority=key, tables_digest=digest, pages=len(tables), table_rows=total, catalogue=False)
+        if not (root / "links.json").exists():
+            return dict(result, replay_unverified=True)
+        links = json.loads(_read(root / "links.json", LIMIT))
+        distinct = len({v for _,_,v in links})
+        require(0 <= distinct <= len(links) <= total)
+        index = retain(store, "observations", encoded(dict(source=digest, links=links)))
+        return dict(result, links_digest=index, matched=distinct == meta["count"], distinct=distinct,
+                    repetitions=len(links)-distinct, outside_selection=total-len(links))
 
 
 def main(args):
@@ -231,7 +298,14 @@ def main(args):
             import pdfplumber
             root = Path(args[1])
             with pdfplumber.open(root / OBSERVATIONS[args[0]]["file"]) as doc:
-                _save(root / "tables.json", encoded([p.extract_tables() for p in doc.pages]))
+                pages = [p.extract_tables() for p in doc.pages]
+                _save(root / "tables.json", encoded(pages))
+            meta = OBSERVATIONS[args[0]]
+            try:
+                links = partition(meta, pages, pdf_rows(root / meta["file"], *meta["layout"], coordinates=True))
+            except Exception:
+                return 0
+            _save(root / "links.json", encoded(links))
             return 0
         extract(args[0], Path(args[1]))
         return 0
