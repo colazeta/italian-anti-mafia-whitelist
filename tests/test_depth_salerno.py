@@ -313,3 +313,14 @@ def test_cagliari_punctuation_is_not_a_name_transfer(reader):
     assert review_residual(base,dict(new,name="OTHER S.R.L.")) == "different_text"
     assert review_residual(base,dict(new,observed_listing_date="2026-01-03")) == "listing_date"
     assert review_residual(base,dict(new,identifiers=[])) == "identity"
+
+
+def test_cagliari_proprietor_order(reader):
+    from cagliari_last import verified_tokens, KEY
+    base = dict(source_key=KEY, reference_date="2026-09-11",name="@TEST di Alfa Beta",source_status="listed",
+                identifiers=[key(13)],identifier_field_raw=key(13),observed_listing_date="2026-01-02")
+    new = dict(base,reference_date="2026-12-13",name="@Test di Beta Alfa")
+    assert verified_tokens(base,new)
+    for name in ("@Test di Beta Alfa TEL", "Mail@Test di Beta Alfa", "@Test di Gamma Alfa", "Other di Beta Alfa"):
+        assert not verified_tokens(base,dict(new,name=name))
+    assert not verified_tokens(base,dict(new,identifiers=[]))

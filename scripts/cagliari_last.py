@@ -40,6 +40,21 @@ def review_residual(prior, current):
     return "different_text"
 
 
+def verified_tokens(prior, current):
+    """Allow an initial brand symbol, and reversal of the two proprietor tokens only."""
+    if review_residual(prior, current) != "different_text":
+        return False
+    original = prior["name"].casefold().lstrip("@").split()
+    if len(original) != 4 or original[1] != "di":
+        return False
+    text = " ".join(current["name"].casefold().split())
+    if not re.fullmatch(r"@? ?[a-z]+ di [a-z]+ [a-z]+", text):
+        return False
+    tokens = text.lstrip("@ ").split()
+    return (tokens[0] in {original[0], original[0].replace("posteoffice", "postoffice")}
+            and sorted(tokens[2:]) == sorted(original[2:]))
+
+
 def run(store):
     prior = [r for r in read(store, "registry", BASE)["records"] if r["source_key"] == KEY]
     anchor = prior[506]
@@ -61,15 +76,20 @@ def run(store):
     if not i:
         return {"result":"ambiguous"}
     reason = review_residual(anchor,row)
-    if reason not in ("verified", "punctuation"):
+    if reason == "different_text":
+        reason = "brand_tokens" if verified_tokens(anchor,row) else "held_name"
+    if reason not in ("verified", "punctuation", "brand_tokens", "held_name"):
         return {"result":reason}
     status, listed, expiry, application, sections = detail(row)
     if status not in companies.STATUS:
         return {"result":"status"}
-    name = " ".join(row["name"].split())
+    name = "" if reason == "held_name" else " ".join(row["name"].split())
     day = row["reference_date"]
     candidate = dict(position=f"{KEY}/{day}/{i}",name=name,form="",identifier="",source_codes=[],
                      status=status,status_text=status,listed=listed,expiry=expiry,
                      application=application,sections=list(sections))
-    raw = encoded([[KEY,day,candidate]])
-    return dict(result=reason, spelling_digest=companies.digest(name.encode()), size=len(raw), digest=retain(store,"observations",raw))
+    previous = read(store, "observations", "b0b8e7d40ee4a3e0a788302e31942bd39ccc2ef20a3a766f91b7891045d6bae3")
+    if len(previous) != 12 or any(x[2]["position"] == candidate["position"] for x in previous):
+        raise ValueError("Overlapping supplement")
+    raw = encoded(previous + [[KEY,day,candidate]])
+    return dict(result=reason, proof=companies.digest(encoded(candidate)), spelling_digest=companies.digest(name.encode()), size=len(raw), digest=retain(store,"observations",raw))
