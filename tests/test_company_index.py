@@ -361,3 +361,20 @@ def test_liquidation_is_an_observation_not_a_duplicate():
         report = ci.apply_official(data, records, {"a": series["date"]})
         assert report["added"] == expected
         assert sorted(row["annotation"] for row in series["rows"]) == ["", "in liquidazione"]
+
+
+def test_edition_matching_never_borrows_a_name():
+    item = dict(identifier="12345678903", name="", form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    series = dict(key="a", authority="roma", label="Roma", register="white", date="2026-01-01",
+                  url="https://prefettura.interno.gov.it/it", population="listed", total=2, rows=[item])
+    data = dict(schema_version=1, series=[series])
+    row = dict(source_key="a", reference_date=series["date"], identifiers=[item["identifier"]],
+               identifier_field_raw=item["identifier"], name="Mario Rossi SRL", source_status="listed")
+    other = dict(row, source_key="b", name="Rossi Mario SRL")
+    for rows in [[other], [dict(row, reference_date="2025-01-01")], [row, row],
+                 [dict(row, source_status="pending")], [dict(row, name="Alfa SRL PEC x@example.it")]]:
+        assert not ci.restore_edition_names(data, rows, {"a"})["restored"]
+        assert not item["name"]
+    assert ci.restore_edition_names(data, [row, other], {"a"})["restored"] == 1
+    assert item["name"] == row["name"] and len(series["rows"]) == 1
