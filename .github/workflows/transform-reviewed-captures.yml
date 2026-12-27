@@ -105,8 +105,35 @@ jobs:
           echo "code_revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "robot_state_revision=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
 
-  transform:
+  database-probe:
     needs: freeze-inputs
+    runs-on: ubuntu-latest
+    environment: evidence-archive
+    timeout-minutes: 6
+    outputs:
+      available: ${{ steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ needs.freeze-inputs.outputs.code_revision }}
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Install probe dependencies without credentials
+        run: python -m pip install -e '.[publication,storage,database]'
+      - name: Check private database availability without exposing provider details
+        id: db-preflight
+        continue-on-error: true
+        timeout-minutes: 2
+        env:
+          EVIDENCE_DATABASE_URL: ${{ secrets.EVIDENCE_DATABASE_URL }}
+        run: timeout --kill-after=5s 45s python -m white_list_archive.acquisition.database_preflight
+
+  transform:
+    needs: [freeze-inputs, database-probe]
+    # A probe setup error must not suppress the independent archive stages.
+    if: ${{ !cancelled() && needs.freeze-inputs.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 55
     environment: evidence-archive
@@ -169,13 +196,17 @@ jobs:
         env:
           EVIDENCE_DATABASE_URL: ''
         run: python scripts/coverage_census.py
-      # One bounded TLS/SELECT probe per existing protected shard. Keep
-      # archive-only work independent; an unavailable DB is a final failure.
-      - name: Check private database availability without exposing provider details
+      - name: Require an affirmative shared probe before any database stage
         id: db-preflight
-        continue-on-error: true
-        timeout-minutes: 2
-        run: timeout --kill-after=5s 45s python -m white_list_archive.acquisition.database_preflight
+        env:
+          PROBE_OK: ${{ needs.database-probe.result == 'success' && needs.database-probe.outputs.available == 'true' }}
+        run: |
+          if [ "$PROBE_OK" = true ]; then
+            echo 'available=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'available=false' >> "$GITHUB_OUTPUT"
+            echo '::warning::Database not verified. Continue independent archive checks only.'
+          fi
       - name: Prepare the bounded Savona header OCR runtime
         if: ${{ matrix.shard == 2 && !cancelled() && github.event_name == 'push' && contains(github.event.head_commit.message, 'Read the exact Savona December authority strip') }}
         continue-on-error: true
