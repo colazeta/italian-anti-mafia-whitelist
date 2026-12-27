@@ -16,6 +16,7 @@ MODULES = {
     "padova": "padova_tables",
     "trento": "trento_tables",
     "perugia": "perugia_tables_november",
+    "torino": "torino_tables",
 }
 
 
@@ -64,6 +65,7 @@ def reconcile(parsed, selected):
     if not lookup or len(lookup) != len(selected) or len(parsed) != len(selected):
         raise ReplayMismatch("Observation denominator mismatch")
     result = {}
+    torino_positions = set()
     for raw in parsed:
         key = raw["record_locator"]
         if key not in lookup or key in result:
@@ -95,6 +97,17 @@ def reconcile(parsed, selected):
             r"p7:t0:r[1-6]", fields.get("source_locator", "")
         ):
             locators = ["p7"]
+        elif row["source_key"] in {"torino-listed", "torino-applicants"}:
+            # The pinned reader validates one table per page and removes the
+            # header on page one. Its locator counts data rows, not headers.
+            position = fields.get("physical_locator")
+            if not isinstance(position, str) or not re.fullmatch(r"p[1-9]\d*:r[1-9]\d*", position):
+                raise ReplayMismatch("Invalid Torino data-row coordinate")
+            identity = (row["source_key"], position)
+            if identity in torino_positions:
+                raise ReplayMismatch("Repeated Torino data-row coordinate")
+            torino_positions.add(identity)
+            locators = [position]
         else:
             locators = pointers(fields)
         if not locators:

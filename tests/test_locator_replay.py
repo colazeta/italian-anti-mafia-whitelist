@@ -80,6 +80,27 @@ class ReplayTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reconcile([dict(parsed, source_fields={"source_locator": bad})], [row])
 
+    def test_torino_pinned_data_row_coordinates(self):
+        row = {k: "a" for k in (
+            "source_key", "authority_key", "register_key", "reference_date",
+            "capture_sha256", "population_scope", "source_row_ordinal", "name",
+            "identifier_field_raw", "source_status", "observed_listing_date",
+            "observed_expiry_date", "application_date", "record_locator",
+            "parser_name", "parser_version",
+        )}
+        for key in ("torino-listed", "torino-applicants"):
+            selected = dict(row, source_key=key)
+            raw = dict(selected, source_fields={"physical_locator": "p1:r2"})
+            self.assertEqual(reconcile([raw], [selected])["a"]["positions"], ["p1:r2"])
+            for bad in (None, 42, "p0:r2", "p1:r0", "p1:t0:r2", "p1", "p1:r2\n"):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    reconcile([dict(raw, source_fields={"physical_locator": bad})], [selected])
+            second = dict(selected, record_locator="b", source_row_ordinal=2)
+            with self.assertRaises(ValueError):
+                reconcile([raw, dict(second, source_fields=raw["source_fields"])], [selected, second])
+            with self.assertRaises(ValueError):
+                reconcile([raw], [dict(selected, capture_sha256="changed")])
+
     def test_quarantined_sources_remain_unavailable(self):
         before = {"observed": 3, "derived": 2, "unavailable": 7}
         outcome = combined_coverage(
