@@ -432,19 +432,73 @@ def missing_documentary():
     return missing
 
 
+SMALL_SHA = "b0b8e7d40ee4a3e0a788302e31942bd39ccc2ef20a3a766f91b7891045d6bae3"
+SMALL_SIZE = 3303
+SMALL_COUNT = 12
+
+
+def checked_small(body):
+    from white_list_archive.publishing.small_positions import matched_form
+    if len(body) != SMALL_SIZE or digest(body) != SMALL_SHA:
+        raise ValueError("Unreviewed residual positions")
+    entries = json.loads(body)
+    if len(entries) != SMALL_COUNT or len({r["position"] for _,_,r in entries}) != SMALL_COUNT:
+        raise ValueError("Invalid residual count")
+    for key, day, row in entries:
+        if (row["identifier"] or row["source_codes"] or not row["name"]
+                or not row["position"].startswith(f"{key}/{day}/")
+                or matched_form(key, day, row["name"]) != row["form"]
+                or row["status_text"] != row["status"] or row["status"] not in companies.STATUS):
+            raise ValueError("Unexpected residual fields")
+    return entries
+
+
+def fetch_small():
+    url = f"{REPO}/releases/download/companies-{SMALL_SHA}/{SMALL_SHA}.json"
+    return checked_small(read_release(url, SMALL_SIZE))
+
+
+def missing_small():
+    try:
+        fetch_small()
+    except HTTPError as exc:
+        if exc.code != 404:
+            raise
+        return True
+    return False
+
+
+def add_small(data, entries):
+    groups = {(g["key"],g["date"]):g for g in data["series"]}
+    for key, day, row in entries:
+        group = groups.get((key, day))
+        if not group:
+            continue
+        if (len(group["rows"]) >= group["total"]
+                or any(old.get("position")==row["position"] for old in group["rows"])):
+            raise ValueError("Overlapping residual position")
+        group["rows"].append(row)
+        group["rows"].sort(key=encode)
+
+
 def prepare_documentary(directory):
     import gzip
     from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
     missing = missing_documentary()
     if missing_names():
         missing.append(None)
+    if missing_small():
+        missing.append("small")
     if not missing:
         return 0
     config = StoreConfig.from_env()
     store = EvidenceStore(client_for(config), config)
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     for key in missing:
-        sha, size = PDF_SERIES[key][-2:] if key else (NAMES_SHA, NAMES_SIZE)
+        if key == "small":
+            sha, size = SMALL_SHA, SMALL_SIZE
+        else:
+            sha, size = PDF_SERIES[key][-2:] if key else (NAMES_SHA, NAMES_SIZE)
         try:
             stream = store.client.get_object(Bucket=config.bucket, Key=f"history/v1/observations/{sha}.json.gz")["Body"]
             try:
@@ -452,7 +506,9 @@ def prepare_documentary(directory):
                     body = f.read(size+1)
             finally:
                 stream.close()
-            if key:
+            if key == "small":
+                checked_small(body)
+            elif key:
                 pdf_series(key, body)
             else:
                 checked_names(body)
@@ -472,7 +528,7 @@ def probe():
             if exc.code != 404:
                 raise
             missing = True
-    output('missing', missing or missing_extra() or missing_salerno() or bool(missing_documentary()) or missing_names())
+    output('missing', missing or missing_extra() or missing_salerno() or bool(missing_documentary()) or missing_names() or missing_small())
 
 
 def prepare(directory, *, include_extra=False):
@@ -506,9 +562,11 @@ def retain(directory):
     if not paths:
         raise ValueError('No verified corporate assets')
     for path in paths:
-        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or (path.stem not in (EXTRA_SHA, SALERNO_SHA, NAMES_SHA) and path.stem not in PDF_SERIES_ASSETS and path.stem not in pins):
+        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or (path.stem not in (EXTRA_SHA, SALERNO_SHA, NAMES_SHA, SMALL_SHA) and path.stem not in PDF_SERIES_ASSETS and path.stem not in pins):
             raise ValueError('Unexpected corporate asset')
-        if path.stem == NAMES_SHA:
+        if path.stem == SMALL_SHA:
+            checked_small(path.read_bytes())
+        elif path.stem == NAMES_SHA:
             checked_names(path.read_bytes())
         elif path.stem in PDF_SERIES_ASSETS:
             pdf_series(PDF_SERIES_ASSETS[path.stem], path.read_bytes())
@@ -520,7 +578,10 @@ def retain(directory):
             checked(path.read_bytes(), *pins[path.stem])
     for path in paths:
         sha = path.stem
-        if sha == NAMES_SHA:
+        if sha == SMALL_SHA:
+            title = "Posizioni riconciliate nelle edizioni sostitutive"
+            notes = "Grafie verificate sulle singole edizioni. Vedi #845."
+        elif sha == NAMES_SHA:
             title = "Denominazioni riconciliate per edizione"
             notes = "Solo corrispondenze con la medesima posizione. Vedi #817."
         elif sha in PDF_SERIES_ASSETS:
@@ -539,9 +600,11 @@ def retain(directory):
             notes = (f"Indice parziale delle società. {pin['corporate_projection']['corporate']} presenze societarie. "
                      f"Fonti, limiti e verifica {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/editions/{trial.stem}.md")
         # On retry, skip a release only after verifying the exact payload.
-        documentary = sha == NAMES_SHA or sha in PDF_SERIES_ASSETS
+        documentary = sha in (NAMES_SHA, SMALL_SHA) or sha in PDF_SERIES_ASSETS
         def verify_remote():
-            if sha == NAMES_SHA:
+            if sha == SMALL_SHA:
+                fetch_small()
+            elif sha == NAMES_SHA:
                 fetch_names()
             elif sha in PDF_SERIES_ASSETS:
                 fetch_documentary(PDF_SERIES_ASSETS[sha])
@@ -1288,6 +1351,11 @@ def build(preview=False, site=SITE):
     if digest(body) == REVIEWED_REGISTRY:
         complete_names(data, reviewed_initials(registry["records"]))
         recover_positions(data, registry["records"], original)
+    try:
+        add_small(data, fetch_small())
+    except HTTPError as exc:
+        if not preview or exc.code != 404:
+            raise
     after = summary_names(data)
     coverage = {s["source_key"]: s.get("coverage", "national") for s in national["series"]}
     remaining = Counter()

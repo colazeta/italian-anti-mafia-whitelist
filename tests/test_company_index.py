@@ -592,3 +592,25 @@ def test_mixed_application_requires_own_date_and_code():
     assert recover_name([row]*13,13,parser)=="ETRURIA TRASPORTI s.r.l.s."
     with pytest.raises(ValueError):
         recover_name([dict(row,application_date="2026-05-12")]*13,13,parser)
+
+
+def test_small_supplement_bound_to_edition_and_position(monkeypatch):
+    from white_list_archive.publishing.small_positions import matched_form
+    key, day = "brindisi-listed", "2026-12-18"
+    name = "SER…VIZI PER L'AMBIENTE SRL"
+    assert matched_form(key,day,name) == "SRL"
+    assert matched_form(key,"2026-12-19",name) is None
+    assert matched_form(key,day,name+" TEL 123456") is None
+    row = dict(position=f"{key}/{day}/1",name=name,form="SRL",identifier="",source_codes=[],
+               listed="",expiry="",application="",sections=[],status="listed",status_text="listed")
+    body = ci.encode([[key,day,row]])
+    for field,value in (("SMALL_COUNT",1),("SMALL_SIZE",len(body)),("SMALL_SHA",ci.digest(body))):
+        monkeypatch.setattr(ci,field,value)
+    data = dict(series=[dict(key=key,date=day,total=2,rows=[])])
+    entries = ci.checked_small(body)
+    ci.add_small(data,entries)
+    assert data["series"][0]["rows"] == [row]
+    with pytest.raises(ValueError):
+        ci.add_small(data,entries)
+    with pytest.raises(ValueError):
+        ci.checked_small(body+b" ")

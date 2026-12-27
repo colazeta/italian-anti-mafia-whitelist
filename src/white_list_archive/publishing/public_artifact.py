@@ -285,13 +285,16 @@ def validate_position(group, row, seen):
         raise ValueError("Invalid source position")
     seen.add(key)
     from .reviewed_initials import CELLS
-    from .small_positions import APPROVED
+    from .small_positions import APPROVED, matched_form
     identity = group["key"], group["date"], int(key[len(prefix):])
     reviewed = CELLS.get(identity)
     if reviewed and row["name"] == reviewed and row["identifier"] == "" and row["source_codes"] == []:
         from .field_boundaries import trade_form
         literal = trade_form
-    if identity in APPROVED:
+    matched = matched_form(group["key"], group["date"], row["name"])
+    if matched is not None and row["identifier"] == "" and row["source_codes"] == []:
+        form = matched
+    elif identity in APPROVED:
         form, proof = APPROVED[identity]
         if row["identifier"] or row["source_codes"] or companies.digest(companies.encode(row)) != proof:
             raise ValueError("Unexpected reviewed fields")
