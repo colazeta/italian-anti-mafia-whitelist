@@ -694,3 +694,32 @@ def test_pistoia_separates_selected_pdf_receipts_from_html_access_errors():
     assert len(errors) == 2
     resources[sources[0]['url']]['last_checked_at'] = 'yesterday'
     assert not pistoia_pdf_check(cfg, resources, list(resources), 'now', errors, [])['selected_pair_verified']
+
+
+@pytest.mark.parametrize("key, size", [("campobasso", 102), ("cosenza", 254)])
+def test_large_official_archives_fit_one_cycle_with_bounded_resume(run, key, size):
+    catalog = {r["authority_key"]: r for r in generate_catalog(ROOT)["robots"]}
+    assert {k for k, r in catalog.items() if r["max_requests"] != 60
+            or r["time_budget_seconds"] != 150} == {"campobasso", "cosenza"}
+    r = robot()
+    for field in ("max_requests", "time_budget_seconds"):
+        r[field] = catalog[key][field]
+    assert r["time_budget_seconds"] < 35 * 60
+    assert r["max_requests"] <= size + 10
+    for extra in (0, 15):
+        docs = [f"https://prefettura.example/elenco-{i}.pdf" for i in range(size - 2 + extra)]
+        def many(url, *args, **kwargs):
+            if url == PAGE:
+                return response(url, ''.join(f'<a href="{u}">Elenco</a>' for u in docs).encode())
+            return fetch(url)
+        result = run(r, fetch=many, pause=0)
+        if not extra:
+            assert result["requests"] == size and not result["pending_urls"]
+            assert result["last_successful_check_at"] == result["checked_at"]
+        else:
+            assert result["status"] == "partial"
+            assert result["requests"] == r["max_requests"]
+            assert len(result["pending_urls"]) == size + extra - r["max_requests"]
+            resumed = run(r, result, fetch=many, pause=0)
+            assert not resumed["pending_urls"] and resumed["status"] != "partial"
+            assert resumed["cycle_started_at"] == result["cycle_started_at"]
