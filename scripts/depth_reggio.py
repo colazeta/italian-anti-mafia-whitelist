@@ -189,11 +189,20 @@ def extract(key, root):
     from second_pass import classify
     from withheld_recovery import checked
     recovered = {}
+    holds = []
     for i,(p,r,row,stamp) in enumerate(accepted,1):
         if evidence[p,r][0] or ordered.get((p,r)):
             name, _ = checked(row[0 if key=="reggio-emilia" else 1])
             if name:
                 recovered[f"{key}-observed-20261221/2026-12-21/{i}"] = name
+            else:
+                import re
+                text = row[0 if key=="reggio-emilia" else 1]
+                cause = "web" if re.search(r"www\.|\.(it|com)\b",text,re.I) else "numbers" if re.search(r"\d",text) else "mixed"
+                holds.append([p+1,r+1,cause])
+        else:
+            holds.append([p+1,r+1,"readers"])
+    _save(root / "holds.json", encoded(holds))
     _save(root / "names.json", encoded(recovered))
     residual = classify(meta,pages,evidence,[(p,r,None) for p,r,_,_ in accepted])
     _save(root / "residual.json", encoded(residual))
@@ -253,6 +262,10 @@ def run(key, stage, names):
                 and sum(holds.values()) == report["distinct"] - report["names"]
                 and len(shapes) == len(issues) and all(k in HINTS for k in shapes))
         names.update(json.loads(_read(root / "names.json", LIMIT)))
+        holds = json.loads(_read(root / "holds.json",4096))
+        require(all(type(p) is type(r) is int and 0<p<=report["pages"] and 0<r<=100
+                    and label in {"web","numbers","mixed","readers"} for p,r,label in holds))
+        report["remaining_cells"] = holds
         add_balance(store, root, report)
         report.update(name_holds=holds, date_shapes=shapes)
         return report
@@ -292,7 +305,7 @@ def add_balance(store, root, report):
                   residual_digest=retain(store,"observations",encoded(dict(source=source,rows=residual))))
 
 
-def historical(key):
+def historical(key, names):
     from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
     config = StoreConfig.from_env()
     store = EvidenceStore(client_for(config), config)
@@ -347,6 +360,8 @@ def historical(key):
         add_balance(store, root, result)
         proposal = _read(root / "proposal.json", LIMIT)
         require(len(json.loads(proposal)) == distinct == meta["count"])
+        if key == "rimini":
+            names.update({r["position"]:r["name"] for _,_,r in json.loads(proposal) if r["name"]})
         result.update(proposal=retain(store,"observations",proposal), size=len(proposal),
                       names=sum(bool(r["name"]) for _,_,r in json.loads(proposal)))
         return dict(result, links_digest=index, matched=distinct == meta["count"], distinct=distinct,
@@ -395,7 +410,7 @@ def main(args):
     for key in HISTORY:
         try:
             with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
-                result = historical(key)
+                result = historical(key, names)
         except (Exception, SystemExit):
             result = dict(authority=key, tables_unverified=True)
         print(json.dumps(result, sort_keys=True))
