@@ -6,9 +6,10 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,36);
+assert.equal(documents.length,37);
 assert.equal(new Set(documents.map(n=>n.authority_key)).size,29);
 const expanded=new Map([
+  ['monza-e-della-brianza',{listed:[116,'2026-12-26'],applicant:[49,'2026-12-26']}],
   ['latina',{listed:[41,'2026-12-26'],applicant:[202,'2026-12-25']}],
   ['mantova',{listed:[222,'2026-12-26'],applicant:[44,'2026-12-26']}],
   ['novara',{listed:[10,'2026-12-26'],applicant:[244,'2026-12-21']}],
@@ -25,7 +26,6 @@ const recentDocuments=new Map([
   ['verbano-cusio-ossola',['applicant','2026-12-26',73,'b4b778d73dc4c9fe785af68b48317b3a18397302b02020f0d52abe642a1890e5',/73 domande nell’elenco del 12 agosto 2025/]],
   ['verona',['applicant','2026-12-26',214,'774a31905ccbd3b009020e7652e372be46af216f7dc77d6400d6a053d7db935c',/Per Verona contiamo 214 domande/]],
   ['siena',['listed','2026-12-26',14,'219f281e59707e60301674589ded240346e462fd5b016a06b77288c07bbc6dc7',/Per Siena contiamo 14 iscrizioni/]],
-  ['monza-e-della-brianza',['applicant','2026-12-26',49,'6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090',/Per Monza e della Brianza contiamo 49 domande/]],
   ['vercelli',['listed','2026-12-26',85,'33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43',/Per Vercelli contiamo 85 iscrizioni/]],
   ['isernia',['listed','2026-12-26',42,'5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b',/Per Isernia contiamo solo le iscrizioni/]],
   ['rovigo',['listed','2026-12-26',285,'35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e',/Per Rovigo contiamo solo le iscrizioni/]],

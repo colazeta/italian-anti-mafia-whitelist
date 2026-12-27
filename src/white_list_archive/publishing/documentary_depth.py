@@ -27,6 +27,16 @@ DECISIONS = {
             'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826',
             'https://prefettura.interno.gov.it/sites/default/files/53/2026-11/wl-mn_agg-30-ottobre-2026.xlsx'),
     },
+    'monza-e-della-brianza': {
+        'listed': (
+            'monza-e-della-brianza-listed-observed-20261226', '2026-12-26', 116, 'raw',
+            '6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090',
+            'https://prefettura.interno.gov.it/sites/default/files/105/2026-10/white-list-del-27.10.2026.pdf'),
+        'applicant': (
+            'monza-e-della-brianza-observed-20261226', '2026-12-26', 49, 'raw',
+            '6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090',
+            'https://prefettura.interno.gov.it/sites/default/files/105/2026-10/white-list-del-27.10.2026.pdf'),
+    },
     'novara': {
         'listed': (
             'novara-listed-observed-20261226', '2026-12-26', 10, 'raw',
@@ -87,12 +97,13 @@ DECISIONS = {
 
 
 def groups(key):
+    from .observations import AUTHORITY_NAMES
     result = []
     for role, (source, day, count, basis, digest, url) in DECISIONS[key].items():
         if role not in ('listed', 'applicant') or type(count) is not int or count < 10:
             raise ValueError('Unsafe documentary cohort')
         result.append(dict(
-            authority_key=key, authority_name='Prefettura di ' + key.title(),
+            authority_key=key, authority_name=AUTHORITY_NAMES.get(key, 'Prefettura di ' + key.title()),
             register_key=key + '-white-list', source_key=source,
             population_scope=role, reference_date=day, presences=count,
             coverage='documentary_only', date_basis='observation', digest_basis=basis,
