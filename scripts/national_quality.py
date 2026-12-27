@@ -72,6 +72,98 @@ def timing(events):
                 hours=(first-link).total_seconds()/3600 if link else None)
 
 
+def route_state(report, digest, now):
+    """Classify evidence at the old location, never the truth of a newer edition."""
+    matches = []
+    for resource in report.get("resources", {}).values():
+        events = resource.get("capture_history", [])
+        def accepted(event):
+            return (event.get("http_status") == 200 and event.get("capture_id")
+                    and time_of(event.get("captured_at"), now) is not None)
+        if any(e.get("sha256") == digest and accepted(e) for e in events):
+            matches.append(resource)
+    if len(matches) != 1:
+        return "multiple_routes" if matches else "unmatched"
+    resource = matches[0]
+    checked = time_of(report.get("checked_at"), now)
+    if not checked or time_of(resource.get("last_checked_at"), now) != checked:
+        return "not_rechecked"
+    current = resource.get("sha256")
+    if (not HASH.fullmatch(current or "") or resource.get("archived_sha256") != current
+            or not any(e.get("sha256") == current and accepted(e)
+                       for e in resource["capture_history"])):
+        return "unconfirmed"
+    return "same_bytes" if digest == current else "changed_bytes"
+
+
+def previous_report():
+    """Only parse the prior aggregate from the ref already fetched by the state job."""
+    import os
+    import subprocess
+    if os.environ.get("GITHUB_ACTIONS") != "true":
+        return None
+    ref = "refs/remotes/origin/robot-state"
+    def git(*args):
+        return subprocess.check_output(["git", *args], timeout=15, stderr=subprocess.DEVNULL)
+    if not git("for-each-ref", "--format=%(refname)", ref).strip():
+        return None
+    revision = git("rev-parse", "--verify", ref).decode().strip()
+    if not re.fullmatch("[a-f0-9]{40}", revision):
+        raise ValueError("Invalid state ref")
+    if not git("ls-tree", "--name-only", revision, "--", "qualita.json").strip():
+        return None
+    pointer = revision + ":qualita.json"
+    if int(git("cat-file", "-s", pointer)) > 4_000_000:
+        raise ValueError("Oversized state")
+    return json.loads(git("cat-file", "blob", pointer))
+
+
+def attach_readback(report, previous):
+    """Track a contiguous run of observations of the same selected source version."""
+    now = datetime.fromisoformat(report["checked_at"])
+    def identity(key, s):
+        return (key, s["source"], s["register"], s["role"], s["url"], s["sha256"],
+                s["basis"], s["edition"], s["observation"], s["coverage"], s["presences"])
+
+    saved = {}
+    if previous is not None:
+        checked = time_of(previous["checked_at"], now)
+        if (previous["schema_version"] != 1 or not checked
+                or not re.fullmatch(r"[1-9][0-9]*-[1-9][0-9]*", previous["run"])
+                or len(previous["authorities"]) != len(report["authorities"])):
+            raise ValueError("Invalid previous report")
+        for r in previous["authorities"]:
+            for s in r["series"]:
+                earlier = s.get("readback", {})
+                start = time_of(earlier.get("first_seen", previous["checked_at"]), checked)
+                run = earlier.get("first_run", previous["run"])
+                k = identity(r["authority"], s)
+                if (not start or k in saved or not re.fullmatch(r"[1-9][0-9]*-[1-9][0-9]*", run)):
+                    raise ValueError("Invalid previous readback")
+                saved[k] = (start, run)
+    totals = Counter()
+    for r in report["authorities"]:
+        for s in r["series"]:
+            k = identity(r["authority"], s)
+            first, run = saved.get(k, (now, report["run"]))
+            link = time_of(s["timing"]["first_link"], first)
+            capture = time_of(s["timing"]["first_capture"], first)
+            limit = None
+            if (link and capture and link <= capture and s["original"] == "capture"
+                    and s["route"] in ("same_bytes", "not_rechecked")):
+                # The timestamps are rendered to whole seconds. Round the
+                # observation up to avoid false credit at the 48-hour boundary.
+                limit = int((first-link).total_seconds()) + 1
+                totals["bounded"] += 1
+                totals["seen_by_48h"] += int(limit <= 48*3600)
+            totals["also_seen_previously"] += int(k in saved)
+            s["readback"] = dict(first_seen=iso(first), first_run=run, last_seen=iso(now),
+                                 upper_seconds_from_link=limit)
+    report["readback"] = dict(bounded=totals["bounded"], seen_by_48h=totals["seen_by_48h"],
+                              also_seen_previously=totals["also_seen_previously"],
+                              previous_run=previous["run"] if previous is not None else None)
+
+
 def assessment(sources, scopes, report, now):
     checked = time_of(report.get("checked_at"), now)
     passed = time_of(report.get("last_successful_check_at"), now)
@@ -163,6 +255,7 @@ def build(national, companies, minimal, catalog, scopes, reports, history, now):
             raw = s["basis"] == "raw"
             hits = captured.get(s["sha256"]) if raw else None
             s["original"] = "capture" if hits else "unmatched" if raw else "other_basis"
+            s["route"] = route_state(robot, s["sha256"], now) if raw else "other_basis"
             s["timing"] = timing(hits)
             totals[s["original"]] += 1
             hours = s["timing"]["hours"]
@@ -171,6 +264,10 @@ def build(national, companies, minimal, catalog, scopes, reports, history, now):
                 totals["within_24h"] += int(hours <= 24)
             totals["dated"] += int(s["edition"] is not None)
         checks = assessment(selected, by_regime[key], robot, now)
+        if any(s["route"] == "changed_bytes" for s in selected):
+            checks["issues"].append("variante allo stesso URL")
+        if any(s["route"] in ("not_rechecked", "unconfirmed", "multiple_routes") for s in selected):
+            checks["issues"].append("percorso da verificare")
         amounts = {f: sum(s[f] for s in selected)
                    for f in ("presences", "cards", "minimal", "missing_names")}
         totals["missing_names"] += amounts["missing_names"]
@@ -239,6 +336,7 @@ def checked_payload(state, output, revision, run):
                    history, datetime.now(timezone.utc))
     report.update(revision=revision, run=run, selector=manifest["release_tag"],
                   files=hashes, robot_sha256=sha256(raw_state).hexdigest())
+    attach_readback(report, previous_report())
     save(output, report)
 
 
@@ -251,6 +349,11 @@ def markdown(report):
     def number(x):
         return f"{x:,}".replace(",", ".")
 
+    route_names = {"same_bytes":"stessi byte", "changed_bytes":"byte diversi",
+                   "not_rechecked":"non riletto", "unconfirmed":"acquisizione da verificare",
+                   "multiple_routes":"più URL", "unmatched":"nessun riscontro", "other_basis":"altra impronta"}
+    routes = Counter(s["route"] for r in report["authorities"] for s in r["series"])
+    reading = Counter(report.get("readback", {}))
     lines = [
         "# White List antimafia · controllo nazionale",
         "",
@@ -277,6 +380,10 @@ def markdown(report):
         f'| Serie con cattura esatta / senza riscontro / altra impronta | {t["capture"]} / '
         f'{t["unmatched"]} / {t["other_basis"]} |',
         f'| Acquisizioni entro 24 ore dal primo link attribuibile | {t["within_24h"]} su {t["links_timed"]} misurabili |',
+        f'| URL storico unico verificato con stessi byte / byte diversi | {routes["same_bytes"]} / {routes["changed_bytes"]} |',
+        f'| URL non riletto / acquisizione da verificare / più URL | {routes["not_rechecked"]} / {routes["unconfirmed"]} / {routes["multiple_routes"]} |',
+        f'| Serie già presenti nel confronto precedente | {reading["also_seen_previously"]} |',
+        f'| Serie viste online entro 48 ore dal link / con limite superiore disponibile | {reading["seen_by_48h"]} / {reading["bounded"]} |',
         f'| Edizioni e controlli dello storico selezionato | {t["histories"]} e {t["historical_checks"]} |',
         "",
         "Il confronto verifica le cinque risorse storiche, i due formati del registro e il saldo per serie "
@@ -284,7 +391,9 @@ def markdown(report):
         "con gli originali, le ultime edizioni e gli eventuali supplementi. "
         "Il primo riscontro di un link può precedere una sostituzione. Gli intervalli dubbi restano esclusi. "
         "Il controllo online non data né la trasformazione né la prima pubblicazione. "
-        "L'obiettivo di 48 ore resta da verificare con ricevute di versione.",
+        "La prima rilettura positiva indica che l’elenco era già online a quell’ora. Una verifica oltre le 48 ore "
+        "lascia il ritardo indeterminato. Una variante allo stesso URL richiede un confronto di contenuto. "
+        "L’uguaglianza dei byte lascia aperta la ricerca di eventuali nuovi collegamenti.",
         "",
         "## Priorità per autorità",
         "",
@@ -300,24 +409,33 @@ def markdown(report):
         return ("controllo" not in r["issues"], bool(r["scopes"]), not r["minimal"],
                 r["minimal"], r["authority"])
 
+    def source_link(url, label):
+        if not re.fullmatch(r"https://[A-Za-z0-9./_?&=%-]+", url):
+            raise ValueError("Unexpected source page")
+        return f"[{label}]({url})"
+
     for r in sorted(report["authorities"], key=priority):
         key = r["authority"]
-        page = r["source_pages"][0]
-        if not re.fullmatch(r"https://[A-Za-z0-9./_-]+", page):
-            raise ValueError("Unexpected source page")
+        links = " · ".join(source_link(url, str(i) if i > 1 else key)
+                            for i, url in enumerate(r["source_pages"], 1))
+        if not links:
+            raise ValueError("Missing source page")
         hit = sum(s["original"] == "capture" for s in r["series"])
-        lines.append(f'| [{key}]({page}) | {r["status"]} | {r["coverage"]} | {hit}/{len(r["series"])} | '
+        lines.append(f'| {links} | {r["status"]} | {r["coverage"]} | {hit}/{len(r["series"])} | '
                      f'{r["presences"]} | {r["cards"]} | {r["missing_names"]} | {r["minimal"]} | '
                      f'{", ".join(r["issues"]) or "completezza documentale"} |')
     lines.extend(["", "## Edizioni e tempi per serie", "",
-        "Orari UTC. Il trattino indica un dato non provato. Le serie miste restano distinte.",
-        "", "| Serie | Ruolo | Riferimento fonte | Osservazione senza data ufficiale | Prima cattura nota | Ultima cattura nota |",
-        "|---|---|---|---|---|---|"])
+        "Orari UTC. Il trattino indica un dato non provato. Le serie miste restano distinte. "
+        "I link numerati rimandano alle pagine aggiuntive censite per la stessa autorità. "
+        "Il confronto riguarda la versione dell’elenco, indipendentemente da modifiche ai campi delle schede.",
+        "", "| Serie | Ruolo | Riferimento fonte | Osservazione senza data ufficiale | Prima cattura nota | Ultima cattura nota | URL storico | Prima rilettura positiva |",
+        "|---|---|---|---|---|---|---|---|"])
     for r in report["authorities"]:
         for s in r["series"]:
             lines.append("| " + " | ".join(x or "—" for x in (
-                s["source"], s["role"], s["edition"], s["observation"],
-                s["timing"]["first_capture"], s["timing"]["last_capture"])) + " |")
+                source_link(s["url"], s["source"]), s["role"], s["edition"], s["observation"],
+                s["timing"]["first_capture"], s["timing"]["last_capture"], route_names[s["route"]],
+                s.get("readback", {}).get("first_seen"))) + " |")
     return "\n".join(lines)+"\n"
 
 
