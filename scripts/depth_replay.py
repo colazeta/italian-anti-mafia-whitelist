@@ -166,7 +166,10 @@ def run(key, directory, stage):
         report["avellino_columns"] = survey(store)
         try:
             from avellino_bands import verify_anchors
-            report["avellino_alignment"] = verify_anchors(store)
+            layout = verify_anchors(store)
+            require(set(layout["anchors"]).isdisjoint(layout["holds"]))
+            require(set(layout["anchors"]) | set(layout["holds"]) == {19, 80, 87, 150, 183})
+            report["avellino_alignment"] = layout
         except Exception:
             report["avellino_alignment"] = "unverified"
         history = json.loads(tables._read(directory / "tables.json", tables.LIMIT))

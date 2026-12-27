@@ -54,6 +54,7 @@ def verify_anchors(store):
     selected = {19:"2026-09-15", 80:"2027-05-28", 87:"2026-12-22",
                 150:"2027-06-16", 183:"2027-03-26"}
     results = {}
+    holds = {}
     total = aligned = 0
     with pdfplumber.open(BytesIO(store.read_digest_verified(PINS["listed"][0]))) as pdf:
         for page in pdf.pages:
@@ -63,21 +64,29 @@ def verify_anchors(store):
                             re.fullmatch(r"[0-9]{11}|[A-Z0-9]{16}",w["text"])),key=lambda w:w["top"])
             for anchor in dates:
                 total += 1
+                if total in selected:
+                    holds[total] = "alignment"
                 i = aligned_index(codes,dates,anchor)
                 if i is None:
                     continue
                 aligned += 1
-                if total not in selected or _iso_date(anchor["value"]) != selected[total]:
+                if total not in selected:
+                    continue
+                holds[total] = "expiry"
+                if _iso_date(anchor["value"]) != selected[total]:
                     continue
                 y = codes[i]["top"]
                 before = y-codes[i-1]["top"] if i else 1000
                 after = codes[i+1]["top"]-y if i+1<len(codes) else 1000
-                if min(before,after)<7:
+                holds[total] = "spacing"
+                radius = min(4, before / 2, after / 2)
+                if radius <= abs(y-anchor["top"]) or radius < 2:
                     continue
-                band = [w for w in words if abs(w["top"]-y)<4]
+                band = [w for w in words if abs(w["top"]-y)<radius]
                 name = _text_in_band(band,100,260,0,page.height)
+                del holds[total]
                 results[total] = dict(page=page.page_number, line=i+1,
                     spelling=sha256(name.encode()).hexdigest(), words=len(name.split()))
     if total != 383:
         raise ValueError()
-    return dict(unique_alignment=aligned, anchors=results)
+    return dict(unique_alignment=aligned, anchors=results, holds=holds)
