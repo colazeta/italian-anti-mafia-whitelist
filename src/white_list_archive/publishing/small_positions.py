@@ -17,6 +17,29 @@ def repeated_name(row, peers, parser, *, application=False):
     return names.pop() if len(names) == 1 else ""
 
 
+# Verified PDF line digests, run 52163994136. Offsets refer to the frozen text.
+AVELLINO_ALIGNED = {
+    19: (11, 3, 8, "7d6991b5f95c90049c08c4736fc4aca176431ff08cab7cafba8a099063377ce9"),
+    80: (8, 2, 2, "a029e4e1e29f4fc92ea4b842918c34fcacf695465a3105966fad47e6b1676497"),
+    87: (7, 8, 4, "0728ba562c778714d001c1cdbdc87c0f1615b7e9a99c7a98f63e6f91a2f66750"),
+}
+
+
+def aligned_observation(key, day, ordinal):
+    return key == "avellino-listed" and day == "2026-09-01" and ordinal in AVELLINO_ALIGNED
+
+
+def aligned_name(row, ordinal):
+    from hashlib import sha256
+    start, count, ids, expected = AVELLINO_ALIGNED[ordinal]
+    name = " ".join(row["name"].split()[start:start+count])
+    if (row["capture_sha256"] != "9ada9195d72ba3b773448df0f0f46bab5efdd72ad7da35236bad389ad860eaf0"
+            or row["source_row_ordinal"] != ordinal or len(row["identifiers"]) != ids
+            or sha256(name.encode()).hexdigest() != expected):
+        raise ValueError("Avellino alignment drift")
+    return name
+
+
 def ordinary_name(records, ordinal, parser, sources):
     row = records[ordinal-1]
     name = row["name"]
@@ -34,6 +57,8 @@ def ordinary_name(records, ordinal, parser, sources):
     if key == "ravenna-combined":
         return re.split(r" \d{10,12}$| VIA VICOLI ", name)[0]
     if key.startswith("avellino-"):
+        if aligned_observation(key, row.get("reference_date"), ordinal):
+            return aligned_name(row, ordinal)
         if len(row["identifiers"]) != 1:
             raise ValueError("Avellino composite row")
         if ordinal == 51:
@@ -110,6 +135,9 @@ def recover_name(records, ordinal, parser, sources=None):
 
 # Complete projected row hashes, including edition, status, dates and empty code fields.
 APPROVED = {
+    ("avellino-listed", "2026-09-01", 19): ("", "4394b558d48625102039add3565c98a93fbf7ac888456472251f63360ee87239"),
+    ("avellino-listed", "2026-09-01", 80): ("", "6058c5bcb0f82d5c392dcf2c93fd54f26cebf758f2782a87b4143952f7de629a"),
+    ("avellino-listed", "2026-09-01", 87): ("SRL", "5cd16ce49f653f326b2c0b0b6f8c00e14a9a42973255640efdaaa763fa9e62f8"),
     ("catania-applicants", "2026-11-06", 1): ("SRL", "e8170876b2bf0e399f2584e1f7d2af67cfe05feb381589a9f178d7106e4571eb"),
     ("catania-listed", "2026-11-06", 1): ("SRLS", "4a198bc79f4bb5b7553fcf203dc845a059160fffc882e158d42858ec065ea9fa"),
     ("catania-listed", "2026-11-06", 833): ("", "d019701754829e1a1b8fc15ff8eb7a2d03823cd8816fd371ddd0015d6b6cfb12"),

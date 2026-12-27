@@ -99,6 +99,10 @@ window.createCompanyIndex=async function(data){
       return 'Nome ricostruito dalla riga 949 degli iscritti della stessa edizione. Coincidono codice e sede. La domanda resta distinta.';
     if(p==='catania-listed/2026-11-06/1826')
       return 'Testo compatibile con un indirizzo. Denominazione da verificare.';
+    if(p.startsWith('avellino-listed/2026-09-01/')){
+      const page=({19:1,80:3,87:3})[p.split('/').pop()];
+      if(page)return 'Nome e scadenza verificati sulla stessa riga del PDF, pagina '+page+'. Le attività della riga aggregata sono escluse.';
+    }
     if(p==='avellino-applicants/2026-09-01/51')
       return 'Denominazione abbreviata indicata esplicitamente nella fonte.';
     if(!r.name && /^avellino-(listed|applicants)\/2026-09-01\/(37|198|150|183)$/.test(p))
