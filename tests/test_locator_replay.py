@@ -101,6 +101,27 @@ class ReplayTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 reconcile([raw], [dict(selected, capture_sha256="changed")])
 
+    def test_workbook_group_membership_is_not_an_observation_ordinal(self):
+        row = {k: "a" for k in (
+            "source_key", "authority_key", "register_key", "reference_date",
+            "capture_sha256", "population_scope", "source_row_ordinal", "name",
+            "identifier_field_raw", "source_status", "observed_listing_date",
+            "observed_expiry_date", "application_date", "record_locator",
+            "parser_name", "parser_version",
+        )}
+        for key in ("brescia-listed", "brescia-applicants"):
+            selected = dict(row, source_key=key)
+            raw = dict(selected, source_fields={"private_workbook_rows": [5, 18]})
+            result = reconcile([raw], [selected])["a"]
+            self.assertEqual(result["positions"], ["s1:r5", "s1:r18"])
+            self.assertEqual(result["precision"], "row")
+            for bad in (None, [], [True], [0], ["5"], [5, 5]):
+                with self.subTest(bad=bad), self.assertRaises(ValueError):
+                    reconcile([dict(raw, source_fields={"private_workbook_rows": bad})], [selected])
+            second = dict(selected, record_locator="b", source_row_ordinal=2)
+            with self.assertRaises(ValueError):
+                reconcile([raw, dict(second, source_fields={"private_workbook_rows": [18]})], [selected, second])
+
     def test_quarantined_sources_remain_unavailable(self):
         before = {"observed": 3, "derived": 2, "unavailable": 7}
         outcome = combined_coverage(
