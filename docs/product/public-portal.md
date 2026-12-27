@@ -2,7 +2,12 @@
 
 The public site runs on [GitHub Pages](https://colazeta.github.io/italian-anti-mafia-whitelist/). The Italian interface uses a single set of routes and controls for desktop and mobile.
 
+See the [page inventory and review rubric](frontend-review.md).
+
 ## Consult the archive
+
+- **Panoramica** opens at the site root. Its four aggregate files are independent of both nominal downloads. The access balance checks every date and count before rendering. Equal cells represent regions schematically. Percentages use individually accessible presences divided by published presences, rounded down, alongside a table with exact counts. Authority regions do not identify company locations. Follow a region to its directory, e.g. `#prefectures/cal`. Official edition dates and consultation dates are kept separate. The national search opens the register with a fresh query held in memory. The installed shortcut still opens `#registry`.
+- **Verification**. Run `node tests/public_overview.cjs` with the reviewed Pages build on localhost port 8765. The test covers a mismatched aggregate, retry, keyboard cancellation, Back, seven widths and no download of row files before search.
 
 - **Registro** opens the current national view. Combine company names, codes and Prefettura names with a reported section (e.g. “sezione V”). Section numbers refer to the source, including activities merely requested. Highlighting covers matches in the visible name or authority, including punctuation-free name searches. Other matches can come from alternate names and source codes. The magnifier beside the authority list opens a searchable picker. Use arrows and Enter to select or Escape to cancel. Press Enter in the search field to move to the results. Open a row to read its source and dates.
 - **Filtri** selects the presentation of individual, grouped or corporate positions, the legal form and the section. Check multiple states to accept any of them. Source date bounds are inclusive and also apply to observation dates. The live total reflects the current grouping. Remove individual criteria above the results. Only applicable controls appear for documentary coverage. **Fonti** identifies the editions. The sort icon opens sorting and page size. The download icon exports the filtered corporate rows across pages.
@@ -15,7 +20,7 @@ On a screen up to 760 CSS pixels wide, four destinations and **Altro** share a f
 
 ## Visual language
 
-The B1.7 interface uses a blue title bar, a raised toolbar and inline pixel icons. The moon button chooses the light or dark palette. **Compatta / Comoda** changes row spacing independently of how minimised positions are grouped. Only explicit theme and spacing choices are saved in local storage. If unavailable, both controls still work in memory. Queries and position IDs are never saved. The selected authority continues to be part of the public URL.
+The portal uses navy navigation, a yellow section marker, white data surfaces, tabular figures and the archive drawer symbol. Light and dark themes share semantic colours, type, spacing and focus rules in styles.css. Above 1279 px, title and navigation share a bar. Below 761 px, navigation moves to the bottom and compact lists show their title in the top bar. The moon button chooses the light or dark palette. **Compatta / Comoda** changes row spacing independently of how minimised positions are grouped. Only explicit theme and spacing choices are saved in local storage. If unavailable, both controls still work in memory. Queries and position IDs are never saved. The selected authority continues to be part of the public URL.
 
 At 1100 CSS pixels and above, **Cartelle** toggles the optional directory. It drives the same authority, status, section and year controls as the register. A delayed or unavailable region directory does not block the search. Source year refers to the displayed date, which can be an observation date.
 
