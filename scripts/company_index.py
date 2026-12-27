@@ -684,28 +684,36 @@ def apply_official(data, entries, active):
             forms[item["identifier"]].add(item["form"])
     for s in data["series"]:
         key = s["key"]
-        pending = defaultdict(list)
-        existing = {r["identifier"] for r in s["rows"]}
+        existing = defaultdict(list)
+        prepared = defaultdict(list)
         for i, row in enumerate(s["rows"]):
-            pending[signature(row)].append(i)
+            existing[row["identifier"]].append(i)
         for item in by_series[key]:
-            if len(forms[item["identifier"]]) != 1:
-                metrics["form_conflict"] += 1
+            prepared[item["identifier"]].append(item)
+        for number, candidates in prepared.items():
+            if len(forms[number]) != 1:
+                metrics["form_conflict"] += len(candidates)
                 continue
-            slots = pending[signature(item)]
-            if slots:
-                index = slots.pop()
+            remaining = list(candidates)
+            matches = []
+            # Reserve literal matches first. Blank legacy rows can take only
+            # the remaining observations with identical non-name fields.
+            for index in sorted(existing[number], key=lambda i: not s["rows"][i]["name"]):
                 old = s["rows"][index]
-                if old["name"] and old["name"] != item["source_name"]:
-                    metrics["literal_conflict"] += 1
-                    continue
-                metrics["restored"] += int(not old["name"])
+                literal = old.get("source_name", old["name"])
+                pos = next((i for i, item in enumerate(remaining)
+                            if signature(item) == signature(old)
+                            and (not literal or literal == item["source_name"])), None)
+                if pos is not None:
+                    matches.append((index, remaining.pop(pos)))
+            for index, item in matches:
+                metrics["restored"] += int(not s["rows"][index]["name"])
                 s["rows"][index] = item
-            elif item["identifier"] not in existing:
-                s["rows"].append(item)
-                metrics["added"] += 1
+            if len(matches) == len(existing[number]):
+                s["rows"].extend(remaining)
+                metrics["added"] += len(remaining)
             else:
-                metrics["unmatched"] += 1
+                metrics["unmatched"] += len(remaining)
         s["rows"].sort(key=encode)
     validate_index(data)
     for s in data["series"]:
