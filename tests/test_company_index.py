@@ -421,3 +421,20 @@ def test_structured_annotations_and_address_boundary():
                 "Alfa SRL legale rappresentante Mario Rossi CF XXXXXX",
                 "Rossi SRL in liquidazione dal 31/02/2024"]:
         assert not read(bad)
+
+
+def test_public_annotation_fields_are_bound_to_source():
+    from white_list_archive.publishing import companies, public_artifact
+    from white_list_archive.publishing.official_names import structured
+    row = dict(identifier="12345678903", status="listed", listed="", expiry="", application="", sections=[],
+               **structured("Rossi SRL già Bianchi SPA", companies.FORMS))
+    group = dict(key="a", authority="roma", label="Roma", register="white", date="2026-01-01",
+                 url="https://prefettura.interno.gov.it/it", population="listed", total=1, rows=[row])
+    data = dict(schema_version=1, series=[group])
+    public_artifact.validate_index(data)
+    for field in ("annotation_type", "previous_name", "annotation_date", "annotation"):
+        original = row[field]
+        row[field] = "alterato"
+        with pytest.raises(ValueError):
+            public_artifact.validate_index(data)
+        row[field] = original
