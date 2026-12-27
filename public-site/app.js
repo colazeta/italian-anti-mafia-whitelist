@@ -365,7 +365,7 @@ function documentaryNote(rows){
     'vibo-valentia-observed-20261226':'Per Vibo Valentia contiamo solo le domande datate e concordanti tra le due letture. Le righe ripetute o dubbie e l’elenco delle iscritte restano fuori dal conteggio.',
   };
   if(['livorno','pavia'].includes(row.authority_key))return 'Per Livorno e Pavia contiamo le sole righe con stato «iscritta» e data di scadenza leggibile.';
-  if(row.authority_key==='reggio-emilia')return 'Per Reggio Emilia si considera l’elenco ordinario.';
+  if(row.source_key==='reggio-emilia-observed-20261221'&&row.sha256==='38ed86dec9852fb1d70fd59a57a36da140515af894b4433f1ecb0cd075bb58a2')return 'Il documento di Reggio Emilia richiama la disciplina ordinaria e quella post-sisma. Le 1.000 iscrizioni documentate non sono ancora distinte per regime.';
   return Object.hasOwn(notes,row.source_key)?notes[row.source_key]:'';
 }
 

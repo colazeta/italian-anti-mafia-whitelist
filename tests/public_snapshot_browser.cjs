@@ -22,6 +22,7 @@ const expanded=new Map([
 assert.equal(nationalData.authorities,106);
 assert.equal(nationalData.partial_authorities,32);
 const recentDocuments=new Map([
+  ['reggio-emilia',['listed','2026-12-21',1000,'38ed86dec9852fb1d70fd59a57a36da140515af894b4433f1ecb0cd075bb58a2',/disciplina ordinaria e quella post-sisma.*non sono ancora distinte per regime/]],
   ['trieste',['listed','2026-12-26',39,'a3dcb7c53d445acccdd5aea389f170d376be327257f16588de8a80b03f9ecfeb',/Per Trieste contiamo 39 iscrizioni nella sola sezione I/]],
   ['verbano-cusio-ossola',['applicant','2026-12-26',73,'b4b778d73dc4c9fe785af68b48317b3a18397302b02020f0d52abe642a1890e5',/73 domande nell’elenco del 12 agosto 2025/]],
   ['verona',['applicant','2026-12-26',214,'774a31905ccbd3b009020e7652e372be46af216f7dc77d6400d6a053d7db935c',/Per Verona contiamo 214 domande/]],
@@ -523,7 +524,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       for(const [key,[role,,count,digest,description]] of recentDocuments){
         const source=documents.find(n=>n.authority_key===key);
         await page.locator('#national-authority').selectOption(key);
-        assert.equal(await page.locator('#national-count').innerText(),count+' presenze · 1 elenco');
+        const displayedCount=await page.evaluate(n=>new Intl.NumberFormat('it-IT').format(n),count);
+        assert.equal(await page.locator('#national-count').innerText(),displayedCount+' presenze · 1 elenco');
         assert.match(await page.locator('.documentary-note').innerText(),description);
         assert.equal(await page.locator('#pos-query').isVisible(),false);
         assert.equal(await page.locator('#company-information').innerText(),'');
