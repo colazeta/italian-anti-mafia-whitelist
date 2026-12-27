@@ -88,3 +88,10 @@ quattro domande il controllo segnala il primo ostacolo senza riportare
 testi. Per le divergenze di stato rileva separatamente il primo indicatore
 lessicale e la presenza di contenuto in «In Agg.». Non sommare le due
 ripartizioni. Nessun indicatore dimostra da solo un aggiornamento o un esito.
+
+Il [secondo riscontro](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52113752300/job/161142465185)
+ha isolato tre casi di spaziatura e un marcatore di campo misto. Nella
+prova successiva si normalizzano gli spazi nella sola resa delle denominazioni
+con spazi non stampabili. La verifica di identità resta sui valori originali.
+Le 340 divergenze di stato presentano tutte un richiamo ad aggiornamento e
+una cella «In Agg.» valorizzata. Non si presume una proroga o un rinnovo.
