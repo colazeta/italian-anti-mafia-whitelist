@@ -36,7 +36,7 @@ window.createCompanyIndex=async function(data){
         !text(row.identifier)||!/^[0-9]{11}$/.test(row.identifier)||
         ![row.listed,row.expiry,row.application].every(value=>value===''||date(value))||
         !Array.isArray(row.sections)||!row.sections.every(text))throw Error();
-      entries.push({series,row,query:fold([row.name,row.identifier,row.form].join(' '))});
+      entries.push({series,row,query:fold([row.name,row.abbreviation||'',row.identifier,row.form,row.single_member?'unipersonale':''].join(' '))});
       if(entries.length%BATCH===0)await pause();
     }
   }
@@ -72,11 +72,11 @@ window.createCompanyIndex=async function(data){
   }
   function download(rows){
     const columns=['prefettura','registro','serie','data_fonte','denominazione','forma','identificativo',
-      'stato','data_iscrizione','scadenza','data_domanda','sezioni','fonte'];
+      'stato','data_iscrizione','scadenza','data_domanda','sezioni','fonte','denominazione_originale','annotazione_societaria','abbreviazione','unipersonale_esplicita'];
     const lines=[columns.join(',')];
     for(const {series:s,row:r} of rows){
       lines.push([s.label,s.register,s.key,s.date,r.name,r.form,r.identifier,r.status,
-        r.listed,r.expiry,r.application,r.sections.join(' | '),s.url].map(csvField).join(','));
+        r.listed,r.expiry,r.application,r.sections.join(' | '),s.url,r.source_name||r.name,r.annotation||'',r.abbreviation||'',r.single_member?'sì':''].map(csvField).join(','));
     }
     const url=URL.createObjectURL(new Blob([lines.join('\r\n')+'\r\n'],{type:'text/csv;charset=utf-8'}));
     const a=document.createElement('a');
@@ -206,7 +206,7 @@ window.createCompanyIndex=async function(data){
     const info=`
         <div id="company-coverage"></div>
         <p>La selezione delle società è parziale. Un’impresa può comparire in più elenchi. Un risultato assente non indica esclusione o revoca. Verifica la posizione attuale presso la Prefettura.</p>
-        <p>Una denominazione può essere omessa per tutelare le persone. Il controllo formale del codice non certifica l’identità della società. La vista compatta raggruppa le schede minimizzate identiche.</p>
+        <p>Le denominazioni riportano il testo della fonte. Un campo vuoto indica che il dato non è stato verificato per questa scheda. Il controllo formale del codice non certifica l’identità della società. La vista compatta raggruppa le schede minimizzate identiche.</p>
         <p>Il CSV include le società filtrate su tutte le pagine. Importa il codice come testo per conservare gli zeri iniziali. «Osservata» indica la data della verifica.</p>
         <a id="company-json" href="data/companies.json" download>JSON di tutte le società</a> · <a href="#history">Storico</a>
       `;
@@ -295,7 +295,10 @@ window.createCompanyIndex=async function(data){
       const dates=[['Iscrizione',r.listed],['Scadenza',r.expiry],['Domanda',r.application]].filter(([,d])=>d)
         .map(([label,d])=>`<span>${label} <b>${esc(displayDate(d))}</b></span>`).join('');
       return `<details>${head(r.name||'Denominazione omessa',s,r.status)}
-        <div class="pos-fields"><span>Codice societario <b>${esc(r.identifier)}</b></span><span>${esc(r.form)}</span>
+        <div class="pos-fields"><span>Codice societario <b>${esc(r.identifier)}</b></span><span>${esc(r.form)}${r.single_member?' unipersonale':''}</span>
+        ${r.abbreviation?'<span>Abbreviazione <b>'+esc(r.abbreviation)+'</b></span>':''}
+        ${r.annotation?'<span>Annotazione societaria <b>'+esc(r.annotation)+'</b></span>':''}
+        ${r.source_name&&r.source_name!==r.name?'<span>Testo della fonte <b>'+esc(r.source_name)+'</b></span>':''}
         <span>${esc(seriesLabel(s))}</span>${dates}
         ${r.sections.length?'<span>Sezioni '+esc(r.sections.join(' · '))+'</span>':''}
         <span>${source(s,'Fonte ufficiale')} · ${esc(datePrefix(s)+displayDate(s.date))}</span></div></details>`;
