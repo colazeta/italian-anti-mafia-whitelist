@@ -217,6 +217,21 @@ def qualified_stem(value):
     return None
 
 
+def prefix_stem(value):
+    """Recognition key only. Never display this reordered value."""
+    if not companies._ALLOWED_NAME.fullmatch(value) or re.search(r"WWW\.|\.IT\b|\.COM\b", value, re.I):
+        return None
+    text = companies._fold(value)
+    pattern = r"\b(?:" + "|".join(companies.FORMS.values()) + r")\b"
+    hits = list(re.finditer(pattern, text))
+    if len(hits) != 1 or hits[0].start() or re.search(r"\b(?:LIQUIDAZIONE|FALLIMENTO|CONCORDATO|PROCEDURA)\b", text):
+        return None
+    hit, = hits
+    stem = text[hit.end():].strip() + " " + hit[0]
+    form = companies.corporate_name(stem)
+    return stem if form and form[1] else None
+
+
 def _normalised(data):
     # Validate a copy against the original schema. The original source
     # value (including the qualifier) is always the value hashed and served.
@@ -226,6 +241,8 @@ def _normalised(data):
         for row in group["rows"]:
             name = row["name"]
             stem = qualified_stem(name) if isinstance(name, str) else None
+            if not stem and name and isinstance(name, str) and not companies._FORM.search(companies._fold(name)):
+                stem = prefix_stem(name)
             if stem:
                 form = companies.corporate_name(stem)
                 if form[0] != row["form"]:
