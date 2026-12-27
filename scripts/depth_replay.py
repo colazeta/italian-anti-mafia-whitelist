@@ -174,7 +174,18 @@ def run(key, directory, stage):
             report["small_editions_v3"] = {"unverified": True}
         try:
             from cagliari_last import run as confirm_cagliari
-            report["cagliari_residual"] = confirm_cagliari(store)
+            result = confirm_cagliari(store)
+            if "digest" in result:
+                require(set(result) == {"digest", "size", "proof", "result", "spelling_digest"})
+                require(result["result"] in {"verified", "punctuation", "brand_tokens", "held_name"})
+                require(3303 < result["size"] < 5000)
+                for field in ("digest", "proof", "spelling_digest"):
+                    require(bool(re.fullmatch("[0-9a-f]{64}", result[field])))
+            else:
+                require(set(result) == {"result"} and result["result"] in {
+                    "different_edition", "no_unique_code", "ambiguous", "edition",
+                    "identity", "listing_date", "status"})
+            report["cagliari_residual"] = result
         except Exception:
             report["cagliari_residual"] = {"result":"unverified"}
     return dict(authority=key, archive_readback_verified=True, files=len(proof), observed_on="2026-12-26",
