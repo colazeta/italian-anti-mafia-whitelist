@@ -202,7 +202,8 @@ def combine(base, supplements):
 
 
 def report(data):
-    result = current_index.summary(data)
+    from white_list_archive.publishing import public_artifact as current_index
+    result = current_index.index_summary(data)
     # Recompute the same compact, non-identifying breakdown from the live bytes.
     # This includes zero-yield series and is independent of the national selector.
     by_authority = defaultdict(dict)
@@ -213,7 +214,7 @@ def report(data):
     # Retain the original receipt for consumers comparing the Taranto baseline.
     if 'taranto' in by_authority:
         local = [s for s in data['series'] if s['authority'] == 'taranto']
-        result['taranto'] = current_index.summary(dict(schema_version=1, series=local))
+        result['taranto'] = current_index.index_summary(dict(schema_version=1, series=local))
         result['taranto']['editions'] = by_authority['taranto']
     return result
 
@@ -235,7 +236,7 @@ def pending_preview(path, pin):
     return data
 
 
-from white_list_archive.publishing import companies, current_index
+from white_list_archive.publishing import companies
 from white_list_archive.acquisition.reuse_profile import _row_flags, _SHAPE, _texts
 
 
@@ -420,6 +421,7 @@ def recover(data, additions):
 
 def restore_names(registry, additions):
     """Preserve each literal name only when all occurrences agree."""
+    from white_list_archive.publishing import public_artifact as current_index
     wanted = {item["identifier"] for entries in additions.values() for _, item in entries}
     values = defaultdict(set)
     for row in registry["records"]:
@@ -441,6 +443,7 @@ def restore_names(registry, additions):
 
 
 def build(preview=False, site=SITE):
+    from white_list_archive.publishing import public_artifact as current_index
     manifest = json.loads(SELECTOR.read_bytes())
     snapshot.validate_manifest(manifest)
     body = (site/'data/registry.json').read_bytes()
@@ -476,7 +479,7 @@ def build(preview=False, site=SITE):
         restored = restore_names(registry, additions)
         for group in data["series"]:
             group["rows"].sort(key=encode)
-        current_index.validate(data)
+        current_index.validate_index(data)
         print(encode(dict(restored_names=restored)).decode())
         count = sum(map(len, additions.values()))
         print(encode(dict(recovered=count, cohort_sha256=cohort, residual=baseline["total"]-count)).decode())
@@ -496,7 +499,8 @@ def build(preview=False, site=SITE):
 
 def public_positions(national, companies):
     """Match only the approved corporate subset of the selected edition."""
-    current_index.validate(companies)
+    from white_list_archive.publishing import public_artifact as current_index
+    current_index.validate_index(companies)
     by_key = {s['key']: s for s in companies['series']}
     selected = {}
     for entry in national['series']:
