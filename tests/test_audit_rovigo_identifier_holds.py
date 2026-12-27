@@ -52,3 +52,22 @@ def test_no_stale_receipt_or_disagreement():
     _set(other, 0, 3, "different")
     with pytest.raises(ValueError):
         audit._classify(grid, other, [])
+
+
+def test_output_boundary_rejects_unexpected_or_unreconciled_values():
+    report = {"identifier_hold_rows": 5, "restricted_shape_counts": {"short_digits": 5},
+              "held_rows_with_additional_semantic_veto": 0, "approval": False, "publications": 0}
+    assert audit.validate_result(report) == report
+    for changes in ({"restricted_shape_counts": {"PRIVATE": 5}},
+                    {"restricted_shape_counts": {"short_digits": 4}},
+                    {"approval": True}, {"extra": "PRIVATE"},
+                    {"held_rows_with_additional_semantic_veto": 6}):
+        with pytest.raises(ValueError):
+            audit.validate_result({**report, **changes})
+
+
+def test_child_failure_outputs_only_finite_stage(tmp_path, capsys):
+    assert audit.main([str(tmp_path)]) == 1
+    result = capsys.readouterr()
+    assert "blocked" in result.out and str(tmp_path) not in result.out
+    assert result.err == ""
