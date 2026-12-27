@@ -68,6 +68,15 @@ il derivato da 4.942 osservazioni e aggiunge 35 denominazioni.
   vengono aggiornate nella stessa edizione. Il totale delle osservazioni
   aggiuntive si misura nel registro ricomposto, dopo i controlli incrociati.
 
+- [Integrazione delle sei serie parziali](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52096252798/job/161087032158).
+  Il derivato corrente include le 4.977 osservazioni precedenti e 336
+  completamenti di schede esistenti di Oristano, Savona e Venezia.
+  Sono 162 corrispondenze singole e 174 ripetute con testo identico e
+  piena concordanza degli attributi e delle molteplicità. Per queste sei
+  serie sono vietate aggiunte di righe tramite questo passaggio.
+  Totale 5.313 osservazioni, 1.579.207 byte, impronta
+  `0571b20882f1d1a58934e3eef89243005958d5cf9fb7c1f479191014b1be25b8`.
+
 ## Controlli storici delle proiezioni di partenza
 
 1. Partire soltanto da versioni del registro approvate e verificate o da un riesame privato integrale con versioni, fonti, impronte, conteggi e controlli nazionali vincolati. Conservare entrambe le popolazioni anche se una produce zero righe ammissibili.
