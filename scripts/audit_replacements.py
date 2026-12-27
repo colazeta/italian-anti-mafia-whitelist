@@ -12,7 +12,33 @@ from replay_companies import _verified_pair
 from white_list_archive.publishing.presences import SELECTION, exports
 
 
-def measure(*, bundle=False, revised=False, official=False, exact=False):
+def partial_names():
+    """Only enrich rows already present in the three partial projections."""
+    from company_index import restore_edition_names
+    from white_list_archive.publishing.presences import PARTIAL
+    result = []
+    stats = Counter()
+    seen = set()
+    for path, pin in reviews().values():
+        if path.stem not in PARTIAL:
+            continue
+        sha, counts = PARTIAL[path.stem]
+        if pin["trial_sha256"] != sha:
+            raise ValueError("Partial edition mismatch")
+        registry, projection = _verified_pair(path, pin)
+        if {s["key"]: len(s["rows"]) for s in projection["series"]} != counts:
+            raise ValueError("Partial population mismatch")
+        blanks = [(s["key"], s["date"], row) for s in projection["series"]
+                  for row in s["rows"] if not row["name"]]
+        stats.update(restore_edition_names(projection, registry["records"], set(counts), allow_repeated=True))
+        result.extend([key, day, row] for key, day, row in blanks if row["name"])
+        seen.add(path.stem)
+    if seen != set(PARTIAL):
+        raise ValueError("Missing partial edition")
+    return result, stats
+
+
+def measure(*, bundle=False, revised=False, official=False, exact=False, partial=False):
     from company_index import restore_edition_names, apply_official
     local_entries = []
     local_stats = Counter()
@@ -83,11 +109,18 @@ def measure(*, bundle=False, revised=False, official=False, exact=False):
     new = companies.encode(sorted(extended, key=companies.encode))
     names = companies.encode(sorted(corporate, key=companies.encode))
     updated = companies.encode(sorted(corporate + local_entries, key=companies.encode))
+    if partial or not bundle:
+        matched, holds = partial_names()
+        combined = companies.encode(sorted(corporate + local_entries + matched, key=companies.encode))
+        if partial:
+            return combined
     if official:
         return updated if exact else names
     if bundle:
         return new if revised else payload
-    return dict(exact_count=len(corporate) + len(local_entries), exact_bytes=len(updated),
+    return dict(partial_fields=dict(holds), combined_count=len(corporate) + len(local_entries) + len(matched),
+                combined_bytes=len(combined), combined_sha=companies.digest(combined),
+                exact_count=len(corporate) + len(local_entries), exact_bytes=len(updated),
                 exact_sha=companies.digest(updated), local_fields=dict(local_stats),
                 official_sha=companies.digest(names), official_bytes=len(names), official_count=len(corporate),
                 official_fields=dict(metrics), analysis=dict(analysis), revised_sha=companies.digest(new), revised_bytes=len(new),
