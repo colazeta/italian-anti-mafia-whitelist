@@ -43,3 +43,18 @@ def test_reconstruct_private_relations(monkeypatch):
         reconstruct(meta,pages,links,residual[:-1])
     with pytest.raises(ValueError):
         reconstruct(meta,pages,links,residual+[residual[0]])
+
+
+def test_literal_sequences_and_repeated_layout(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1]/"scripts"))
+    from edition_history import reconstruct, timelines
+    meta = dict(layout=[4,0,3,1,2], date_field="expiry", count=0)
+    pages = [[[["A","Test","SCADUTA","12/03/25"]],[["Header"]]],
+             [[["A","Test","IN AGGIORNAMENTO","12/03/24"],["B","Test","SCADUTA",None]],[["Header"]]]]
+    residual = [[0,0,0,"different_status","2025-03-12"],[1,0,0,"different_status","2024-03-12"],
+                [1,0,1,"different_status",None],[0,1,0,"other_grid",None],[1,1,0,"other_grid",None]]
+    history,_ = reconstruct(meta,pages,[],residual)
+    sequences, counts = timelines(meta,pages,history)
+    assert len(sequences)==2 and sequences[0][0]["cell"] == (1,0,0)
+    assert counts["single_cell_every_page"] == 2 and counts["without_date"] == 1
+    assert counts["multiple_rows"] == 1 and counts["single_row"] == 1
