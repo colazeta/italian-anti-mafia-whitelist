@@ -4,8 +4,8 @@ The public site runs on [GitHub Pages](https://colazeta.github.io/italian-anti-m
 
 ## Consult the archive
 
-- **Registro** opens the current national view. Search by company name or code, or narrow the results by Prefettura and state. Press Enter in the search field to move to the results. Open a row to read its source and dates.
-- **Altri filtri** selects the presentation of individual, grouped or corporate positions, the legal form and the section. Only applicable controls appear for documentary coverage. **Fonti e file** identifies the selected editions. On phones **Ordina e CSV** opens sorting, page size and export controls.
+- **Registro** opens the current national view. Combine company names, codes and Prefettura names with a reported section (e.g. “sezione V”). Section numbers refer to the source, including activities merely requested. Highlighting covers matches in the visible name or authority, including punctuation-free name searches. Other matches can come from alternate names and source codes. The magnifier beside the authority list opens a searchable picker. Use arrows and Enter to select or Escape to cancel. Press Enter in the search field to move to the results. Open a row to read its source and dates.
+- **Filtri** selects the presentation of individual, grouped or corporate positions, the legal form and the section. Check multiple states to accept any of them. Source date bounds are inclusive and also apply to observation dates. The live total reflects the current grouping. Remove individual criteria above the results. Only applicable controls appear for documentary coverage. **Fonti e file** identifies the selected editions. On phones **Ordina e CSV** opens sorting, page size and export controls.
 - **Prefetture** shows source availability, including partial coverage. A documentary count cannot supply individual names. An application does not establish enrolment.
 - **Statistiche** and **Storico** use the historical register. Opening either section or the historical archive can load the large historical file. The national search does not request that file.
 - **Robot**, **Tempi elettorali** and **Metodo e fonti** are under **Altro** on narrow screens. Escape, a selection or a click outside closes that menu. The privacy notice remains in the title bar.
@@ -14,7 +14,7 @@ On a screen up to 760 CSS pixels wide, four destinations and **Altro** share a f
 
 ## Visual language
 
-The B1.3 interface uses a blue title bar, a raised toolbar and inline pixel icons. The moon button switches the light and dark palettes for the current page. No search terms or theme choices go to persistent storage.
+The B1.7 interface uses a blue title bar, a raised toolbar and inline pixel icons. The moon button chooses the light or dark palette. **Compatta / Comoda** changes row spacing independently of how minimised positions are grouped. Only explicit theme and spacing choices are saved in local storage. If unavailable, both controls still work in memory. Queries and position IDs are never saved. The selected authority continues to be part of the public URL.
 
 At 1100 CSS pixels and above, **Cartelle** toggles the optional directory. It drives the same authority, status, section and year controls as the register. A delayed or unavailable region directory does not block the search. Source year refers to the displayed date, which can be an observation date.
 

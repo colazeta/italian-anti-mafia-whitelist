@@ -933,3 +933,116 @@ body:has(.dossier:modal){overflow:hidden}
   .file-events li{grid-template-columns:82px minmax(0,1fr);gap:4px;padding-left:23px;font-size:14px}
   .file-body time,.source-date{font-size:13px}
 }
+
+/* B1.7 · National register controls */
+#national-panel .authority-control{display:flex;align-items:stretch;gap:3px;min-width:0}
+#national-panel .authority-control label{flex:1}
+#national-panel #pos-find{min-width:44px;padding:0;justify-content:center;color:var(--accent)}
+#pos-picker{border:0;background:var(--face);color:var(--text);padding:5px;width:min(440px,95vw);max-height:88dvh;box-shadow:var(--raised),4px 4px #0005}
+#pos-picker[open]{display:flex;flex-direction:column;gap:5px}
+#pos-picker::backdrop{background:var(--scrim)}
+#pos-picker>div:first-child{display:flex;align-items:center;justify-content:space-between;padding:3px 4px 3px 10px;background:var(--caption);color:white}
+#pos-picker #pos-close-picker{min-width:42px;min-height:40px;font-size:21px}
+#pos-lookup{min-height:46px;font-size:16px;box-shadow:var(--pressed);background:var(--surface);color:var(--text);border-radius:0}
+#pos-choices{overflow:auto;overscroll-behavior:contain;min-height:0;background:var(--surface);box-shadow:var(--pressed);padding:3px}
+#pos-choices button{display:block;width:100%;text-align:left;padding:8px 12px;min-height:44px;color:var(--text);background:transparent;border:0;border-bottom:1px solid var(--line);font-size:16px}
+#pos-choices button:is(:hover,[aria-pressed=true],:focus-visible){color:white;background:#0a246a;outline-offset:-3px}
+body:has(#pos-picker[open]){overflow:hidden}
+#national-panel .pos-more{align-items:center;gap:0 12px}
+#pos-density{display:inline-flex;align-items:center;gap:6px;min-height:44px;border:0;background:none;color:var(--accent);font-size:14px;font-weight:600;padding:0}
+#pos-density:before{content:'';width:14px;height:12px;background:repeating-linear-gradient(currentColor 0 2px,transparent 2px 4px)}
+#pos-density[aria-pressed=true]:before{height:14px;background:repeating-linear-gradient(currentColor 0 2px,transparent 2px 6px)}
+#pos-chips{display:flex;flex-wrap:wrap;gap:4px}
+#pos-chips:empty{display:none}
+#pos-chips button{border:1px solid var(--line);color:var(--accent);background:var(--accent-soft);min-height:40px;padding:4px 9px;font-size:14px;overflow-wrap:anywhere}
+#pos-list mark{background:#ffdf71;color:#14224c;padding:0}
+#pos-list .pos-name,#pos-list .pos-authority{display:block}
+#pos-list .pos-row-summary{min-height:44px}
+#pos-states:not([hidden]){display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:4px;min-width:0;border:1px solid var(--line);padding:8px;margin:6px 0}
+#pos-states legend{font-weight:bold;font-size:14px}
+#national-panel #pos-states label{display:flex;white-space:normal;align-items:center;background:transparent;gap:8px;padding:4px;min-height:40px;height:auto;cursor:pointer;font-size:14px;border:0;color:var(--text)}
+#national-panel #pos-states input{position:static;width:19px;height:19px;padding:0;flex:none;accent-color:#143c82}
+#national-panel #pos-done{width:100%;background:#0a246a;color:white;margin:4px 0 8px;min-height:44px}
+#national-panel #pos-extra input[type=date]{font:14px Arial,sans-serif;min-width:0;padding-inline:6px}
+#national-panel #pos-extra[open]{flex:1 0 100%}
+#national-panel .pos-options label{min-width:0}
+#national-panel .pos-options{flex-wrap:wrap}
+#national-panel .pos-extra .toolbar{gap:6px;margin-bottom:8px}
+#national-panel .pos-extra .toolbar span{order:1;font-size:13px}
+#national-panel .pos-desk{padding-block:0}
+#national-panel .pos-filters{gap:6px}
+@media(min-width:761px){
+  #national-panel .registry-tools{min-height:44px;padding:0}
+  #national-panel .registry-tools h1{font-size:19px}
+  #national-panel .pos-filters label,#national-panel #pos-clear{height:46px}
+  #national-panel .pos-filters{grid-template-columns:minmax(0,1.8fr) minmax(170px,1.2fr) minmax(130px,1fr) auto}
+  #national-panel .pos-options{gap:5px}
+  #national-panel .pos-options label{height:44px;width:144px}
+  #national-panel .pos-options label+label{width:70px}
+  #national-panel .pos-options .btn{min-height:44px}
+  #national-panel #pos-coverage{padding-top:2px;font-size:13px}
+  #national-panel .pos-table-head{padding-block:6px}
+  [data-density=roomy] #pos-list .pos-row-summary{min-height:60px;padding-block:12px}
+}
+@media(max-width:760px){
+  .menubar>.tab.active,#more-toggle[aria-expanded=true]{box-shadow:var(--pressed),inset 0 4px var(--accent)}
+  .menubar>.tab .pixel{width:25px;height:25px}
+  #national-panel .authority-control{flex:1.28 1 0}
+  #national-panel .authority-control label{padding-inline:7px}
+  #national-panel .pos-filters label:not(.pos-search){flex:1 1 0}
+  #national-positions{gap:0 4px}
+  #national-panel #pos-clear{flex-basis:42px}
+  #national-panel .pos-filters select{font-size:14px;padding-inline:7px 21px;text-overflow:ellipsis}
+  #national-panel .pos-more{gap:0 6px}
+  #national-panel :is(#pos-density,#pos-tools,.pos-more summary){font-size:13px}
+  #national-panel #pos-density{gap:4px}
+  #national-panel .pos-pager{margin:0;padding:2px 5px}
+  #national-panel .pos-search{padding-bottom:4px}
+  #national-panel #pos-chips:not(:empty){padding:4px 0}
+  #national-panel #pos-list .pos-row-summary{grid-template-columns:minmax(0,1fr) minmax(0,auto) 12px;grid-template-areas:"name place go" "status date go";gap:5px 7px;min-height:58px;padding:7px 10px}
+  #national-panel #pos-list .pos-name{font:700 15px/1.2 Arial,sans-serif}
+  #national-panel #pos-list .pos-authority{font-size:13px;text-align:right;max-width:34vw;justify-self:end}
+  #national-panel #pos-list .pos-date{font:13px/1.15 Arial,sans-serif;letter-spacing:normal;max-width:36vw}
+  #national-panel #pos-list .pos-status{font-size:13px;overflow-wrap:anywhere}
+  [data-density=roomy] #national-panel #pos-list .pos-row-summary{grid-template-areas:"name name go" "place place go" "status date go";min-height:84px;gap:5px}
+  [data-density=roomy] #national-panel #pos-list .pos-authority{justify-self:start;max-width:none;text-align:left}
+  [data-density=roomy] #national-panel #pos-list .pos-name{font-size:16px}
+  #national-panel:has(.public-banner) .registry-tools{position:relative;padding:0;height:0;overflow:visible}
+  #national-panel:has(.public-banner) h1{position:absolute;width:1px;height:1px;overflow:hidden;padding:0;clip-path:inset(50%)}
+  #national-panel:has(.public-banner) #open-archive{position:absolute;top:0;right:0;height:42px;padding:0 6px}
+  #national-panel .public-banner:not(#pref-coverage){display:grid;align-content:center;min-height:46px;gap:2px;padding:0 126px 3px 0;font-size:12px}
+  #pos-results-title{scroll-margin-top:calc(var(--header) + 52px)}
+  #pos-states:not([hidden]){grid-template-columns:1fr 1fr}
+  #national-panel #pos-states label{font-size:13px;overflow-wrap:anywhere}
+}
+@media(max-width:365px){
+  #national-panel #pos-density::before{display:none}
+  #national-panel :is(#pos-density,#pos-tools,.pos-more summary){font-size:12px}
+  #national-panel #pos-list .pos-date{font-size:12px}
+  #national-panel #pos-list .pos-status{font-size:12px}
+  #national-panel #pos-list .pos-row-summary{padding-inline:7px}
+}
+@media(max-width:760px){
+  /* The date may be wider than the place name. Size those lines independently. */
+  html:not([data-density=roomy]) #national-panel #pos-list .pos-row-summary{
+    grid-template-columns:minmax(0,1fr) auto 12px;
+    grid-template-areas:"name place go" "status status go"
+  }
+  html:not([data-density=roomy]) #national-panel #pos-list .pos-date{
+    grid-area:status;justify-self:end;max-width:45%;text-align:right
+  }
+  html:not([data-density=roomy]) #national-panel #pos-list .pos-status{max-width:53%}
+  #national-panel .pos-more:has([open]){align-items:flex-start}
+  #national-panel #pos-list .pos-row-summary{scroll-margin-block:calc(var(--header) + 52px) calc(var(--nav) + 5px)}
+  #national-panel:has(.public-banner) .registry-tools{z-index:1}
+  #national-panel .pos-more:has(#pos-extra[open]) #pos-extra{min-width:100%}
+  #national-panel #pos-page{font-size:16px}
+  #national-panel .pos-page-actions{gap:3px}
+  #national-panel .pos-pager b{overflow-wrap:anywhere}
+  #national-panel .pos-more summary,#pos-tools{white-space:nowrap}
+}
+@media(min-width:761px){
+  #national-panel .pos-table-head button{font:inherit;text-align:left;background:none;border:0;color:inherit;padding:0;min-height:32px}
+  #national-panel .pos-table-head{padding-block:1px}
+  #national-panel:not(:has(.dossier[open])) .registry-tools{padding-block:0}
+}

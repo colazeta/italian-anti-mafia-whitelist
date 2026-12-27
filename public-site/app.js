@@ -95,6 +95,7 @@ function updateBar(){
 async function activate(name,{replace=false}={}){
   closeMore();
   $('.dossier[open]')?.close();
+  $('#pos-picker[open]')?.close();
   const match=/^(registry|societa)(?:\/([a-z0-9-]+))?$/.exec(name);
   if(!match&&name!=='quality'&&name!=='archive'&&name!=='taranto'&&!$$('.tab').some(tab=>tab.dataset.view===name)){name='registry';replace=true}
   const openQuality=name==='quality';
@@ -326,7 +327,7 @@ function sourceDate(r){
 }
 let showArchive=false;
 let presenceAuthority='all';
-const positionDefaults=()=>({year:'',query:'',state:'',series:'all',kind:'compact',form:'',section:'',sort:'name',size:25,page:0});
+const positionDefaults=()=>({states:[],from:'',to:'',year:'',query:'',state:'',series:'all',kind:'compact',form:'',section:'',sort:'name',size:25,page:0});
 let positionFilters=positionDefaults();
 let positionRoute='';
 
@@ -1062,14 +1063,25 @@ function enhanceTables(){
     });
   });
 }
-// The theme is a session choice. Never persist searches or position IDs.
+// Only explicit display choices survive a reload. Blocked storage is harmless.
+function saveDisplay(key,value){
+  try{localStorage.setItem('wl.display.'+key,value)}catch{}
+}
+function readDisplay(key){
+  try{return localStorage.getItem('wl.display.'+key)}catch{return null}
+}
 const scheme=matchMedia('(prefers-color-scheme: dark)');
 function setTheme(dark){
   document.documentElement.dataset.theme=dark?'dark':'light';
   $('#wl-theme').setAttribute('aria-pressed',String(dark));
 }
-setTheme(scheme.matches);
-$('#wl-theme').onclick=()=>setTheme(document.documentElement.dataset.theme!=='dark');
+const savedTheme=readDisplay('theme');
+setTheme(savedTheme==='dark'||(savedTheme!=='light'&&scheme.matches));
+document.documentElement.dataset.density=readDisplay('density')==='roomy'?'roomy':'compact';
+$('#wl-theme').onclick=()=>{
+  setTheme(document.documentElement.dataset.theme!=='dark');
+  saveDisplay('theme',document.documentElement.dataset.theme);
+};
 main();
 
 function dateDistributionPanel(d,period,scale){
