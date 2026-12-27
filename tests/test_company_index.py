@@ -544,7 +544,7 @@ def test_reviewed_trade_cells_bound_to_exact_position():
     from white_list_archive.publishing.field_boundaries import trade_form
     for (key, day, ordinal), name in CELLS.items():
         group = dict(key=key, date=day, total=ordinal)
-        row = dict(position=f"{key}/{day}/{ordinal}", form=trade_form(name),
+        row = dict(position=f"{key}/{day}/{ordinal}", form=trade_form(name, ci.companies),
                    name=name, status="listed", status_text="listed", identifier="", source_codes=[],
                    listed="", expiry="", application="", sections=[])
         validate_position(group, row, set())
@@ -561,4 +561,4 @@ def test_field_boundaries():
         assert display_name("pescara-listed", "TEST SRL – "+role+" X") == "TEST SRL"
     assert display_name("modena-provincial-listed", "(cid:9)TEST SRL") == "TEST SRL"
     assert display_name("other", "(cid:9)TEST SRL") == "(cid:9)TEST SRL"
-    assert trade_form("+ TEST SRL") is None
+    assert trade_form("+ TEST SRL", ci.companies) is None

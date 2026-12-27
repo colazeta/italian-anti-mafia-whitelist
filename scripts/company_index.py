@@ -337,7 +337,7 @@ def recover_positions(data, records, original):
             if CELLS.get((key, group["date"], ordinal)) != name:
                 continue
             status, listed, expiry, application, sections = detail(record)
-            form = trade_form(name)
+            form = trade_form(name, companies)
             if not form or status not in companies.STATUS:
                 raise ValueError("Unexpected reviewed position")
             group["rows"].append(dict(position=f'{key}/{group["date"]}/{ordinal}',

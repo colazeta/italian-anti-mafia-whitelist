@@ -1,5 +1,4 @@
 import re
-from . import companies
 from .source_positions import edition_form
 
 
@@ -12,7 +11,7 @@ def display_name(key, raw):
     return raw
 
 
-def trade_form(name, parser=companies):
+def trade_form(name, parser):
     if not name or name.startswith(("+","-","=","@")) or not name.isprintable():
         return None
     direct = edition_form(name, parser)
