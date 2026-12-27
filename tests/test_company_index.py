@@ -461,3 +461,23 @@ def test_source_positions_keep_observations_distinct():
     assert len(remaining) == 3 and stats["already_proposed"] == 1
     group["rows"] = [r for _, _, r in items]
     assert not batch([row, pair, invalid, personal], [group], {"a"})[0]
+
+
+def test_source_fields_bound_to_edition():
+    from white_list_archive.publishing import public_artifact
+    item = dict(identifier="", position="a/2026-01-01/1", name="Mario Rossi", form="",
+                status="other_or_unknown", status_text="in verifica", listed="", expiry="",
+                application="", sections=[], source_codes=[dict(kind="CF", value="12345678904", valid=False)])
+    group = dict(key="a", authority="roma", label="Roma", register="white", date="2026-01-01",
+                 url="https://prefettura.interno.gov.it/it", population="listed", total=2, rows=[item])
+    data = dict(schema_version=1, series=[group])
+    public_artifact.validate_index(data)
+    for change in (dict(position="b/2026-01-01/1"), dict(identifier="12345678904"),
+                   dict(status_text="Mario Rossi"), dict(form="SRL"), dict(name="Alfa PEC x@example.it"),
+                   dict(source_codes=[dict(kind="CF", value="XXXXXX00X00X000X", valid=False)])):
+        group["rows"] = [dict(item, **change)]
+        with pytest.raises(ValueError):
+            public_artifact.validate_index(data)
+    group["rows"] = [item, item]
+    with pytest.raises(ValueError):
+        public_artifact.validate_index(data)

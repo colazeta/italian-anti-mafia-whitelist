@@ -96,9 +96,10 @@ def fetch(sha, entry):
 # Aggregate proof produced by the protected replay of the selected trial pairs.
 LEGACY_SHA = "234f170993c6b7ae92575695b68bb5d2851fd212082f4a93df39dd7d0478490c"
 STRUCTURED_SHA = "da7118551cbc14039916062e6c545a39aedb48ac72a9ec77eac134e88d093281"
-EXTRA_SHA = "c6b5f54d05bb272eced57300b34995b52efab7f59bf16d797232de741369ae23"
-EXTRA_BYTES = 1580222
-EXTRA_COUNT = 5316
+SOURCE_PROOF = "7d40de1e7f372ccc214ef841bafa09bbb9a831db12134992eb643b886dfaff81"
+EXTRA_SHA = "ea6330d60faefd3664e0610a57372be153cd6c0c294b68264e047bc782692261"
+EXTRA_BYTES = 2311061
+EXTRA_COUNT = 7484
 NAME_PROOF = "d9effc875d7f5b0774c095d7b725a12368cd92ccef6dc7d1d562adb9a9da5cde"
 INTERNAL_COUNT = 103
 INTERNAL_SHA = "4b96b46a54fe917e71865d1b71c424f9d13e9a1579ae743bdc7bf09b5fe4d56d"
@@ -143,7 +144,7 @@ def checked_extra(body):
     for key, day, item in rows:
         src = sources[key]
         if (day != src["reference_date"] or key not in allowed or companies._date(day) != day or not day
-                or not item.get('source_name')):
+                or not (item.get('source_name') or item.get('position'))):
             raise ValueError("Unexpected replacement metadata")
         from white_list_archive.publishing.public_artifact import validate_index
         validate_index(dict(schema_version=1, series=[dict(
@@ -179,7 +180,7 @@ def prepare_extra(directory):
     logging.disable(logging.CRITICAL)
     try:
         with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
-            body = measure(bundle=True, official=True, exact=True, partial=True, expanded=True)
+            body = measure(bundle=True, official=True, exact=True, partial=True, expanded=True, positions=True)
             checked_extra(body)
     except (Exception, SystemExit):
         raise ValueError("Reviewed replacement replay unavailable") from None
@@ -850,8 +851,12 @@ def build(preview=False, site=SITE):
     except HTTPError as exc:
         if not preview or exc.code != 404:
             raise
-        official = []
-        print("Preview only. Awaiting verified replacement supplement.")
+        old = "c6b5f54d05bb272eced57300b34995b52efab7f59bf16d797232de741369ae23"
+        prior_release = snapshot.download(f"{REPO}/releases/download/companies-{old}/{old}.json", 1580222)
+        if digest(prior_release) != old:
+            raise ValueError("Invalid preview reference")
+        official = json.loads(prior_release)
+        print("Preview only. Awaiting verified source observations.")
     legacy = snapshot.download(f"{REPO}/releases/download/companies-{LEGACY_SHA}/{LEGACY_SHA}.json", 5339)
     if len(legacy) != 5339 or digest(legacy) != LEGACY_SHA:
         raise ValueError("Changed historical supplement")
@@ -927,6 +932,8 @@ def build(preview=False, site=SITE):
                     raise ValueError("Partial coverage changed")
                 partial_keys.add(key)
                 current[key] = active[key]
+    positions = [entry for entry in official if "position" in entry[2]]
+    official = [entry for entry in official if "position" not in entry[2]]
     apply_official(data, evidence + official, current, existing_only=partial_keys)
     if digest(body) == REVIEWED_REGISTRY:
         restore_edition_names(data, registry["records"], original & frozen, allow_repeated=True)
@@ -942,6 +949,31 @@ def build(preview=False, site=SITE):
                 types[row["annotation_type"]] += 1
         group["rows"].sort(key=encode)
     print(encode(dict(annotation_types=types)).decode())
+    if digest(body) == REVIEWED_REGISTRY:
+        from residual_review import batch
+        additions_by_source, metrics = batch(registry["records"], data["series"], original & frozen)
+        if original == frozen and digest(encode(additions_by_source)) != SOURCE_PROOF:
+            raise ValueError("Unreviewed source observations")
+        # A later selection can retire keys, never introduce new source
+        # records here. Each surviving row comes from the pinned registry.
+        if not original.issubset(frozen):
+            raise ValueError("Unreviewed source edition")
+        positions.extend(additions_by_source)
+    groups = {g["key"]: g for g in data["series"]}
+    metrics = Counter()
+    for k, day, row in positions:
+        if k not in current or k in partial_keys or current[k] != day:
+            continue
+        groups[k]["rows"].append(row)
+        metrics["published"] += 1
+        metrics["no_form"] += int(not row["form"])
+        metrics["multiple_codes"] += int(len(row["source_codes"]) > 1)
+        metrics["invalid_code"] += int(any(not i["valid"] for i in row["source_codes"]))
+        metrics["no_display_code"] += int(not row["source_codes"])
+        metrics["other_status"] += int(row["status"] not in companies.STATUS)
+    for group in data["series"]:
+        group["rows"].sort(key=encode)
+    print(encode(dict(source_positions=metrics)).decode())
     after = summary_names(data)
     coverage = {s["source_key"]: s.get("coverage", "national") for s in national["series"]}
     remaining = Counter()
