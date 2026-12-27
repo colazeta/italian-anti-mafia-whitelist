@@ -134,8 +134,7 @@ def _margin_readback(page, text, image, tables, width, height, audit):
         raise _MarginReadbackError("margin_readback") from None
 
 
-def _audit(raw, digest, size, first, *, selected=None):
-    matched = [] if selected is not None else None
+def _audit(raw, digest, size, first):
     import pdfplumber
     import pypdfium2
 
@@ -190,7 +189,7 @@ def _audit(raw, digest, size, first, *, selected=None):
                                 audit["image_held_rows"] += 1
                         pdf._table(rows, table.rows, width, height, text, "listed", first[:10],
                                    counts, seen, verified, strict_headers=True,
-                                   visual_rows=visual_rows if margin_ok else set(), visual_verified=visible, matched=matched)
+                                   visual_rows=visual_rows if margin_ok else set(), visual_verified=visible)
         counts["pages"] = len(doc.pages)
     # A key seen only once in the attributed tables is not necessarily unique
     # in the excluded tables. Require both full-document readers to see its
@@ -200,8 +199,6 @@ def _audit(raw, digest, size, first, *, selected=None):
     unique = {k for k in candidate & visible if all(
         body.count(k[0]) == 1 and (k[1] != "identifier" or body.count(k[2]) == 1)
         for body in joined)}
-    if selected is not None:
-        selected.extend((v,k[3]) for k,v in matched if k in unique)
     n = len(unique)
     result = dict(state="diagnostic_only", **counts, **audit,
                   threshold_met=(n >= 10 and counts["bound_rows"]-n >= 10

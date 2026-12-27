@@ -84,7 +84,7 @@ def _visible(image, boxes):
     return darkest(boxes[-1]) == 255 and all(darkest(boxes[j]) < 128 for j in (0, 1, 3, 4, 5))
 
 
-def _page(source, page, index, *, cells=None):
+def _page(source, page, index):
     import fitz
 
     _match((source.width, source.height, page.rect.width, page.rect.height), (595.32, 841.92) * 2)
@@ -112,8 +112,6 @@ def _page(source, page, index, *, cells=None):
         if _compact(a[0]).upper() == _HEADER[0]:
             raise ValueError()
         eligible = a[3:] == b[3:] and _candidate(a) and _visible(image, one.cells)
-        if cells is not None:
-            cells.append((a[0], a[4]))
         yield _name(a[0]), _keys(a[3]), eligible
 
 

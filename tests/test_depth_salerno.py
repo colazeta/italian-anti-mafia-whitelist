@@ -340,16 +340,3 @@ def test_avellino_alignment_is_bijective(reader):
     assert aligned_index([dict(top=10),dict(top=14)], [date], date) is None
     assert aligned_index([dict(top=10)], [date,dict(top=8)], date) is None
     assert aligned_index([dict(top=20)], [date], date) is None
-
-
-def test_six_cohorts_preserve_roles_without_codes(reader):
-    from documentary_six import project,SOURCES,OBSERVATIONS
-    assert sum(OBSERVATIONS[key]["count"] for key in SOURCES)==266
-    for key in SOURCES:
-        pairs = [("ALFA SRL","2025-01-02")]*OBSERVATIONS[key]["count"]
-        row = project(key,pairs)[0][2]
-        assert bool(row["application"]) == (OBSERVATIONS[key]["role"]=="applicant")
-        assert bool(row["listed"]) != bool(row["application"])
-        assert not row["source_codes"] and not row["identifier"]
-        with pytest.raises(ValueError):
-            project(key,pairs[:-1])

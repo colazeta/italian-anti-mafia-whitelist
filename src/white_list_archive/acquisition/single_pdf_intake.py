@@ -52,8 +52,7 @@ def _clean(value):
     return " ".join((value or "").casefold().split())
 
 
-def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified, *, strict_headers=False, visual_rows=None, visual_verified=None, matched=None):
-    original_rows = rows
+def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified, *, strict_headers=False, visual_rows=None, visual_verified=None):
     rows = [tuple(map(_clean, row)) for row in rows]
     day, opposite = (("application_date", "listing_date") if role == "applicant"
                      else ("listing_date", "application_date"))
@@ -117,8 +116,6 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
             delta["aligned_rows"] += 1
             if left:
                 exact.add(left)
-                if matched is not None:
-                    matched.append((left, original_rows[i][indices[0]]))
                 if visual_rows is not None and i in visual_rows:
                     visible.add(left)
     for k, n in delta.items():
@@ -134,8 +131,7 @@ def profile(key, raw):
     return profile_pinned(role, raw, digest, size, first)
 
 
-def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, selected=None):
-    matched = [] if selected is not None else None
+def profile_pinned(role, raw, digest, size, first, *, strict_headers=False):
     """Reuse the private reader for an independently reviewed, exact source pin."""
     import pdfplumber
     import pypdfium2
@@ -168,10 +164,8 @@ def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, sele
                     if counts["physical_rows"] > 20_000 or counts["physical_cells"] > 200_000:
                         raise ValueError("PDF grid bounds")
                     _table(rows, table.rows, width, height, text, role, first[:10],
-                           counts, occurrences, verified, strict_headers=strict_headers, matched=matched)
+                           counts, occurrences, verified, strict_headers=strict_headers)
         counts["pages"] = len(pdf.pages)
-    if selected is not None:
-        selected.extend((v,k[3]) for k,v in matched if k in verified and occurrences[k] == 1)
     n = sum(occurrences[k] == 1 for k in verified)
     result = dict(status="diagnostic_only", role=role, **counts,
                   threshold_met=n >= 10 and not counts["unavailable_pages"])

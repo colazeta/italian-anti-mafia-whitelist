@@ -220,6 +220,11 @@ def main(args):
         print(json.dumps({"authority": key, "status": "blocked", **stage}))
         return 1
     print(json.dumps(result, sort_keys=True))
+    if "six_sources" in result:
+        from documentary_six import SOURCES
+        outcomes = result["six_sources"]
+        if set(outcomes) != set(SOURCES) or any("unverified" in r for r in outcomes.values()):
+            return 1
     return 0
 
 
