@@ -314,3 +314,10 @@ l'identità dell'impresa. Le intestazioni sono riconosciute per etichette.
 Le righe non risolte rimangono nel deposito e sono contate separatamente.
 
 See [automation ownership and recovery](schedule-health.md) for schedule checks and handover.
+
+Il controllo delle due Reggio produce nel deposito privato due proposte
+di schede, separate per ruolo e vincolate ai PDF verificati. Le eccezioni
+sono localizzate per pagina e riga di tabella, entrambe da uno. La data
+deve concordare tra lettori. Un nome difforme o misto resta solo nella
+fonte privata. Per altri sette PDF il recupero storico per digest conserva
+le tabelle prima dei filtri, senza attribuire una ricevuta o una nuova data.
