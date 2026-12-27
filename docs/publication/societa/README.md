@@ -38,6 +38,41 @@ e scaricamento in JSON e CSV.
 Le integrazioni non sostituiscono le osservazioni prive di una corrispondenza
 verificata. I file storici restano riproducibili con i criteri originari.
 
+### Presenze di fonte senza collegamento automatico · 27 dicembre 2026
+
+Il curatore ha esteso il perimetro alle denominazioni delle imprese
+individuali, anche quando il campo contiene soltanto un nominativo.
+La consultazione serve a verificare la singola presenza alla data indicata.
+Un nome coincidente non autorizza un collegamento tra imprese o persone.
+
+- Si conserva la denominazione leggibile della riga, anche per forme
+  ignote, lasciando vuota la forma giuridica se non determinabile.
+- L'identificativo interno combina serie, data e ordinale nella proiezione
+  verificata. Non identifica un soggetto e non segue l'impresa nel tempo.
+- Si mantengono separati i valori numerici di 11 cifre riconosciuti nel
+  campo della fonte, con etichetta solo se esplicita, zeri iniziali e
+  indicazione di controllo formale. Non si scelgono codici tra più candidati.
+  I codici fiscali personali alfanumerici restano fuori da questa nuova
+  proiezione pubblica. Il riesame della diffusione integrale rimane aperto.
+- Le varianti conservano osservazioni separate. Una riga già rappresentata
+  viene sottratta una sola volta. Le corrispondenze ambigue sono rinviate.
+- Stato dell'edizione e dicitura di fonte sono distinti. Si conserva
+  la dicitura riconosciuta quando isolabile, altrimenti il valore del
+  campo source_status, anche se non classificabile. Nessuna deduzione
+  sugli esiti attuali o sulle cause. Il testo libero resta nella fonte.
+- Il CSV aggiunge id_presenza, codici_fonte e stato_fonte. In JSON
+  position riguarda le osservazioni aggiuntive, source_codes contiene
+  valore, etichetta e verifica formale. Le righe precedenti restano valide.
+
+[Verifica per edizione](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52104897615/job/161114381012).
+18.338 osservazioni dalla base, 2.168 dalle sostituzioni. 318 da riesaminare.
+Le 7.808 presenze documentali restano distinte. La prova della base è
+`7d40de1e7f372ccc214ef841bafa09bbb9a831db12134992eb643b886dfaff81`.
+Il derivato integrato contiene 7.484 record, 2.311.061 byte, impronta
+`ea6330d60faefd3664e0610a57372be153cd6c0c294b68264e047bc782692261`. La ricostruzione iniziale
+confronta il precedente indice verificato prima di pubblicare il nuovo.
+Il precedente indice è necessario per una riproduzione storica.
+
 ### Annotazioni e confronto con le presenze minime
 
 La parola «via» prima della forma giuridica è ammessa nella denominazione,
