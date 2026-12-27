@@ -369,3 +369,37 @@ Il robot ripete una sola volta una richiesta interrotta da timeout, connessione 
 ### Cronologia per serie
 
 Dopo la verifica degli export nazionali, series_dates distingue riferimento della fonte, prima osservazione nota, ultima acquisizione dei medesimi byte e completamento del deploy Pages verificato. Quest’ultimo vale per il rilascio corrente, non per la prima comparsa della riga. È disponibile solo sul callback del deploy. Per bundle e impronte semantiche non si attribuiscono catture di file singoli. I controlli parziali riportano fase, codice e indice a partire da zero nel catalogo, senza URL.
+
+## Controllo nazionale e serie storica di qualità
+
+Il [cruscotto delle 106 autorità](https://github.com/colazeta/italian-anti-mafia-whitelist/blob/robot-state/qualita.md)
+accompagna il rapporto dei robot. Controllare prima [l’esito del ciclo](https://github.com/colazeta/italian-anti-mafia-whitelist/blob/robot-state/qualita-stato.txt).
+Le [misure per serie](https://github.com/colazeta/italian-anti-mafia-whitelist/blob/robot-state/qualita.json)
+includono i riferimenti alle fonti e le impronte delle nove risorse rilette.
+[Indicatori per tentativo](https://github.com/colazeta/italian-anti-mafia-whitelist/blob/robot-state/indicatori.csv)
+conserva una riga per ciclo verificato. Il commit del ramo conserva la corrispondente versione dei file.
+Le misure sono riferite all’ora UTC indicata, anche quando il controllo riguarda una sola autorità.
+Per gli altri territori vale il rispettivo orario di controllo. Un controllo più vecchio di 24 ore resta in evidenza.
+
+Il job state di Prefecture robots usa i permessi esistenti di lettura Actions e scrittura del ramo
+robot-state, senza scritture su main, credenziali aggiuntive, nuovi servizi o nuovi orari. Esegue
+`PYTHONPATH=src python scripts/national_quality.py STATE OUTPUT SHA RUN-ATTEMPT` dal codice di main.
+Confronta le cinque impronte del selettore, entrambi i formati del registro, la struttura dell’indice
+e la ricostruzione delle minimizzate. Blocca il nuovo punto se una serie è disallineata. Una pubblicazione
+Pages concorrente, un cambio di intestazione o un errore lasciano visibile il ciclo precedente con
+avviso e stato separato. I robot conservano comunque le acquisizioni. Ripresa al prossimo ciclo ordinario.
+La chiave run e tentativo previene doppie append. Per annullare la modifica ripristinare il workflow
+via PR e conservare lo storico già prodotto.
+
+Alle autorità con controllo incompleto o inventario irrisolto è attribuita copertura non verificabile.
+In assenza di serie e con controllo completo la copertura del registro è assente. Le altre restano
+parziali finché non esiste la verifica di tutte le edizioni e dei supplementi e la riconciliazione
+fisica per regime. Il saldo pubblico non certifica la completezza dell’originale. Una cattura
+richiede stessa autorità, SHA dei byte, risposta 200, identificativo e orario. Non equivale a una
+nuova rilettura privata. Le impronte semantiche e di gruppo richiedono controlli distinti.
+Il tempo di 24 ore è calcolato solo per link associabili a una singola versione conosciuta,
+osservati non oltre la prima acquisizione. Il conteggio delle altre versioni delle risorse può
+includere moduli e allegati. Non misura l’arretrato. Restano da provare il momento della trasformazione,
+la prima pubblicazione per identità di versione e l’obiettivo di 48 ore. Nessuna deduzione amministrativa.
+
+[Prima misurazione verificata del 27 dicembre](qualita-2026-12-27.md) prima della pubblicazione di #861 e #867.

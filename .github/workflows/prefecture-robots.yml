@@ -207,6 +207,20 @@ jobs:
               print(f'{verified} authorities acquired complete reviewed pairs outside the selector.', file=out)
               print('Partial checks and access errors remain explicit. New captures await source/parser review; the public company register is not changed.', file=out)
           PY
+          # Compute from trusted main, never execute anything from robot-state.
+          # Failed reporting must not discard evidence or replace the last valid series.
+          quality="$(mktemp -d)"
+          if timeout 300 env PYTHONPATH=src python scripts/national_quality.py /tmp/robot-state.json \
+              "$quality/verified" "$GITHUB_SHA" "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+              >"$quality/log" 2>&1; then
+            ready=true
+          else
+            ready=false
+            cause=$(grep -Ex 'validation|schema|dependencies|timeout|readback|unclassified' "$quality/log" | head -n1 || true)
+            echo "::warning::National readback incomplete (${cause:-interrupted}). Check selection and Pages."
+            echo '## Controllo nazionale non verificato' >> "$GITHUB_STEP_SUMMARY"
+            echo 'Conservato l’ultimo confronto riuscito. Acquisizioni indipendenti.' >> "$GITHUB_STEP_SUMMARY"
+          fi
           if git show-ref --verify --quiet refs/remotes/origin/robot-state; then
             git switch --force-create robot-state origin/robot-state
           else
@@ -216,6 +230,20 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git add state.json
+          if [ "$ready" = true ] && { [ ! -e indicatori.csv ] || head -n1 indicatori.csv | cmp -s - "$quality/verified/header"; }; then
+            cp "$quality/verified/qualita.json" "$quality/verified/qualita.md" .
+            if [ ! -e indicatori.csv ]; then cp "$quality/verified/header" indicatori.csv; fi
+            if ! grep -q "^$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT," indicatori.csv; then
+              cat "$quality/verified/row" >> indicatori.csv
+            fi
+            printf 'Verificato nel ciclo %s-%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > qualita-stato.txt
+            git add qualita.json qualita.md indicatori.csv
+            cat qualita.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning::Quality snapshot not advanced for this cycle."
+            printf 'Non verificato nel ciclo %s-%s. I dati precedenti sono storici.\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" > qualita-stato.txt
+          fi
+          git add qualita-stato.txt
           git diff --cached --quiet && exit 0
           git commit -m 'Record independent Prefecture source checks'
           git push origin HEAD:refs/heads/robot-state
