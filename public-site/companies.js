@@ -4,6 +4,7 @@ window.createCompanyIndex=async function(data){
   const pause=()=>globalThis.scheduler?.yield?scheduler.yield():new Promise(resolve=>setTimeout(resolve));
   const BATCH=2500;
   const statuses={
+    documented_request:'Domanda documentata',documented_listing:'Iscrizione riportata',
     listed:'Iscritta',
     renewal_update_in_progress:'Rinnovo o aggiornamento',
     renewal_requested:'Rinnovo richiesto',
@@ -122,7 +123,13 @@ window.createCompanyIndex=async function(data){
       if(!item||item.date!==n.reference_date||!date(item.date))throw Error();
       const cells=Object.entries(item.cells);
       let s=byKey.get(key);
-      if(n.coverage==='documentary_only'){
+      if(n.coverage==='documentary_only'&&s){
+        const label={listed:'documented_listing',applicant:'documented_request'}[n.population_scope];
+        if(n.authority_key!=='salerno'||n.date_basis!=='observation'||n.reference_date!=='2026-12-26'||
+           s.authority!==n.authority_key||s.register!==n.register_key||s.population!==n.population_scope||
+           s.date!==n.reference_date||s.total!==n.presences||s.url!==n.source_url||!label||
+           s.rows.some(row=>row.status!==label))throw Error();
+      }else if(n.coverage==='documentary_only'){
         const status={listed:'documented_listing',applicant:'documented_request'}[n.population_scope];
         if(s||!status||!official(n.source_url)||n.date_basis!=='observation'||n.presences<10||
            cells.length!==1||item.cells[status]!==n.presences)throw Error();
@@ -161,7 +168,7 @@ window.createCompanyIndex=async function(data){
            s.population===row.population_scope&&s.date===row.reference_date)dates.set(s.key,row);
       }
     }
-    const isObserved=s=>dates.get(s.key)?.date_basis==='observation';
+    const isObserved=s=>dates.get(s.key)?.date_basis==='observation'||s.key.startsWith('salerno-')&&s.date==='2026-12-26';
     const datePrefix=s=>isObserved(s)?'Osservata il ':'';
     const labelsByStatus=national?{...statuses,withheld:'Stato non esposto',
       documented_request:'Domanda documentata',documented_listing:'Iscrizione riportata'}:statuses;
@@ -312,6 +319,7 @@ window.createCompanyIndex=async function(data){
         ${r.annotation&&!r.previous_name?'<span>Annotazione societaria <b>'+esc(r.annotation)+'</b></span>':''}
         ${r.annotation_date?'<span>Data annotazione <b>'+esc(r.annotation_date)+'</b></span>':''}
         ${r.source_name&&r.source_name!==r.name?'<span>Testo della fonte <b>'+esc(r.source_name)+'</b></span>':''}
+        ${r.status==='documented_request'?'<span>Prima istanza · stato attuale non indicato</span>':''}
         <span>${esc(seriesLabel(s))}</span>${dates}
         ${r.sections.length?'<span>Sezioni '+esc(r.sections.join(' · '))+'</span>':''}
         <span>${source(s,'Fonte ufficiale')} · ${esc(datePrefix(s)+displayDate(s.date))}</span></div></details>`;
