@@ -312,3 +312,5 @@ di pagina, tabella e riga a partire da zero. Le ripetizioni usano la chiave
 documentale preesistente (denominazione, sede e giorno), senza dedurre
 l'identità dell'impresa. Le intestazioni sono riconosciute per etichette.
 Le righe non risolte rimangono nel deposito e sono contate separatamente.
+
+See [automation ownership and recovery](schedule-health.md) for schedule checks and handover.
