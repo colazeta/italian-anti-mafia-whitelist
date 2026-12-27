@@ -378,3 +378,21 @@ def test_edition_matching_never_borrows_a_name():
         assert not item["name"]
     assert ci.restore_edition_names(data, [row, other], {"a"})["restored"] == 1
     assert item["name"] == row["name"] and len(series["rows"]) == 1
+
+
+def test_repeat_matching_preserves_counts_and_checks_each_field():
+    item = dict(identifier="12345678903", name="", form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    series = dict(key="a", authority="roma", label="Roma", register="white", date="2026-01-01",
+                  url="https://prefettura.interno.gov.it/it", population="listed", total=2,
+                  rows=[item, dict(item, status="pending")])
+    data = dict(schema_version=1, series=[series])
+    row = dict(source_key="a", reference_date=series["date"], identifiers=[item["identifier"]],
+               identifier_field_raw=item["identifier"], name="Mario Rossi SRL", source_status="listed")
+    pending = dict(row, source_status="pending")
+    for rows in [[row], [row, row], [row, dict(pending, name="Rossi Mario SRL")]]:
+        ci.restore_edition_names(data, rows, {"a"}, allow_repeated=True)
+        assert all(not r["name"] for r in series["rows"])
+    stats = ci.restore_edition_names(data, [pending, row], {"a"}, allow_repeated=True)
+    assert stats["repeated"] == 2
+    assert len(series["rows"]) == 2 and all(r["name"] == row["name"] for r in series["rows"])
