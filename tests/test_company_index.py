@@ -288,3 +288,22 @@ def test_benefit_is_a_qualifier_only_when_terminal():
                   "ALFA SAS SOCIETA BENEFIT", "ALFA SOCIETA BENEFIT",
                   "ALFA SPA SRL SOCIETA BENEFIT", "ALFA SRL IN LIQUIDAZIONE SOCIETA BENEFIT"):
         assert not benefit_stem(value)
+
+
+def test_benefit_withdrawal_and_duplicate_id(monkeypatch):
+    record = dict(identifiers=["12345678903"], identifier_field_raw="12345678903", source_status="listed",
+                  source_key="a", name="ALFA SRL SOCIETÀ BENEFIT")
+    series = dict(key="a", date="2026-01-01", rows=[])
+    base = dict(series=[series])
+    item = dict(identifier="12345678903", name=record["name"], form="SRL", status="listed",
+                listed="", expiry="", application="", sections=[])
+    proof = ci.digest(encode([["a", series["date"], item]]))
+    monkeypatch.setattr(ci, "BENEFIT_SHA", proof)
+    current = deepcopy(base)
+    ci.benefit_rows([record], base, current, set())
+    assert current == base
+    ci.benefit_rows([record], base, current, {"a"})
+    ci.benefit_rows([record], base, current, {"a"})
+    assert current["series"][0]["rows"] == [item]
+    with pytest.raises(ValueError):
+        ci.benefit_rows([record, dict(record, name="BETA SRL")], base, current, {"a"})
