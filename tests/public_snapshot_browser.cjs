@@ -524,7 +524,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       for(const [key,[role,,count,digest,description]] of recentDocuments){
         const source=documents.find(n=>n.authority_key===key);
         await page.locator('#national-authority').selectOption(key);
-        assert.equal(await page.locator('#national-count').innerText(),count+' presenze · 1 elenco');
+        const displayedCount=await page.evaluate(n=>new Intl.NumberFormat('it-IT').format(n),count);
+        assert.equal(await page.locator('#national-count').innerText(),displayedCount+' presenze · 1 elenco');
         assert.match(await page.locator('.documentary-note').innerText(),description);
         assert.equal(await page.locator('#pos-query').isVisible(),false);
         assert.equal(await page.locator('#company-information').innerText(),'');
