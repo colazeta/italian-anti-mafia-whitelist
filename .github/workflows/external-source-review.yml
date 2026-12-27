@@ -24,6 +24,7 @@ on:
       - 'scripts/depth_terni.py'
       - 'scripts/depth_receipts.json'
       - 'scripts/depth_replay.py'
+      - 'scripts/depth_reggio.py'
       - 'scripts/depth_salerno.py'
       - 'scripts/depth_sondrio.py'
       - 'scripts/depth_varese.py'
@@ -116,7 +117,7 @@ jobs:
                 survey=no
               fi
             fi
-            if grep -Eq '^scripts/depth_((replay|salerno|sondrio|varese)\.py|receipts\.json)$' <<<"$changes"; then
+            if grep -Eq '^scripts/depth_((replay|reggio|salerno|sondrio|varese)\.py|receipts\.json)$' <<<"$changes"; then
               depth=yes
               if ! grep -Eq '^scripts/(check_external_tables|survey_external_tables|preserve_salerno_review)\.py$' <<<"$changes"; then
                 survey=no
@@ -205,6 +206,10 @@ jobs:
           umask 077
           python scripts/depth_replay.py salerno
 
+      - name: Retain complete original tables for Reggio Emilia and Reggio Calabria
+        if: ${{ !cancelled() && steps.targets.outputs.depth == 'yes' && steps.fixtures.outcome == 'success' }}
+        env: *storage
+        run: python scripts/depth_reggio.py
       - name: Replay archived collections for varese
         if: ${{ !cancelled() && steps.targets.outputs.depth == 'yes' && steps.fixtures.outcome == 'success' }}
         env: *storage
