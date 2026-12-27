@@ -188,7 +188,7 @@ async function activate(name,{replace=false}={}){
       ({registry:drawRegistry,prefectures:drawPrefectures,statistics:renderStatistics,history:()=>renderHistory(SITE),method:()=>renderMethod(SITE)})[name]();
       if(openQuality){
         $('#method-quality').open=true;
-        $('#method-quality summary').focus({preventScroll:true});
+        $('#method-quality > summary').focus({preventScroll:true});
         $('#method-quality').scrollIntoView({block:'start'});
       }
     }
@@ -949,6 +949,152 @@ function renderHistory(D){
   if(controller)controller.renderHistory();
   else $('#view-history').innerHTML='<div class="note bad">Storico non disponibile. Il registro e le statistiche correnti restano consultabili.</div>';
 }
+// The access ledger is small. Never load the company index, archival rows
+// or full robot history just to open the quality view.
+function accessBalance(national, minimal, directory){
+  const valid=n=>Number.isSafeInteger(n)&&n>=0;
+  const rows=new Map(), seen=new Set();
+  for(const item of directory){
+    const key=item.authority_key;
+    if(!/^[a-z0-9-]+$/.test(key)||rows.has(key))throw Error('directory');
+    rows.set(key,{key,name:item.jurisdiction_name,total:0,hidden:0,series:[]});
+  }
+  if(national.schema_version!==1||minimal.schema_version!==1||!valid(national.total)||
+    !valid(minimal.corporate)||!valid(minimal.minimal))throw Error('contract');
+  for(const s of national.series){
+    const key=s.source_key, row=rows.get(s.authority_key);
+    if(!row||seen.has(key)||!Object.hasOwn(minimal.series,key))throw Error('series');
+    seen.add(key);
+    const group=minimal.series[key], cells=Object.values(group.cells);
+    if(s.reference_date!==group.date||!valid(s.presences)||!cells.every(n=>valid(n)&&n>0))throw Error('date');
+    const hidden=cells.reduce((a,b)=>a+b,0);
+    if(hidden>s.presences||!['source_reference','observation'].includes(s.date_basis))throw Error('balance');
+    row.total+=s.presences;
+    row.hidden+=hidden;
+    row.series.push({source:s,hidden});
+  }
+  const all=[...rows.values()], sum=k=>all.reduce((a,r)=>a+r[k],0);
+  if(seen.size!==Object.keys(minimal.series).length||sum('hidden')!==minimal.minimal||
+      sum('total')!==national.total||minimal.corporate+minimal.minimal!==national.total||
+      all.filter(r=>r.series.length).length!==national.authorities)throw Error('totals');
+  return all.sort((a,b)=>Number(!a.hidden)-Number(!b.hidden)||a.hidden-b.hidden||a.name.localeCompare(b.name,'it'));
+}
+
+async function qualityEvidence(rows){
+  const read=async file=>{
+    const response=await fetch(ROBOT_REPORT.replace(/state\.json$/,file),{cache:'no-store',signal:AbortSignal.timeout(8000)});
+    if(!response.ok)throw Error('offline');
+    return response.text();
+  };
+  const [stamp,raw]=await Promise.all([read('qualita-stato.txt'),read('qualita.json')]);
+  const data=JSON.parse(raw);
+  if(data.schema_version!==1||!/^\d+-\d+$/.test(data.run)||stamp.trim()!=='Verificato nel ciclo '+data.run||
+     !Number.isFinite(Date.parse(data.checked_at))||data.authorities.length!==rows.length)throw Error('unverified');
+  const audit=new Map(data.authorities.map(a=>[a.authority,a]));
+  for(const row of rows){
+    const a=audit.get(row.key);
+    if(!a||a.series.length!==row.series.length||a.presences!==row.total||a.minimal!==row.hidden||
+       !['parziale','assente','non verificabile','integrale'].includes(a.coverage))throw Error('coverage');
+    for(const {source:s,hidden} of row.series){
+      const match=a.series.find(d=>d.source===s.source_key);
+      if(!match||match.sha256!==s.sha256||match.presences!==s.presences||match.minimal!==hidden||
+         match.role!==s.population_scope||s.reference_date!==(s.date_basis==='observation'?match.observation:match.edition))
+        throw Error('different release');
+    }
+  }
+  return {audit,data};
+}
+
+function evidenceSummary(a){
+  if(!a)return '';
+  return `<p><b>Copertura ${esc(a.coverage)}</b> · ${esc(a.missing_names)} schede senza denominazione · ${esc(a.history_editions)} edizioni storiche</p>
+    <p>Controllo del ${esc(robotDate(a.checked_at))} · ${esc(a.pending)} URL in attesa · ${esc(a.errors)} errori</p>`;
+}
+
+function captureSummary(d){
+  if(!d)return '';
+  const t=d.timing;
+  if(d.original!=='capture')return d.original==='unmatched'?' · Impronta non abbinata':' · Impronta composita o derivata';
+  return `<br>Prima acquisizione riscontrata il ${esc(robotDate(t.first_capture))}`+
+    (Number.isFinite(t.hours)?` · ${esc(t.hours.toFixed(1).replace('.',','))} ore dal rilevamento del link`:'');
+}
+
+async function showAccessBalance(host){
+  if(host.dataset.started)return;
+  host.dataset.started='1';
+  const base='https://github.com/colazeta/italian-anti-mafia-whitelist/blob/robot-state/';
+  try{
+    const minimal=await loadData('minime');
+    const rows=accessBalance(PRESENCES,minimal,PREFECTURES.prefectures);
+    if(!host.isConnected)return;
+    const total=PRESENCES.total, cards=minimal.corporate;
+    const rate=total?pct(100*cards/total):'—';
+    const residual=rows.filter(r=>r.hidden).length;
+    host.innerHTML=`<div class="q-facts">
+      <div>Presenze<b>${fmt(total)}</b></div>
+      <div>Schede consultabili<b>${fmt(cards)}</b></div>
+      <div>Minimizzate<b>${fmt(minimal.minimal)}</b></div>
+      <div>Consultabilità<b>${rate}</b></div></div>
+      <p>${rows.filter(r=>r.total>r.hidden).length} autorità su ${rows.length} hanno schede individuali. In ${residual} restano posizioni minimizzate.</p>
+      <div class="toolbar q-find"><label for="q-place">Autorità</label>
+      <input type="search" id="q-place" autocomplete="off" placeholder="Cerca per nome">
+      <label><input id="q-residual" type="checkbox"> Solo con posizioni minimizzate</label></div>
+      <p id="q-status" role="status"></p><div class="q-list">
+      <div class="q-head" aria-hidden="true"><b>Autorità</b><span>Presenze</span><span>Schede</span><span>Minime</span></div>
+      <div id="q-results"></div></div>
+      <p>Le schede misurano la consultabilità delle presenze pubblicate. La copertura delle fonti richiede anche il confronto con gli originali e la verifica di eventuali elenchi successivi.</p>
+      <p class="q-links"><a href="#robots">Monitoraggio delle fonti</a>
+      <button id="q-verify" type="button">Verifica controlli e originali</button></p>
+      <p role="status" id="q-evidence"></p>`;
+    let evidence=new Map();
+    const q=host.querySelector('#q-place'), only=host.querySelector('#q-residual');
+    const role={listed:'Iscritte',applicant:'Domande',listed_and_applicant:'Congiunto',operational_mixed:'Misto'};
+    const draw=()=>{
+      const query=normalizePrefectureSearch(q.value);
+      const subset=rows.filter(r=>(!only.checked||r.hidden)&&normalizePrefectureSearch(r.name+' '+r.key.replaceAll('-',' ')).includes(query));
+      host.querySelector('#q-status').textContent=subset.length?`${subset.length} autorità · ${fmt(subset.reduce((n,r)=>n+r.hidden,0))} presenze minimizzate`:'Nessuna autorità corrisponde ai filtri.';
+      host.querySelector('#q-results').innerHTML=subset.map(r=>`<details class="q-detail" data-place="${esc(r.key)}">
+        <summary><b>${esc(r.name)}</b><span><i>Presenze </i>${r.series.length?fmt(r.total):'—'}</span>
+        <span><i>Schede </i>${r.series.length?fmt(r.total-r.hidden):'—'}</span>
+        <span><i>Minime </i>${r.series.length?fmt(r.hidden):'—'}</span></summary>
+        <div>${evidenceSummary(evidence.get(r.key))}${r.series.map(({source:s,hidden})=>`<p><b>${esc(role[s.population_scope]||'Elenco')} · ${esc(s.register_key)}</b><br>
+          ${s.date_basis==='observation'?'Osservazione':'Riferimento della fonte'} del ${esc(displayDate(s.reference_date))} ·
+          ${fmt(s.presences-hidden)} schede su ${fmt(s.presences)} presenze${captureSummary(evidence.get(r.key)?.series.find(d=>d.source===s.source_key))}</p>`).join('')}
+        ${r.series.length?`<a href="#registry/${esc(r.key)}">Apri il registro di ${esc(r.name)}</a>`:'Nessuna serie pubblicata'}</div></details>`).join('');
+    };
+    const verify=host.querySelector('#q-verify'),note=host.querySelector('#q-evidence');
+    verify.addEventListener('click',async()=>{
+      verify.disabled=true;
+      note.textContent='Verifica della corrispondenza con gli elenchi pubblicati…';
+      try{
+        const {audit,data}=await qualityEvidence(rows);
+        const t=data.totals;
+        const open=[...host.querySelectorAll('details[open]')].map(d=>d.dataset.place);
+        evidence=audit;
+        draw();
+        for(const d of host.querySelectorAll('details'))d.open=open.includes(d.dataset.place);
+        note.innerHTML=`Confronto del ${esc(robotDate(data.checked_at))} · ${esc(t.complete_checks)} controlli completi su ${rows.length}.
+          ${esc(t.capture)} serie su ${esc(t.series)} abbinate per impronta. ${esc(t.missing_names)} schede senza denominazione.
+          Acquisizione entro 24 ore dal rilevamento del link in ${esc(t.within_24h)} dei ${esc(t.links_timed)} casi misurabili.
+          Ritardo di pubblicazione non misurabile. Apri un’autorità per i dettagli.
+          <a href="${base}qualita.md" target="_blank" rel="noopener">Rapporto</a> ·
+          <a href="${base}indicatori.csv" target="_blank" rel="noopener">Serie storica</a>`;
+        verify.hidden=true;
+      }catch{
+        note.textContent='Confronto indisponibile o relativo a un’altra versione. I conteggi del registro restano consultabili.';
+        verify.disabled=false;
+      }
+    });
+    q.addEventListener('input',draw);
+    only.addEventListener('change',draw);
+    draw();
+  }catch{
+    loadingData.delete('minime');
+    host.innerHTML='<p role="alert">Il saldo delle schede non è verificabile. Ricarica la pagina per riprovare.</p>';
+  }
+}
+
+
 function qualityContent(D){
   return section('CONTROLLI E LIMITI',`<p>I controlli verificano che i documenti corrispondano alle copie approvate, che le righe siano lette senza omissioni note e che i dati pubblici rispettino i campi autorizzati.</p><p>La stessa impresa può essere presente in più elenchi. Il numero delle presenze non misura il numero di imprese distinte. Una scadenza riportata o l’assenza da una successiva edizione non dimostrano da sole la perdita dell’iscrizione.</p><p>Le verifiche sulla posizione geografica degli indirizzi sono separate. I risultati del caso Cosenza non dimostrano la qualità dell’intero archivio.</p>`)+section('DOCUMENTAZIONE TECNICA',`<ul><li><a href="${esc(D.audit.validation_url)}" target="_blank" rel="noopener">Verifiche sugli indirizzi di Cosenza: campioni, risultati e limiti</a></li><li><a href="${esc(D.audit.architecture_url)}" target="_blank" rel="noopener">Modello dei dati e conservazione delle fonti</a></li><li><a href="${esc(D.audit.repository_url)}" target="_blank" rel="noopener">Codice e cronologia delle modifiche</a></li></ul>`);
 }
@@ -976,14 +1122,19 @@ function renderMethod(D){
     </details>
     <details class="coverage" id="method-quality"><summary>Qualità dei dati</summary>
       <p>Conserviamo il riferimento al documento e la data, verifichiamo la trascrizione e pubblichiamo i campi autorizzati. Riuniamo attività ripetute solo se gli altri dati coincidono secondo le regole della fonte.</p>
+      <div id="q-balance">Verifica delle presenze in corso…</div>
       ${qualityContent(D)}
     </details>`+
     section('Fonti ufficiali',`<div class="toolbar source-search"><label for="method-query">Cerca fonte</label>
       <input id="method-query" type="search" placeholder="Prefettura, elenco o registro" autocomplete="off">
       <span role="status" id="method-count"></span>
       <a href="${esc(PREFECTURES.meta.national_index_url)}" target="_blank" rel="noopener">Indice del Ministero dell’Interno</a>
-      <a href="#prefectures">Copertura per Prefettura</a></div>
+      <a href="#prefectures">Copertura per Prefettura</a><a href="#quality">Qualità del registro</a></div>
       <ul id="method-sources">${links}</ul>`);
+  const quality=$('#method-quality');
+  quality.addEventListener('toggle',()=>{
+    if(quality.open)showAccessBalance(quality.querySelector('#q-balance'));
+  });
   const query=$('#method-query');
   const items=$$('#method-sources li').map(el=>[el,normalizePrefectureSearch(el.textContent)]);
   function filterSources(){
