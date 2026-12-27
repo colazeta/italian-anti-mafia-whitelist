@@ -12,7 +12,11 @@ from replay_companies import _verified_pair
 from white_list_archive.publishing.presences import SELECTION, exports
 
 
-def measure(*, bundle=False, revised=False):
+def measure(*, bundle=False, revised=False, official=False):
+    from white_list_archive.publishing.official_names import candidates
+    from company_index import reason
+    corporate = []
+    metrics = Counter()
     from form_review import scan
     from company_index import restore_names
     analysis = Counter()
@@ -39,6 +43,10 @@ def measure(*, bundle=False, revised=False):
         registry, projection = _verified_pair(path, pin)
         # Match the exact scope of companies.project(registry, trial['changes']).
         scope = {'records': [r for r in registry['records'] if r['source_key'] in keys]}
+        if official or not bundle:
+            entries, counts = candidates(scope["records"], keys, companies, reason)
+            corporate.extend(entries)
+            metrics.update(counts)
         additions = defaultdict(list)
         stats = diagnose(scope, projection, projection, {'series': selected}, collect=additions)
         qualified += stats.get("qualified_for_review", 0)
@@ -61,9 +69,13 @@ def measure(*, bundle=False, revised=False):
         raise ValueError("Unbalanced corporate additions")
     payload = companies.encode(sorted(extra, key=companies.encode))
     new = companies.encode(sorted(extended, key=companies.encode))
+    names = companies.encode(sorted(corporate, key=companies.encode))
+    if official:
+        return names
     if bundle:
         return new if revised else payload
-    return dict(analysis=dict(analysis), revised_sha=companies.digest(new), revised_bytes=len(new),
+    return dict(official_sha=companies.digest(names), official_bytes=len(names), official_count=len(corporate),
+                official_fields=dict(metrics), analysis=dict(analysis), revised_sha=companies.digest(new), revised_bytes=len(new),
                 revised_count=len(extended), cohort_sha256=companies.digest(payload), cohort_bytes=len(payload),
                 suffix_markers=dict(detail), qualified_for_review=qualified,
                 replayed_series=len(seen), exclusions=sum(totals.values()),
