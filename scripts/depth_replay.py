@@ -79,7 +79,7 @@ def replay(key, directory):
         from white_list_archive.publishing import companies
         positions, diagnostics = [], {}
         history = {}
-        result = depth_salerno.review(sectors, pages, audit=audit, positions=positions, diagnostics=diagnostics, spacing=True, history=history)
+        result = depth_salerno.review(sectors, pages, audit=audit, positions=positions, diagnostics=diagnostics, spacing=True, history=history, contextual=True)
         tables._save(directory / "tables.json", json.dumps(history, ensure_ascii=False).encode())
         for role in ("listed", "applicant"):
             require(diagnostics.get(role + "_ready", 0) + diagnostics.get(role + "_review", 0) == result[role])
@@ -167,6 +167,11 @@ def run(key, directory, stage):
             require(sum(map(len, history[field])) == report[role + "_rows"])
         report["history_digest"] = retain(store, "source", encoded(dict(
             authority=key, observed_on="2026-12-26", receipts=proof, tables=history)))
+        try:
+            from small_editions import replacements
+            report["small_editions"] = replacements(store)
+        except Exception:
+            report["small_editions"] = {"unverified": True}
     return dict(authority=key, archive_readback_verified=True, files=len(proof), observed_on="2026-12-26",
                 reference_date=None, approved=False, publications=0, **report)
 

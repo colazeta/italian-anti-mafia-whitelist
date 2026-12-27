@@ -261,3 +261,15 @@ def test_salerno_spacing_projection_requires_clean_boundaries(reader):
     assert len(positions) == 1 and positions[0][2]["name"] == "ALFA SRL"
     assert requests[0][1] == "ALFA\u00a0SRL" and stats["applicant_review"] == 2
     assert not positions[0][2]["listed"]
+
+
+def test_contextual_application_only(reader):
+    row = application(reader, 21)
+    for name, count in (("TEST TEL SRL", 1), ("TEST TEL 123456 SRL", 0)):
+        row[1] = name
+        entries = []
+        reader._reconcile([], [tuple(row)], positions=entries, contextual=True)
+        assert len(entries) == count
+        if entries:
+            assert entries[0][2]["status"] == "documented_request"
+            assert entries[0][2]["name"] == name
