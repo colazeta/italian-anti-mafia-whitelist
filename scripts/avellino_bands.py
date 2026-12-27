@@ -34,3 +34,50 @@ def survey(store):
         except Exception:
             out[key] = "layout_unverified"
     return out
+
+
+def aligned_index(codes, dates, anchor):
+    matches = [i for i,c in enumerate(codes) if abs(c["top"]-anchor["top"]) < 4]
+    if len(matches) != 1:
+        return None
+    i = matches[0]
+    if sum(abs(d["top"]-codes[i]["top"]) < 4 for d in dates) != 1:
+        return None
+    return i
+
+
+def verify_anchors(store):
+    """Cross-check selected historical anchors by both ordinal and expiry."""
+    import pdfplumber
+    from white_list_archive.parsers.avellino_positioned import _date_spans, _text_in_band, _iso_date
+    from hashlib import sha256
+    selected = {19:"2026-09-15", 80:"2027-05-28", 87:"2026-12-22",
+                150:"2027-06-16", 183:"2027-03-26"}
+    results = {}
+    total = aligned = 0
+    with pdfplumber.open(BytesIO(store.read_digest_verified(PINS["listed"][0]))) as pdf:
+        for page in pdf.pages:
+            words = page.extract_words(use_text_flow=False,keep_blank_chars=False,x_tolerance=2,y_tolerance=3)
+            dates = sorted((d for d in _date_spans(words) if 600 <= d["x0"] < 675),key=lambda d:d["top"])
+            codes = sorted((w for w in words if 260 <= w["x0"] < 320 and
+                            re.fullmatch(r"[0-9]{11}|[A-Z0-9]{16}",w["text"])),key=lambda w:w["top"])
+            for anchor in dates:
+                total += 1
+                i = aligned_index(codes,dates,anchor)
+                if i is None:
+                    continue
+                aligned += 1
+                if total not in selected or _iso_date(anchor["value"]) != selected[total]:
+                    continue
+                y = codes[i]["top"]
+                before = y-codes[i-1]["top"] if i else 1000
+                after = codes[i+1]["top"]-y if i+1<len(codes) else 1000
+                if min(before,after)<7:
+                    continue
+                band = [w for w in words if abs(w["top"]-y)<4]
+                name = _text_in_band(band,100,260,0,page.height)
+                results[total] = dict(page=page.page_number, line=i+1,
+                    spelling=sha256(name.encode()).hexdigest(), words=len(name.split()))
+    if total != 383:
+        raise ValueError()
+    return dict(unique_alignment=aligned, anchors=results)

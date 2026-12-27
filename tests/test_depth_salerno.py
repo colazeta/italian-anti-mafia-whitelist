@@ -331,3 +331,12 @@ def test_avellino_counts_only_aligned_columns(reader):
     words = [dict(x0=265, top=20, text="0"*11),dict(x0=278, top=40, text="1"*11),
              dict(x0=620, top=22, text="01/10/2026"),dict(x0=710, top=40, text="01/10/2026")]
     assert counts(words,260,320,600,675) == dict(codes=2,dates=1,aligned=1)
+
+
+def test_avellino_alignment_is_bijective(reader):
+    from avellino_bands import aligned_index
+    date = dict(top=12)
+    assert aligned_index([dict(top=10)], [date], date) == 0
+    assert aligned_index([dict(top=10),dict(top=14)], [date], date) is None
+    assert aligned_index([dict(top=10)], [date,dict(top=8)], date) is None
+    assert aligned_index([dict(top=20)], [date], date) is None

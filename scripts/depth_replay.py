@@ -164,6 +164,11 @@ def run(key, directory, stage):
         from observation_history import encoded, retain
         from avellino_bands import survey
         report["avellino_columns"] = survey(store)
+        try:
+            from avellino_bands import verify_anchors
+            report["avellino_alignment"] = verify_anchors(store)
+        except Exception:
+            report["avellino_alignment"] = "unverified"
         history = json.loads(tables._read(directory / "tables.json", tables.LIMIT))
         for field, role in (("sectors", "listed"), ("applications", "applicant")):
             require(sum(map(len, history[field])) == report[role + "_rows"])
