@@ -352,3 +352,12 @@ Conservare nel deposito le posizioni con esiti diversi, le celle discordanti
 e tutte le righe per settore. La seconda lettura per sede facoltativa resta
 separata dal conteggio finché non è stata verificata la corrispondenza
 con le presenze già conteggiate.
+
+Il secondo controllo delle sette celle (#824 e #825) ha riprodotto lo
+stesso supplemento in due esecuzioni. Le due nuove letture riguardano
+Rimini e Reggio Emilia. Restano sospese le celle pagina/riga di tabella
+15/15, 27/14 e 43/5 di Reggio Emilia e 1/51 di Rimini, insieme a una
+denominazione di Trapani con il marcatore TEL. Nessuna inferenza da altre
+edizioni. Il supplemento sostituisce il precedente conservandone tutte
+le 171 correzioni e aggiungendone due. Gli identificativi di posizione
+e le date non cambiano.
