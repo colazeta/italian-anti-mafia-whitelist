@@ -94,8 +94,11 @@ def fetch(sha, entry):
 
 
 # Aggregate proof produced by the protected replay of the selected trial pairs.
-EXTRA_SHA = "fd7b21bad78ddd233bd2d7376850b66976a8d5600f1770b4894652906c25b69a"
-EXTRA_BYTES = 2341
+EXTRA_SHA = "234f170993c6b7ae92575695b68bb5d2851fd212082f4a93df39dd7d0478490c"
+EXTRA_BYTES = 5339
+EXTRA_COUNT = 28
+INTERNAL_COUNT = 103
+INTERNAL_SHA = "4b96b46a54fe917e71865d1b71c424f9d13e9a1579ae743bdc7bf09b5fe4d56d"
 EXTRA_TRIALS = {
     'biella-2026-12-14': 'ddc1f895a89b949a6a490713150300e9eb086e331d1279033a38910f60547c5b',
     'como-2026-12-15': '8d3ee6fa42d8eb9d1539308a41c5cb3a3b65d890a2a66d2ebd44d42696933197',
@@ -112,7 +115,7 @@ def checked_extra(body):
     if len(body) != EXTRA_BYTES or digest(body) != EXTRA_SHA:
         raise ValueError("Unreviewed replacement bytes")
     rows = json.loads(body)
-    if len(rows) != 13 or encode(sorted(rows, key=encode)) != body:
+    if len(rows) != EXTRA_COUNT or encode(sorted(rows, key=encode)) != body:
         raise ValueError("Unexpected replacement cohort")
     from white_list_archive.publishing.presences import fingerprint
     sources = {}
@@ -125,9 +128,10 @@ def checked_extra(body):
     for key, day, item in rows:
         src = sources[key]
         if (day != src["reference_date"] or key not in SUPERSEDED or companies._date(day) != day or not day
-                or item["name"] or item["form"] not in {"SRL", "SRLS", "SPA"}):
+                or item["form"] not in companies.FORMS):
             raise ValueError("Unexpected replacement metadata")
-        validate(dict(schema_version=1, series=[dict(
+        from white_list_archive.publishing.public_artifact import validate_index
+        validate_index(dict(schema_version=1, series=[dict(
             key=key, date=day, label=src["authority_name"], authority=src["authority_key"],
             register=src["register_key"], population=src["population_scope"],
             url=src["source_page_url"], total=src["expected_source_rows"], rows=[item])]))
@@ -160,7 +164,7 @@ def prepare_extra(directory):
     logging.disable(logging.CRITICAL)
     try:
         with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
-            body = measure(bundle=True)
+            body = measure(bundle=True, revised=True)
             checked_extra(body)
     except (Exception, SystemExit):
         raise ValueError("Reviewed replacement replay unavailable") from None
@@ -250,7 +254,7 @@ def retain(directory):
     for path in paths:
         sha = path.stem
         if sha == EXTRA_SHA:
-            title = "Integrazione di 13 presenze unipersonali"
+            title = "Riesame delle forme societarie nelle edizioni sostitutive"
             notes = f"Verifica e limiti {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/README.md"
         else:
             trial, pin = pins[sha]
@@ -544,7 +548,7 @@ def examples(records, selected, additions):
     shapes = defaultdict(Counter)
     labels = {"DI", "DEL", "DELLA", "DEI", "DE", "DA", "IN", "LIQUIDAZIONE",
               "A", "SOCIO", "UNICO", "CON", "UNIPERSONALE", "SEMPLIFICATA",
-              "SOCIETA", "COOPERATIVA", "CONSORTILE", "RESPONSABILITA", "LIMITATA"}
+              "SOCIETA", "BENEFIT", "AGRICOLA", "SOCIALE", "IN", "BREVE", "FORMA", "COOPERATIVA", "CONSORTILE", "RESPONSABILITA", "LIMITATA"}
 
     def mask(value):
         return " ".join(w if w in labels else "ACT" if w in current_index.ACTIVITY_WORDS
@@ -578,9 +582,13 @@ def examples(records, selected, additions):
         print(encode(dict(shape=category, examples=totals.most_common(5))).decode())
 
 
-def restore_names(registry, additions):
+def restore_names(registry, additions, *, expanded=False):
     """Preserve each literal name only when all occurrences agree."""
     from white_list_archive.publishing import public_artifact as current_index
+    def accepted(name):
+        stem = current_index.qualified_stem(name)
+        return bool(stem and (expanded or companies.corporate_name(stem)[1]))
+
     wanted = {item["identifier"] for entries in additions.values() for _, item in entries}
     values = defaultdict(set)
     flags = defaultdict(set)
@@ -589,9 +597,9 @@ def restore_names(registry, additions):
         key = companies._identifier(row)
         if key in wanted:
             name = row["name"]
-            values[key].add(name if current_index.qualified_stem(name) else "")
+            values[key].add(name if accepted(name) else "")
             per_source[row.get("source_key"), key].add(name)
-            if not current_index.qualified_stem(name):
+            if not accepted(name):
                 folded = companies._fold(name)
                 flags[key].add("link" if companies._LINK.search(folded) else
                                "ambiguous_words" if review_form(name) else "other_form")
@@ -600,7 +608,7 @@ def restore_names(registry, additions):
     for source, entries in additions.items():
         for identity, item in entries:
             names = values[item["identifier"]]
-            if len(names) > 1 and "" not in names and len({companies._fold(n) for n in names}) == 1:
+            if expanded and len(names) > 1 and "" not in names and len({companies._fold(n) for n in names}) == 1:
                 names = per_source[source, item["identifier"]]
             if len(names) == 1 and "" not in names:
                 name, = names
@@ -652,7 +660,7 @@ def build(preview=False, site=SITE):
     if digest(body) == REVIEWED_REGISTRY:
         additions = reviewed_additions(registry, base, data, additions)
         data, cohort = recover(data, additions)
-        restored = restore_names(registry, additions)
+        restored = restore_names(registry, additions, expanded=True)
         examples(registry["records"], original, additions)
         for group in data["series"]:
             group["rows"].sort(key=encode)
@@ -668,13 +676,40 @@ def build(preview=False, site=SITE):
         extra = []
         print("Preview only. Awaiting verified replacement supplement.")
     data, inserted = add_extra(data, extra)
-    print(encode(dict(replacement_recovered=inserted, replacement_reviewed=len(extra))).decode())
-    if preview and digest(body) == REVIEWED_REGISTRY:
+    print(encode(dict(replacement_recovered=inserted, replacement_reviewed=len(extra),
+                      replacement_names=sum(bool(row["name"]) for _, _, row in extra))).decode())
+    if digest(body) == REVIEWED_REGISTRY:
+        # Reproduce the reviewed set against the original dates even after
+        # refreshes, then retire superseded keys and check cross-edition IDs.
+        frozen = {s["key"] for s in base["series"]} - SUPERSEDED
+        if original != frozen:
+            _, internal = scan(registry["records"], frozen)
+        reviewed = [[s["key"], s["date"], row] for s in base["series"]
+                    for row in internal.get(s["key"], [])]
+        if len(reviewed) != INTERNAL_COUNT or digest(encode(sorted(reviewed, key=encode))) != INTERNAL_SHA:
+            raise ValueError("Unrecognised internal-form additions")
         taken = {r["identifier"] for s in data["series"] for r in s["rows"]}
-        approved = [[s["key"], s["date"], row] for s in data["series"]
+        approved = [[s["key"], s["date"], row] for s in data["series"] if s["key"] in original
                     for row in internal.get(s["key"], []) if row["identifier"] not in taken]
         print(encode(dict(internal_count=len(approved), internal_sha=digest(encode(sorted(approved, key=encode))))).decode())
+        new_ids = {row["identifier"] for _, _, row in approved}
+        literals = defaultdict(set)
+        for record in registry["records"]:
+            number = companies._identifier(record)
+            if number in new_ids:
+                literals[number].add(record["name"])
+        displayed = 0
+        for _, _, row in approved:
+            names = literals[row["identifier"]]
+            if len(names) == 1:
+                name, = names
+                if current_index.prefix_stem(name):
+                    row["name"] = name
+                    displayed += 1
+        print(encode(dict(internal_names=displayed)).decode())
         for s in data["series"]:
+            if s["key"] not in original:
+                continue
             s["rows"].extend(r for r in internal.get(s["key"], []) if r["identifier"] not in taken)
             s["rows"].sort(key=encode)
     result = report(data)
