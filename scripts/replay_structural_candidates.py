@@ -22,6 +22,10 @@ def check(store, job, previous):
             or receipt["capture_manifest_sha256"] != previous["capture_manifest_sha256"]
             or receipt["capture_id"] != previous["capture_id"]):
         raise ValueError("Unverified retention")
+    if receipt["review_status"] == "manual_attachment_review":
+        if job["authority_key"] != "forli-cesena" or receipt["records"] or receipt["qa_flags"] != ["possible_form"]:
+            raise ValueError("Unexpected attachment evidence")
+        return dict(review="possible_form", rows=0, private_readback=True)
     if not receipt["records"]:
         manifest, _, data = queue._verified_capture(store, dict(url=job["url"], state=job["capture"]))
         cfg = dict(job["config"], reference_date="", resource_url=job["url"], sha256=manifest["sha256"])
@@ -101,16 +105,6 @@ def main():
         if job["authority_key"] in {"palermo", "forli-cesena"} and "error" in result:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 result["profile"] = profile(job, store)
-            info = result["profile"]
-            if (job["authority_key"] == "forli-cesena" and info["pages"] == 1
-                    and not any(info[k] for k in ("tables", "cf", "digits", "registry"))
-                    and info["applicant"] and info["signature"] and info["blanks"] >= 3):
-                # Positive evidence of an unfilled form. Do not fabricate a record.
-                from white_list_archive.storage.private_observations import save_snapshot
-                digest = save_snapshot(store, dict(schema_version=1, review="form_candidate",
-                    capture=old["capture_manifest_sha256"], evidence=info, publication_approved=False))
-                result = dict(review="form_candidate", verified=bool(digest), profile=info)
-                errors -= 1
         print("successor_case", job["authority_key"], json.dumps(result, sort_keys=True))
     return int(errors > 0)
 
