@@ -322,3 +322,19 @@ restano fuori da questa verifica. Il riepilogo contiene solo aggregati.
 
 Il job installa anche `python-docx`, già compreso nelle dipendenze del progetto,
 perché il modulo condiviso di Gorizia lo importa al caricamento.
+
+### Riscontro delle pagine su sette serie ordinarie · #723
+
+Il censimento confronta le domande di Asti e le due popolazioni distinte
+di Avellino, Benevento e L’Aquila con i rispettivi PDF selezionati.
+I lettori emettono un record per ogni elemento accettato, in ordine di pagina.
+Si usano i conteggi effettivi di ogni pagina, incluse le pagine senza posizioni.
+Per Asti le iscritte raggruppano più righe settoriali e restano escluse.
+
+La prova richiede impronta esatta, ruolo e parser coerenti, profilo delle
+pagine, totale della selezione, ordinali consecutivi e confronto letterale
+per localizzatore. Non assegna righe fisiche. Un documento cambiato o
+irraggiungibile resta in sospeso. Confrontare in National semantic census
+le sette voci Source replay e Position backlog by scope con il
+[censimento precedente](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52380941737).
+Controllare anche gli altri ambiti e gli eventuali errori di rete.
