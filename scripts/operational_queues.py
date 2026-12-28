@@ -15,6 +15,26 @@ WORKFLOW = "transform-reviewed-captures.yml"
 ARCHIVE_WORKFLOW = "reviewed-successors.yml"
 
 
+# Keep in sync with the exact push exclusions in reviewed-successors.yml.
+# Bindings themselves still invalidate a census, even when only the robot sweep
+# produces its replacement. The national review reads the current ledger.
+INDEPENDENT_READBACKS = (
+    "data/catalog.csv",
+    "data/monitoring/source_population_evidence.csv",
+    "data/monitoring/source_population_evidence.json",
+    "scripts/replay_field_evidence.py",
+    "src/white_list_archive/semantic/locator_replay.py",
+    "src/white_list_archive/semantic/edition_positions.py",
+    "src/white_list_archive/semantic/office_positions.py",
+    "src/white_list_archive/semantic/table_positions.py",
+    "src/white_list_archive/semantic/position_contract.py",
+    "scripts/review_candidate_receipts.py",
+    "scripts/recover_candidate_cells.py",
+    "scripts/fiscal_name_evidence.py",
+    "src/white_list_archive/semantic/brescia_replay.py",
+)
+
+
 def api(path):
     # Job logs redirect to a short-lived signed URL. curl drops the GitHub
     # Authorization header on cross-host redirects. Never log the destination.
@@ -69,12 +89,11 @@ def require_compatible_inputs(run):
     head = run["head_sha"]
     if not re.fullmatch("[0-9a-f]{40}", head):
         raise ValueError("Untrusted transform")
-    # Only independently invoked diagnostics are outside the producer inputs.
     # No directory or wildcard exclusions. New scripts block until reviewed.
     diagnostics = (
         "national_quality", "verify_quality_snapshot",
         "preserve_salerno_review", "review_ferrara_sections", "review_temporal_evidence",
-        "replay_field_evidence", "verify_identity_history", "depth_workbooks", "depth_replay",
+        "verify_identity_history", "depth_workbooks", "depth_replay",
         "depth_ragusa", "depth_salerno", "depth_sondrio", "depth_varese", "depth_novara",
         "depth_latina", "depth_mantova", "depth_terni", "depth_vicenza",
     )
@@ -85,6 +104,7 @@ def require_compatible_inputs(run):
          "setup.py", "uv.lock",
          ".github/workflows/" + WORKFLOW, ".github/workflows/reviewed-successors.yml",
          ":(exclude)scripts/operational_queues.py",
+         *(f":(exclude){path}" for path in INDEPENDENT_READBACKS),
          *(f":(exclude)scripts/{name}.py" for name in diagnostics),
          ":(exclude)src/white_list_archive/acquisition/vercelli_archive_preflight.py"],
     ):

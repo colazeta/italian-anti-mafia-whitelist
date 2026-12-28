@@ -1,6 +1,6 @@
 # Automation ownership and recovery • #808
 
-Use #765 for progress and #795 for history delivery. The external three-hour cycle owns reconciliation and PR follow-up. Follow AGENTS.md first for pending history. Check the exact attempt and upstream job before treating a skipped step as a no-op. Never merge a queued branch on name alone.
+Use #765 for progress and #795 for history delivery. Codex owns reconciliation and PR follow-up while the former Work cycle is paused. Follow AGENTS.md first for pending history. Check the exact attempt and upstream job before treating a skipped step as a no-op. Never merge a queued branch on name alone.
 
 Actions owns robot policy refresh and the weekly transform. Inspect schedule, dispatch and workflow_run separately. Do not dispatch another transform for an active input. Read operational-queues.md for the matching artifacts. Distinguish private database availability, extraction and public release. Preserve independent evidence while a failed stage remains visible. Check the live revision and ledger independently.
 
@@ -19,6 +19,36 @@ Cron expressions use UTC. Check current workflow files for changes.
 
 - [prefecture-robots.yml](../../.github/workflows/prefecture-robots.yml) `17 4 * * 0`, `17 4 * * 1-6`, `17 16 * * *`
 - [transform-reviewed-captures.yml](../../.github/workflows/transform-reviewed-captures.yml) `43 18 * * 0`
+
+## Preparazione dopo un aggiornamento delle fonti (#225, #808)
+
+Quando cambiano i collegamenti in `reviewed_capture_bindings.json` insieme
+al catalogo e alle due copie di `source_population_evidence`, attendere
+`Prefecture robots`. Il suo completamento positivo avvia la preparazione
+delle edizioni e la trasformazione. Il cambio dei collegamenti impedisce
+il riuso del censimento precedente. Qualsiasi modifica concomitante a un
+lettore, al selettore o a un altro ingresso della preparazione mantiene
+anche il ricalcolo su push.
+
+Il catalogo serve alle proposte di distribuzione. La prova privata del
+censimento termina prima di produrle. La CI verifica il catalogo e i due
+riepiloghi. La coda legge il riepilogo JSON corrente. I controlli storici
+e fiscali autonomi mantengono i propri workflow. Verificare insieme gli
+elenchi puntuali di [preparazione](../../.github/workflows/reviewed-successors.yml)
+e [riuso](../../scripts/operational_queues.py) con
+`pytest -q tests/test_refresh_recovery.py tests/test_queue_turnaround.py`.
+Se un modulo diventa condiviso, toglierlo da entrambi gli elenchi.
+
+Esempio di recupero per #993, revisione `493953d`. La raccolta ha aggiornato
+`robot-state` tra il congelamento e il nuovo checkout. Il controllo della
+revisione ha fermato la [preparazione su push](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52393321583)
+e la [coda](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52394212936)
+ha rifiutato il risultato incompleto. Prima di rilanciare, verificare la
+[preparazione successiva alla raccolta](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52393971955)
+e il [riscontro della coda](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52395802211).
+In questo caso le sette coppie richiedevano ancora revisione del tracciato.
+Nessun credito di pubblicazione. Conservare il controllo della revisione
+anche in caso di modifiche miste o di raccolte concomitanti.
 
 ### Controllo delle riduzioni improvvise
 
