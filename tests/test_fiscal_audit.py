@@ -220,7 +220,7 @@ class AccessBalanceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 final.body(store, "0" * 64)
             rows = {12: ("A", "B", None, "001", datetime(2026, 1, 1), None, None)}
-            formulas = {(12, 5)}
+            formulas = {(12, 2), (12, 5)}
             cells = {(12, 1): "A", (12, 2): "B"}
             with patch.object(t, "_PREVIOUS", 1), patch.object(t, "_grid", return_value=(rows, formulas, cells)):
                 self.assertEqual(wb.terni(b"fixture"), {"listed": [("A", "001")]})
@@ -243,3 +243,17 @@ class AccessBalanceTest(unittest.TestCase):
         for delta in (dict(presences=245), dict(population_scope="listed"), dict(sha256="other")):
             self.assertFalse(capture_date_matches(dict(item, **delta), manifest, proof))
         self.assertFalse(capture_date_matches(item, manifest, {"catalogue_record_sha256": "other"}))
+
+    def test_ordered_gap_only_emits_the_unambiguous_side(self):
+        from collections import Counter
+        from white_list_archive.acquisition.rovigo_intake import _single_gap_review
+        right = [((0, 1, 2), ("Company", str(10000000000+i), "01/02/2025")) for i in range(10)]
+        pools = [Counter(cells[1] for _, cells in right)] * 2
+        readings = {"native": right + [None], "docbook": right}
+        fiscal = []
+        _single_gap_review(right + [right[-1]], right, pools, readings, True, fiscal=fiscal)
+        self.assertEqual(fiscal, [])
+        left = right + [((0, 1, 2), ("Extra", "09999999999", "02/02/2025"))]
+        result = _single_gap_review(left, right, pools, readings, True, fiscal=fiscal)
+        self.assertEqual(len(fiscal), result["candidate_keys"])
+        self.assertEqual(len(fiscal), 10)
