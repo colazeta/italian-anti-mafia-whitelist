@@ -167,7 +167,7 @@ def _applicant_cells(page, rendered, textpage, table, extracted, *, width_cols=9
     return pairs
 
 
-def _applicant_review(pages, expected, cutoff):
+def _applicant_review(pages, expected, cutoff, *, fiscal=None):
     """Never infer identity or status; withhold conflicts and repeated codes."""
     rows = []
     for page in pages:
@@ -199,6 +199,8 @@ def _applicant_review(pages, expected, cutoff):
             continue
         if date(2012, 1, 1) <= day <= cutoff:
             keys.add((''.join(primary[0].split()), code, day))
+    if fiscal is not None:
+        fiscal.extend((name, code) for name, code, _ in sorted(keys))
     result = dict(header_verified=True, exact_candidate_rows=exact, blank_agreement_rows=blank,
                   threshold_met=len(keys) >= 10)
     if result['threshold_met']:
@@ -216,7 +218,7 @@ def _literal_day(stamp):
         return None
 
 
-def _listed_review(pages, expected, cutoff):
+def _listed_review(pages, expected, cutoff, *, fiscal=None):
     """Count only independently concordant dated listing-source occurrences.
 
     This is neither a unique-enterprise census nor an active-status inference.
@@ -253,6 +255,8 @@ def _listed_review(pages, expected, cutoff):
             continue
         keys.add((''.join(primary[0].split()), code, registered))
     held = len(rows)-blank-len(keys)
+    if fiscal is not None:
+        fiscal.extend((name, code) for name, code, _ in sorted(keys))
     result = dict(header_verified=True, exact_candidate_rows=exact,
                   blank_agreement_rows=blank, threshold_met=len(keys) >= 10)
     if result['threshold_met']:
@@ -261,7 +265,7 @@ def _listed_review(pages, expected, cutoff):
     return result
 
 
-def document_profile(raw, role):
+def document_profile(raw, role, *, fiscal=None):
     """Two independent PDF text readers; no event dates or business values exported."""
     import pdfplumber
     import pypdfium2 as pdfium
@@ -347,12 +351,12 @@ def document_profile(raw, role):
             and result['explicit_update_date_clue'] == '2026-12-14'
             and counts['header_rows'] == counts['table_pages'] == n
             and applicant_pages is not None and len(applicant_pages) == n):
-        result['application_review'] = _applicant_review(applicant_pages, expected, date(2026, 12, 14))
+        result['application_review'] = _applicant_review(applicant_pages, expected, date(2026, 12, 14), fiscal=fiscal)
     if (role == 'listed' and result['population_heading_agreement']
             and result['explicit_update_date_clue'] == '2026-12-14'
             and counts['header_rows'] == counts['table_pages'] == n
             and listed_pages is not None and len(listed_pages) == n):
-        result['listing_review'] = _listed_review(listed_pages, expected, date(2026, 12, 14))
+        result['listing_review'] = _listed_review(listed_pages, expected, date(2026, 12, 14), fiscal=fiscal)
     result['physical_partition_reviewable']=(role != 'combined_check_only' and counts['table_pages']==n and counts['header_rows']==n and counts['unresolved_rows']==0 and counts['candidate_rows']>0 and counts['physical_rows']==counts['header_rows']+counts['candidate_rows'])
     return result
 
