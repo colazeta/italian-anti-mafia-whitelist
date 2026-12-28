@@ -1,4 +1,8 @@
-"""Finite read-only review of the exact 28 December Teramo discovery pair."""
+"""Finite read-only review of the exact 28 December Teramo discovery pair.
+
+The shared coverage classifier imports the publication registry and its
+Word reader; use the existing publication extra in the protected runtime.
+"""
 from contextlib import closing, redirect_stderr, redirect_stdout
 from hashlib import sha256
 from io import BytesIO, StringIO
