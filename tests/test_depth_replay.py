@@ -132,3 +132,14 @@ def test_spezia_no_audit_for_unbound_projection(check):
     from documentary_six import spezia_audit
     with pytest.raises(ValueError):
         spezia_audit([], b"", None)
+
+
+def test_uniform_research_records(check):
+    from documentary_six import project, research_applications
+    pairs = [("Zetarco Srl", "2026-10-15")] + [("Alfa Beta", "2026-11-03")] * 12
+    entries = project("la-spezia", pairs)
+    data = research_applications(entries, pairs)
+    assert data["domande"] == [dict(denominazione=n, data_domanda=d) for n, d in pairs]
+    for altered in (pairs[:-1], pairs[::-1], [("", pairs[0][1])] + pairs[1:]):
+        with pytest.raises(ValueError):
+            research_applications(entries, altered)
