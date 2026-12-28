@@ -27,3 +27,9 @@ La [fonte](https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-h
 Le [note ministeriali](https://www.interno.gov.it/it/note-legali) indicano CC BY 4.0 per i testi del sito salvo eccezioni. Verificare l'applicabilità alla tabella prefettizia e le eventuali condizioni particolari. Il controllo dei collegamenti HTML esatti fornisce un indizio, non decide la licenza. Prima di ogni riuso verificare la singola denominazione, indicare Prefettura, pagina di origine, ruolo, data di osservazione, modifiche e licenza applicabile. Escludere codici, sedi, date individuali e note. Mantenere il solo totale fino a una decisione documentata.
 
 Per ciascuna posizione il controllo riservato conserva il motivo tecnico principale e il riferimento interno alla proiezione verificata nella famiglia observations. La ricevuta audit_sha256 consente la rilettura con le stesse restrizioni dell'originale. I conteggi per motivo non identificano persone né stabiliscono la natura giuridica. Esaminare le forme non supportate sul documento originale e distinguere i termini di fantasia dai riferimenti personali prima di allentare un blocco.
+
+### La Spezia · serie di ricerca uniforme
+
+L’esportazione riservata contiene tutte le 13 domande con denominazione originale e data della domanda. La fonte e la data di osservazione valgono per l’intero gruppo. Il confronto con la proiezione esatta precede la scrittura. Nessun campo descrive il filtro applicato alla diffusione. Non deduplicare né interpretare una domanda come iscrizione.
+
+La ricevuta la_spezia_research del controllo protetto riporta il conteggio, la dimensione non compressa e l'impronta. Con accesso di lettura autorizzato recuperare history/v1/observations/<sha256>.json.gz, verificando lunghezza e impronta del JSON decompresso. La pagina Qualità dei dati rimanda alla tabella corrente della Prefettura, che può differire dalla copia storica. Il portale non riceve il file di ricerca.
