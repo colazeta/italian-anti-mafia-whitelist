@@ -1,14 +1,15 @@
 """Private, read-only comparison of four exact current Novara XLSX/PDF originals."""
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import redirect_stderr, redirect_stdout
-from datetime import datetime
+from datetime import date, datetime
 from hashlib import sha256
 from io import BytesIO, StringIO
 import json
 import logging
 from urllib.parse import urljoin
 
-from depth_novara import _grid, _header, _LISTING, _APPLICATION, _date
+from depth_novara import _grid, _header, _LISTING, _APPLICATION, _date, _valid, _ids, _key
+from white_list_archive.acquisition.new_authority_archive_probe import _header_role_columns
 from coverage_census import classify
 from successor_review import link_clues, _visible_hub_node
 from white_list_archive.storage.capture_catalogue import CaptureCatalogue
@@ -120,7 +121,26 @@ def row_key(row, fields, mapping):
     return (mapping, tuple(norm(v, date_cell=i in date_slots) for i, v in enumerate(row)))
 
 
-def bound_rows(grids, role):
+def header_signature(row):
+    # Used only for all seven header cells, never for a company or ID.
+    return tuple("".join(norm(v).casefold().split()) for v in row)
+
+
+def workbook_headers(rows, blocked, role):
+    fields = _LISTING if role == "listed" else _APPLICATION
+    signatures = {}
+    for i, row in enumerate(rows, 1):
+        if i in blocked or len(row) != 7:
+            continue
+        header = _header(tuple(norm(v) for v in row), fields)
+        if header is not None:
+            sig = header_signature(row)
+            require(signatures.get(sig, header) == header)
+            signatures[sig] = header
+    return signatures
+
+
+def bound_rows(grids, role, confirmed_headers=None):
     """Counts physical rows and full seven-cell multisets under explicit headers."""
     fields = _LISTING if role == "listed" else _APPLICATION
     counts = Counter()
@@ -138,10 +158,34 @@ def bound_rows(grids, role):
                 counts["other_width"] += 1
                 mapping = None
                 continue
-            header = _header(values, fields)
+            roles = _header_role_columns(values)
+            try:
+                header = _header(values, fields)
+            except ValueError:
+                header = None
             if header is not None:
                 counts["verified_headers"] += 1
                 mapping = None if i in blocked else header
+                continue
+            if confirmed_headers:
+                sig = header_signature(row)
+                if sig in confirmed_headers:
+                    counts["exact_workbook_header_matches"] += 1
+                    mapping = None if i in blocked else confirmed_headers[sig]
+                    continue
+                agreement = max(sum(a == b and bool(a) for a,b in zip(sig, expected))
+                                for expected in confirmed_headers)
+                if agreement >= 3:
+                    counts["unresolved_header_shared_cells_" + str(agreement)] += 1
+                    mapping = None
+                    continue
+            if len(roles) >= 3:
+                # A partially recognized role header must never become a body row.
+                counts["unresolved_header_role_rows"] += 1
+                for field in fields:
+                    if field not in roles:
+                        counts["header_missing_" + field] += 1
+                mapping = None
                 continue
             if mapping is None or i in blocked:
                 counts["unbound_or_masked"] += 1
@@ -174,17 +218,23 @@ def pdf_rows(raw):
     return grids, pages
 
 
-def compare(role, spreadsheet, pdf):
+def compare(role, spreadsheet, pdf, detail=None):
     # Keep one reader's safe physical results if the other format or header
     # fails. Only their complete bounded comparison can produce matched rows.
     result = {"full_population_verified": False}
     xkeys = pkeys = None
+    headers = {}
+    if detail is None:
+        detail = {}
     try:
         rows, masked, formulas, _ = _grid(spreadsheet, role, current=True)
         require(not any(len(str(value or "")) > 10_000 for row in rows for value in row))
         result.update(xlsx_physical_rows=len(rows), xlsx_formula_rows=len(formulas), xlsx_masked_rows=len(masked))
         try:
+            headers = workbook_headers(rows, masked | formulas, role)
             xkeys, xmetric = bound_rows([(rows, masked | formulas)], role)
+            detail["xlsx_rows"] = rows
+            detail["xlsx_keys"] = xkeys
             result["xlsx"] = xmetric
         except Exception:
             result["xlsx_binding"] = "unverified"
@@ -195,7 +245,9 @@ def compare(role, spreadsheet, pdf):
         result.update(pdf_pages=pages, pdf_tables=len(grids),
                       pdf_physical_rows=sum(len(rows) for rows, _ in grids))
         try:
-            pkeys, pmetric = bound_rows(grids, role)
+            pkeys, pmetric = bound_rows(grids, role, headers)
+            detail["pdf_rows"] = [row for rows, _ in grids for row in rows]
+            detail["pdf_keys"] = pkeys
             result["pdf"] = pmetric
         except Exception:
             result["pdf_binding"] = "unverified"
@@ -209,10 +261,72 @@ def compare(role, spreadsheet, pdf):
                   xlsx_only_bound_rows=sum((xkeys-common).values()), pdf_only_bound_rows=sum((pkeys-common).values()),
                   all_bound_rows_agree=bool(xkeys and xkeys == pkeys),
                   no_unresolved_multicell_rows=not (
-                      xmetric.get("unbound_or_masked", 0) or pmetric.get("unbound_or_masked", 0)
+                      any(k.startswith("unresolved_header") and v for metric in (xmetric,pmetric) for k,v in metric.items())
+                      or xmetric.get("unbound_or_masked", 0) or pmetric.get("unbound_or_masked", 0)
                       or xmetric.get("other_width", 0) or pmetric.get("other_width", 0)
                       or xmetric.get("missing_identity_cells", 0) or pmetric.get("missing_identity_cells", 0)))
     return result
+
+
+def strict_group_screen(detail):
+    """Count only groups with all occurrences matching in both exact formats.
+
+    This is still diagnostic: no section/date/role approval or current legal
+    status follows from the count. Unbound rows can only veto an identifier.
+    """
+    if any(not all(k in detail.get(role, {}) for k in ("xlsx_rows","xlsx_keys","pdf_rows","pdf_keys"))
+           for role in PINS):
+        return {"screen":"unverified"}
+    listed, applicants = detail["listed"], detail["applicant"]
+    common = listed["xlsx_keys"] & listed["pdf_keys"]
+    group = defaultdict(Counter)
+    for (mapping, row), n in common.items():
+        name, seat, code, start, end = (row[j] for j in mapping)
+        if not _valid(code):
+            continue
+        group[code.lstrip("0")][(mapping,row)] += n
+    veto_ids, veto_names = set(), set()
+    for fmt in ("xlsx","pdf"):
+        for row in applicants[fmt+"_rows"]:
+            for val in row:
+                veto_ids.update(_ids(val))
+                if val not in ("",None):
+                    veto_names.add(_key(val))
+    physical_ids = {fmt:Counter() for fmt in ("xlsx","pdf")}
+    physical_names = {fmt:Counter() for fmt in ("xlsx","pdf")}
+    for fmt in ("xlsx","pdf"):
+        for row in listed[fmt+"_rows"]:
+            ids = set().union(*(_ids(val) for val in row))
+            physical_ids[fmt].update(ids)
+            physical_names[fmt].update({_key(val) for val in row if val not in ("",None)})
+    counts = Counter(matched_valid_identifier_groups=len(group))
+    for code, rows in group.items():
+        n = sum(rows.values())
+        if len(rows) != 1:
+            counts["multiple_payload_groups_held"] += 1
+            continue
+        (mapping,row), = rows
+        name, seat, literal, start, end = (row[j] for j in mapping)
+        try:
+            first, last = date.fromisoformat(start), date.fromisoformat(end)
+        except ValueError:
+            counts["date_held"] += 1
+            continue
+        if not date(2012,1,1) <= first <= date(2026,12,28) <= last <= date(2028,12,28) or last <= first:
+            counts["date_held"] += 1
+            continue
+        if (not all(sum(c.isalpha() for c in value) >= 2 for value in (name,seat))
+                or any(val for j,val in enumerate(row) if j not in mapping)
+                or code in veto_ids or _key(name) in veto_names):
+            counts["field_or_applicant_overlap_held"] += 1
+            continue
+        if any(physical_ids[fmt][code] != n or physical_names[fmt][_key(name)] != n for fmt in ("xlsx","pdf")):
+            counts["unmatched_occurrence_held"] += 1
+            continue
+        counts["strict_diagnostic_groups"] += 1
+        counts["strict_diagnostic_occurrences"] += n
+    return dict(counts, diagnostic_only=True, sector_repetitions_verified=False,
+                non_linkability_approved=False, edition_approved=False)
 
 
 def run(loader, progress=None):
@@ -238,12 +352,14 @@ def run(loader, progress=None):
                   official_edition_date_approved=False, publications=0,
                   landing_catalogue_sha256=receipt, landing_evidence=links, receipts=receipts, roles={})
     # Read all five exact receipts before screening either population.
+    detail = {}
     for role, files in originals.items():
         progress["stage"] = role + "_cross_format"
         try:
-            result["roles"][role] = compare(role, files["xlsx"], files["pdf"])
+            result["roles"][role] = compare(role, files["xlsx"], files["pdf"], detail.setdefault(role, {}))
         except Exception:
             result["roles"][role] = {"comparison":"unverified"}
+    result["strict_group_screen"] = strict_group_screen(detail)
     return result
 
 
