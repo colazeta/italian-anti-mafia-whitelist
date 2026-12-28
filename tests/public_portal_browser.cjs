@@ -3,6 +3,7 @@ const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {createHash}=require('node:crypto');
+const {checkOverview}=require('./public_overview.cjs');
 const approvedManifestBytes=fs.readFileSync('data/publication/multi_prefecture_pilot.json');
 const approvedManifestBlob=Buffer.concat([
   Buffer.from('blob '+approvedManifestBytes.length),Buffer.from([0]),approvedManifestBytes
@@ -32,6 +33,9 @@ async function openArchive(page){
   fs.mkdirSync('test-results',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||undefined});
   try {
+    // Gate the overview on CI's actual generated Pages artifact, before the
+    // nominal register tests load any row files.
+    await checkOverview(browser);
     for(const width of [1440,390]){
       const page=await browser.newPage({viewport:{width,height:900}});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));

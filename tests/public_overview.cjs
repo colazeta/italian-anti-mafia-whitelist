@@ -6,15 +6,14 @@ const base='http://127.0.0.1:8765/';
 const read=name=>JSON.parse(fs.readFileSync('public-site/data/'+name+'.json'));
 const national=read('presenze'),minimal=read('minime'),directory=read('robots').robots;
 const number=text=>Number(text.replace(/\D/g,''));
-(async()=>{
-  const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||undefined});
-  try{
+async function checkOverview(browser){
     for(const width of [320,390,768,1024,1280,1440,2560]){
       const page=await browser.newPage({viewport:{width,height:840}});
       const heavy=[];
       page.on('request',req=>{if(/\/data\/(companies|registry)\.json$/.test(req.url()))heavy.push(req.url())});
       await page.goto(base);
       await page.locator('.overview-facts').waitFor();
+      assert.equal(await page.evaluate(()=>innerWidth),width,`Effective overview viewport ${width}`);
       const values=await page.locator('.overview-facts dd').allTextContents();
       assert.deepEqual(values.slice(0,3).map(number),[national.total,minimal.corporate,minimal.minimal]);
       const coverage=await page.locator('#overview-coverage').innerText();
@@ -54,6 +53,7 @@ const number=text=>Number(text.replace(/\D/g,''));
         assert.equal(page.url(),base+'#registry');
       }
       await page.close();
+      console.log(`Overview viewport ${width}: coverage, confirmation and regional navigation passed`);
     }
     const page=await browser.newPage();
     await page.route('**/data/minime.json',r=>r.fulfill({json:{...minimal,minimal:minimal.minimal+1}}));
@@ -84,5 +84,11 @@ const number=text=>Number(text.replace(/\D/g,''));
     await wrong.locator('#overview-coverage').waitFor();
     await wrong.close();
     console.log('Overview balances, no nominal download, regional routes, back, search and retry passed');
-  }finally{await browser.close()}
-})().catch(err=>{console.error(err);process.exitCode=1});
+}
+module.exports={checkOverview};
+if(require.main===module){
+  (async()=>{
+    const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||undefined});
+    try{await checkOverview(browser)}finally{await browser.close()}
+  })().catch(err=>{console.error(err);process.exitCode=1});
+}
