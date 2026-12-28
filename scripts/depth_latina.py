@@ -86,7 +86,7 @@ def _headers(rows):
     return result
 
 
-def _screen(listings, applications):
+def _screen(listings, applications, *, fiscal=None):
     # A conflict in any row, even a residual without a recognised name, vetoes
     # the whole key. No records are realigned to compensate for a missing cell.
     left, right = (buf[0] for buf in listings)
@@ -151,6 +151,9 @@ def _screen(listings, applications):
                 or len({item[2:] for item in group}) != 1
                 or positions != locations[key] or names[name] != positions):
             continue
+        if fiscal is not None:
+            _, _, fields, row = group[0]
+            fiscal.append((row[fields[0]], row[fields[2]]))
         selected += 1
         accepted += len(group)
     counts.update(listed=selected, listed_repetitions=accepted-selected, listed_excluded_rows=len(left)-accepted)
