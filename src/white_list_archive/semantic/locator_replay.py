@@ -255,7 +255,10 @@ def series_coverage(baseline, outcome=None):
             if pending or type(outcome["already_covered"]) is not int or outcome["already_covered"] != denominator:
                 raise ReplayMismatch("Already-covered denominator mismatch")
         elif len(outcome) == 1 and next(iter(outcome)) in {
-            "unsupported_resource", "missing_original", "unavailable", "changed_or_unverified"
+            "unsupported_resource", "missing_original", "unavailable", "changed_or_unverified",
+            "unavailable_access_denied", "unavailable_http_missing",
+            "unavailable_rate_limited", "unavailable_timeout",
+            "unavailable_service_error", "unavailable_other_http", "unavailable_transport",
         }:
             reason, held = next(iter(outcome.items()))
             if type(held) is not int or held != pending or not pending:

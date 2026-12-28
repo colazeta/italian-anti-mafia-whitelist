@@ -285,3 +285,17 @@ La [coppia selezionata del 18 dicembre](../sources/brindisi-2026-12-18-c6d582113
 Nel deposito privato ogni posizione rimanda a pagina, riga di griglia progressiva nella pagina e coordinate di denominazione e campo fiscale, anche per i settori ripetuti. Il secondo lettore confronta le celle sulle stesse coordinate. Il conteggio `aligned` richiede concordanza di entrambe le celle in tutte le occorrenze, al netto di spazi e maiuscole. Il solo recupero automatico ammesso per un campo senza token riguarda la spaziatura quando il secondo lettore trova un singolo valore integro con carattere di controllo valido. Il campo di nove cifre resta grezzo. La prova privata include anche il risultato precedente. Una divergenza non produce una nuova identità.
 
 A livello nazionale `cf_valid` e `vat_valid` contano le posizioni con almeno un valore del tipo indicato che supera il controllo formale. `both_valid` richiede entrambi, anche se il valore coincide. `mixed_number_valid` riguarda un numero valido di tipo incerto. Le categorie possono sovrapporsi. Le ricevute prive di righe di dettaglio restano escluse da questi indicatori. Nessun conteggio attribuisce la titolarità o autorizza la pubblicazione.
+
+Il 28 dicembre 2026 il [censimento](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52278635649/job/161673070659)
+ha mantenuto le 18.843 posizioni osservate e 10.113 derivate ma non ha
+riprodotto le 24.208 localizzazioni ottenute nel
+[turno precedente](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52162638220/job/161298910266).
+Il selettore e i lettori erano invariati. Il precedente motivo generico
+`unavailable` non consente di distinguere rifiuto, indisponibilità e timeout.
+I nuovi esiti ammessi distinguono accesso negato, risposta HTTP 404/410,
+limitazione, timeout, errore di servizio, altra risposta HTTP e trasporto.
+Non si registra l'URL, il messaggio o il corpo della risposta. Una risposta
+404/410 non dimostra l'assenza del documento. Non si aggiungono tentativi né
+si aggirano rifiuti. Il riepilogo segnala esplicitamente le osservazioni
+trattenute per recupero fallito, senza attribuire loro nuove posizioni.
+La quadratura per serie e nazionale e i pin delle fonti non cambiano.
