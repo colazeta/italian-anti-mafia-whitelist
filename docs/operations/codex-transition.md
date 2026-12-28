@@ -110,3 +110,6 @@ Le modifiche al workflow di preparazione stesso attivano una verifica protetta.
 
 Per il confronto delle 51 denominazioni omesse a Savona e delle due
 intestazioni storiche di Pordenone seguire la [verifica delle edizioni](savona-name-proof.md).
+
+Per le condizioni di distribuzione della sola coppia societaria di Savona
+seguire la [procedura di consegna del supplemento](savona-supplement.md).

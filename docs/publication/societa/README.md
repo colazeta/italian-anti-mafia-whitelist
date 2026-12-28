@@ -2,6 +2,13 @@
 
 Lo scopo è rendere verificabili le presenze delle società negli elenchi delle Prefetture per ricerca e monitoraggio civico. Ogni riga rappresenta un’osservazione della fonte. Una domanda non equivale a un’iscrizione. Un’assenza non consente deduzioni sullo stato di un’impresa.
 
+## Supplemento di Savona · edizione del 23 dicembre 2026
+
+La [decisione sulle 51 denominazioni](supplements/savona-2026-12-23.md)
+è limitata alle 134 schede della stessa edizione, dopo controllo delle
+esclusioni nazionali. La pubblicazione effettiva richiede la
+[verifica della consegna](../../operations/savona-supplement.md).
+
 ## Regole attive per le denominazioni · 27 dicembre 2026
 
 Il curatore ha richiesto la pubblicazione delle ragioni sociali integrali

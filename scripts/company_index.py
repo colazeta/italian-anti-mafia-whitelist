@@ -524,9 +524,20 @@ def prepare_documentary(directory):
     return len(missing)
 
 
+def savona_supplement(pins):
+    # No supplemental authority follows from the historical worksheet.
+    folder = ROOT / "supplements"
+    if not folder.exists() and not folder.is_symlink():
+        return None
+    from savona_supplement import load
+    return load(ROOT, pins)
+
+
 def probe():
-    missing = False
-    for sha, entry in reviews().items():
+    pins = reviews()
+    supplement = savona_supplement(pins)
+    missing = supplement.missing() if supplement else False
+    for sha, entry in pins.items():
         try:
             fetch(sha, entry)
         except HTTPError as exc:
@@ -538,7 +549,9 @@ def probe():
 
 def prepare(directory, *, include_extra=False):
     generated = (prepare_extra(directory) + prepare_salerno(directory) + prepare_documentary(directory)) if include_extra else 0
-    for sha, entry in reviews().items():
+    pins = reviews()
+    supplement = savona_supplement(pins) if include_extra else None
+    for sha, entry in pins.items():
         receipt = ROOT/'review_receipts'/entry[0].name
         if receipt.exists() or receipt.is_symlink():
             from verify_company_review_receipts import verify
@@ -557,6 +570,8 @@ def prepare(directory, *, include_extra=False):
         with (directory/(sha+'.json')).open('xb') as f:
             f.write(body)
         generated += 1
+    if supplement:
+        generated += supplement.prepare(directory)
     output('generated', generated)
     print('New verified corporate files', generated)
 
@@ -564,12 +579,19 @@ def prepare(directory, *, include_extra=False):
 def retain(directory):
     pins = reviews()
     paths = sorted(directory.iterdir())
+    ordinary = {EXTRA_SHA, SALERNO_SHA, NAMES_SHA, SMALL_SHA, *PDF_SERIES_ASSETS, *pins}
+    supplement = savona_supplement(pins) if any(path.stem not in ordinary for path in paths) else None
+    supplemental_sha = supplement.sha if supplement else None
     if not paths:
         raise ValueError('No verified corporate assets')
     for path in paths:
-        if path.is_symlink() or not path.is_file() or path.name != path.stem+'.json' or (path.stem not in (EXTRA_SHA, SALERNO_SHA, NAMES_SHA, SMALL_SHA) and path.stem not in PDF_SERIES_ASSETS and path.stem not in pins):
+        if (path.is_symlink() or not path.is_file() or path.name != path.stem+'.json'
+                or (path.stem not in ordinary and path.stem != supplemental_sha)):
             raise ValueError('Unexpected corporate asset')
-        if path.stem == SMALL_SHA:
+        if path.stem == supplemental_sha:
+            supplement.selection()
+            supplement.checked(path.read_bytes())
+        elif path.stem == SMALL_SHA:
             checked_small(path.read_bytes())
         elif path.stem == NAMES_SHA:
             checked_names(path.read_bytes())
@@ -583,7 +605,10 @@ def retain(directory):
             checked(path.read_bytes(), *pins[path.stem])
     for path in paths:
         sha = path.stem
-        if sha == SMALL_SHA:
+        if sha == supplemental_sha:
+            title = "Savona · indice societario del 23 dicembre 2026"
+            notes = f"Denominazioni e limiti {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/supplements/savona-2026-12-23.md"
+        elif sha == SMALL_SHA:
             title = "Posizioni riconciliate nelle edizioni sostitutive"
             notes = "Grafie verificate sulle singole edizioni. Vedi #845."
         elif sha == NAMES_SHA:
@@ -606,7 +631,9 @@ def retain(directory):
                      f"Fonti, limiti e verifica {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/editions/{trial.stem}.md")
         # On retry, skip a release only after verifying the exact payload.
         def verify_remote():
-            if sha == SMALL_SHA:
+            if sha == supplemental_sha:
+                supplement.fetch()
+            elif sha == SMALL_SHA:
                 fetch_small()
             elif sha == NAMES_SHA:
                 fetch_names()
@@ -1172,7 +1199,8 @@ def build(preview=False, site=SITE):
     registry = json.loads(body)
     base = project(registry)
     supplements = []
-    for sha, entry in reviews().items():
+    pins = reviews()
+    for sha, entry in pins.items():
         try:
             supplements.append(fetch(sha, entry))
         except HTTPError as exc:
@@ -1378,6 +1406,11 @@ def build(preview=False, site=SITE):
                     or group["total"] != series["presences"] + amount):
                 raise ValueError("Structural exclusion mismatch")
             group["total"] = series["presences"]
+    from white_list_archive.publishing.minimal_positions import render
+    minimal = render(SELECTOR.parent, body, data)
+    supplement = savona_supplement(pins)
+    if supplement:
+        data = supplement.apply(data, national, minimal, preview)
     after = summary_names(data)
     coverage = {s["source_key"]: s.get("coverage", "national") for s in national["series"]}
     remaining = Counter()
@@ -1400,8 +1433,6 @@ def build(preview=False, site=SITE):
         raise ValueError('Unexpected index path')
     dest.write_bytes(encode(data))
     snapshot.verify(dest.read_bytes(),result,dest.name)
-    from white_list_archive.publishing.minimal_positions import render
-    minimal = render(SELECTOR.parent, body, data)
     from white_list_archive.publishing.access_audit import partition
     partition(national, data, json.loads(minimal))
     output('companies', dict(result, minimal_file=dict(bytes=len(minimal), sha256=digest(minimal))))
