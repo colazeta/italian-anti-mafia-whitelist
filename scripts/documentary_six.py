@@ -160,6 +160,19 @@ def spezia_audit(entries, raw, store):
                 cc_by="https://creativecommons.org/licenses/by/4.0" in links)
 
 
+def research_applications(entries, pairs):
+    """One restricted research record per verified request, with no screening labels."""
+    require(len(entries) == len(pairs) == 13)
+    rows = []
+    for i, ((source, day, item), (name, stamp)) in enumerate(zip(entries, pairs, strict=True), 1):
+        require(source == "la-spezia-observed-20261226" and day == "2026-12-26")
+        require(item["position"] == f"{source}/{day}/{i}" and item["status"] == "documented_request")
+        require(name.strip() and " ".join(name.split()) == item["name"] and stamp == item["application"])
+        rows.append(dict(denominazione=name, data_domanda=stamp))
+    return dict(schema_version=1, prefettura="La Spezia", osservazione=day,
+                fonte=OBSERVATIONS["la-spezia"]["url"], domande=rows)
+
+
 def replay(store, *, screening=None):
     from observation_history import retain
     result = {}
@@ -182,6 +195,11 @@ def replay(store, *, screening=None):
                 screening.update(screen_la_spezia(entries))
                 stage = "reuse_audit"
                 screening.update(spezia_audit(entries, raw, store))
+                stage = "research_readback"
+                research = research_applications(entries, pairs)
+                payload = companies.encode(research)
+                screening["research"] = dict(sha256=retain(store, "observations", payload),
+                                             rows=len(research["domande"]), size=len(payload))
             stage = "retention"
             result[key] = dict(digest=retain(store,"observations",body),size=len(body),
                                rows=len(entries),names=sum(bool(e[2]["name"]) for e in entries))
