@@ -565,3 +565,42 @@ def test_presence_backlog_refuses_crossed_evidence(monkeypatch):
     items[1]["report_verified"] = False
     with pytest.raises(ValueError, match="Incomplete replacement scope"):
         ops.presence_backlog(*items)
+
+
+@pytest.mark.parametrize("case", ["child", "fork", "unrelated", "merge", "wrong_sha", "completed",
+                                  "failed", "cancelled", "other_git_error", "missing_commit"])
+def test_checkout_precedes_new_archive_push(monkeypatch, case):
+    import json
+    from subprocess import DEVNULL
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/project")
+    old = dict(path=".github/workflows/reviewed-successors.yml", head_branch="main",
+               head_repository={"full_name": "owner/project"}, event="push", id=21, head_sha="a"*40,
+               status="completed", conclusion="success", run_attempt=1)
+    child = dict(old, id=22, head_sha="c"*40, status="pending", conclusion=None)
+    local = "b" * 40
+    if case == "fork":
+        child.update(head_repository={"full_name": "other/project"})
+    if case in {"completed", "failed", "cancelled"}:
+        child.update(status="completed", conclusion="success" if case == "completed" else case)
+    proof = dict(sha=child["head_sha"], parents=[dict(sha=local)])
+    if case == "unrelated":
+        proof["parents"][0]["sha"] = "d"*40
+    if case == "merge":
+        proof["parents"].append(dict(sha="e"*40))
+    if case == "wrong_sha":
+        proof["sha"] = old["head_sha"]
+    api = Mock(side_effect=[json.dumps({"workflow_runs": [child]}),
+                            "{}" if case == "missing_commit" else json.dumps(proof)])
+    monkeypatch.setattr(ops, "api", api)
+    git = Mock(side_effect=[SimpleNamespace(returncode=c) for c in
+                            ([0, 1, 0, 128] if case == "other_git_error" else [0, 1, 128])])
+    monkeypatch.setattr(ops.subprocess, "run", git)
+    monkeypatch.setattr(ops.subprocess, "check_output", Mock(return_value=local+"\n"))
+    with pytest.raises(ops.CensusInProgress if case == "child" else ValueError) as outcome:
+        ops.current_census(old, archive=True)
+    if case == "child":
+        assert outcome.value.run_id == 22 and outcome.value.resume_on == "preparation_completed"
+        assert api.call_args.args == ("commits/" + child["head_sha"],)
+        git.assert_called_with(["git", "merge-base", "--is-ancestor", child["head_sha"], "HEAD"],
+                               stdout=DEVNULL, stderr=DEVNULL)
+    assert not any("/logs" in c.args[0] for c in api.call_args_list)

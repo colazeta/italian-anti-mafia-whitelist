@@ -18,7 +18,8 @@ def api(path):
     # Job logs redirect to a short-lived signed URL. curl drops the GitHub
     # Authorization header on cross-host redirects. Never log the destination.
     label = "log" if path.endswith("/logs") else "jobs" if "/jobs?" in path else "run"
-    url = "https://api.github.com/repos/{}/actions/{}".format(os.environ["GITHUB_REPOSITORY"], path)
+    route = path if re.fullmatch("commits/[0-9a-f]{40}", path) else "actions/" + path
+    url = "https://api.github.com/repos/{}/{}".format(os.environ["GITHUB_REPOSITORY"], route)
     result = subprocess.run(
         ["curl", "--silent", "--location", "--proto", "=https", "--max-redirs", "3",
          "--retry", "2", "--max-time", "75", "--header", "@-", "--write-out", "%{http_code}", url],
@@ -58,6 +59,10 @@ def require_trusted_transform(run, *, allow_running=False, archive=False):
         raise ValueError("Untrusted transform")
 
 
+class UnknownAncestor(ValueError):
+    """The producer was not verifiably an ancestor of the local checkout."""
+
+
 def require_compatible_inputs(run):
     """Do not reuse a completed census across changed interpretation inputs."""
     head = run["head_sha"]
@@ -82,6 +87,8 @@ def require_compatible_inputs(run):
          ":(exclude)src/white_list_archive/acquisition/vercelli_archive_preflight.py"],
     ):
         code = subprocess.run(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode
+        if command[1] == "merge-base" and code:
+            raise UnknownAncestor("Changed refresh inputs")
         if command[1] == "diff" and code == 1:
             raise SupersededInputs("Changed refresh inputs")
         if code:
@@ -112,7 +119,24 @@ def current_census(run, *, archive=False):
         if not candidates or candidates[0]["head_sha"] == run["head_sha"]:
             raise ValueError("Changed refresh inputs") from None
         replacement, = candidates
-        return ready(replacement, archive=True)
+        try:
+            return ready(replacement, archive=True)
+        except UnknownAncestor:
+            # main may have advanced after checkout. Defer only to a trusted
+            # active producer on the immediate child. No logs, drafts or
+            # compatibility credit. Its completion starts a fresh checkout.
+            if (replacement["status"] not in {"queued", "requested", "waiting", "pending", "in_progress"}
+                    or replacement.get("conclusion") is not None):
+                raise
+            local = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+            child = replacement["head_sha"]
+            if not re.fullmatch("[0-9a-f]{40}", local) or local == child:
+                raise
+            commit = json.loads(api("commits/" + child))
+            if (commit.get("sha") != child or len(commit.get("parents", [])) != 1
+                    or commit["parents"][0].get("sha") != local):
+                raise
+            raise CensusInProgress(replacement) from None
 
 
 def select_transform():
@@ -505,7 +529,7 @@ SAFE_GUARDS = frozenset({
 
 
 def report_blocked(name, exc):
-    if type(exc) is SupersededInputs:
+    if type(exc) in (SupersededInputs, UnknownAncestor):
         exc = ValueError("Changed refresh inputs")
     reason = "unclassified"
     if (type(exc) in (ValueError, RuntimeError) and len(exc.args) == 1
