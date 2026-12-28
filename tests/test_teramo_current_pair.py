@@ -33,7 +33,11 @@ def html(module, *, hidden=False, swapped=False, duplicate=False):
 def test_link_roles_independently_agree(module):
     assert module.role_links(html(module)) == {"listed":True,"applicant":True}
     for change in ({"hidden":True},{"duplicate":True},{"swapped":True}):
-        assert not all(module.role_links(html(module,**change)).values())
+        evidence = {}
+        assert not all(module.role_links(html(module,**change), evidence).values())
+        assert evidence["independent_html"] == "parsed"
+        assert set(evidence["role_checks"]) == {"listed","applicant"}
+        assert all(type(count) is int for m in evidence["role_checks"].values() for count in m.values())
 
 
 def test_all_receipts_before_reading_any_document(module, monkeypatch):
@@ -48,7 +52,7 @@ def test_all_receipts_before_reading_any_document(module, monkeypatch):
              "2026-12-28T00:00:00+00:00","text/html")
     monkeypatch.setattr(module,"LANDING",landing)
     monkeypatch.setattr(module,"pins",pin)
-    monkeypatch.setattr(module,"role_links",lambda _:{"listed":True,"applicant":True})
+    monkeypatch.setattr(module,"role_links",lambda *_:{"listed":True,"applicant":True})
     seen=[]
     def load(p):
         seen.append(p[1]); return (marker if p==landing else raw[p[1].split("-")[0]],"receipt")
@@ -62,7 +66,7 @@ def test_all_receipts_before_reading_any_document(module, monkeypatch):
     out=module.run(load)
     assert out["both_current_roles_verified"] and out["publications"]==0 and not out["edition_approved"]
     assert out["roles"]["listed"]["independent_full_cell_screen"]["candidate_keys"]==12
-    monkeypatch.setattr(module,"role_links",lambda _:{"listed":True,"applicant":False})
+    monkeypatch.setattr(module,"role_links",lambda *_:{"listed":True,"applicant":False})
     seen.clear()
     progress = {}
     with pytest.raises(ValueError):
