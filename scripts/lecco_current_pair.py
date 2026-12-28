@@ -1,12 +1,13 @@
 """Read-only comparison of the exact Lecco December pair with the selected September originals."""
 from collections import Counter
-from contextlib import closing, redirect_stderr, redirect_stdout
+from contextlib import ExitStack, closing, redirect_stderr, redirect_stdout
 from datetime import date
 from hashlib import sha256
 from io import BytesIO, StringIO
 import json
 import logging
 import re
+import unicodedata
 from urllib.parse import urldefrag, urljoin
 
 import pdfplumber
@@ -172,20 +173,101 @@ def row_shape_flags(row, role):
                 outcome_shape=category)
 
 
+def date_box_eligible(b, role):
+    if role == 'listed':
+        return 378.8 <= b['x0'] <= 379.2 and 55 <= b['width'] <= 56
+    return 442.5 <= b['x0'] <= 443.5 and 52.6 <= b['width'] <= 53.2 and b['height'] > 20
+
+
+def box_tuple(b):
+    return b['x0'], b['top'], b['x1'], b['bottom']
+
+
+def residual_diagnostics(x, y, z, anchor):
+    """Fixed aggregate categories, without changing either accepted row set."""
+    result=Counter()
+    require(len(x)==len(y) and 7<=len(x)<=8)
+    if x[5] != anchor:
+        result['anchor_conflict'] += 1
+    if not x[0]:
+        result['primary_blank_name'] += 1
+    if x != y:
+        for i,(a,b) in enumerate(zip(x,y,strict=True),1):
+            if a==b:
+                continue
+            result[f'cell_{i}_difference'] += 1
+            an,bn=unicodedata.normalize('NFC',a),unicodedata.normalize('NFC',b)
+            if (an==bn):
+                result['unicode_canonical_only'] += 1
+            elif ''.join(an.split())==''.join(bn.split()):
+                result['whitespace_placement_only'] += 1
+            elif not a or not b:
+                result['one_reader_blank'] += 1
+            else:
+                result['other_literal_difference'] += 1
+    if z is None:
+        result['third_reader_unavailable'] += 1
+    elif z==x==y:
+        result['third_matches_both'] += 1
+    elif z==x:
+        result['third_matches_primary'] += 1
+    elif z==y:
+        result['third_matches_independent'] += 1
+    else:
+        result['third_matches_neither'] += 1
+    return result
+
+
+def third_anchors(page, role):
+    """Independent vector path census from MuPDF, not primary crop geometry."""
+    drawings = page.get_drawings()
+    require(len(drawings)<=12_000)
+    candidates=set()
+    for drawing in drawings:
+        if drawing.get('fill') not in ((1.0,1.0,1.0), (1.0,)):
+            continue
+        for item in drawing.get('items', ()):
+            if item[0]!='re':
+                continue
+            rect=item[1]
+            b=dict(x0=rect.x0,top=rect.y0,x1=rect.x1,bottom=rect.y1,width=rect.width,height=rect.height)
+            if date_box_eligible(b,role) and legacy._DATE.fullmatch(norm(page.get_textbox(rect))):
+                candidates.add(box_tuple(b))
+    return candidates
+
+
+def matched_anchors(left, right, tolerance=.25):
+    # Count only a unique one-to-one match, not close ambiguous duplicates.
+    links={a:[b for b in right if all(abs(x-y)<=tolerance for x,y in zip(a,b,strict=True))] for a in left}
+    counts=Counter(b for values in links.values() for b in values)
+    return sum(len(values)==1 and counts[values[0]]==1 for values in links.values())
+
+
 def profile(raw, role):
     require(role in BASE and raw.startswith(b'%PDF-'))
     specs = legacy._LISTED_SPECS if role == 'listed' else legacy._APPLICANT_SPECS
-    counters, rows = Counter(), Counter()
+    counters, rows, disagreements = Counter(), Counter(), Counter()
     dates_left, dates_right = set(), set()
-    with _PDFIUM, pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as doc:
+    with ExitStack() as stack, _PDFIUM, pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as doc:
+        try:
+            import fitz
+        except ImportError:
+            third = None
+        else:
+            third = stack.enter_context(fitz.open(stream=raw,filetype='pdf'))
+            require(len(third)==len(pdf.pages))
         require(0 < len(pdf.pages) == len(doc) <= 64)
         counters['pages'] = len(pdf.pages)
         for page_no, page in enumerate(pdf.pages):
+            third_page=third[page_no] if third is not None else None
             with closing(doc[page_no]) as rendered, closing(rendered.get_textpage()) as txt:
                 width,height = rendered.get_size()
                 require(page.rotation == rendered.get_rotation() == 0 and tuple(page.bbox) == (0,0,page.width,page.height)
                         and 0 < width <= 3000 and 0 < height <= 3000 and abs(width-page.width) <= .25
                         and abs(height-page.height) <= .25 and 0 <= txt.count_chars() <= 250_000)
+                if third_page is not None:
+                    require(third_page.rotation==0 and abs(third_page.rect.width-width)<=.25
+                            and abs(third_page.rect.height-height)<=.25 and third_page.rect.x0==third_page.rect.y0==0)
                 white = [b for b in page.rects if legacy._is_white_rect(b)]
                 require(len(white) <= 10_000)
                 counters['white_rectangles'] += len(white)
@@ -199,18 +281,14 @@ def profile(raw, role):
                         dates_right.update(_verona_labelled_margin_dates(txt.get_text_bounded(0,height-bottom,width,height-top,errors='strict')))
                 anchors = set()
                 for b in white:
-                    if role == 'listed':
-                        eligible = 378.8 <= b['x0'] <= 379.2 and 55 <= b['width'] <= 56
-                    else:
-                        eligible = 442.5 <= b['x0'] <= 443.5 and 52.6 <= b['width'] <= 53.2 and b['height'] > 20
-                    if not eligible:
+                    if not date_box_eligible(b,role):
                         continue
                     a, c = primary(b), independent(b)
                     valid_a, valid_c = bool(legacy._DATE.fullmatch(a)), bool(legacy._DATE.fullmatch(c))
                     if not valid_a and not valid_c:
                         continue
                     top,bottom = b['top'],b['bottom']
-                    bounds = (b['x0'],top,b['x1'],bottom)
+                    bounds = box_tuple(b)
                     if bounds in anchors:
                         counters['duplicate_anchor_rectangles'] += 1
                         continue
@@ -226,6 +304,15 @@ def profile(raw, role):
                     x,y = tuple(primary(cell) for cell in cells),tuple(independent(cell) for cell in cells)
                     if x != y or x[5] != a or not x[0]:
                         counters['full_cell_held'] += 1
+                        # Read at most ten disagreed rows per original with a
+                        # third text engine. Never convert the diagnostic into
+                        # a row admission; the original strict gate stays.
+                        if counters['full_cell_held']<=10:
+                            z=tuple(norm(third_page.get_textbox(fitz.Rect(*box_tuple(cell))))
+                                    for cell in cells) if third_page is not None else None
+                            disagreements.update(residual_diagnostics(x,y,z,a))
+                        else:
+                            disagreements['additional_held_unscreened']+=1
                         continue
                     counters['full_cell_agreement'] += 1
                     rows[x] += 1
@@ -235,9 +322,18 @@ def profile(raw, role):
                     counters['expiry_valid_calendar_rows'] += flags['expiry_valid_calendar']
                     counters['activity_shape_rows'] += flags['activity_shape']
                     counters['outcome_shape_'+flags['outcome_shape']] += 1
+                if third_page is not None:
+                    other=third_anchors(third_page,role)
+                    matched=matched_anchors(anchors,other)
+                    counters['third_anchor_candidates']+=len(other)
+                    counters['third_anchor_geometry_matches']+=matched
+                    counters['third_anchor_primary_unmatched']+=len(anchors)-matched
+                    counters['third_anchor_independent_unmatched']+=len(other)-matched
+                    counters['third_geometry_pages']+=1
                 page.close()
     counters['distinct_agreed_row_values'] = len(rows)
-    return dict(counts=dict(counters), agreed_margin_dates=sorted(dates_left & dates_right),
+    return dict(counts=dict(counters), residual_diagnostics=dict(disagreements),
+                third_engine_available=third is not None, agreed_margin_dates=sorted(dates_left & dates_right),
                 margin_date_disagreement=dates_left != dates_right), rows
 
 

@@ -119,6 +119,9 @@ def test_two_actual_pdf_engines_match_synthetic_whole_cells(m):
     assert result['counts']['date_anchor_candidates']==1
     assert result['counts']['full_cell_agreement']==1
     assert sum(private.values())==1
+    if result['third_engine_available']:
+        assert result['counts']['third_anchor_candidates']==1
+        assert result['counts']['third_anchor_geometry_matches']==1
     assert 'TEST-A' not in str(result)
 
 
@@ -137,3 +140,20 @@ def test_fragment_or_query_cannot_confirm_exact_link(m):
     r=m.role_links(markup(m).replace(url,url+b'?different=1'))['listed']
     assert r['independent_exact']==0 and r['independent_fragment_only']==0
     assert not r['annex_date_agrees']
+
+
+def test_residual_breakdown_never_returns_values_or_changes_agreement(m):
+    x=('TEST-A','Città','SYNTHETIC','12345678901','Sez. I','12.12.2026','12.12.2027','')
+    y=('TEST-A','Citta\u0300','SYN THETIC','12345678901','Sez. I','12.12.2026','12.12.2027','')
+    r=m.residual_diagnostics(x,y,x,'12.12.2026')
+    assert r['cell_2_difference']==r['cell_3_difference']==1
+    assert r['unicode_canonical_only']==r['whitespace_placement_only']==1
+    assert r['third_matches_primary']==1 and 'SYNTHETIC' not in str(r)
+    assert m.residual_diagnostics(x,y,None,'12.12.2026')['third_reader_unavailable']==1
+
+
+def test_third_anchor_matches_require_unique_bijection(m):
+    a=(0.0,0.0,20.0,40.0);b=(0.1,0.1,20.1,40.1);c=(0.2,0.2,20.2,40.2)
+    assert m.matched_anchors({a},{b})==1
+    assert m.matched_anchors({a},{b,c})==0
+    assert m.matched_anchors({a,b},{c})==0
