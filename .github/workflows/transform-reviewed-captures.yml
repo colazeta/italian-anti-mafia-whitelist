@@ -96,15 +96,21 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.sha }}
           fetch-depth: 1
       - name: Freeze one trusted code and robot-state revision for all shards
         id: freeze
         run: |
           set -euo pipefail
-          git fetch --no-tags origin robot-state
-          echo "code_revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          echo "robot_state_revision=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git fetch --no-tags origin refs/heads/robot-state
+          robot=$(git rev-parse --verify 'FETCH_HEAD^{commit}')
+          git cat-file -e "$robot:state.json"
+          echo "code_revision=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "robot_state_revision=$robot" >> "$GITHUB_OUTPUT"
+          printf 'Transform inputs %s-%s (%s) main=%s robot-state=%s\n' \
+            "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_EVENT_NAME" "$GITHUB_SHA" "$robot" \
+            | tee -a "$GITHUB_STEP_SUMMARY"
 
   database-probe:
     needs: freeze-inputs

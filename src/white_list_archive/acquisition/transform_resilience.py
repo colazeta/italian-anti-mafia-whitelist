@@ -8,7 +8,8 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 _IO_STAGES = frozenset({"archive_integrity", "capture_persistence", "capture_readback",
-                        "snapshot_reuse", "snapshot_persistence", "snapshot_readback"})
+                        "snapshot_reuse", "snapshot_persistence", "snapshot_readback",
+                        "candidate_lookup", "candidate_persistence"})
 _SQLSTATES = frozenset({"40001", "40P01", "08000", "08003", "08006", "57P01", "57P02", "57P03"})
 
 
@@ -29,19 +30,24 @@ def transient_io_failure(exc: Exception, stage: str) -> bool:
     return False
 
 
-def with_bounded_retry(operation: Callable[[], dict], progress: dict,
-                       *, sleep: Callable[[float], None] = time.sleep) -> dict:
+def retry_io[T](operation: Callable[[], T], progress: dict,
+                *, sleep: Callable[[float], None] = time.sleep) -> T:
     """Replay the idempotent archived-input operation at most three times."""
     for attempt in range(1, 4):
         progress["attempts"] = attempt
         try:
-            result = operation()
-            result["attempts"] = attempt
-            return result
+            return operation()
         except Exception as exc:
             if attempt == 3 or not transient_io_failure(exc, progress["stage"]):
                 raise
             sleep(2 ** (attempt - 1))
+
+
+def with_bounded_retry(operation: Callable[[], dict], progress: dict,
+                       *, sleep: Callable[[float], None] = time.sleep) -> dict:
+    result = retry_io(operation, progress, sleep=sleep)
+    result["attempts"] = progress["attempts"]
+    return result
 
 
 def quarantine_age(store: Any, job: dict, outcome: dict, *, now: datetime | None = None) -> dict:
