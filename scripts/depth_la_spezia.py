@@ -41,7 +41,7 @@ def _grids(raw, role):
     return result
 
 
-def _screen(records, applications):
+def _screen(records, applications, *, fiscal=None):
     names, codes = set(), set()
     groups, values = defaultdict(list), defaultdict(set)
     counts = Counter(listed_rows=0, listed_agree_rows=0, valid_code=0, complete_dates=0,
@@ -80,13 +80,15 @@ def _screen(records, applications):
         if (name in names or code.lstrip("0") in codes or len(values[name]) != 1
                 or len({s for s, _ in members}) != len(members) or len({r for _, r in members}) != 1):
             continue
+        if fiscal is not None:
+            fiscal.append((members[0][1][0], code))
         counts["listed"] += 1
         counts["listed_repetitions"] += len(members) - 1
     counts["listed_excluded_rows"] = counts["listed_rows"] - counts["listed"] - counts["listed_repetitions"]
     return dict(counts)
 
 
-def diagnostics(listed, applicant):
+def diagnostics(listed, applicant, *, fiscal=None):
     _require(len(listed) == PIN["byte_size"] and sha256(listed).hexdigest() == PIN["sha256"])
     _require(explicit_update_date(listed, "2026-12-26T00:08:40+00:00") == baseline.PAGE_UPDATED)
     _require(explicit_update_date(applicant, baseline.CAPTURED) == baseline.PAGE_UPDATED)
@@ -109,7 +111,7 @@ def diagnostics(listed, applicant):
             section = None
         records.extend((section, *row) for row in rows)
     _require(headers == 10 and len(records) == 349)
-    return dict(_screen(records, [a for a, _, _ in apps[1:]]), header_sections=headers)
+    return dict(_screen(records, [a for a, _, _ in apps[1:]], fiscal=fiscal), header_sections=headers)
 
 
 def review_metrics(counts):
