@@ -19,6 +19,7 @@ from white_list_archive.semantic.locator_replay import (
     coverage,
     replay,
     series_coverage,
+    scope_position_coverage,
 )
 
 
@@ -166,7 +167,12 @@ def main():
             or any(sum(v[k] for v in ledger.values()) != n for k, n in combined.items())
             or sum(residual.values()) != combined["unavailable"]):
         raise ValueError("Combined coverage denominator mismatch")
+    scopes = scope_position_coverage(sources, ledger)
+    if (sum(g["denominator"] for g in scopes) != len(registry["records"])
+            or any(sum(g[k] for g in scopes) != n for k, n in combined.items())):
+        raise ValueError("Scope coverage denominator mismatch")
     print("Combined position coverage", json.dumps(combined, sort_keys=True))
+    print("Position backlog by scope", json.dumps(scopes, sort_keys=True))
     download_held = sum(
         count for reason, count in residual.items()
         if reason == "unavailable" or reason.startswith("unavailable_")
@@ -190,6 +196,15 @@ def main():
                     "A completed census does not verify their physical positions.",
                     file=out,
                 )
+            print("\n### Position coverage by authority, register and population\n", file=out)
+            print("Authority | Register | Population | Series | Rows | Observed | Derived | Replayed row | Replayed page | Unlocated | Holds", file=out)
+            print(" | ".join(["---"] * 11), file=out)
+            for group in scopes:
+                print(" | ".join(map(str, (group["authority_key"], group["register_key"],
+                    group["population_scope"], group["series"], group["denominator"],
+                    group["observed"], group["derived"], group["replayed_row"],
+                    group["replayed_page"], group["unavailable"],
+                    json.dumps(group["unavailable_by_reason"], sort_keys=True)))), file=out)
             print("\n### Position coverage by selected edition\n", file=out)
             print("Series | Reference date | Rows | Observed | Derived | Replayed row | Replayed page | Unlocated | Verification path", file=out)
             print(" | ".join(["---"] * 9), file=out)
