@@ -332,6 +332,160 @@
       "byte_size": 208602,
       "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52381123926/job/162023974736",
       "replaces_sha256": "b2cce4c2d34db016a7b84ac83f71032acdf319c020e1bf881d923ef1d45601a3"
+    },
+    {
+      "authority_key": "messina",
+      "source_key": "messina-listed",
+      "population_scope": "listed",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/messina/evidenza/white-list",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-whitelist-iscritte-tutte-le-sezioni-online-18.12.2026.pdf",
+      "sha256": "d9add5621038fc856089dc5276845c0c13f450c3761336c3ac8ce55253838c51",
+      "byte_size": 1042578,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886",
+      "replaces_sha256": "cf1219ccdfb4f6abafd1bb23edf325fdb8dc16d5611a7498378aeed51754644e"
+    },
+    {
+      "authority_key": "messina",
+      "source_key": "messina-applicants",
+      "population_scope": "applicant",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/messina/evidenza/white-list",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/richieste-iscrizione-white-list-18.12.2026.pdf",
+      "sha256": "989e2d4f5d48919d45943b0ab2b48f8974319ccd7e4a3db4d27017e5287d5f1d",
+      "byte_size": 883182,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886",
+      "replaces_sha256": "852f8f59db96f134fae8e2f95ef3b75b041699a1eb4115639d5eb3a0c5e699e4"
+    },
+    {
+      "authority_key": "prato",
+      "source_key": "prato-listed",
+      "population_scope": "listed",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/prato/white-list-elenco-imprese-iscritte",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/78/2026-12/white_list_iscritti-22-12-2026.xlsx",
+      "sha256": "149dbf22d358902aaf21f518aa0062292e1ab42539d58564a9e8929cebb338bb",
+      "byte_size": 72469,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886",
+      "replaces_sha256": "f3d5644d57f9162d35de7f7f972deecda969824324d1b82c3cb3c21cac99c540"
+    },
+    {
+      "authority_key": "prato",
+      "source_key": "prato-applicants",
+      "population_scope": "applicant",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/prato/white-list-elenco-imprese-richiedenti-iscrizione",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/78/2026-12/elenco-imprese-richiedenti-iscrizione-21-12-2026.doc",
+      "sha256": "d422e8b02f2d1b252e56afb9efb7f028936a49de30d3a206b5fe7e5e48daf179",
+      "byte_size": 101376,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886",
+      "replaces_sha256": "cbf5c84522db544adb495272ebe170d105d35a9131e1853396b0584b7865a27d"
+    },
+    {
+      "authority_key": "foggia",
+      "source_key": "foggia-listed",
+      "population_scope": "listed",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/foggia/evidenza/white-list",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/43/2026-12/white-list-elenco-imprese-iscritte-aggiornato-al-22-12-2026.pdf",
+      "sha256": "d552067f33805df0b791f3324ca99ebb2a1f7391eca9a5f1a5f09c8c07a7915c",
+      "byte_size": 616044,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886",
+      "replaces_sha256": "313828d0d7fc0797920697841411503230a1a569e1eb8d41f93aec15908e5d5a"
+    },
+    {
+      "authority_key": "foggia",
+      "source_key": "foggia-applicants",
+      "population_scope": "applicant",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/foggia/evidenza/white-list",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/43/2026-12/elenco_imprese_richiedenti_iscrizione_elenco_fornitori_agg_22-12-2026.pdf",
+      "sha256": "e74993bbc5e08118ef6ef7d7f3e04588e426df71fdd1da04c474e5bc3090b193",
+      "byte_size": 805757,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886",
+      "replaces_sha256": "d76eab040fcb984dbabbff740296f9cd30b41ef028ba756d210d4b7d7df2f6d5"
+    },
+    {
+      "authority_key": "cuneo",
+      "source_key": "cuneo-listed",
+      "population_scope": "listed",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/cuneo/elenco-iscritti-white-liste-e-elenco-richiedenti-white-list",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/39/2026-12/elenco-iscritti-white-list.pdf",
+      "sha256": "25ad6d28e9f4f6425859af53b50d36a5f95c653f94f320d1fa4b35b48952cd3c",
+      "byte_size": 680744,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886",
+      "replaces_sha256": "3556b033acea0b035ad8f955973affa97637260c4abe233d53518e5c7a32a2f7"
+    },
+    {
+      "authority_key": "cuneo",
+      "source_key": "cuneo-applicants",
+      "population_scope": "applicant",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/cuneo/elenco-iscritti-white-liste-e-elenco-richiedenti-white-list",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/39/2026-12/elenco-richiedenti-iscrizione.pdf",
+      "sha256": "4af52b6bcd0ae2bfc33860c433fe997b7522a13e3d801b3cb3cafcbe694b905d",
+      "byte_size": 211633,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886",
+      "replaces_sha256": "25ee4f5fff0b0f6580396c27f3e73abfdcfa994bfe673e7a86ca33377e784cea"
+    },
+    {
+      "authority_key": "genova",
+      "source_key": "genova-listed",
+      "population_scope": "listed",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/genova/elenco-imprese-iscritte-white-list",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/wl-24-12-2026.pdf",
+      "sha256": "38fbeb109e5179f6685e46252cd9494483c4a8f1642e969c1d7063713cf65ccb",
+      "byte_size": 1043411,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886",
+      "replaces_sha256": "baf72de8d1f28943a8e9ec2bdd6e95213eacd0058cd6799a04e233c06d9e5403"
+    },
+    {
+      "authority_key": "genova",
+      "source_key": "genova-applicants",
+      "population_scope": "applicant",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/genova/elenco-imprese-iscritte-white-list",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/sez-richiedenti-24-12-26.pdf",
+      "sha256": "db411830af0781ccdbf54a350a6e7c327cd3fde9526bac614c5d79e509bd8c7d",
+      "byte_size": 332927,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886",
+      "replaces_sha256": "13ecfd8bea8616deea76349cd7592fd046d09f45e2b522c11dda1f084a4420a7"
+    },
+    {
+      "authority_key": "siracusa",
+      "source_key": "siracusa-listed",
+      "population_scope": "listed",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/siracusa/evidenza/white-list",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/10/2026-12/elenco-societa-iscritte-in-white-list-e-indicate-in-sezioni_22122026.pdf",
+      "sha256": "0d88fd9040c578f483e6214567270a9848091b8acb54975c0a408b5d0c2b5d1e",
+      "byte_size": 825232,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886",
+      "replaces_sha256": "90e6bc87e6a3c6cfc46871473565fae8858d252e4be7787915a21978b0b963a9"
+    },
+    {
+      "authority_key": "siracusa",
+      "source_key": "siracusa-applicants",
+      "population_scope": "applicant",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/siracusa/evidenza/white-list",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/10/2026-12/societa-richiedenti-iscrizione-white-list-provinciale_22122026.pdf",
+      "sha256": "f9b9dc8c28a1fc80409e2d79f9d5f519cd9c8088fae4d3c454692b3f96241e0c",
+      "byte_size": 287939,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886",
+      "replaces_sha256": "c2e49fa6dc16da383c017b1c4ebed7c493d8013d53ea58d813fe4b4187375ba2"
+    },
+    {
+      "authority_key": "catanzaro",
+      "source_key": "catanzaro-listed",
+      "population_scope": "listed",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/catanzaro/provvedimenti-whitelist-elenchi",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elencoditteiscritteinwhitelistal24122026.pdf",
+      "sha256": "a2292f3292c1aa332f9daa53266a4da68e9abe194ea5372213f5514c59f7b4d5",
+      "byte_size": 645203,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886",
+      "replaces_sha256": "8578a1b2d3ef0e2d71f1133381082d63d131182fd1b74c456cffe708ed94df7f"
+    },
+    {
+      "authority_key": "catanzaro",
+      "source_key": "catanzaro-applicants",
+      "population_scope": "applicant",
+      "landing_url": "https://prefettura.interno.gov.it/it/prefetture/catanzaro/provvedimenti-whitelist-elenchi",
+      "url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elencoditterichiedentiiscrizioneinwhitelistal24122026.pdf",
+      "sha256": "05c1789717781e97117c47d96530328af66d16bf3276b84a26c67f0e6f76cc49",
+      "byte_size": 320639,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886",
+      "replaces_sha256": "8c5b0ea684b20f0893016e4a528bac57fb2b05c40aa9669340bdf7bd7dab115c"
     }
   ]
 }
