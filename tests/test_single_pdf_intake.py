@@ -237,3 +237,44 @@ def test_treviso_unbound_rows_are_only_clues_after_independent_cell_agreement():
     assert residual_diagnostics == {"unbound_clue_page_number": 1, "unbound_clue_known_labels": 1,
                                     "unbound_unresolved": 1, "unbound_unaligned": 1}
     assert "PRIVATE" not in repr(residual_diagnostics)
+
+
+def test_treviso_alternative_evidence_is_unique_and_keeps_bad_fields_unknown():
+    header = ("ragione/denominazione sociale", "codice fiscale", "indirizzo", "data iscrizione")
+    cols = review._treviso_columns(header)
+    ceiling = "2026-12-28"
+    evidence = [
+        review._treviso_bound_key_evidence(("synthetic a", "00000000001", "via prova", "01/12/2050"), cols, ceiling, "date_range"),
+        review._treviso_bound_key_evidence(("synthetic b", "invalid", "via due", "01/12/2026"), cols, ceiling, "identifier_shape"),
+        review._treviso_bound_key_evidence(("synthetic c", "00000000002", "via tre", "01/12/2026"), cols, ceiling, None),
+    ]
+    assert evidence[0][3] is None
+    assert evidence[1][1] == ""
+    result = review._treviso_alternative_summary(evidence, 3)
+    assert result == {"date_unresolved_unique_documentary_key_clue": 1,
+                      "identifier_unresolved_unique_documentary_key_clue": 1}
+    assert "synthetic" not in repr(result) and "00000000001" not in repr(result)
+    assert review._treviso_alternative_summary(evidence, 4) == {"incomplete_bound_comparison": 1}
+    repeated = evidence + [evidence[0], evidence[1]]
+    assert review._treviso_alternative_summary(repeated, 5) == {"date_unresolved_held": 2,
+                                                              "identifier_unresolved_held": 2}
+
+
+def test_treviso_whole_row_geometry_does_not_promote_a_calendar_clue():
+    from collections import Counter
+    from types import SimpleNamespace
+    rows = [("28/12/2026", None)]
+    geometry = [SimpleNamespace(cells=[None, (0, 0, 2, 1)], bbox=(0, 0, 2, 1))]
+    def read(x, lower, right, upper, errors):
+        return "28/12/2026"
+    counts, occurrences, verified = Counter(), Counter(), set()
+    header_diagnostics, residual_diagnostics, margin_diagnostics = Counter(), Counter(), Counter()
+    review._table(rows, geometry, 2, 1, SimpleNamespace(get_text_bounded=read), "listed",
+                  "2026-12-28", counts, occurrences, verified, strict_headers=True,
+                  column_reader=review._treviso_columns, header_diagnostics=header_diagnostics,
+                  residual_diagnostics=residual_diagnostics, exact_payloads={}, page_number=1,
+                  margin_diagnostics=margin_diagnostics)
+    assert not counts and not occurrences and not verified
+    assert residual_diagnostics == {"unbound_unaligned": 1}
+    assert margin_diagnostics == {"whole_row_aligned_middle": 1, "whole_row_clue_calendar_only": 1}
+    assert "28/12/2026" not in repr(margin_diagnostics)
