@@ -7,7 +7,7 @@ from io import BytesIO, StringIO
 import json
 import logging
 import re
-from urllib.parse import urljoin
+from urllib.parse import urldefrag, urljoin
 
 import pdfplumber
 import pypdfium2
@@ -23,9 +23,11 @@ from successor_review import _visible_hub_node, _verona_labelled_margin_dates
 # Exact 28 December robot-state 82bd96a6e05a731057e0704d8095c5672abf5c04.
 HOST = 'https://prefettura.interno.gov.it'
 SOURCE = 'lecco-robot-discovery'
-LANDING = (HOST + '/it/prefetture/lecco/evidenza/white-list', '1d533265-457e-4303-9693-b109fba099f7',
-           'd30a25418c0b81ad0e4e048745ff07b9b5df607bb1a8200695f49d4d39081497', 107681,
-           '2026-12-28T13:32:48.498859+00:00', 'text/html', SOURCE)
+# The same robot-state document_observations binds both newly discovered
+# attachments to the role-specific page, not the generic White List hub.
+LANDING = (HOST + '/it/prefetture/lecco/white-list-elenco-imprese-iscritte', '109715cf-c77a-4105-aa20-37578e8e05e6',
+           '544cc20093c7649a6b61ad833962f5ad675ac1cb4514cf26167bd5c262f4d0ba', 81546,
+           '2026-12-28T13:32:40.667051+00:00', 'text/html', SOURCE)
 PAIR = {
     'listed': (HOST + '/sites/default/files/56/2026-12/all_a-attivita-elenco-ditte-non-soggette-a-tentativo-infiltr_mafiosa_8.pdf',
                '19c8f520-9df0-4316-9890-6f21fc244c25', '678bb7c57262274d754eef81ff2800bbc5fed6363623c6814764de5522659293',
@@ -111,7 +113,14 @@ def role_links(raw):
         a = label_clue(label[0]) if len(label) == 1 else None
         b = label_clue(' '.join(visible[0].itertext())) if len(nodes) == len(visible) == 1 else None
         match = bool(a is not None and a == b and a[0] == role)
+        # Match the robot's discovery locator only for diagnosis: stripping
+        # a fragment affects the hash target but cannot certify a visible link.
+        # Do not relax the existing strict exact-link requirement.
+        fragment_only = sum(urljoin(LANDING[0], node.get('href')) != url
+                            and urldefrag(urljoin(LANDING[0], node.get('href')))[0] == url
+                            for node in anchors)
         result[role] = dict(primary_exact=len(label), independent_exact=len(nodes),
+                            independent_fragment_only=fragment_only,
                             independent_visible=len(visible), annex_date_agrees=match,
                             landing_label_date=a[1] if match else None)
     return result
