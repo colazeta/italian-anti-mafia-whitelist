@@ -7,12 +7,49 @@ import os
 
 from company_index import SELECTOR, diagnose, reviews, suffix_group
 from suffix_markers import breakdown
-from white_list_archive.publishing import companies
+from white_list_archive.publishing import companies, documentary_depth as depth
 from replay_companies import _verified_pair
 from white_list_archive.publishing.presences import SELECTION, exports
 
 
-def partial_names():
+def _savona_proof(projection, stats):
+    """Prove the proposal changes only blank names in the 23 December derivative."""
+    from white_list_archive.publishing.official_names import FIELDS
+    allowed = {"restored", "multiplicity", "mixed_marker", "unresolved_text", "source_hold", "mismatch"}
+    if (set(stats) - allowed or any(type(n) is not int or n < 0 for n in stats.values())
+            or sum(stats.values()) != 51):
+        raise ValueError("Unexpected Savona name balance")
+
+    # The reviewed projection has no source_name fields. Reverse only the
+    # name enrichments and reproduce its exact bytes, including both roles.
+    original = []
+    changes = []
+    for group in projection["series"]:
+        rows = []
+        for row in group["rows"]:
+            if "source_name" in row:
+                if not row["name"] or group["key"] != "savona-listed":
+                    raise ValueError("Unexpected Savona name target")
+                changes.append([group["key"], group["date"], row])
+                row = {k: v for k, v in row.items() if k not in FIELDS}
+                row["name"] = ""
+            rows.append(row)
+        original.append(dict(group, rows=sorted(rows, key=companies.encode)))
+    baseline = companies.summary(dict(projection, series=original))
+    if (baseline["sha256"] != depth.SAVONA_INDEX_SHA or baseline["corporate"] != 134
+            or baseline["identifiers"] != 134 or baseline["names"] != 83
+            or len(changes) != stats.get("restored", 0)):
+        raise ValueError("Savona projection mismatch")
+
+    payload = companies.encode(sorted(changes, key=companies.encode))
+    return dict(edition=depth.SAVONA_DAY, trial_sha256=depth.SAVONA_TRIAL,
+                baseline_sha256=baseline["sha256"], cards=134, visible_before=83,
+                visible_proposed=83 + len(changes), remaining=51 - len(changes),
+                reasons=dict(stats), proposal_bytes=len(payload),
+                proposal_sha256=companies.digest(payload), publications=0)
+
+
+def partial_names(*, diagnostics=None):
     """Only enrich rows already present in the three partial projections."""
     from company_index import restore_edition_names
     from white_list_archive.publishing.presences import PARTIAL
@@ -30,7 +67,12 @@ def partial_names():
             raise ValueError("Partial population mismatch")
         blanks = [(s["key"], s["date"], row) for s in projection["series"]
                   for row in s["rows"] if not row["name"]]
-        stats.update(restore_edition_names(projection, registry["records"], set(counts), allow_repeated=True))
+        outcomes = restore_edition_names(projection, registry["records"], set(counts), allow_repeated=True)
+        if diagnostics is not None and path.stem == "savona-2026-12-23":
+            if sha != depth.SAVONA_TRIAL or pin["corporate_projection"]["sha256"] != depth.SAVONA_INDEX_SHA:
+                raise ValueError("Unbound Savona name review")
+            diagnostics["savona_name_review"] = _savona_proof(projection, outcomes)
+        stats.update(outcomes)
         result.extend([key, day, row] for key, day, row in blanks if row["name"])
         seen.add(path.stem)
     if seen != set(PARTIAL):
@@ -113,7 +155,8 @@ def measure(*, bundle=False, revised=False, official=False, exact=False, partial
     names = companies.encode(sorted(corporate, key=companies.encode))
     updated = companies.encode(sorted(corporate + local_entries, key=companies.encode))
     if partial or not bundle:
-        matched, holds = partial_names()
+        diagnostics = {}
+        matched, holds = partial_names(diagnostics=None if bundle else diagnostics)
         combined = companies.encode(sorted(corporate + local_entries + matched, key=companies.encode))
         if expanded or not bundle:
             from residual_review import proposals
@@ -145,7 +188,7 @@ def measure(*, bundle=False, revised=False, official=False, exact=False, partial
                 revised_count=len(extended), cohort_sha256=companies.digest(payload), cohort_bytes=len(payload),
                 suffix_markers=dict(detail), qualified_for_review=qualified,
                 replayed_series=len(seen), exclusions=sum(totals.values()),
-                reasons=dict(totals), publications=0)
+                reasons=dict(totals), publications=0, **diagnostics)
 
 
 if __name__ == '__main__':
