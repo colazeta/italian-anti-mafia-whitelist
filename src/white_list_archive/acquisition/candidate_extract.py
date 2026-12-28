@@ -404,7 +404,16 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
                     from white_list_archive.parsers.catania_candidate import parse_candidate_xlsx
                     batch = parse_candidate_xlsx(path, cfg)
                 else:
-                    batch = registry._parse_source(path, cfg)
+                    try:
+                        batch = registry._parse_source(path, cfg)
+                    except (RuntimeError, ValueError):
+                        if (path.suffix != ".pdf" or cfg["authority_key"] != job["authority_key"]
+                                or not candidate_pdf_tables.eligible_header_review(cfg)):
+                            raise
+                        # Preserve the predecessor hypothesis. The actual private
+                        # parser and review-only scope are recorded separately.
+                        batch = candidate_pdf_tables.parse(path, cfg, by_header=True)
+                        candidate_parser = candidate_pdf_tables.NAME
         if not isinstance(batch.records, list) or not batch.records:
             raise ValueError("Candidate parser returned no rows")
         revision = _parser_revision(batch, candidate_parser)
@@ -478,7 +487,7 @@ def _public(report: dict) -> dict:
                   "current_check_files", "current_check_attempts",
                   "historical_files", "historical_attempts",
                   "reused_quarantines", "unverified_attempts", "new_grid_documents",
-                  "new_grid_candidates", "new_grid_v2_documents", "new_grid_v2_rows", "new_grid_held_rows", "new_grid_partial_documents"):
+                  "new_grid_candidates", "header_recoveries", "header_rows", "new_grid_v2_documents", "new_grid_v2_rows", "new_grid_held_rows", "new_grid_partial_documents"):
         if field in report:
             result[field] = report[field]
     return result
@@ -544,6 +553,8 @@ def main(argv: list[str] | None = None) -> int:
              and "held_grid_rows" in r]
     report = {
         "new_grid_documents": len(grids),
+        "header_recoveries": sum("explicit_header_review" in r["qa_flags"] for r in grids),
+        "header_rows": sum(r["records"] for r in grids if "explicit_header_review" in r["qa_flags"]),
         "new_grid_v2_documents": sum(bool(r.get("grid_v2_layout")) for r in grids),
         "new_grid_v2_rows": sum(r["records"] for r in grids if r.get("grid_v2_layout")),
         "new_grid_candidates": sum(r["records"] for r in grids),
