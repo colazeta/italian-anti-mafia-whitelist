@@ -238,16 +238,97 @@ def third_anchors(page, role):
 
 def matched_anchors(left, right, tolerance=.25):
     # Count only a unique one-to-one match, not close ambiguous duplicates.
+    return len(unique_anchor_pairs(left,right,tolerance))
+
+
+def name_difference_class(a,b):
+    """Never return literal characters, names, hashes or edit positions."""
+    if a==b:
+        return 'equal'
+    if unicodedata.normalize('NFKC',a)==unicodedata.normalize('NFKC',b):
+        return 'compatibility_only'
+    if a.casefold()==b.casefold():
+        return 'case_only'
+    if any(c=='\ufffd' or unicodedata.category(c).startswith('C') for c in a+b):
+        return 'replacement_or_control'
+    def letters(v):
+        return ''.join(c for c in v if c.isalnum())
+    if letters(a)==letters(b):
+        return 'punctuation_or_spacing_only'
+    return 'alphanumeric_content_difference'
+
+
+def name_residual(x,y,z,anchor):
+    # The observed residual is the first cell only, not a basis for a general
+    # majority rule. All remaining literal fields, including identifier and
+    # date anchor, must agree. Keep this outside the strict row set.
+    if (len(x)==len(y)==len(z or ())==8 and z==x and x[0] and y[0]
+            and x[0]!=y[0] and x[1:]==y[1:] and x[5]==anchor):
+        return (x,y)
+    return None
+
+
+def unique_anchor_pairs(left,right,tolerance=.25):
     links={a:[b for b in right if all(abs(x-y)<=tolerance for x,y in zip(a,b,strict=True))] for a in left}
     counts=Counter(b for values in links.values() for b in values)
-    return sum(len(values)==1 and counts[values[0]]==1 for values in links.values())
+    return {a for a,values in links.items() if len(values)==1 and counts[values[0]]==1}
 
 
-def profile(raw, role):
+def semantic_shape_review(rows,held,role):
+    """Count literal historical-family field exceptions without exporting values."""
+    counts=Counter()
+    for row,n in rows.items():
+        # Never pass a private individual value to the safe summary.
+        if len(row) not in (7,8):
+            counts['unreviewable_geometry']+=n
+            continue
+        counts.update({f'strict_{k}':v*n for k,v in semantic_flags(row,role).items()})
+    for x,_ in held:
+        counts.update({f'corroborated_held_{k}':v for k,v in semantic_flags(x,role).items()})
+    return dict(counts)
+
+
+def semantic_flags(row,role):
+    flags=row_shape_flags(row,role)
+    out=dict(rows=1,unknown_outcome=int(flags['outcome_shape']=='other'),
+             invalid_primary_date=int(not flags['primary_valid_calendar']),
+             incomplete_activity=int(not flags['activity_shape']),
+             blank_activity=int(not row[4]), malformed_identifier_shape=int(not flags['strict_identifier_shape']))
+    if role=='listed':
+        out['invalid_expiry_date']=int(not flags['expiry_valid_calendar'])
+        out['historical_malformed_literal_pair']=int(not flags['strict_identifier_shape'] and
+            row[0] in legacy._REVIEWED_MALFORMED_LISTED_IDENTIFIERS and legacy._REVIEWED_MALFORMED_LISTED_IDENTIFIERS[row[0]]==row[3])
+        out['historical_blank_activity_name_and_pair']=int(not row[4] and row[0] in legacy._REVIEWED_BLANK_LISTED_ACTIVITIES
+            and row[0] in legacy._REVIEWED_MALFORMED_LISTED_IDENTIFIERS and legacy._REVIEWED_MALFORMED_LISTED_IDENTIFIERS[row[0]]==row[3])
+    elif flags['outcome_shape']=='denial_wording':
+        m=re.search(r'\bdel\s+(\d{2}[./]\d{2}[./]\d{4})$',row[-1],re.I)
+        try:
+            if not m:
+                raise RuntimeError()
+            legacy._strict_date(m.group(1),source_key='diagnostic',locator='diagnostic')
+            out['denial_date_shape_valid']=1
+        except RuntimeError:
+            out['denial_date_shape_unresolved']=1
+    return out
+
+
+def held_comparison(previous,current):
+    result=dict(previous_corroborated=len(previous),current_corroborated=len(current),same_literal_primary_name_and_identifier=False,
+                same_other_reader_name=False,same_all_other_literal_fields=False)
+    if len(previous)==len(current)==1:
+        a,b=previous[0];c,d=current[0]
+        result.update(same_literal_primary_name_and_identifier=bool(a[3]) and (a[0],a[3])==(c[0],c[3]),
+                      same_other_reader_name=b[0]==d[0],same_all_other_literal_fields=a[1:]==c[1:],
+                      previous_difference_class=name_difference_class(a[0],b[0]),current_difference_class=name_difference_class(c[0],d[0]))
+    return result
+
+
+def profile(raw, role, held_private=None):
     require(role in BASE and raw.startswith(b'%PDF-'))
     specs = legacy._LISTED_SPECS if role == 'listed' else legacy._APPLICANT_SPECS
     counters, rows, disagreements = Counter(), Counter(), Counter()
     dates_left, dates_right = set(), set()
+    held = []
     with ExitStack() as stack, _PDFIUM, pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as doc:
         try:
             import fitz
@@ -280,6 +361,7 @@ def profile(raw, role):
                         dates_left.update(_verona_labelled_margin_dates(page.crop((0,top,page.width,bottom)).extract_text() or ''))
                         dates_right.update(_verona_labelled_margin_dates(txt.get_text_bounded(0,height-bottom,width,height-top,errors='strict')))
                 anchors = set()
+                pending_name_residuals = {}
                 for b in white:
                     if not date_box_eligible(b,role):
                         continue
@@ -311,6 +393,9 @@ def profile(raw, role):
                             z=tuple(norm(third_page.get_textbox(fitz.Rect(*box_tuple(cell))))
                                     for cell in cells) if third_page is not None else None
                             disagreements.update(residual_diagnostics(x,y,z,a))
+                            candidate=name_residual(x,y,z,a) if role=='listed' else None
+                            if candidate is not None:
+                                pending_name_residuals[bounds]=candidate
                         else:
                             disagreements['additional_held_unscreened']+=1
                         continue
@@ -324,7 +409,9 @@ def profile(raw, role):
                     counters['outcome_shape_'+flags['outcome_shape']] += 1
                 if third_page is not None:
                     other=third_anchors(third_page,role)
-                    matched=matched_anchors(anchors,other)
+                    anchor_matches=unique_anchor_pairs(anchors,other)
+                    matched=len(anchor_matches)
+                    held.extend(pair for bound,pair in pending_name_residuals.items() if bound in anchor_matches)
                     counters['third_anchor_candidates']+=len(other)
                     counters['third_anchor_geometry_matches']+=matched
                     counters['third_anchor_primary_unmatched']+=len(anchors)-matched
@@ -332,8 +419,11 @@ def profile(raw, role):
                     counters['third_geometry_pages']+=1
                 page.close()
     counters['distinct_agreed_row_values'] = len(rows)
+    if held_private is not None:
+        held_private.extend(held)
     return dict(counts=dict(counters), residual_diagnostics=dict(disagreements),
-                third_engine_available=third is not None, agreed_margin_dates=sorted(dates_left & dates_right),
+                third_engine_available=third is not None, name_residual_corroborated_count=len(held),
+                semantic_shape_review=semantic_shape_review(rows,held,role), agreed_margin_dates=sorted(dates_left & dates_right),
                 margin_date_disagreement=dates_left != dates_right), rows
 
 
@@ -357,12 +447,13 @@ def run(loader, progress):
     result = dict(authority='lecco', diagnostic_only=True, publication_approved=False, edition_approved=False,
                   publications=0, landing_receipt=receipt, links=links, roles={})
     for role, tupled in originals.items():
-        findings, private = {}, {}
+        findings, private, held = {}, {}, {'previous':[],'current':[]}
         for version,(raw,proof) in tupled.items():
             progress['stage'] = role + '_' + version + '_profile'
-            findings[version],private[version] = profile(raw,role)
+            findings[version],private[version] = profile(raw,role,held[version])
             findings[version]['catalogue_receipt'] = proof
         findings['comparison'] = compare_rows(private['previous'],private['current'])
+        findings['held_name_comparison'] = held_comparison(held['previous'],held['current'])
         findings['previous_selected_count'] = BASE[role]
         findings['previous_anchor_denominator_matches'] = findings['previous']['counts'].get('date_anchor_candidates',0) == BASE[role]
         result['roles'][role] = findings
