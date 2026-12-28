@@ -35,6 +35,7 @@ on:
       - 'tests/test_brindisi_fiscal.py'
       - 'data/publication/archive_trials/brindisi-2026-12-18.json'
       - 'scripts/replay_structural_candidates.py'
+      - 'scripts/recover_candidate_cells.py'
       - 'src/white_list_archive/parsers/successor_candidates.py'
       - 'src/white_list_archive/parsers/taranto_html.py'
       - 'src/white_list_archive/acquisition/taranto_field_review.py'
@@ -91,6 +92,7 @@ on:
       - 'tests/test_brindisi_fiscal.py'
       - 'data/publication/archive_trials/brindisi-2026-12-18.json'
       - 'scripts/replay_structural_candidates.py'
+      - 'scripts/recover_candidate_cells.py'
       - 'src/white_list_archive/parsers/successor_candidates.py'
       - 'src/white_list_archive/parsers/taranto_html.py'
       - 'src/white_list_archive/acquisition/taranto_field_review.py'
@@ -198,7 +200,7 @@ jobs:
           fi
 
   replay-916:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[replay-916]')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[replay-916]') || contains(github.event.head_commit.message, '[recover-52385071265]'))
     runs-on: ubuntu-latest
     environment: evidence-archive
     timeout-minutes: 20
@@ -212,7 +214,7 @@ jobs:
           python-version: '3.13'
       - run: command -v antiword || (sudo apt-get update && sudo apt-get install -y antiword)
       - run: python -m pip install -e '.[publication,storage,database]'
-      - name: Verify private recovery on the eleven pinned structural refusals
+      - name: Verify private recovery on the selected frozen refusals
         env:
           EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
           EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
@@ -222,7 +224,12 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
           AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
           AWS_EC2_METADATA_DISABLED: 'true'
-        run: PYTHONPATH=src:scripts python scripts/replay_structural_candidates.py
+        run: |
+          if [[ "${{ contains(github.event.head_commit.message, '[recover-52385071265]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/recover_candidate_cells.py
+          else
+            PYTHONPATH=src:scripts python scripts/replay_structural_candidates.py
+          fi
 
   balance-922:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[balance-922]')

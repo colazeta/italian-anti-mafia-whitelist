@@ -74,7 +74,7 @@ def cohort():
     return cases
 
 
-def verified_bytes(store, shard, job, identity, stage, error):
+def verified_input(store, shard, job, identity, stage, error):
     key = queue._key(identity)
     _, start, end = WINDOWS[shard]
     modified = store.client.head_object(Bucket=store.config.bucket, Key=key)["LastModified"]
@@ -94,7 +94,11 @@ def verified_bytes(store, shard, job, identity, stage, error):
             or manifest["source_key"] != identity["capture_source_key"]
             or receipt["capture_manifest_sha256"] != queue._digest(manifest)):
         raise ValueError("Different capture")
-    return content
+    return content, receipt
+
+
+def verified_bytes(store, *case):
+    return verified_input(store, *case)[0]
 
 
 def grid_probe(path, cfg):
