@@ -29,6 +29,16 @@ _PARTITIONS = {
     "listed": dict(blank=9, header=10, record_candidate=1200, unresolved_multi=1, unresolved_single=23),
     "applicant": dict(header=1, application_without_identifier_candidate=91, unresolved_single=1),
 }
+# Current 28 December pair, protected physical census 52317081550.
+PINS_28 = {
+    "listed": ("f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5", 67535),
+    "applicant": ("20fa6c78c683dc39d89005c944e99e60cb7b579500cbb485cd7538c714c68327", 11314),
+}
+_PARTITIONS_28 = {
+    "listed": dict(blank=9, header=10, record_candidate=1200, unresolved_multi=1, unresolved_single=23),
+    "applicant": dict(header=1, application_without_identifier_candidate=95, unresolved_single=1),
+}
+_CAPTURE_28 = date(2026, 12, 28)
 _COMMON = {"name", "address", "secondary_office", "status"}
 _FIELDS = {"listed": _COMMON | {"identifier", "listing_date", "expiry_date"},
            "applicant": _COMMON | {"sector", "application_date"}}
@@ -85,11 +95,12 @@ def _check_xml(raw, path, rows):
     _require(seen == {(r.number, i) for r in rows for i, v in enumerate(r.values, 1) if v is not None})
 
 
-def _table(raw, role, stage):
+def _table(raw, role, stage, *, partitions=None, current=False):
+    partitions = _PARTITIONS if partitions is None else partitions
     stage[0] += 1
     summary, rows, _, _ = intake._read(raw, role)
     _require(summary["xml_reconciled"] and summary["row_partition_reconciled"]
-             and summary["active_sheet_visible"] and summary["row_partition"] == _PARTITIONS[role]
+             and summary["active_sheet_visible"] and summary["row_partition"] == partitions[role]
              and not any(summary[k] for k in ("formula_cells", "error_cells", "hidden_rows",
                                               "caption_role_conflicts", "distinct_caption_date_candidates"))
              and not summary["relationships"].get("external"))
@@ -120,8 +131,11 @@ def _table(raw, role, stage):
             continue
         _require(section > 0 and not pending)
         counts[section] += 1
-        data.append((section, row.number in merged, {k: row.values[i] for k, i in mapping.items()}))
-    _require(not pending and len(counts) == section == _PARTITIONS[role]["header"])
+        # On the new pair an unresolved multi-cell row remains in the
+        # veto/count input but never becomes an eligible occurrence.
+        held = current and row.kind not in {"record_candidate", "application_without_identifier_candidate"}
+        data.append((section, row.number in merged or held, {k: row.values[i] for k, i in mapping.items()}))
+    _require(not pending and len(counts) == section == partitions[role]["header"])
     return data
 
 
@@ -154,7 +168,7 @@ def _day(value):
     return intake._date(value)
 
 
-def _analyse(rows, role, veto=frozenset()):
+def _analyse(rows, role, veto=frozenset(), *, cutoff=_CAPTURE):
     names, identifiers, reasons = Counter(), Counter(), Counter()
     groups = defaultdict(list)
     for section, merged, row in rows:
@@ -173,13 +187,13 @@ def _analyse(rows, role, veto=frozenset()):
             start, end = _day(row["listing_date"]), _day(row["expiry_date"])
             if not _identifier(code):
                 reasons["identifier"] += 1
-            elif not start or not end or not _FIRST <= start <= _CAPTURE < end:
+            elif not start or not end or not _FIRST <= start <= cutoff < end:
                 reasons["date"] += 1
             else:
                 groups[tuple(sorted(row.items()))].append(section)
         else:
             when = _day(row["application_date"])
-            if not when or not _FIRST <= when <= _CAPTURE:
+            if not when or not _FIRST <= when <= cutoff:
                 reasons["date"] += 1
             elif intake._shape(row["sector"]) == "blank":
                 reasons["sector"] += 1
@@ -200,15 +214,15 @@ def _analyse(rows, role, veto=frozenset()):
     return {role: count, role + "_rows": len(rows), **{role + "_" + k: v for k, v in reasons.items() if v}}
 
 
-def _prior(raw, rows):
+def _prior(raw, rows, *, cutoff=_CAPTURE, expected=91):
     # Re-run the existing 2/1/4 reader and prove the exact same tuple set.
     # Neither a name match nor a stricter listing rule changes the application series.
     old = {(previous.clean(r[0]), previous.clean(r[1]), when.date())
            for r, when in previous.sheet_rows(BytesIO(raw), 2, 1, 4)
-           if _FIRST <= when.date() <= _CAPTURE}
+           if _FIRST <= when.date() <= cutoff}
     new = {(previous.clean(r["name"]), previous.clean(r["address"]), _day(r["application_date"]))
            for _, _, r in rows}
-    _require(new == old and len(old) == len(rows) == 91)
+    _require(new == old and len(old) == len(rows) == expected)
     return len(old)
 
 
@@ -239,3 +253,28 @@ def review(listed: bytes, applicants: bytes) -> dict:
     if min(result["listed"], result["applicant"]) < 10:
         raise ValueError("Vicenza check 11")
     return {k: result[k] for k in ("listed", "applicant", "listed_rows", "applicant_rows")}
+
+
+
+def profile_28(listed: bytes, applicants: bytes) -> dict:
+    """Exact current-pair review, no delivery or new legal-effect conclusion."""
+    stage = [0]
+    try:
+        with redirect_stdout(StringIO()), redirect_stderr(StringIO()), warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            pair = dict(listed=listed, applicant=applicants)
+            _require(all(type(b) is bytes and len(b) == PINS_28[role][1]
+                         and sha256(b).hexdigest() == PINS_28[role][0] for role,b in pair.items()))
+            listings = _table(listed, "listed", stage, partitions=_PARTITIONS_28, current=True)
+            applications = _table(applicants, "applicant", stage, partitions=_PARTITIONS_28, current=True)
+            stage[0] += 1
+            result = _analyse(applications, "applicant", cutoff=_CAPTURE_28)
+            result["applicant_strict"] = result["applicant"]
+            result["applicant"] = _prior(applicants, applications, cutoff=_CAPTURE_28,
+                                            expected=_PARTITIONS_28["applicant"]["application_without_identifier_candidate"])
+            stage[0] += 1
+            veto = {_name(r["name"]) for _,_,r in applications}
+            result.update(_analyse(listings, "listed", veto, cutoff=_CAPTURE_28))
+            return result
+    except Exception:
+        raise ValueError(f"Vicenza check {stage[0]}") from None

@@ -63,6 +63,8 @@ PAIRS = {
     "mantova": (("mantova-robot-discovery", "f3d207ed-d658-42fc-92d5-867704c4c37c"),),
     "terni": (("terni-robot-discovery", "1932dcf5-f04f-4502-aba1-d5df34379480"),),
     "vicenza": (("vicenza-listed", "728ad71f-dfe7-4078-bff6-c6cf85e23291"), ("vicenza-applicants", "f0040a4b-73f4-48e0-9da5-71da54b0c6f2")),
+    "vicenza-28": (("vicenza-listed", "1cb45b23-c224-4dc8-a35f-a111be542bb9"),
+                   ("vicenza-applicants", "ae5ea48e-8102-461c-833b-e6c9781d4532")),
 }
 METRICS = set(("listed applicant applicant_strict listed_rows applicant_rows review_distinct extra_listing_candidates "
                "text_listing_rows formula_rows layout_issues no_review no_note complete_dates exact_code "
@@ -127,6 +129,12 @@ def pins(key):
         from white_list_archive.acquisition.ragusa_archive_preflight import PINS, _FILES
         require([s for s, *_ in PINS] == ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "applicant"])
         return [dict(sha256=digest, byte_size=size, url=_FILES + name) for _, name, digest, size in PINS]
+    if key == "vicenza-28":
+        from depth_vicenza import PINS_28
+        base = "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/"
+        return [dict(url=base + name, sha256=PINS_28[role][0], byte_size=PINS_28[role][1])
+                for role, name in (("listed", "antimafia-white_list-imprese_iscritte_4.xlsx"),
+                                   ("applicant", "antimafia-white-list-imprese-richiedenti_6.xlsx"))]
     if key == "vicenza":
         # PAIRS and the private depth reader replay the reviewed 18 December
         # originals, not the current ingestion bindings. Preserve those inputs
@@ -169,6 +177,9 @@ def validate(metrics, key=None):
 
 def analyze(key, folder):
     docs = [checked((folder / f"{i}.bin").read_bytes(), pin) for i, pin in enumerate(pins(key))]
+    if key == "vicenza-28":
+        import depth_vicenza
+        return dict(counts=validate(depth_vicenza.profile_28(*docs)), candidate=False)
     if key == "nuoro":
         import depth_nuoro
         return dict(counts=validate(depth_nuoro.diagnostics(*docs), key), candidate=False)
@@ -235,6 +246,8 @@ def process(key, folder, progress):
             require(manifest["captured_at"][:10] == day and manifest["resolved_url"] == pin["url"])
         if key == "ragusa":
             require(manifest["captured_at"][:10] == "2026-12-26" and manifest["resolved_url"] == pin["url"])
+        if key == "vicenza-28":
+            require(manifest["captured_at"][:10] == "2026-12-28" and manifest["resolved_url"] == pin["url"])
         raw = checked(store.read_verified(manifest), pin)
         with (folder / f"{i}.bin").open("xb") as target:
             target.write(raw)
@@ -248,7 +261,7 @@ def process(key, folder, progress):
         require(type(metrics["refused"]) is int and 0 <= metrics["refused"] <= 20)
         return dict(authority=key, refused=metrics["refused"], candidate=False, approved=False)
     return dict(authority=key, evidence=evidence, counts=validate(metrics["counts"], key),
-                candidate=key not in {"nuoro", "rieti-26"} and metrics["candidate"] is True, approved=False, publications=0)
+                candidate=key not in {"nuoro", "rieti-26", "vicenza-28"} and metrics["candidate"] is True, approved=False, publications=0)
 
 
 def main(args):

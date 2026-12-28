@@ -106,3 +106,15 @@ def test_cohorts_and_rovigo_pin(check, monkeypatch, tmp_path):
     monkeypatch.setattr(check, "pins", lambda _: [])
     result = check.analyze("rieti-26", tmp_path)
     assert not result["candidate"] and result["counts"] == measures
+
+
+
+def test_vicenza_28_diagnostic_never_approves_current_pair(check, monkeypatch, tmp_path):
+    import depth_vicenza as vi
+    expected = check.pins("vicenza-28")
+    assert [(p["sha256"], p["byte_size"]) for p in expected] == [vi.PINS_28["listed"], vi.PINS_28["applicant"]]
+    assert check.PAIRS["vicenza-28"] != check.PAIRS["vicenza"]
+    monkeypatch.setattr(check, "pins", lambda key: [])
+    monkeypatch.setattr(vi, "profile_28", lambda: dict(listed=400, listed_rows=1201, applicant_rows=95, applicant=95))
+    result = check.analyze("vicenza-28", tmp_path)
+    assert result["counts"]["applicant"] == 95 and not result["candidate"]
