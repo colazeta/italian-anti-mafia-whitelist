@@ -399,3 +399,31 @@ righe. Per l'eventuale diffusione delle sole presenze minimizzate occorre
 verificare separatamente prove, riuso, rischio di identificazione, data di
 osservazione, assenza di doppio conteggio e corrispondenza dei file online.
 Nessuna approvazione o variazione del registro deriva dal controllo.
+
+### Vibo Valentia · elenco generale delle iscritte, riesame del 28 dicembre
+
+La [pagina istituzionale delle iscritte](https://prefettura.interno.gov.it/it/prefetture/vibo-valentia/consultazione-iscrizione-sezione-white-list)
+ha un titolo generico di consultazione per sezione; il paragrafo introduttivo
+identifica espressamente la popolazione e la pagina elenca il PDF generale
+distintamente dai dieci allegati settoriali. L'indice web pubblico conferma
+la formulazione; il riscontro diretto del 28 dicembre ha restituito HTTP 403.
+Il successivo controllo usa soltanto gli originali già acquisiti e le loro
+ricevute. Non si trasferisce un'associazione da un altro documento o da un URL
+costruito: il titolo, il paragrafo visibile univoco e il testo del collegamento
+al preciso PDF generale devono coincidere senza un altro elenco generale.
+L'impronta del PDF resta `c67974a32b01912eec72d13b76e0cfa50f51ea6b9476848b91d105611f4017fc`
+(72.166 byte); la stampa generica e i dieci allegati non concorrono ai conteggi.
+
+Il [precedente riscontro protetto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52292744464/job/161720258422)
+ha contato 15 pagine, 212 righe fisiche, 15 intestazioni, 196 righe candidate
+e una non risolta. La verifica aggiunge una seconda lettura posizionale delle
+undici celle e dell'intestazione di ogni pagina. Ammettere un eventuale
+conteggio prudenziale soltanto per righe concordanti, con codice presente in
+modo univoco nei due lettori, denominazione e stato non vuoti, data d'iscrizione
+letterale valida e scadenza, se presente, non contraddittoria. Gli esiti non
+sono interpretati come stato amministrativo corrente. Le ripetizioni, i dubbi
+di lettura e le date non attribuibili restano separati. La soglia minima per
+una possibile diffusione aggregata vale sia per il gruppo sia per il complemento;
+il profilo resta esclusivamente diagnostico, senza approvazione, nuovi dati
+pubblicati, cambiamenti delle selezioni, identificativi o partizioni per stato.
+Il numero già pubblicato di 218 richieste non cambia.
