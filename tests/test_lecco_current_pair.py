@@ -79,7 +79,7 @@ def test_both_current_and_prior_protected_originals_before_screen(m, monkeypatch
     monkeypatch.setattr(m,'role_links',lambda _:{r:dict(primary_exact=1,independent_exact=1,independent_visible=1,annex_date_agrees=False) for r in m.BASE})
     def load(pin):
         calls.append(pin[1]); return b'synthetic','catalogue'
-    def profile(raw,role):
+    def profile(raw,role,held=None):
         assert len(calls)==5
         return dict(counts={'date_anchor_candidates':m.BASE[role]}),Counter({('SYNTHETIC-PRIVATE',):1})
     monkeypatch.setattr(m,'profile',profile)
@@ -157,3 +157,23 @@ def test_third_anchor_matches_require_unique_bijection(m):
     assert m.matched_anchors({a},{b})==1
     assert m.matched_anchors({a},{b,c})==0
     assert m.matched_anchors({a,b},{c})==0
+
+
+def test_two_reader_name_residual_not_a_general_majority_rule(m):
+    x=('SYNTHETIC A','OFFICE','','00333170132','Sez. I','12.12.2026','12.12.2027','')
+    y=('SYNTHETIC B',*x[1:]); z=x
+    r=m.name_residual(x,y,z,x[5]); assert r==(x,y)
+    assert m.name_residual(x,y,None,x[5]) is None
+    assert m.name_residual(x,(*y[:3],'00000000000',*y[4:]),z,x[5]) is None
+    assert m.name_residual(x,y,z,'01.01.2026') is None
+    out=m.held_comparison([r],[r]); assert out['same_literal_primary_name_and_identifier']
+    assert out['current_difference_class']=='alphanumeric_content_difference' and 'SYNTHETIC' not in str(out)
+
+
+def test_semantic_review_separates_strict_and_held(m):
+    x=('SYNTHETIC A','OFFICE','','00333170132','Sez. I','12.12.2026','12.12.2027','')
+    y=('SYNTHETIC B',*x[1:]); r=m.semantic_shape_review(Counter({x:1}),[(x,y)],'listed')
+    assert r['strict_rows']==r['corroborated_held_rows']==1
+    assert r['strict_malformed_identifier_shape']==0 and 'SYNTHETIC' not in str(r)
+    a=('SYNTHETIC A','OFFICE','','00333170132','Sez. I','12.12.2026','Diniego di iscrizione del 31.02.2026')
+    assert m.semantic_flags(a,'applicant')['denial_date_shape_unresolved']==1
