@@ -805,6 +805,104 @@ def partial_diagnostics(reports, catalog):
         yield dict(authority=key, pending=len(state.get("pending_urls", [])), issues=issues)
 
 
+def partial_recovery(report, robot, now):
+    """Separate usable archived evidence from a failed poll. Never schedule a retry."""
+    from national_quality import HASH, time_of
+
+    owner = robot["authority_key"]
+    if report.get("authority_key") != owner or report.get("status") != "partial":
+        raise ValueError("Unexpected partial report")
+    checked = time_of(report.get("checked_at"), now)
+    resources = report.get("resources", {})
+    captured = set(report.get("captured_urls", []))
+    pending = set(report.get("pending_urls", []))
+    errors = report.get("errors", [])
+    failed = {e.get("url") for e in errors}
+    discovery = owner + "-robot-discovery"
+
+    def receipts(url, role, source, current):
+        item = resources.get(url, {})
+        at = time_of(item.get("last_checked_at"), now)
+        sha = item.get("sha256")
+        size = item.get("byte_size")
+        if (not checked or not at or at > checked or item.get("role") != role
+                or item.get("resolved_url") != url or not HASH.fullmatch(sha or "")
+                or item.get("archived_sha256") != sha or type(size) is not int or size <= 0):
+            return None
+        if current:
+            if at != checked or url not in captured or url in failed or url in pending:
+                return None
+        elif at >= checked:
+            return None
+        limit = now if current else checked
+        events = [(e["capture_id"], time_of(e.get("captured_at"), limit))
+                  for e in item.get("capture_history", [])
+                  if e.get("source_key") == source and e.get("http_status") == 200
+                  and e.get("sha256") == sha and e.get("byte_size") == size
+                  and isinstance(e.get("capture_id"), str) and e["capture_id"]]
+        hits = [(cid, t) for cid, t in events
+                if t and t >= at and cid in item.get("capture_ids", [])]
+        if not hits:
+            return None
+        # Only a second, earlier receipt with a distinct ID counts as corroboration.
+        latest, stamp = max(hits, key=lambda pair: pair[1])
+        return sha, any(t and t < stamp and cid != latest for cid, t in events)
+
+    counts = Counter()
+    for source in robot["sources"]:
+        url = source["url"]
+        if url in pending:
+            counts["pending_sources"] += 1
+        hit = receipts(url, "source", source["source_key"], True)
+        if hit:
+            counts["captured_sources"] += 1
+            counts["same_as_approved"] += int(hit[0] == source.get("approved_sha256"))
+        elif url in failed or url in pending:
+            prior = receipts(url, "source", source["source_key"], False)
+            if prior and prior[1] and HASH.fullmatch(source.get("approved_sha256") or ""):
+                counts["prior_distinct_repeated"] += int(prior[0] != source["approved_sha256"])
+
+    hubs = {u for u in robot["landing_pages"] if receipts(u, "landing", discovery, True)}
+    known = {s.get("approved_sha256") for s in robot["sources"]}
+    for url in set(report.get("discovered_documents", [])):
+        seen = report.get("document_observations", {}).get(url, {})
+        if seen.get("landing_page") not in hubs or time_of(seen.get("last_seen_at"), now) != checked:
+            continue
+        hit = receipts(url, "candidate", discovery, True)
+        if hit and hit[1] and hit[0] not in known:
+            counts["hub_candidates_repeated"] += 1
+    forbidden = sum(e.get("http_status") == 403 for e in errors)
+    transport = sum(e.get("stage") == "acquisition" and e.get("error") == "URLError"
+                    and e.get("http_status") is None for e in errors)
+    return dict(configured_sources=len(robot["sources"]), forbidden=forbidden, transport=transport,
+                **{k:counts[k] for k in ("pending_sources", "captured_sources", "same_as_approved",
+                                         "prior_distinct_repeated", "hub_candidates_repeated")})
+
+
+def report_partial_recovery(out, reports, catalog, now):
+    rows = []
+    by_owner = {r["authority_key"]: r for r in catalog}
+    for issue in partial_diagnostics(reports, catalog):
+        owner = issue["authority"]
+        robot = by_owner[owner]
+        result = partial_recovery(reports[owner], robot, now)
+        print(json.dumps(dict(partial_diagnostic=dict(issue, recovery=result)), sort_keys=True))
+        rows.append((owner, result))
+    if not rows:
+        return
+    out.write("\n## Recupero dei controlli parziali\n\n"
+              "Esaminare le copie in archivio. Nessun recupero autorizza un rilascio o un nuovo "
+              "tentativo dopo un 403. Le varianti precedenti riguardano fonti fallite o pendenti. "
+              "Le varianti e i candidati richiedono due ricevute distinte degli stessi byte.\n\n"
+              "| Autorità | HTTP 403 | URLError | Fonti pendenti | Fonti acquisite nel controllo | "
+              "Di cui con impronta approvata | Varianti precedenti | Candidati da pagina riletta |\n"
+              "|---|---:|---:|---:|---:|---:|---:|---:|\n")
+    for owner, r in rows:
+        out.write(f"| {owner} | {r['forbidden']} | {r['transport']} | {r['pending_sources']} | "
+                  f"{r['captured_sources']}/{r['configured_sources']} | {r['same_as_approved']} | "
+                  f"{r['prior_distinct_repeated']} | {r['hub_candidates_repeated']} |\n")
+
+
 def release_time(deployed):
     if not deployed:
         return None
@@ -1113,8 +1211,7 @@ def main():
                     if inputs[2]:
                         report_attachments(file, attachment_inventory(inputs[0], inputs[2], state["robots"], now))
                     catalog = json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes())
-                    for issue in partial_diagnostics(state["robots"], catalog["robots"]):
-                        print(json.dumps(dict(partial_diagnostic=issue)))
+                    report_partial_recovery(file, state["robots"], catalog["robots"], now)
                     file.write("\n## Date per serie (UTC)\n\n| Serie | Riferimento fonte | Prima osservazione nota | Ultima acquisizione | Rilascio Pages |\n|---|---|---|---|---|\n")
                     for row in series_timeline(inputs[0], state["robots"], now, release_time(deployed)):
                         print(json.dumps(dict(series_dates=row)))
