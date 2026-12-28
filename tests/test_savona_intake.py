@@ -288,3 +288,74 @@ def test_mixed_or_unverified_role_cannot_date_a_successor():
     physical['applicant']['footer_update_date'] = day
     pins['listed']['sha256'] = selective.config('savona','listed')['sha256']
     assert sv.documentary_date(row,pins) is None
+
+
+def test_dec23_exact_profile_and_historical_versions_are_distinct():
+    from white_list_archive.parsers import selective
+    spec = sv.edition("2026-12-23")
+    assert spec == sv.DEC23
+    assert spec.profile == {"listed": (110, 10, 437, 423, 1), "applicant": (8, 7, 29, 28, 0)}
+    assert sum(spec.outcomes.values()) == 437
+    assert sv.matched_edition({r: digest for r, _, digest, _ in spec.sources}) == spec
+    for role, filename, digest, size in spec.sources:
+        cfg = selective.config("savona", role, "2026-12-23")
+        assert cfg["resource_url"].endswith("/" + filename) and cfg["sha256"] == digest
+        assert cfg["expected_source_rows"] == spec.profile[role][2]
+        assert selective.version(cfg) == "3"
+        assert selective.version(selective.config("savona", role, "2026-12-18")) == "2"
+        assert selective.version(selective.config("savona", role, "2026-12-03")) == "1"
+    mixed = {"listed": spec.sources[0][2], "applicant": sv.DEC18.sources[1][2]}
+    with pytest.raises(ValueError):
+        sv.matched_edition(mixed)
+
+
+def test_dec23_private_reconciliation_requires_binding_even_without_positive_heading(monkeypatch):
+    from white_list_archive.acquisition import first_edition, first_delivery
+    from white_list_archive.parsers import selective
+    day = "2026-12-23"
+    docs = {role: _pdf(role, footer="Aggiornato al 23 dicembre 2026 Pagina 1 di 1",
+                       authority="Ministero dell Interno") for role in selective.ROLES}
+    sources = tuple((role, role+".pdf", sha256(raw).hexdigest(), len(raw)) for role, raw in docs.items())
+    spec = sv.Edition(sv.date.fromisoformat(day), sources,
+                      {"listed": (1, 10, 2, 2, 1), "applicant": (1, 7, 1, 1, 0)},
+                      {"nulla_osta": 1, "rinnovo_scaduto": 1})
+    monkeypatch.setattr(sv, "DEC23", spec)
+    p = sv.inspect_pair(docs)
+    assert all(p[r]["pdfium"]["available"] and not p[r]["pdfium"]["literal_authority"]
+               and not p[r]["pdfium"]["other_authority_clue"] for r in docs)
+    bindings = [dict(authority_key="savona", population_scope=role, source_key="savona-"+("listed" if role == "listed" else "applicants"),
+                     sha256=digest, byte_size=size,
+                     url="https://prefettura.interno.gov.it/sites/default/files/0/2026-12/"+filename,
+                     landing_url="https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list")
+                for role, filename, digest, size in sources]
+    physical = first_edition.inspect({"authority_key": "savona"}, {}, None, {}, docs)
+    row = dict(authority="savona", status="distinct_labelled_pair", pages=1, expected=1,
+               verified={v["population_scope"]: [v["sha256"]] for v in bindings},
+               links=dict(listed=1, applicant=1), intake=dict(status="receipts_verified", physical=physical))
+    pins = {v["population_scope"]: v for v in bindings}
+    assert sv.documentary_date(row, pins) == day
+    action, packet = first_delivery.route(row, {"authority_key": "savona", "capture_bindings": bindings},
+                                          "a"*40, {"release_tag": "baseline"}, {"sources": []})
+    assert action["next_action"] == "review_selective_trial"
+    assert action["linked_pdf_update"] == day and packet["publication_approved"] is False
+    assert set(packet["request"]["parser_versions"].values()) == {"3"}
+    report = first_edition.selective_review("savona", docs, day)
+    trial = first_delivery.selective_trial("savona", report, "a"*40, {}, {"sources": []}, day)
+    assert set(trial["parser_versions"].values()) == {"3"}
+    assert "publication" not in trial
+    for cfg in trial["config"]["sources"]:
+        rows, _ = selective.read(docs[cfg["population_scope"]], cfg)
+        assert all(r["parser_version"] == "3" and not r["name"] for r in rows)
+    # No official binding, wrong role, or unavailable/conflicting reader cannot date it.
+    row["verified"]["applicant"] = []
+    assert sv.documentary_date(row, pins) is None
+    row["verified"]["applicant"] = [pins["applicant"]["sha256"]]
+    for role in docs:
+        item = physical[role]["pdfium"]
+        item["other_authority_clue"] = True
+        assert sv.documentary_date(row, pins) is None
+        item["other_authority_clue"] = False
+        item["available"] = False
+        assert sv.documentary_date(row, pins) is None
+        item["available"] = True
+    assert sv.inspect_pair(dict(docs, applicant=_pdf("applicant")))["stage"] == "originals"
