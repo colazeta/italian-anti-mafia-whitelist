@@ -58,14 +58,25 @@ def run(path):
     try:
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             cfg = StoreConfig.from_env()
-            records, report = replay(EvidenceStore(client_for(cfg), cfg))
+            store = EvidenceStore(client_for(cfg), cfg)
+            records, report = replay(store)
     except Exception as exc:
         # Keep exception messages and workbook values out of the runner log.
         import traceback
         frame = [f.lineno for f in traceback.extract_tb(exc.__traceback__) if f.filename == __file__]
         raise SystemExit(f"Brescia verification failed ({type(exc).__name__}, lines {frame})") from None
     print("Brescia verified", json.dumps(report, sort_keys=True))
-    main(path, supplement=records)
+    from white_list_archive.semantic import venezia_replay
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            venezia, details = venezia_replay.replay(store)
+    except Exception as exc:
+        import traceback
+        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                 if f.filename == venezia_replay.__file__]
+        raise SystemExit(f"Venezia verification failed ({type(exc).__name__}, lines {lines})") from None
+    print("Venezia verified", json.dumps(details, sort_keys=True))
+    main(path, supplement=records + venezia)
 
 
 if __name__ == "__main__":

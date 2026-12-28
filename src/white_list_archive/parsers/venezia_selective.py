@@ -175,7 +175,7 @@ def _item(row, role, day, agreed):
     return locator, name, number, "listed" if role == "listed" else "pending", "", ""
 
 
-def _items(raw, role, pages, total, day, calendar_counts=None, calendar_context_counts=None):
+def _items(raw, role, pages, total, day, calendar_counts=None, calendar_context_counts=None, *, source_cells=None):
     if calendar_context_counts is not None and (role != "listed" or calendar_counts is None):
         raise ValueError("Calendar context requires listed hold reasons")
     heading = None
@@ -214,11 +214,16 @@ def _items(raw, role, pages, total, day, calendar_counts=None, calendar_context_
                         if calendar_context_counts is not None and reason == "both_dates_before_document":
                             context = _calendar_hold_context(row, witness, header_agreed)
                             calendar_context_counts[context] += 1
+                    if source_cells is not None and item[4] in {"", "calendar", "identity", "status"}:
+                        name_slots, id_slots = vi._field_slots(row.header)
+                        if not agreed or item[0] in source_cells:
+                            raise ValueError("Unverified Venezia locator")
+                        source_cells[item[0]] = (row.cells[name_slots[0]], row.cells[id_slots[0]])
                     result.append(item)
     return result
 
 
-def read(raw, cfg, *, calendar_counts=None, calendar_context_counts=None):
+def read(raw, cfg, *, calendar_counts=None, calendar_context_counts=None, source_cells=None):
     from .selective import partition
     role = cfg["population_scope"]
     _, _, digest, size, _ = next(pin for pin in vi._DEC18 if pin[0] == role)
@@ -226,4 +231,4 @@ def read(raw, cfg, *, calendar_counts=None, calendar_context_counts=None):
         raise ValueError("Unverified Venezia original")
     pages, total, _ = PROFILE[role]
     return partition(cfg, _items(raw, role, pages, total, date.fromisoformat(DAY),
-                                 calendar_counts, calendar_context_counts))
+                                 calendar_counts, calendar_context_counts, source_cells=source_cells))

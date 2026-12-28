@@ -685,6 +685,10 @@ def public_operational_summary(report: dict[str, Any]) -> dict[str, Any]:
         "database_verified", "source_quality_flags", "publications",
     )
     result = {name: report[name] for name in allowed}
+    verified = report.get("archive_verified", 0)
+    if type(verified) is not int or not 0 <= verified <= report["transformed"]:
+        raise ValueError("Invalid archive readback total")
+    result["archive_verified"] = verified
     result["database_tls_verified"] = bool(report.get("database_tls_verified", False))
     result["private_report_verified"] = bool(report.get("private_report_verified", False))
     if result["publications"] != 0:
