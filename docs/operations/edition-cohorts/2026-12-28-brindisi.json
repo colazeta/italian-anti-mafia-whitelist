@@ -1,0 +1,16 @@
+{
+  "revision": "f1beac1ec31c213903761b4a6d37fc9fc107d27a",
+  "release_tag": "public-data-51875676598-1",
+  "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52333373459/job/161858140607",
+  "editions": [
+    {
+      "authority": "brindisi",
+      "register": "brindisi-ordinary",
+      "originals": {
+        "applicant": "f1e12116e7b0c06ae7989b3aebaacab4b3ca971feff29d71a03194c86b80aabe",
+        "listed": "7a8cc2bd0c57f862d68d67c9d8888e392ca1c37401c4fdc9d63eaca72791fbc7"
+      },
+      "verified": true
+    }
+  ]
+}
