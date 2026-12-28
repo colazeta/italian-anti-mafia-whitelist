@@ -45,3 +45,9 @@ On the protected national fiscal job read access_balance and fiscal_queue togeth
 Replay the selected Terni, Mantova and Vicenza workbooks independently. Check Workbook held before claiming any reduction. For Vicenza applications no fiscal column is available. Preserve the observed identifiers without normalising numerical cells into inferred codes. For later editions verify the exact capture and selection again. Do not copy previous counts. Record post-merge results in #808.
 
 Remaining baseline outside these three checks, ordered by volume — Como 413, Vibo Valentia 334, Rovigo 327, Oristano 302, Teramo 282, Rieti 277, Novara 254, Ragusa 251, Biella 248, Latina 243, Verona 214, Varese 199, Monza e della Brianza 165, Sondrio 159, La Spezia 65. Compare original bytes and scope before reusing any diagnostic on a later capture. #964 concerns Rovigo successors. Never replace the selected 285 and 42 using successor counts alone.
+
+### Follow-up after #965
+
+[First protected replay](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52363481303). Check the same job for Series held and Series audited on each successor. Additional candidates are Rieti 277, Novara 254, Ragusa 251, Varese 199, Monza e della Brianza 165, Sondrio 159 and La Spezia 65. Combined ceiling 1,370. The 13 La Spezia applications stay on their receipt. Ragusa uses the ten-section digest and the same application bytes observed earlier. Varese requires two independent ordered passes with the same semantic digest.
+
+Outside both batches remain Como, Vibo Valentia, Rovigo, Oristano, Teramo, Biella, Latina and Verona. Check #808 for failed replays in addition to those eight. Only the protected fiscal_queue confirms the current balance.

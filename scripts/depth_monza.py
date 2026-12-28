@@ -37,7 +37,8 @@ def _listing(page, boxes, left, right, aligned):
     return all(grid._blank(page, boxes[i]) == (not left[i]) for i in (4, 5, 6))
 
 
-def _compare(doc, other):
+def _compare(doc, other, *, fiscal=None):
+    literals = []
     eligible = []
     counts = Counter()
 
@@ -47,6 +48,7 @@ def _compare(doc, other):
             counts["aligned_geometry"] += 1
             counts["dated_listing_rows"] += int(bool(_date(left[6])))
             counts["renewal_rows"] += int(bool(left[5]))
+        literals.append((left[0], left[2]))
         eligible.append((_listing(page, boxes, left, right, aligned), bool(left[5])))
 
     # The unmodified application test also vetoes repetition anywhere on
@@ -56,10 +58,15 @@ def _compare(doc, other):
     names = Counter(r[0] for r in rows)
     codes = Counter(r[1] for r in rows)
     listed = legacy = 0
-    for (name, code, _, application), (selected, renewal) in zip(rows, eligible, strict=True):
+    for (name, code, page_index, application), (selected, renewal), raw in zip(rows, eligible, literals, strict=True):
         if selected and application is not None:
             raise ValueError("Overlapping roles")
+        if (fiscal is not None and application and names[name] == codes[code] == 1
+                and all(grid._blank(doc[page_index], box) for box in application)):
+            fiscal["applicant"].append(raw)
         if selected and names[name] == codes[code] == 1:
+            if fiscal is not None:
+                fiscal["listed"].append(raw)
             listed += 1
             legacy += int(not renewal)
     if applicants != 49 or len(rows) != grid._ROWS:
@@ -69,14 +76,14 @@ def _compare(doc, other):
                 held_rows=len(rows) - listed - applicants)
 
 
-def diagnostics(raw):
+def diagnostics(raw, *, fiscal=None):
     import fitz
     import pdfplumber
 
     if len(raw) != grid.SIZE or sha256(raw).hexdigest() != grid.DIGEST:
         raise ValueError("Unexpected Monza PDF")
     with fitz.open(stream=raw, filetype="pdf") as doc, pdfplumber.open(BytesIO(raw)) as other:
-        return _compare(doc, other)
+        return _compare(doc, other, fiscal=fiscal)
 
 
 def review_metrics(counts):

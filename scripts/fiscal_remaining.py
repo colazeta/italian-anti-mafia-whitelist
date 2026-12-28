@@ -1,0 +1,149 @@
+"""Additional bounded replays for the protected national fiscal audit."""
+from collections import defaultdict
+from datetime import date, datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from depth_workbooks import require, checked, PAIRS, pins, CaptureCatalogue, load_catalogued_capture
+
+
+def rieti(raw):
+    import depth_rieti as r
+    grid = r._grid(raw, "applicant")
+    keys, _, _ = r._applications(grid)
+    rows, shapes, hidden, formulas, errors, _ = grid
+    _, columns = r._header(rows, shapes, "applicant")
+    cf, vat = columns["tax_code"], columns["vat_number"]
+    groups = defaultdict(list)
+    for i, row in enumerate(rows[15:], 15):
+        if type(row[7]) is not datetime:
+            continue
+        key = (r.prior.clean(row[0]), r.prior.clean(row[1]), row[7].date())
+        if key in keys:
+            require(i not in errors and all((i, j) not in hidden and (i, j) not in formulas for j in (cf, vat)))
+            groups[key].append((row[0], row[cf], row[vat]))
+    require(set(groups) == keys and len(keys) == r._APPROVED)
+    result = []
+    for group in groups.values():
+        require(len(set(group)) == 1)
+        name, first, second = group[0]
+        result.append((name, (first, second)))
+    return {"applicant": result}
+
+
+def novara(listed, applicants):
+    import depth_novara as n
+    n.review(listed, applicants)
+    rows, masked, formulas, _ = n._grid(listed, "listed")
+    requests, hidden, cached, clean = n._grid(applicants, "applicant")
+    accepted = []
+    n._screen(rows, masked, formulas, requests, n._prior(requests, clean), fiscal=accepted)
+    index = n._header(requests[0], n._APPLICATION)[2]
+    groups = defaultdict(list)
+    for i, row in enumerate(requests[1:], 2):
+        if (n.previous.clean(row[0]) and n.previous.clean(row[1]) and isinstance(row[5], datetime)
+                and n._START <= row[5].date() <= date(2026, 12, 21)):
+            require(i not in hidden | cached)
+            key = n.previous.clean(row[0]), n.previous.clean(row[1]), row[5].date()
+            groups[key].append((row[0], row[index]))
+    require(len(groups) == n._APPROVED and all(len(set(g)) == 1 for g in groups.values()))
+    return {"listed": accepted, "applicant": [g[0] for g in groups.values()]}
+
+
+def paired(area, store):
+    import depth_replay as d
+    with TemporaryDirectory() as root:
+        path = Path(root)
+        urls = [d.restore(store, path, item) for item in enumerate(d.receipts(area))]
+        parts = [d.tables._read(path / f"{i:03d}.bin", d.tables.LIMIT) for i in range(len(urls))]
+        d.verify_order(area, parts, urls)
+    if area == "sondrio":
+        import depth_sondrio as s
+        s.review(parts[1:3], parts[4:6])
+        out = {"listed": [], "applicant": []}
+        s._review(s.applications._read(parts[1])[1:], s._listed(parts[2])[1:], fiscal=out)
+        return out, {"listed": d.tables._hash(parts[2]), "applicant": d.tables._hash(parts[1])}
+    import review_varese
+    import depth_varese as v
+    for i in (1, 13):
+        review_varese.check_index(parts[i])
+    review = v.review(parts[2:12], parts[14:24])
+    rows = v._reconcile([v._read(raw, i)[1] for i, raw in enumerate(parts[2:12])])
+    return {"listed": [(row[1], row[4]) for row in rows]}, {"listed": review["sha256"]}
+
+
+def cells(value):
+    values = value if isinstance(value, tuple) else (value,)
+    require(all(v is None or type(v) in (str, int, float) for v in values))
+    return " | ".join(v for v in values if isinstance(v, str))
+
+
+AREAS = ("ragusa", "rieti", "novara", "la-spezia", "monza-e-della-brianza", "sondrio", "varese")
+
+
+def replay(store, area, series):
+    selected = {s["population_scope"]: s for s in series if s["authority_key"] == area}
+    if area in ("sondrio", "varese"):
+        groups, digests = paired(area, store)
+        require(set(groups) == set(selected))
+        for role, item in selected.items():
+            require(item["reference_date"] == "2026-12-26" and item["sha256"] == digests[role]
+                    and item["digest_basis"] == ("semantic" if area == "varese" else "raw"))
+    else:
+        docs, evidence = [], []
+        for (src, cid), pin in zip(PAIRS[area], pins(area), strict=True):
+            manifest, _ = load_catalogued_capture(CaptureCatalogue(store), source_key=src, capture_id=cid)
+            require(manifest["resource_url"] == manifest["resolved_url"] == pin["url"]
+                    and manifest["sha256"] == pin["sha256"] and manifest["byte_size"] == pin["byte_size"])
+            docs.append(checked(store.read_verified(manifest), pin))
+            evidence.append(manifest)
+        if area == "ragusa":
+            import depth_ragusa as rg
+            from depth_replay import bundle
+            listed, applicant = selected["listed"], selected["applicant"]
+            require(listed["digest_basis"] == "bundle" and listed["sha256"] == bundle(docs[:-1])
+                    and all(m["captured_at"][:10] == listed["reference_date"] for m in evidence)
+                    and applicant["digest_basis"] == "raw" and applicant["sha256"] == evidence[-1]["sha256"]
+                    and applicant["source_url"] == evidence[-1]["resource_url"]
+                    and applicant["reference_date"] == "2026-12-21")
+            rg.review(*docs)
+            grids = [rg._document(k, raw) for k, raw in zip(rg.census.COUNTS, docs, strict=True)]
+            applications = grids[-1][0]
+            accepted = set()
+            rg._counts([(rows, legacy or all(signals)) for rows, legacy, signals in grids[:-1]],
+                       applications, accepted)
+            require(all(geometry and rg._text(left[-4]) == rg._text(right[-4])
+                        for left, right, geometry, _, _ in applications))
+            groups = {"listed": [(r[0], r[2]) for r in sorted(accepted)],
+                      "applicant": [(row[0], row[-4]) for row, *_ in applications]}
+        for role, item in selected.items():
+            if area == "ragusa":
+                continue
+            proof = evidence[0 if role == "listed" else -1]
+            require(item["digest_basis"] == "raw" and item["sha256"] == proof["sha256"]
+                    and item["source_url"] == proof["resource_url"]
+                    and item["reference_date"] == proof["captured_at"][:10])
+        if area == "rieti":
+            groups = rieti(docs[-1])
+        elif area == "novara":
+            groups = novara(*docs)
+        elif area == "la-spezia":
+            import depth_la_spezia as sp
+            groups = {"listed": []}
+            sp.review_metrics(sp.diagnostics(*docs, fiscal=groups["listed"]))
+            # The separate 13 applications remain on their existing receipt.
+            require(set(selected) == {"listed", "applicant"})
+            del selected["applicant"]
+        elif area == "monza-e-della-brianza":
+            import depth_monza as mb
+            groups = {"listed": [], "applicant": []}
+            mb.review_metrics(mb.diagnostics(*docs, fiscal=groups))
+    require(set(groups) == set(selected))
+    output = []
+    for role, entries in groups.items():
+        item = selected[role]
+        require(item["coverage"] == "documentary_only" and len(entries) == item["presences"])
+        for name, value in entries:
+            require(isinstance(name, str) and name.strip())
+            output.append(dict(item, name=name, identifier_field_raw=cells(value)))
+    return output

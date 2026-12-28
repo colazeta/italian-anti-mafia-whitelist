@@ -184,3 +184,22 @@ class AccessBalanceTest(unittest.TestCase):
         for change in (dict(sha256="other"), dict(population_scope="applicant"), dict(presences=3)):
             with self.assertRaises(ValueError):
                 project("a", [dict(item, **change)], groups, proof)
+
+    def test_paired_html_drift_and_missing_cells(self):
+        import sys
+        from pathlib import Path
+        from unittest.mock import patch
+        with patch.object(sys, "path", [str(Path("scripts").resolve()), *sys.path]):
+            import fiscal_remaining as f
+        self.assertEqual(f.cells(("0000123", None)), "0000123")
+        self.assertEqual(f.cells((12.0, "0045")), "0045")
+        with self.assertRaises(ValueError):
+            f.cells(True)
+        item = dict(authority_key="varese", population_scope="listed", presences=1,
+                    reference_date="2026-12-26", digest_basis="semantic",
+                    sha256="d", coverage="documentary_only")
+        with patch.object(f, "paired", return_value=({"listed": [("A", "001")]}, {"listed": "d"})):
+            self.assertEqual(f.replay(None, "varese", [item])[0]["identifier_field_raw"], "001")
+            for change in (dict(sha256="x"), dict(digest_basis="raw"), dict(presences=2)):
+                with self.assertRaises(ValueError):
+                    f.replay(None, "varese", [dict(item, **change)])
