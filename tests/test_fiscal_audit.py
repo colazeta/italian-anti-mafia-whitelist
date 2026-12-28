@@ -1,7 +1,7 @@
 import json
 import unittest
 
-from white_list_archive.semantic.fiscal_audit import measure, reconcile, valid_cf
+from white_list_archive.semantic.fiscal_audit import RECEIPTS, measure, reconcile, valid_cf
 
 
 class FiscalAuditTest(unittest.TestCase):
@@ -39,3 +39,14 @@ class FiscalAuditTest(unittest.TestCase):
         self.assertEqual(audit["authorities"]["c"]["no_field"], 0)
         with self.assertRaises(ValueError):
             reconcile("abc", series, rows + rows[:1])
+
+    def test_receipt_not_reused_for_another_edition(self):
+        row = dict(authority_key="isernia", source_key="isernia-observed-20261226",
+                   reference_date="2026-12-26", register_key="isernia-white-list",
+                   population_scope="listed", presences=42, sha256=RECEIPTS["isernia"][3])
+        def result():
+            return reconcile(["isernia"], [row], [])["selected"]
+        self.assertEqual(result()["receipt_rows"], 42)
+        self.assertEqual(result()["distinct_valid"], 0)
+        row["sha256"] = "0" * 64
+        self.assertEqual(result()["pending"], 42)
