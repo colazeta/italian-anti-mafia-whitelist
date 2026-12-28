@@ -15,10 +15,9 @@ def terni(raw):
                 and all(physical.get((i, j)) is not None for j in (1, 2))
                 and t._FIRST.date() <= start.date() <= datetime(2026, 12, 21).date()):
             continue
-        # The exact legacy group already uses the cached date. It defines
-        # membership only. Never read a computed name, seat or identifier.
+        # Reproduce the frozen A/B/E group exactly. The seat and date are
+        # grouping keys only, never fiscal evidence or exported attributes.
         require((i, 1) not in formulas)
-        require((i, 2) not in formulas)
         require((i, 4) not in formulas)
         groups[t._clean(name), t._clean(seat), start.date()].append((name, code))
     require(set(groups) == expected)

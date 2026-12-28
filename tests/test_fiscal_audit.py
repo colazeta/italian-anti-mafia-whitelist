@@ -220,10 +220,41 @@ class AccessBalanceTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 final.body(store, "0" * 64)
             rows = {12: ("A", "B", None, "001", datetime(2026, 1, 1), None, None)}
-            formulas = {(12, 5)}
+            formulas = {(12, 2), (12, 5)}
             cells = {(12, 1): "A", (12, 2): "B"}
             with patch.object(t, "_PREVIOUS", 1), patch.object(t, "_grid", return_value=(rows, formulas, cells)):
                 self.assertEqual(wb.terni(b"fixture"), {"listed": [("A", "001")]})
                 formulas.add((12, 4))
                 with self.assertRaises(ValueError):
                     wb.terni(b"fixture")
+
+    def test_novara_exact_recapture(self):
+        import sys
+        from pathlib import Path
+        from unittest.mock import patch
+        with patch.object(sys, "path", [str(Path("scripts").resolve()), *sys.path]):
+            from fiscal_remaining import capture_date_matches
+        item = dict(authority_key="novara", population_scope="applicant",
+                    reference_date="2026-12-21", source_key="novara-observed-20261221", presences=244,
+                    sha256="7374d30bc6d5b7391bc19782b1c0890cfd9cd5a26176bda4739b335b04709edc")
+        manifest = dict(sha256=item["sha256"], captured_at="2026-12-26T00:33:48.340938+00:00")
+        proof = dict(catalogue_record_sha256="3ec33248ec2f986351daf8beffde737c4b8bf6b228b365c8323333aa21066115")
+        self.assertTrue(capture_date_matches(item, manifest, proof))
+        for delta in (dict(presences=245), dict(population_scope="listed"), dict(sha256="other")):
+            self.assertFalse(capture_date_matches(dict(item, **delta), manifest, proof))
+        self.assertFalse(capture_date_matches(item, manifest, {"catalogue_record_sha256": "other"}))
+
+    def test_ordered_gap_only_emits_the_unambiguous_side(self):
+        from collections import Counter
+        from white_list_archive.acquisition.rovigo_intake import _single_gap_review
+        right = [((0, 1, 2), ("Company Srl", str(10000000000+i), "01/02/2025")) for i in range(10)]
+        pools = [Counter(cells[1] for _, cells in right)] * 2
+        readings = {"native": right + [None], "docbook": right}
+        fiscal = []
+        _single_gap_review(right + [right[-1]], right, pools, readings, True, fiscal=fiscal)
+        self.assertEqual(fiscal, [])
+        left = right + [((0, 1, 2), ("Extra", "09999999999", "02/02/2025"))]
+        result = _single_gap_review(left, right, pools, readings, True, fiscal=fiscal)
+        self.assertEqual(len(fiscal), result["candidate_keys"])
+        self.assertEqual(len(fiscal), 10)
+        self.assertEqual(fiscal[0], ("Company Srl", "10000000000"))

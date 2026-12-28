@@ -4,7 +4,6 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
-import re
 
 from white_list_archive.publishing import presences
 from white_list_archive.semantic.fiscal_audit import key
@@ -188,27 +187,10 @@ def word_pair(area, docs):
         require(len(shared) == 202)
         output["applicant"] = [(name, code) for name, code, _ in sorted(shared)]
     else:
-        rov.review(listed, apps)
+        require((sha256(apps).hexdigest(), len(apps)) == w._DEC21_PINS["applicant"])
         veto = rov._legacy(listed, apps)
-        rov._screen(w._native(apps), rov._writer(apps), veto, fiscal=output["applicant"])
-        # The ordered single-gap test in _legacy binds the whole docbook side.
-        pools = []
-        for reader in (w._native, w._docbook):
-            rows, outside = reader(listed)
-            physical = [tuple(map(w._normal, line)) for line in rows]
-            pools.append(Counter(code.upper() for row in physical for value in row
-                                 for code in w._IDS.findall(value)))
-        _, items, _ = w._reconcile(rows, outside, "listed")
-        for pos, raw, cols in items:
-            fields = ("name", "identifier", "listing_date")
-            if len(raw) != 8 or any(len(cols.get(f, [])) != 1 for f in fields):
-                continue
-            idx = tuple(cols[f][0] for f in fields)
-            name, code, day = (physical[pos][i] for i in idx)
-            if (len(set(idx)) == 3 and name and w._IDS.fullmatch(code)
-                    and all(pool[code.upper()] == 1 for pool in pools)
-                    and re.fullmatch(r"[0-9]{1,2}[./-][0-9]{1,2}[./-][0-9]{4}", day)):
-                stamp = next(w._dates(day), (None,))[0]
-                if stamp and "2012-01-01" <= stamp <= "2026-12-21":
-                    output["listed"].append((name, code))
+        result = rov._screen(w._native(apps), rov._writer(apps), veto, fiscal=output["applicant"])
+        require(result["applicant"] == len(output["applicant"]) == 42)
+        ordered = w._inspect(listed, "listed", fiscal=output["listed"])["rovigo_ordered_review"]
+        require(ordered["order_verified"] and ordered["candidate_keys"] == len(output["listed"]) == 285)
     return output
