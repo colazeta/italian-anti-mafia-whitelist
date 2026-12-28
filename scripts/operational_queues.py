@@ -282,7 +282,150 @@ def successor_evidence(source, revision, selector):
     return result
 
 
-def prepare(root, revision, report=None):
+def presence_backlog(work, census, series, robots, now):
+    """Compare protected replacement evidence with the actual national product.
+
+    The census compares tokens to the frozen archive. A later selection can
+    already be online in presenze.json. Never use the archive gap as a clock
+    for that product or treat the discovery of a pair as official publication.
+    """
+    from collections import Counter, defaultdict
+    from datetime import date
+    from statistics import mean, median
+    from national_quality import evidence, time_of, timing
+
+    roster = {x["authority"] for x in work}
+    if (census.get("report_verified") is not True or roster != robots.keys()
+            or len(roster) != census["roster"]):
+        raise ValueError("Incomplete replacement scope")
+    index = defaultdict(list)
+    pins = defaultdict(set)
+    for row in series:
+        owner = row["authority_key"]
+        if owner not in roster:
+            raise ValueError("Unrecognised live authority")
+        index[owner, row["register_key"], row["population_scope"]].append(row)
+        if row["digest_basis"] == "raw":
+            pins[owner].add(row["sha256"])
+    receipts = {}
+    for owner in roster:
+        if robots[owner].get("authority_key") != owner:
+            raise ValueError("Unrecognised capture authority")
+        receipts[owner] = evidence(robots[owner], now, pins[owner])[0]
+    elapsed = []
+    for row in series:
+        if row["digest_basis"] == "raw":
+            t = timing(receipts[row["authority_key"]].get(row["sha256"]))
+            if t["hours"] is not None:
+                elapsed.append(t["hours"] * 3600)
+
+    counts = Counter()
+    pairs = []
+    seen = set()
+    for item in work:
+        if "version" not in item:
+            continue
+        owner, register = item["authority"], item["register"]
+        if item["version"] in seen:
+            raise ValueError("Duplicate replacement")
+        seen.add(item["version"])
+        hint = census["replacements"]["results"][owner]
+        originals = item["originals"]
+        if (hint["state"] != "review_replacement_pair" or originals != hint["originals"]
+                or set(originals) != {"applicant", "listed"} or len(set(originals.values())) != 2
+                or not all(re.fullmatch("[a-f0-9]{64}", s) for s in originals.values())):
+            raise ValueError("Replacement evidence mismatch")
+        robot = robots[owner]
+        checked = time_of(robot.get("checked_at"), now)
+        complete = (checked and checked == time_of(robot.get("last_successful_check_at"), now)
+                    and (now - checked).total_seconds() <= 86400
+                    and robot.get("status") in {"baseline", "changed", "unchanged"}
+                    and not robot.get("errors") and not robot.get("pending_urls"))
+        roles = {}
+        for role, digest in sorted(originals.items()):
+            rows = index[owner, register, role]
+            result = roles[role] = dict(state="not_comparable")
+            if len(rows) != 1 or rows[0]["digest_basis"] != "raw":
+                continue
+            row = rows[0]
+            if row["sha256"] == digest:
+                result["state"] = "online"
+                continue
+            result["state"] = "different_bytes"
+            if not complete or not receipts[owner].get(digest):
+                continue
+            matches = [r for url, r in robot.get("resources", {}).items()
+                       if url in robot.get("discovered_documents", ())
+                       and url in robot.get("captured_urls", ())
+                       and r.get("sha256") == r.get("archived_sha256") == digest
+                       and time_of(r.get("last_checked_at"), now) == checked]
+            if len(matches) != 1:
+                continue
+            doc = matches[0]
+            if not any(e.get("sha256") == digest and e.get("http_status") == 200
+                       and e.get("source_key") == owner + "-robot-discovery"
+                       and e.get("capture_id") and e["capture_id"] in doc.get("capture_ids", ())
+                       and time_of(e.get("captured_at"), now)
+                       and e.get("byte_size") == doc.get("byte_size") and doc.get("byte_size")
+                       for e in doc.get("capture_history", ())):
+                continue
+            check = hint.get("document_checks", {}).get(role, {})
+            if (check.get("comparison") != "different_tokens"
+                    or check.get("date_signal") not in {"concordant", "margin_only", "label_only"}
+                    or row["date_basis"] != "source_reference"):
+                continue
+            try:
+                current = date.fromisoformat(row["reference_date"])
+                proposed = date.fromisoformat(check.get("candidate_date"))
+            except (TypeError, ValueError):
+                continue
+            if current < proposed <= checked.date():
+                result.update(state="later_candidate", signal=check["date_signal"],
+                              live_date=current.isoformat(), candidate_date=proposed.isoformat(),
+                              edition_gap_days=(proposed-current).days)
+        states = {v["state"] for v in roles.values()}
+        category = ("online" if states == {"online"} else
+                    "both_later" if states == {"later_candidate"} else
+                    "one_later" if "later_candidate" in states else
+                    "not_comparable" if "not_comparable" in states else "review")
+        counts[category] += 1
+        pairs.append(dict(authority=owner, register=register, version=item["version"], roles=roles,
+                          category=category, pair_wait_hours=item.get("waiting_hours"),
+                          next_action=item["action"]))
+    pairs.sort(key=lambda x: (("both_later", "one_later", "review", "not_comparable", "online").index(
+        x["category"]), x["pair_wait_hours"] is None, -(x["pair_wait_hours"] or 0), x["authority"]))
+    return dict(authorities=len(roster), authorities_with_pair=len({x["authority"] for x in pairs}),
+                pairs=len(pairs), classifications=dict(counts), series=len(series),
+                link_to_capture_seconds=dict(n=len(elapsed),
+                    mean=round(mean(elapsed), 3) if elapsed else None,
+                    median=round(median(elapsed), 3) if elapsed else None),
+                official_to_first_publication=None, details=pairs)
+
+
+def report_presence_backlog(result):
+    print(json.dumps(dict(presence_backlog=result), sort_keys=True))
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(summary).open("a", encoding="utf-8") as out:
+            out.write("\n## Confronto con il registro delle presenze\n\n"
+                      f"{result['authorities_with_pair']} autorità con coppie candidate su "
+                      f"{result['authorities']} esaminate. La verifica riguarda soltanto le coppie "
+                      "con impronte per ruolo. L’assenza di una coppia non certifica l’aggiornamento. "
+                      "Le ore decorrono dalla prima acquisizione di entrambi gli allegati. "
+                      "Il divario fra date non misura il ritardo di pubblicazione. "
+                      "I confronti di contenuto usano l’archivio congelato.\n\n"
+                      "| Registro | Esito | Iscritte | Domande | Ore dalla coppia |\n"
+                      "|---|---|---|---|---:|\n")
+            for item in result["details"]:
+                def label(role):
+                    r = item["roles"][role]
+                    return (f"{r['live_date']} → {r['candidate_date']} ({r['signal']})"
+                            if r["state"] == "later_candidate" else r["state"])
+                hours = item["pair_wait_hours"]
+                out.write(f"| {item['register']} | {item['category']} | {label('listed')} | "
+                          f"{label('applicant')} | {hours if hours is not None else '—'} |\n")
+
+
+def prepare(root, revision, report=None, live_series=None):
     import prepare_refresh_trial as refresh
     run = select_transform()
     print("archive_refresh_run" if archived(run) else "transform_run",
@@ -303,6 +446,11 @@ def prepare(root, revision, report=None):
                 follow_measurement(production['work'], result, summary, inputs, root)
                 from collections import Counter
                 production['actions'] = dict(Counter(item['action'] for item in production['work']))
+        if live_series is not None:
+            from datetime import datetime
+            report_presence_backlog(presence_backlog(
+                production["work"], summary, live_series, inputs[2]["robots"],
+                datetime.fromisoformat(production["acquisition_wait"]["as_of"])))
         for item in production.pop("work"):
             print(json.dumps(dict(edition_route=item), sort_keys=True))
         print(json.dumps(dict(edition_pipeline=production), sort_keys=True))
@@ -738,6 +886,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         current = {}
+        live_series = None
         def published():
             # The durable cohort is readable even when the new sweep is pending.
             from edition_pipeline import load_cohorts, load_progress, progress
@@ -757,7 +906,9 @@ def main():
             print(json.dumps(json.loads(result)))
 
         def national():
+            nonlocal live_series
             review, inputs = verify_national(with_inputs=True)
+            live_series = inputs[0]
             print(json.dumps(dict(national_review=review), sort_keys=True))
             if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
                 with Path(summary).open("a", encoding="utf-8") as file:
@@ -789,7 +940,7 @@ def main():
             print("deployment_readback", deployed, "refresh_requires_separate_census")
         else:
             checks.extend([("coverage", coverage), ("reuse", reuse),
-                           ("refresh", lambda: prepare(root, revision, current or None))])
+                           ("refresh", lambda: prepare(root, revision, current or None, live_series))])
         checks.append(("pages", live))
         for name, operation in checks:
             try:

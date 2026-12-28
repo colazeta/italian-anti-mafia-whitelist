@@ -464,3 +464,104 @@ def test_four_dates_and_partial_diagnostics():
     assert b["edition_date"] == "2026-12-09" and b["last_acquired_at"] is None
     issue, = ops.partial_diagnostics(reports, [dict(authority_key="a", landing_pages=["private"], sources=[])])
     assert issue["issues"][0]["role"] == "page" and "private" not in str(issue)
+
+
+def _public_compare(monkeypatch):
+    from datetime import datetime
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path("scripts").resolve()))
+    raw = {"listed": "a"*64, "applicant": "b"*64}
+    owner, register = "a", "a-ordinary"
+    clock = "2026-12-28T13:02:00+00:00"
+    now = datetime.fromisoformat(clock)
+    routes = [dict(authority=owner, register=register, version="f"*64, action="review_binding_packet",
+                   originals=raw, waiting_hours=12), dict(authority="other", register=None)]
+    checks = {role: dict(candidate_date="2026-12-23", comparison="different_tokens", date_signal="margin_only")
+              for role in raw}
+    hint = dict(state="review_replacement_pair", originals=raw.copy(), document_checks=checks)
+    census = dict(report_verified=True, roster=2, replacements=dict(results={owner: hint}))
+    docs = {role: dict(sha256=sha, archived_sha256=sha, capture_ids=["capture"], last_checked_at=clock,
+                        byte_size=30, capture_history=[dict(sha256=sha, http_status=200, byte_size=30,
+                        captured_at=clock, capture_id="capture", source_key="a-robot-discovery")])
+            for role, sha in raw.items()}
+    robot = dict(authority_key=owner, checked_at=clock, last_successful_check_at=clock, status="changed",
+                 resources=docs, captured_urls=list(docs), discovered_documents=list(docs))
+    series = [dict(authority_key=owner, register_key=register, population_scope=k, reference_date="2026-12-18",
+                   date_basis="source_reference", sha256="d"*64, digest_basis="raw") for k in raw]
+    return routes, census, series, {owner: robot, "other": dict(authority_key="other")}, now
+
+
+def test_presence_dates_compare_live_version_not_archive_or_first_detection(monkeypatch, tmp_path):
+    items = _public_compare(monkeypatch)
+    work, census, series, robots, now = items
+    result = ops.presence_backlog(*items)
+    assert result["classifications"] == {"both_later": 1}
+    assert result["details"][0]["roles"]["applicant"]["edition_gap_days"] == 5
+    assert (result["authorities"], result["authorities_with_pair"]) == (2, 1)
+    assert result["official_to_first_publication"] is None
+    assert result["link_to_capture_seconds"] == {"n": 0, "mean": None, "median": None}
+    for s in series:
+        s["sha256"] = work[0]["originals"][s["population_scope"]]
+    robots["a"]["document_observations"] = {"listed": {"first_seen_at": "2026-12-28T13:01:50+00:00"}}
+    result = ops.presence_backlog(*items)
+    assert result["classifications"] == {"online": 1}
+    assert result["link_to_capture_seconds"] == {"n": 1, "mean": 10, "median": 10}
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "report"))
+    ops.report_presence_backlog(result)
+    assert "| a-ordinary | online |" in (tmp_path / "report").read_text()
+    assert "products" not in work[0] and work[0]["waiting_hours"] == 12
+
+
+@pytest.mark.parametrize("reason", ["observation", "wrong_register", "other_basis", "duplicate", "stale",
+                                   "missing_receipt", "pending", "date_conflict", "same_day", "future",
+                                   "unconfirmed_content", "ambiguous_document"])
+def test_presence_backlog_refuses_unsafe_comparisons(monkeypatch, reason):
+    items = _public_compare(monkeypatch)
+    work, census, series, robots, now = items
+    robot = robots["a"]
+    hint = census["replacements"]["results"]["a"]["document_checks"]["listed"]
+    if reason == "observation":
+        series[0]["date_basis"] = "observation"
+    if reason == "wrong_register":
+        series[0]["register_key"] = "a-special"
+    if reason == "other_basis":
+        series[0]["digest_basis"] = "derived"
+    if reason == "duplicate":
+        series.append(series[0])
+    if reason == "stale":
+        robot["resources"]["listed"]["last_checked_at"] = "2026-12-27T13:02:00+00:00"
+    if reason == "missing_receipt":
+        robot["resources"]["listed"]["capture_history"][0]["capture_id"] = ""
+    if reason == "pending":
+        robot["pending_urls"] = ["private"]
+    if reason == "date_conflict":
+        hint["date_signal"] = "review_dates"
+    if reason == "same_day":
+        hint["candidate_date"] = "2026-12-18"
+    if reason == "future":
+        hint["candidate_date"] = "2027-01-03"
+    if reason == "unconfirmed_content":
+        hint["comparison"] = "insufficient_tokens"
+    if reason == "ambiguous_document":
+        robot["resources"]["second"] = robot["resources"]["listed"]
+        robot["discovered_documents"].append("second")
+        robot["captured_urls"].append("second")
+    result = ops.presence_backlog(*items)
+    item, = result["details"]
+    assert item["roles"]["listed"]["state"] in {"not_comparable", "different_bytes"}
+    assert item["category"] == ("review" if reason == "pending" else "one_later")
+    assert "private" not in str(result)
+
+
+def test_presence_backlog_refuses_crossed_evidence(monkeypatch):
+    items = _public_compare(monkeypatch)
+    items[0].append(items[0][0])
+    with pytest.raises(ValueError, match="Duplicate replacement"):
+        ops.presence_backlog(*items)
+    items[0].pop()
+    items[1]["replacements"]["results"]["a"]["originals"]["listed"] = "c"*64
+    with pytest.raises(ValueError, match="Replacement evidence mismatch"):
+        ops.presence_backlog(*items)
+    items[1]["report_verified"] = False
+    with pytest.raises(ValueError, match="Incomplete replacement scope"):
+        ops.presence_backlog(*items)

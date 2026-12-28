@@ -413,3 +413,42 @@ Il controllo protetto esamina sei coppie di acquisizioni su cinque indirizzi. Bi
 Una modifica ai [riferimenti](../../scripts/compare_route_pins.py) o al [verificatore](../../scripts/compare_selected_routes.py) attiva il controllo esistente su main. I dodici identificativi di acquisizione provengono dallo stato pubblico dei robot. Il confronto richiede riscontro nel catalogo, indirizzo, orario, tipo, dimensione e impronta. Se manca il manifesto nei formati storici è ammessa solo una verifica diagnostica dei byte con esito incompleto. Il processo prosegue sulle altre serie e segnala l’errore. Il log riporta esclusivamente esiti per serie.
 
 Il verificatore confronta la serializzazione delle tabelle HTML, compreso l’ordine, o le celle CSV in ordine. Per La Spezia ripete inoltre il controllo a due lettori di entrambe le versioni. Un esito uguale non convalida i contenuti fuori tabella, un aggiornamento amministrativo o la diffusione di ulteriori dati. Un esito diverso richiede un confronto di contenuto. Nessuna modifica ai dati pubblicati, alle decisioni di ammissione o all’archivio privato.
+
+### Confronto delle coppie con il registro delle presenze
+
+Per #761 e #764 la coda emette `presence_backlog` dopo la rilettura positiva
+del CSV e del JSON nazionali e il controllo del censimento protetto dello
+stesso ciclo. La verifica precedente confrontava i documenti con il solo
+archivio congelato. Per esempio, nella [coda del 28 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52334167532/job/161860604620)
+Lucca attende ancora la revisione del prodotto integrale, ma i due SHA-256
+sono già quelli del registro delle presenze. Il tempo di attesa del prodotto
+integrale rimane nella coda originaria.
+
+Ogni confronto richiede stessa autorità, registro, popolazione e una sola
+serie con impronta dei byte. `online` richiede entrambe le impronte nel
+registro delle presenze. `both_later` e `one_later` segnalano due o una
+data candidata successiva a quella esplicita nella serie online. Richiedono
+un controllo completo nelle ultime 24 ore, un collegamento univoco attivo,
+una ricevuta di scoperta e contenuto diverso rispetto all’archivio congelato.
+Il segnale di data distingue etichetta, margine e concordanza. Una semplice
+variante dei byte richiede ancora verifica. `not_comparable` segnala
+l’assenza di un confronto univoco per almeno un ruolo, salvo l’eventuale
+segnale positivo sull’altro. Le altre coppie restano in `review`.
+
+L’ordine privilegia le coppie con due date successive, poi quelle con una.
+A parità di classe precedono le coppie in attesa da più ore. Il tempo
+trascorso dall’acquisizione di entrambi gli allegati e la distanza tra date
+di edizione non misurano il ritardo dalla pubblicazione ufficiale.
+`link_to_capture_seconds` riusa il criterio di attribuzione di
+`national_quality.py` sulle serie online. Riporta numerosità, media e
+mediana fra primo link e acquisizione. La misura dalla pubblicazione
+ufficiale alla prima disponibilità online resta nulla senza entrambi gli
+estremi. Nessun credito di consegna o modifica delle autorizzazioni.
+
+Nella riproduzione del [censimento](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52333373459/job/161858140607)
+con 106 autorità e 187 serie, le 21 coppie comprendevano Lucca già online,
+due con entrambi i ruoli candidati (Brescia e Brindisi), tre con le sole
+domande candidate (Asti, Viterbo e Foggia) e 15 da chiarire. Per le altre
+85 autorità l’assenza di una coppia confrontabile non certifica la
+tempestività. Il controllo si esegue nella coda già programmata senza
+nuove acquisizioni, scritture, dipendenze SQL o pubblicazione di righe.
