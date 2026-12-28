@@ -125,7 +125,7 @@ def receipt(item):
     return 0, 0
 
 
-def reconcile(authorities, series, records, supplement=()):
+def reconcile(authorities, series, records, supplement=(), *, coverage=None):
     from white_list_archive.publishing.structural_rows import excluded
     from white_list_archive.semantic.ferrara_sections import section_link
 
@@ -157,6 +157,8 @@ def reconcile(authorities, series, records, supplement=()):
             raise ValueError("Unexpected or duplicate fiscal scope")
         seen.add(k)
         totals[k[0]] += item["presences"]
+        if coverage is not None:
+            coverage[k] = "detail" if k in groups else ("receipt" if receipt(item)[0] else "pending")
         if k in groups:
             if len(groups[k]) != item["presences"]:
                 raise ValueError("Fiscal denominator drift")
@@ -244,15 +246,55 @@ def write_queue(result, out, *, protected, incomplete):
         print(file=out)
 
 
+def access_balance(series, minimal, coverage):
+    """The fiscal check covers entire selected series. Never infer individual validity."""
+    cells = minimal["series"]
+    if len(series) != len(cells) or set(cells) != {s["source_key"] for s in series}:
+        raise ValueError("Access series mismatch")
+    total = Counter()
+    areas = defaultdict(Counter)
+    for s in series:
+        cell = cells[s["source_key"]]
+        values = cell["cells"].values()
+        if (cell["date"] != s["reference_date"] or any(type(n) is not int or n <= 0 for n in values)
+                or sum(values) > s["presences"]):
+            raise ValueError("Access edition mismatch")
+        n = sum(values)
+        status = coverage[key(s)]
+        if status not in ("detail", "receipt", "pending"):
+            raise ValueError("Unknown coverage")
+        if n:
+            areas[s["authority_key"]][status] += n
+        total[status] += n
+        total["cards_" + status] += s["presences"] - n
+    if (sum(total[t] for t in ("detail", "receipt", "pending")) != minimal["minimal"]
+            or sum(s["presences"] for s in series) != minimal["minimal"] + minimal["corporate"]):
+        raise ValueError("Access denominator mismatch")
+    return dict(total=dict(total), areas={a: dict(v) for a, v in areas.items()})
+
+
+def access_snapshot(raw, coverage):
+    from hashlib import sha256
+    from white_list_archive.publishing.public_snapshot import download, PAGES_URL
+    if sha256(raw).hexdigest() != "3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09":
+        return None
+    data = download(PAGES_URL + "data/minime.json", 11321)
+    if sha256(data).hexdigest() != "5e9b130d4217fb3b1bb024380bf5588ecec9128428ad8062babaf876c4da6c6a":
+        return None
+    return access_balance(json.loads(raw)["series"], json.loads(data), coverage)
+
+
 def main(path, *, supplement=(), incomplete=False):
     from white_list_archive.publishing import presences
     from white_list_archive.semantic.national_census import census
 
     raw = Path(path).read_bytes()
     checked = census(raw=raw)
-    sources = json.loads(presences.exports(Path("data/publication"), raw)["presenze.json"])
+    exported = presences.exports(Path("data/publication"), raw)["presenze.json"]
+    sources = json.loads(exported)
+    coverage = {}
     areas = [a["authority_key"] for a in checked["authorities"]]
-    result = reconcile(areas, sources["series"], json.loads(raw)["records"], supplement)
+    result = reconcile(areas, sources["series"], json.loads(raw)["records"], supplement, coverage=coverage)
     if len(result["authorities"]) != 106 or result["selected"]["presences"] != sources["total"]:
         raise ValueError("National reconciliation failed")
     print("Fiscal edition", checked["summary"]["archive_tag"])
@@ -262,6 +304,21 @@ def main(path, *, supplement=(), incomplete=False):
         print("## Audit fiscale nazionale" + (" con supplementi verificati in archivio" if supplement else " di base") + "\n", file=out)
         print("Serie correnti confrontabili con lo storico. Ricevute riservate separate dai conteggi di dettaglio. Pending indica le altre righe da verificare. "
               "CF e IVA richiedono evidenza specifica. I conteggi *_valid indicano posizioni con validità formale e possono sovrapporsi. Nessuna attribuzione di titolarità.\n", file=out)
+        if supplement:
+            try:
+                balance = access_snapshot(exported, coverage)
+            except (OSError, ValueError):
+                balance = None
+            print("access_balance", json.dumps(balance, sort_keys=True))
+            if balance:
+                print("Minimizzate per copertura fiscale della serie, senza inferire validità individuale.", file=out)
+                print("Autorità | Dettaglio | Ricevuta | Da verificare", file=out)
+                print("---|---:|---:|---:", file=out)
+                for area, counts in [("Italia", balance["total"]), *sorted(balance["areas"].items())]:
+                    print(area, *(counts.get(t, 0) for t in ("detail", "receipt", "pending")), sep=" | ", file=out)
+                print(file=out)
+            else:
+                print("Confronto accesso non verificato. Controllare le due impronte Pages.", file=out)
         write_queue(result, out, protected=bool(supplement), incomplete=incomplete)
         fields = ["presences", "pending", "receipt_rows", "receipt_numeric_pass", "rows", "names", "with_token", "cf", "vat", "both",
                   "mixed_number", "cf_valid", "vat_valid", "both_valid", "mixed_number_valid",
