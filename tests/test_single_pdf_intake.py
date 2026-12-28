@@ -202,3 +202,38 @@ def test_treviso_alias_does_not_override_mismatching_independent_header():
     assert not counts and not occurrences and not verified
     assert diagnostics["table_independent_header_mismatch"] == 1
     assert "verified_exact_name_alias" not in diagnostics
+
+
+def test_treviso_residual_diagnosis_reconciles_exact_repetition_without_promotion(monkeypatch):
+    from white_list_archive.acquisition import paired_intake
+    raw = _synthetic(("Ragione/denominazione sociale", "Codice fiscale", "Data iscrizione", "Settore"))
+    raw = raw.replace(b"(00000000000)", b"(00000000001)")
+    digest = sha256(raw).hexdigest()
+    first = "2026-12-28T13:35:44.017242+00:00"
+    monkeypatch.setitem(paired_intake.PAIRS["treviso"], "listed", (digest, len(raw)))
+    result = review.profile_treviso_listed(raw, digest, len(raw), first)
+    assert result["candidate_keys"] == 10 and result["held_bound_rows"] == 2
+    assert result["residual_diagnostics"] == {"bound_exact_candidate_rows": 12,
+                                              "repeated_exact_payload_groups": 1,
+                                              "repeated_exact_payload_rows": 2}
+    assert "PRIVATE" not in repr(result) and "00000000001" not in repr(result)
+
+
+def test_treviso_unbound_rows_are_only_clues_after_independent_cell_agreement():
+    from collections import Counter
+    from types import SimpleNamespace
+    rows = [("3",), ("Data iscrizione",), ("PRIVATE",), ("Different",)]
+    geometry = [SimpleNamespace(cells=[(0, i, 1, i + 1)]) for i in range(len(rows))]
+    def read(x, lower, right, upper, errors):
+        return "Other" if upper == 1 else rows[4-upper][x]
+    counts, occurrences, verified = Counter(), Counter(), set()
+    header_diagnostics, residual_diagnostics = Counter(), Counter()
+    review._table(rows, geometry, 1, 4, SimpleNamespace(get_text_bounded=read), "listed",
+                  "2026-12-28", counts, occurrences, verified, strict_headers=True,
+                  column_reader=review._treviso_columns, header_diagnostics=header_diagnostics,
+                  residual_diagnostics=residual_diagnostics, exact_payloads={}, page_number=3)
+    assert not counts and not occurrences and not verified
+    assert header_diagnostics["table_missing_candidate_header"] == 1
+    assert residual_diagnostics == {"unbound_clue_page_number": 1, "unbound_clue_known_labels": 1,
+                                    "unbound_unresolved": 1, "unbound_unaligned": 1}
+    assert "PRIVATE" not in repr(residual_diagnostics)
