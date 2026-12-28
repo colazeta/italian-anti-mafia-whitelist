@@ -19,7 +19,7 @@ def require(ok):
         raise ValueError("Unverified cohort")
 
 
-def extract(key, raw, path, *, siena_rows=None, trieste_rows=None):
+def extract(key, raw, path, *, siena_rows=None, trieste_rows=None, isernia_rows=None):
     import fitz
     import pdfplumber
     out = []
@@ -37,7 +37,8 @@ def extract(key, raw, path, *, siena_rows=None, trieste_rows=None):
         import check_single_pdf_observation as base
         require(base.verify(key,path,count)==count)
         role, _, _, digest, size, first = base.pdf.PINS[key]
-        base.pdf.profile_pinned(role,raw,digest,size,first,selected=out)
+        require(role == "listed" and digest == OBSERVATIONS[key]["sha256"])
+        base.pdf.profile_pinned(role, raw, digest, size, first, selected=out, research=isernia_rows)
     elif key == "vercelli":
         import check_vercelli_observation as base
         pages = base._plumber(raw)
@@ -208,17 +209,23 @@ def research_linkage(research, raw):
 
 
 def siena_research(pairs, rows):
+    return listing_research("siena", pairs, rows)
+
+
+def listing_research(key, pairs, rows):
     """Use only the exact dual-reader subset. A secondary address is never a tax key."""
-    require(len(pairs) == len(rows) == 14)
+    require(key in ("siena", "isernia"))
+    meta = OBSERVATIONS[key]
+    expected = {"siena": 14, "isernia": 42}[key]
+    require(len(pairs) == len(rows) == meta["count"] == expected)
     records = []
     for pair, (name, stamp, cell) in zip(pairs, rows, strict=True):
         require(pair == (name, stamp) and name.strip())
         fields = linkage_fields("".join(cell.split()) if cell else "")
         fields["campo_originale"] = cell
         records.append(dict(denominazione=name, data_iscrizione=stamp, **fields))
-    meta = OBSERVATIONS["siena"]
     require(meta["role"] == "listed" and meta["observed_on"] == "2026-12-26")
-    return dict(schema_version=2, prefettura="Siena", osservazione=meta["observed_on"],
+    return dict(schema_version=2, prefettura=key.title(), osservazione=meta["observed_on"],
                 fonte=meta["url"], sha256_fonte=meta["sha256"], iscrizioni=records)
 
 
@@ -254,7 +261,9 @@ def replay(store, *, screening=None):
                 path.write_bytes(raw)
                 siena_rows = [] if key == "siena" else None
                 trieste_rows = [] if key == "trieste" else None
-                pairs = extract(key, raw, path, siena_rows=siena_rows, trieste_rows=trieste_rows)
+                isernia_rows = [] if key == "isernia" else None
+                pairs = extract(key, raw, path, siena_rows=siena_rows, trieste_rows=trieste_rows,
+                                isernia_rows=isernia_rows)
             stage = "projection"
             entries = project(key,pairs)
             body = companies.encode(entries)
@@ -269,11 +278,14 @@ def replay(store, *, screening=None):
                 payload = companies.encode(research)
                 screening["research"] = dict(sha256=retain(store, "observations", payload),
                                              rows=len(research["domande"]), size=len(payload), **metrics)
-            if key in ("siena", "trieste") and screening is not None:
+            if key in ("siena", "trieste", "isernia") and screening is not None:
                 stage = key + "_research_readback"
                 if key == "trieste":
                     require(companies.digest(body) == "22abcf5c402b48e8acd75ee23192107b0ce2713617a66c63cc6e8e8d45e653b0")
                     dataset = trieste_research(pairs, trieste_rows)
+                elif key == "isernia":
+                    require(companies.digest(body) == "c9e1badbd2eba8e1f3340a3288c2aa9cdea195e1a61432edf77ad3f45b2c99d3")
+                    dataset = listing_research(key, pairs, isernia_rows)
                 else:
                     dataset = siena_research(pairs, siena_rows)
                 records = dataset["iscrizioni"]
