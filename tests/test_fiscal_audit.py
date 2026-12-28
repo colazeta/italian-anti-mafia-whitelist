@@ -225,6 +225,8 @@ class AccessBalanceTest(unittest.TestCase):
             with patch.object(t, "_PREVIOUS", 1), patch.object(t, "_grid", return_value=(rows, formulas, cells)):
                 self.assertEqual(wb.terni(b"fixture"), {"listed": [("A", "001")]})
                 formulas.add((12, 4))
+                self.assertIs(wb.terni(b"fixture")["listed"][0][1], wb.FORMULA_HOLD)
+                formulas.add((12, 1))
                 with self.assertRaises(ValueError):
                     wb.terni(b"fixture")
 
@@ -258,3 +260,15 @@ class AccessBalanceTest(unittest.TestCase):
         self.assertEqual(len(fiscal), result["candidate_keys"])
         self.assertEqual(len(fiscal), 10)
         self.assertEqual(fiscal[0], ("Company Srl", "10000000000"))
+
+    def test_holds_are_neither_codes_nor_missing_cells(self):
+        items = [dict(name="A", fiscal_hold=k) for k in ("formula", "conflict", "documentary")]
+        result = measure(items)
+        self.assertEqual(result["rows"], 3)
+        for k in ("held_formula", "held_conflict", "held_documentary"):
+            self.assertEqual(result[k], 1)
+        for k in ("valid_rows", "no_field", "raw", "distinct", "confirmed_single", "failed_rows"):
+            self.assertEqual(result[k], 0)
+        for k in ("identifiers", "identifier_field_raw", "verified_fiscal_columns"):
+            with self.assertRaises(ValueError):
+                measure([dict(items[0], **{k: "123"})])
