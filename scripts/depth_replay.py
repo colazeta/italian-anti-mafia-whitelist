@@ -163,7 +163,11 @@ def run(key, directory, stage):
     if key == "salerno":
         from observation_history import encoded, retain
         from documentary_six import replay
-        report["six_sources"] = replay(store)
+        screening = {}
+        report["six_sources"] = replay(store, screening=screening)
+        check_la_spezia(report["six_sources"])
+        if "unverified" not in report["six_sources"]["la-spezia"]:
+            report["la_spezia_field_screen"] = screening
         from avellino_bands import survey
         report["avellino_columns"] = survey(store)
         try:

@@ -15,3 +15,7 @@ Un cambiamento produce una chiave diversa e lascia intatte le altre versioni. Un
 ## La Spezia · riscontro del 28 dicembre
 
 La [rilettura protetta](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52171273801/job/161326712769) ha restituito 13 domande con 13 denominazioni in 4.125 byte. Il controllo automatico confronta la ricevuta completa, inclusa l’impronta del contenuto, prima di accettare una nuova esecuzione. In caso di differenza restituisce `projection_receipt` e sospende la verifica. Conserva gli errori specifici delle fasi precedenti. Il controllo vale solo per la selezione del 26 dicembre. Per una nuova selezione riesaminare originale e proiezione prima di aggiornare la ricevuta. Rimane in vigore la [decisione aggregata](la-spezia-applications-2026-12-26.md).
+
+### La Spezia · controllo dei campi
+
+Una denominazione conservata può anche essere priva di forma societaria riconosciuta. Per la sola selezione del 26 dicembre il confronto riservato verifica ruolo, posizione, data della domanda e assenza di dati estranei. Conta come candidata solo una denominazione che il filtro societario restituisce integralmente con la stessa forma. Le altre restano sospese. La data serve al controllo interno e non viene esposta. La ricevuta aggregata `la_spezia_field_screen` compare solo dopo la verifica della proiezione esatta. Non contiene righe né autorizza la pubblicazione. Prima del riuso occorre documentare separatamente il perimetro consentito per le domande.

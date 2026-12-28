@@ -94,3 +94,20 @@ def test_la_spezia_receipt_drift(check, monkeypatch, capsys, change):
     assert check.main(["salerno"]) == 1
     output = capsys.readouterr().out
     assert "projection_receipt" in output and "PRIVATE" not in output
+
+
+def test_application_screen_only_counts_explicit_corporate_matches(check):
+    from documentary_six import project, screen_la_spezia
+    pairs = [("Zetarco Srl", "2026-10-15")] + [("Alfa Beta", "2026-11-03")] * 12
+    entries = project("la-spezia", pairs)
+    assert screen_la_spezia(entries) == dict(corporate_candidates=1, withheld=12, approved=False)
+    entries[0][2]["form"] = "SPA"
+    assert screen_la_spezia(entries)["corporate_candidates"] == 0
+    for field, value in [("listed", "2026-11-03"), ("identifier", "PRIVATE"),
+                         ("status", "documented_listing"), ("position", "wrong")]:
+        changed = project("la-spezia", pairs)
+        changed[0][2][field] = value
+        with pytest.raises(ValueError):
+            screen_la_spezia(changed)
+    with pytest.raises(ValueError):
+        screen_la_spezia(entries[:-1])
