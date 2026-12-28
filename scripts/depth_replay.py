@@ -165,6 +165,10 @@ def run(key, directory, stage):
         from documentary_six import replay
         screening = {}
         report["six_sources"] = replay(store, screening=screening)
+        siena = screening.pop("siena_research", None)
+        if "unverified" not in report["six_sources"]["siena"]:
+            require(siena and siena["rows"] == 14 and siena["size"] > 0)
+            report["siena_research"] = siena
         check_la_spezia(report["six_sources"])
         if "unverified" not in report["six_sources"]["la-spezia"]:
             # Only aggregate causes and a private readback receipt may leave the audit.
