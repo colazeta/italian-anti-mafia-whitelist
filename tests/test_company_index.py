@@ -541,6 +541,59 @@ def test_retention_requires_verified_payload_even_after_concurrent_create(tmp_pa
     assert len(created) == int(scenario not in ("present", "denied"))
 
 
+@pytest.mark.parametrize("scenario", ["delayed", "missing", "denied", "mismatch"])
+def test_corporate_release_readback_avoids_negative_cache_and_stays_bounded(tmp_path, monkeypatch, batch, pair, scenario):
+    body = encode(batch)
+    pin = dict(corporate_projection=summary(batch))
+    sha = pin["corporate_projection"]["sha256"]
+    trial = tmp_path / "trial.json"
+    trial.write_bytes(encode(pair[0]))
+    directory = tmp_path / "assets"
+    directory.mkdir()
+    (directory / (sha + ".json")).write_bytes(body)
+    monkeypatch.setattr(ci, "reviews", lambda: {sha: (trial, pin)})
+    monkeypatch.setenv("GITHUB_SHA", "a" * 40)
+    reads, creates, sleeps = [], [], []
+    url = f"{ci.REPO}/releases/download/companies-{sha}/{sha}.json"
+
+    def download(actual, limit):
+        assert actual.startswith(url + "?readback=")
+        assert limit == len(body)
+        assert actual not in reads  # no cached negative response reused
+        reads.append(actual)
+        if scenario == "denied":
+            raise HTTPError(actual, 403, "denied", {}, None)
+        if creates and scenario == "mismatch":
+            return body[:-1] + b" "  # same size, wrong digest
+        if creates and scenario == "delayed" and len(reads) == 7:
+            return body
+        raise HTTPError(actual, 404, "not propagated", {}, None)
+
+    def create(args, **kwargs):
+        assert args[:4] == ["gh", "release", "create", "companies-" + sha]
+        creates.append(args)
+
+    monkeypatch.setattr(ci.snapshot, "download", download)
+    monkeypatch.setattr(ci.subprocess, "run", create)
+    monkeypatch.setattr(ci.time, "sleep", sleeps.append)
+    if scenario == "delayed":
+        ci.retain(directory)
+        assert len(reads) == 7 and len(creates) == 1 and sleeps == [3, 6, 9, 12, 15]
+    else:
+        with pytest.raises(ValueError if scenario == "mismatch" else HTTPError):
+            ci.retain(directory)
+        expected = {"missing": (10, 1, 8), "denied": (1, 0, 0), "mismatch": (2, 1, 0)}[scenario]
+        assert (len(reads), len(creates), len(sleeps)) == expected
+
+
+def test_extra_company_release_uses_fresh_readback(monkeypatch):
+    urls = []
+    monkeypatch.setattr(ci.snapshot, "download", lambda url, size: urls.append(url) or b"fixture")
+    monkeypatch.setattr(ci, "checked_extra", lambda body: body)
+    assert ci.fetch_extra() == ci.fetch_extra() == b"fixture"
+    assert len(set(urls)) == 2 and all("?readback=" in u for u in urls)
+
+
 def test_reviewed_trade_cells_bound_to_exact_position():
     from white_list_archive.publishing.public_artifact import validate_position
     from white_list_archive.publishing.reviewed_initials import CELLS
