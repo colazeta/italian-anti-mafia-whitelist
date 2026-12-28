@@ -42,3 +42,15 @@ def test_matera_text_literals_only():
     for value in ("=1+1", "=A2", '="012"&"34"'):
         assert not literal(SimpleNamespace(data_type="f", value=value))
     assert not literal(SimpleNamespace(data_type="n", value=1234567897))
+
+
+def test_matera_columns_and_ambiguous_names(monkeypatch):
+    from white_list_archive.parsers.successor_candidates import matera_layout
+    labels = ["prefetturacompetente", "ragionesociale", "codicefiscale"]
+    assert matera_layout(labels) == (0, 2, 1)
+    assert matera_layout(labels + ["cf"]) is None
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    import reconcile_successors as res
+    rows = [dict(record_locator=str(n), name="Example", source_fields=dict(fiscal_cells=[code]))
+            for n, code in enumerate(("01234567897", "12345678903"))]
+    assert res.compare(rows, [dict(name="Other")])[0]["ambiguous"] == 2
