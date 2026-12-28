@@ -155,6 +155,11 @@ window.createCompanyIndex=async function(data){
     ["rimini-observed-20261221",["rimini","listed",426]],
     ["treviso-observed-20261221",["treviso","applicant",57]],
     ["teramo-observed-20261221",["teramo","applicant",282]]]);
+  // Exact dated pair: this is a documentary total plus a separately checked corporate subset.
+  const savonaDated=new Map([
+    ['savona-listed',['listed',437,134,'9c836659bdb172982f6f53225de69fd9c356890d1a31687241753af7ed095bfc']],
+    ['savona-applicants',['applicant',29,0,'8aa6a54cf13ace64ae60a4a1376b966a8e8acd7500c8a04942fba824bfe21008']]
+  ]);
   const seriesLabel=s=>s.documentary?(s.population==='listed'?'Iscrizioni':'Domande'):
     `${populations.get(s.population)||s.population} · ${registerLabel(s.register)}`;
   // Keep each residual cohort as one counted group. Expand only the requested
@@ -172,7 +177,17 @@ window.createCompanyIndex=async function(data){
       if(!item||item.date!==n.reference_date||!date(item.date))throw Error();
       const cells=Object.entries(item.cells);
       let s=byKey.get(key);
-      if(n.coverage==='documentary_only'&&s){
+      if(n.authority_key==='savona'&&n.coverage==='documentary_only'){
+        const pin=savonaDated.get(key);
+        if(!pin||!s||n.date_basis!=='source_reference'||n.reference_date!=='2026-12-23'||
+          n.source_url!=='https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list'||
+          n.population_scope!==pin[0]||n.presences!==pin[1]||n.sha256!==pin[3]||
+          n.digest_basis!=='raw'||s.rows.length>pin[2]||s.total!==n.presences||
+          s.authority!==n.authority_key||s.register!==n.register_key||s.population!==pin[0]||
+          s.date!==n.reference_date||s.url!==n.source_url||
+          s.rows.some(row=>!['listed','renewal_update_in_progress'].includes(row.status))||
+          cells.length!==1||item.cells[pin[0]==='applicant'?'documented_request':'withheld']!==n.presences-s.rows.length)throw Error();
+      }else if(n.coverage==='documentary_only'&&s){
         const label={listed:'documented_listing',applicant:'documented_request'}[n.population_scope];
         const pinned=observedPositions.get(key);
         const matches=pinned&&pinned[0]===n.authority_key&&pinned[1]===n.population_scope&&pinned[2]===n.presences;
@@ -329,7 +344,9 @@ window.createCompanyIndex=async function(data){
         `${fmt(n)} schede consultabili`;
       el('coverage').classList.toggle('partial',partial||documentary);
       el('coverage').hidden=Boolean(national&&!partial&&!documentary);
-      el('coverage').innerHTML=documentary?
+      const datedDocumentary=documentary&&scoped.every(s=>savonaDated.has(s.key));
+      el('coverage').innerHTML=datedDocumentary?
+        `<strong>${national?totals:`${fmt(n)} schede pubblicabili su ${fmt(sourceRows)} ${unit}`}</strong> · Copertura parziale. Stato attuale non verificato.`+(national?'':` · <a href="${esc(current)}">Mostra tutte le posizioni</a>`):documentary?
         '<strong>Copertura parziale.</strong> Stato attuale non verificato.':
         `<strong>${totals}</strong>`+
           (national?'':` · <a href="${esc(current)}">Mostra tutte le posizioni</a>`);
@@ -366,7 +383,7 @@ window.createCompanyIndex=async function(data){
         (unknownDates?' <p>Per alcune date non è disponibile la distinzione tra riferimento e osservazione.</p>':'')+
         (presenceAuthority==='oristano'&&corp.some(s=>s.date==='2026-12-09')?
           '<p>Selezione parziale del 9 dicembre. Una società può comparire in più sezioni. Sono escluse le 70 posizioni del foglio senza intestazioni certe.</p>':'')+
-        (presenceAuthority==='savona'&&requests&&corp.every(s=>['2026-12-03','2026-12-18'].includes(s.date))?
+        (presenceAuthority==='savona'&&requests&&corp.every(s=>['2026-12-03','2026-12-18','2026-12-23'].includes(s.date))?
           `<p>Selezione parziale. Sono escluse le posizioni scadute o dubbie e tutte le ${fmt(requests.total)} richieste con esito da verificare.</p>`:'')+
         (presenceAuthority==='taranto'?' · <a href="#taranto">Confronta le edizioni</a>':'')+
         (all||!national?'':` · <a id="company-permalink" href="#societa/${esc(presenceAuthority)}">Società della Prefettura</a>`)+

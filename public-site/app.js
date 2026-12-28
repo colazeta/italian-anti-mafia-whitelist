@@ -382,6 +382,7 @@ function documentaryNote(rows){
     'novara':'Le iscrizioni ripetute in più settori contano una volta. Le domande provengono da un foglio separato.',
     'ragusa':'Dieci sezioni consultate. Le iscrizioni ripetute contano una volta.',
     'rovigo':'285 iscrizioni verificate e 42 domande documentate in due elenchi separati. Copertura parziale, stato attuale non verificato.',
+    'savona':'437 posizioni nell’elenco delle iscritte e 29 nell’elenco delle richiedenti, datati 23 dicembre. Sono incluse diciture di scadenza e rinnovo; i conteggi non attestano iscrizioni attive o domande pendenti.',
     'salerno':'Ogni iscrizione verificata nelle dieci sezioni conta una volta. Per le prime domande la colonna «Stato attuale» è vuota.',
     'sondrio':'Due fogli distinti per iscrizioni e domande. Le iscrizioni ripetute in più settori contano una volta.',
     'varese':'Iscrizioni distinte nelle dieci sezioni. Domande escluse.',
@@ -413,8 +414,8 @@ function presencePanel(seriesKey='all',companies=null){
   const detail=seriesKey==='all'&&STATUS_TOTALS.find(r=>r.authority===presenceAuthority&&r.total===total&&rows.every(x=>x.reference_date===(r.dates?.[x.population_scope]||r.day)));
   const note=documentaryNote(rows);
   const html=rows.map(r=>{
-    const observed=r.date_basis==='observation'||r.coverage==='documentary_only';
-    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?'Iscrizioni riportate':roles[r.population_scope]||r.population_scope;
+    const observed=r.date_basis==='observation';
+    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?(r.authority_key==='savona'?'Posizioni nell’elenco iscritte':'Iscrizioni riportate'):roles[r.population_scope]||r.population_scope;
     const url=prefecturePage({verified_primary_page:r.source_url});
     const corporate=companies?.get(r.source_key);
     const digest={raw:'File originale',bundle:'Insieme di file',semantic:'Contenuto normalizzato'}[r.digest_basis];
