@@ -684,6 +684,100 @@ def series_timeline(series, reports, now, published_at=None):
                    release_published_at=published_at)
 
 
+def attachment_inventory(series, roster, robots, now):
+    """Count link occurrences by authority, independently of paired-list reviews."""
+    from collections import Counter, defaultdict
+    from datetime import timedelta
+    from statistics import mean, median
+    from national_quality import HASH, KEY, assessment, time_of
+
+    if not roster or robots.keys() - roster or not all(KEY.fullmatch(k) for k in roster):
+        raise ValueError("Incomplete attachment scope")
+    selected = defaultdict(set)
+    for row in series:
+        if row["authority_key"] not in roster:
+            raise ValueError("Unrecognised attachment owner")
+        if row["digest_basis"] == "raw":
+            selected[row["authority_key"]].add(row["sha256"])
+
+    elapsed, rows, totals = [], [], Counter()
+    for owner in sorted(roster):
+        robot = robots.get(owner, {"authority_key": owner})
+        if robot.get("authority_key") != owner:
+            raise ValueError("Incorrect attachment owner")
+        checked = time_of(robot.get("checked_at"), now)
+        complete = "controllo" not in assessment([], [], robot, now)["issues"]
+        links = set(robot.get("discovered_documents", ()))
+        observations = robot.get("document_observations", {})
+        counts = Counter(links=len(links), matched=0, other=0, unverified=0,
+                         new_links=0, other_new=0, recently_unseen=0, multiple_bodies=0)
+        if complete:
+            for url in observations.keys() - links:
+                last = time_of(observations[url].get("last_seen_at"), now)
+                if last and checked - timedelta(hours=48) <= last < checked:
+                    counts["recently_unseen"] += 1
+        for url in links:
+            meta = robot.get("resources", {}).get(url, {})
+            info = observations.get(url, {})
+            digest = meta.get("sha256")
+            start = time_of(info.get("first_seen_at"), now)
+            if (not checked or time_of(info.get("last_seen_at"), now) != checked or not start
+                    or start > checked or url not in robot.get("captured_urls", ())
+                    or time_of(meta.get("last_checked_at"), now) != checked
+                    or meta.get("resolved_url") != url or not HASH.fullmatch(digest or "")
+                    or meta.get("archived_sha256") != digest or type(meta.get("byte_size")) != int
+                    or meta["byte_size"] <= 0):
+                counts["unverified"] += 1
+                continue
+            events = [e for e in meta.get("capture_history", ()) if e.get("http_status") == 200
+                      and e.get("capture_id") and HASH.fullmatch(e.get("sha256") or "")
+                      and time_of(e.get("captured_at"), now)]
+            hits = [e for e in events if e["sha256"] == digest
+                    and e.get("byte_size") == meta["byte_size"]]
+            if not any(e["capture_id"] in meta.get("capture_ids", ()) for e in hits):
+                counts["unverified"] += 1
+                continue
+            match = digest in selected[owner]
+            counts["matched" if match else "other"] += 1
+            if complete and checked - start <= timedelta(hours=48):
+                counts["new_links"] += 1
+                counts["other_new"] += int(not match)
+            first = min(time_of(e["captured_at"], now) for e in hits)
+            if len({e["sha256"] for e in events}) > 1:
+                counts["multiple_bodies"] += 1
+            elif complete and start <= first:
+                elapsed.append((first - start).total_seconds())
+        totals.update(counts)
+        rows.append(dict(authority=owner, complete=complete, **counts))
+
+    return dict(authorities=len(rows), with_links=sum(bool(r["links"]) for r in rows),
+                complete=sum(r["complete"] for r in rows), missing=len(roster - robots.keys()), **totals,
+                link_to_capture_seconds=dict(n=len(elapsed),
+                    mean=round(mean(elapsed), 3) if elapsed else None,
+                    median=round(median(elapsed), 3) if elapsed else None,
+                    by_48h=sum(t <= 48 * 3600 for t in elapsed)), details=rows)
+
+
+def report_attachments(out, result):
+    print(json.dumps(dict(attachment_inventory=result), sort_keys=True))
+    out.write("\n## Collegamenti agli allegati per autorità\n\n"
+              f"{result['missing']} autorità senza riscontro del robot. "
+              f"{result['links']} URL in {result['with_links']} autorità su {result['authorities']}. "
+              f"{result['matched']} con impronta nel registro, {result['other']} con altra impronta, "
+              f"{result['unverified']} da verificare. I collegamenti possono riguardare modulistica, "
+              "copie o edizioni storiche. Una differenza non dimostra un ritardo. "
+              "Le ultime due colonne richiedono un controllo completo e usano le 48 ore precedenti "
+              "il controllo di ciascuna autorità. Un link non ritrovato richiede conferma.\n\n"
+              "| Autorità | Completo | URL | Stessa impronta | Altra | Da verificare | "
+              "Nuovi con altra impronta | Non ritrovati di recente |\n"
+              "|---|---|---:|---:|---:|---:|---:|---:|\n")
+    for item in result["details"]:
+        a, b = (item["other_new"], item["recently_unseen"]) if item["complete"] else ("—", "—")
+        ok = "sì" if item["complete"] else "no"
+        out.write(f"| {item['authority']} | {ok} | {item['links']} | {item['matched']} | "
+                  f"{item['other']} | {item['unverified']} | {a} | {b} |\n")
+
+
 def partial_diagnostics(reports, catalog):
     for robot in catalog:
         key = robot["authority_key"]
@@ -943,6 +1037,8 @@ def main():
                     file.write(f"\nRobot `{revision}` · selezione `{selector['release_tag']}`\n")
                     now = datetime.now(timezone.utc)
                     file.write(freshness_summary(*inputs, state["robots"], now))
+                    if inputs[2]:
+                        report_attachments(file, attachment_inventory(inputs[0], inputs[2], state["robots"], now))
                     catalog = json.loads(Path("data/source_registry/prefecture_robots.json").read_bytes())
                     for issue in partial_diagnostics(state["robots"], catalog["robots"]):
                         print(json.dumps(dict(partial_diagnostic=issue)))

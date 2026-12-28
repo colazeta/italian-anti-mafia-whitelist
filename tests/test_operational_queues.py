@@ -604,3 +604,86 @@ def test_checkout_precedes_new_archive_push(monkeypatch, case):
         git.assert_called_with(["git", "merge-base", "--is-ancestor", child["head_sha"], "HEAD"],
                                stdout=DEVNULL, stderr=DEVNULL)
     assert not any("/logs" in c.args[0] for c in api.call_args_list)
+
+
+def _inventory_inputs(monkeypatch):
+    _, _, series, robots, now = _public_compare(monkeypatch)
+    a = robots["a"]
+    a["document_observations"] = {"private-example": dict(last_seen_at="2026-12-27T13:02:00Z")}
+    a["discovered_documents"].append("listed")
+    for url, meta in a["resources"].items():
+        meta["resolved_url"] = url
+        a["document_observations"][url] = dict(first_seen_at="2026-12-26T13:02:00Z",
+                                                last_seen_at=a["checked_at"])
+    series[0]["sha256"] = "a"*64
+    series.append(dict(series[1], authority_key="other", sha256="b"*64))
+    return series, set(robots), robots, now
+
+
+def test_inventory_uses_authority_and_bytes_and_counts_link_once(monkeypatch, capsys):
+    from io import StringIO
+    result = ops.attachment_inventory(*_inventory_inputs(monkeypatch))
+    assert result["authorities"] == 2 and result["with_links"] == 1
+    assert (result["links"], result["matched"], result["other"]) == (2, 1, 1)
+    assert (result["new_links"], result["other_new"], result["recently_unseen"]) == (2, 1, 1)
+    assert result["link_to_capture_seconds"] == dict(n=2, mean=172800, median=172800, by_48h=2)
+    out = StringIO()
+    ops.report_attachments(out, result)
+    logs = capsys.readouterr().out + out.getvalue()
+    for token in ("private-example", "listed", "applicant", "a"*64):
+        assert token not in logs
+
+
+@pytest.mark.parametrize("reason", ["missing_id", "stale", "partial", "scope", "source", "moved",
+                                    "same_url", "derived", "no_time", "missing_body", "bad_size"])
+def test_inventory_preserves_uncertainty(monkeypatch, reason):
+    series, roster, reports, now = args = _inventory_inputs(monkeypatch)
+    robot = reports["a"]
+    doc = robot["resources"]["listed"]
+    if reason == "scope":
+        with pytest.raises(ValueError):
+            ops.attachment_inventory(series, {"a"}, reports, now)
+        return
+    if reason == "source":
+        robot["authority_key"] = "other"
+        with pytest.raises(ValueError):
+            ops.attachment_inventory(*args)
+        return
+    if reason in ("partial", "stale"):
+        robot["errors"] = ["network"] if reason == "partial" else []
+        if reason == "stale":
+            from datetime import timedelta
+            now += timedelta(days=2)
+        r = ops.attachment_inventory(series, roster, reports, now)
+        assert r["complete"] == r["other_new"] == r["recently_unseen"] == 0
+        assert r["link_to_capture_seconds"]["n"] == 0
+        return
+    if reason == "same_url":
+        doc["capture_history"].append(dict(doc["capture_history"][0], sha256="c"*64))
+        r = ops.attachment_inventory(*args)
+        assert r["multiple_bodies"] == 1 and r["link_to_capture_seconds"]["n"] == 1
+        return
+    if reason == "derived":
+        series[0]["digest_basis"] = "derived"
+        assert ops.attachment_inventory(*args)["matched"] == 0
+        return
+    if reason == "missing_id":
+        doc["capture_ids"] = []
+    elif reason == "moved":
+        doc["resolved_url"] = "other"
+    elif reason == "no_time":
+        robot["document_observations"]["listed"]["first_seen_at"] = None
+    elif reason == "missing_body":
+        doc.pop("archived_sha256")
+    elif reason == "bad_size":
+        doc["byte_size"] = 0
+    r = ops.attachment_inventory(*args)
+    assert (r["matched"], r["other"], r["unverified"]) == (0, 1, 1)
+
+
+def test_unobserved_authorities_are_explicit_and_never_credited(monkeypatch):
+    series, roster, _, now = _inventory_inputs(monkeypatch)
+    result = ops.attachment_inventory(series, roster, {}, now)
+    assert result["missing"] == result["authorities"] == 2
+    assert result["links"] == result["complete"] == 0
+    assert all(not row["complete"] for row in result["details"])
