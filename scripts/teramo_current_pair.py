@@ -60,18 +60,30 @@ def load(store, pin):
     return checked(store.read_verified(manifest), pin), receipt["catalogue_record_sha256"]
 
 
-def role_links(raw):
+def role_links(raw, evidence=None):
+    if evidence is None:
+        evidence = {}
+    evidence["role_checks"] = {}
     from lxml import html
-    root = html.fromstring(raw, parser=html.HTMLParser(encoding="utf-8", no_network=True, recover=False))
+    try:
+        root = html.fromstring(raw, parser=html.HTMLParser(encoding="utf-8", no_network=True, recover=False))
+    except Exception:
+        evidence["independent_html"] = "unverified"
+        raise ValueError("Unverified role link layout") from None
+    evidence["independent_html"] = "parsed"
     result = {}
     for role in PATHS:
         url = pins(role)[0][0]
         clue = link_clues(raw, LANDING[0], url, role, None, "teramo")
         matches = [a for a in root.xpath("//a[@href]") if urljoin(LANDING[0], a.get("href")) == url]
+        visible = sum(_visible_hub_node(node) for node in matches)
+        role_agree = sum(classify(" ".join(" ".join(node.itertext()).split()).casefold(), "teramo") == role
+                         for node in matches)
+        evidence["role_checks"][role] = dict(primary_exact=clue["exact_links"],
+            primary_matching=clue["matching_role_labels"], primary_conflicting=clue["conflicting_role_labels"],
+            independent_exact=len(matches), independent_visible=visible, independent_matching=role_agree)
         accepted = (clue["exact_links"] == clue["matching_role_labels"] == 1
-                    and not clue["conflicting_role_labels"] and len(matches) == 1
-                    and _visible_hub_node(matches[0])
-                    and classify(" ".join(" ".join(matches[0].itertext()).split()).casefold(), "teramo") == role)
+                    and not clue["conflicting_role_labels"] and len(matches) == visible == role_agree == 1)
         result[role] = bool(accepted)
     return result
 
@@ -107,7 +119,7 @@ def run(loader, progress=None):
     landing, receipt = loader(LANDING)
     checked(landing, LANDING)
     progress["stage"] = "role_links"
-    roles = role_links(landing)
+    roles = role_links(landing, progress)
     require(roles == {"listed": True, "applicant": True})
     originals, receipts = {}, {}
     for role in PATHS:
