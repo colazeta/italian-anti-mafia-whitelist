@@ -103,7 +103,7 @@ def _check_selection(data):
         authority = row['authority_key']
         if not re.fullmatch('[a-z0-9-]+', authority):
             raise ValueError('Invalid authority key')
-        if authority in documentary_depth.DECISIONS or authority == "savona":
+        if authority in documentary_depth.DECISIONS or authority in {"savona", "oristano"}:
             continue  # Entire grouping, including source URLs, already checked.
         if authority == 'la-spezia' and row.get('coverage') == 'documentary_only':
             # This observation is the HTML document itself. No wildcard HTML
@@ -260,6 +260,13 @@ def add_partial(data, folder):
                         or n != SAVONA_COUNTS[key][2] or document['presences'] != trial['changes'][key]['count']
                         or document != dict(row, presences=document['presences'], coverage='documentary_only', **_provenance(s))):
                     raise ValueError('Unbound Savona documentary count')
+            elif authority == "oristano":
+                from .documentary_depth import ORISTANO_TRIAL, ORISTANO_INDEX_SHA, ORISTANO_COUNTS, oristano_source
+                document = oristano_source(key)
+                if (sha != ORISTANO_TRIAL or pin['corporate_projection']['sha256'] != ORISTANO_INDEX_SHA
+                        or n != ORISTANO_COUNTS[key][3] or trial['changes'][key]['count'] != ORISTANO_COUNTS[key][2]
+                        or document != dict(row, presences=document['presences'], coverage='documentary_only', **_provenance(s))):
+                    raise ValueError('Unbound Oristano documentary count')
             else:
                 document = dict(row, presences=n, coverage='corporate_only', **_provenance(s))
             data['series'].append(document)

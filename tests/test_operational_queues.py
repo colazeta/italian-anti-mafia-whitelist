@@ -218,6 +218,7 @@ def test_national_queue_verifies_both_exports_before_splitting_archive_gaps(monk
     assert queue["partial_counts"]["salerno"] == {"listed": 696, "applicant": 352}
     assert queue["partial_counts"]["varese"] == {"listed": 199}
     assert queue["partial_counts"]["savona"] == {"listed": 437, "applicant": 29}
+    assert queue["partial_counts"]["oristano"] == {"listed": 283, "applicant": 19}
     assert queue["partial_with_both_roles"] == sum(
         min(roles.get("listed", 0), roles.get("applicant", 0)) > 0
         for roles in queue["partial_counts"].values())

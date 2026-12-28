@@ -37,3 +37,25 @@ def test_exact_dated_savona_partial_corporate_and_documentary_total():
         source_cells(dict(listed,sha256='a'*64),group(listed,rows))
     with pytest.raises(ValueError):
         source_cells(applicant,group(applicant,[dict(status='listed')]))
+
+
+
+def test_exact_oristano_excludes_unheaded_rows_and_preserves_approved_subset():
+    from white_list_archive.publishing.documentary_depth import oristano_source, source_cells
+    def group(src, total, rows):
+        return dict(key=src['source_key'], authority=src['authority_key'], register=src['register_key'],
+                    population=src['population_scope'], date=src['reference_date'], url=src['source_url'],
+                    total=total, rows=rows)
+    listed = oristano_source('oristano-listed')
+    applicant = oristano_source('oristano-applicants')
+    rows = [dict(status='listed')]*117
+    assert source_cells(listed, group(listed, 353, rows)) == {'withheld':166}
+    assert source_cells(listed, group(listed, 353, rows[:-1])) == {'withheld':167}
+    assert source_cells(applicant, group(applicant, 19, [dict(status='pending')]*8)) == {'documented_request':11}
+    for wrong in (group(listed, 283, rows), group(listed, 353, rows+[dict(status='listed')]),
+                  group(listed, 353, [dict(status='pending')]), None):
+        with pytest.raises(ValueError):
+            source_cells(listed, wrong)
+    for bad in (dict(listed, presences=353), dict(listed, sha256='a'*64), dict(listed, reference_date='2026-12-10')):
+        with pytest.raises(ValueError):
+            source_cells(bad, group(listed, 353, rows))
