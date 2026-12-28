@@ -117,3 +117,59 @@ def test_calendar_diagnostic_preserves_items_and_excludes_prior_holds():
     assert sum(counts.values()) == partition["calendar"]
     assert (records, partition) == selective.partition(cfg, baseline)
     assert "EXAMPLE" not in repr(counts) and "12345678903" not in repr(counts)
+
+
+@pytest.mark.parametrize("labels,note,agreed,expected", [
+    (("DATA_ISCRIZIONE", "DATA_VALIDITA", "NOTE"), "In aggiornamento", True,
+     "iscrizione_validita|explicit_update_marker|365_or_366_days"),
+    (("Data iscrizione", "Data scadenza", "Stato"), "", True,
+     "iscrizione_scadenza|note_blank|365_or_366_days"),
+    (("Data", "Data", "Note"), "aggiornamento in corso", True,
+     "date_labels_unbound|explicit_update_marker|365_or_366_days"),
+    (("Data iscrizione", "Data validita", "Stato"), "DETTAGLIO PRIVATO", True,
+     "iscrizione_validita|note_other|365_or_366_days"),
+    (("Data iscrizione", "Data validita", "Altro"), "In aggiornamento", True,
+     "iscrizione_validita|note_column_unbound|365_or_366_days"),
+    (("Data iscrizione", "Data validita", "Note"), "In aggiornamento", False,
+     "header_unverified|note_unverified|365_or_366_days"),
+])
+def test_calendar_context_emits_only_closed_labels(labels, note, agreed, expected):
+    header = LISTED[:5] + labels
+    values = LIST[:5] + ("01-dic-25", "01-dic-26", note)
+    row = v.vi._Row(1, 1, values, True, header)
+    witness = v.vi._witness(row, "listed")
+    assert v._calendar_hold_context(row, witness, agreed) == expected
+    assert v._item(row, "listed", DAY, True)[4] == "calendar"
+
+
+def test_context_replays_first_heading_and_retains_every_hold(monkeypatch):
+    header = LISTED[:5] + ("DATA_ISCRIZIONE", "DATA_VALIDITA", "NOTE")
+    old = LIST[:5] + ("01-dic-25", "01-dic-26", "in aggiornamento")
+    blank = LIST[:5] + ("01-dic-25", "10-dic-26", "")
+    future = LIST[:5] + ("19-dic-26", "19-dic-27", "")
+    raw = _pdf("listed", [LIST, old, blank, future], ("18/12/2026",)*2,
+               header=header, repeat_header=False, pagination=False)
+    baseline = v._items(raw, "listed", 2, 8, DAY)
+    reasons, context = Counter(), Counter()
+    items = v._items(raw, "listed", 2, 8, DAY, reasons, context)
+    assert items == baseline
+    assert reasons == {"both_dates_before_document": 4, "first_date_after_document": 2}
+    assert context == {"iscrizione_validita|explicit_update_marker|365_or_366_days": 2,
+                       "iscrizione_validita|note_blank|other_span": 2}
+    assert "EXAMPLE" not in repr(context) and "12345678903" not in repr(context)
+    # The second reader may reject the heading while all row cells still agree.
+    original_agrees = v._agrees
+    with monkeypatch.context() as m:
+        m.setattr(v, "_agrees", lambda row, *args: row.ordinal != 0 and original_agrees(row, *args))
+        reasons, context = Counter(), Counter()
+        assert v._items(raw, "listed", 2, 8, DAY, reasons, context) == baseline
+        assert context == {"header_unverified|note_unverified|365_or_366_days": 2,
+                           "header_unverified|note_unverified|other_span": 2}
+    # A missing independent heading witness cannot produce semantic labels.
+    monkeypatch.setattr(v, "_header_row", lambda *args: None)
+    reasons, context = Counter(), Counter()
+    assert v._items(raw, "listed", 2, 8, DAY, reasons, context) == baseline
+    assert context == {"header_unverified|note_unverified|365_or_366_days": 2,
+                       "header_unverified|note_unverified|other_span": 2}
+    with pytest.raises(ValueError, match="requires listed hold reasons"):
+        v._items(raw, "listed", 2, 8, DAY, None, Counter())
