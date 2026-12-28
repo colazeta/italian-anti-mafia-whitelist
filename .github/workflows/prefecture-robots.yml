@@ -9,6 +9,7 @@ on:
       - 'src/white_list_archive/acquisition/capture_bindings.py'
       - 'src/white_list_archive/acquisition/prefecture_robots.py'
       - '.github/workflows/prefecture-robots.yml'
+      - 'scripts/source_contractions.py'
   schedule:
     - cron: '17 4 * * 0'
     - cron: '17 4 * * 1-6'
@@ -70,6 +71,18 @@ jobs:
               changed = set(subprocess.check_output(
                   ['git','diff','--name-only',os.environ['BEFORE'],'HEAD','--','data/source_registry'],
                   text=True).splitlines())
+              # A size-policy-only deployment can recheck just the first sharp drops.
+              # Never narrow a catalog/binding change, a robot change, or a schedule.
+              paths = set(subprocess.check_output(
+                  ['git','diff','--name-only',os.environ['BEFORE'],'HEAD'],text=True).splitlines())
+              if ('scripts/source_contractions.py' in paths and not changed
+                      and not any(p.startswith('src/') for p in paths)):
+                  from scripts.source_contractions import targets
+                  subprocess.run(['git','fetch','--no-tags','--depth=1','origin','robot-state'],check=True)
+                  state = json.loads(subprocess.check_output(['git','show','FETCH_HEAD:state.json']))
+                  reduced = targets({'robots':robots}, state)
+                  if reduced:
+                      intake, shards, count = True, reduced, 1
               pins = 'data/source_registry/reviewed_capture_bindings.json'
               if pins in changed and 'data/source_registry/prefecture_robots.json' not in changed:
                   with open(pins) as src:
@@ -207,6 +220,10 @@ jobs:
               print(f'{verified} authorities acquired complete reviewed pairs outside the selector.', file=out)
               print('Partial checks and access errors remain explicit. New captures await source/parser review; the public company register is not changed.', file=out)
           PY
+          # Never replace the smaller body or discard it on the strength of a size signal.
+          if ! python scripts/source_contractions.py /tmp/robot-state.json >> "$GITHUB_STEP_SUMMARY"; then
+            echo "::warning::Could not compare source sizes. Preserving capture history."
+          fi
           # Compute from trusted main, never execute anything from robot-state.
           # Failed reporting must not discard evidence or replace the last valid series.
           quality="$(mktemp -d)"
