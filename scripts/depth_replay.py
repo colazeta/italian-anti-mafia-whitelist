@@ -165,6 +165,11 @@ def run(key, directory, stage):
         from documentary_six import replay
         screening = {}
         report["six_sources"] = replay(store, screening=screening)
+        trieste = screening.pop("trieste_research", None)
+        if "unverified" not in report["six_sources"]["trieste"]:
+            require(trieste and trieste["size"] > 0 and trieste["alphanumeric"] == 0)
+            require(all(trieste[k] == 39 for k in ("rows", "source_cells", "numeric", "distinct_numeric", "passed")))
+            report["trieste_research"] = trieste
         siena = screening.pop("siena_research", None)
         if "unverified" not in report["six_sources"]["siena"]:
             require(siena and siena["rows"] == 14 and siena["size"] > 0)

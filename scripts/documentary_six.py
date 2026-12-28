@@ -19,7 +19,7 @@ def require(ok):
         raise ValueError("Unverified cohort")
 
 
-def extract(key, raw, path, *, siena_rows=None):
+def extract(key, raw, path, *, siena_rows=None, trieste_rows=None):
     import fitz
     import pdfplumber
     out = []
@@ -63,9 +63,13 @@ def extract(key, raw, path, *, siena_rows=None):
         require(base._count(rows)==count)
         names = Counter(r[0] for r in rows)
         ids = Counter(k for _,keys,_ in rows for k in keys)
-        for (name,keys,ok),(text,day) in zip(rows,cells,strict=True):
+        for (name,keys,ok),(text,day,cell) in zip(rows,cells,strict=True):
             if ok and len(keys)==1 and names[name]==ids[next(iter(keys))]==1:
-                out.append((text,datetime.strptime(day,"%d.%m.%Y").date().isoformat()))
+                require(base._name(text) == name and base._keys(cell) == keys)
+                stamp = datetime.strptime(day, "%d.%m.%Y").date().isoformat()
+                out.append((text, stamp))
+                if trieste_rows is not None:
+                    trieste_rows.append((text, stamp, cell))
     return out
 
 
@@ -218,6 +222,23 @@ def siena_research(pairs, rows):
                 fonte=meta["url"], sha256_fonte=meta["sha256"], iscrizioni=records)
 
 
+def trieste_research(pairs, rows):
+    import check_trieste_observation as base
+    meta = OBSERVATIONS["trieste"]
+    require(meta["role"] == "listed" and meta["observed_on"] == base.OBSERVED)
+    require(meta["sha256"] == base.DIGEST and meta["url"] == base.URL)
+    require(len(pairs) == len(rows) == meta["count"] == 39)
+    records = []
+    for pair, (name, stamp, cell) in zip(pairs, rows, strict=True):
+        require(pair == (name, stamp) and name.strip())
+        fields = linkage_fields(cell)
+        require(fields["numero_11"] == cell and fields["controllo_numero"] is True)
+        records.append(dict(denominazione=name, data_iscrizione=stamp, **fields))
+    require(len({r["numero_11"] for r in records}) == 39)
+    return dict(schema_version=2, prefettura="Trieste", sezione="I", osservazione=base.OBSERVED,
+                fonte=base.URL, sha256_fonte=base.DIGEST, iscrizioni=records)
+
+
 def replay(store, *, screening=None):
     from observation_history import retain
     result = {}
@@ -232,7 +253,8 @@ def replay(store, *, screening=None):
                 path = Path(tmp)/"source"
                 path.write_bytes(raw)
                 siena_rows = [] if key == "siena" else None
-                pairs = extract(key,raw,path,siena_rows=siena_rows)
+                trieste_rows = [] if key == "trieste" else None
+                pairs = extract(key, raw, path, siena_rows=siena_rows, trieste_rows=trieste_rows)
             stage = "projection"
             entries = project(key,pairs)
             body = companies.encode(entries)
@@ -247,13 +269,17 @@ def replay(store, *, screening=None):
                 payload = companies.encode(research)
                 screening["research"] = dict(sha256=retain(store, "observations", payload),
                                              rows=len(research["domande"]), size=len(payload), **metrics)
-            if key == "siena" and screening is not None:
-                stage = "siena_research_readback"
-                dataset = siena_research(pairs, siena_rows)
+            if key in ("siena", "trieste") and screening is not None:
+                stage = key + "_research_readback"
+                if key == "trieste":
+                    require(companies.digest(body) == "22abcf5c402b48e8acd75ee23192107b0ce2713617a66c63cc6e8e8d45e653b0")
+                    dataset = trieste_research(pairs, trieste_rows)
+                else:
+                    dataset = siena_research(pairs, siena_rows)
                 records = dataset["iscrizioni"]
                 payload = companies.encode(dataset)
                 numbers = [r["numero_11"] for r in records if r["numero_11"]]
-                screening["siena_research"] = dict(
+                screening[key + "_research"] = dict(
                     sha256=retain(store, "observations", payload), size=len(payload), rows=len(records),
                     source_cells=sum(bool(r["campo_originale"]) for r in records),
                     numeric=len(numbers), distinct_numeric=len(set(numbers)),
