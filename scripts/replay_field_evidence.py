@@ -13,7 +13,7 @@ from urllib.parse import urlparse
 from white_list_archive.publishing import public_contract, public_snapshot
 from white_list_archive.semantic.field_repair import review
 from white_list_archive.semantic.locator_replay import (
-    MODULES,
+    replay_module,
     ReplayMismatch,
     combined_coverage,
     coverage,
@@ -129,7 +129,7 @@ def main():
         for cfg in json.loads((base / "multi_prefecture_pilot.json").read_bytes())[
             "sources"
         ]
-        if cfg["authority_key"] in MODULES
+        if replay_module(cfg) is not None
     ]
     if len({c["source_key"] for c in configs}) != len(configs):
         raise ValueError("Duplicate replay configuration")

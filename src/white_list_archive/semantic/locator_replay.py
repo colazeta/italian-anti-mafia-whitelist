@@ -22,6 +22,18 @@ MODULES = {
 }
 
 
+def replay_module(cfg):
+    """Route the pinned Gorizia PDF independently of the listed DOCX."""
+    if cfg["authority_key"] == "gorizia":
+        if (cfg["source_key"] == "gorizia-applicants"
+                and cfg["population_scope"] == "applicant"
+                and cfg["register_key"] == "gorizia-ordinary"
+                and cfg["parser"] == "gorizia_applicants"):
+            return "gorizia_tables"
+        return None
+    return MODULES.get(cfg["authority_key"])
+
+
 class ReplayMismatch(ValueError):
     """Fixed diagnostic codes only, safe to show in aggregate job output."""
 
@@ -101,6 +113,13 @@ def reconcile(parsed, selected):
             r"p7:t0:r[1-6]", fields.get("source_locator", "")
         ):
             locators = ["p7"]
+        elif row["source_key"] == "gorizia-applicants":
+            # The approved reader identifies the page of the unique identifier
+            # anchor. Observation ordinals do not establish rows on that page.
+            page = _positive(fields.get("page"))
+            if page > 2:
+                raise ReplayMismatch("Invalid Gorizia anchor page")
+            locators = [f"p{page}"]
         elif row["source_key"] in {"torino-listed", "torino-applicants"}:
             # The pinned reader validates one table per page and removes the
             # header on page one. Its locator counts data rows, not headers.
@@ -184,7 +203,10 @@ def replay(path, cfg, selected):
     kind = {"listed": "listed", "applicant": "applicants"}[cfg["population_scope"]]
     if cfg["source_key"] != authority + "-" + kind:
         raise ReplayMismatch("Unexpected source")
-    module = importlib.import_module("white_list_archive.parsers." + MODULES[authority])
+    module_name = replay_module(cfg)
+    if module_name is None:
+        raise ReplayMismatch("Unsupported replay series")
+    module = importlib.import_module("white_list_archive.parsers." + module_name)
     parser = getattr(module, "parse_" + authority + "_" + kind)
     if authority == "brescia":
         batch = module.replay_september_positions(path, cfg)

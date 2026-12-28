@@ -432,3 +432,64 @@ class ScopePositionCoverageTest(unittest.TestCase):
                 dict(self.sources, a=dict(self.sources["a"], source_key="b")),
                 self.ledger,
             )
+
+
+def test_gorizia_applicant_anchor_pages_only(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    from contextlib import nullcontext
+    from pathlib import Path
+    from types import SimpleNamespace
+    import pytest
+    from test_reviewed_publication_isolation import script
+    from white_list_archive.parsers import gorizia_tables as parser
+    from white_list_archive.semantic.locator_replay import ReplayMismatch, replay, replay_module
+
+    sources = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
+    local = [cfg for cfg in sources if cfg["authority_key"] == "gorizia"]
+    assert [cfg["source_key"] for cfg in local if replay_module(cfg)] == ["gorizia-applicants"]
+    cfg = next(cfg for cfg in local if cfg["source_key"] == "gorizia-applicants")
+    assert cfg["sha256"] == parser._APPLICANT_SHA256 and cfg["expected_source_rows"] == 10
+    for change in (dict(population_scope="listed"), dict(register_key="other"), dict(parser="other")):
+        assert replay_module(dict(cfg, **change)) is None
+
+    raw = b"synthetic two-page PDF"
+    digest = hashlib.sha256(raw).hexdigest()
+    path = tmp_path / digest
+    path.write_bytes(raw)
+    cfg = dict(cfg, sha256=digest, expected_source_rows=2)
+    monkeypatch.setattr(parser, "_APPLICANT_SHA256", digest)
+    monkeypatch.setattr(parser, "_EXPECTED_APPLICANT_IDENTIFIERS", ["ID-A", "ID-B"])
+    monkeypatch.setattr(parser, "_EXPECTED_APPLICANT_NAMES", ["Alpha", "Beta"])
+    monkeypatch.setattr(parser, "_EXPECTED_APPLICANT_DATES", ["", ""])
+
+    def page(identifier, name):
+        words = [dict(text=identifier, x0=240, top=10), dict(text=name, x0=10, top=10)]
+        return SimpleNamespace(height=100, extract_words=lambda **kwargs: words)
+
+    pages = [page("ID-A", "Alpha"), page("ID-B", "Beta")]
+    monkeypatch.setattr(parser.pdfplumber, "open", lambda _: nullcontext(SimpleNamespace(pages=pages)))
+    parsed = parser.parse_gorizia_applicants(path, cfg).records
+    selected = [dict(row, parser_name=cfg["parser"], parser_version="1") for row in reversed(parsed)]
+    for row in selected:
+        row.pop("source_fields")
+    result = replay(path, cfg, selected)
+    assert [result[row["record_locator"]]["positions"] for row in selected] == [["p2"], ["p1"]]
+    worker = script("replay_field_evidence")
+    monkeypatch.setattr(worker, "review", lambda _: {"locator": {"state": "unavailable"}})
+    assert worker.run(cfg, selected, tmp_path) == ("gorizia-applicants", {"page": 2})
+    for invalid in (0, True, 3, None):
+        with pytest.raises(ReplayMismatch):
+            reconcile([dict(parsed[0], source_fields={"page": invalid})], [selected[1]])
+    with pytest.raises(ReplayMismatch, match="Changed observation"):
+        replay(path, cfg, [dict(selected[0], name="Changed"), selected[1]])
+    pages[1] = page("ID-A", "Beta")
+    assert worker.run(cfg, selected, tmp_path) == ("gorizia-applicants", {"failure": "RuntimeError"})
+    path.write_bytes(b"other edition")
+    assert worker.run(cfg, selected, tmp_path) == ("gorizia-applicants", {"changed_or_unverified": 2})
+
+
+def test_census_installs_shared_gorizia_reader_dependencies():
+    from pathlib import Path
+    workflow = Path(".github/workflows/national-semantic-census.yml").read_text()
+    assert workflow.index("'python-docx>=1.1,<2'") < workflow.index("python scripts/replay_field_evidence.py")
