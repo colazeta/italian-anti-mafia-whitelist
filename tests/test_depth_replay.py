@@ -177,3 +177,24 @@ def test_siena_research_binds_raw_fields_without_filtering_names(check):
     for invalid in (rows[::-1], rows[:-1], [rows[1]] + rows[1:]):
         with pytest.raises(ValueError):
             siena_research(pairs, invalid)
+
+
+def test_trieste_section_one_tax_cells(check):
+    from documentary_six import trieste_research
+    pairs = [(f"Fixture {i}", "2026-10-12") for i in range(39)]
+    def number(i):
+        stem = f"01234567{i:02d}"
+        digits = list(map(int, stem))
+        total = sum(digits[::2]) + sum(sum(divmod(2*n, 10)) for n in digits[1::2])
+        return stem + str(-total % 10)
+    rows = [(*pair, number(i)) for i, pair in enumerate(pairs)]
+    data = trieste_research(pairs, rows)
+    assert data["sezione"] == "I"
+    assert [(r["denominazione"], r["data_iscrizione"], r["campo_originale"])
+            for r in data["iscrizioni"]] == rows
+    assert all(r["numero_11"] == r["campo_originale"] and r["cf_alfanumerico"] is None
+               for r in data["iscrizioni"])
+    for bad in (rows[::-1], rows[:-1], [(*pairs[0], number(1))] + rows[1:],
+                [(*pairs[0], number(0)[1:])] + rows[1:], [(*pairs[0], "01234567898")] + rows[1:]):
+        with pytest.raises(ValueError):
+            trieste_research(pairs, bad)
