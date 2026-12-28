@@ -2566,9 +2566,15 @@
         "bergamo-applicants",
         "bergamo-listed"
       ],
-      "reviewed_capture_pair_complete": false,
-      "reviewed_capture_populations": [],
-      "reviewed_capture_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "bergamo-applicants",
+        "bergamo-listed"
+      ],
       "documented_populations": [
         "listed",
         "applicant"
@@ -4271,9 +4277,15 @@
         "padova-applicants",
         "padova-listed"
       ],
-      "reviewed_capture_pair_complete": false,
-      "reviewed_capture_populations": [],
-      "reviewed_capture_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "padova-applicants",
+        "padova-listed"
+      ],
       "documented_populations": [
         "listed",
         "applicant"
