@@ -1422,6 +1422,11 @@ def public_positions(national, companies):
             oristano_cells(entry, series)
             selected[key] = series['rows']
             continue
+        if series and entry.get('coverage') == 'documentary_only' and entry.get('authority_key') == 'venezia':
+            from white_list_archive.publishing.documentary_depth import venezia_cells
+            venezia_cells(entry, series)
+            selected[key] = series['rows']
+            continue
         size = len(series['rows']) if series and entry.get('coverage') == 'corporate_only' else (series or {}).get('total')
         if series and entry['presences'] == size and all(entry[k] == series[v] for k, v in (
                 ('authority_key', 'authority'), ('register_key', 'register'),

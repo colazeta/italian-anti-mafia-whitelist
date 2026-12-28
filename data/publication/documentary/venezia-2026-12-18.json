@@ -1,0 +1,86 @@
+{
+  "schema_version": 1,
+  "authority": "venezia",
+  "day": "2026-12-18",
+  "proof_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52275019643/job/161661276273",
+  "trial_sha256": "ce07759cd6a79d39c42280736fee502fd56e00c70fc08eb6a25cfd8d2ac6d3ed",
+  "packet_sha256": "8cc6dc4ceccc34e8bd3e264e9700826745740f94e9e341b104f7fc6c6679cf16",
+  "roles": {
+    "listed": {
+      "sha256": "c27afbd0209b87e69158c39c8119fecb5222e20083d86e29b14c2184ada9e87d",
+      "pages": 20,
+      "header_date": "2026-12-18",
+      "header_within_capture": true,
+      "grid_pages": 20,
+      "title_pages": 20,
+      "grid_tables": 20,
+      "opposite_title_pages": 0,
+      "conflicting_header_pages": 0,
+      "conflicting_page_numbers": 0,
+      "continuation_blocked_rows": 0,
+      "outside_grid_identifiers": 0,
+      "column_headers": 1,
+      "observed": 1615,
+      "reconciled": 1499,
+      "unresolved": 116,
+      "total": 1615,
+      "corporate": 496,
+      "partition": {
+        "calendar": 798,
+        "candidate": 600,
+        "fields": 103,
+        "identity": 75,
+        "status": 26,
+        "structure": 13
+      },
+      "records_sha256": "a3477ea6ecd5bea8e99a3edbc37cd65a56039b76335ac7988dfc70d3b6ed78eb",
+      "statuses": {
+        "listed": 600,
+        "other_or_unknown": 1015
+      }
+    },
+    "applicant": {
+      "sha256": "900b3aad8cca3ad4b3efa919f3d5a72b2bd9ac5bb8997763b1c07af4c25c6194",
+      "pages": 7,
+      "header_date": "2026-12-18",
+      "header_within_capture": true,
+      "grid_pages": 7,
+      "title_pages": 7,
+      "grid_tables": 7,
+      "opposite_title_pages": 0,
+      "conflicting_header_pages": 0,
+      "conflicting_page_numbers": 0,
+      "continuation_blocked_rows": 0,
+      "outside_grid_identifiers": 0,
+      "column_headers": 1,
+      "observed": 307,
+      "reconciled": 262,
+      "unresolved": 45,
+      "total": 307,
+      "corporate": 166,
+      "partition": {
+        "calendar": 1,
+        "candidate": 209,
+        "fields": 7,
+        "identity": 41,
+        "reader": 11,
+        "structure": 38
+      },
+      "records_sha256": "b591bf9180dfe367998f01e0d7373121f5e3c9b3ff0889291bc2d9ac4d960eea",
+      "statuses": {
+        "other_or_unknown": 98,
+        "pending": 209
+      }
+    }
+  },
+  "status": "distinct_labelled_pair",
+  "pages": 3,
+  "expected_pages": 3,
+  "link_counts": {
+    "applicant": 1,
+    "listed": 1
+  },
+  "same_header_date": true,
+  "physical_state": "diagnostic_only",
+  "intake_status": "receipts_verified"
+}

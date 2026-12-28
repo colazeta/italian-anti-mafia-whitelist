@@ -103,7 +103,7 @@ def _check_selection(data):
         authority = row['authority_key']
         if not re.fullmatch('[a-z0-9-]+', authority):
             raise ValueError('Invalid authority key')
-        if authority in documentary_depth.DECISIONS or authority in {"savona", "oristano"}:
+        if authority in documentary_depth.DECISIONS or authority in {"savona", "oristano", "venezia"}:
             continue  # Entire grouping, including source URLs, already checked.
         if authority == 'la-spezia' and row.get('coverage') == 'documentary_only':
             # This observation is the HTML document itself. No wildcard HTML
@@ -246,6 +246,10 @@ def add_partial(data, folder):
                 or sorted(s['population_scope'] for s in sources) != ['applicant','listed']
                 or set(counts) != {s['source_key'] for s in sources} or sum(counts.values()) <= 0):
             raise ValueError('Unverified partial coverage')
+        if authority == "venezia":
+            from .documentary_depth import venezia_proof_counts
+            proof = json.loads((folder/'documentary'/(stem+'.json')).read_bytes())
+            verified_venezia = venezia_proof_counts(proof, trial, pin)
         for s in sources:
             key = s['source_key']
             n = counts[key]
@@ -267,6 +271,12 @@ def add_partial(data, folder):
                         or n != ORISTANO_COUNTS[key][3] or trial['changes'][key]['count'] != ORISTANO_COUNTS[key][2]
                         or document != dict(row, presences=document['presences'], coverage='documentary_only', **_provenance(s))):
                     raise ValueError('Unbound Oristano documentary count')
+            elif authority == "venezia":
+                from .documentary_depth import VENEZIA_COUNTS, venezia_source
+                document = venezia_source(key)
+                if (n != VENEZIA_COUNTS[key][3] or document['presences'] != verified_venezia[key]
+                        or document != dict(row, presences=document['presences'], coverage='documentary_only', **_provenance(s))):
+                    raise ValueError('Unbound Venezia documentary count')
             else:
                 document = dict(row, presences=n, coverage='corporate_only', **_provenance(s))
             data['series'].append(document)

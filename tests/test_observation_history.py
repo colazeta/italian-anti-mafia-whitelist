@@ -205,7 +205,8 @@ def test_rovigo_role_groups_are_separate_and_only_aggregate():
     with pytest.raises(ValueError, match="Incomplete documentary selection"):
         depth.validate(data["series"])
     depth.validate(data["series"] + [depth.savona_source(key) for key in depth.SAVONA_COUNTS]
-                   + [depth.oristano_source(key) for key in depth.ORISTANO_COUNTS])
+                   + [depth.oristano_source(key) for key in depth.ORISTANO_COUNTS]
+                   + [depth.venezia_source(key) for key in depth.VENEZIA_COUNTS])
     changed = deepcopy(data["series"])
     next(r for r in changed if r["source_key"] == applicant["source_key"])["presences"] = 37
     with pytest.raises(ValueError):

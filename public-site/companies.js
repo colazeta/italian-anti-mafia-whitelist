@@ -164,6 +164,10 @@ window.createCompanyIndex=async function(data){
     ['oristano-listed',['listed',283,353,117,'ba2ff1df3201e92d3785a6d85815af4bacfe20fead56bd80ffb0c368a3e46880','https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-iscritte']],
     ['oristano-applicants',['applicant',19,19,8,'ae36c6de4d7aff793955996d1ccec36444c285373be787d42ea11edada9d0e36','https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-richiedenti-iscrizione']]
   ]);
+  const veneziaDated=new Map([
+    ['venezia-listed',['listed',1499,1615,496,'c27afbd0209b87e69158c39c8119fecb5222e20083d86e29b14c2184ada9e87d']],
+    ['venezia-applicants',['applicant',251,307,166,'900b3aad8cca3ad4b3efa919f3d5a72b2bd9ac5bb8997763b1c07af4c25c6194']]
+  ]);
   const seriesLabel=s=>s.documentary?(s.population==='listed'?'Iscrizioni':'Domande'):
     `${populations.get(s.population)||s.population} · ${registerLabel(s.register)}`;
   // Keep each residual cohort as one counted group. Expand only the requested
@@ -195,6 +199,16 @@ window.createCompanyIndex=async function(data){
         const pin=oristanoDated.get(key);
         if(!pin||!s||n.date_basis!=='source_reference'||n.reference_date!=='2026-12-09'||
           n.source_url!==pin[5]||n.population_scope!==pin[0]||n.presences!==pin[1]||n.sha256!==pin[4]||
+          n.digest_basis!=='raw'||s.rows.length>pin[3]||s.total!==pin[2]||
+          s.authority!==n.authority_key||s.register!==n.register_key||s.population!==pin[0]||
+          s.date!==n.reference_date||s.url!==n.source_url||
+          s.rows.some(row=>row.status!==(pin[0]==='listed'?'listed':'pending'))||
+          cells.length!==1||item.cells[pin[0]==='applicant'?'documented_request':'withheld']!==n.presences-s.rows.length)throw Error();
+      }else if(n.authority_key==='venezia'&&n.coverage==='documentary_only'){
+        const pin=veneziaDated.get(key);
+        if(!pin||!s||n.date_basis!=='source_reference'||n.reference_date!=='2026-12-18'||
+          n.source_url!=='https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list'||
+          n.population_scope!==pin[0]||n.presences!==pin[1]||n.sha256!==pin[4]||
           n.digest_basis!=='raw'||s.rows.length>pin[3]||s.total!==pin[2]||
           s.authority!==n.authority_key||s.register!==n.register_key||s.population!==pin[0]||
           s.date!==n.reference_date||s.url!==n.source_url||
@@ -357,7 +371,7 @@ window.createCompanyIndex=async function(data){
         `${fmt(n)} schede consultabili`;
       el('coverage').classList.toggle('partial',partial||documentary);
       el('coverage').hidden=Boolean(national&&!partial&&!documentary);
-      const datedDocumentary=documentary&&scoped.every(s=>savonaDated.has(s.key)||oristanoDated.has(s.key));
+      const datedDocumentary=documentary&&scoped.every(s=>savonaDated.has(s.key)||oristanoDated.has(s.key)||veneziaDated.has(s.key));
       el('coverage').innerHTML=datedDocumentary?
         `<strong>${national?totals:`${fmt(n)} schede pubblicabili su ${fmt(sourceRows)} ${unit}`}</strong> · Copertura parziale. Stato attuale non verificato.`+(national?'':` · <a href="${esc(current)}">Mostra tutte le posizioni</a>`):documentary?
         '<strong>Copertura parziale.</strong> Stato attuale non verificato.':
@@ -394,6 +408,8 @@ window.createCompanyIndex=async function(data){
       $('#company-coverage').innerHTML=corp.length?
         `<b>${fmt(rows)} schede consultabili</b> su ${fmt(total)} righe delle fonti · ${esc(when)}`+
         (unknownDates?' <p>Per alcune date non è disponibile la distinzione tra riferimento e osservazione.</p>':'')+
+        (presenceAuthority==='venezia'&&corp.some(s=>s.date==='2026-12-18')?
+          '<p>Selezione parziale del 18 dicembre. 172 gruppi con struttura o lettura discordante esclusi dal conteggio nazionale; le ripetizioni per attività restano distinte.</p>':'')+
         (presenceAuthority==='oristano'&&corp.some(s=>s.date==='2026-12-09')?
           '<p>Selezione parziale del 9 dicembre. Una società può comparire in più sezioni. Sono escluse le 70 posizioni del foglio senza intestazioni certe.</p>':'')+
         (presenceAuthority==='savona'&&requests&&corp.every(s=>['2026-12-03','2026-12-18','2026-12-23'].includes(s.date))?

@@ -383,6 +383,7 @@ function documentaryNote(rows){
     'ragusa':'Dieci sezioni consultate. Le iscrizioni ripetute contano una volta.',
     'rovigo':'285 iscrizioni verificate e 42 domande documentate in due elenchi separati. Copertura parziale, stato attuale non verificato.',
     'oristano':'283 posizioni nelle sezioni con intestazione verificata e 19 domande del 9 dicembre. Escluse 70 righe senza intestazione affidabile. Le ripetizioni per settore restano distinte; lo stato attuale non è verificato.',
+    'venezia':'1.499 posizioni nell’elenco delle iscritte e 251 domande del 18 dicembre con struttura e doppia lettura concordanti. Esclusi 172 gruppi dubbi; le ripetizioni per attività restano distinte. Lo stato attuale non è verificato.',
     'savona':'437 posizioni nell’elenco delle iscritte e 29 nell’elenco delle richiedenti, datati 23 dicembre. Sono incluse diciture di scadenza e rinnovo; i conteggi non attestano iscrizioni attive o domande pendenti.',
     'salerno':'Ogni iscrizione verificata nelle dieci sezioni conta una volta. Per le prime domande la colonna «Stato attuale» è vuota.',
     'sondrio':'Due fogli distinti per iscrizioni e domande. Le iscrizioni ripetute in più settori contano una volta.',
@@ -416,7 +417,7 @@ function presencePanel(seriesKey='all',companies=null){
   const note=documentaryNote(rows);
   const html=rows.map(r=>{
     const observed=r.date_basis==='observation';
-    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?(['savona','oristano'].includes(r.authority_key)?'Posizioni nell’elenco iscritte':'Iscrizioni riportate'):roles[r.population_scope]||r.population_scope;
+    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?(['savona','oristano','venezia'].includes(r.authority_key)?'Posizioni nell’elenco iscritte':'Iscrizioni riportate'):roles[r.population_scope]||r.population_scope;
     const url=prefecturePage({verified_primary_page:r.source_url});
     const corporate=companies?.get(r.source_key);
     const digest={raw:'File originale',bundle:'Insieme di file',semantic:'Contenuto normalizzato'}[r.digest_basis];
