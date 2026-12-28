@@ -68,8 +68,10 @@ class Recovery(unittest.TestCase):
 
     def test_pending_keeps_independent_checks_and_is_not_delivery(self):
         self.enterContext(patch.object(ops, "pages_event", return_value=None))
-        self.enterContext(patch.dict(sys.modules, {"edition_pipeline": SimpleNamespace(
-            load_cohorts=lambda: [], load_progress=lambda: [], progress=lambda *_: {})}))
+        self.enterContext(patch.object(sys, "path", ["scripts", *sys.path]))
+        import edition_pipeline
+        self.enterContext(patch.object(edition_pipeline, "load_cohorts", return_value=[]))
+        self.enterContext(patch.object(edition_pipeline, "load_progress", return_value=[]))
         self.enterContext(patch.object(ops, "verify_national", return_value=({}, ([], [], set()))))
         self.enterContext(patch.object(ops, "review_summary", return_value=""))
         pages = self.enterContext(patch.object(ops.public_snapshot, "verify_live"))
@@ -85,6 +87,7 @@ class Recovery(unittest.TestCase):
             with redirect_stdout(StringIO()) as output:
                 self.assertEqual(ops.main(), 0 if count == 5 else 1)
             lines = output.getvalue().splitlines()
+            self.assertIn('{"edition_readback": []}', lines)
             waiting, = [json.loads(s)["refresh_pending"] for s in lines if s.startswith('{"refresh_pending":')]
             self.assertEqual(waiting, dict(run=21, attempt=1, resume_on="transform_completed",
                                            approvals=0, publications=0))

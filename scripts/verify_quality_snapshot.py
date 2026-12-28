@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 import re
 
-from national_quality import FIELDS, time_of
+from national_quality import FIELDS, attach_certification, time_of
 from white_list_archive.publishing import presences, public_snapshot
 
 
@@ -73,6 +73,14 @@ def check_series(report, national, roster):
     return dict(totals)
 
 
+def check_certification(report):
+    if "certification" in report or any("certification" in r for r in report["authorities"]):
+        expected = {"authorities": [dict(row) for row in report["authorities"]]}
+        attach_certification(expected)
+        if expected["authorities"] != report["authorities"] or expected["certification"] != report.get("certification"):
+            raise ValueError("Inconsistent certification")
+
+
 def verify(folder, live=False):
     report = json.loads((folder / "qualita.json").read_bytes())
     check_cycle(folder, report)
@@ -83,6 +91,7 @@ def verify(folder, live=False):
     with Path("data/source_registry/territorial_authorities.csv").open(newline="") as stream:
         roster = [r["authority_key"] for r in csv.DictReader(stream)]
     totals = check_series(report, json.loads(exports["presenze.json"]), roster)
+    check_certification(report)
     pins = {k: v["sha256"] for k, v in manifest["files"].items()}
     pins.update({k: sha256(v).hexdigest() for k, v in exports.items()})
     limits = {k: v["bytes"] for k, v in manifest["files"].items()}
