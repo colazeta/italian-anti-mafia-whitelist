@@ -1,0 +1,45 @@
+{
+  "decision": "company_index_and_github_copy_only",
+  "original_sha256": "cfa60301be3a5fa7245e512193bbd7c2caa47e2d8cc7004aef864e4652a95350",
+  "proof_attempt": 1,
+  "proof_revision": "1ea86f89af54bc7fde24bead32d8cac4703cf85e",
+  "proof_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52391283100/job/162056476385",
+  "review_sha256": "2628e432ef5f15d36a102c76d64541a2e1deb2f1ebeaaa0fcf451de1d582b891",
+  "savona_national_review": {
+    "approvals": 0,
+    "baseline_sha256": "b885620100dceee86e2813552c2cdc8ed85363eeca79f1e06d432a265babfd87",
+    "code_overlaps": 0,
+    "minimal": 5360,
+    "minimal_sha256": "5e9b130d4217fb3b1bb024380bf5588ecec9128428ad8062babaf876c4da6c6a",
+    "names_before": 79657,
+    "national_candidate": {
+      "authorities": 87,
+      "bytes": 22238078,
+      "corporate": 79728,
+      "identifiers": 59673,
+      "names": 79708,
+      "observations": 81567,
+      "schema_version": 1,
+      "series": 159,
+      "sha256": "9979542168bc86255434b5813adc9afc1db81d6de8840666e505d1a68847f8fc"
+    },
+    "presences": 85088,
+    "proposal_sha256": "f47c988cb190656253b25ec10d0ceb2836e409cd01eff0b7e3cfe0b638ac9dc9",
+    "publications": 0,
+    "restored": 51,
+    "savona_candidate": {
+      "authorities": 1,
+      "bytes": 25872,
+      "corporate": 134,
+      "identifiers": 134,
+      "names": 134,
+      "observations": 466,
+      "schema_version": 1,
+      "series": 2,
+      "sha256": "5c4262cd4382157bcc3d45b3348f3fe3b0f0561de5fa50258bfdcde023cf1bf0"
+    },
+    "selection_sha256": "3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09",
+    "series_checked": 188
+  },
+  "trial_sha256": "fbf49f55332dce2b75af946bb163b73ab4b930b3b53dce106ba7e0af2c92f2b6"
+}
