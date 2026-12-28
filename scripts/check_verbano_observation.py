@@ -145,7 +145,7 @@ def _unique(stream, token):
     return stream.find(token) >= 0 and stream.find(token) == stream.rfind(token)
 
 
-def _count(doc, rows, names, keys, *, selected=None):
+def _count(doc, rows, names, keys, *, selected=None, research=None):
     result = 0
     for row, following in zip(rows, rows[1:]):
         # A fresh name and key in the next physical row rule out a continuation.
@@ -155,8 +155,11 @@ def _count(doc, rows, names, keys, *, selected=None):
         if (_candidate(values) and _unique(names, _token(values[0]))
                 and _unique(keys, values[3].lstrip("0"))
                 and all(_blank(doc[i], boxes[j]) for j in (2, 6))):
+            stamp = datetime.strptime(values[5], "%d/%m/%Y").date().isoformat()
             if selected is not None:
-                selected.append((values[0], datetime.strptime(values[5], "%d/%m/%Y").date().isoformat()))
+                selected.append((values[0], stamp))
+            if research is not None:
+                research.append((values[0], stamp, values[3]))
             result += 1
     return result
 
