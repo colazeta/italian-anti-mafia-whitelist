@@ -55,3 +55,38 @@ verificare prima un eventuale rilascio intermedio e la revisione del produttore.
 Ripetere su una coppia coerente senza sovrascrivere matrici o modificare pin.
 Nessun nuovo scheduler, segreto, accesso SQL o rilascio. Per annullare la
 modifica usare una PR di revert revisionata.
+
+## Controlli ricorrenti per #764 e #761
+
+A ogni rilettura riuscita, il produttore esistente scrive in qualita.json
+la sezione certification per autorità. Il riepilogo nazionale ripartisce
+separatamente i territori per ambiti approvati, riscontro di acquisizione
+e accesso alle posizioni. Le categorie di ciascuna dimensione devono
+sommare al numero di autorità. La verifica locale ricalcola queste sezioni
+quando presenti e accetta ancora i cicli precedenti senza la nuova sezione.
+
+- inventory riguarda i soli ambiti censiti. Un blocco di configurazione
+  esclude l'approvazione completa. Un territorio senza ambiti resta unmapped.
+- capture confronta le impronte raw con acquisizioni della stessa autorità.
+  Una firma semantica o composta è contata in other_basis. no_raw_match
+  non dimostra perdita di originali. latest_selected_capture è l'ultima
+  cattura abbinata fra le serie selezionate.
+- check_complete_24h riguarda il controllo alla data del rapporto. Le date
+  estreme escludono le semplici osservazioni. I campi nulli sulla completezza,
+  sulla fonte più recente e sull'automazione richiedono prove distinte.
+- access distingue sole schede, sole minimizzate, compresenza e assenza.
+  published_card_names esclude le schede senza nome.
+
+White List operational queues confronta la coorte tracciata con entrambe le
+esportazioni nazionali appena verificate. Cercare edition_readback e la tabella
+“Edizioni tracciate per prodotto”. Si confrontano autorità, registro, ruolo e
+impronta raw. Un ruolo con più corrispondenze resta ambiguo. Per ogni versione
+si leggono separatamente le fasi documentate per storico, schede e aggregati.
+Una fase live storica non certifica che il prodotto sia ancora selezionato.
+Un doppio riscontro delle impronte non sostituisce approvazioni o ricevute.
+Per una prova mancante completare il gate del prodotto prima del rilascio.
+
+Nessun nuovo trigger o permesso. Testare con
+`pytest -q tests/test_operational_queues.py tests/test_national_quality.py tests/test_verify_quality_snapshot.py`.
+Dopo integrazione controllare la coda e il successivo ciclo normale dei robot.
+Per il rollback preservare i rapporti precedenti e usare una PR revisionata.

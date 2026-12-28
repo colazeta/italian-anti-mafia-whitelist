@@ -291,6 +291,55 @@ def build(national, companies, minimal, catalog, scopes, reports, history, now):
                 robots=dict(Counter(r["status"] for r in results)), authorities=results)
 
 
+def certification(row):
+    """Report separate evidence dimensions. None means no affirmative receipt."""
+    sources = row["series"]
+    scopes = row["scopes"]
+    checks = Counter(s["original"] for s in sources)
+    routes = Counter(s["route"] for s in sources)
+    dated = [s["edition"] for s in sources if s["edition"]]
+    stamps = [s["timing"]["last_capture"] for s in sources if s["timing"]["last_capture"]]
+    if not scopes:
+        inventory = "unmapped"
+    elif all(s["approved"] is True and s["gate"] == "MAINTAIN_APPROVED_SOURCES_AND_CHECK_FRESHNESS"
+             for s in scopes):
+        inventory = "all_mapped_scopes_approved"
+    else:
+        inventory = "review_required"
+    if not sources:
+        capture = "no_selection"
+    elif checks["capture"] == len(sources):
+        capture = "all_selected_matched"
+    elif checks["capture"]:
+        capture = "partial_match"
+    else:
+        capture = "no_raw_match"
+    access = ("no_presences" if not row["presences"] else
+              "minimal_only" if not row["cards"] else
+              "mixed" if row["minimal"] else "cards_only")
+    return dict(
+        inventory=inventory, check_complete_24h="controllo" not in row["issues"],
+        capture=capture, selected_series=len(sources), exact_captures=checks["capture"],
+        unmatched=checks["unmatched"], other_basis=checks["other_basis"],
+        latest_selected_capture=max(stamps, default=None), changed_routes=routes["changed_bytes"],
+        dated_series=len(dated), oldest_reference=min(dated, default=None),
+        newest_reference=max(dated, default=None), access=access,
+        published_card_names=row["cards"] - row["missing_names"],
+        extraction_complete=None, latest_official_edition_confirmed=None,
+        automatic_update_verified=None, full_publication_verified=None,
+        next_checks=row["issues"] or ["completezza documentale"])
+
+
+def attach_certification(report):
+    rows = report["authorities"]
+    for row in rows:
+        row["certification"] = certification(row)
+    report["certification"] = {
+        dimension: dict(Counter(r["certification"][dimension] for r in rows))
+        for dimension in ("inventory", "capture", "access")
+    }
+
+
 def checked_payload(state, output, revision, run):
     """Read only the existing Pages surface. Recompute the aggregate projections."""
     from white_list_archive.publishing import presences, public_snapshot as snapshot
@@ -336,6 +385,7 @@ def checked_payload(state, output, revision, run):
                    history, datetime.now(timezone.utc))
     report.update(revision=revision, run=run, selector=manifest["release_tag"],
                   files=hashes, robot_sha256=sha256(raw_state).hexdigest())
+    attach_certification(report)
     attach_readback(report, previous_report())
     save(output, report)
 
@@ -404,6 +454,18 @@ def markdown(report):
         "| Fonte | Controllo | Copertura | Serie con originale | Presenze | Schede | Senza nome | Minime | Da verificare |",
         "|---|---|---|---:|---:|---:|---:|---:|---|",
     ]
+
+    if "certification" in report:
+        levels = report["certification"]
+        index = lines.index("## Priorità per autorità")
+        lines[index:index] = [
+            "## Evidenze per autorità", "",
+            f"Ambiti censiti tutti approvati per {levels['inventory'].get('all_mapped_scopes_approved', 0)} "
+            f"autorità su {n}. Riscontro esatto di tutte le serie selezionate nello storico robot per "
+            f"{levels['capture'].get('all_selected_matched', 0)} su {n}.",
+            "", "Le due misure sono indipendenti. Consultabilità, date e acquisizioni sono distinte in "
+            "qualita.json. I valori nulli indicano verifiche prive di prova conclusiva.", ""
+        ]
 
     def priority(r):
         return ("controllo" not in r["issues"], bool(r["scopes"]), not r["minimal"],

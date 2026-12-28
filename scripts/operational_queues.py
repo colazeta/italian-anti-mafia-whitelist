@@ -1,4 +1,5 @@
 """Read-only coordination on trusted main. Never export logs or private drafts."""
+from collections import Counter
 import json
 import os
 import re
@@ -992,6 +993,73 @@ def review_summary(queue):
     return "\n".join(lines) + "\n"
 
 
+def cohort_readback(series, root=Path(".")):
+    """Compare exact raw inputs without granting delivery credit to any product."""
+    from edition_pipeline import edition_key, load_cohorts, load_progress, progress
+
+    work, docs = load_cohorts(root), load_progress(root)
+    metrics = progress(work, docs, root)
+    selected = Counter((s["authority_key"], s["register_key"], s["population_scope"], s["sha256"])
+                       for s in series if s["digest_basis"] == "raw")
+    versions = {}
+
+    def add(owner, register, originals, verified):
+        version = edition_key(owner, register, originals)
+        counts = [selected[owner, register, role, digest] for role, digest in originals.items()]
+        matched = counts.count(1)
+        if max(counts) > 1:
+            alignment = "ambiguous"
+        elif matched == len(counts):
+            alignment = "all"
+        else:
+            alignment = "partial" if matched else "none"
+        row = versions.setdefault(version, dict(authority=owner, register=register,
+                                  version=version, raw_match=alignment, roles=len(counts),
+                                  matched_roles=matched, products={}))
+        for product in metrics:
+            if verified or product not in row["products"]:
+                row["products"][product] = "verified" if verified else "acquired"
+        return row
+
+    for item in work:
+        add(item["authority"], item["register"], item["originals"], item["verified"])
+    documented = set()
+    for doc in docs:
+        if doc["version"] in documented:
+            raise ValueError("Repeated edition progress")
+        documented.add(doc["version"])
+        path = root / "data/publication/archive_trials" / (doc["trial"] + ".json")
+        sources = json.loads(path.read_bytes())["config"]["sources"]
+        row = add(sources[0]["authority_key"], sources[0]["register_key"],
+                  {s["population_scope"]: s["sha256"] for s in sources}, True)
+        for product in metrics:
+            proof = doc["products"].get(product, {})
+            row["products"][product] = ("live" if "live_job" in proof else
+                                        "approved" if proof else "validated")
+    rows = sorted(versions.values(), key=lambda r: (r["authority"], r["register"], r["version"]))
+    for product, totals in metrics.items():
+        stages = ("acquired", "verified", "validated", "approved", "live")
+        counts = Counter(r["products"][product] for r in rows)
+        if any(sum(counts[s] for s in stages[i:]) != totals[stage] for i, stage in enumerate(stages)):
+            raise ValueError("Edition stage mismatch")
+    return rows
+
+
+def cohort_summary(rows):
+    lines = ["", "## Edizioni tracciate per prodotto", "",
+             "Impronte raw coincidenti per autorità, registro e ruolo nel registro delle presenze. "
+             "Le fasi indicano l’ultima prova documentata per prodotto. Un riscontro dei byte "
+             "non approva una consegna. Per più corrispondenze la verifica resta ambigua.", "",
+             "| Autorità | Registro | Versione | Ruoli raw | Esito | Storico | Schede | Aggregati |",
+             "|---|---|---|---:|---|---|---|---|"]
+    for row in rows:
+        stage = row["products"]
+        lines.append(f'| {row["authority"]} | {row["register"]} | `{row["version"][:12]}` | '
+                     f'{row["matched_roles"]}/{row["roles"]} | {row["raw_match"]} | '
+                     f'{stage["register"]} | {stage["companies"]} | {stage["aggregates"]} |')
+    return "\n".join(lines) + "\n"
+
+
 def main():
     deployed = pages_event()
     if deployed and deployment_superseded(deployed):
@@ -1029,9 +1097,12 @@ def main():
             review, inputs = verify_national(with_inputs=True)
             live_series = inputs[0]
             print(json.dumps(dict(national_review=review), sort_keys=True))
+            editions = cohort_readback(live_series)
+            print(json.dumps(dict(edition_readback=editions), sort_keys=True))
             if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
                 with Path(summary).open("a", encoding="utf-8") as file:
                     file.write(review_summary(review))
+                    file.write(cohort_summary(editions))
                     from datetime import datetime, timezone
                     state = json.loads(subprocess.check_output(
                         ["git", "show", revision + ":state.json"], stderr=subprocess.DEVNULL))

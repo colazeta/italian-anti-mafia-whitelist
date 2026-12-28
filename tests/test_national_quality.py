@@ -208,3 +208,52 @@ def test_all_landing_pages_and_selection_links():
     args[3][0]["landing_pages"].append("https://example.org/)|unsafe")
     with pytest.raises(ValueError):
         q.markdown(report)
+
+
+def test_certification_keeps_approval_capture_and_individual_access_separate():
+    args = inputs()
+    result = q.build(*args)
+    q.attach_certification(result)
+    a, b, c = [r["certification"] for r in result["authorities"]]
+    assert a["inventory"] == "all_mapped_scopes_approved"
+    assert a["capture"] == "all_selected_matched" and a["exact_captures"] == 1
+    assert a["access"] == "mixed" and a["published_card_names"] == 1
+    assert a["latest_selected_capture"] == "2026-12-11T00:00:00+00:00"
+    assert a["oldest_reference"] is a["newest_reference"] is None
+    assert b["inventory"] == "unmapped" and b["capture"] == "no_selection"
+    assert b["access"] == "no_presences" and b["check_complete_24h"]
+    assert not c["check_complete_24h"]
+    assert all(sum(counts.values()) == 3 for counts in result["certification"].values())
+    for status in (a, b, c):
+        for key in ("extraction_complete", "latest_official_edition_confirmed",
+                    "automatic_update_verified", "full_publication_verified"):
+            assert status[key] is None
+    assert "NEVER_COPY" not in json.dumps(result)
+
+
+def test_other_digest_and_gate_block_positive_classifications():
+    args = inputs()
+    args[0]["series"][0].update(digest_basis="semantic", date_basis="source_reference")
+    args[4][0]["automation_next_gate"] = "RESOLVE_EVIDENCE_CONFIGURATION"
+    result = q.build(*args)
+    q.attach_certification(result)
+    level = result["authorities"][0]["certification"]
+    assert level["other_basis"] == 1 and level["unmatched"] == 0
+    assert level["capture"] == "no_raw_match" and level["inventory"] == "review_required"
+    assert level["oldest_reference"] == level["newest_reference"] == DAY
+
+
+def test_certification_verifier_detects_stale_labels_and_missing_summary():
+    from verify_quality_snapshot import check_certification
+    result = q.build(*inputs())
+    check_certification(result)
+    q.attach_certification(result)
+    check_certification(result)
+    assert "Evidenze per autorità" in q.markdown(dict(result, run="123-1", selector="test", revision="a"*40))
+    result["authorities"][0]["certification"]["access"] = "cards_only"
+    with pytest.raises(ValueError, match="Inconsistent certification"):
+        check_certification(result)
+    q.attach_certification(result)
+    del result["certification"]
+    with pytest.raises(ValueError, match="Inconsistent certification"):
+        check_certification(result)

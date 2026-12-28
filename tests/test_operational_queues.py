@@ -690,3 +690,30 @@ def test_unobserved_authorities_are_explicit_and_never_credited(monkeypatch):
     assert result["missing"] == result["authorities"] == 2
     assert result["links"] == result["complete"] == 0
     assert all(not row["complete"] for row in result["details"])
+
+
+def test_cohort_matches_only_raw_bytes_in_exact_scope(monkeypatch):
+    monkeypatch.syspath_prepend("scripts")
+    import edition_pipeline as pipeline
+    item = dict(authority="a", register="r", originals={"listed": "a"*64, "applicant": "b"*64},
+                verified=True)
+    item["version"] = pipeline.edition_key("a", "r", item["originals"])
+    monkeypatch.setattr(pipeline, "load_cohorts", lambda root: [item, dict(item, verified=False)])
+    monkeypatch.setattr(pipeline, "load_progress", lambda root: [])
+    source = dict(authority_key="a", register_key="r", population_scope="listed",
+                  digest_basis="raw", sha256="a"*64)
+    applicant = dict(source, population_scope="applicant", sha256="b"*64)
+
+    def match(rows):
+        result, = ops.cohort_readback(rows)
+        assert set(result["products"].values()) == {"verified"}
+        assert "https:" not in ops.cohort_summary([result])
+        return result["raw_match"]
+
+    assert match([]) == "none"
+    assert match([source, applicant]) == "all"
+    assert match([source, source, applicant]) == "ambiguous"
+    for field, value in (("authority_key", "b"), ("register_key", "other"),
+                         ("digest_basis", "semantic"), ("digest_basis", "bundle"),
+                         ("population_scope", "listed"), ("sha256", "d"*64)):
+        assert match([source, dict(applicant, **{field: value})]) == "partial"
