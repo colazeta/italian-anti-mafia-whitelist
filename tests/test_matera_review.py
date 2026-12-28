@@ -78,3 +78,17 @@ def test_links_distinct_from_sheet_dates_and_local_exclusion(audit):
     series = {("matera",): dict(presences=1), ("palermo",): dict(presences=2)}
     counts = audit.national.compare([], {}, series, area="matera")
     assert counts["outside_presences"] == counts["outside_not_detailed"] == 2
+
+
+def test_private_hold_is_tied_to_its_original_cell(audit):
+    raw, cfg = sample(audit)
+    doc = openpyxl.load_workbook(io.BytesIO(raw))
+    doc.active.append(["MT", "", "", "Impresa A", "IN AGGIORNAMENTO"])
+    stream = io.BytesIO()
+    doc.save(stream)
+    held = []
+    rows, profile = audit.inspect(stream.getvalue(),"listed",cfg,held=held)
+    assert len(rows) == profile["held"] == len(held) == 1
+    assert held[0]["row"] == 3 and held[0]["status"] == "update"
+    assert held[0]["columns"][1] == "C" and not held[0]["fiscal"]
+    assert "Impresa" not in str(profile)

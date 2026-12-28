@@ -121,7 +121,7 @@ def xml_sheets(raw):
             yield num, grid
 
 
-def inspect(raw, role, cfg):
+def inspect(raw, role, cfg, *, held=None):
     """Join physical cells to the existing parser's exact sheet and row, including status."""
     with TemporaryDirectory() as tmp:
         path = Path(tmp) / "original.xlsx"
@@ -171,8 +171,11 @@ def inspect(raw, role, cfg):
             raise ValueError("Row evidence mismatch")
         fields["confirmed"] = facts
         measured[facts["scheme"] + "_valid"] += 1
-    if len(found) != len(parsed.diagnostics["held_positions"]):
+    positions = [tuple(loc) for loc, reason in parsed.diagnostics["held_positions"]]
+    if set(found) != set(positions) or len(found) != len(positions):
         raise ValueError("Incomplete population")
+    if held is not None:
+        held.extend(found[pos] for pos in positions)
     return parsed.records, dict(measured, sheets=sheets, held=len(found))
 
 

@@ -123,3 +123,19 @@ def test_profile_aggregates_only(audit):
                                        missing=1, valid_multiple=1)
     assert profile["cell_lengths"]["digits_9"] == 1
     assert "01234567897" not in json.dumps(profile)
+
+
+def test_repeated_values_and_outside_rows_do_not_change_selection(audit):
+    row = dict(name="Synthetic", record_locator="a", identifiers=["01234567897"])
+    group = [row, dict(row,record_locator="b")]
+    outside = [dict(row),dict(row,name="Other",identifiers=[]),dict(row,identifiers=[])]
+    result = audit.compare_partitions(group, outside)
+    assert result["selected_repeated_codes_same_name"] == result["selected_repeated_codes"] == 1
+    assert result["selected_affected_rows"] == result["outside_review"] == 2
+    assert result["outside_no_hit"] == 1
+    assert "Synthetic" not in str(result) and "01234567897" not in str(result)
+    assert outside[2]["selected_review"]["by_name"] == ["a","b"]
+    assert not outside[2]["identifiers"] and not any("selected_review" in r for r in group)
+    assert audit.compare_partitions(group[:1], outside)["outside_one_agreement"] == 1
+    group[1]["name"] = "Other"
+    assert not audit.compare_partitions(group, outside)["selected_repeated_codes_same_name"]
