@@ -624,6 +624,49 @@ def test_treviso_independent_reader_rejects_unpinned_original_and_other_scope():
         review._bounded_identifier_pdf_clues(b"%PDF-synthetic", "listed", "genova")
 
 
+def test_treviso_current_listed_profile_requires_both_exact_current_role_receipts(monkeypatch):
+    from white_list_archive.acquisition import single_pdf_intake as single
+    from copy import deepcopy
+    first, _, _, pins = review.PINS["treviso"]
+    checked = "2026-12-28T15:41:25.652084+00:00"
+    report = dict(authority_key="treviso", checked_at=checked, last_successful_check_at=checked,
+                  errors=[], pending_urls=[], discovered_documents=[], captured_urls=[],
+                  document_observations={}, resources={})
+    for role, page, _, _, path, digest, size in pins:
+        url = review.HOST + path
+        report["discovered_documents"].append(url)
+        report["captured_urls"].append(url)
+        report["document_observations"][url] = dict(
+            landing_page=review.HOST+page, first_seen_at=first, last_seen_at=checked)
+        receipt = dict(checked_at=checked, population_scope=role,
+                       source_key="treviso-listed" if role == "listed" else "treviso-applicants",
+                       sha256=digest, byte_size=size, content_type="application/pdf",
+                       http_status=200, reference_date=None)
+        report["resources"][url] = dict(resolved_url=url, sha256=digest, byte_size=size,
+                                        content_type="application/pdf", reviewed_capture_history=[receipt])
+    calls = []
+    def strict(role, raw, digest, size, ceiling, **kwargs):
+        calls.append((role, raw, digest, size, ceiling, kwargs))
+        return {"status": "diagnostic_only", "threshold_met": True, "candidate_keys": 12}
+    monkeypatch.setattr(single, "profile_pinned", strict)
+    result = review.treviso_current_listed_profile(report, b"%PDF-test")
+    assert result == {"status": "diagnostic_only", "threshold_met": True, "candidate_keys": 12}
+    assert calls == [("listed", b"%PDF-test", pins[0][5], pins[0][6], first, {"strict_headers": True})]
+    for change in ("missing", "wrong_role", "dated", "duplicate", "stale", "pending"):
+        bad = deepcopy(report)
+        applicant = review.HOST+pins[1][4]
+        receipts = bad["resources"][applicant]["reviewed_capture_history"]
+        if change == "missing": receipts.clear()
+        if change == "wrong_role": receipts[0]["population_scope"] = "listed"
+        if change == "dated": receipts[0]["reference_date"] = "2026-12-28"
+        if change == "duplicate": receipts.append(dict(receipts[0]))
+        if change == "stale": bad["document_observations"][applicant]["last_seen_at"] = first
+        if change == "pending": bad["pending_urls"] = [applicant]
+        with pytest.raises(ValueError):
+            review.treviso_current_listed_profile(bad, b"%PDF-test")
+    assert len(calls) == 1
+
+
 def test_treviso_successor_independent_comparison_is_role_gated(monkeypatch):
     from white_list_archive.acquisition import late_november_pdf_preflight as preflight
 

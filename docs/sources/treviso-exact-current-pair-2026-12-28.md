@@ -32,3 +32,20 @@ table/identifier/residual comparison on this exact pair, separately validate
 logical dispositions, chronology and privacy, and only then consider a bounded
 publication. No private source values, registry selector, approval, DB writes,
 workflow permission, new job, or public release is changed here.
+
+## Exact protected replay and next gate
+
+[Protected readback after the pin correction](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52328358776/job/161840991095)
+verified both originals and role links. Listed: 35 pages, 36 tables, 700
+physical rows (35 header-shaped, 661 multicell identifier-shaped, 3 single
+cell, 1 unresolved multicell). Independent PDFium text found 667 identifier
+shapes, 661 exact positioned/table matches, 6 letters-only surplus on five
+pages. Applicant: 4 pages, 64 physical rows, 56 exact, 1 letters-only surplus.
+These are raw physical/identifier counts, not approval of a register.
+The current targeted robot obtained new role-specific receipts for both on
+28 December 15:41 UTC (state f1beac1ec31c213903761b4a6d37fc9fc107d27a);
+original hashes did not change. The new strict, source-only listed diagnostic
+binds both receipts and separately cross-reads full cells, unique name/date/
+identifier or address tuples within a dated observation ceiling. It never logs
+raw values, publishes, or approves an edition date. Any count is a documented
+subset subject to separate reviewed release, not integral coverage.

@@ -954,6 +954,45 @@ def inspect_verona_hubs(report, store, proofs):
     return result
 
 
+def treviso_current_listed_profile(report, raw):
+    """Count only independently aligned dated rows, with exact current role receipts."""
+    first, day, purpose, pins = PINS["treviso"]
+    if day is not None or purpose != "expansion":
+        raise ValueError("Unexpected Treviso scope")
+    checked = report.get("checked_at")
+    urls = {HOST + pin[4] for pin in pins}
+    links = report.get("discovered_documents")
+    captures = report.get("captured_urls")
+    if (report.get("authority_key") != "treviso"
+            or report.get("last_successful_check_at") != checked
+            or report.get("errors") != [] or report.get("pending_urls") != []
+            or not isinstance(links, list) or set(links) != urls or len(links) != 2
+            or not isinstance(captures, list) or not urls <= set(captures)):
+        raise ValueError("Unbound current Treviso pair")
+    for role, page, _page_hash, _page_size, path, digest, size in pins:
+        url = HOST + path
+        observation = report.get("document_observations", {}).get(url, {})
+        meta = report.get("resources", {}).get(url, {})
+        if (observation.get("landing_page") != HOST + page
+                or observation.get("last_seen_at") != checked
+                or (role == "listed" and observation.get("first_seen_at") != first)
+                or meta.get("resolved_url") != url or meta.get("sha256") != digest
+                or meta.get("byte_size") != size or meta.get("content_type") != "application/pdf"):
+            raise ValueError("Unbound current Treviso source")
+        receipts = meta.get("reviewed_capture_history", [])
+        matching = [r for r in receipts if r.get("checked_at") == checked
+                    and r.get("population_scope") == role
+                    and r.get("source_key") == ("treviso-listed" if role == "listed" else "treviso-applicants")
+                    and r.get("sha256") == digest and r.get("byte_size") == size
+                    and r.get("content_type") == "application/pdf"
+                    and r.get("http_status") == 200 and r.get("reference_date") is None]
+        if len(matching) != 1:
+            raise ValueError("Missing or repeated current Treviso receipt")
+    listed = next(pin for pin in pins if pin[0] == "listed")
+    from white_list_archive.acquisition.single_pdf_intake import profile_pinned
+    return profile_pinned("listed", raw, listed[5], listed[6], first, strict_headers=True)
+
+
 def inspect(ledger, state, store):
     rows = {r["authority_key"]: r["selected_public_sources"] for r in ledger["prefectures"]}
     private, results = {}, []
@@ -1097,6 +1136,12 @@ def inspect(ledger, state, store):
                         except Exception:
                             # No source values or exception text may leave the worker.
                             item["independent_identifier_comparison"] = {"state": "unverified"}
+                    if (key == "treviso" and role == "listed"
+                            and item.get("independent_identifier_comparison", {}).get("state") == "compared"):
+                        try:
+                            item["listed_observation_review"] = treviso_current_listed_profile(report, raw)
+                        except Exception:
+                            item["listed_observation_review"] = {"status": "unverified"}
             except Exception:
                 # Do not log exceptions that might contain source values.
                 continue
