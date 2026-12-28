@@ -243,3 +243,9 @@ Per i nuovi PDF di serie ordinarie senza lettore privato dedicato, dopo il rifiu
 Il [PDF misto](../operations/first-edition-2026-12-21.md) riguarda il regime ordinario e il post-sisma. Nessuna attribuzione di regime per riga. Si verificano la ricevuta di cattura, l'originale e le [impronte già ottenute](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52286277532/job/161698447137) per griglia, selezione fisica e proiezione. Sono attese 47 intestazioni, 1.000 posizioni e una riga esclusa per discordanza di data. L'archivio privato mantiene le celle fiscali originali e la posizione fisica. La selezione fiscale non decide la pubblicazione di nomi né lo stato amministrativo corrente.
 
 Per gli XLSX candidati di serie ordinarie, la seconda lettura dopo un rifiuto del lettore precedente richiede intestazioni univoche nello stesso foglio, identificativi testuali e date compatibili. Formule, celle numeriche che potrebbero aver perso zeri iniziali e righe senza intestazione restano in verifica. I contatori sheet_recoveries e sheet_rows riguardano solo documenti e righe provvisorie del ciclo. Nessuna confluenza automatica nel registro.
+
+### Cagliari · edizione del 13 dicembre 2026
+
+L’audit riservato riproduce i due PDF di #650 con il lettore della stessa edizione. Verifica le impronte delle righe, la selezione corrente e i riferimenti univoci prima del salvataggio. Le 1.913 righe settoriali corrispondono a 806 posizioni. Le 31 istanze restano separate. I campi fiscali originali restano disponibili anche quando la lettura strutturata è incompleta. Nessun aggiornamento dello stato amministrativo o della pubblicazione nominativa.
+
+La seconda lettura di PDF e XLSX candidati riconosce ulteriori varianti esplicite delle intestazioni. Se coesistono date di domanda e di iscrizione, la tabella resta in verifica. Il confronto tra cicli riguarda lotti potenzialmente diversi.
