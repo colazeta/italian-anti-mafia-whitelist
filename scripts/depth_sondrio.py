@@ -73,13 +73,16 @@ def _verified(row):
     return (_space(name), _space(seat), submitted, expires), parts
 
 
-def _review(a, rows):
+def _review(a, rows, *, fiscal=None):
     # Every physical row can veto a candidate, even an unparseable or annotated row.
     # Neither name similarity nor a shortened code is sufficient for a positive match.
     names = "\n".join(_token(r[1]) for r in a + rows)
     codes = "\n".join(_token(r[4]) for r in a) + "\n" + "\n".join(_token(r[3]) for r in rows)
-    applicant = sum(applications._eligible(r) and applications._once(names, _token(r[1]))
-                    and applications._once(codes, r[4].lstrip("0")) for r in a)
+    approved = [(r[1], r[4]) for r in a if applications._eligible(r) and applications._once(names, _token(r[1]))
+                and applications._once(codes, r[4].lstrip("0"))]
+    applicant = len(approved)
+    if fiscal is not None:
+        fiscal["applicant"].extend(approved)
     groups = defaultdict(list)
     for row in rows:
         groups[row[3]].append(row)
@@ -93,6 +96,8 @@ def _review(a, rows):
                 or names.count(_token(group[0][1])) != len(group)
                 or codes.count(key.lstrip("0")) != len(group)):
             continue
+        if fiscal is not None:
+            fiscal["listed"].append((group[0][1], key))
         listed += 1
         agree += len(group)
     _require(min(listed, applicant) >= 10)
