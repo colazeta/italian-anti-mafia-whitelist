@@ -24,6 +24,19 @@ Nel [censimento con rilettura nazionale](https://github.com/colazeta/italian-ant
 
 La partizione assegna ogni riga a una sola classe prima del filtro. Le 135 presenze societarie formano un sottoinsieme delle 225 candidate. I conteggi per motivo di sospensione non coincidono con quelli delle diciture originali, perché una riga può presentare più anomalie. La prova nazionale provvisoria conserva tutte le 142 serie già selezionate. Il [file di prova](../../data/publication/archive_trials/savona-2026-12-18.json) riproduce l’impronta `626133ef2d1a5c2eb2d9846b40d8465e8edb3891e66e1aefd4d5e28b367b5741`. Serve ancora la verifica sul file integrato prima della distribuzione societaria. Nessuna autorizzazione al rilascio del registro integrale.
 
+### Riscontro di Savona del 23 dicembre
+
+Il [riesame del 28 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52258478281/job/161606488040) ha riprodotto le due ricevute e il nuovo profilo. La data nei margini di tutte le pagine è il 23 dicembre, distinta dai tempi di acquisizione. La pagina ufficiale lega univocamente le due popolazioni ai PDF verificati; entrambi i lettori sono disponibili e non riscontrano un'autorità incompatibile, ma nessuno individua un nome della Prefettura nel margine. Il riscontro ottico non è disponibile. Non attribuire al margine una prova che proviene dai collegamenti ufficiali.
+
+| Documento | Righe | Sospese per identità | Lettura discordante | Sospese per stato | Candidate al filtro | Selezione societaria locale |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Iscritte | 437 | 20 | 1 | 197 | 219 | 134 |
+| Richiedenti | 29 | 0 | 0 | 29 | 0 | 0 |
+
+Le 466 osservazioni non sono imprese uniche né iscrizioni attive. I due documenti hanno 110 e 8 pagine; tutte le 466 denominazioni e i progressivi concordano tra i lettori, una riga del primo elenco presenta una discordanza sull'identificativo. La dicitura letterale dei 437 esiti è confermata da entrambi i lettori: 33 nulla osta, 131 rinnovi, 131 nulla osta scaduti, 79 rinnovi scaduti, 63 in fase di rinnovo. Nessuna delle 29 diciture delle richieste è attribuita con certezza a uno stato. La partizione prima del filtro si esclude a vicenda; 134 posizioni societarie locali sono un sottoinsieme delle 219 candidate. Non estendere la decisione precedente, che riguarda una diversa coppia di originali.
+
+La prova nazionale provvisoria conserva le 142 serie di base e ha restituito review_trial_for_tracking con zero approvazioni e pubblicazioni. Il [file di prova](../../data/publication/archive_trials/savona-2026-12-23.json) riproduce esattamente l'impronta `fbf49f55332dce2b75af946bb163b73ab4b930b3b53dce106ba7e0af2c92f2b6`, usando la revisione del robot `cb97281c2e6f0f1cd7468fd53cca4104d358f551` e il selettore pubblico invariato. Occorre la verifica sul file integrato e la distinta decisione di riuso prima di qualsiasi distribuzione. Non è autorizzata la sostituzione del registro selezionato.
+
 ## Venezia · coppia del 18 dicembre 2026
 
 Il [censimento verificato](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50486130967/job/155778464446) ha riletto le due coppie di ricevute di scoperta e di serie. La [pagina istituzionale](https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list) e le pagine separate delle [iscritte](https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-imprese-iscritte) e delle [richiedenti](https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-richiedenti) individuano due PDF separati. La data compare in testa a tutte le pagine con il titolo coerente. Indica il documento. Non è attribuita ai singoli atti.
