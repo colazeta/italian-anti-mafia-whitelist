@@ -407,6 +407,20 @@ function documentaryNote(rows){
   return Object.hasOwn(notes,row.source_key)?notes[row.source_key]:'';
 }
 
+// Reviewed count-only marker evidence, never assigned to individual positions.
+const VENEZIA_MARKER = {"authority":"venezia","day":"2026-12-18","eligible_cohort":798,"observed_update_marker":479,"official_policy":"https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list","other_or_unclassified":319,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52287557783/job/161702913551","selected_presences":1499,"source_key":"venezia-listed","source_sha256":"c27afbd0209b87e69158c39c8119fecb5222e20083d86e29b14c2184ada9e87d"}; // evidence-bound marker aggregate
+function veneziaMarkerPanel(rows,authority){
+  const r=VENEZIA_MARKER;
+  if(authority!==r.authority||!rows.length||!rows.every(s=>s.authority_key===r.authority)||!rows.some(s=>
+    s.source_key===r.source_key&&s.population_scope==='listed'&&s.coverage==='documentary_only'&&
+    s.date_basis==='source_reference'&&s.digest_basis==='raw'&&s.source_url===r.official_policy&&
+    s.reference_date===r.day&&s.sha256===r.source_sha256&&s.presences===r.selected_presences))return '';
+  const csv=['prefettura,data_fonte,coorte_sospesa,dicitura_aggiornamento,altre_o_non_classificate,verifica,fonte',
+    ['Venezia',r.day,r.eligible_cohort,r.observed_update_marker,r.other_or_unclassified,r.proof,r.official_policy].join(',')].join('\n')+'\n';
+  return `<section id="venezia-marker-evidence" class="documentary-marker-note"><p><strong>${fmt(r.observed_update_marker)} diciture di aggiornamento</strong> su ${fmt(r.eligible_cohort)} posizioni sospese per date nell’intero elenco del ${esc(displayDate(r.day))}. Sono già comprese nelle ${fmt(r.selected_presences)} presenze dell’elenco delle iscritte; non indicano imprese distinte o iscrizioni oggi valide.</p>
+    <p>Conteggio documentale separato dalle schede. <a href="${esc(r.proof)}" target="_blank" rel="noopener noreferrer">Verifica della doppia lettura</a> · <a href="${esc(r.official_policy)}" target="_blank" rel="noopener noreferrer">Fonte e significato della dicitura</a> · <a download="venezia-diciture-2026-12-18.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}">CSV conteggio</a></p></section>`;
+}
+
 function presencePanel(seriesKey='all',companies=null){
   const data=PRESENCES;
   const roles={listed:'Iscritte e rinnovi',applicant:'Domande',listed_and_applicant:'Elenco congiunto',operational_mixed:'Elenco misto'};
@@ -435,6 +449,7 @@ function presencePanel(seriesKey='all',companies=null){
     ${rows.some(r=>r.coverage==='corporate_only')?'<p>Copertura societaria parziale. Sono conteggiate solo le posizioni societarie verificate. Zero schede pubblicabili non significa nessuna domanda.</p>':''}
     ${!note&&rows.some(r=>r.coverage==='documentary_only')?'<p>Negli elenchi parziali la data di osservazione indica la consultazione della fonte.</p>':''}
     ${note?`<p class="documentary-note">${esc(note)}</p>`:''}
+    ${veneziaMarkerPanel(rows,presenceAuthority)}
     <p>La Prefettura può avere pubblicato edizioni successive. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a></p>
     <div id="company-information"></div>
     <ul class="national-series" tabindex="0" aria-label="Elenchi per data">${html}</ul>

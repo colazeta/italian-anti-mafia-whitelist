@@ -169,3 +169,47 @@ def test_preceding_status_decisions_stay_reproducible():
         row = current[prior['authority']]
         assert row['day'] > (prior['day'] or max(prior['dates'].values()))
         assert row['proof'] != prior['proof']
+
+
+def venezia_inputs():
+    import json
+    folder = audit.ROOT / 'data/publication'
+    return [json.loads(p.read_bytes()) for p in (folder/'documentary/venezia-marker-2026-12-18.json',
+        folder/'documentary/venezia-2026-12-18.json', folder/'archive_trials/venezia-2026-12-18.json',
+        audit.ROOT/'docs/publication/societa/editions/venezia-2026-12-18.json')]
+
+
+def test_venezia_marker_is_bound_and_non_linkable():
+    proof, census, trial, pin = venezia_inputs()
+    row = audit.venezia_marker_row(proof, census, trial, pin)
+    assert row == audit.venezia_marker()
+    assert row['observed_update_marker'] == 479 and row['other_or_unclassified'] == 319
+    assert row['eligible_cohort'] == 798 and row['selected_presences'] == 1499
+    assert row['day'] == '2026-12-18'
+    assert set(row) == {'authority','source_key','day','source_sha256','selected_presences',
+        'eligible_cohort','observed_update_marker','other_or_unclassified','proof','official_policy'}
+    files = shell()
+    confirmed = audit.confirm(audit.PAGES_URL, files, fetch=lambda u,n: files[u.split('?')[0].split('/')[-1]])
+    assert confirmed['venezia_marker_verified'] == audit.digest(audit.canonical(row))
+    assert confirmed['registry_publications_attributed'] == 0
+    for altered in (b'"observed_update_marker":478', b'"observed_update_marker":479,"raw_note":1'):
+        changed = files['app.js'].replace(b'"observed_update_marker":479', altered)
+        with pytest.raises(ValueError, match='Venezia marker'):
+            audit.validate({**files,'app.js':changed})
+
+
+@pytest.mark.parametrize('mutation', [
+    {'observed_update_marker':478}, {'eligible_cohort':797}, {'day':'2026-12-19'},
+    {'raw_sha256':'0'*64}, {'records_sha256':'0'*64}, {'packet_sha256':'0'*64},
+    {'observed_update_marker':797,'other_or_unclassified':1}, {'other_or_unclassified':319,'raw_note':'x'},
+    {'decision':'row_level_release'}, {'selected_presences':1615},
+])
+def test_even_repinned_marker_receipt_must_obey_the_aggregate_gate(monkeypatch, mutation):
+    proof, census, trial, pin = venezia_inputs()
+    proof.update(mutation)
+    with pytest.raises(ValueError, match='Unverified Venezia marker'):
+        audit.venezia_marker_row(proof, census, trial, pin)
+    # A new finite pin is still subject to the source, accounting and privacy gates.
+    monkeypatch.setattr(audit, 'VENEZIA_MARKER_PIN', audit.digest(audit.canonical(proof)))
+    with pytest.raises(ValueError, match='Inconsistent Venezia marker'):
+        audit.venezia_marker_row(proof, census, trial, pin)

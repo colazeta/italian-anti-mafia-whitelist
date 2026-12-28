@@ -767,6 +767,20 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         const label=await page.locator('#national-count').innerText();
         assert.equal(label.replace(/\.(?=\d{3} presenze)/,''),String(total)+(key==='potenza'?' presenze · 1 elenco':' presenze · 2 elenchi'));
         assert.equal(await page.locator('.national-series li').count(),key==='potenza'?1:2);
+        const marker=page.locator('#venezia-marker-evidence');
+        if(key==='venezia'){
+          assert.equal(await marker.count(),1);
+          assert.match(await marker.textContent(),/479 diciture di aggiornamento.*798 posizioni.*già comprese.*1\.?499 presenze.*non indicano imprese distinte o iscrizioni oggi valide/s);
+          assert.equal(await marker.locator('a').first().getAttribute('href'),'https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52287557783/job/161702913551');
+          assert.equal(await marker.locator('a[download]').getAttribute('download'),'venezia-diciture-2026-12-18.csv');
+          await page.locator('#company-series').selectOption('venezia-applicants');
+          assert.equal(await marker.count(),0);
+          await page.locator('#company-series').selectOption('venezia-listed');
+          assert.equal(await marker.count(),1);
+          assert.equal(dateNumber((await page.locator('#national-count').innerText()).split(' ')[0]),1499);
+          await page.locator('#company-series').selectOption('all');
+          assert.equal(dateNumber((await page.locator('#national-count').innerText()).split(' ')[0]),1750);
+        }else assert.equal(await marker.count(),0);
       }
       await page.locator('#national-authority').selectOption('all');
       assert.match(await page.locator('#national-sources').textContent(),/Ultima edizione nazionale/);
