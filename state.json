@@ -881460,25 +881460,22 @@
     },
     "brindisi": {
       "authority_key": "brindisi",
-      "checked_at": "2026-12-28T13:25:02.458680+00:00",
+      "checked_at": "2026-12-28T16:18:49.352676+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-28T13:25:02.458680+00:00",
+      "last_successful_check_at": "2026-12-28T16:18:49.352676+00:00",
       "requests": 5,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/brindisi/evidenza/white-list"
       ],
-      "new_urls": [
-        "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white_list_della_provincia_di_brindisi-elenco_delle_imprese_richiedenti_l-iscrizione_5.pdf",
-        "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white-list-elenco-imprese-iscritte_4.pdf"
-      ],
+      "new_urls": [],
       "captured_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/brindisi/evidenza/white-list",
-        "https://prefettura.interno.gov.it/sites/default/files/23/2026-09/white_list_della_provincia_di_brindisi-elenco_delle_imprese_richiedenti_l-iscrizione_0.pdf",
-        "https://prefettura.interno.gov.it/sites/default/files/23/2026-09/white-list-elenco-imprese-iscritte_1.pdf",
         "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white_list_della_provincia_di_brindisi-elenco_delle_imprese_richiedenti_l-iscrizione_5.pdf",
-        "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white-list-elenco-imprese-iscritte_4.pdf"
+        "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white-list-elenco-imprese-iscritte_4.pdf",
+        "https://prefettura.interno.gov.it/sites/default/files/23/2026-09/white_list_della_provincia_di_brindisi-elenco_delle_imprese_richiedenti_l-iscrizione_0.pdf",
+        "https://prefettura.interno.gov.it/sites/default/files/23/2026-09/white-list-elenco-imprese-iscritte_1.pdf"
       ],
       "document_observations": {
         "https://prefettura.interno.gov.it/sites/default/files/23/2026-11/white-list-elenco-imprese-iscritte_1.pdf": {
@@ -881589,12 +881586,12 @@
         "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white-list-elenco-imprese-iscritte_4.pdf": {
           "first_seen_at": "2026-12-28T13:25:02.458680+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/brindisi/evidenza/white-list",
-          "last_seen_at": "2026-12-28T13:25:02.458680+00:00"
+          "last_seen_at": "2026-12-28T16:18:49.352676+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white_list_della_provincia_di_brindisi-elenco_delle_imprese_richiedenti_l-iscrizione_5.pdf": {
           "first_seen_at": "2026-12-28T13:25:02.458680+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/brindisi/evidenza/white-list",
-          "last_seen_at": "2026-12-28T13:25:02.458680+00:00"
+          "last_seen_at": "2026-12-28T16:18:49.352676+00:00"
         }
       },
       "discovered_documents": [
@@ -881604,22 +881601,22 @@
       "external_links_for_review": [],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-28T13:25:02.458680+00:00",
+      "cycle_started_at": "2026-12-28T16:18:49.352676+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/brindisi/evidenza/white-list": {
-          "sha256": "78b60ef263e63352b1f810b9585c50216739568fc8f116c3947a4aabd61d38f8",
+          "sha256": "ea9256c425a45f71ad2cd73bf0e9cf4d85f5ab015f9e645fbea09af70baf67fa",
           "byte_size": 126811,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/brindisi/evidenza/white-list",
-          "etag": "\"1798464222-gzip\"",
-          "last_modified": "Mon, 28 Dec 2026 13:23:42 GMT",
-          "last_checked_at": "2026-12-28T13:25:02.458680+00:00",
+          "etag": "\"1798474729-gzip\"",
+          "last_modified": "Mon, 28 Dec 2026 16:18:49 GMT",
+          "last_checked_at": "2026-12-28T16:18:49.352676+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "78b60ef263e63352b1f810b9585c50216739568fc8f116c3947a4aabd61d38f8",
+          "archived_sha256": "ea9256c425a45f71ad2cd73bf0e9cf4d85f5ab015f9e645fbea09af70baf67fa",
           "capture_ids": [
-            "bfa523d7-04cc-4a34-a05c-2a0ef7938fdf"
+            "9c15ceba-6424-41f8-b883-c7170beb9282"
           ],
           "capture_history": [
             {
@@ -882651,6 +882648,16 @@
               "captured_at": "2026-12-28T13:25:03.372105+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "9c15ceba-6424-41f8-b883-c7170beb9282",
+              "source_key": "brindisi-robot-discovery",
+              "sha256": "ea9256c425a45f71ad2cd73bf0e9cf4d85f5ab015f9e645fbea09af70baf67fa",
+              "byte_size": 126811,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-28T16:18:51.397464+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -882661,14 +882668,14 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/23/2026-09/white-list-elenco-imprese-iscritte_1.pdf",
           "etag": "\"2559b6-65af6d5dbe7a0\"",
           "last_modified": "Tue, 08 Sep 2026 11:14:16 GMT",
-          "last_checked_at": "2026-12-28T13:25:02.458680+00:00",
+          "last_checked_at": "2026-12-28T16:18:49.352676+00:00",
           "role": "source",
           "source_keys": [
             "brindisi-listed"
           ],
           "archived_sha256": "11d33d62f5e40139d4869e5f39752b1a69686bb064e46446161929fd84eeb06a",
           "capture_ids": [
-            "437bb617-b893-4228-8071-cf46a359ebc0"
+            "7acd674a-ea7e-4dfd-8a54-24b945ecb5e7"
           ],
           "capture_history": [
             {
@@ -883870,6 +883877,16 @@
               "captured_at": "2026-12-28T13:25:10.366372+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "7acd674a-ea7e-4dfd-8a54-24b945ecb5e7",
+              "source_key": "brindisi-listed",
+              "sha256": "11d33d62f5e40139d4869e5f39752b1a69686bb064e46446161929fd84eeb06a",
+              "byte_size": 2447798,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T16:19:05.575425+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -883880,14 +883897,14 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/23/2026-09/white_list_della_provincia_di_brindisi-elenco_delle_imprese_richiedenti_l-iscrizione_0.pdf",
           "etag": "\"4d757-65af6d5dabec0\"",
           "last_modified": "Tue, 08 Sep 2026 11:14:16 GMT",
-          "last_checked_at": "2026-12-28T13:25:02.458680+00:00",
+          "last_checked_at": "2026-12-28T16:18:49.352676+00:00",
           "role": "source",
           "source_keys": [
             "brindisi-applicants"
           ],
           "archived_sha256": "1153781d3bf17b6cfc6513c90f8e083edf3a432fe6be382c4a1ffde9845f9e1b",
           "capture_ids": [
-            "a9cd8e13-a797-479b-9e05-4b71720ea55a"
+            "7c6fc238-5429-4aad-a43f-4c85c081f9a1"
           ],
           "capture_history": [
             {
@@ -885087,6 +885104,16 @@
               "byte_size": 317271,
               "content_type": "application/pdf",
               "captured_at": "2026-12-28T13:25:06.594963+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "7c6fc238-5429-4aad-a43f-4c85c081f9a1",
+              "source_key": "brindisi-applicants",
+              "sha256": "1153781d3bf17b6cfc6513c90f8e083edf3a432fe6be382c4a1ffde9845f9e1b",
+              "byte_size": 317271,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T16:19:03.156411+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -888457,12 +888484,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white_list_della_provincia_di_brindisi-elenco_delle_imprese_richiedenti_l-iscrizione_5.pdf",
           "etag": "\"53ae5-663b08c240a28\"",
           "last_modified": "Mon, 28 Dec 2026 12:09:36 GMT",
-          "last_checked_at": "2026-12-28T13:25:02.458680+00:00",
+          "last_checked_at": "2026-12-28T16:18:49.352676+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "f1e12116e7b0c06ae7989b3aebaacab4b3ca971feff29d71a03194c86b80aabe",
           "capture_ids": [
-            "bcbdc0a6-5db9-4185-b9c9-9f64a4fc71e4"
+            "7f18d70c-b705-47b2-a37d-a57b85f691d5"
           ],
           "capture_history": [
             {
@@ -888474,6 +888501,30 @@
               "captured_at": "2026-12-28T13:25:14.306135+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "7f18d70c-b705-47b2-a37d-a57b85f691d5",
+              "source_key": "brindisi-robot-discovery",
+              "sha256": "f1e12116e7b0c06ae7989b3aebaacab4b3ca971feff29d71a03194c86b80aabe",
+              "byte_size": 342757,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T16:18:54.177401+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "fc2f7474-5eaa-4a76-a753-cfa89ed48392",
+              "source_key": "brindisi-applicants",
+              "sha256": "f1e12116e7b0c06ae7989b3aebaacab4b3ca971feff29d71a03194c86b80aabe",
+              "byte_size": 342757,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T16:18:55.443568+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-28T16:18:49.352676+00:00",
+              "population_scope": "applicant"
             }
           ]
         },
@@ -888484,12 +888535,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white-list-elenco-imprese-iscritte_4.pdf",
           "etag": "\"25f67b-663b08c2542a8\"",
           "last_modified": "Mon, 28 Dec 2026 12:09:36 GMT",
-          "last_checked_at": "2026-12-28T13:25:02.458680+00:00",
+          "last_checked_at": "2026-12-28T16:18:49.352676+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "7a8cc2bd0c57f862d68d67c9d8888e392ca1c37401c4fdc9d63eaca72791fbc7",
           "capture_ids": [
-            "67dce28d-ae16-47e4-83f7-f5f190ef2cef"
+            "b3386e03-9de0-48c6-81a1-86a8082a3bae"
           ],
           "capture_history": [
             {
@@ -888501,13 +888552,37 @@
               "captured_at": "2026-12-28T13:25:18.182222+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "b3386e03-9de0-48c6-81a1-86a8082a3bae",
+              "source_key": "brindisi-robot-discovery",
+              "sha256": "7a8cc2bd0c57f862d68d67c9d8888e392ca1c37401c4fdc9d63eaca72791fbc7",
+              "byte_size": 2487931,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T16:18:58.623045+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "e064b693-c5ba-40d0-8730-236f71a2f590",
+              "source_key": "brindisi-listed",
+              "sha256": "7a8cc2bd0c57f862d68d67c9d8888e392ca1c37401c4fdc9d63eaca72791fbc7",
+              "byte_size": 2487931,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T16:19:00.219718+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-28T16:18:49.352676+00:00",
+              "population_scope": "listed"
             }
           ]
         }
       },
-      "population_mapping_reviewed": false,
+      "population_mapping_reviewed": true,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52302504466"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52335065870"
     },
     "cuneo": {
       "authority_key": "cuneo",

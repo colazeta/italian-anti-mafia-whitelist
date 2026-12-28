@@ -1,6 +1,6 @@
 # White List antimafia · controllo nazionale
 
-[2026-12-28T15:42:21+00:00](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52328358780) · [public-data-51875676598-1](https://github.com/colazeta/italian-anti-mafia-whitelist/tree/f644ef7dc8dc34c5da49afb417c48b9c3f698a25) · [Dati e impronte](qualita.json) · [Serie storica](indicatori.csv)
+[2026-12-28T16:19:41+00:00](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52335065870) · [public-data-51875676598-1](https://github.com/colazeta/italian-anti-mafia-whitelist/tree/44386e9dba01edd2a9b734e46867deeef8a587a5) · [Dati e impronte](qualita.json) · [Serie storica](indicatori.csv)
 
 **85.023 presenze** · 79.728 schede · 79.657 denominazioni visibili · 71 schede senza nome · 5.295 minimizzate.
 
@@ -18,7 +18,7 @@
 | Acquisizioni entro 24 ore dal primo link attribuibile | 40 su 40 misurabili |
 | URL storico unico verificato con stessi byte / byte diversi | 151 / 6 |
 | URL non riletto / acquisizione da verificare / più URL | 14 / 0 / 1 |
-| Serie già presenti nel confronto precedente | 185 |
+| Serie già presenti nel confronto precedente | 187 |
 | Serie viste online entro 48 ore dal link / con limite superiore disponibile | 4 / 40 |
 | Edizioni e controlli dello storico selezionato | 280 e 4410 |
 
