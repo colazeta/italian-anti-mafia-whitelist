@@ -85,7 +85,7 @@ def _ink(image, box):
     return area.getextrema()[0] < 128
 
 
-def _page(source, page, index):
+def _page(source, page, index, *, literals=None):
     import fitz
 
     _match((source.width, source.height, page.rect.width, page.rect.height), (595.3, 841.9) * 2)
@@ -137,6 +137,8 @@ def _page(source, page, index):
         keys = _keys(one[2]) | _keys(two[2])
         eligible = (not absent and None not in one and one[2] == two[2] and one[4] == two[4]
                     and _candidate(one) and all(_ink(image, box) for box in rboxes))
+        if literals is not None:
+            literals.append((one[0], one[2]))
         yield names, keys, eligible, absent
 
 
@@ -149,18 +151,25 @@ def _count(rows):
                and names[next(iter(labels))] == keys[next(iter(ids))] == 1)
 
 
-def _read(doc, other):
+def _read(doc, other, *, fiscal=None):
+    literals = []
     if len(doc) != len(_ROWS) or len(other.pages) != len(_ROWS):
         raise ValueError()
     rows = []
     for index, source in enumerate(other.pages):
-        current = list(_page(source, doc[index], index))
+        current = list(_page(source, doc[index], index, literals=literals))
         if len(current) != _ROWS[index] or not any(row[2] for row in current):
             raise ValueError()
         rows.extend(current)
         source.close()
     if Counter(row[3] for row in rows) != Counter({(): 266, (2,): 2, (3,): 1}):
         raise ValueError()
+    if fiscal is not None:
+        names = Counter(n for labels, *_ in rows for n in labels)
+        codes = Counter(c for _, ids, *_ in rows for c in ids)
+        for (labels, ids, ok, _), pair in zip(rows, literals, strict=True):
+            if ok and len(labels) == len(ids) == 1 and names[next(iter(labels))] == codes[next(iter(ids))] == 1:
+                fiscal.append(pair)
     return _count(rows)
 
 

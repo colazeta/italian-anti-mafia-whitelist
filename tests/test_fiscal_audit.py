@@ -203,3 +203,27 @@ class AccessBalanceTest(unittest.TestCase):
             for change in (dict(sha256="x"), dict(digest_basis="raw"), dict(presences=2)):
                 with self.assertRaises(ValueError):
                     f.replay(None, "varese", [dict(item, **change)])
+
+    def test_selected_digest_and_terni_fiscal_formula_veto(self):
+        import sys
+        from datetime import datetime
+        from hashlib import sha256
+        from pathlib import Path
+        from unittest.mock import Mock, patch
+        with patch.object(sys, "path", [str(Path("scripts").resolve()), *sys.path]):
+            import fiscal_final as final
+            import fiscal_workbooks as wb
+            import depth_terni as t
+            store = Mock()
+            store.read_digest_verified.return_value = b"original"
+            self.assertEqual(final.body(store, sha256(b"original").hexdigest()), b"original")
+            with self.assertRaises(ValueError):
+                final.body(store, "0" * 64)
+            rows = {12: ("A", "B", None, "001", datetime(2026, 1, 1), None, None)}
+            formulas = {(12, 5)}
+            cells = {(12, 1): "A", (12, 2): "B"}
+            with patch.object(t, "_PREVIOUS", 1), patch.object(t, "_grid", return_value=(rows, formulas, cells)):
+                self.assertEqual(wb.terni(b"fixture"), {"listed": [("A", "001")]})
+                formulas.add((12, 4))
+                with self.assertRaises(ValueError):
+                    wb.terni(b"fixture")
