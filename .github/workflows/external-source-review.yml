@@ -19,6 +19,7 @@ on:
       - 'scripts/teramo_current_pair.py'
       - 'scripts/novara_current_pair.py'
       - 'scripts/rovigo_current_pair.py'
+      - 'scripts/lecco_current_pair.py'
       - 'scripts/depth_trieste.py'
       - 'scripts/depth_rieti.py'
       - 'scripts/depth_siena.py'
@@ -91,6 +92,7 @@ jobs:
           teramo_current=no
           novara_current=no
           rovigo_current=no
+          lecco_current=no
           routes=no
           if [ "$REQUESTED" = sections ]; then
             selected=all
@@ -125,6 +127,12 @@ jobs:
             fi
             if grep -Eq '^scripts/compare_(selected_routes|route_pins)\.py$' <<<"$changes"; then
               routes=yes
+              if ! grep -Eq '^scripts/(check_external_tables|survey_external_tables|preserve_salerno_review)\.py$' <<<"$changes"; then
+                survey=no
+              fi
+            fi
+            if grep -Fxq 'scripts/lecco_current_pair.py' <<<"$changes"; then
+              lecco_current=yes
               if ! grep -Eq '^scripts/(check_external_tables|survey_external_tables|preserve_salerno_review)\.py$' <<<"$changes"; then
                 survey=no
               fi
@@ -196,6 +204,7 @@ jobs:
           echo "teramo_current=$teramo_current" >> "$GITHUB_OUTPUT"
           echo "novara_current=$novara_current" >> "$GITHUB_OUTPUT"
           echo "rovigo_current=$rovigo_current" >> "$GITHUB_OUTPUT"
+          echo "lecco_current=$lecco_current" >> "$GITHUB_OUTPUT"
           echo "workbooks=$workbooks" >> "$GITHUB_OUTPUT"
           echo "depth=$depth" >> "$GITHUB_OUTPUT"
           echo "survey=$survey" >> "$GITHUB_OUTPUT"
@@ -204,7 +213,7 @@ jobs:
           printf 'authority=%s\n' "$selected" >> "$GITHUB_OUTPUT"
       - name: Validate offline fixtures
         id: fixtures
-        run: python -m pytest -q tests/test_check_external_tables.py tests/test_preserve_salerno_review.py tests/test_review_sondrio.py tests/test_review_varese.py tests/test_review_salerno.py tests/test_review_external_observations.py tests/test_depth_{replay,sondrio,salerno,varese,workbooks,mantova,vicenza,terni,latina,novara,ragusa,monza,la_spezia,trieste,rieti,siena,nuoro,rovigo}.py tests/test_check_monza_observation.py tests/test_december_successor_pair_preflight.py tests/test_audit_rovigo_identifier_holds.py tests/test_compare_selected_routes.py tests/test_rebind_la_spezia.py tests/test_teramo_current_pair.py tests/test_novara_current_pair.py tests/test_rovigo_current_pair.py
+        run: python -m pytest -q tests/test_check_external_tables.py tests/test_preserve_salerno_review.py tests/test_review_sondrio.py tests/test_review_varese.py tests/test_review_salerno.py tests/test_review_external_observations.py tests/test_depth_{replay,sondrio,salerno,varese,workbooks,mantova,vicenza,terni,latina,novara,ragusa,monza,la_spezia,trieste,rieti,siena,nuoro,rovigo}.py tests/test_check_monza_observation.py tests/test_december_successor_pair_preflight.py tests/test_audit_rovigo_identifier_holds.py tests/test_compare_selected_routes.py tests/test_rebind_la_spezia.py tests/test_teramo_current_pair.py tests/test_novara_current_pair.py tests/test_rovigo_current_pair.py tests/test_lecco_current_pair.py
       - name: Verify documentary subset of sondrio
         if: ${{ !cancelled() && steps.targets.outputs.review == 'yes' && steps.fixtures.outcome == 'success' && (steps.targets.outputs.authority == 'all' || steps.targets.outputs.authority == 'sondrio') }}
         env: &storage
@@ -228,6 +237,14 @@ jobs:
           set -euo pipefail
           umask 077
           python scripts/compare_selected_routes.py
+      - name: Compare exact Lecco September and December pairs
+        if: ${{ !cancelled() && steps.targets.outputs.lecco_current == 'yes' && steps.fixtures.outcome == 'success' }}
+        env: *storage
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/lecco_current_pair.py
       - name: Review exact Cagliari and Catanzaro successor pairs
         if: ${{ !cancelled() && steps.targets.outputs.freshness == 'yes' && steps.fixtures.outcome == 'success' }}
         env: *storage
