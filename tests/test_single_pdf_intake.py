@@ -147,3 +147,58 @@ def test_strict_pinned_reader_exact_bytes_and_first_observation():
         review.profile_pinned("listed", raw+b"!", args[2], args[3], args[4], strict_headers=True)
     earlier = review.profile_pinned(*args[:4], "2026-11-30T00:00:00+00:00", strict_headers=True)
     assert earlier["threshold_met"] is False and "candidate_keys" not in earlier
+
+
+def test_treviso_exact_header_alias_is_not_global(monkeypatch):
+    from white_list_archive.acquisition import paired_intake
+    # Actual Treviso vocabulary is known; synthetic PDF verifies behaviour.
+    raw = _synthetic(("Ragione/denominazione sociale", "Codice fiscale", "Data iscrizione", "Settore"))
+    digest = sha256(raw).hexdigest()
+    first = "2026-12-28T13:35:44.017242+00:00"
+    baseline = review.profile_pinned("listed", raw, digest, len(raw), first, strict_headers=True)
+    assert baseline["verified_headers"] == 0 and not baseline["threshold_met"]
+    monkeypatch.setitem(paired_intake.PAIRS["treviso"], "listed", (digest, len(raw)))
+    result = review.profile_treviso_listed(raw, digest, len(raw), first)
+    assert result["status"] == "diagnostic_only"
+    assert result["candidate_keys"] == result["aligned_rows"] == 12
+    assert result["header_diagnostics"] == {"shape_header_rows": 1, "shape_exact_name_alias": 1,
+                                             "table_verified": 1, "verified_exact_name_alias": 1}
+    assert "PRIVATE" not in repr(result) and "00000000001" not in repr(result)
+    with pytest.raises(ValueError):
+        review.profile_treviso_listed(raw, digest, len(raw), "2026-12-29T13:35:44.017242+00:00")
+    with pytest.raises(ValueError):
+        review.profile_treviso_listed(raw, "0"*64, len(raw), first)
+
+
+def test_treviso_header_diagnosis_is_fail_closed_and_never_outputs_cells(monkeypatch):
+    from white_list_archive.acquisition import paired_intake
+    # No listing date role, despite the exact known name alias.
+    raw = _synthetic(("Ragione/denominazione sociale", "Codice fiscale", "Data richiesta", "Settore"))
+    digest = sha256(raw).hexdigest()
+    first = "2026-12-28T13:35:44.017242+00:00"
+    monkeypatch.setitem(paired_intake.PAIRS["treviso"], "listed", (digest, len(raw)))
+    result = review.profile_treviso_listed(raw, digest, len(raw), first)
+    assert not result["threshold_met"] and result["bound_rows"] == 0
+    assert result["header_diagnostics"] == {"shape_header_rows": 1, "shape_missing_listing_date": 1,
+                                             "shape_opposite_role": 1, "shape_exact_name_alias": 1,
+                                             "table_missing_candidate_header": 1}
+    assert "PRIVATE" not in repr(result) and "00000000001" not in repr(result)
+
+
+def test_treviso_alias_does_not_override_mismatching_independent_header():
+    from collections import Counter
+    from types import SimpleNamespace
+    header = ("Ragione/denominazione sociale", "Codice fiscale", "Data iscrizione", "Settore")
+    rows = [header, ("SYNTHETIC", "00000000001", "01/12/2026", "Test")]
+    geometry = [SimpleNamespace(cells=[(j, i, j + 1, i + 1) for j in range(4)]) for i in range(2)]
+
+    def read(x, lower, right, upper, errors):
+        return ("Denominazione", "Codice fiscale", "Data richiesta", "Settore")[x] if upper == 2 else rows[1][x]
+
+    counts, occurrences, verified, diagnostics = Counter(), Counter(), set(), Counter()
+    review._table(rows, geometry, 4, 2, SimpleNamespace(get_text_bounded=read), "listed",
+                  "2026-12-28", counts, occurrences, verified, strict_headers=True,
+                  column_reader=review._treviso_columns, header_diagnostics=diagnostics)
+    assert not counts and not occurrences and not verified
+    assert diagnostics["table_independent_header_mismatch"] == 1
+    assert "verified_exact_name_alias" not in diagnostics

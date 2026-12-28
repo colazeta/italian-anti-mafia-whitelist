@@ -645,13 +645,13 @@ def test_treviso_current_listed_profile_requires_both_exact_current_role_receipt
         report["resources"][url] = dict(resolved_url=url, sha256=digest, byte_size=size,
                                         content_type="application/pdf", reviewed_capture_history=[receipt])
     calls = []
-    def strict(role, raw, digest, size, ceiling, **kwargs):
-        calls.append((role, raw, digest, size, ceiling, kwargs))
+    def strict(raw, digest, size, ceiling):
+        calls.append((raw, digest, size, ceiling))
         return {"status": "diagnostic_only", "threshold_met": True, "candidate_keys": 12}
-    monkeypatch.setattr(single, "profile_pinned", strict)
+    monkeypatch.setattr(single, "profile_treviso_listed", strict)
     result = review.treviso_current_listed_profile(report, b"%PDF-test")
     assert result == {"status": "diagnostic_only", "threshold_met": True, "candidate_keys": 12}
-    assert calls == [("listed", b"%PDF-test", pins[0][5], pins[0][6], first, {"strict_headers": True})]
+    assert calls == [(b"%PDF-test", pins[0][5], pins[0][6], first)]
     for change in ("missing", "wrong_role", "dated", "duplicate", "stale", "pending"):
         bad = deepcopy(report)
         applicant = review.HOST+pins[1][4]

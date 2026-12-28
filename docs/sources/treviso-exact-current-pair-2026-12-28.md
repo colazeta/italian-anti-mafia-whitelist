@@ -49,3 +49,24 @@ binds both receipts and separately cross-reads full cells, unique name/date/
 identifier or address tuples within a dated observation ceiling. It never logs
 raw values, publishes, or approves an edition date. Any count is a documented
 subset subject to separate reviewed release, not integral coverage.
+
+## Header gate isolated, 16:56 CET
+
+[Protected strict review](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52330119261/job/161846994827)
+recognized zero strict headers, hence zero bound or aligned rows, despite 35
+header-shaped rows and 661 position-concordant identifier shapes. Both current
+role-specific receipts and wrapper links were verified. This is a real reader
+gate, not an access problem or a logical count.
+
+The existing Treviso residual vocabulary includes the precise combined
+`ragione/denominazione sociale` label. The generic column classifier does not
+map that label to name; a synthetic complete PDF shows the current reader's
+failure and the scoped correction. This is a hypothesis about the actual
+header until the archive replay confirms it. Restrict the added alias to the
+exact listed pin and observation ceiling. It may add one semantic clue to the
+independently aligned row; no generic fallback or inferred column positions,
+no different role, source, status, date, or approval. Keep unique header,
+opposite role, exact geometry and full independent header/cell agreement.
+Emit only aggregate reason counters and the number of shaped/verified alias
+headers, never text, names, identifiers, per-row values or source positions.
+The strict review remains diagnostic only.
