@@ -493,3 +493,49 @@ def test_census_installs_shared_gorizia_reader_dependencies():
     from pathlib import Path
     workflow = Path(".github/workflows/national-semantic-census.yml").read_text()
     assert workflow.index("'python-docx>=1.1,<2'") < workflow.index("python scripts/replay_field_evidence.py")
+
+
+def test_page_profile_routing_and_reconciliation(tmp_path, monkeypatch):
+    import hashlib
+    import importlib
+    import json
+    from pathlib import Path
+    from types import SimpleNamespace
+    import pytest
+    from white_list_archive.parsers.multi_prefecture_tables import _record
+    from white_list_archive.semantic.locator_replay import (
+        PAGE_PROFILES, ReplayMismatch, _page_evidence, replay, replay_module,
+    )
+
+    sources = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
+    eligible = [c for c in sources if c["source_key"] in PAGE_PROFILES]
+    assert len(eligible) == 7 and sum(c["expected_source_rows"] for c in eligible) == 2277
+    assert replay_module(next(c for c in sources if c["source_key"] == "asti-listed")) is None
+    path = tmp_path / "synthetic.pdf"
+    path.write_bytes(b"fixture")
+    for c in eligible:
+        module, field, pages = PAGE_PROFILES[c["source_key"]]
+        assert replay_module(c) == module
+        for key in ("register_key", "population_scope", "authority_key", "parser"):
+            assert replay_module({**c, key: "other"}) is None
+        cfg = dict(c, expected_source_rows=2, sha256=hashlib.sha256(path.read_bytes()).hexdigest())
+        rows = [_record(cfg, i, name="Test", status="pending") for i in (1, 2)]
+        selected = [dict(r, parser_name=c["parser"], parser_version="1") for r in reversed(rows)]
+        counts = [1] + [0] * (pages - 2) + [1]
+        batch = SimpleNamespace(records=rows, diagnostics={"parser": c["parser"], field: counts})
+        readers = importlib.import_module("white_list_archive.parsers." + module).PARSERS
+        monkeypatch.setitem(readers, c["parser"], lambda path, cfg: batch)
+        result = replay(path, cfg, selected)
+        assert [result[r["record_locator"]]["positions"] for r in selected] == [[f"p{pages}"], ["p1"]]
+        assert all(r["precision"] == "page" for r in result.values())
+        assert all(not r["source_fields"] for r in rows)
+        with pytest.raises(ReplayMismatch, match="Different capture"):
+            replay(path, c, selected)
+        with pytest.raises(ReplayMismatch, match="Changed observation"):
+            replay(path, cfg, [dict(selected[0], name="Drift"), selected[1]])
+        with pytest.raises(ReplayMismatch, match="ordinal"):
+            _page_evidence(cfg, SimpleNamespace(records=rows[::-1], diagnostics=batch.diagnostics))
+        for bad in (None, counts[:-1], [True] + counts[1:], [-1, 3] + [0]*(pages-2), [0]*pages):
+            batch.diagnostics[field] = bad
+            with pytest.raises(ReplayMismatch, match="page census"):
+                _page_evidence(cfg, batch)

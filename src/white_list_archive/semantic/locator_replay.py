@@ -22,8 +22,44 @@ MODULES = {
 }
 
 
+# These readers emit exactly one record for each accepted anchor in page
+# order. In particular, Asti *listed* groups multiple sectors and is excluded.
+PAGE_PROFILES = {
+    "asti-applicants": ("asti_positioned", "page_rows", 6),
+    "avellino-applicants": ("avellino_positioned", "page_rows", 5),
+    "avellino-listed": ("avellino_positioned", "page_rows", 9),
+    "benevento-applicants": ("benevento_positioned", "page_rows", 16),
+    "benevento-listed": ("benevento_positioned", "page_rows", 64),
+    "laquila-applicants": ("laquila_tables", "page_counts", 46),
+    "laquila-listed": ("laquila_tables", "page_counts", 24),
+}
+
+
+def _page_evidence(cfg, batch):
+    """Use the verified reader's own page census. Never estimate a row."""
+    _, field, pages = PAGE_PROFILES[cfg["source_key"]]
+    counts = batch.diagnostics.get(field)
+    if (batch.diagnostics.get("parser") != cfg["parser"]
+            or not isinstance(counts, list) or len(counts) != pages
+            or any(type(n) is not int or n < 0 for n in counts)
+            or sum(counts) != len(batch.records)
+            or len(batch.records) != cfg["expected_source_rows"]):
+        raise ReplayMismatch("Invalid page census")
+    numbers = (page for page, n in enumerate(counts, 1) for _ in range(n))
+    return _attach_positions(batch.records, [
+        {"index": i, "page": page} for i, page in enumerate(numbers, 1)
+    ])
+
+
 def replay_module(cfg):
-    """Route the pinned Gorizia PDF independently of the listed DOCX."""
+    """Only enable approved roles for readers with mixed layouts."""
+    if cfg["source_key"] in PAGE_PROFILES:
+        area, kind = cfg["source_key"].rsplit("-", 1)
+        if (cfg["authority_key"] == area and cfg["register_key"] == area + "-ordinary"
+                and cfg["parser"] == area + "_" + kind
+                and cfg["population_scope"] == ("listed" if kind == "listed" else "applicant")):
+            return PAGE_PROFILES[cfg["source_key"]][0]
+        return None
     if cfg["authority_key"] == "gorizia":
         if (cfg["source_key"] == "gorizia-applicants"
                 and cfg["population_scope"] == "applicant"
@@ -207,6 +243,9 @@ def replay(path, cfg, selected):
     if module_name is None:
         raise ReplayMismatch("Unsupported replay series")
     module = importlib.import_module("white_list_archive.parsers." + module_name)
+    if cfg["source_key"] in PAGE_PROFILES:
+        batch = module.PARSERS[cfg["parser"]](path, cfg)
+        return reconcile(_page_evidence(cfg, batch), selected)
     parser = getattr(module, "parse_" + authority + "_" + kind)
     if authority == "brescia":
         batch = module.replay_september_positions(path, cfg)
