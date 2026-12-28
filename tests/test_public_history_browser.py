@@ -42,6 +42,7 @@ def load_page(page, missing_history=False, repeated_check=False):
     page.add_style_tag(content=(root/'styles.css').read_text())
     page.evaluate('(data)=>{window.fetch=async path=>({ok:!!data[path],status:data[path]?200:404,json:async()=>data[path]});}',data)
     for name in ('summary.js','history.js','app.js'):page.add_script_tag(content=(root/name).read_text())
+    page.locator('.menubar [data-view="registry"]').click()
     open_archive(page)
     page.wait_for_selector('#reg-authority')
 

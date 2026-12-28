@@ -20,7 +20,7 @@ const MAP_STATUS={partial:'Copertura parziale',published:'Dati pubblicati',sourc
 let statisticsAuthority='all';
 let statisticsPeriod=null;
 const registryState={query:'',status:'listed',authority:'all',register:'all',page:1,size:50,latestOnly:false};
-const prefectureState={query:'',status:'all',mapping:'all',page:1,size:0}; // 0 = all authorities, not a row limit
+const prefectureState={region:'',query:'',status:'all',mapping:'all',page:1,size:0}; // 0 = all authorities, not a row limit
 let SITE=null;
 let REGISTRY=null, PRESENCES=null;
 let PREFECTURES=null;
@@ -77,7 +77,7 @@ function syncNode(node,wanted){
 const loadingRows=(label='Caricamento…')=>`<div class="loading" role="status"><span>${label}</span></div>`;
 
 // Each section keeps its place, as the tabs of an app do.
-const SECTIONS=['registry','prefectures','statistics','history','robots','electoral','method','privacy'];
+const SECTIONS=['overview','registry','prefectures','statistics','history','robots','electoral','method','privacy'];
 const scrollMemory=new Map();
 let currentSection='';
 function restoreScroll(){
@@ -87,20 +87,29 @@ function restoreScroll(){
 }
 function updateBar(){
   const title=$('.view.active h1');
+  const compact=$('#view-prefectures.active, #view-registry.active #national-panel:has(.public-banner)');
   const passed=Boolean(title)&&title.getBoundingClientRect().bottom<$('.titlebar').getBoundingClientRect().bottom+4;
-  if(passed)$('#bar-title').textContent=title.textContent;
-  document.body.classList.toggle('title-passed',passed);
+  if(title&&(passed||compact)&&$('#bar-title').textContent!==title.textContent)$('#bar-title').textContent=title.textContent;
+  document.body.classList.toggle('title-passed',passed||Boolean(compact));
 }
 
 async function activate(name,{replace=false}={}){
   closeMore();
   $('.dossier[open]')?.close();
   $('#pos-picker[open]')?.close();
+  $('#global-dialog').close();
+  const region=/^prefectures\/([a-z]+)$/.exec(name);
+  const selectedRegion=region&&Object.keys(regionCells).find(key=>regionId(key)===region[1]);
+  if(region)name='prefectures';
   const match=/^(registry|societa)(?:\/([a-z0-9-]+))?$/.exec(name);
   if(!match&&name!=='quality'&&name!=='archive'&&name!=='taranto'&&!$$('.tab').some(tab=>tab.dataset.view===name)){name='registry';replace=true}
   const openQuality=name==='quality';
   if(openQuality)name='method';
-  const route=openQuality?'quality':name;
+  const route=openQuality?'quality':selectedRegion?'prefectures/'+region[1]:name;
+  if(name==='prefectures'&&prefectureState.region!==(selectedRegion||'')){
+    Object.assign(prefectureState,{region:selectedRegion||'',query:'',page:1,status:'all',mapping:'all'});
+    scrollMemory.delete('prefectures');
+  }
   const companiesOnly=match?.[1]==='societa';
   showArchive=name==='archive';
   if(match||showArchive)name='registry';
@@ -143,7 +152,7 @@ async function activate(name,{replace=false}={}){
     $('#asof').textContent='';
     const title=$('#taranto-title')||$('#main-content');
     title.focus({preventScroll:true});
-    title.scrollIntoView({block:'start'});
+    window.scrollTo(0,0);
     return;
   }
   if(name==='privacy'){
@@ -162,7 +171,7 @@ async function activate(name,{replace=false}={}){
     restoreScroll();
     return;
   }
-  const dependencies={prefectures:['prefectures','presenze'],registry:showArchive?['site','registry','prefectures']:['presenze'],statistics:['registry'],history:['site','registry','history'],method:['site','presenze','prefectures']}[name]||[];
+  const dependencies={overview:['presenze','prefectures','minime'],prefectures:['prefectures','presenze'],registry:showArchive?['site','registry','prefectures']:['presenze'],statistics:['registry'],history:['site','registry','history'],method:['site','presenze','prefectures']}[name]||[];
   const drawn=view.querySelector('h1')&&name!=='registry'&&dependencies.every(key=>loadedData.has(key));
   if(!drawn)view.innerHTML=loadingRows();
   try{
@@ -182,10 +191,10 @@ async function activate(name,{replace=false}={}){
     else{
       const requests=dependencies.map(loadData);
       // The public source map is small. Never fetch the operational report for the directory.
-      if(name==='prefectures')requests.push(loadData('robots').catch(()=>{sourceDirectory=new Map()}));
-      await Promise.all(requests);
+      if(name==='prefectures'||name==='overview')requests.push(loadData('robots').catch(()=>{sourceDirectory=new Map()}));
+      const results=await Promise.all(requests);
       if(version!==navigationVersion)return;
-      ({registry:drawRegistry,prefectures:drawPrefectures,statistics:renderStatistics,history:()=>renderHistory(SITE),method:()=>renderMethod(SITE)})[name]();
+      ({overview:()=>drawOverview(results[2]),registry:drawRegistry,prefectures:drawPrefectures,statistics:renderStatistics,history:()=>renderHistory(SITE),method:()=>renderMethod(SITE)})[name]();
       if(openQuality){
         $('#method-quality').open=true;
         $('#method-quality > summary').focus({preventScroll:true});
@@ -199,6 +208,15 @@ async function activate(name,{replace=false}={}){
   }catch(error){
     if(version!==navigationVersion)return;
     $('#status').textContent='Sezione non disponibile';
+    if(name==='overview'){
+      view.innerHTML=`<h1 id="overview-title">Panoramica</h1>
+        <p role="alert">Riepilogo non disponibile. I dati non sono stati verificati.</p>
+        <p><a href="#registry">Registro nazionale</a> · <a href="#prefectures">Prefetture</a></p>
+        <button type="button" class="btn">Riprova</button>`;
+      for(const key of dependencies){loadingData.delete(key);loadedData.delete(key)}
+      view.querySelector('button').onclick=()=>activate('overview');
+      return;
+    }
     if(name==='registry'&&PRESENCES&&showArchive){
       showArchive=false;
       history.replaceState(null,'','#'+(positionRoute||'registry'));
@@ -673,6 +691,122 @@ function sourceMapCsv(directory){
   };
   return '\uFEFF'+cells.map(row=>row.map(quote).join(';')).join('\r\n')+'\r\n';
 }
+// Fixed cells encode relative geography, never counts. Names come from the public directory.
+const regionCells={
+  "Valle d'Aosta/Vallée d'Aoste":['VdA',1,2],Piemonte:['PIE',1,3],Liguria:['LIG',2,3],
+  Lombardia:['LOM',2,2],'Trentino-Alto Adige/Südtirol':['TAA',3,1],Veneto:['VEN',3,2],
+  'Friuli-Venezia Giulia':['FVG',4,1],'Emilia-Romagna':['EMR',3,3],Toscana:['TOS',3,4],
+  Umbria:['UMB',4,4],Marche:['MAR',5,4],Lazio:['LAZ',4,5],Abruzzo:['ABR',5,5],
+  Molise:['MOL',6,5],Campania:['CAM',5,6],Puglia:['PUG',7,6],Basilicata:['BAS',6,6],
+  Calabria:['CAL',6,7],Sicilia:['SIC',5,8],Sardegna:['SAR',2,6]
+};
+const regionId=name=>regionCells[name]?.[0].toLowerCase();
+function regionLink(name){
+  const key=regionId(name);
+  return key?'#prefectures/'+key:'#prefectures';
+}
+function regionalAccess(rows){
+  const areas=new Map();
+  for(const entry of rows){
+    const region=sourceDirectory.get(entry.key)?.region;
+    if(!region||!regionCells[region])return [];
+    if(!areas.has(region))areas.set(region,{name:region,places:0,published:0,total:0,hidden:0});
+    const area=areas.get(region);
+    area.places++;
+    if(entry.series.length)area.published++;
+    area.total+=entry.total;
+    area.hidden+=entry.hidden;
+  }
+  return [...areas.values()].sort((a,b)=>b.total-a.total||a.name.localeCompare(b.name,'it'));
+}
+function regionMap(areas){
+  if(!areas.length)return '<p class="note">Mappa non disponibile. <a href="#prefectures">Consulta le Prefetture</a></p>';
+  const labels=areas.map(a=>{
+    const [code,x,y]=regionCells[a.name],available=a.total-a.hidden;
+    const rate=a.total?100*available/a.total:null;
+    const desc=a.name+' · '+(a.total?fmt(available)+' schede su '+fmt(a.total)+' presenze':'Quota non calcolabile');
+    const shade=rate===null?'na':rate===100?'full':rate>=90?'high':'low';
+    return `<a href="${regionLink(a.name)}" style="grid-area:${y}/${x}" data-share="${shade}"
+      aria-label="${esc(desc)}" title="${esc(desc)}"><span>${code}</span>
+      <b>${rate===null?'—':rate===100?'100%':Math.floor(rate)+'%'}</b></a>`;
+  }).join('');
+  return `<div class="geo-grid" role="group" aria-label="Regioni, quota di presenze con scheda individuale">${labels}</div>
+    <p class="geo-key"><span data-share="low">Sotto il 90%</span><span data-share="high">90–99%</span><span data-share="full">100%</span></p>
+    <p class="data-caption">Schema regionale · percentuali per difetto. Il trattino indica una quota non calcolabile.</p>`;
+}
+function drawOverview(minimal){
+  const fmt=new Intl.NumberFormat('it-IT',{useGrouping:'always'}).format;
+  const rows=accessBalance(PRESENCES,minimal,PREFECTURES.prefectures);
+  const areas=regionalAccess(rows);
+  const available=rows.filter(r=>r.series.length);
+  const partial=available.filter(r=>r.series.some(({source})=>(source.coverage??'national')!=='national')).length;
+  if(partial!==PRESENCES.partial_authorities)throw Error('coverage totals');
+  const integral=available.length-partial;
+  const observed=PRESENCES.series.filter(s=>s.date_basis==='observation').map(s=>s.reference_date).sort().at(-1);
+  const editions=PRESENCES.series.filter(s=>s.date_basis==='source_reference').sort((a,b)=>b.reference_date.localeCompare(a.reference_date));
+  const places=new Map(rows.map(r=>[r.key,r.name]));
+  const recent=[...new Set(editions.map(s=>s.authority_key))].slice(0,5);
+  const when=day=>day?esc(displayDate(day)):'Non disponibile';
+  const measure=(label,value,url)=>`<div><dt>${label}</dt><dd><a href="${url}">${value}</a></dd></div>`;
+  const table=areas.map(a=>`<tr><th scope="row"><a href="${regionLink(a.name)}">${esc(a.name)}</a></th>
+    <td>${fmt(a.published)}/${fmt(a.places)}</td><td>${a.published?fmt(a.total):'—'}</td>
+    <td>${a.published?fmt(a.total-a.hidden):'—'}</td></tr>`).join('');
+  $('#view-overview').innerHTML=`
+    <div class="overview-heading"><h1 id="overview-title">Panoramica nazionale</h1>
+      <a href="#registry">Registro nazionale →</a></div>
+    <form class="global-form" role="search" aria-label="Ricerca nazionale" autocomplete="off">
+      <input type="search" aria-label="Impresa, codice o Prefettura" placeholder="Impresa o codice" maxlength="160" spellcheck="false">
+      <button type="submit">Cerca</button></form>
+    <dl class="overview-facts">
+      ${measure('Presenze negli elenchi',fmt(PRESENCES.total),'#registry')}
+      ${measure('Schede individuali',fmt(minimal.corporate),'#societa')}
+      ${measure('Presenze minimizzate',fmt(minimal.minimal),'#quality')}
+      ${measure('Autorità con dati / censite',fmt(available.length)+' / '+fmt(rows.length),'#prefectures')}
+    </dl>
+    <p class="overview-note">Imprese distinte non calcolate. Una stessa impresa può comparire più volte.
+    </p>
+    <p class="overview-note" id="overview-coverage">Copertura del registro selezionato: <strong>${fmt(integral)} integrali</strong> · <strong>${fmt(partial)} parziali</strong>.
+      Non attesta la completezza o l’attualità delle fonti ufficiali. <a href="#quality">Verifiche di copertura</a></p>
+    <div class="atlas"><section><h2>Consultabilità per regione</h2>
+      <p>Schede individuali sul totale delle presenze pubblicate.</p>${regionMap(areas)}
+      <details class="coverage"><summary>Edizioni e consultazioni</summary>
+      <p>Ultima data di edizione riportata · ${when(editions[0]?.reference_date)}<br>
+      Ultima osservazione per fonti prive di data · ${when(observed)}</p>
+      <p>Le fonti hanno date diverse. Una consultazione non dimostra l’aggiornamento dell’elenco.
+      <a href="#method">Metodo e fonti</a></p></details></section>
+      <section><h2>Presenze per territorio</h2>
+      ${table?`<table class="area-table"><caption>Regione dell’autorità · dati pubblicati, incluse le domande</caption>
+        <thead><tr><th scope="col">Regione</th><th scope="col">Autorità<br>con dati</th><th scope="col">Presenze</th><th scope="col">Schede</th></tr></thead>
+        <tbody>${table}</tbody></table>`:'<a href="#prefectures">Indice nazionale</a>'}
+      </section>
+      <section class="editions"><h2>Edizioni più recenti</h2><p>Per data della fonte</p>
+        <ul>${recent.map(id=>`<li><a href="#registry/${esc(id)}">${esc(places.get(id))}</a>
+          <time>${when(editions.find(s=>s.authority_key===id).reference_date)}</time></li>`).join('')||'<li>Data non disponibile</li>'}</ul>
+        <button type="button" class="btn" id="overview-history" aria-haspopup="dialog">Confronta le edizioni storiche →</button>
+        <p>Le domande sono distinte dalle iscrizioni. Per la situazione attuale consulta la <a href="#prefectures">fonte ufficiale</a>.</p>
+      </section></div>`;
+  $('#view-overview form').onsubmit=submitGlobal;
+  $('#overview-history').onclick=()=>registerNotice('Confronto storico',
+    '<p>La consultazione delle edizioni storiche richiede il file nominativo di 113 MB. Vuoi proseguire?</p>',
+    'Apri confronto',()=>activate('history'));
+}
+function submitGlobal(event){
+  event.preventDefault();
+  const field=event.currentTarget.querySelector('input');
+  const query=field.value.trim();
+  field.value='';
+  $('#global-dialog').close();
+  // Keep the new query in page memory only. Do not mix it with an earlier local filter.
+  positionFilters=positionDefaults();
+  positionFilters.query=query;
+  presenceAuthority='all';
+  positionRoute='registry';
+  if(location.hash==='#registry')history.pushState(null,'','#registry');
+  $('#national-panel')?.removeAttribute('data-ready');
+  scrollMemory.delete('registry');
+  activate('registry');
+}
+
 function nationalDirectory(){
   const series=new Map();
   for(const s of PRESENCES?.series||[]){
@@ -716,6 +850,7 @@ function prefectureRows(directory){
   if(!PREFECTURES)return [];
   const q=normalizePrefectureSearch(prefectureState.query);
   return directory.filter(r=>{
+    if(prefectureState.region&&prefectureState.region!==r.region)return false;
     if(prefectureState.mapping!=='all'&&authorityComplete(r)!==(prefectureState.mapping==='mapped'))return false;
     if(prefectureState.status==='missing'){
       if(['published','partial'].includes(r.mapping_status))return false;
@@ -883,6 +1018,9 @@ function drawPrefectures(){
   if(!PREFECTURES){$('#view-prefectures').innerHTML='<div class="note bad">Indice Prefetture non disponibile.</div>';return}
   const directory=nationalDirectory();
   const all=prefectureRows(directory);
+  const regions=[...new Set(directory.map(row=>row.region).filter(regionId))].sort((a,b)=>a.localeCompare(b,'it'));
+  const regionalFilter=regions.length?`<label for="pref-region">Regione</label><select id="pref-region">${option('','Tutte',prefectureState.region)}${regions.map(name=>option(name,name,prefectureState.region)).join('')}</select>`:'';
+  const nFilters=Number(prefectureState.mapping!=='all')+Number(Boolean(prefectureState.region));
   const size=prefectureState.size||Math.max(1,all.length);
   const pages=Math.max(1,Math.ceil(all.length/size));
   prefectureState.page=Math.min(prefectureState.page,pages);
@@ -908,18 +1046,27 @@ function drawPrefectures(){
   const options=[['all','Tutte'],['mapped',`Iscritte e richiedenti (${mapped})`],['unmapped',`Da verificare (${directory.length-mapped})`]];
   patch($('#view-prefectures'),'<h1>Prefetture</h1>'+missingAuthorities(directory)+
     section('Disponibilità dei dati',`<div class="pref-filters"><input id="pref-q" type="search" aria-label="Cerca per nome o regione" value="${esc(prefectureState.query)}" placeholder="Nome o regione">
-      <details class="pref-settings"><summary>Filtri${prefectureState.mapping!=='all'?' (1)':''}</summary><div><label for="pref-status">Fonti</label><select id="pref-status">${options.map(([k,label])=>option(k,label,prefectureState.mapping)).join('')}</select>
+      <details class="pref-settings"><summary>Filtri${nFilters?' ('+nFilters+')':''}</summary><div>${regionalFilter}<label for="pref-status">Fonti</label><select id="pref-status">${options.map(([k,label])=>option(k,label,prefectureState.mapping)).join('')}</select>
       <label for="pref-size">Righe</label><select id="pref-size">${[[0,'Tutte'],[25,'25'],[50,'50']].map(([n,label])=>option(String(n),label,String(prefectureState.size))).join('')}</select>
       </div></details><button class="btn" id="pref-reset" title="Azzera filtri" aria-label="Azzera filtri">Azzera</button>
       ${all.length&&directory.every(r=>r.scopes.length)?`<a class="btn linkbtn" download="mappatura-fonti.csv" id="pref-mapping-csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(sourceMapCsv(all))}" aria-label="CSV fonti (${fmt(all.length)})" title="Scarica CSV fonti (${fmt(all.length)})">CSV</a>`:''}</div><div class="pref-quick-filters" role="group" aria-label="Filtra per copertura">${coverageButtons}</div>`)+
-    section('Risultati',`<div class="pref-visible-count${all.length===directory.length&&pages===1?' complete':''}" role="status">${pages>1?`${fmt(start+1)}–${fmt(start+shown.length)} di ${fmt(all.length)}`:all.length===1?'1 Prefettura':all.length?`${fmt(all.length)} Prefetture`:'Nessuna Prefettura'}</div>
+    section('Risultati',`<div class="pref-visible-count${all.length===directory.length&&pages===1?' complete':''}" role="status">${prefectureState.region?esc(prefectureState.region)+' · ':''}${pages>1?`${fmt(start+1)}–${fmt(start+shown.length)} di ${fmt(all.length)}`:all.length===1?'1 Prefettura':all.length?`${fmt(all.length)} Prefetture`:'Nessuna Prefettura'}</div>
       ${pagination('pref-',prefectureState,pages,'top')}<div class="gridwrap prefecture-wrap"><table class="grid prefecture-grid fold"><thead><tr><th scope="col">Prefettura / territorio</th><th scope="col">Disponibilità</th><th scope="col">Fonti censite</th><th scope="col">Date delle fonti</th><th scope="col">Controllo fonti</th><th scope="col">Presenze</th></tr></thead><tbody>${rows||'<tr><td colspan="6">Nessuna Prefettura corrisponde ai filtri selezionati.</td></tr>'}</tbody></table></div>${pagination('pref-',prefectureState,pages,'bottom')}`,'prefecture-results')+
     section('Fonti e note',`<div class="pref-downloads"><a class="btn linkbtn" href="data/prefectures.csv" download>CSV storico</a> <a class="btn linkbtn" href="data/prefectures.json" download>JSON storico</a> <a class="btn linkbtn" href="data/presenze.csv" download>Registro attuale</a></div>`+nationalCoverage(directory)+`<details class="coverage"><summary>Come leggere fonti e date</summary>
       <p>Una fonte individuata può non avere ancora dati nell’archivio. Se manca la fonte delle domande, il loro numero resta ignoto.</p>
       <p>Le date indicano l’edizione dell’elenco o, se manca, il giorno in cui lo abbiamo osservato. Il controllo fonti è l’ultima verifica delle pagine ufficiali. Nessuna data certifica lo stato attuale di un’impresa.</p></details>`)+sourceTotals()+partialSourceReview()+documentCounts());
   if(!phone.matches)$('.pref-settings').open=true;
+  const regionSelect=$('#pref-region');
+  if(regionSelect)regionSelect.onchange=()=>{
+    prefectureState.region=regionSelect.value;
+    prefectureState.page=1;
+    history.pushState(null,'',regionLink(regionSelect.value));
+    redrawFilter(drawPrefectures,regionSelect);
+  };
   $('#pref-size').onchange=e=>{prefectureState.size=Number(e.target.value);prefectureState.page=1;redrawFilter(drawPrefectures,e.target)};
-  $('#pref-reset').onclick=()=>{Object.assign(prefectureState,{query:'',status:'all',mapping:'all',page:1,size:0});drawPrefectures();$('#pref-q').focus({preventScroll:true})};
+  $('#pref-reset').onclick=()=>{
+    if(prefectureState.region)history.pushState(null,'','#prefectures');
+    Object.assign(prefectureState,{region:'',query:'',status:'all',mapping:'all',page:1,size:0});drawPrefectures();$('#pref-q').focus({preventScroll:true})};
   $('#view-prefectures').querySelectorAll('[data-pref-filter]').forEach(button=>button.onclick=()=>{
     const value=button.dataset.prefFilter;
     prefectureState.status=value;prefectureState.page=1;drawPrefectures();
@@ -1185,6 +1332,7 @@ function bindNavigation(){
   $$('.tab').forEach(tab=>tab.addEventListener('click',()=>{
     // Keep an in-progress register search in memory while consulting other sections.
     let route=tab.dataset.view;
+    if(route==='prefectures'&&prefectureState.region)route=regionLink(prefectureState.region).slice(1);
     if(route==='registry'&&positionRoute.startsWith('registry'))route=positionRoute;
     if(location.hash==='#'+route&&tab.classList.contains('active')){
       closeMore();
@@ -1226,6 +1374,18 @@ async function main(){
   window.addEventListener('scroll',()=>{frame||=requestAnimationFrame(()=>{frame=0;updateBar()})},{passive:true});
   new MutationObserver(()=>enhanceTables()).observe($('.content'),{childList:true,subtree:true});
   bindNavigation();
+  const globalDialog=$('#global-dialog');
+  const homeTab=$('.tab[data-view=overview]');
+  function placeHome(){
+    if(phone.matches)$('#more-tabs').insertBefore(homeTab,$('#install-app'));
+    else $('.menubar').prepend(homeTab);
+  }
+  phone.addEventListener('change',placeHome);
+  placeHome();
+  $('#global-open').onclick=()=>globalDialog.showModal();
+  globalDialog.querySelector('form').onsubmit=submitGlobal;
+  globalDialog.querySelector('button').onclick=()=>globalDialog.close();
+  globalDialog.onclose=()=>globalDialog.querySelector('input').value='';
   bindRows();
   bindInstall();
   bindDetailDrag();
@@ -1233,7 +1393,7 @@ async function main(){
   $('#detail-close').addEventListener('click',closeDetail);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMore();closeDetail()}});
   window.addEventListener('hashchange',()=>{if(location.hash==='#main-content'){$('#main-content').focus();return}activate(location.hash.slice(1),{replace:true})});
-  await activate(location.hash.slice(1)||'registry',{replace:true});
+  await activate(location.hash.slice(1)||'overview',{replace:true});
 }
 function enhanceTables(){
   $$('.gridwrap').forEach(wrap=>{wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Tabella consultabile: scorri per vedere tutte le colonne')});

@@ -35,7 +35,12 @@ async function openArchive(page){
     for(const width of [1440,390]){
       const page=await browser.newPage({viewport:{width,height:900}});
       const errors=[];page.on('pageerror',e=>errors.push(e.message));
+      const heavy=[];
+      page.on('request',req=>{if(/\/data\/(companies|registry)\.json$/.test(req.url()))heavy.push(req.url())});
       await page.goto('http://127.0.0.1:8765/');
+      await page.locator('#overview-title').waitFor();
+      assert.deepEqual(heavy,[],'The homepage uses aggregates only');
+      await page.locator('.menubar [data-view=registry]').click();
       await page.locator('#status').filter({hasText:'Registro caricato'}).waitFor({state:'attached'});
       await openArchive(page);
       await page.locator('#reg-status').waitFor();
