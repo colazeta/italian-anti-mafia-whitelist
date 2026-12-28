@@ -22,8 +22,6 @@ EXPECTED = {
                  '33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43'),
     'isernia': ('listed', '2026-12-26', 42,
                   '5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b'),
-    'la-spezia': ('applicant', '2026-12-26', 13,
-                  'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7'),
 }
 
 
@@ -72,15 +70,20 @@ def test_one_documentary_group_only_for_the_reviewed_authority(key, monkeypatch)
 def test_documentary_html_does_not_open_a_generic_exception(change):
     folder = Path(__file__).resolve().parents[1] / 'data/publication'
     national = json.loads(presences.exports(folder)['presenze.json'])
-    [row] = [s for s in national['series'] if s['authority_key'] == 'la-spezia']
+    [row] = [s for s in national['series'] if s['source_key'] == 'la-spezia-observed-20261226']
     row.update(change)
-    message = ('Unreviewed external observation' if change.get('authority_key') == 'latina'
-               else 'Unreviewed La Spezia HTML observation')
+    message = 'Unreviewed external observation'
     with pytest.raises(ValueError, match=message):
         presences._check_selection(national)
 
 
 EXPANDED = {
+    'la-spezia-listed-observed-20261226': ('la-spezia', 'listed', '2026-12-26', 65,
+        'raw', 'ba0726931dd0d5d1bb7ad8b0ebcca021bb08c01646aa93a7eea8158401143d98',
+        'https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-iscritte-alla-white-list'),
+    'la-spezia-observed-20261226': ('la-spezia', 'applicant', '2026-12-26', 13,
+        'raw', 'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7',
+        'https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list'),
     'vibo-valentia-listed-observed-20261228': ('vibo-valentia', 'listed', '2026-12-28', 116,
         'raw', 'c67974a32b01912eec72d13b76e0cfa50f51ea6b9476848b91d105611f4017fc',
         'https://prefettura.interno.gov.it/sites/default/files/17/2026-12/aziende_iscritte_2026-12-14.pdf'),
@@ -222,4 +225,18 @@ def test_vicenza_pair_replaces_both_old_observations_without_individuals(monkeyp
     assert minimal['series']=={
         'vicenza-listed-observed-20261228':dict(date='2026-12-28',cells={'documented_listing':265}),
         'vicenza-observed-20261228':dict(date='2026-12-28',cells={'documented_request':95}),
+    }
+
+def test_la_spezia_two_roles_are_aggregate_only(monkeypatch):
+    folder = Path(__file__).resolve().parents[1] / 'data/publication'
+    national = json.loads(presences.exports(folder)['presenze.json'])
+    rows = [r for r in national['series'] if r['authority_key'] == 'la-spezia']
+    assert len(rows) == 2 and sum(r['presences'] for r in rows) == 78
+    monkeypatch.setattr(presences,'SELECTION',{})
+    monkeypatch.setattr(presences,'exports',lambda *a: {'presenze.json':presences.encode(dict(series=rows,total=78))})
+    minimal = json.loads(minimal_positions.render(folder,b'{"records":[]}',{'series':[]}))
+    assert minimal['minimal']==78 and minimal['corporate']==0
+    assert minimal['series']=={
+        'la-spezia-listed-observed-20261226':dict(date='2026-12-26',cells={'documented_listing':65}),
+        'la-spezia-observed-20261226':dict(date='2026-12-26',cells={'documented_request':13}),
     }

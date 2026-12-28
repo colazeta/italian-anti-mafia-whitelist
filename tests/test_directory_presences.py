@@ -30,6 +30,8 @@ def directory_candidate(tmp_path, request):
     shutil.copyfile(PUBLICATION / vibo, folder / vibo)
     vicenza = Path('documentary/vicenza-2026-12-28.json')
     shutil.copyfile(PUBLICATION / vicenza, folder / vicenza)
+    spezia = Path('documentary/la-spezia-2026-12-26.json')
+    shutil.copyfile(PUBLICATION / spezia, folder / spezia)
     for name in presences.PARTIAL:
         path = Path('docs/publication/societa/editions') / (name + '.json')
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
@@ -94,4 +96,12 @@ def test_directory_handoff_rejects_changed_vicenza_proof(directory_candidate):
     data['roles']['applicant']['observations'] += 1
     proof.write_text(json.dumps(data))
     with pytest.raises(ValueError, match='Unbound Vicenza documentary proof'):
+        presences.exports(directory_candidate)
+
+def test_directory_handoff_rejects_changed_la_spezia_proof(directory_candidate):
+    proof = directory_candidate/'documentary/la-spezia-2026-12-26.json'
+    data = json.loads(proof.read_bytes())
+    data['roles']['listed']['observations'] += 1
+    proof.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match='Unbound La Spezia documentary proof'):
         presences.exports(directory_candidate)

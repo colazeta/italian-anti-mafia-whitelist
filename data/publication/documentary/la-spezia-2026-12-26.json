@@ -1,0 +1,32 @@
+{
+  "authority": "la-spezia",
+  "code_revision": "4ac4c5528bc1a35d77238f70323ddfde8566caa9",
+  "continuity_verified_on": "2026-12-28",
+  "date_basis": "observation",
+  "decision": "non_linkable_documentary_total_only",
+  "edition_date": null,
+  "observed_on": "2026-12-26",
+  "page_update_marker": "2026-12-21",
+  "roles": {
+    "applicant": {
+      "continuity_sha256": "6cf39c61114b4e120abc037513af7a05b8aeea2f341f1e5d301751ae47233454",
+      "exact_repetitions": 0,
+      "header_rows": 1,
+      "held_rows": 0,
+      "observations": 13,
+      "physical_rows": 14,
+      "source_sha256": "c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7"
+    },
+    "listed": {
+      "continuity_sha256": "8ef7e5a8d12347f82657f1ce849f8218f4974ea4743fd236244f12a7275c07eb",
+      "exact_repetitions": 38,
+      "header_rows": 10,
+      "held_rows": 246,
+      "observations": 65,
+      "physical_rows": 359,
+      "source_sha256": "ba0726931dd0d5d1bb7ad8b0ebcca021bb08c01646aa93a7eea8158401143d98"
+    }
+  },
+  "schema_version": 1,
+  "verification_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52340349468/job/161881784409"
+}

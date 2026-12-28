@@ -105,21 +105,6 @@ def _check_selection(data):
             raise ValueError('Invalid authority key')
         if authority in documentary_depth.DECISIONS or authority in {"savona", "oristano", "venezia"}:
             continue  # Entire grouping, including source URLs, already checked.
-        if authority == 'la-spezia' and row.get('coverage') == 'documentary_only':
-            # This observation is the HTML document itself. No wildcard HTML
-            # route or mutable official-page identity applies to later versions.
-            if row != dict(
-                authority_key='la-spezia', authority_name='Prefettura della Spezia',
-                register_key='la-spezia-white-list', source_key='la-spezia-observed-20261226',
-                population_scope='applicant', reference_date='2026-12-26',
-                presences=13, coverage='documentary_only', date_basis='observation',
-                source_url=('https://prefettura.interno.gov.it/it/prefetture/spezia/'
-                            'elenco-ditte-hanno-richiesto-iscrizione-alla-white-list'),
-                sha256='c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7',
-                digest_basis='raw',
-            ):
-                raise ValueError('Unreviewed La Spezia HTML observation')
-            continue
         if row.get('coverage') == 'documentary_only':
             prefix = 'https://prefettura.interno.gov.it/sites/default/files/'
         elif authority == 'aosta':
@@ -303,7 +288,8 @@ def exports(folder, registry=None):
             raise ValueError('Historical series mismatch')
     trials = {k: json.loads((folder/'archive_trials'/(k+'.json')).read_bytes()) for k in SELECTION}
     data = project(sources, trials, _trial_baseline(manifest, config))
-    from .documentary_depth import vibo_proof_counts, vicenza_proof_counts
+    from .documentary_depth import la_spezia_proof_counts, vibo_proof_counts, vicenza_proof_counts
+    la_spezia_proof_counts(json.loads((folder/'documentary/la-spezia-2026-12-26.json').read_bytes()))
     vibo_proof_counts(json.loads((folder/'documentary/vibo-listed-2026-12-28.json').read_bytes()))
     vicenza_proof_counts(json.loads((folder/'documentary/vicenza-2026-12-28.json').read_bytes()))
     from .observations import append_observations
