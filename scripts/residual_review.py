@@ -3,7 +3,7 @@ from collections import Counter, defaultdict
 import json
 import re
 
-from white_list_archive.publishing import companies
+from white_list_archive.publishing import companies, structural_rows
 from white_list_archive.publishing.official_names import structured, parse, PARTNERS, MIXED
 
 
@@ -18,14 +18,30 @@ def detail(record):
 
 def difference(records, group):
     """Match literal source observations before consuming unnamed occurrences."""
+    # The reviewed register can exclude two proven headers. Keep the original
+    # indices of all surviving positions, including positions after the gap.
+    headers = set()
+    if (group["key"] == structural_rows.SOURCE and group["date"] == structural_rows.DAY
+            and group["total"] == 399 and len(records) == 401):
+        for i, record in enumerate(records, 1):
+            if (record.get("source_row_ordinal") != i or
+                    record.get("capture_sha256") != "bundle:" + structural_rows.BUNDLE):
+                raise ValueError("Pordenone ordinal or bundle mismatch")
+            if structural_rows.excluded(record):
+                headers.add(i)
+        if headers != set(structural_rows.HEADERS):
+            raise ValueError("Pordenone headers missing")
     buckets = defaultdict(list)
     for i, record in enumerate(records, 1):
         if record["source_key"] != group["key"] or record["reference_date"] != group["date"]:
             raise ValueError("Wrong source edition")
-        buckets[(companies._identifier(record), *detail(record))].append((i, record))
-    if len(records) != group["total"]:
+        if i not in headers:
+            buckets[(companies._identifier(record), *detail(record))].append((i, record))
+    if len(records) - len(headers) != group["total"]:
         raise ValueError("Source population changed")
     used = {int(r["position"].split("/")[-1]) for r in group["rows"] if "position" in r}
+    if headers & used:
+        raise ValueError("Published position refers to an excluded header")
     for item in sorted(group["rows"], key=lambda r: not r["name"]):
         if "position" in item:
             continue
@@ -189,7 +205,9 @@ def census(replacements, keys, *, package=None, collect=None):
         k = s["key"]
         if k not in active:
             continue
-        if (k in seen or len(by_key[k]) != active[k]["presences"] or s["date"] != active[k]["reference_date"]
+        if (k in seen or s["total"] != active[k]["presences"]
+                or len(by_key[k]) != s["total"] + structural_rows.correction(active[k])
+                or s["date"] != active[k]["reference_date"]
                 or any(r["reference_date"] != s["date"] for r in by_key[k])):
             raise ValueError("Unmatched scope")
         seen.add(k)

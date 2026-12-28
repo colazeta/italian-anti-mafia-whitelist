@@ -107,3 +107,6 @@ protette, rimuoverlo sia dalle esclusioni di reviewed-successors.yml sia da
 diagnostics in operational_queues.py. Verificare con
 `pytest -q tests/test_refresh_recovery.py tests/test_operational_queues.py`.
 Le modifiche al workflow di preparazione stesso attivano una verifica protetta.
+
+Per il confronto delle 51 denominazioni omesse a Savona e delle due
+intestazioni storiche di Pordenone seguire la [verifica delle edizioni](savona-name-proof.md).
