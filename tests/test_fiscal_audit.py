@@ -50,3 +50,15 @@ class FiscalAuditTest(unittest.TestCase):
         self.assertEqual(result()["distinct_valid"], 0)
         row["sha256"] = "0" * 64
         self.assertEqual(result()["pending"], 42)
+
+    def test_supplement_never_replaces_or_counts_history_twice(self):
+        item = dict(authority_key="a", source_key="a-listed", register_key="a",
+                    population_scope="listed", reference_date="new", presences=1)
+        old = dict(item, reference_date="old")
+        report = reconcile(["a"], [item], [old], [item])
+        self.assertEqual(report["selected"]["rows"], 1)
+        self.assertEqual(report["historical"]["rows"], 1)
+        with self.assertRaises(ValueError):
+            reconcile(["a"], [item], [item], [item])
+        with self.assertRaises(ValueError):
+            reconcile(["a"], [item], [], [old])
