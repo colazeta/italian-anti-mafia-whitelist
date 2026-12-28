@@ -52,28 +52,69 @@ def _clean(value):
     return " ".join((value or "").casefold().split())
 
 
-def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified, *, strict_headers=False, visual_rows=None, visual_verified=None, matched=None, include_identifier=False):
+def _treviso_name_alias(value):
+    # This two-word heading already occurs in the Treviso vocabulary.
+    # No inference from a generic cell, column ordinal or identifier shape.
+    return re.sub(r"\s*/\s*", "/", value) == "ragione/denominazione sociale"
+
+
+def _treviso_columns(row):
+    columns = _columns(row)
+    for i, cell in enumerate(row):
+        if _treviso_name_alias(cell):
+            if i not in columns.get("name", []):
+                columns.setdefault("name", []).append(i)
+    return columns
+
+
+def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified, *, strict_headers=False, visual_rows=None, visual_verified=None, matched=None, include_identifier=False, column_reader=_columns, header_diagnostics=None):
+    def diagnose(key):
+        if header_diagnostics is not None:
+            header_diagnostics[key] += 1
+
     original_rows = rows
     rows = [tuple(map(_clean, row)) for row in rows]
     day, opposite = (("application_date", "listing_date") if role == "applicant"
                      else ("listing_date", "application_date"))
+    if header_diagnostics is not None:
+        from .verona_archive_preflight import row_shape_clues
+        for row in rows:
+            if row_shape_clues(row)["header_like_rows"]:
+                diagnose("shape_header_rows")
+                mapped = column_reader(row)
+                for key in ("name", day):
+                    if key not in mapped:
+                        diagnose("shape_missing_" + key)
+                if not ({"identifier", "address"} & set(mapped)):
+                    diagnose("shape_missing_identifier_or_address")
+                if opposite in mapped:
+                    diagnose("shape_opposite_role")
+                if any(_treviso_name_alias(cell) for cell in row):
+                    diagnose("shape_exact_name_alias")
     headers = [(i, cols) for i, row in enumerate(rows)
-               if "name" in (cols := _columns(row)) and day in cols]
-    if len(headers) != 1 or len(geometry) != len(rows):
+               if "name" in (cols := column_reader(row)) and day in cols]
+    if len(geometry) != len(rows):
+        diagnose("table_geometry_mismatch")
+        return
+    if len(headers) != 1:
+        diagnose("table_missing_candidate_header" if not headers else "table_multiple_candidate_headers")
         return
     start, cols = headers[0]
     def heading_clue(row):
-        return bool(set(_columns(row)) & {"name", "application_date", "listing_date", "expiry_date"})
+        return bool(set(column_reader(row)) & {"name", "application_date", "listing_date", "expiry_date"})
     # The scoped Siena reader must not attribute rows under a second header
     # to the first population. Keep earlier pinned replays unchanged.
     if strict_headers and any(i != start and heading_clue(row) for i, row in enumerate(rows)):
+        diagnose("table_other_heading_clue")
         return
     secondary = "identifier" if "identifier" in cols else "address"
     fields = ("name", secondary, day)
     if opposite in cols or any(len(cols.get(k, [])) != 1 for k in fields):
+        diagnose("table_ambiguous_or_opposite_roles")
         return
     indices = tuple(cols[k][0] for k in fields)
     if len(set(indices)) != 3:
+        diagnose("table_overlapping_roles")
         return
 
     def identity(row):
@@ -105,10 +146,12 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
                                                           errors="strict")))
         if i == start:
             if row != tuple(other):
+                diagnose("table_independent_header_mismatch")
                 return
             delta["verified_headers"] += 1
             continue
         if strict_headers and heading_clue(other):
+            diagnose("table_independent_later_heading")
             return
         delta["bound_rows"] += 1
         left, right = identity(row), identity(other)
@@ -124,6 +167,9 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
                     matched.append(entry)
                 if visual_rows is not None and i in visual_rows:
                     visible.add(left)
+    diagnose("table_verified")
+    if any(_treviso_name_alias(cell) for cell in rows[start]):
+        diagnose("verified_exact_name_alias")
     for k, n in delta.items():
         counts[k] += n
     occurrences.update(seen)
@@ -137,7 +183,17 @@ def profile(key, raw):
     return profile_pinned(role, raw, digest, size, first)
 
 
-def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, selected=None, research=None):
+def profile_treviso_listed(raw, digest, size, first):
+    """Use only the current already reviewed Treviso listed original."""
+    from .paired_intake import PAIRS
+    if ((digest, size) != PAIRS["treviso"]["listed"]
+            or first != "2026-12-28T13:35:44.017242+00:00"):
+        raise ValueError("Unbound Treviso header scope")
+    return profile_pinned("listed", raw, digest, size, first, strict_headers=True,
+                          _column_reader=_treviso_columns, _diagnose_headers=True)
+
+
+def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, selected=None, research=None, _column_reader=_columns, _diagnose_headers=False):
     matched = [] if selected is not None or research is not None else None
     """Reuse the private reader for an independently reviewed, exact source pin."""
     import pdfplumber
@@ -150,6 +206,7 @@ def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, sele
     counts = dict.fromkeys(("tables", "physical_rows", "physical_cells", "unavailable_pages",
                             "verified_headers", "bound_rows", "aligned_rows"), 0)
     occurrences, verified = Counter(), set()
+    header_diagnostics = Counter() if _diagnose_headers else None
     with _PDFIUM, pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as document:
         if not 1 <= len(pdf.pages) == len(document) <= 64:
             raise ValueError("PDF page count")
@@ -172,7 +229,8 @@ def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, sele
                         raise ValueError("PDF grid bounds")
                     _table(rows, table.rows, width, height, text, role, first[:10],
                            counts, occurrences, verified, strict_headers=strict_headers, matched=matched,
-                           include_identifier=research is not None)
+                           include_identifier=research is not None, column_reader=_column_reader,
+                           header_diagnostics=header_diagnostics)
         counts["pages"] = len(pdf.pages)
     if selected is not None:
         selected.extend((r[1], r[0][3]) for r in matched if r[0] in verified and occurrences[r[0]] == 1)
@@ -184,4 +242,6 @@ def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, sele
                   threshold_met=n >= 10 and not counts["unavailable_pages"])
     if result["threshold_met"]:
         result.update(candidate_keys=n, held_bound_rows=counts["bound_rows"] - n)
+    if header_diagnostics is not None:
+        result["header_diagnostics"] = dict(header_diagnostics)
     return result

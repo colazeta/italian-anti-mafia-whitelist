@@ -989,8 +989,8 @@ def treviso_current_listed_profile(report, raw):
         if len(matching) != 1:
             raise ValueError("Missing or repeated current Treviso receipt")
     listed = next(pin for pin in pins if pin[0] == "listed")
-    from white_list_archive.acquisition.single_pdf_intake import profile_pinned
-    return profile_pinned("listed", raw, listed[5], listed[6], first, strict_headers=True)
+    from white_list_archive.acquisition.single_pdf_intake import profile_treviso_listed
+    return profile_treviso_listed(raw, listed[5], listed[6], first)
 
 
 def inspect(ledger, state, store):
