@@ -113,7 +113,7 @@ def _page(source, page, index, *, cells=None):
             raise ValueError()
         eligible = a[3:] == b[3:] and _candidate(a) and _visible(image, one.cells)
         if cells is not None:
-            cells.append((a[0], a[4]))
+            cells.append((a[0], a[4], a[3]))
         yield _name(a[0]), _keys(a[3]), eligible
 
 
