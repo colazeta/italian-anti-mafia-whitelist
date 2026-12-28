@@ -234,6 +234,7 @@ _EXTRA_PATHS = (
     "src/white_list_archive/acquisition/interpretation_code.py",
     "src/white_list_archive/acquisition/auto_transform.py",
     "src/white_list_archive/acquisition/prefecture_robots.py",
+    "src/white_list_archive/semantic/fiscal_audit.py",
     "src/white_list_archive/storage",
     "src/white_list_archive/persistence",
     ".github/workflows/transform-reviewed-captures.yml",
