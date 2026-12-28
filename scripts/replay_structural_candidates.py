@@ -59,6 +59,24 @@ def profile(job, store):
                                 counts[f"id_column_{i}"] += 1
                             elif any(x.isalpha() for x in token):
                                 counts[f"text_column_{i}"] += 1
+            if job["authority_key"] == "forli-cesena":
+                for label, pattern in {
+                    "form": r"modul[oi]|fac.simile|modello",
+                    "applicant": r"sottoscritt[oa]|dichiara di|chiede|richiede",
+                    "signature": r"firma|sottoscrizione",
+                    "blanks": r"_{4,}|\.{6,}",
+                    "instructions": r"istruzioni|modalit. di|come presentare",
+                    "attachment": r"allegato",
+                    "update": r"aggiornamento|rinnovo",
+                    "privacy": r"trattamento dei dati|informativa",
+                    "request": r"istanza|domanda",
+                    "registry": r"elenco delle imprese|elenco delle ditte",
+                    "cf": r"[A-Z]{6}\d\d[A-Z]\d\d[A-Z]\d{3}[A-Z]",
+                }.items():
+                    counts[label] += len(successor.re.findall(pattern, text, successor.re.I))
+                counts["images"] += len(page.images)
+                counts["words"] += len(text.split())
+                counts["tables"] += len(page.find_tables())
             page.close()
     return dict(counts)
 
@@ -83,6 +101,16 @@ def main():
         if job["authority_key"] in {"palermo", "forli-cesena"} and "error" in result:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 result["profile"] = profile(job, store)
+            info = result["profile"]
+            if (job["authority_key"] == "forli-cesena" and info["pages"] == 1
+                    and not any(info[k] for k in ("tables", "cf", "digits", "registry"))
+                    and info["applicant"] and info["signature"] and info["blanks"] >= 3):
+                # Positive evidence of an unfilled form. Do not fabricate a record.
+                from white_list_archive.storage.private_observations import save_snapshot
+                digest = save_snapshot(store, dict(schema_version=1, review="form_candidate",
+                    capture=old["capture_manifest_sha256"], evidence=info, publication_approved=False))
+                result = dict(review="form_candidate", verified=bool(digest), profile=info)
+                errors -= 1
         print("successor_case", job["authority_key"], json.dumps(result, sort_keys=True))
     return int(errors > 0)
 
