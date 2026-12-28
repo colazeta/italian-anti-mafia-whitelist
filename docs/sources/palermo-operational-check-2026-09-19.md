@@ -80,3 +80,27 @@ never imply a new firm, a transition, an exit or a release. The verified
 private snapshot links each decision to its receipt, the selected series,
 the capture manifest and the processing revision. Logs contain only totals,
 the document marker when unambiguous and a readback digest per snapshot.
+
+### Check beyond Palermo
+
+[The 23 December marker and private readback](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52335488462/job/161865102415)
+identify 476 numbered rows. The three suspended grid positions include the
+heading. Within the 474 candidates, the two selected Palermo series do not
+contain matches for 57 original and 24 further hypotheses. All 81 still need
+comparison outside Palermo. The marker does not establish a publication time.
+
+A main push marked `[palermo-933]` runs the [additional comparison](../../scripts/palermo_national.py)
+after the protected national fiscal audit. It reuses that job's supplements
+and verifies the frozen private receipt and applicant PDF. The comparison
+counts separate denominators for selected presences outside Palermo,
+available detailed observations, observations with a valid token and named
+observations with identical, intact raw and structured token sets. Receipt
+totals without rows cannot establish an identity.
+
+A single exact result requires the complete token set and case- and
+whitespace-normalised name on one row. Repeats, name-only hits, conflicting
+or partial sets and absence of evidence in the compared rows remain distinct.
+The six defective positions are searched separately, including inside Palermo.
+A match to one valid field never repairs another. Only the aggregate counters
+and the private receipt digest are logged. No candidate becomes an entity,
+event, administrative decision or release through this comparison.

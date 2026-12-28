@@ -2,6 +2,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -258,8 +259,22 @@ def run(path):
                  if f.filename == brindisi_fiscal.__file__]
         raise SystemExit(f"Brindisi verification failed ({type(exc).__name__}, lines {lines})") from None
     print("Brindisi verified", json.dumps(result, sort_keys=True))
-    main(path, supplement=records + venezia + potenza + salerno + reggio + cagliari
-         + calabria + taranto + savona + lucca + brindisi)
+    supplement = (records + venezia + potenza + salerno + reggio + cagliari
+                  + calabria + taranto + savona + lucca + brindisi)
+    main(path, supplement=supplement)
+    if os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
+        commit = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}
+        if "[palermo-933]" in commit.get("message", ""):
+            import palermo_national
+            try:
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    review = palermo_national.run(store, path, supplement)
+            except Exception as exc:
+                import traceback
+                lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                         if f.filename == palermo_national.__file__]
+                raise SystemExit(f"Palermo verification failed ({type(exc).__name__}, lines {lines})") from None
+            print("Palermo national comparison", json.dumps(review, sort_keys=True))
 
 
 if __name__ == "__main__":
