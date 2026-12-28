@@ -5,9 +5,11 @@ import json
 import re
 import tempfile
 
+from white_list_archive.publishing.companies import valid_number
+
 import depth_reggio as source
 from white_list_archive.publishing import documentary_depth as depth, presences
-from white_list_archive.semantic.fiscal_audit import NUMBER, PERSONAL, TOKEN, measure
+from white_list_archive.semantic.fiscal_audit import LABEL, NUMBER, PERSONAL, TOKEN, measure, valid_cf
 from white_list_archive.semantic.fiscal_pairs import compact, inside
 from white_list_archive.storage.private_observations import save_snapshot
 
@@ -56,8 +58,8 @@ def scheme(text):
         return "mixed"
 
 
-def columns(meta, pages, expected):
-    width, seat, day, *extra = meta["layout"]
+def columns(meta, pages, expected, *, area=None):
+    width, anchor, day, *extra = meta["layout"]
     name = extra[0] if extra else 0
     headers = {}
     for p, page in enumerate(pages):
@@ -66,7 +68,15 @@ def columns(meta, pages, expected):
                 headers[p, r] = tuple((i, scheme(v)) for i, v in enumerate(row) if scheme(v))
     source.require(len(headers) == expected and len(set(headers.values())) == 1)
     layout = next(iter(headers.values()))
-    source.require(not ({name, seat, day, *extra} & {i for i, _ in layout}))
+    # OBSERVATIONS.layout[1] is the secondary selection field. Only for
+    # these two already fingerprinted PDFs does it double as the fiscal column.
+    fiscal_anchor = {"livorno": (4, 0, 3, 1, 2), "massa-carrara": (7, 1, 4)}
+    indexes = {i for i, _ in layout}
+    source.require(not ({name, day, *extra} & indexes))
+    if area in fiscal_anchor:
+        source.require(tuple(meta["layout"]) == fiscal_anchor[area] and indexes == {anchor})
+    else:
+        source.require(anchor not in indexes)
     source.require(len(layout) <= 1 or sorted(s for _, s in layout) == ["cf", "vat"])
     return headers, layout
 
@@ -79,14 +89,29 @@ def checked_grid(area, meta, pages, accepted):
     source.require(len(links) == count + repeats == len({(p, r) for p, r, _ in links})
                    and len({token for _, _, token in links}) == count
                    and source._hash(source.encoded(dict(source=grid, links=links))) == ledger)
-    return links, columns(meta, pages, expected)
+    return links, columns(meta, pages, expected, area=area)
+
+
+def character_readback(page, box):
+    """Second extraction by character centres, bounded to this exact cell."""
+    import pymupdf
+    rect = pymupdf.Rect(box) * page.derotation_matrix
+    glyphs = []
+    for block in page.get_text("rawdict", clip=rect + (-2, -2, 2, 2))["blocks"]:
+        for line in block.get("lines", []):
+            for span in line["spans"]:
+                for char in span["chars"]:
+                    left, top, right, bottom = char["bbox"]
+                    if rect.contains(pymupdf.Point((left+right)/2, (top+bottom)/2)):
+                        glyphs.append((top, left, char["c"]))
+    return compact("".join(item[2] for item in sorted(glyphs)))
 
 
 def read(path, meta):
     """Same PDF, same physical cells, two independent text extractions."""
     import pdfplumber
     import pymupdf
-    pages, views = [], {}
+    pages, views, glyphs = [], {}, {}
     width = meta["layout"][0]
     with pdfplumber.open(path) as pdf, pymupdf.open(path) as doc:
         source.require(len(doc) == len(pdf.pages))
@@ -102,8 +127,26 @@ def read(path, meta):
                 for r, grid in enumerate(tables[0].rows):
                     if len(grid.cells) == width:
                         views[p, r] = [inside(box, words) for box in grid.cells]
+                        # Never let a word straddling a boundary move an ID
+                        # across cells. Retain the original word result too.
+                        for i, box in enumerate(grid.cells):
+                            if box and views[p, r][i] != compact(pages[p][0][r][i]):
+                                glyphs.setdefault((p, r), {})[str(i)] = character_readback(other, box)
             page.close()
-    return pages, views
+    return pages, views, glyphs
+
+
+def tokens_of(raw):
+    return [v for v in TOKEN.findall((raw or "").upper()) if NUMBER.fullmatch(v) or PERSONAL.fullmatch(v)]
+
+
+def aligned(item, i, value):
+    if item["second"][i] == value:
+        return True
+    second = item["second"][i] or ""
+    if (NUMBER.fullmatch(second) or PERSONAL.fullmatch(second)) and second != value:
+        return False
+    return item.get("glyphs", {}).get(str(i)) == value
 
 
 def project(occurrences, layout):
@@ -120,9 +163,11 @@ def project(occurrences, layout):
         value, = values
         if not value:
             flags.add("empty_cell")
-        if any(item["second"][i] != value for item in occurrences):
+        if any(not aligned(item, i, value) for item in occurrences):
             flags.add("reader_disagreement")
             continue
+        if any(item["second"][i] != value for item in occurrences):
+            flags.add("character_agreement")
         if not value:
             continue
         raw = readings[0]
@@ -132,31 +177,82 @@ def project(occurrences, layout):
             if kind != "mixed" and NUMBER.fullmatch(value):
                 projected["verified_fiscal_columns"].append([kind, value])
         else:
-            tokens = [v for v in TOKEN.findall(raw.upper()) if NUMBER.fullmatch(v) or PERSONAL.fullmatch(v)]
+            tokens = tokens_of(raw)
+            label = LABEL.fullmatch(raw.strip().upper())
+            if not tokens and label and valid_number(label[2]):
+                tokens = [label[2]]
+                flags.add("intact_label")
             projected["identifiers"].extend(tokens)
-            flags.add("compound_or_malformed")
+            flags.add("multiple_tokens" if len(tokens) > 1 else "single_with_text" if tokens else "malformed")
+            if not tokens and value.isascii() and value.isdigit():
+                flags.add("wrong_numeric_length")
     projected["identifier_field_raw"] = " / ".join(parts)
     projected["identifiers"] = list(dict.fromkeys(projected["identifiers"]))
     if not layout:
         flags.add("no_recognised_column")
-    if any((TOKEN.search((v or "").upper()) or NUMBER.fullmatch(compact(v)) or PERSONAL.fullmatch(compact(v)))
+    if any((tokens_of(v) or NUMBER.fullmatch(compact(v)) or PERSONAL.fullmatch(compact(v)))
            for item in occurrences for i, v in enumerate(item["cells"]) if i not in dict(layout)):
         flags.add("candidate_elsewhere")
     return projected, sorted(flags)
 
 
+def profile(records, layout):
+    """Fixed categories and bounded lengths only. Each row has one outcome."""
+    outcomes, lengths, checks = Counter(), Counter(), Counter()
+    for row in records:
+        occurrences = row["occurrences"]
+        flags = set(row["review"])
+        for i, _ in layout:
+            versions = {compact(item["cells"][i]) for item in occurrences}
+            if len(versions) > 1:
+                lengths["discordant"] += 1
+                continue
+            value, = versions
+            kind = "digits" if value.isascii() and value.isdigit() else "text"
+            size = str(len(value)) if len(value) <= 32 else "over_32"
+            lengths[kind + "_" + size if value else "empty"] += 1
+        passed = 0
+        for token in row["identifiers"]:
+            numeric = bool(NUMBER.fullmatch(token))
+            good = valid_number(token) if numeric else valid_cf(token)
+            checks[("number" if numeric else "alpha") + ("_valid" if good else "_invalid")] += 1
+            passed += good
+        if "repeat_disagreement" in flags:
+            reason = "repeated_cell_conflict"
+        elif "reader_disagreement" in flags:
+            reason = "reader_conflict"
+        elif not row["identifiers"]:
+            reason = "missing" if "empty_cell" in flags else "format"
+        elif passed < len(row["identifiers"]):
+            reason = "partly_valid" if passed else "failed_formal_check"
+        elif passed > 1:
+            reason = "valid_multiple"
+        else:
+            reason = "valid_with_text" if "single_with_text" in flags else "valid_single"
+        outcomes[reason] += 1
+    return dict(outcomes=dict(outcomes), cell_lengths=dict(lengths), tokens=dict(checks))
+
+
 def extract(area, path, selected):
     meta = source.OBSERVATIONS[area]
-    pages, views = read(path, meta)
+    pages, views, glyphs = read(path, meta)
     evidence, ordered = {}, {}
     accepted = list(source.pdf_rows(path, *meta["layout"], coordinates=True,
                                     evidence=evidence, ordered=ordered))
     links, (headers, layout) = checked_grid(area, meta, pages, accepted)
+    if area in ("livorno", "massa-carrara"):
+        # In addition to the complete, signed-off grid digest and position,
+        # require the same header in a second independent reading.
+        for p, r in headers:
+            for i, kind in layout:
+                source.require(kind == scheme(views[p, r][i])
+                               or kind == scheme(glyphs.get((p, r), {}).get(str(i))))
     grouped = defaultdict(list)
     for p, r, token in links:
         source.require((p, r) not in headers and evidence[p, r][1])
         grouped[token].append(dict(page=p+1, table=1, row=r+1, cells=pages[p][0][r],
-                                   second=views[p, r], name_agrees=evidence[p, r][0] or ordered.get((p, r), False)))
+                                   second=views[p, r], glyphs=glyphs.get((p, r), {}),
+                                   name_agrees=evidence[p, r][0] or ordered.get((p, r), False)))
     name = meta["layout"][3] if len(meta["layout"]) > 3 else 0
     report, records = Counter(), []
     for ordinal, occurrences in enumerate(grouped.values(), 1):
@@ -170,8 +266,9 @@ def extract(area, path, selected):
                    name=occurrences[0]["cells"][name], occurrences=occurrences,
                    review=flags)
         records.append(row)
-    trace = [dict(page=p+1, row=r+1, cells=pages[p][0][r], second=views[p, r]) for p, r in headers]
-    summary = dict(physical=len(links), flags=dict(report), headers=len(headers),
+    trace = [dict(page=p+1, row=r+1, cells=pages[p][0][r], second=views[p, r],
+                  glyphs=glyphs.get((p, r), {})) for p, r in headers]
+    summary = dict(physical=len(links), flags=dict(report), headers=len(headers), profile=profile(records, layout),
                    columns=[[i+1, kind] for i, kind in layout])
     residual = []
     if area == "rimini":
@@ -185,12 +282,12 @@ def extract(area, path, selected):
                         or compact(cells[3]) or compact(cells[4])):
                     continue
                 view = views[p, r]
-                item = dict(page=p+1, table=1, row=r+1, cells=cells, second=view)
+                item = dict(page=p+1, table=1, row=r+1, cells=cells, second=view, glyphs=glyphs.get((p, r), {}))
                 audit, flags = project([item], layout)
-                audit.update(name=cells[0], occurrence=item, review=flags,
+                audit.update(name=cells[0], occurrences=[item], review=flags,
                              mark_agrees=bool(compact(cells[5])) and compact(cells[5]) == view[5])
                 residual.append(audit)
-        summary.update(outside_selection=measure(residual),
+        summary.update(outside_selection=measure(residual), outside_profile=profile(residual, layout),
                        outside_update_marks=sum(r["mark_agrees"] for r in residual))
     return records, trace, summary, residual
 
@@ -205,7 +302,7 @@ def replay(store, area, series):
         path.write_bytes(raw)
         records, headers, report, residual = extract(area, path, selected)
     source.require(len(records) == len({r["record_locator"] for r in records}) == selected["presences"])
-    digest = save_snapshot(store, dict(schema_version=1, reader="documentary-fiscal-v1",
+    digest = save_snapshot(store, dict(schema_version=1, reader="documentary-fiscal-v2",
                                         selected=selected, grid=PINS[area][4], links=PINS[area][5],
                                         records=records, headers=headers, columns=report["columns"],
                                         outside_selection=residual,

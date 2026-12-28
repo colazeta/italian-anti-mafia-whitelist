@@ -569,3 +569,48 @@ controlli di provenienza rimangono invariati. Una differenza apre la verifica
 del contenuto. Non attesta validità fiscale, titolarità, data o stato amministrativo.
 Se manca un riferimento esplicito, la coda può usare la prima acquisizione
 verificata come sola data di osservazione.
+
+Il [controllo del 28 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52349888779/job/161914527451)
+ha riprodotto griglie e collegamenti anche a Livorno e Massa-Carrara, poi ha
+bloccato queste due serie. Il secondo indice della disposizione delle colonne
+rappresenta un campo di confronto, che in questi due PDF coincide con il campo
+fiscale. La versione 2 richiede la stessa disposizione completa e una sola
+colonna fiscale riconosciuta in quella precisa posizione. Restano distinti
+denominazione, data e stato. Il controllo segnala separatamente celle con
+più valori, valori accompagnati da testo e dati di formato anomalo.
+
+Per i due casi di colonna condivisa, la stessa intestazione fiscale deve essere
+riconosciuta anche dal secondo lettore, nella stessa posizione. Le discordanze
+fra parole passano alla rilettura dei caratteri per centro geometrico della
+stessa cella. Un altro identificativo integro non si sostituisce con questo
+metodo. Le due letture restano nel deposito privato. Il rapporto distingue
+lunghezze, cause delle sospensioni ed esiti formali. Le 47 righe di Rimini
+senza le due date hanno un prospetto separato con gli stessi criteri.
+
+### Matera · verifica delle osservazioni intermedie
+
+Dopo la prima ricevuta di Matera, il marcatore `[mt-history]` su main richiama
+il [confronto riservato](../../scripts/matera_timeline.py) nello stesso audit.
+Il controllo rilegge la ricevuta per impronta e confronta i 387 riferimenti di
+riga con tre documenti intermedi collegati a catture del 4 e 15 ottobre.
+Queste sono date di acquisizione. Le singole versioni restano separate,
+compresi i file con contenuti differenti nello stesso mese. La corrispondenza
+richiede denominazione e codice integri nella medesima riga. La stessa presenza
+in due versioni precedenti conta una sola volta nel confronto globale. Per
+ogni osservazione la ricevuta privata conserva tutti i riferimenti precedenti.
+Un documento illeggibile rimane esplicitamente escluso e blocca la certificazione
+dell’insieme. I risultati positivi degli altri restano verificabili. Un mancato
+riscontro vale solo per i documenti e le righe che è stato possibile confrontare.
+
+La [prima lettura](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52349888779/job/161914527451)
+ha prodotto una ricevuta indipendente per Matera anche se il controllo complessivo
+si è fermato su due altre province. Nei file correnti le 287 righe del primo
+comprendono 254 iscritte e 33 richieste, le 100 del secondo 33 richieste e
+67 aggiornamenti. I 387 record contengono 333 codici distinti e 54 condivisi.
+Per il confronto delle 77 candidature si riproducono gli stessi due ingressi
+dei tentativi 2 e 6 della partizione 0 del lotto originale (codice 0927c53,
+stato robot a0fbefb). Le 287 righe del file corrente sono abbinate alle 40
+righe del foglio storico delle domande, acquisito per l’ultima volta il 15 ottobre.
+Il gruppo di 327 non costituisce una coppia di elenchi contemporanei. Si confrontano
+separatamente i gruppi, le occorrenze con lo stesso stato e le sovrapposizioni
+con stati diversi, senza inferire il numero di pratiche né aggregare le due versioni.
