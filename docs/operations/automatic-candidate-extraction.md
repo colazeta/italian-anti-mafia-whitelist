@@ -377,3 +377,44 @@ Eseguire `pytest -q tests/test_candidate_balance.py` per verificare anche
 rifiuto di tentativi misti, riepiloghi incompleti e conteggi incoerenti.
 Nessuna nuova pianificazione o scrittura. Per rimuovere il controllo basta
 una PR di revert revisionata.
+
+## Verifica delle 14 quarantene del 28 dicembre 2026
+
+Il [tentativo 1 di 52385071265](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385071265)
+ha registrato 14 nuove quarantene su 24 tentativi, oltre a 24 riusi.
+Sette rifiuti riguardano il controllo delle intestazioni PDF, due le griglie
+PDF, quattro i lettori registrati e uno il contratto di uscita.
+Il totale riguarda documenti candidati. Le righe trattenute nei documenti
+letti appartengono a un conteggio separato.
+
+[La verifica mirata](../../scripts/review_candidate_receipts.py) ricostruisce
+la sequenza compatibile per ciascuna partizione usando il codice di selezione,
+la configurazione a `69d99b9`, lo stato dei robot a `49baf59` e la rotazione
+UTC. Il riscontro dei profili e delle quote indica sei riusi seguiti da sei
+nuovi tentativi per partizione. L’impronta delle 48 chiavi in ordine vincola
+la ricostruzione. Si leggono dal deposito soltanto le 14 ricevute ipotizzate
+e gli originali con relativa prova di acquisizione.
+
+Le ricevute non contengono l’ID del job. Prima di mostrare un profilo si
+richiedono la finestra UTC del passo 62 del job corrispondente, la stessa
+revisione, l’identità e l’integrità della ricevuta, lo stadio e l’errore
+attesi, la quarantena senza righe, lo stesso manifest e i byte verificati.
+Un disallineamento temporale o un metadato mancante sospende il confronto.
+Il ruolo del profilo resta un’ipotesi anche dopo queste verifiche.
+
+Per la prima prova protetta il messaggio del commit di integrazione su
+`main` include `[review-52385071265]`. Si usa il job esistente `review-914`
+di National fiscal audit, con accesso in lettura a `evidence-archive`.
+Usare un solo marcatore di revisione per commit. Nessun nuovo calendario.
+Controllare `candidate_review_52385071265` e richiedere 14 ricevute
+verificate e 14 diagnosi. Un caso bloccato non impedisce gli altri e fa
+fallire il job. Se i conti non quadrano, riesaminare le prove prima di
+qualunque nuovo tentativo.
+
+Per i PDF la controprova conta intestazioni esplicite distinte per ruolo
+e applica i controlli stretti di griglia solo con ruolo univoco. I conteggi
+`strict_grid_candidates` e `strict_grid_held` misurano il risultato in memoria.
+Servono a scegliere i casi per una verifica indipendente del layout. Non
+rimuovono la quarantena e non approvano un nuovo lettore. Nessuno scritto
+nel deposito, nel database o nel registro. Ripristino tramite revert revisionato.
+Verifica locale con `pytest -q tests/test_candidate_receipts.py`.
