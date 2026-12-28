@@ -182,7 +182,7 @@ def _status_family(value):
     return "unclassified"
 
 
-def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics=None, spacing=False, contextual=False):
+def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics=None, spacing=False, contextual=False, research=None):
     # Index every occurrence before screening. Malformed keys and discordant
     # names can veto a candidate but cannot be used to merge two identities.
     listed_by_key = defaultdict(list)
@@ -212,6 +212,12 @@ def _reconcile(sectors, applications, audit=None, *, positions=None, diagnostics
             diagnostics[label] = diagnostics.get(label, 0) + 1
 
     def capture(ordinal, row, day, declared, record=None):
+        if research is not None:
+            role = "listed" if record else "applicant"
+            research.append(dict(
+                role=role, ordinal=ordinal, name=row[1], identifier_field_raw=row[0],
+                listing_cell=record[3] if record else None, application_date=day.isoformat(),
+                sectors=sorted(declared)))
         if positions is None:
             return
         from white_list_archive.publishing import companies
