@@ -133,7 +133,7 @@ def _listed_sector_rows(path: Path, source_key: str) -> tuple[list[dict[str, Any
 
 
 def parse_brindisi_listed(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
-    if cfg.get('reference_date') == '2026-12-18':
+    if cfg.get('reference_date') in ('2026-12-18', '2026-12-23'):
         from . import brindisi_december
         if cfg.get('source_key') != 'brindisi-listed':
             raise ValueError('Unexpected role')
@@ -324,7 +324,7 @@ def _applicant_rows(path: Path, source_key: str) -> list[dict[str, Any]]:
 
 
 def parse_brindisi_applicants(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
-    if cfg.get('reference_date') == '2026-12-18':
+    if cfg.get('reference_date') in ('2026-12-18', '2026-12-23'):
         from . import brindisi_december
         if cfg.get('source_key') != 'brindisi-applicants':
             raise ValueError('Unexpected role')
