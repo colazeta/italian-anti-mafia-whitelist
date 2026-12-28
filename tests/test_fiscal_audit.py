@@ -227,3 +227,19 @@ class AccessBalanceTest(unittest.TestCase):
                 formulas.add((12, 4))
                 with self.assertRaises(ValueError):
                     wb.terni(b"fixture")
+
+    def test_novara_exact_recapture(self):
+        import sys
+        from pathlib import Path
+        from unittest.mock import patch
+        with patch.object(sys, "path", [str(Path("scripts").resolve()), *sys.path]):
+            from fiscal_remaining import capture_date_matches
+        item = dict(authority_key="novara", population_scope="applicant",
+                    reference_date="2026-12-21", source_key="novara-observed-20261221", presences=244,
+                    sha256="7374d30bc6d5b7391bc19782b1c0890cfd9cd5a26176bda4739b335b04709edc")
+        manifest = dict(sha256=item["sha256"], captured_at="2026-12-26T00:33:48.340938+00:00")
+        proof = dict(catalogue_record_sha256="3ec33248ec2f986351daf8beffde737c4b8bf6b228b365c8323333aa21066115")
+        self.assertTrue(capture_date_matches(item, manifest, proof))
+        for delta in (dict(presences=245), dict(population_scope="listed"), dict(sha256="other")):
+            self.assertFalse(capture_date_matches(dict(item, **delta), manifest, proof))
+        self.assertFalse(capture_date_matches(item, manifest, {"catalogue_record_sha256": "other"}))
