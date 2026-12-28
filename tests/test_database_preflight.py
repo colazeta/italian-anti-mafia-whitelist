@@ -94,9 +94,14 @@ def test_workflow_gates_only_database_dependent_stages_and_retains_failure():
     assert "continue-on-error: true" in preflight
     terminal = step("Surface blocked private database stages after independent work")
     assert "always()" in terminal and "exit 1" in terminal
-    for condition in ("steps.db-preflight.outcome != 'success'",
-                      "steps.db-preflight.outputs.available != 'true'",
-                      "steps.ascoli-write.outcome == 'failure'",
+    archive = step("Retain reviewed observations independently of PostgreSQL")
+    assert "--archive-only" in archive and "EVIDENCE_DATABASE_URL: ''" in archive
+    assert "db-preflight" not in archive and "db-transform" not in archive
+    assert "steps.load-capture-index.outcome == 'success'" in archive
+    assert "steps.transform-contracts.outcome == 'success'" in archive
+    assert "steps.archive-transform" not in terminal and "db-preflight" not in terminal
+    assert workflow.index(archive) < workflow.index(step("Interpret changed captures from verified archive objects"))
+    for condition in ("steps.ascoli-write.outcome == 'failure'",
                       "steps.historical-write.outcome == 'failure'"):
         assert condition in terminal
 
