@@ -10,7 +10,7 @@ from datetime import date
 from hashlib import sha256
 from io import BytesIO
 import re
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 
 from white_list_archive.acquisition import rotating_coverage as rotation
 
@@ -41,6 +41,12 @@ ROLE = {
     'applicant': re.compile(r'\b(?:aziende che hanno fatto richiesta di iscrizione|aziende richiedenti (?:l[’\x27]\s*)?iscrizione)\b'),
     'combined_check_only': re.compile(r'\bstampa generica\b|\belenco onnicomprensivo\b'),
 }
+# The official listed hub has a generic heading, but the introduction names
+# its population and the unqualified PDF is distinct from the ten sector views.
+# Only this precise authority/page/target is eligible for the extra role cue.
+LISTED_H1 = 'consultazione iscrizione per sezione - white list'
+LISTED_INTRO = 'in questa pagina sono allegati gli elenchi delle aziende iscritte alle white list ordinati per sezione di appartenenza.'
+GENERAL_LISTED_FILE = re.compile(r'^/sites/default/files/17/20\d{2}-\d{2}/aziende_iscritte_20\d{2}-\d{2}-\d{2}[.]pdf$')
 UPDATE = re.compile(r'\b(?:aggiornat[oaie]\s+al|aggiornamento\s*(?:al|del|:))\s*(\d{1,2})[./-](\d{1,2})[./-](20\d{2})\b')
 
 
@@ -92,17 +98,33 @@ def landing_clues(raw, page, target, role):
     # Distinct exact file and explicit human-readable link or unique visible
     # role heading; a filename alone without role context is insufficient.
     conflicting = any(x - {role} for x in labels) or any(role_hints(v) - {role} for v in headings)
+    listed_page, listed_original = PINS['listed']
+    scoped_listed = (role == 'listed' and page == HOST+listed_page[0]
+                     and target == HOST+listed_original[0])
+    paragraph = [normal(' '.join(t.itertext())) for t in root.xpath('//p') if visible(t)]
+    # The visible text and exact filename link must independently match.
+    # A generic page, hidden cue, arbitrary file, or alternate edition fails.
+    intro_ok = (scoped_listed and headings == [LISTED_H1]
+                and paragraph.count(LISTED_INTRO) == 1
+                and not any(role_hints(v) - {'listed'} for v in paragraph)
+                and len(matches) == len(labels) == 1
+                and normal(' '.join(matches[0].itertext())) ==
+                    listed_original[0].rsplit('/', 1)[-1])
     duplicate_roles = 0
     for a in nodes:
         if not visible(a) or urljoin(page, a.get('href')) == target:
             continue
         u = urljoin(page, a.get('href'))
-        if u.startswith(HOST + '/sites/default/files/') and u.casefold().endswith('.pdf') and role_hints(' '.join(a.itertext())) == {role}:
+        other_general_listed = (scoped_listed and u.startswith(HOST+'/')
+                                and GENERAL_LISTED_FILE.fullmatch(urlsplit(u).path))
+        if (other_general_listed or
+                u.startswith(HOST + '/sites/default/files/') and u.casefold().endswith('.pdf')
+                and role_hints(' '.join(a.itertext())) == {role}):
             duplicate_roles += 1
-    context = len(labels) == 1 and labels[0] == {role} or heading_ok
+    context = len(labels) == 1 and labels[0] == {role} or heading_ok or intro_ok
     return dict(exact_links=len(matches), visible_links=len(labels), role_heading=heading_ok,
                 explicit_role_label=len(labels) == 1 and labels[0] == {role}, conflicting_role=conflicting,
-                competing_role_links=duplicate_roles,
+                competing_role_links=duplicate_roles, listed_introduction=bool(intro_ok),
                 role_association=len(matches) == len(labels) == 1 and context and not conflicting and not duplicate_roles)
 
 
@@ -116,7 +138,7 @@ def update_dates(text):
     return dates
 
 
-def _applicant_cells(page, rendered, textpage, table, extracted):
+def _applicant_cells(page, rendered, textpage, table, extracted, *, width_cols=9):
     """Private, positional second read. Refuse ambiguous page coordinates."""
     width, height = rendered.get_size()
     if (page.rotation or rendered.get_rotation()
@@ -125,7 +147,7 @@ def _applicant_cells(page, rendered, textpage, table, extracted):
         raise ValueError('Unverified geometry')
     pairs = []
     for grid, row in zip(table.rows, extracted, strict=True):
-        if len(grid.cells) != 9 or len(row) != 9:
+        if len(grid.cells) != width_cols or len(row) != width_cols:
             raise ValueError('Unverified columns')
         other = []
         for box in grid.cells:
@@ -184,6 +206,61 @@ def _applicant_review(pages, expected, cutoff):
     return result
 
 
+def _literal_day(stamp):
+    match = re.fullmatch(r'(\d{1,2})[./-](\d{1,2})[./-](20\d{2})', stamp or '')
+    if not match:
+        return None
+    try:
+        return date(int(match[3]), int(match[2]), int(match[1]))
+    except ValueError:
+        return None
+
+
+def _listed_review(pages, expected, cutoff):
+    """Count only independently concordant dated listing-source occurrences.
+
+    This is neither a unique-enterprise census nor an active-status inference.
+    A repeated identifier in either reader vetoes the entire key; missing or
+    conflicting values are held. No raw fields or locators leave this function.
+    """
+    rows = []
+    for page in pages:
+        if not page or page[0] != (expected, expected):
+            return {'header_verified': False}
+        rows.extend(page[1:])
+    if len(expected) != 11 or any(len(side) != 11 for pair in rows for side in pair):
+        return {'header_verified': False}
+    codes = [Counter(''.join((pair[i][3] or '').split()) for pair in rows)
+             for i in (0, 1)]
+    blank = exact = 0
+    keys = set()
+    for primary, other in rows:
+        if primary != other:
+            continue
+        if not any(primary):
+            blank += 1
+            continue
+        if not (primary[0] and primary[3] and primary[8]):
+            continue
+        exact += 1
+        code, stamp = primary[3], primary[6]
+        if (not re.fullmatch(r'[0-9]{11}|[0-9a-z]{16}', code)
+                or any(c[code] != 1 for c in codes)):
+            continue
+        registered, expiry = _literal_day(stamp), _literal_day(primary[7])
+        if (not registered or not date(2012, 1, 1) <= registered <= cutoff
+                or primary[7] and (not expiry or expiry < registered)):
+            continue
+        keys.add((''.join(primary[0].split()), code, registered))
+    held = len(rows)-blank-len(keys)
+    result = dict(header_verified=True, exact_candidate_rows=exact,
+                  blank_agreement_rows=blank, threshold_met=len(keys) >= 10)
+    if result['threshold_met']:
+        result.update(candidate_keys=len(keys), held_or_repeated_rows=held,
+                      non_linkable_floor_met=held >= 10)
+    return result
+
+
 def document_profile(raw, role):
     """Two independent PDF text readers; no event dates or business values exported."""
     import pdfplumber
@@ -194,6 +271,7 @@ def document_profile(raw, role):
                   table_pages=0, physical_rows=0, header_rows=0, candidate_rows=0, unresolved_rows=0)
     dates = set()
     applicant_pages = []
+    listed_pages = []
     with pdfplumber.open(BytesIO(raw)) as doc:
         other = pdfium.PdfDocument(raw)
         try:
@@ -242,6 +320,12 @@ def document_profile(raw, role):
                             applicant_pages.append(_applicant_cells(p, rendered, textpage, tables[0], table))
                     except Exception:
                         applicant_pages = None
+                if role == 'listed' and listed_pages is not None:
+                    try:
+                        with closing(other[i]) as rendered, closing(rendered.get_textpage()) as textpage:
+                            listed_pages.append(_applicant_cells(p, rendered, textpage, tables[0], table, width_cols=11))
+                    except Exception:
+                        listed_pages = None
                 expected=['ragione sociale','sede legale','sede secondaria','cfis-piva','sezione','data richiesta']+(['data iscrizione','data scadenza'] if role=='listed' else [])+['stato','nun trib','data provv']
                 header_seen=False
                 for row in table:
@@ -264,6 +348,11 @@ def document_profile(raw, role):
             and counts['header_rows'] == counts['table_pages'] == n
             and applicant_pages is not None and len(applicant_pages) == n):
         result['application_review'] = _applicant_review(applicant_pages, expected, date(2026, 12, 14))
+    if (role == 'listed' and result['population_heading_agreement']
+            and result['explicit_update_date_clue'] == '2026-12-14'
+            and counts['header_rows'] == counts['table_pages'] == n
+            and listed_pages is not None and len(listed_pages) == n):
+        result['listing_review'] = _listed_review(listed_pages, expected, date(2026, 12, 14))
     result['physical_partition_reviewable']=(role != 'combined_check_only' and counts['table_pages']==n and counts['header_rows']==n and counts['unresolved_rows']==0 and counts['candidate_rows']>0 and counts['physical_rows']==counts['header_rows']+counts['candidate_rows'])
     return result
 
@@ -306,9 +395,13 @@ def inspect(report, store):
         for role,(landing,original) in PINS.items():
             links = landing_clues(raws[role, 'landing'], HOST+landing[0], HOST+original[0], role)
             document = document_profile(raws[role, 'candidate'], role)
-            if role == 'applicant' and not links['role_association']:
+            if not links['role_association']:
                 document.pop('application_review', None)
+                document.pop('listing_review', None)
             result['roles'][role] = dict(pinned_landing_matches=landing_matches[role],
+                                         landing_sha256=sha256(raws[role,'landing']).hexdigest(),
+                                         landing_bytes=len(raws[role,'landing']),
+                                         original_sha256=sha256(raws[role,'candidate']).hexdigest(),
                                          landing=links, document=document)
         pair=[result['roles'][role] for role in ('listed','applicant')]
         if all(x['landing']['role_association'] and x['document']['population_heading_agreement'] and x['document']['physical_partition_reviewable'] for x in pair):
