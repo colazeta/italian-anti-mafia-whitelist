@@ -229,6 +229,10 @@ def _scheduled_jobs(jobs, day, attempts):
 
 # Include the reader, extraction and provenance contract in addition to
 # the parser families, adapters, public contract and declared dependencies.
+_WORD_PATHS = (
+    "src/white_list_archive/acquisition/rovigo_intake.py",
+    "src/white_list_archive/acquisition/new_authority_archive_probe.py",
+)
 _EXTRA_PATHS = (
     "src/white_list_archive/acquisition/candidate_extract.py",
     "src/white_list_archive/acquisition/interpretation_code.py",
@@ -251,15 +255,20 @@ def _implementation(revision: str, root: Path | None = None) -> str:
     root = root or Path(__file__).resolve().parents[3]
     objects = code_objects(revision, root)
     if objects is not None:
+        # Keep older immutable receipt keys reproducible. Only revisions
+        # containing this parser use the additional DocBook dependencies.
+        required = _EXTRA_PATHS
+        if b"\tsrc/white_list_archive/parsers/legacy_applicant_candidates.py\n" in objects:
+            required += _WORD_PATHS
         try:
             extra = subprocess.run(
-                ["git", "-C", str(root), "ls-tree", revision, "--", *_EXTRA_PATHS],
+                ["git", "-C", str(root), "ls-tree", revision, "--", *required],
                 check=True, capture_output=True, timeout=10,
             ).stdout
         except (OSError, subprocess.SubprocessError):
             extra = b""
         paths = {line.split(b"\t", 1)[-1] for line in extra.splitlines()}
-        if paths == {p.encode() for p in _EXTRA_PATHS}:
+        if paths == {p.encode() for p in required}:
             return "objects:" + hashlib.sha256(objects + extra).hexdigest()
     return "commit:" + revision
 
@@ -327,8 +336,15 @@ def _read_existing(store, key: str, identity: dict) -> dict | None:
         if not payload["records"]:
             raise ValueError("Empty immutable candidate extraction")
     elif status == "manual_attachment_review":
-        if (identity["source_series_hypothesis"] != "forli-cesena-combined" or payload["records"]
-                or payload["qa_flags"] != ["possible_form"] or payload["diagnostics"] != {"pages": 1}):
+        from white_list_archive.parsers.legacy_applicant_candidates import PARMA_DIRECTORY
+        form = (identity["source_series_hypothesis"] == "forli-cesena-combined"
+                and payload["qa_flags"] == ["possible_form"] and payload["diagnostics"] == {"pages": 1})
+        directory = (identity["source_series_hypothesis"] == "parma-operational"
+                     and identity["document_sha256"] == PARMA_DIRECTORY
+                     and identity["document_bytes"] == 240301
+                     and payload["qa_flags"] == ["possible_directory"]
+                     and payload["diagnostics"] == {"telephone_review": True})
+        if payload["records"] or not (form or directory):
             raise ValueError("Invalid manual review receipt")
     elif status == "quarantined_candidate_extraction":
         if (payload["records"] or not isinstance(payload.get("error_type"), str)
@@ -362,10 +378,21 @@ def _persist(store, key: str, payload: dict) -> dict:
     return verified
 
 
-def extract_one(job: dict, *, store, code_revision: str) -> dict:
+def _retain_refusal(store, key, provenance, error_type, progress):
+    stage = progress["stage"]
+    progress["stage"] = "candidate_persistence"
+    _persist(store, key, dict(**provenance, records=[], review_status="quarantined_candidate_extraction",
+                              error_type=error_type, qa_flags=[], diagnostics={"stage": stage}))
+    return dict(status="quarantined", error_type=error_type, stage=stage, qa_flags=[],
+                private_readback=True, publication_approved=False)
+
+
+def extract_one(job: dict, *, store, code_revision: str, progress=None) -> dict:
     """Extract verified bytes, stage full rows privately, never rebind capture."""
     from white_list_archive.publishing import public_national_registry as registry
     from white_list_archive.parsers import candidate_pdf_tables
+    progress = {} if progress is None else progress
+    progress["stage"] = "candidate_lookup"
     identity = _identity(job, code_revision)
     key = _key(identity)
     old = _read_existing(store, key, identity)
@@ -376,9 +403,12 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
         quarantined = old["review_status"] == "quarantined_candidate_extraction"
         return {"status": "reused_candidate_quarantine" if quarantined
                 else "reused_candidate_extraction",
+                **({"stage": old["diagnostics"].get("stage"), "error_type": old["error_type"]}
+                   if quarantined else {}),
                 "fiscal_audit": fiscal_counts(old["records"]),
                 "records": len(old["records"]), "qa_flags": old["qa_flags"],
                 "private_readback": True, "publication_approved": False}
+    progress["stage"] = "archive_integrity"
     capture = {"url": job["url"], "state": job["capture"]}
     manifest, receipt, content = _verified_capture(store, capture)
     if manifest["source_key"] != identity["capture_source_key"]:
@@ -390,10 +420,23 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
         "capture_manifest_sha256": _digest(manifest),
         "publication_approved": False,
     }
+    if (job["authority_key"] == "parma" and identity["source_series_hypothesis"] == "parma-operational"
+            and _suffix(job["url"]) == ".pdf"):
+        from white_list_archive.parsers.legacy_applicant_candidates import PARMA_DIRECTORY, telephone_review
+        if identity["document_sha256"] == PARMA_DIRECTORY:
+            progress["stage"] = "directory_verification"
+            if not telephone_review(content):
+                return _retain_refusal(store, key, provenance, "DirectoryEvidenceMissing", progress)
+            progress["stage"] = "candidate_persistence"
+            _persist(store, key, dict(**provenance, records=[], review_status="manual_attachment_review",
+                                     qa_flags=["possible_directory"], diagnostics={"telephone_review": True}))
+            return dict(status="manual_attachment_review", records=0, qa_flags=["possible_directory"],
+                        private_readback=True, publication_approved=False)
     # Keep the actual producing commit. Unchanged failures are reused
     # on later cycles rather than starving the bounded processing backlog.
     # Infrastructure/readback errors remain retryable and are not cached.
     try:
+        progress["stage"] = "candidate_runtime"
         with tempfile.TemporaryDirectory(prefix="white-list-candidate-") as directory:
             path = Path(directory) / ("candidate" + _suffix(job["url"]))
             path.write_bytes(content)
@@ -405,20 +448,24 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
             if candidate_parser == candidate_pdf_tables.NAME:
                 # The adapter verifies the predecessor binding, not its date.
                 try:
+                    progress["stage"] = "pdf_table"
                     batch = candidate_pdf_tables.parse(path, cfg)
                 except (ValueError, RuntimeError):
                     from white_list_archive.parsers import successor_candidates as successor
                     if cfg["source_key"] not in successor.ADDITIONAL:
                         raise
+                    progress["stage"] = "successor_reader"
                     batch = successor.parse(path, cfg)
                     candidate_parser = successor.NAME
             else:
                 cfg["parser"] = candidate_parser
                 if candidate_parser.startswith("catania_candidate_"):
                     from white_list_archive.parsers.catania_candidate import parse_candidate_xlsx
+                    progress["stage"] = "catania_sheet"
                     batch = parse_candidate_xlsx(path, cfg)
                 else:
                     try:
+                        progress["stage"] = "registered_reader"
                         batch = registry._parse_source(path, cfg)
                     except (RuntimeError, ValueError):
                         from white_list_archive.parsers import successor_candidates as successor
@@ -432,16 +479,20 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
                             # parser and review-only scope are recorded separately.
                             if path.suffix == ".xlsx":
                                 from white_list_archive.parsers import candidate_sheet_headers
+                                progress["stage"] = "header_sheet"
                                 batch = candidate_sheet_headers.parse(path, cfg)
                                 candidate_parser = candidate_sheet_headers.NAME
                             else:
+                                progress["stage"] = "header_pdf"
                                 batch = candidate_pdf_tables.parse(path, cfg, by_header=True)
                                 candidate_parser = candidate_pdf_tables.NAME
                         except (RuntimeError, ValueError):
                             if cfg["source_key"] not in (successor.ROUTES | successor.ADDITIONAL):
                                 raise
+                            progress["stage"] = "successor_reader"
                             batch = successor.parse(path, cfg)
                             candidate_parser = successor.NAME
+        progress["stage"] = "record_contract"
         if not isinstance(batch.records, list) or not batch.records:
             raise ValueError("Candidate parser returned no rows")
         revision = _parser_revision(batch, candidate_parser)
@@ -486,23 +537,15 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
                 and _suffix(job["url"]) == ".pdf" and isinstance(exc, (ValueError, RuntimeError))):
             from white_list_archive.parsers.successor_candidates import review_attachment
             if review_attachment(content):
+                progress["stage"] = "candidate_persistence"
                 _persist(store, key, dict(**provenance, records=[], review_status="manual_attachment_review",
                                          qa_flags=["possible_form"], diagnostics={"pages": 1}))
                 return dict(status="manual_attachment_review", records=0, qa_flags=["possible_form"],
                             private_readback=True, publication_approved=False)
-        rejected = {
-            **provenance,
-            "review_status": "quarantined_candidate_extraction",
-            "error_type": type(exc).__name__,
-            "qa_flags": [],
-            "records": [],
-            "diagnostics": {},
-        }
-        _persist(store, key, rejected)
-        return {"status": "quarantined", "error_type": type(exc).__name__,
-                "qa_flags": [], "private_readback": True,
-                "publication_approved": False}
+        return _retain_refusal(store, key, provenance, type(exc).__name__, progress)
+    progress["stage"] = "candidate_persistence"
     _persist(store, key, payload)
+    progress["stage"] = "candidate_metrics"
     out = {"fiscal_audit": fiscal_counts(batch.records),
            "status": "extracted_candidate_for_review", "records": len(batch.records),
            "qa_flags": flags, "private_readback": True, "publication_approved": False}
@@ -569,8 +612,9 @@ def main(argv: list[str] | None = None) -> int:
             deferred.append({"authority_key": job["authority_key"], "candidate_url": job["url"],
                              "reason": "bounded_parsing_backlog"})
             continue
+        progress = {"stage": "preflight"}
         try:
-            outcome = extract_one(job, store=store, code_revision=args.code_revision)
+            outcome = extract_one(job, store=store, code_revision=args.code_revision, progress=progress)
             outcomes.append({**outcome, "candidate_url": job["url"],
                              "source_series_hypothesis": job["source_key_hypothesis"]})
             if outcome["status"] not in {"reused_candidate_extraction", "reused_candidate_quarantine", "reused_attachment_review"}:
@@ -580,6 +624,7 @@ def main(argv: list[str] | None = None) -> int:
             # Safe diagnostic classes only; no provider messages, original rows,
             # source URLs, object keys or identifiers cross this boundary.
             outcomes.append({"status": "quarantined", "error_type": type(exc).__name__,
+                             "stage": progress["stage"],
                              "candidate_url": job["url"],
                              "source_series_hypothesis": job["source_key_hypothesis"]})
             attempts[job["queue"]] += 1
@@ -636,6 +681,9 @@ def main(argv: list[str] | None = None) -> int:
     args.report.write_text(json.dumps(report, sort_keys=True, indent=2) + "\n")
     args.public_report.parent.mkdir(parents=True, exist_ok=True)
     args.public_report.write_text(json.dumps(_public(report), sort_keys=True, indent=2) + "\n")
+    from .transform_triage import summary
+    triage = summary(outcomes, lane="unbound", report_verified=not failed_receipt if store is not None else None)
+    print("transform_triage", json.dumps(triage, sort_keys=True))
     print(json.dumps(_public(report), sort_keys=True))
     # Candidate parser incompatibilities should be visible failures but cannot
     # ever prevent another shard from collecting or parsing approved sources.

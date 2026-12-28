@@ -1,0 +1,80 @@
+"""Small synthetic fixtures for the restricted replays, with no live source rows."""
+import csv
+import hashlib
+import io
+import json
+
+import pytest
+
+from white_list_archive.acquisition import auto_transform as worker
+from white_list_archive.parsers import reviewed_mutable as rm
+
+
+def _cfg():
+    return dict(authority_key="lodi", authority_name="Lodi", register_key="lodi-ordinary",
+                register_name="White list", parser="lodi_applicants", source_key="lodi-applicants",
+                population_scope="applicant", reference_date="", resource_url="https://example.org/csv",
+                source_page_url="https://example.org", sha256=rm.PINS["lodi_applicants"][3])
+
+
+def _applicants():
+    rows = [["Title"] + [""]*6, ["Subtitle"] + [""]*6, [""]*7,
+            ["Ragione sociale","Sede Legale","Sede secondaria con rappresentanza stabile in Italia",
+             "Codice Fiscale/Partita IVA","Attività per cui è richiesta l'iscrizione",
+             "Data di presentazione dell'istanza","Esito"]]
+    for i in range(8):
+        result = ("CHIUSA CON PROVV. INTERDITTIVO DI DINIEGO DELL'ISCRIZIONE IN WHITE LIST IL 03/01/2026"
+                  if i < 2 else "in istruttoria")
+        rows.append(["Example "+str(i), "City", "", f"{i:011d}", "Sector", "02/01/2026", result])
+    buf = io.StringIO()
+    csv.writer(buf).writerows(rows)
+    return buf.getvalue().encode()
+
+
+@pytest.mark.parametrize("change", [dict(authority_key="other"),dict(population_scope="listed"),
+                                    dict(register_key="lodi-other"),dict(source_key="wrong"),
+                                    dict(reference_date="2026-09-21"),dict(sha256="0"*64)])
+def test_scope_and_version_before_parser(change):
+    assert rm.eligible(_cfg())
+    assert not rm.eligible(dict(_cfg(),**change))
+
+
+def test_unapproved_body_still_blocked(tmp_path):
+    p = tmp_path / "input.csv"
+    p.write_bytes(_applicants())
+    with pytest.raises(ValueError):
+        rm.parse(p, _cfg())
+    with pytest.raises(worker.EditionReviewRequired):
+        worker.parse_verified({"primary":p}, {}, dict(_cfg(), sha256="f"*64), {}, None)
+
+
+def test_lodi_independent_dates_and_lineage(tmp_path, monkeypatch):
+    cfg = _cfg()
+    body = _applicants()
+    cfg["sha256"] = hashlib.sha256(body).hexdigest()
+    monkeypatch.setitem(rm.PINS, cfg["parser"], (cfg["source_key"], "applicant", len(body),cfg["sha256"]))
+    p = tmp_path / "input.csv"
+    p.write_bytes(body)
+    batch = worker.parse_verified({"primary":p}, {}, cfg, {}, None)
+    assert batch.diagnostics["publication_approved"] is False
+    assert len(batch.records) == 8 and batch.records[0]["identifiers"] == ["00000000000"]
+    assert batch.records[0]["source_fields"]["physical_rows"][0]["row"] == 5
+    assert all(not r["reference_date"] for r in batch.records)
+    assert worker._parser_revision(batch,cfg["parser"]) == "lodi_applicants@"+rm.VERSION
+    json.dumps(batch.records, ensure_ascii=False).encode()
+
+
+@pytest.mark.parametrize("value", [(b"03/01/2026",b"01/01/2026"),(b"Esito",b"Esiti"),
+                                    (b"in istruttoria",b"unexpected"),(b"02/01/2026",b"29/02/2026")])
+def test_bad_dates_status_or_moved_header(value):
+    with pytest.raises((ValueError,RuntimeError)):
+        rm._lodi(_applicants().replace(*value), _cfg())
+
+
+def test_milan_hold_keeps_following_physical_locators():
+    table = [["section"], ["header"], ["bad\udc81"]+[""]*5, ["following"]+[""]*5]
+    assert rm._isolate([table]) == [dict(section=1,row=3,column=1,reason="undefined_cp1252_byte")]
+    assert table[2] == [] and table[3][0] == "following"
+    assert worker._quality_flags({},[],dict(held=[3])) == ["physical_rows_held"]
+    with pytest.raises(ValueError):
+        rm._isolate([[["heading"], ["header"], ["name","", "code\udc81","","",""]]])
