@@ -36,6 +36,33 @@ def check(store, job, previous):
     return dict(rows=len(receipt["records"]), held=len(receipt["diagnostics"]["held_positions"]))
 
 
+def profile(job, store):
+    from collections import Counter
+    import pdfplumber
+    _, _, data = queue._verified_capture(store, dict(url=job["url"], state=job["capture"]))
+    counts = Counter()
+    with pdfplumber.open(io.BytesIO(data)) as pdf:
+        for page in pdf.pages[:200]:
+            counts["pages"] += 1
+            text = page.extract_text() or ""
+            counts["text_pages"] += bool(text.strip())
+            counts["digits"] += len(successor.re.findall(r"(?<!\d)[0-9]{11}(?!\d)", text))
+            counts["fiscal_label"] += bool(successor.re.search("fiscale|partita iva", text, successor.re.I))
+            counts["sections"] += "Sezion" in text
+            for table in page.extract_tables():
+                for raw in table:
+                    if 1 <= len(raw) <= 24:
+                        counts[f"width_{len(raw)}"] += 1
+                        for i, cell in enumerate(raw):
+                            token = "".join((cell or "").split())
+                            if successor.re.fullmatch("[0-9]{11}", token):
+                                counts[f"id_column_{i}"] += 1
+                            elif any(x.isalpha() for x in token):
+                                counts[f"text_column_{i}"] += 1
+            page.close()
+    return dict(counts)
+
+
 def main():
     logging.disable(logging.CRITICAL)
     cfg = StoreConfig.from_env()
@@ -53,6 +80,9 @@ def main():
         except Exception as exc:
             errors += 1
             result = refusal(exc)
+        if job["authority_key"] in {"palermo", "forli-cesena"} and "error" in result:
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                result["profile"] = profile(job, store)
         print("successor_case", job["authority_key"], json.dumps(result, sort_keys=True))
     return int(errors > 0)
 
