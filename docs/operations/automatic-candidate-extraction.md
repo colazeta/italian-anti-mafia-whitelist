@@ -418,3 +418,46 @@ Servono a scegliere i casi per una verifica indipendente del layout. Non
 rimuovono la quarantena e non approvano un nuovo lettore. Nessuno scritto
 nel deposito, nel database o nel registro. Ripristino tramite revert revisionato.
 Verifica locale con `pytest -q tests/test_candidate_receipts.py`.
+
+### Estrazione privata di campi dalle 14 ricevute
+
+Il [riscontro del job 162057742269](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52391733839/job/162057742269)
+ha confermato 14 ricevute su 14 e zero promozioni. Tre PDF eccedevano
+il limite di pagine, sette richiedevano una lettura diversa della griglia
+o delle etichette, due documenti Office si fermavano sulla configurazione
+o sulle attività. Parma e Pordenone avevano ciascuna tre pagine senza
+tabelle. Restano da esaminare visivamente e sono esclusi dall’estrazione.
+
+Per la seconda prova includere solo `[recover-52385071265]` nel messaggio
+di integrazione su `main` con lo script nel diff. Il job esistente
+`replay-916` ricontrolla le 14 ricevute e le acquisizioni congelate.
+Il ramo `review-914` resta in sola lettura. Nessuna nuova richiesta alle
+prefetture. Per Roma, Viterbo e Perugia il limite locale è 400 pagine.
+Gli altri PDF richiedono il numero di pagine già misurato e, per le
+griglie, gli stessi totali di righe e celle. Nessuna modifica ai limiti
+o alle chiavi dei lettori ordinari.
+
+Si conservano separatamente solo coppie denominazione e campo fiscale
+con posizione fisica univoca, lettura nella stessa riga, blocco o fascia
+e controllo formale del singolo identificativo. Le coordinate partono
+da uno e indicano pagina, tabella e riga per le griglie, pagina e ordine
+del blocco per Ascoli e Roma, pagina per Viterbo, tabella o foglio e riga
+per Office. I valori sono quelli letti, con ricomposizione spaziale per
+il testo posizionato. Non si completano frammenti, non si interpreta
+il tipo fiscale, non si assegnano stati o date. Le attività sconosciute
+di Arezzo restano da classificare. I campi possono essere incompleti.
+
+Per ogni documento con almeno una coppia lo script conserva una prova
+`physical_cell_review_52385071265_v1` nel deposito privato delle
+osservazioni con impronte di ricevuta, acquisizione, originale e revisione.
+La chiave deriva dal contenuto. A parità di revisione e risultato il
+riavvio ritrova la stessa chiave. Scrittura condizionale e rilettura
+integrale obbligatorie anche in caso di collisione. I messaggi
+`candidate_cells` riportano soltanto indicatori tecnici e conteggi.
+Verificare 14 tentativi, zero errori e zero promozioni. Un errore
+blocca quel documento e rende negativo il job anche se altri documenti
+hanno già prodotto prove. Zero coppie indica assenza di recupero.
+Le coppie non certificano la completezza, l’identità dell’impresa o
+l’edizione. Ogni quarantena resta in vigore. Un eventuale revert
+revisionato rimuove il percorso e preserva le prove private immutabili.
+Test locale con `PYTHONPATH=src pytest -q tests/test_candidate_receipts.py tests/test_recover_candidate_cells.py`.
