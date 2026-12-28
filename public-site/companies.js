@@ -160,6 +160,10 @@ window.createCompanyIndex=async function(data){
     ['savona-listed',['listed',437,134,'9c836659bdb172982f6f53225de69fd9c356890d1a31687241753af7ed095bfc']],
     ['savona-applicants',['applicant',29,0,'8aa6a54cf13ace64ae60a4a1376b966a8e8acd7500c8a04942fba824bfe21008']]
   ]);
+  const oristanoDated=new Map([
+    ['oristano-listed',['listed',283,353,117,'ba2ff1df3201e92d3785a6d85815af4bacfe20fead56bd80ffb0c368a3e46880','https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-iscritte']],
+    ['oristano-applicants',['applicant',19,19,8,'ae36c6de4d7aff793955996d1ccec36444c285373be787d42ea11edada9d0e36','https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-richiedenti-iscrizione']]
+  ]);
   const seriesLabel=s=>s.documentary?(s.population==='listed'?'Iscrizioni':'Domande'):
     `${populations.get(s.population)||s.population} · ${registerLabel(s.register)}`;
   // Keep each residual cohort as one counted group. Expand only the requested
@@ -186,6 +190,15 @@ window.createCompanyIndex=async function(data){
           s.authority!==n.authority_key||s.register!==n.register_key||s.population!==pin[0]||
           s.date!==n.reference_date||s.url!==n.source_url||
           s.rows.some(row=>!['listed','renewal_update_in_progress'].includes(row.status))||
+          cells.length!==1||item.cells[pin[0]==='applicant'?'documented_request':'withheld']!==n.presences-s.rows.length)throw Error();
+      }else if(n.authority_key==='oristano'&&n.coverage==='documentary_only'){
+        const pin=oristanoDated.get(key);
+        if(!pin||!s||n.date_basis!=='source_reference'||n.reference_date!=='2026-12-09'||
+          n.source_url!==pin[5]||n.population_scope!==pin[0]||n.presences!==pin[1]||n.sha256!==pin[4]||
+          n.digest_basis!=='raw'||s.rows.length>pin[3]||s.total!==pin[2]||
+          s.authority!==n.authority_key||s.register!==n.register_key||s.population!==pin[0]||
+          s.date!==n.reference_date||s.url!==n.source_url||
+          s.rows.some(row=>row.status!==(pin[0]==='listed'?'listed':'pending'))||
           cells.length!==1||item.cells[pin[0]==='applicant'?'documented_request':'withheld']!==n.presences-s.rows.length)throw Error();
       }else if(n.coverage==='documentary_only'&&s){
         const label={listed:'documented_listing',applicant:'documented_request'}[n.population_scope];
@@ -344,7 +357,7 @@ window.createCompanyIndex=async function(data){
         `${fmt(n)} schede consultabili`;
       el('coverage').classList.toggle('partial',partial||documentary);
       el('coverage').hidden=Boolean(national&&!partial&&!documentary);
-      const datedDocumentary=documentary&&scoped.every(s=>savonaDated.has(s.key));
+      const datedDocumentary=documentary&&scoped.every(s=>savonaDated.has(s.key)||oristanoDated.has(s.key));
       el('coverage').innerHTML=datedDocumentary?
         `<strong>${national?totals:`${fmt(n)} schede pubblicabili su ${fmt(sourceRows)} ${unit}`}</strong> · Copertura parziale. Stato attuale non verificato.`+(national?'':` · <a href="${esc(current)}">Mostra tutte le posizioni</a>`):documentary?
         '<strong>Copertura parziale.</strong> Stato attuale non verificato.':

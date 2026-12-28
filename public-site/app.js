@@ -382,6 +382,7 @@ function documentaryNote(rows){
     'novara':'Le iscrizioni ripetute in più settori contano una volta. Le domande provengono da un foglio separato.',
     'ragusa':'Dieci sezioni consultate. Le iscrizioni ripetute contano una volta.',
     'rovigo':'285 iscrizioni verificate e 42 domande documentate in due elenchi separati. Copertura parziale, stato attuale non verificato.',
+    'oristano':'283 posizioni nelle sezioni con intestazione verificata e 19 domande del 9 dicembre. Escluse 70 righe senza intestazione affidabile. Le ripetizioni per settore restano distinte; lo stato attuale non è verificato.',
     'savona':'437 posizioni nell’elenco delle iscritte e 29 nell’elenco delle richiedenti, datati 23 dicembre. Sono incluse diciture di scadenza e rinnovo; i conteggi non attestano iscrizioni attive o domande pendenti.',
     'salerno':'Ogni iscrizione verificata nelle dieci sezioni conta una volta. Per le prime domande la colonna «Stato attuale» è vuota.',
     'sondrio':'Due fogli distinti per iscrizioni e domande. Le iscrizioni ripetute in più settori contano una volta.',
@@ -415,7 +416,7 @@ function presencePanel(seriesKey='all',companies=null){
   const note=documentaryNote(rows);
   const html=rows.map(r=>{
     const observed=r.date_basis==='observation';
-    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?(r.authority_key==='savona'?'Posizioni nell’elenco iscritte':'Iscrizioni riportate'):roles[r.population_scope]||r.population_scope;
+    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?(['savona','oristano'].includes(r.authority_key)?'Posizioni nell’elenco iscritte':'Iscrizioni riportate'):roles[r.population_scope]||r.population_scope;
     const url=prefecturePage({verified_primary_page:r.source_url});
     const corporate=companies?.get(r.source_key);
     const digest={raw:'File originale',bundle:'Insieme di file',semantic:'Contenuto normalizzato'}[r.digest_basis];
@@ -916,7 +917,7 @@ function documentCounts(){
   const cards=DOCUMENT_COUNTS.rows.map(row=>{
     const key=row.name.toLowerCase();
     const url='https://prefettura.interno.gov.it/it/prefetture/'+key+'/evidenza/white-list';
-    const selected=PRESENCES.series.filter(s=>s.authority_key===key&&s.reference_date===row.day&&s.coverage==='corporate_only');
+    const selected=PRESENCES.series.filter(s=>s.authority_key===key&&s.reference_date===row.day&&s.coverage==='documentary_only');
     const admitted=selected.reduce((sum,s)=>sum+s.presences,0);
     lines.push([row.name,row.day,row.listed,row.applicant,'occorrenze documentali',row.note,url,DOCUMENT_COUNTS.proof].join(','));
     const breakdown=row.groups.map(([label,count])=>{
@@ -930,13 +931,13 @@ function documentCounts(){
       <h4>Elenco delle iscritte per ${esc(row.basis)}</h4>
       <dl class="document-groups">${breakdown.join('')}</dl>
       <p>${esc(row.note)}</p>
-      ${selected.length?`<p class="document-admitted">${fmt(admitted)} schede societarie nel registro</p>`:''}
+      ${selected.length?`<p class="document-admitted">${fmt(admitted)} presenze documentali nel registro</p>`:''}
       <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Fonte ufficiale di ${esc(row.name)}</a>
     </article>`;
   });
   return `<details class="pref-gaps" id="document-counts">
     <summary>Oristano e Savona · righe nei documenti · CSV</summary>
-    <p>Qui contiamo le righe dei documenti, incluse le ripetizioni. Il registro nazionale mostra solo le schede societarie verificate per queste edizioni. I conteggi dei documenti non indicano imprese distinte, iscrizioni attive o domande pendenti.</p>
+    <p>Qui contiamo le righe dei documenti, incluse le ripetizioni. Il registro nazionale include solo le posizioni documentali ammesse; le schede societarie ne rappresentano una parte. I conteggi dei documenti non indicano imprese distinte, iscrizioni attive o domande pendenti.</p>
     <div class="source-cards">${cards.join('')}</div>
     <p><a class="btn linkbtn" download="occorrenze-documentali.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(lines.join('\n')+'\n')}">Scarica i conteggi CSV</a></p>
     <p><a class="btn linkbtn" download="dettaglio-elenchi.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(details.join('\n')+'\n')}">Scarica sezioni ed esiti CSV</a></p>

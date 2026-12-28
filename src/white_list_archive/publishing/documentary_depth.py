@@ -160,12 +160,52 @@ def savona_cells(source, group):
     return {"documented_request" if role == "applicant" else "withheld": total-len(group["rows"])}
 
 
+# Oristano: only directly header-bound rows of the 9 December ODS pair.
+# The exact already-distributed company asset still has a 353-row listed source;
+# its 70 unheaded rows are NOT in this national documentary selection.
+ORISTANO_DAY = "2026-12-09"
+ORISTANO_TRIAL = "7d785c4cbb05c4bf203d95b364376688c8377105869955116bccfb744343fc6e"
+ORISTANO_INDEX_SHA = "77183c1b29ce5c47dfd3288a33f54a422ba6ee0c4a48a70783a983c4e3b73a97"
+ORISTANO_COUNTS = {
+    "oristano-listed": ("listed", 283, 353, 117,
+        "ba2ff1df3201e92d3785a6d85815af4bacfe20fead56bd80ffb0c368a3e46880",
+        "https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-iscritte"),
+    "oristano-applicants": ("applicant", 19, 19, 8,
+        "ae36c6de4d7aff793955996d1ccec36444c285373be787d42ea11edada9d0e36",
+        "https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-richiedenti-iscrizione"),
+}
+
+
+def oristano_source(key):
+    role, total, _, _, raw, url = ORISTANO_COUNTS[key]
+    return dict(authority_key="oristano", authority_name="Prefettura di Oristano",
+                register_key="oristano-ordinary", source_key=key, population_scope=role,
+                reference_date=ORISTANO_DAY, presences=total, coverage="documentary_only",
+                date_basis="source_reference", digest_basis="raw", sha256=raw, source_url=url)
+
+
+def oristano_cells(source, group):
+    key = source["source_key"]
+    if key not in ORISTANO_COUNTS:
+        raise ValueError("Unverified Oristano source")
+    role, total, original, limit, _, _ = ORISTANO_COUNTS[key]
+    if (source != oristano_source(key) or not group or group["total"] != original
+            or any(group[a] != source[b] for a,b in (("key","source_key"),
+                ("authority","authority_key"),("register","register_key"),
+                ("population","population_scope"),("date","reference_date"),("url","source_url")))
+            or len(group["rows"]) > limit
+            or any(row["status"] != ("listed" if role == "listed" else "pending") for row in group["rows"])):
+        raise ValueError("Unverified Oristano documentary partition")
+    return {"documented_request" if role == "applicant" else "withheld": total-len(group["rows"])}
+
+
 def validate(rows):
     expected = {s['source_key']: s for key in DECISIONS for s in groups(key)}
     expected.update({key: savona_source(key) for key in SAVONA_COUNTS})
+    expected.update({key: oristano_source(key) for key in ORISTANO_COUNTS})
     for row in rows:
         key = row['source_key']
-        if row['authority_key'] in DECISIONS or row['authority_key'] == "savona" or key in expected:
+        if row['authority_key'] in DECISIONS or row['authority_key'] in {"savona", "oristano"} or key in expected:
             if row != expected.pop(key, None):
                 raise ValueError('Unreviewed external observation')
     if expected:
@@ -230,6 +270,8 @@ def pdf_source(key):
 def source_cells(source, group):
     if source["source_key"] in SAVONA_COUNTS or source["authority_key"] == "savona":
         return savona_cells(source, group)
+    if source["source_key"] in ORISTANO_COUNTS or source["authority_key"] == "oristano":
+        return oristano_cells(source, group)
     role = source["population_scope"]
     label = {"listed": "documented_listing", "applicant": "documented_request"}[role]
     total = source["presences"]

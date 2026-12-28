@@ -34,6 +34,11 @@ def _read(source_key, historical):
     national = json.loads(presences.exports(folder)['presenze.json'])
     series = next(s for s in national['series'] if s['source_key'] == source_key)
     if series.get('coverage') == 'documentary_only':
+        # Oristano's already approved corporate subset remains independently
+        # available. The newly counted documentary residual has no row access.
+        from white_list_archive.publishing.documentary_depth import ORISTANO_COUNTS, oristano_source
+        if source_key in ORISTANO_COUNTS and series == oristano_source(source_key):
+            return _partial_rows(dict(series, coverage='corporate_only', presences=ORISTANO_COUNTS[source_key][3]))
         raise ValueError('Original required for this partial observation')
     if series.get('coverage') == 'corporate_only':
         return _partial_rows(series)
