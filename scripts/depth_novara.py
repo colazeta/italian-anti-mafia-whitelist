@@ -18,6 +18,11 @@ PINS = {
     "listed": ("db8376d3a4fc4994e77f1f6261b482753eba7d2325b66513df6b04e0cd09c6e4", 37064),
     "applicant": ("7374d30bc6d5b7391bc19782b1c0890cfd9cd5a26176bda4739b335b04709edc", 32503),
 }
+# Separate exact current XLSX captures from robot-state 82bd96a6e05a731057e0704d8095c5672abf5c04.
+CURRENT_PINS = {
+    "listed": ("d3b2decb03a5ee578b380fed33dcea7820250669525557ff36ac17c2b92c260f", 36976),
+    "applicant": ("34b7996473522dfddc9b7f5008a0817347720abe4c3ac6b24113f5dcbf351a92", 32566),
+}
 # Protected sparse-grid census, run 51869948818. Bounds refer to encoded cells.
 _HEIGHT = {"listed": 380, "applicant": 246}
 _SHAPE = {"listed": (20, 20, 340), "applicant": (0, 0, 246)}
@@ -41,9 +46,11 @@ def _visible(element):
     return element.get("hidden", "0") in ("0", "false")
 
 
-def _grid(raw, role):
+def _grid(raw, role, *, current=False):
     """Check all coordinates, independently read XML, never expand formatted tails."""
-    stream, height = BytesIO(), _HEIGHT[role]
+    if current:
+        _check(type(raw) is bytes and (sha256(raw).hexdigest(), len(raw)) == CURRENT_PINS[role])
+    stream, height = BytesIO(), None if current else _HEIGHT[role]
     paths = [f"xl/worksheets/sheet{i}.xml" for i in range(1, 4)]
     with ZipFile(BytesIO(raw)) as archive, ZipFile(stream, "w") as clean:
         names = archive.namelist()
@@ -62,6 +69,14 @@ def _grid(raw, role):
             _check(all(spare.find(".//{*}" + tag) is None for tag in ("is", "v", "f")))
         xml = ET.fromstring(archive.read(paths[0]))
 
+    if current:
+        # Keep the original strict complete-cell cross-reader contract. The
+        # new exact workbook shape is derived from its encoded bounded rows,
+        # not guessed from the previous edition or from formatted Excel tails.
+        row_ids = [int(r.get("r")) for r in xml.iterfind("{*}sheetData/{*}row")]
+        _check(0 < len(row_ids) <= 600 and len(row_ids) == len(set(row_ids)))
+        height = max(row_ids)
+        _check(1 <= height <= 600 and set(row_ids) == set(range(1, height + 1)))
     _check(all(_visible(c) and float(c.get("width", "1")) > 0 for c in xml.iterfind(".//{*}col")
                if int(c.get("min")) <= 7))
     masked, formulas, physical = set(), set(), {}
@@ -110,7 +125,10 @@ def _grid(raw, role):
     finally:
         book.close()
     shape = Counter(min(2, sum(probe.cell_shape(v) != "blank" for v in row)) for row in rows)
-    _check(tuple(shape[i] for i in range(3)) == _SHAPE[role])
+    if not current:
+        _check(tuple(shape[i] for i in range(3)) == _SHAPE[role])
+    else:
+        _check(sum(shape.values()) == height)
     return rows, masked, formulas, stream.getvalue()
 
 
