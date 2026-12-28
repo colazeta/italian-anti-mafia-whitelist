@@ -83,3 +83,32 @@ scadenza amministrativa certa o assenza dall'elenco. Il rapporto emette soltanto
 conteggi per categoria, nessuna data individuale o identificativo; non cambia
 la partizione, gli stati, i campi, la versione delle osservazioni o la scelta
 per la pubblicazione. Serve una nuova rilettura protetta sul codice integrato.
+
+### Venezia: riscontro protetto del 28 dicembre e note delle iscrizioni
+
+La [rilettura integrata](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52281925514/job/161686799372)
+ha confermato che **tutti i 798 gruppi iscritti** sospesi al controllo temporale
+presentano entrambe le date anteriori al 18 dicembre; la singola sospensione
+tra le domande riguarda la prima data dopo il documento. Conteggi, impronte
+individuali e partizione sono invariati. Il dato non prova la decadenza delle
+posizioni, né il rinnovo, né la loro validità.
+
+La fonte istituzionale descrive la procedura di permanenza nell'elenco; una
+[precedente edizione del 9 ottobre](https://prefettura.interno.gov.it/sites/default/files/101/2026-10/whitelist_0.pdf)
+presenta anche le diciture `DATA_ISCRIZIONE` e `DATA_VALIDITA`. Non trasferirle
+all'edizione del 18 dicembre senza rilettura. Il nuovo controllo ricostruisce
+la geometria dell'unica intestazione della prima pagina e la confronta con
+PDFium. Soltanto per le 798 sospensioni precedenti al documento, con righe
+concordanti, produce una tabella congiunta di diciture d'intestazione
+(iscrizione/validità, iscrizione/scadenza, non attribuibili o non verificate),
+nota univoca (marcatore letterale di aggiornamento, vuota, altra, non attribuita)
+e durata di 365 o 366 giorni oppure altra durata. In caso di discordanza
+sull'intestazione, non attribuisce né intestazione né nota.
+
+Il controllo non restituisce testo libero, date, identità o riferimenti
+individuali: ogni categoria aggregata è predefinita e la somma deve coincidere
+con le sospensioni `both_dates_before_document`. Le date rimangono prive di
+attribuzione amministrativa e le righe conservano stato, partizione, impronte
+e selezione già approvati. Nessuna autorizzazione aggiuntiva alla diffusione.
+Prima di proporre un nuovo trattamento occorre la rilettura protetta del codice
+integrato e un distinto esame delle diciture e della disciplina applicabile.

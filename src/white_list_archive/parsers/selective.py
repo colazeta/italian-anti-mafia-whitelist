@@ -115,14 +115,15 @@ def savona(body, role, cfg):
     return partition(cfg, items)
 
 
-def read(body, cfg, *, calendar_counts=None):
+def read(body, cfg, *, calendar_counts=None, calendar_context_counts=None):
     key, role = cfg["authority_key"], cfg["population_scope"]
     if cfg != config(key, role, cfg["reference_date"]) or sha256(body).hexdigest() != cfg["sha256"]:
         raise ValueError("Unexpected selective input")
     if key == "venezia":
         from .venezia_selective import read as venezia
-        return venezia(body, cfg, calendar_counts=calendar_counts)
-    if calendar_counts is not None:
+        return venezia(body, cfg, calendar_counts=calendar_counts,
+                       calendar_context_counts=calendar_context_counts)
+    if calendar_counts is not None or calendar_context_counts is not None:
         raise ValueError("Calendar diagnostic requires Venezia")
     return oristano(body, role) if key == "oristano" else savona(body, role, cfg)
 

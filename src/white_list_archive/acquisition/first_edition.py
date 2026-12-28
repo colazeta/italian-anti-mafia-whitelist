@@ -315,12 +315,17 @@ def selective_review(key, originals, day=None):
     for role in ROLES:
         cfg = config(key, role, day)
         calendar_counts = Counter() if key == "venezia" else None
+        calendar_context_counts = Counter() if key == "venezia" and role == "listed" else None
         if calendar_counts is None:
             rows, counts = read(originals[role], cfg)
         else:
-            rows, counts = read(originals[role], cfg, calendar_counts=calendar_counts)
+            rows, counts = read(originals[role], cfg, calendar_counts=calendar_counts,
+                                calendar_context_counts=calendar_context_counts)
             if sum(calendar_counts.values()) != counts.get("calendar", 0):
                 raise ValueError("Incomplete Venezia calendar partition")
+            if (calendar_context_counts is not None
+                    and sum(calendar_context_counts.values()) != calendar_counts.get("both_dates_before_document", 0)):
+                raise ValueError("Incomplete Venezia calendar context")
         records.extend(rows)
         sources.append({k: cfg[k] for k in ("source_key","authority_key","register_key",
                         "population_scope","reference_date","sha256","parser")})
@@ -328,6 +333,8 @@ def selective_review(key, originals, day=None):
                             statuses=dict(Counter(r["source_status"] for r in rows)))
         if calendar_counts is not None:
             result[role]["calendar_hold_reasons"] = dict(calendar_counts)
+        if calendar_context_counts is not None:
+            result[role]["calendar_hold_context"] = dict(calendar_context_counts)
     meta = dict(record_count=len(records), source_count=2, sources=sources,
                 authority_count=1, authority_counts={key:len(records)},
                 register_count=1, register_counts={key+"-ordinary":len(records)},
