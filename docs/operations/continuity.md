@@ -16,6 +16,12 @@
 - Verified delta and exclusions / integrated SHA and main CI / deployed revision and smoke test
 - Blocker or decision / next reproducible check / rollback
 
+## Cell-level exceptions after #969
+
+[Verified balance](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52367773517/job/161975778893) confirmed Novara and left 710 pending. Rovigo has 42 documentary applications (#861) and only 37 accepted identifier cells. Preserve the five holds from #848 without guessing codes. Terni has formulas in the fiscal column. Audit the XML and workbook positions, discard all computed code values and hold the entire affected group on any conflict.
+
+Read held_formula, held_conflict and held_documentary alongside pending, no_field and valid_rows. A held field has a verified negative decision, with no usable identifier attributed. Do not equate complete inspection with complete identification. Only the protected run linked in #808 establishes actual counts. No public promotion or status inference follows.
+
 ## Residual verification after #967
 
 [Audit on 1162c48](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52365038231/job/161966422540) matched all 79,728 cards to audited series. Among 5,360 minimal positions, 4,130 had detailed coverage, 266 receipt only and 964 remained open. These are aggregate partitions, not person-level links. Recompute on main.
@@ -71,9 +77,3 @@ The national audit uses existing main push triggers, UTC and evidence-archive re
 ### Lecco successor source-only comparison (28 December)
 
 The selected September pair contains 230 listed-series and 26 application-series observations. Both role-specific attachment URLs now have new, distinct captures in the 28 December robot-state (`82bd96a6e05a731057e0704d8095c5672abf5c04`), while the configured September originals still return the old bytes. Read the five pinned catalogue captures (landing, two current and two selected originals) in the existing protected External source review job. Compare only the date-anchor and full-cell agreement counts within the previously reviewed rectangle geometry; a prior denominator mismatch, uncertain layout, incompatible outcome or date is a hold, not an administrative event. Strict visible All.A/All.B update labels are separate from PDF margin date cues. The historic parser, selection, personal-field review and public release remain unchanged. No source edition is automatically promoted; next review depends on actual protected output.
-
-### Cell-level exceptions after #969
-
-[Verified balance](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52367773517/job/161975778893) confirmed Novara and left 710 pending. Rovigo has 42 documentary applications (#861) and only 37 accepted identifier cells. Preserve the five holds from #848 without guessing codes. Terni has formulas in the fiscal column. Audit the XML and workbook positions, discard all computed code values and hold the entire affected group on any conflict.
-
-Read held_formula, held_conflict and held_documentary alongside pending, no_field and valid_rows. A held field has a verified negative decision, with no usable identifier attributed. Do not equate complete inspection with complete identification. Only the protected run linked in #808 establishes actual counts. No public promotion or status inference follows.
