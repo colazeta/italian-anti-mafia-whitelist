@@ -452,3 +452,16 @@ domande candidate (Asti, Viterbo e Foggia) e 15 da chiarire. Per le altre
 85 autorità l’assenza di una coppia confrontabile non certifica la
 tempestività. Il controllo si esegue nella coda già programmata senza
 nuove acquisizioni, scritture, dipendenze SQL o pubblicazione di righe.
+
+### Nuovo push durante il controllo del 28 dicembre
+
+Nel [controllo interrotto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52337331788/job/161871431369)
+la coda aveva già scaricato `386ff5e` quando la preparazione più recente
+è passata a `cb47e99`. Il nuovo commit mancava nella copia locale.
+Solo dopo aver accertato il cambio degli ingressi del precedente censimento,
+la coda può verificare tramite GitHub che il nuovo push attivo del medesimo
+workflow su main abbia per unico genitore la revisione locale. Se il
+riscontro è esatto attende il completamento. Il nuovo controllo scarica main
+e ripete tutte le verifiche di compatibilità. Nessun recupero di dati dal
+commit sconosciuto, nessuna autorizzazione, nessun invio al pubblico.
+Restano bloccanti le prove mancanti, i rami divergenti e i tentativi falliti.
