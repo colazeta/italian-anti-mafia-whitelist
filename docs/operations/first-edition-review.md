@@ -442,7 +442,9 @@ privato entrambi i nuovi originali osservati il 28 dicembre alle 13:38 UTC:
 
 Il controllo si arrestava a `review_pins`. Sostituire esclusivamente le due
 ricevute da acquisire, mantenendo immutate le impronte delle coppie storiche
-nel lettore. Non attribuire una data di edizione dall'ora HTTP o dal percorso.
+nel lettore. Il riesame privato del 18 dicembre conserva le proprie ricevute e
+impronte, indipendenti dai vincoli correnti. Non attribuire una data di edizione
+dall'ora HTTP o dal percorso.
 La nuova coppia esatta ammette una misura della griglia effettiva entro i
 massimi della coppia del 18 dicembre (1.243 × 10, tre fogli; 93 × 6, due fogli);
 i due lettori devono riconciliare ogni cella e non ereditano l'eccezione della
