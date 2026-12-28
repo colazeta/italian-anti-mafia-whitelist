@@ -247,7 +247,7 @@ class AccessBalanceTest(unittest.TestCase):
     def test_ordered_gap_only_emits_the_unambiguous_side(self):
         from collections import Counter
         from white_list_archive.acquisition.rovigo_intake import _single_gap_review
-        right = [((0, 1, 2), ("Company", str(10000000000+i), "01/02/2025")) for i in range(10)]
+        right = [((0, 1, 2), ("Company Srl", str(10000000000+i), "01/02/2025")) for i in range(10)]
         pools = [Counter(cells[1] for _, cells in right)] * 2
         readings = {"native": right + [None], "docbook": right}
         fiscal = []
@@ -257,3 +257,4 @@ class AccessBalanceTest(unittest.TestCase):
         result = _single_gap_review(left, right, pools, readings, True, fiscal=fiscal)
         self.assertEqual(len(fiscal), result["candidate_keys"])
         self.assertEqual(len(fiscal), 10)
+        self.assertEqual(fiscal[0], ("Company Srl", "10000000000"))
