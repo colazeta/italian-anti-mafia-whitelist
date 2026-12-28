@@ -303,3 +303,22 @@ Non si registra l'URL, il messaggio o il corpo della risposta. Una risposta
 si aggirano rifiuti. Il riepilogo segnala esplicitamente le osservazioni
 trattenute per recupero fallito, senza attribuire loro nuove posizioni.
 La quadratura per serie e nazionale e i pin delle fonti non cambiano.
+
+### Gorizia · pagina delle domande (#723)
+
+Nel [censimento di riferimento](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52378602808/job/162012990741)
+le dieci domande del registro ordinario risultavano prive di localizzazione.
+Il replay riguarda esclusivamente `gorizia-applicants` del 13 settembre 2026.
+Il lettore verifica l’impronta del PDF, le due pagine, l’unicità di ogni
+ancora identificativa e la corrispondenza delle denominazioni e delle date.
+Solo dopo il confronto letterale con la selezione si conta la pagina
+dell’ancora. L’ordine delle osservazioni non determina una riga fisica.
+
+Nel job National semantic census verificare la voce `Source replay gorizia-applicants`
+e il totale di `gorizia-ordinary` per la popolazione `applicant`. Una fonte
+irraggiungibile o con impronta diversa lascia il residuo in sospeso. I test
+sintetici non attestano un recupero sul PDF originale. Le iscritte nel DOCX
+restano fuori da questa verifica. Il riepilogo contiene solo aggregati.
+
+Il job installa anche `python-docx`, già compreso nelle dipendenze del progetto,
+perché il modulo condiviso di Gorizia lo importa al caricamento.
