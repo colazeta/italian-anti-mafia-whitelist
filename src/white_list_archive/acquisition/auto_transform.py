@@ -497,26 +497,35 @@ def _require_edition_review(path: Path, parser_name: str, progress: dict[str, An
     raise EditionReviewRequired("Unknown edition requires explicit parser compatibility review")
 
 
+def parse_verified(paths, job, cfg, progress, registry):
+    progress["stage"] = "parser_compatibility"
+    if cfg["parser"] in {"lodi_listed", "lodi_applicants", "milano_combined"}:
+        _require_edition_review(paths["primary"], cfg["parser"], progress)
+    progress["stage"] = "parsing"
+    source_input = paths["primary"] if job["config"].get("resources") is None else paths
+    batch = registry._parse_source(source_input, cfg)
+    if not isinstance(batch.records, list) or not batch.records:
+        raise ValueError("Parser returned no source observations")
+    return batch
+
+
 def transform_one(
     job: dict[str, Any],
     *,
     store: Any,
     dsn: str,
+    archive_only: bool = False,
     code_revision: str,
     authority_registry: Path,
     series_registry: Path,
     progress: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Persist capture provenance, then parser observations in separate transactions."""
-    from white_list_archive.acquisition.archive_first import ArchivedCapture
-    from white_list_archive.persistence.archived_capture import persist_archived_capture
-    from white_list_archive.persistence.parse_snapshot import persist_parse_snapshot
-    from white_list_archive.persistence.source_series_registration import ensure_registered_source_series
     from white_list_archive.publishing import public_national_registry as registry
     from white_list_archive.publishing.frozen_release import configuration_sha256
     from white_list_archive.storage.evidence import object_key
 
-    if not dsn or _HEX40.fullmatch(code_revision) is None:
+    if (not archive_only and not dsn) or _HEX40.fullmatch(code_revision) is None:
         raise ValueError("Private database and exact source code revision are required")
     progress = progress if progress is not None else {}
     cfg = _parse_config(job)
@@ -537,6 +546,30 @@ def transform_one(
             verified[label] = (manifest, receipt)
             paths[label] = path
 
+        if archive_only:
+            from white_list_archive.storage.private_observations import save_snapshot
+            batch = parse_verified(paths, job, cfg, progress, registry)
+            progress["stage"] = "snapshot_persistence"
+            payload = {
+                "schema_version": 1, "source_key": job["source_key"],
+                "configuration": cfg, "code_revision": code_revision,
+                "parser_revision": _parser_revision(batch, cfg["parser"]),
+                "inputs": {k: {"capture_id": m["capture_id"], "sha256": m["sha256"],
+                               "catalogue_digest": r["catalogue_record_sha256"]}
+                           for k, (m, r) in verified.items()},
+                "records": batch.records, "diagnostics": batch.diagnostics,
+                "publication_approved": False,
+            }
+            digest = save_snapshot(store, payload)
+            return dict(source_key=job["source_key"], status="parsed_private_review_required",
+                        records=len(batch.records), fiscal_audit=fiscal_counts(batch.records),
+                        qa_flags=_quality_flags(job["config"], batch.records, batch.diagnostics),
+                        archive_readback="verified", snapshot_sha256=digest, publication_approved=False)
+
+        from white_list_archive.acquisition.archive_first import ArchivedCapture
+        from white_list_archive.persistence.archived_capture import persist_archived_capture
+        from white_list_archive.persistence.parse_snapshot import persist_parse_snapshot
+        from white_list_archive.persistence.source_series_registration import ensure_registered_source_series
         for label in sorted(verified):
             manifest, receipt = verified[label]
             content_receipt = {
@@ -603,16 +636,9 @@ def transform_one(
                 "publication_approved": False,
             }
 
-        progress["stage"] = "parser_compatibility"
-        if cfg["parser"] in {"lodi_listed", "lodi_applicants", "milano_combined"}:
-            _require_edition_review(paths["primary"], cfg["parser"], progress)
-        progress["stage"] = "parsing"
-        source_input = paths["primary"] if job["config"].get("resources") is None else paths
         started_at = datetime.now(timezone.utc)
-        batch = registry._parse_source(source_input, cfg)
+        batch = parse_verified(paths, job, cfg, progress, registry)
         completed_at = datetime.now(timezone.utc)
-        if not isinstance(batch.records, list) or not batch.records:
-            raise ValueError("Parser returned no source observations")
         version = _parser_revision(batch, cfg["parser"])
         progress["stage"] = "snapshot_persistence"
         with private_connection(dsn) as conn:
@@ -689,6 +715,7 @@ def quarantine_console_summary(outcomes: list[dict], *, report_persistence_faile
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive-only", action="store_true")
     parser.add_argument("--state", required=True, type=Path)
     parser.add_argument("--source-config", required=True, type=Path)
     parser.add_argument("--authority-registry", type=Path, default=Path("data/source_registry/territorial_authorities.csv"))
@@ -705,10 +732,10 @@ def main(argv: list[str] | None = None) -> int:
     jobs, deferred = select_reviewed_jobs(state, config, shard=args.shard, shards=args.shards)
     import os
     from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
-    dsn = os.environ.get("EVIDENCE_DATABASE_URL", "")
+    dsn = "" if args.archive_only else os.environ.get("EVIDENCE_DATABASE_URL", "")
     if _HEX40.fullmatch(args.code_revision) is None:
         raise SystemExit("An exact checked-out Git revision is required")
-    blocker = "private_database_writer_unavailable" if jobs and not dsn else None
+    blocker = "private_database_writer_unavailable" if jobs and not dsn and not args.archive_only else None
     store = None
     if jobs and blocker is None:
         try:
@@ -732,7 +759,7 @@ def main(argv: list[str] | None = None) -> int:
         progress = {"stage": "preflight"}
         try:
             outcomes.append(with_bounded_retry(lambda: transform_one(
-                job, store=store, dsn=dsn,
+                job, store=store, dsn=dsn, archive_only=args.archive_only,
                 code_revision=args.code_revision,
                 authority_registry=args.authority_registry,
                 series_registry=args.series_registry, progress=progress,
@@ -786,6 +813,7 @@ def main(argv: list[str] | None = None) -> int:
         },
         "publications": 0,
         "source_quality_flags": sum(bool(row.get("qa_flags")) for row in outcomes),
+        "archive_verified": sum(row.get("archive_readback") == "verified" for row in outcomes),
         "database_verified": sum(row.get("database_readback") == "verified" for row in outcomes),
     }
     report_failure = ageing_failure
@@ -811,6 +839,7 @@ def main(argv: list[str] | None = None) -> int:
     print(json.dumps({
         **quarantine_console_summary(outcomes, report_persistence_failed=report_persistence_failed),
         "changed_sources": report["changed_sources"],
+        "archive_verified": report["archive_verified"],
         "transformed_private": report["transformed"],
         "reused": report["reused"],
         "quarantined": report["quarantined"],
