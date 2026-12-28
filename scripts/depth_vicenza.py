@@ -168,7 +168,7 @@ def _day(value):
     return intake._date(value)
 
 
-def _analyse(rows, role, veto=frozenset(), *, cutoff=_CAPTURE):
+def _analyse(rows, role, veto=frozenset(), *, cutoff=_CAPTURE, accepted=None):
     names, identifiers, reasons = Counter(), Counter(), Counter()
     groups = defaultdict(list)
     for section, merged, row in rows:
@@ -208,6 +208,8 @@ def _analyse(rows, role, veto=frozenset(), *, cutoff=_CAPTURE):
                 or (role == "listed" and identifiers[row["identifier"].lstrip("0")] != n)):
             reasons["collision"] += n
         else:
+            if accepted is not None:
+                accepted.append(row)
             count += 1
             reasons["repeated"] += n - 1
     _require(count + sum(reasons.values()) == len(rows))
