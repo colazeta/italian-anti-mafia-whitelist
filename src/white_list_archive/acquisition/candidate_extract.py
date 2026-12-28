@@ -461,6 +461,7 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
            "status": "extracted_candidate_for_review", "records": len(batch.records),
            "qa_flags": flags, "private_readback": True, "publication_approved": False}
     if candidate_parser == candidate_pdf_tables.NAME:
+        out["grid_v2_layout"] = job["authority_key"] in {"lecce", "messina", "torino", "pisa"}
         out["held_grid_rows"] = len(batch.diagnostics["held_positions"])
     return out
 
@@ -476,7 +477,7 @@ def _public(report: dict) -> dict:
                   "current_check_files", "current_check_attempts",
                   "historical_files", "historical_attempts",
                   "reused_quarantines", "unverified_attempts", "new_grid_documents",
-                  "new_grid_candidates", "new_grid_held_rows", "new_grid_partial_documents"):
+                  "new_grid_candidates", "new_grid_v2_documents", "new_grid_v2_rows", "new_grid_held_rows", "new_grid_partial_documents"):
         if field in report:
             result[field] = report[field]
     return result
@@ -542,6 +543,8 @@ def main(argv: list[str] | None = None) -> int:
              and "held_grid_rows" in r]
     report = {
         "new_grid_documents": len(grids),
+        "new_grid_v2_documents": sum(bool(r.get("grid_v2_layout")) for r in grids),
+        "new_grid_v2_rows": sum(r["records"] for r in grids if r.get("grid_v2_layout")),
         "new_grid_candidates": sum(r["records"] for r in grids),
         "new_grid_held_rows": sum(r["held_grid_rows"] for r in grids),
         "new_grid_partial_documents": sum("incomplete_physical_coverage" in r["qa_flags"] for r in grids),
