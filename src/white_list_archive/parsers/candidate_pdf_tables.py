@@ -115,12 +115,12 @@ def explicit_header(row, role):
     def slots(pattern):
         return [i for i, label in enumerate(labels) if re.fullmatch(pattern, label)]
 
-    names = slots(r"ragionesociale|denominazione(?:sociale|impresa)?")
-    fiscal = r"(?:codicefiscale|codfisc|cf|partitaiva|piva|pi)"
-    ids = slots(fiscal + "(?:o?" + fiscal + ")?")
-    starts = slots(r"data(?:di|d)?iscrizione")
-    ends = slots(r"(?:data)?(?:di)?scadenza(?:dell|di)?(?:iscrizione)?")
-    requests = slots(r"data(?:di)?(?:presentazione|ricezione|prima)?(?:dell|della)?(?:istanza|domanda|richiesta)(?:diiscrizione)?")
+    names = slots(r"ragionesociale(?:dellimpresa)?|denominazione(?:sociale|impresa|dellimpresa)?|ditta|impresa|denominazioneragionesociale")
+    fiscal = r"(?:codicefiscale|codfiscale|codfisc|cf|partitaiva|piva|pi)"
+    ids = slots(fiscal + "(?:(?:o|e|oppure)?" + fiscal + ")?")
+    starts = slots(r"data(?:di|d)?(?:prima)?iscrizione(?:inwhitelist|nellelenco)?")
+    ends = slots(r"(?:data)?(?:di)?scadenza(?:dell|della|di|d)?(?:iscrizione|validita)?")
+    requests = slots(r"data(?:di)?(?:presentazione|ricezione|prima|presentazionedella)?(?:dell|della|di)?(?:istanza|domanda|richiesta)(?:diiscrizione)?")
     if len(names) != 1 or len(ids) != 1:
         return None
     if role == "listed" and len(starts) == len(ends) == 1:
