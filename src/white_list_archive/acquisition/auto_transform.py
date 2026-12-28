@@ -6,6 +6,8 @@ A changed document has an unknown administrative reference date until reviewed.
 """
 from __future__ import annotations
 
+from white_list_archive.semantic.fiscal_audit import measure as fiscal_counts
+
 import argparse
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -594,6 +596,7 @@ def transform_one(
                 "source_key": job["source_key"],
                 "status": "reused_private_interpretation",
                 "records": len(records),
+                "fiscal_audit": fiscal_counts(records),
                 "qa_flags": _quality_flags(job["config"], records, diagnostics),
                 "database_readback": "verified",
                 "database_tls_verified": True,
@@ -640,6 +643,7 @@ def transform_one(
             "source_key": job["source_key"],
             "status": "parsed_private_review_required",
             "records": len(batch.records),
+            "fiscal_audit": fiscal_counts(batch.records),
             "qa_flags": _quality_flags(job["config"], batch.records, batch.diagnostics),
             "database_readback": "verified",
             "database_tls_verified": True,
