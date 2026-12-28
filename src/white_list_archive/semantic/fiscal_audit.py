@@ -87,6 +87,30 @@ def key(row):
                                   "population_scope", "reference_date"))
 
 
+# Full source pins for the six separately verified receipts from job 161698447137.
+# No field or distinct count is extrapolated to a successor or across cohorts.
+RECEIPTS = {
+    "isernia": ("listed", 42, 42, "5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b"),
+    "la-spezia": ("applicant", 13, 12, "c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7"),
+    "siena": ("listed", 14, 14, "219f281e59707e60301674589ded240346e462fd5b016a06b77288c07bbc6dc7"),
+    "trieste": ("listed", 39, 39, "a3dcb7c53d445acccdd5aea389f170d376be327257f16588de8a80b03f9ecfeb"),
+    "verbano-cusio-ossola": ("applicant", 73, 73, "b4b778d73dc4c9fe785af68b48317b3a18397302b02020f0d52abe642a1890e5"),
+    "vercelli": ("listed", 85, 85, "33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43"),
+}
+
+
+def receipt(item):
+    area = item["authority_key"]
+    if area in RECEIPTS:
+        role, count, passed, digest = RECEIPTS[area]
+        if (item.get("sha256") == digest and item["presences"] == count
+                and item["population_scope"] == role and item["reference_date"] == "2026-12-26"
+                and item["source_key"] == area + "-observed-20261226"
+                and item["register_key"] == area + "-white-list"):
+            return count, passed
+    return 0, 0
+
+
 def reconcile(authorities, series, records):
     from white_list_archive.publishing.structural_rows import excluded
     from white_list_archive.semantic.ferrara_sections import section_link
@@ -103,6 +127,8 @@ def reconcile(authorities, series, records):
         history.append(row)
     by_area = {a: [] for a in authorities}
     totals = Counter()
+    private = Counter()
+    passed = Counter()
     seen = set()
     for item in series:
         k = key(item)
@@ -114,12 +140,21 @@ def reconcile(authorities, series, records):
             if len(groups[k]) != item["presences"]:
                 raise ValueError("Fiscal denominator drift")
             by_area[k[0]].extend(groups[k])
+        else:
+            count, valid = receipt(item)
+            private[k[0]] += count
+            passed[k[0]] += valid
 
     def summary(rows, total):
         return dict(measure(rows), presences=total, unmeasured=total-len(rows))
 
     areas = {a: summary(rows, totals[a]) for a, rows in sorted(by_area.items())}
     active = summary([r for rows in by_area.values() for r in rows], sum(totals.values()))
+    for area, metrics in [*areas.items(), (None, active)]:
+        n = private[area] if area else sum(private.values())
+        metrics["receipt_rows"] = n
+        metrics["receipt_numeric_pass"] = passed[area] if area else sum(passed.values())
+        metrics["pending"] = metrics["unmeasured"] - n
     return dict(authorities=areas, selected=active, historical=measure(history))
 
 
@@ -139,9 +174,9 @@ def main(path):
         print(group, json.dumps(result[group], sort_keys=True))
     with open(os.environ.get("GITHUB_STEP_SUMMARY", os.devnull), "a") as out:
         print("## Audit fiscale nazionale\n", file=out)
-        print("Serie correnti confrontabili con lo storico. Le righe non misurate restano fuori dai conteggi fiscali. "
+        print("Serie correnti confrontabili con lo storico. Ricevute riservate separate dai conteggi di dettaglio. Pending indica le altre righe da verificare. "
               "CF e IVA richiedono evidenza specifica. Nessuna attribuzione di titolarità.\n", file=out)
-        fields = ["presences", "unmeasured", "rows", "names", "with_token", "cf", "vat", "both",
+        fields = ["presences", "pending", "receipt_rows", "receipt_numeric_pass", "rows", "names", "with_token", "cf", "vat", "both",
                   "mixed_number", "valid_rows", "distinct_valid", "recoverable", "unresolved", "no_field"]
         print("Autorità | " + " | ".join(fields), file=out)
         print(" | ".join(["---"] * (len(fields)+1)), file=out)
@@ -149,7 +184,7 @@ def main(path):
             if not re.fullmatch("[a-z0-9_-]+", area, re.I):
                 raise ValueError("Invalid area")
             print(" | ".join([area] + [str(metrics[f]) if metrics["rows"] or f in
-                  ("presences", "unmeasured", "rows") else "—" for f in fields]), file=out)
+                  ("presences", "pending", "receipt_rows", "receipt_numeric_pass", "rows") else "—" for f in fields]), file=out)
             print("fiscal_area", area, json.dumps(metrics, sort_keys=True))
 
 
