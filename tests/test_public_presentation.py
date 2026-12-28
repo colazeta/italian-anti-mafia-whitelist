@@ -205,3 +205,31 @@ def test_robot_public_baseline_rejects_mismatched_snapshot(monkeypatch, tmp_path
     monkeypatch.setattr(robots, 'MONITORING', path)
     with pytest.raises(ValueError, match='selected release ledger'):
         robots._selected_public_sources()
+
+
+def test_venezia_marker_only_appears_for_the_exact_selected_list():
+    script = r"""
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const file=fs.readFileSync('public-site/app.js','utf8');
+const source=file.slice(file.indexOf('const VENEZIA_MARKER = '),file.indexOf('\nfunction presencePanel('));
+const ctx={fmt:n=>new Intl.NumberFormat('it-IT').format(n),esc:String,displayDate:x=>x};
+vm.runInNewContext(source+'\n;globalThis.marker=VENEZIA_MARKER;globalThis.panel=veneziaMarkerPanel;',ctx);
+const m=ctx.marker, listed={authority_key:'venezia',source_key:m.source_key,population_scope:'listed',
+ coverage:'documentary_only',date_basis:'source_reference',digest_basis:'raw',source_url:m.official_policy,
+ reference_date:m.day,sha256:m.source_sha256,presences:m.selected_presences};
+const applicant={...listed,source_key:'venezia-applicants',population_scope:'applicant',presences:251};
+const html=ctx.panel([listed,applicant],'venezia');
+assert.match(html,/479 diciture di aggiornamento/);assert.match(html,/798 posizioni/);
+assert.match(html,/1\.?499 presenze/);assert.match(html,/CSV conteggio/);
+assert.equal(ctx.panel([applicant],'venezia'),''); assert.equal(ctx.panel([],'venezia'),'');
+for(const change of [{reference_date:'2026-12-19'},{sha256:'other'},{presences:1615},
+ {coverage:'published'},{date_basis:'observation'},{source_url:'https://example.test'}]){
+ assert.equal(ctx.panel([{...listed,...change},applicant],'venezia'),'');
+}
+assert.equal(ctx.panel([listed,{...applicant,authority_key:'another'}],'venezia'),'');
+assert.equal(ctx.panel([listed],'venezia'),html);
+assert.equal(ctx.panel([listed,applicant],'all'),'');
+"""
+    subprocess.run(['node', '-e', script], cwd=ROOT, check=True)

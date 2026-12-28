@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "authority": "venezia",
+  "source_key": "venezia-listed",
+  "population_scope": "listed",
+  "day": "2026-12-18",
+  "raw_sha256": "c27afbd0209b87e69158c39c8119fecb5222e20083d86e29b14c2184ada9e87d",
+  "records_sha256": "a3477ea6ecd5bea8e99a3edbc37cd65a56039b76335ac7988dfc70d3b6ed78eb",
+  "trial_sha256": "ce07759cd6a79d39c42280736fee502fd56e00c70fc08eb6a25cfd8d2ac6d3ed",
+  "packet_sha256": "8cc6dc4ceccc34e8bd3e264e9700826745740f94e9e341b104f7fc6c6679cf16",
+  "code_revision": "5b94bbb9ac2b5ff5d1fd44ed00c0f63af6fabac9",
+  "verification_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52287557783/job/161702913551",
+  "official_policy_url": "https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list",
+  "selected_presences": 1499,
+  "eligible_cohort": 798,
+  "observed_update_marker": 479,
+  "other_or_unclassified": 319,
+  "decision": "non_linkable_aggregate_only"
+}

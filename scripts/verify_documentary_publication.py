@@ -176,6 +176,55 @@ def status_identities():
             for row in status_totals()}
 
 
+# A distinct, non-linkable marker count, not a row status or a new selection.
+VENEZIA_MARKER_PIN = "49f4fea1edec878e4a95b52fd3d4885c3828960dbceb915a2f1e365d5d3be5e0"
+VENEZIA_MARKER_DATA = re.compile(rb"^const VENEZIA_MARKER = (.+); // evidence-bound marker aggregate$", re.M)
+
+
+def venezia_marker_row(proof, census, trial, pin):
+    from white_list_archive.publishing.documentary_depth import (
+        VENEZIA_DAY, VENEZIA_URL, venezia_proof_counts,
+    )
+    if digest(canonical(proof)) != VENEZIA_MARKER_PIN:
+        raise ValueError('Unverified Venezia marker receipt')
+    selected = venezia_proof_counts(census, trial, pin)['venezia-listed']
+    source = census['roles']['listed']
+    cohort, marker, other = (proof[k] for k in ('eligible_cohort', 'observed_update_marker', 'other_or_unclassified'))
+    if (set(proof) != {'schema_version','authority','source_key','population_scope','day','raw_sha256',
+                      'records_sha256','trial_sha256','packet_sha256','code_revision','verification_url',
+                      'official_policy_url','selected_presences','eligible_cohort','observed_update_marker',
+                      'other_or_unclassified','decision'}
+            or proof['schema_version'] != 1 or proof['authority'] != 'venezia'
+            or proof['source_key'] != 'venezia-listed' or proof['population_scope'] != 'listed'
+            or proof['day'] != VENEZIA_DAY or proof['official_policy_url'] != VENEZIA_URL
+            or proof['raw_sha256'] != source['sha256'] or proof['records_sha256'] != source['records_sha256']
+            or proof['trial_sha256'] != census['trial_sha256'] or proof['packet_sha256'] != census['packet_sha256']
+            or proof['code_revision'] != '5b94bbb9ac2b5ff5d1fd44ed00c0f63af6fabac9'
+            or proof['verification_url'] != 'https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52287557783/job/161702913551'
+            or proof['decision'] != 'non_linkable_aggregate_only'
+            or proof['selected_presences'] != selected or cohort != source['partition']['calendar']
+            or any(type(n) is not int for n in (cohort, marker, other))
+            or min(marker, other) < 10 or marker + other != cohort
+            or cohort + source['corporate'] > selected):
+        raise ValueError('Inconsistent Venezia marker aggregate')
+    # Collapse every other note category into one complement. Never emit the
+    # rare note count, dates, locators, identities, or status-labelled rows.
+    return dict(authority='venezia', source_key='venezia-listed', day=VENEZIA_DAY,
+                source_sha256=source['sha256'], selected_presences=selected,
+                eligible_cohort=cohort, observed_update_marker=marker,
+                other_or_unclassified=other, proof=proof['verification_url'],
+                official_policy=VENEZIA_URL)
+
+
+def venezia_marker():
+    folder = ROOT/'data/publication'
+    proof = json.loads((folder/'documentary/venezia-marker-2026-12-18.json').read_bytes())
+    census = json.loads((folder/'documentary/venezia-2026-12-18.json').read_bytes())
+    trial = json.loads((folder/'archive_trials/venezia-2026-12-18.json').read_bytes())
+    pin = json.loads((ROOT/'docs/publication/societa/editions/venezia-2026-12-18.json').read_bytes())
+    return venezia_marker_row(proof, census, trial, pin)
+
+
 def refresh_status_totals():
     path = ROOT/'public-site/app.js'
     original = path.read_bytes()
@@ -185,6 +234,10 @@ def refresh_status_totals():
         raise ValueError('Missing Potenza comparison')
     original = POTENZA_HISTORY.sub(lambda _: b'const POTENZA_HISTORY = '+canonical(potenza_history())
                                     +b'; // observed history', original)
+    if len(VENEZIA_MARKER_DATA.findall(original)) != 1:
+        raise ValueError('Missing Venezia marker declaration')
+    original = VENEZIA_MARKER_DATA.sub(lambda _: b'const VENEZIA_MARKER = '+canonical(venezia_marker())
+                                       +b'; // evidence-bound marker aggregate', original)
     path.write_bytes(STATUS_DATA.sub(lambda _: b'const STATUS_TOTALS = '+canonical(status_totals())
                                      +b'; // documentary counts', original))
 
@@ -291,6 +344,10 @@ def validate(shell):
             or b'download="stati-documentali.csv"' not in shell['app.js']
             or b'id="source-totals"' not in shell['app.js']):
         raise ValueError('Unverified aggregate comparison or missing export')
+    if (VENEZIA_MARKER_DATA.findall(shell['app.js']) != [canonical(venezia_marker())]
+            or b'id="venezia-marker-evidence"' not in shell['app.js']
+            or b'download="venezia-diciture-2026-12-18.csv"' not in shell['app.js']):
+        raise ValueError('Unverified Venezia marker aggregate or missing export')
     # A different source URL for the same counts is not another update.
     row = {k: v for k, v in approved['checks'][0].items() if not k.endswith('_url')}
     return digest(canonical(row))
@@ -315,7 +372,8 @@ def confirm(base_url, shell, *, fetch=download, sleep=time.sleep):
                 sleep(5*attempt)
     if validate(live) != identity:
         raise ValueError('Online comparison identity changed')
-    return dict(potenza_history_verified=digest(canonical(potenza_history())), document_counts=DOCUMENT_COUNTS, status_totals_verified=status_identities(), documentary_comparison_verified=identity, authority_key='taranto',
+    return dict(venezia_marker_verified=digest(canonical(venezia_marker())),
+                potenza_history_verified=digest(canonical(potenza_history())), document_counts=DOCUMENT_COUNTS, status_totals_verified=status_identities(), documentary_comparison_verified=identity, authority_key='taranto',
                 reference_date=expected()['checks'][0]['reference_date'], registry_publications_attributed=0,
                 research_csv_sha256=digest(research_csv()), privacy_note_verified=True, rights_contact_verified=True, public_assets={k: digest(v) for k, v in live.items()})
 
