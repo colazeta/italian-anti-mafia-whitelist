@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 import pytest
 
 
@@ -15,6 +16,20 @@ def test_bindings(check):
         assert len(pins) == len(check.PAIRS[key]) == (2 if key in ("vicenza", "latina", "novara") else 1)
         assert all(len(p["sha256"]) == 64 and 0 < p["byte_size"] < 1200000 for p in pins)
     assert check.pins("vicenza")[1]["sha256"] == check.OBSERVATIONS["vicenza"]["sha256"]
+
+
+def test_vicenza_historical_replay_is_independent_of_current_capture_binding(check):
+    from depth_vicenza import PINS
+    from white_list_archive.acquisition.vicenza_intake import _DEC28
+    source = Path(__file__).parents[1] / "data/source_registry/reviewed_capture_bindings.json"
+    current = {row["population_scope"]: (row["sha256"], row["byte_size"])
+               for row in json.loads(source.read_text())["bindings"] if row["authority_key"] == "vicenza"}
+    assert current == _DEC28
+    historical = check.pins("vicenza")
+    assert [(p["sha256"], p["byte_size"]) for p in historical] == [PINS["listed"], PINS["applicant"]]
+    assert all(p["sha256"] not in {digest for digest, _ in current.values()} for p in historical)
+    assert historical[0]["url"].endswith("antimafia-white_list-imprese_iscritte_3.xlsx")
+    assert historical[1]["url"].endswith("antimafia-white-list-imprese-richiedenti_5.xlsx")
 
 
 def test_report_is_closed(check, monkeypatch, capsys):

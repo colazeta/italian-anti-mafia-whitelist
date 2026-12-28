@@ -427,3 +427,28 @@ una possibile diffusione aggregata vale sia per il gruppo sia per il complemento
 il profilo resta esclusivamente diagnostico, senza approvazione, nuovi dati
 pubblicati, cambiamenti delle selezioni, identificativi o partizioni per stato.
 Il numero già pubblicato di 218 richieste non cambia.
+
+### Vicenza — sostituzione documentale del 28 dicembre 2026
+
+Il [censimento protetto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52307313400/job/161773463060)
+sullo stato robot `a0fbefb8276fd1eb502f3fe4c0656c6615c9e3e9` ha verificato
+un solo collegamento etichettato per popolazione e ha riletto dal catalogo
+privato entrambi i nuovi originali osservati il 28 dicembre alle 13:38 UTC:
+
+| Popolazione | Originale | Byte | SHA-256 |
+| --- | --- | ---: | --- |
+| Iscritte | antimafia-white_list-imprese_iscritte_4.xlsx | 67.535 | f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5 |
+| Richiedenti | antimafia-white-list-imprese-richiedenti_6.xlsx | 11.314 | 20fa6c78c683dc39d89005c944e99e60cb7b579500cbb485cd7538c714c68327 |
+
+Il controllo si arrestava a `review_pins`. Sostituire esclusivamente le due
+ricevute da acquisire, mantenendo immutate le impronte delle coppie storiche
+nel lettore. Il riesame privato del 18 dicembre conserva le proprie ricevute e
+impronte, indipendenti dai vincoli correnti. Non attribuire una data di edizione
+dall'ora HTTP o dal percorso.
+La nuova coppia esatta ammette una misura della griglia effettiva entro i
+massimi della coppia del 18 dicembre (1.243 × 10, tre fogli; 93 × 6, due fogli);
+i due lettori devono riconciliare ogni cella e non ereditano l'eccezione della
+riga terminale storica. Una geometria non conforme resta solo diagnostica.
+Sono ancora necessarie le due ricevute indipendenti per ogni originale,
+la riconciliazione delle righe, la distinzione di date e stati e la revisione
+di riuso. Non cambia la selezione pubblica, né viene approvata un'edizione.
