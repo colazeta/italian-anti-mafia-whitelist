@@ -168,6 +168,9 @@ def run(key, directory, stage):
         check_la_spezia(report["six_sources"])
         if "unverified" not in report["six_sources"]["la-spezia"]:
             # Only aggregate causes and a private readback receipt may leave the audit.
+            research = screening.pop("research")
+            require(research["rows"] == 13 and research["size"] > 0)
+            report["la_spezia_research"] = research
             report["la_spezia_field_screen"] = screening
         from avellino_bands import survey
         report["avellino_columns"] = survey(store)
