@@ -1,0 +1,188 @@
+"""Undated physical candidates only. Never assign administrative status or merge sectors."""
+from hashlib import sha256
+import re
+from zipfile import ZipFile
+
+from .multi_prefecture_tables import ParsedBatch, _clean, _record
+
+NAME = "private_successor_positions"
+ROUTES = {
+    "frosinone-listed": ".pdf", "ferrara-provincial-listed": ".pdf",
+    "belluno-combined": ".pdf", "lecco-applicants": ".pdf",
+    "forli-cesena-combined": ".pdf", "asti-listed": ".pdf",
+    "palermo-applicants": ".pdf", "cuneo-applicants": ".pdf",
+    "imperia-listed": ".xlsx", "bolzano-bozen-listed": ".docx",
+    "pescara-applicants": ".doc",
+}
+
+
+def office_rows(path):
+    if path.suffix == ".doc":
+        from . import pescara_legacy_doc as doc
+        root = doc._antiword_docbook(path)
+        active = False
+        for n, row in enumerate(root.findall(".//informaltable//tgroup//row"), 1):
+            values = [_clean("".join(e.itertext())) for e in row.findall("./entry")]
+            if doc._is_header(values):
+                active = tuple(values) == doc._EXPECTED_APPLICANT_HEADER
+            elif active and len(values) == 6:
+                yield [n], values[0], [values[3]]
+        return
+    with ZipFile(path) as book:
+        if len(book.infolist()) > 1000 or sum(m.file_size for m in book.infolist()) > 60_000_000:
+            raise ValueError("Office bounds")
+    if path.suffix == ".docx":
+        from . import bolzano_docx as doc
+        for t, table in enumerate(doc.Document(path).tables, 1):
+            if len(table.rows) < 3:
+                continue
+            try:
+                doc._validate_listed_header(doc._physical_cells(table.rows[0]), t)
+            except RuntimeError:
+                continue
+            for n, row in enumerate(table.rows, 1):
+                values = doc._physical_cells(row)
+                if n > 2 and len(values) >= 7:
+                    yield [t, n], values[0], [values[3]]
+        return
+    import openpyxl
+    book = openpyxl.load_workbook(path, read_only=True, data_only=False, keep_links=False)
+    try:
+        if len(book.worksheets) > 30:
+            raise ValueError("Sheet bound")
+        for t, sheet in enumerate(book.worksheets, 1):
+            if sheet.sheet_state != "visible":
+                continue
+            active = False
+            for n, cells in enumerate(sheet.iter_rows(max_col=7, max_row=5000), 1):
+                values = [_clean(c.value) if c.data_type == "s" else "" for c in cells]
+                if "ragione sociale" in values[0].casefold():
+                    active = "codice fiscale" in values[3].casefold()
+                elif active and values[0] and values[3]:
+                    yield [t, n], values[0], [values[3]]
+    finally:
+        book.close()
+
+
+def positioned(path, area):
+    if area == "palermo":
+        from . import palermo_positioned as p
+        words, texts, sizes = p._load_words(path)
+        if set(sizes) != {p._APPLICANT_GEOMETRY}:
+            raise ValueError("Page dimensions")
+        numbers = tuple(int(w["text"]) for w in words
+                        if 20 <= w["xc"] < 45 and re.fullmatch(r"\d{1,4}", w["text"]))
+        if len(numbers) < 2 or len(numbers) > 5000 or len(set(numbers)) != len(numbers):
+            raise ValueError("Ambiguous anchors")
+        for row in p._extract_rows(words, ordinal_band=(20, 45), bands=p._APPLICANT_BANDS,
+                                   expected_numbers=numbers, outcome_near_anchor=True):
+            yield [row["page"], row["source_number"]], row["name"], [row["cf"], row["vat"]]
+    else:
+        from . import cuneo_positioned as c
+        lines, texts = c._lines(path)
+        anchors = [l for l in lines if "Data presentazione" in l.text and "istanza" in l.text]
+        for i, a in enumerate(anchors):
+            end = anchors[i+1].pos if i+1 < len(anchors) else len(lines)
+            head = []
+            for line in lines[a.pos:end]:
+                if line.page != a.page or any(c._DATE_DASH.fullmatch(str(w["text"])) and
+                                               c._centre(w) >= 700 for w in line.words):
+                    break
+                if "Attività" not in line.text:
+                    head.append(line)
+            name = _clean(" ".join(c._band(l, 0, 196) for l in head))
+            context = " ".join(c._band(l, 420, 600) for l in head)
+            ids = re.findall(r"(?<!\d)\d{11}(?!\d)", context)
+            if len(ids) == 1:
+                yield [a.page, a.pos+1], name, ids
+
+
+def page_rows(page, area):
+    if area == "forli-cesena":
+        from . import forli_cesena_combined as f
+        lines = (page.extract_text(layout=True, x_tolerance=1, y_tolerance=3) or "").splitlines()
+        for i, line in enumerate(lines, 1):
+            start = f._record_start(line)
+            if start:
+                yield [i], start[1], [start[0]]
+    elif area == "lecco":
+        from . import lecco_rect_tables as l
+        for i, rect in enumerate(page.rects, 1):
+            if (l._is_white_rect(rect) and 442.5 <= rect["x0"] <= 443.5
+                    and 52.6 <= rect["width"] <= 53.2 and rect["height"] > 20
+                    and l._DATE.fullmatch(l._rect_text(page, rect))):
+                y = (rect["top"] + rect["bottom"])/2
+                try:
+                    cells = [l._full_cell(page, y=y, spec=spec, locator=str(i), column=j)[0]
+                             for j, spec in enumerate(l._APPLICANT_SPECS)]
+                except RuntimeError:
+                    continue
+                yield [i], cells[0], [cells[3]]
+    elif area == "asti":
+        from . import asti_positioned as a
+        words = page.extract_words(use_text_flow=False, keep_blank_chars=False, x_tolerance=1, y_tolerance=2)
+        dates = a._date_spans(words)
+        for t, table in enumerate(page.find_tables(), 1):
+            if not a._section_info(table):
+                continue
+            anchors = sorted((s for s in dates if 510 <= s["x0"] < 610 and
+                              table.bbox[1] <= (s["top"]+s["bottom"])/2 <= table.bbox[3]),
+                             key=lambda s: s["top"])
+            if not anchors or any(y["top"]-x["top"] < 4 for x,y in zip(anchors, anchors[1:])):
+                continue
+            bounds = a._row_bounds(anchors, a._header_bottom(table), table.bbox[3])
+            for i, (lo, hi) in enumerate(bounds, 1):
+                yield [t, i], a._text_in_band(words, 20, 145, lo, hi), [a._text_in_band(words, 380, 510, lo, hi)]
+    else:
+        width, fiscal = {"belluno": (8, 2), "ferrara": (7, 3), "frosinone": (7, 2)}[area]
+        for t, table in enumerate(page.extract_tables(), 1):
+            for i, raw in enumerate(table, 1):
+                if len(raw) == width or (area == "frosinone" and len(raw) > width):
+                    yield [t, i], _clean(raw[0]), [_clean(raw[fiscal])]
+
+
+def physical(path, area):
+    if path.suffix != ".pdf":
+        yield from office_rows(path)
+        return
+    import pdfplumber
+    with pdfplumber.open(path) as pdf:
+        if not 1 <= len(pdf.pages) <= 200:
+            raise ValueError("Page bound")
+        if area not in {"palermo", "cuneo"}:
+            for n, page in enumerate(pdf.pages, 1):
+                try:
+                    for loc, name, codes in page_rows(page, area):
+                        yield [n, *loc], name, codes
+                finally:
+                    page.close()
+            return
+    yield from positioned(path, area)
+
+
+def parse(path, cfg):
+    key, area = cfg["source_key"], cfg["authority_key"]
+    scope = {"listed": "listed", "combined": "listed_and_applicant", "applicants": "applicant"}
+    if (ROUTES.get(key) != path.suffix or area != key.removesuffix("-provincial-listed").removesuffix("-combined").removesuffix("-applicants").removesuffix("-listed")
+            or cfg["population_scope"] != scope[key.split("-")[-1]] or cfg.get("reference_date") != ""
+            or not 0 < path.stat().st_size <= 12_000_000
+            or sha256(path.read_bytes()).hexdigest() != cfg["sha256"]):
+        raise ValueError("Unbound candidate")
+    rows, held = [], []
+    for loc, name, codes in physical(path, area):
+        if len(rows)+len(held) >= 15000:
+            raise ValueError("Physical row bound")
+        if (not name or len(name) > 500 or "@" in name or not any(c.isalpha() for c in name)
+                or not any(re.fullmatch(r"[0-9]{11}|[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]",
+                                        "".join(code.upper().split())) for code in codes)):
+            held.append((loc, "unconfirmed"))
+            continue
+        row = _record(cfg, len(rows)+1, name=name, identifier_raw=" / ".join(codes),
+                      status="other_or_unknown", source_fields=dict(physical_position=loc, fiscal_cells=codes))
+        row.update(parser_name=NAME, parser_version="1", identifiers=[])
+        rows.append(row)
+    if not rows:
+        raise ValueError("No provisional identities")
+    return ParsedBatch(rows, dict(held_positions=held, candidate_quality_flags=[
+        "physical_candidates_only", "incomplete_physical_coverage", "successor_review"],
+        publication_approved=False, edition_verified=False))
