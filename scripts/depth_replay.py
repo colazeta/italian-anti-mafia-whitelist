@@ -167,6 +167,7 @@ def run(key, directory, stage):
         report["six_sources"] = replay(store, screening=screening)
         check_la_spezia(report["six_sources"])
         if "unverified" not in report["six_sources"]["la-spezia"]:
+            # Only aggregate causes and a private readback receipt may leave the audit.
             report["la_spezia_field_screen"] = screening
         from avellino_bands import survey
         report["avellino_columns"] = survey(store)
