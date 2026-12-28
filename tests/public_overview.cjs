@@ -2,11 +2,11 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
-const base='http://127.0.0.1:8765/';
+const defaultBase='http://127.0.0.1:8765/';
 const read=name=>JSON.parse(fs.readFileSync('public-site/data/'+name+'.json'));
 const national=read('presenze'),minimal=read('minime'),directory=read('robots').robots;
 const number=text=>Number(text.replace(/\D/g,''));
-async function checkOverview(browser){
+async function checkOverview(browser,base=defaultBase){
     for(const width of [320,390,768,1024,1280,1440,2560]){
       const page=await browser.newPage({viewport:{width,height:840}});
       const heavy=[];

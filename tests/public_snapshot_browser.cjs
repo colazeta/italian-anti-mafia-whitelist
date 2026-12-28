@@ -2,6 +2,7 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const {checkOverview}=require('./public_overview.cjs');
 const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'));
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
@@ -91,6 +92,9 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
   fs.mkdirSync('test-results',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||undefined});
   try{
+    // This workflow builds all approved aggregate and individual projections.
+    // Run before the snapshot tests open the historical register.
+    await checkOverview(browser,baseURL);
     for(const width of [1440,768,390,320]){
       const page=await browser.newPage({viewport:{width,height:900}});
       const more=page.locator('#more-toggle');
