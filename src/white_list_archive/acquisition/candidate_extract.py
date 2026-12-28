@@ -404,7 +404,14 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
             candidate_parser = _parser_hypothesis(job)
             if candidate_parser == candidate_pdf_tables.NAME:
                 # The adapter verifies the predecessor binding, not its date.
-                batch = candidate_pdf_tables.parse(path, cfg)
+                try:
+                    batch = candidate_pdf_tables.parse(path, cfg)
+                except (ValueError, RuntimeError):
+                    from white_list_archive.parsers import successor_candidates as successor
+                    if cfg["source_key"] not in successor.ADDITIONAL:
+                        raise
+                    batch = successor.parse(path, cfg)
+                    candidate_parser = successor.NAME
             else:
                 cfg["parser"] = candidate_parser
                 if candidate_parser.startswith("catania_candidate_"):
@@ -431,7 +438,7 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
                                 batch = candidate_pdf_tables.parse(path, cfg, by_header=True)
                                 candidate_parser = candidate_pdf_tables.NAME
                         except (RuntimeError, ValueError):
-                            if cfg["source_key"] not in successor.ROUTES:
+                            if cfg["source_key"] not in (successor.ROUTES | successor.ADDITIONAL):
                                 raise
                             batch = successor.parse(path, cfg)
                             candidate_parser = successor.NAME
