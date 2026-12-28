@@ -926,38 +926,40 @@ function missingAuthorities(directory){
 }
 // Generated with scripts/verify_documentary_publication.py --refresh-totals.
 const STATUS_TOTALS = [{"authority":"biella","basis":"edizione","day":"2026-12-21","listed":206,"pending":20,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":22,"total":248},{"authority":"brescia","basis":"edizione","day":"2026-12-15","listed":2011,"pending":996,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50800509268/job/156773142108","renewal_update_in_progress":180,"total":3187},{"authority":"brindisi","basis":"edizione","day":"2026-12-18","listed":333,"pending":30,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50869912362/job/157013758227","renewal_update_in_progress":85,"total":448},{"authority":"cagliari","basis":"edizione","day":"2026-12-13","listed":750,"pending":31,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744","renewal_update_in_progress":56,"total":837},{"authority":"como","basis":"edizione","day":"2026-12-24","listed":358,"pending":19,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":41,"total":418},{"authority":"lucca","basis":"edizione","day":"2026-12-15","listed":218,"pending":107,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744","renewal_update_in_progress":138,"total":463},{"authority":"potenza","basis":"osservazione","day":"2026-12-25","listed":276,"pending":385,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":407,"total":1068},{"authority":"taranto","basis":"edizione","day":"2026-12-23","listed":229,"pending":224,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":176,"total":629}]; // documentary counts
-const DOCUMENT_COUNTS = {"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688","rows":[{"applicant":19,"basis":"sezione","day":"2026-12-09","groups":[["Sezione I",73],["Sezione II",36],["Sezione III",57],["Sezione IV",22],["Sezione V",68],["Sezione VI",32],["Sezione VII",5],["Sezione VIII",5],["Sezione IX",10],["Sezione X",45]],"listed":353,"name":"Oristano","note":"La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare."},{"applicant":28,"basis":"esito riportato","day":"2026-12-18","groups":[["Nulla osta",36],["Rinnovo",130],["In fase di rinnovo",68],["Nulla osta scaduto",128],["Rinnovo scaduto",76]],"listed":438,"name":"Savona","note":"Gli esiti descrivono il documento alla data indicata. Un identificativo resta incerto."}]}; // document occurrences
+const DOCUMENT_COUNTS = {"rows":[{"applicant":19,"basis":"sezione","day":"2026-12-09","groups":[["Sezione I",73],["Sezione II",36],["Sezione III",57],["Sezione IV",22],["Sezione V",68],["Sezione VI",32],["Sezione VII",5],["Sezione VIII",5],["Sezione IX",10],["Sezione X",45]],"historical":false,"listed":353,"name":"Oristano","note":"La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare.","proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688"},{"applicant":29,"basis":null,"day":"2026-12-23","groups":[],"historical":false,"listed":437,"name":"Savona","note":"Totali documentali dell’edizione del 23 dicembre; nessun dettaglio per stato delle posizioni sospese.","proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52260478768/job/161613044860","source_shas":{"applicant":"8aa6a54cf13ace64ae60a4a1376b966a8e8acd7500c8a04942fba824bfe21008","listed":"9c836659bdb172982f6f53225de69fd9c356890d1a31687241753af7ed095bfc"}},{"applicant":28,"basis":"esito riportato","day":"2026-12-18","groups":[["Nulla osta",36],["Rinnovo",130],["In fase di rinnovo",68],["Nulla osta scaduto",128],["Rinnovo scaduto",76]],"historical":true,"listed":438,"name":"Savona","note":"Edizione storica del 18 dicembre; gli esiti non descrivono quella del 23 dicembre. Un identificativo resta incerto.","proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688"}]}; // document occurrences
 function documentCounts(){
   const lines=['prefettura,data_fonte,occorrenze_elenco_iscritte,occorrenze_elenco_richiedenti,unita,nota,fonte,verifica'];
   const details=['prefettura,data_fonte,elenco,criterio,voce,occorrenze,fonte,verifica'];
   const cards=DOCUMENT_COUNTS.rows.map(row=>{
     const key=row.name.toLowerCase();
     const url='https://prefettura.interno.gov.it/it/prefetture/'+key+'/evidenza/white-list';
-    const selected=PRESENCES.series.filter(s=>s.authority_key===key&&s.reference_date===row.day&&s.coverage==='documentary_only');
+    const matched=PRESENCES.series.filter(s=>s.authority_key===key&&s.reference_date===row.day&&s.coverage==='documentary_only');
+    const exactPair=!row.source_shas||matched.length===2&&['listed','applicant'].every(role=>
+      matched.some(s=>s.population_scope===role&&s.sha256===row.source_shas[role]&&s.presences===row[role]));
+    const selected=exactPair?matched:[];
     const admitted=selected.reduce((sum,s)=>sum+s.presences,0);
-    lines.push([row.name,row.day,row.listed,row.applicant,'occorrenze documentali',row.note,url,DOCUMENT_COUNTS.proof].join(','));
+    lines.push([row.name,row.day,row.listed,row.applicant,'occorrenze documentali',row.note,url,row.proof].join(','));
     const breakdown=row.groups.map(([label,count])=>{
-      details.push([row.name,row.day,'iscritte',row.basis,label,count,url,DOCUMENT_COUNTS.proof].join(','));
+      details.push([row.name,row.day,'iscritte',row.basis,label,count,url,row.proof].join(','));
       return `<div><dt>${esc(label)}</dt><dd>${fmt(count)}</dd></div>`;
     });
     return `<article>
-      <h3>${esc(row.name)} <span>${esc(displayDate(row.day))}</span></h3>
+      <h3>${esc(row.name)} <span>${esc(displayDate(row.day))}${row.historical||!selected.length?' · storico':''}</span></h3>
       <dl><div><dt>Elenco delle iscritte</dt><dd>${fmt(row.listed)}</dd></div>
           <div><dt>Elenco delle richiedenti</dt><dd>${fmt(row.applicant)}</dd></div></dl>
-      <h4>Elenco delle iscritte per ${esc(row.basis)}</h4>
-      <dl class="document-groups">${breakdown.join('')}</dl>
+      ${row.groups.length?`<h4>Elenco delle iscritte per ${esc(row.basis)}</h4>
+      <dl class="document-groups">${breakdown.join('')}</dl>`:''}
       <p>${esc(row.note)}</p>
       ${selected.length?`<p class="document-admitted">${fmt(admitted)} presenze documentali nel registro</p>`:''}
-      <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Fonte ufficiale di ${esc(row.name)}</a>
+      <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Fonte ufficiale di ${esc(row.name)}</a> · <a href="${esc(row.proof)}" target="_blank" rel="noopener noreferrer">Verifica dei conteggi</a>
     </article>`;
   });
   return `<details class="pref-gaps" id="document-counts">
     <summary>Oristano e Savona · righe nei documenti · CSV</summary>
-    <p>Qui contiamo le righe dei documenti, incluse le ripetizioni. Il registro nazionale include solo le posizioni documentali ammesse; le schede societarie ne rappresentano una parte. I conteggi dei documenti non indicano imprese distinte, iscrizioni attive o domande pendenti.</p>
+    <p>Qui contiamo le righe dei documenti, incluse le ripetizioni. Il registro nazionale include solo le posizioni documentali ammesse; le schede societarie ne rappresentano una parte. I conteggi dei documenti non indicano imprese distinte, iscrizioni attive o domande pendenti. Le edizioni storiche non vanno sommate a quelle selezionate.</p>
     <div class="source-cards">${cards.join('')}</div>
     <p><a class="btn linkbtn" download="occorrenze-documentali.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(lines.join('\n')+'\n')}">Scarica i conteggi CSV</a></p>
     <p><a class="btn linkbtn" download="dettaglio-elenchi.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(details.join('\n')+'\n')}">Scarica sezioni ed esiti CSV</a></p>
-    <p><a href="${esc(DOCUMENT_COUNTS.proof)}" target="_blank" rel="noopener noreferrer">Verifica dei conteggi</a></p>
   </details>`;
 }
 
