@@ -271,3 +271,9 @@ Il controllo fiscale riproduce le due proiezioni selettive verificate e recupera
 ### Riconciliazione delle righe fisiche di #922
 
 Il controllo [balance-922] usa le ricevute originali sui dieci file, senza sostituirle con acquisizioni successive. Confronta solo la stessa autorità, registro, serie e popolazione. Raggruppa identificativi formalmente validi con denominazione coincidente dopo normalizzazione di spazi e maiuscole. Isola casi plurimi, non interpretabili e conflitti. Le coppie non riscontrate nella serie sono ipotesi da verificare. Nessuna data di successione, cancellazione o variazione è dedotta dal confronto. Le sei ulteriori letture restano separate dal denominatore iniziale.
+
+### Lucca e confronto fra edizioni
+
+L’audit riproduce le impronte delle due serie del 15 dicembre 2026 con il lettore delle coppie di dicembre. Comprende 356 righe fra iscrizioni e rinnovi e 107 richieste. Il controllo [review-925] confronta le 3.513 righe aggiuntive con le rispettive serie selezionate e rilegge le ricevute delle prime 4.216 righe. Le celle etichettate di Lucca sono interpretate mediante il lettore locale. Gli originali rimangono invariati.
+
+Per i 387 casi ambigui si controllano separatamente ripetizioni, attività disponibili, grafie e conflitti. Per le 207 coppie assenti si verificano anche le altre serie disponibili della stessa autorità, il testo del documento e le eventuali date esplicite di aggiornamento. Il riscontro di una variante grafica o di un identificativo non certifica un soggetto giuridico o un evento amministrativo. Il controllo delle pagine pubbliche confronta i totali effettivamente serviti e legge separatamente lo stato dei robot.

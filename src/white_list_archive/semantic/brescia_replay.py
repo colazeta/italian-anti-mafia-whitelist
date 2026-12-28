@@ -54,17 +54,26 @@ def replay(store, folder=Path("data/publication")):
 
 
 def cagliari_pair(store, folder=Path("data/publication")):
+    return december_pair(store, folder, "cagliari", "2026-12-13", 806, 31)
+
+
+def lucca_pair(store, folder=Path("data/publication")):
+    return december_pair(store, folder, "lucca", "2026-12-15", 356, 107)
+
+
+def december_pair(store, folder, area, day, listed, applicants):
     from white_list_archive.publishing import public_national_registry as registry
     from white_list_archive.parsers import december_pairs
-    stem = "cagliari-2026-12-13"
-    expected = {"cagliari-listed": 806, "cagliari-applicants": 31}
+    stem = area + "-" + day
+    expected = {area+"-listed": listed, area+"-applicants": applicants}
+    total = listed + applicants
     trial = json.loads((folder / "archive_trials" / (stem + ".json")).read_bytes())
     if presences.fingerprint(trial) != presences.SELECTION[stem]:
         raise ValueError("Trial drift")
     current = json.loads(presences.exports(folder)["presenze.json"])
-    selected = {s["source_key"]: s for s in current["series"] if s["authority_key"] == "cagliari"}
+    selected = {s["source_key"]: s for s in current["series"] if s["authority_key"] == area}
     if set(selected) != set(expected) or len(trial["config"]["sources"]) != 2:
-        raise ValueError("Unexpected Cagliari series")
+        raise ValueError("Unexpected Cagliari series" if area == "cagliari" else "Unexpected Lucca series")
     records, reports = [], {}
     for cfg in trial["config"]["sources"]:
         key = cfg["source_key"]
@@ -87,9 +96,9 @@ def cagliari_pair(store, folder=Path("data/publication")):
             raise ValueError("Reviewed rows changed")
         reports[key] = measure(rows)
         records.extend(rows)
-    if (set(reports) != set(expected) or len(records) != 837
-            or len({r["record_locator"] for r in records}) != 837):
-        raise ValueError("Incomplete Cagliari pair")
+    if (set(reports) != set(expected) or len(records) != total
+            or len({r["record_locator"] for r in records}) != total):
+        raise ValueError("Incomplete December pair")
     digest = save_snapshot(store, dict(schema_version=1, trial=presences.SELECTION[stem],
                                         records=records, publication_approved=False))
     return records, dict(series=reports, combined=measure(records), verified_sha256=digest)
@@ -233,7 +242,13 @@ def run(path):
                  if f.filename == savona_fiscal.__file__]
         raise SystemExit(f"Savona verification failed ({type(exc).__name__}, lines {lines})") from None
     print("Savona verified", json.dumps(summary, sort_keys=True))
-    main(path, supplement=records + venezia + potenza + salerno + reggio + cagliari + calabria + taranto + savona)
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            lucca, result = lucca_pair(store)
+    except Exception as exc:
+        raise SystemExit(f"Lucca verification failed ({type(exc).__name__})") from None
+    print("Lucca verified", json.dumps(result, sort_keys=True))
+    main(path, supplement=records + venezia + potenza + salerno + reggio + cagliari + calabria + taranto + savona + lucca)
 
 
 if __name__ == "__main__":
