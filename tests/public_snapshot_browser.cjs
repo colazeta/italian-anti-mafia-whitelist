@@ -20,7 +20,7 @@ const expanded=new Map([
   ['salerno',{listed:[696,'2026-12-26'],applicant:[352,'2026-12-26']}],
   ['sondrio',{listed:[132,'2026-12-26'],applicant:[27,'2026-12-26']}],
   ['varese',{listed:[199,'2026-12-26']}],
-  ['vicenza',{listed:[266,'2026-12-21'],applicant:[91,'2026-12-21']}],
+  ['vicenza',{listed:[265,'2026-12-28'],applicant:[95,'2026-12-28']}],
 ]);
 const rovigo=documents.filter(n=>n.authority_key==='rovigo');
 assert.equal(rovigo.length,2);
@@ -724,6 +724,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         assert.equal(await page.locator('#company-series-filter').isVisible(),groups.length>1);
         assert.equal(await page.locator('#pos-query').isVisible(),false);
         assert.equal(await page.locator('.documentary-note').count(),1);
+        if(key==='vicenza')assert.match(await page.locator('.documentary-note').textContent(),/265 posizioni verificate.*95 domande.*copertura parziale/s);
         if(key==='vibo-valentia')assert.match(await page.locator('.documentary-note').textContent(),/116 posizioni datate.*218 domande/s);
         if(key==='rovigo')assert.match(await page.locator('.documentary-note').textContent(),/285 iscrizioni verificate e 42 domande documentate.*Copertura parziale/);
         for(const row of groups){

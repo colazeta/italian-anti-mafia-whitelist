@@ -375,6 +375,7 @@ function nationalHeader(){
 function documentaryNote(rows){
   const row=rows[0];
   if(!row||!rows.every(r=>r.coverage==='documentary_only'&&r.authority_key===row.authority_key))return '';
+  if(row.authority_key==='vicenza'&&rows.length===2)return '265 posizioni verificate nell’elenco delle iscritte e 95 domande datate in un elenco separato. Osservazione del 28 dicembre: sostituisce la precedente; copertura parziale, non attesta lo stato attuale.';
   if(row.authority_key==='vibo-valentia'&&rows.length===2)return '116 posizioni datate e concordanti nell’elenco generale delle iscritte e 218 domande documentate in una fonte separata. Copertura parziale; non sono imprese distinte né iscrizioni o domande oggi valide.';
   const scope={
     'latina':'Iscrizioni e domande provengono da due elenchi distinti. Le iscrizioni ripetute in più settori contano una volta.',
@@ -389,7 +390,6 @@ function documentaryNote(rows){
     'salerno':'Ogni iscrizione verificata nelle dieci sezioni conta una volta. Per le prime domande la colonna «Stato attuale» è vuota.',
     'sondrio':'Due fogli distinti per iscrizioni e domande. Le iscrizioni ripetute in più settori contano una volta.',
     'varese':'Iscrizioni distinte nelle dieci sezioni. Domande escluse.',
-    'vicenza':'Iscrizioni distinte nelle dieci sezioni. Le domande provengono da un elenco separato.',
   };
   if(Object.hasOwn(scope,row.authority_key))return scope[row.authority_key];
   if(rows.length!==1)return '';
@@ -401,6 +401,8 @@ function documentaryNote(rows){
     'vercelli-observed-20261226':'Per Vercelli contiamo 85 iscrizioni con date e identificativi concordanti. Sono escluse le righe in aggiornamento, scadute o dubbie. Le prime domande restano da verificare.',
     'isernia-observed-20261226':'Per Isernia contiamo solo le iscrizioni datate nelle tabelle con intestazione verificata. La fonte delle prime domande resta da individuare.',
     'la-spezia-observed-20261226':'Per La Spezia contiamo le 13 domande datate nella tabella della Prefettura.',
+    'vicenza-listed-observed-20261228':'265 posizioni concordanti selezionate nelle dieci sezioni; le ripetizioni o righe dubbie restano escluse. Copertura parziale, non attesta iscrizioni oggi valide.',
+    'vicenza-observed-20261228':'95 domande datate concordanti tra le letture. Nessuna scheda individuale o indicazione di stato attuale.',
     'vibo-valentia-listed-observed-20261228':'Per Vibo Valentia contiamo 116 posizioni datate e concordanti dell’elenco generale delle iscritte. Le ripetizioni o righe dubbie restano escluse; non attesta iscrizioni oggi valide né imprese distinte. Copertura parziale.',
     'vibo-valentia-observed-20261226':'Per Vibo Valentia questo gruppo conta 218 domande datate e concordanti tra le due letture. Le iscrizioni sono documentate in un elenco separato; nessun dato individuale è consultabile.',
   };
@@ -433,7 +435,7 @@ function presencePanel(seriesKey='all',companies=null){
   const note=documentaryNote(rows);
   const html=rows.map(r=>{
     const observed=r.date_basis==='observation';
-    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?(['savona','oristano','venezia','vibo-valentia'].includes(r.authority_key)?'Posizioni nell’elenco iscritte':'Iscrizioni riportate'):roles[r.population_scope]||r.population_scope;
+    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?(['savona','oristano','venezia','vibo-valentia','vicenza'].includes(r.authority_key)?'Posizioni nell’elenco iscritte':'Iscrizioni riportate'):roles[r.population_scope]||r.population_scope;
     const url=prefecturePage({verified_primary_page:r.source_url});
     const corporate=companies?.get(r.source_key);
     const digest={raw:'File originale',bundle:'Insieme di file',semantic:'Contenuto normalizzato'}[r.digest_basis];
