@@ -233,6 +233,37 @@ def profile(records, layout):
     return dict(outcomes=dict(outcomes), cell_lengths=dict(lengths), tokens=dict(checks))
 
 
+def compare_partitions(rows, outside):
+    """Match only by observed valid tokens and exact normalised names, never by row order."""
+    names, codes = defaultdict(set), defaultdict(set)
+    outcomes = Counter()
+    for r in rows:
+        key = " ".join((r.get("name") or "").casefold().split())
+        if key:
+            names[key].add(r["record_locator"])
+        for v in r["identifiers"]:
+            if (valid_number(v) if NUMBER.fullmatch(v) else valid_cf(v)):
+                codes[v].add(r["record_locator"])
+    duplicates = [locs for locs in codes.values() if len(locs) > 1]
+    outcomes["selected_repeated_codes"] = len(duplicates)
+    outcomes["selected_affected_rows"] = len(set().union(*duplicates))
+    outcomes["selected_repeated_codes_same_name"] = sum(
+        any(group <= hits for hits in names.values()) for group in duplicates)
+    for record in outside:
+        label = " ".join((record["name"] or "").casefold().split())
+        by_name = names.get(label, set())
+        by_code = set().union(*(codes.get(t, set()) for t in record["identifiers"]))
+        if by_name and by_name == by_code and len(by_name) == 1 and len(record["identifiers"]) == 1:
+            result = "one_agreement"
+        elif by_name or by_code:
+            result = "review"
+        else:
+            result = "no_hit"
+        record["selected_review"] = dict(by_name=sorted(by_name), by_code=sorted(by_code), outcome=result)
+        outcomes["outside_" + result] += 1
+    return dict(outcomes)
+
+
 def extract(area, path, selected):
     meta = source.OBSERVATIONS[area]
     pages, views, glyphs = read(path, meta)
@@ -289,6 +320,7 @@ def extract(area, path, selected):
                 residual.append(audit)
         summary.update(outside_selection=measure(residual), outside_profile=profile(residual, layout),
                        outside_update_marks=sum(r["mark_agrees"] for r in residual))
+    summary["overlap"] = compare_partitions(records, residual)
     return records, trace, summary, residual
 
 
@@ -302,7 +334,7 @@ def replay(store, area, series):
         path.write_bytes(raw)
         records, headers, report, residual = extract(area, path, selected)
     source.require(len(records) == len({r["record_locator"] for r in records}) == selected["presences"])
-    digest = save_snapshot(store, dict(schema_version=1, reader="documentary-fiscal-v2",
+    digest = save_snapshot(store, dict(schema_version=1, reader="documentary-fiscal-v3",
                                         selected=selected, grid=PINS[area][4], links=PINS[area][5],
                                         records=records, headers=headers, columns=report["columns"],
                                         outside_selection=residual,

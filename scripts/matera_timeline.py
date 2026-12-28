@@ -72,6 +72,17 @@ def join(journal, files):
         same = [a for a in addresses if identity(by_address[a]) == (code,name)]
         if len(addresses) != len(same) or len({a[0] for a in same}) != len(same):
             result = "review"
+            if len(addresses) != len(same):
+                reason = "disagreeing_fields"
+            else:
+                status_pairs = [(k, by_address[k,loc]["source_fields"]["confirmed"].get("status"))
+                                for k,loc in same]
+                if (len(set(status_pairs)) == len(same)
+                        and all(status in {"listed","request","update"} for _,status in status_pairs)):
+                    reason = "same_identity_distinct_states"
+                else:
+                    reason = "same_identity_unresolved"
+            summary["review_" + reason] += 1
         elif not same:
             result = "no_hit"
         else:
@@ -97,7 +108,57 @@ def join(journal, files):
     return dict(summary), trace
 
 
-def replay(store, config):
+def residuals(journal, trace):
+    """Deduplicate only matching fiscal/name pairs in the residual, without changing rows."""
+    if len(journal) != len(trace):
+        raise ValueError("Unbalanced comparison")
+    result = set()
+    for item, link in zip(journal, trace):
+        if (item["role"], item["row"]["record_locator"]) != (link["role"], link["current"]):
+            raise ValueError("Different row order")
+        if item["result"] == "absent" and link["comparison"] == "no_hit":
+            result.add(identity(item["row"]))
+    return result
+
+
+def compare_holds(held, later, residual):
+    """Use original cells of held rows for review only. Never transfer a value between files."""
+    names, codes = defaultdict(list), defaultdict(list)
+    for row in later:
+        code, name = identity(row)
+        names[name].append(row)
+        codes[code].append(row)
+    summary = Counter()
+    by_name, by_code = set(), set()
+    for facts in held:
+        code = mt.compact(facts["fiscal"])
+        name = mt.prior.name(facts)
+        if name:
+            by_name.add(name)
+        if code:
+            by_code.add(code)
+        matches = names.get(name, [])
+        valid = bool(code and mt.check(code, "cf") == "pass")
+        summary["field_valid" if valid else "field_other" if code else "field_empty"] += 1
+        summary["named" if name else "unnamed"] += 1
+        summary["status_" + facts["status"]] += 1
+        if not matches:
+            outcome = "no_name_match"
+        elif len(matches) > 1:
+            same_status = [r for r in matches if r["source_fields"]["confirmed"]["status"] == facts["status"]]
+            outcome = "multiple_names_one_status" if len(same_status) == 1 else "multiple_names"
+        elif valid and identity(matches[0])[0] == code and len(codes[code]) == 1:
+            outcome = "same_name_code"
+        else:
+            outcome = "name_alone" if not valid else "disagreement"
+        summary[outcome] += 1
+        facts["review_only"] = dict(outcome=outcome, by_name=[r["record_locator"] for r in matches],
+            by_code=[r["record_locator"] for r in codes.get(code, [])])
+    summary["residual_partial_hits"] = sum(name in by_name or code in by_code for code, name in residual)
+    return dict(summary)
+
+
+def replay(store, config, *, held=None):
     import traceback
     receipts, files, profiles, failed = {}, {}, {}, {}
     for key, (role,pin) in HISTORY.items():
@@ -110,12 +171,15 @@ def replay(store, config):
             stage = "scope"
             cfg, = [s for s in config if s["sha256"] == mt.BASE[role]]
             stage = "physical_review"
-            rows, profile = mt.inspect(raw,role,cfg)
+            retained = []
+            rows, profile = mt.inspect(raw,role,cfg,held=retained)
             stage = "validation"
             if not rows or len({r["record_locator"] for r in rows}) != len(rows):
                 raise ValueError("Historical row counts")
             for r in rows:
                 identity(r)
+            if held is not None:
+                held[key] = retained
             files[key] = rows
             profiles[key] = dict(profile, rows=len(rows))
         except Exception as exc:
@@ -187,10 +251,18 @@ def previous(journal, files, path, supplement):
 def run(store, path, supplement):
     data = review(store)
     config = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
-    receipts, files, profiles, failed = replay(store, config)
+    held = {}
+    receipts, files, profiles, failed = replay(store, config, held=held)
     counts, trace = join(data["journal"], files) if files else ({}, [])
     cohorts, targeted = previous(data["journal"], files, path, supplement)
-    digest = mt.prior.save_snapshot(store, dict(schema_version=1, method="matera_intermediate_v1",
+    if not failed:
+        current = residuals(data["journal"], trace)
+        historical = residuals(targeted["journal"], targeted["trace"])
+        cohorts["residual_comparison"] = dict(shared=len(current & historical),
+            only_current=len(current - historical), only_historical=len(historical - current))
+        cohorts["held_comparison"] = compare_holds(held["listed_1"], files["listed_2"], current | historical)
+    digest = mt.prior.save_snapshot(store, dict(schema_version=1, method="matera_intermediate_v2",
+        held=held,
         revision=os.environ["GITHUB_SHA"], receipt=REVIEW, originals=receipts, failed=failed,
         profiles=profiles, counts=counts, rows=files, decisions=trace, cohorts=cohorts, targeted=targeted,
         publication_approved=False, edition_verified=False))

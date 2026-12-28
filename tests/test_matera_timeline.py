@@ -35,7 +35,7 @@ def test_bad_intermediate_file_does_not_hide_two_readable_files(monkeypatch):
 
     records = [dict(name="Example", record_locator="a", source_fields=dict(confirmed=dict(fiscal="01234567897")))]
     monkeypatch.setattr(mt.mt,"original",fake)
-    monkeypatch.setattr(mt.mt,"inspect",lambda *_: (records,{}))
+    monkeypatch.setattr(mt.mt,"inspect",lambda *_, **kw: (records,{}))
     _, files, profiles, failed = mt.replay(None,[dict(sha256=d)for d in mt.mt.BASE.values()])
     assert set(files) == set(profiles) == {"requests","listed_1"}
     assert set(failed) == {"listed_2"}
@@ -75,3 +75,33 @@ def test_distinct_cross_role_status_combinations(monkeypatch):
         result = mt.cross_roles(dict(listed=[row(left)], applicant=[row(right)]))
         assert result == {"matched_across_files":1, left+"_and_"+right:1}
     assert mt.cross_roles(dict(listed=[row("listed"),row("listed")])) == {"repeated_in_file":1}
+
+
+def test_status_overlap_is_not_a_record_merge(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    import matera_timeline as mt
+    def row(loc, status, name="Example"):
+        return dict(name=name, record_locator=loc, source_fields=dict(
+            confirmed=dict(fiscal="01234567897",status=status)))
+    journal = [dict(result="absent", role="listed", row=row("current", "listed"))]
+    files = {"first":[row("a","update"),row("b","listed")]}
+    counts, trace = mt.join(journal, files)
+    assert counts["review_same_identity_distinct_states"] == counts["absent_review"] == 1
+    assert len(trace[0]["intermediate"]) == 2 and not mt.residuals(journal, trace)
+    files["first"][1] = row("b","listed","Different")
+    assert mt.join(journal, files)[0]["review_disagreeing_fields"] == 1
+    assert len(mt.residuals(journal, mt.join(journal,{})[1])) == 1
+    with pytest.raises(ValueError):
+        mt.residuals(journal, [dict(trace[0],current="other")])
+
+
+def test_holds_never_copy_a_valid_identifier(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    import matera_timeline as mt
+    held = [dict(name="Example", fiscal="", status="update")]
+    row = dict(name="Example", record_locator="a", source_fields=dict(
+        confirmed=dict(fiscal="01234567897",status="update")))
+    report = mt.compare_holds(held,[row],{mt.identity(row)})
+    assert report["field_empty"] == report["name_alone"] == report["residual_partial_hits"] == 1
+    assert held[0]["fiscal"] == "" and "Example" not in str(report)
+    assert "01234567897" not in str(held)

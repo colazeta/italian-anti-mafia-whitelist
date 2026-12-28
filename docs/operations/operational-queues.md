@@ -652,3 +652,28 @@ a denominatore fisso. Per superare il 95% servono almeno
 dall’arrotondamento mostrato. Un controllo con esito negativo contribuisce
 all’audit. La validità formale e la conferma singola stretta restano
 misure diverse e non accertano la titolarità.
+
+### Sovrapposizioni e righe sospese
+
+Il [controllo del 28 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52351390274/job/161919677423)
+ha riprodotto le 77 candidature originarie di Matera. Per 65 la stessa
+denominazione e lo stesso codice risultano nell’altra serie di luglio. Altre
+otto posizioni sono presenti nei due elenchi intermedi delle iscritte, contate
+una sola volta. Restano quattro righe con tre coppie distinte di codice e
+denominazione. Nei due file correnti il confronto separato con luglio e tre
+file intermedi lascia cinque righe con tre coppie distinte. L’uguaglianza dei
+due conteggi di coppie non dimostra l’identità dei due gruppi.
+
+Il controllo successivo confronta gli insiemi, conservando le righe originali.
+Conta a parte le ripetizioni dello stesso codice e nome con stati diversi.
+Per le 55 righe trattenute nel primo foglio intermedio conserva il riferimento
+fisico, i campi e gli eventuali riscontri parziali nel secondo foglio. Una
+coincidenza di nome da sola non trasferisce il codice da una riga a un’altra.
+Il dettaglio resta nell’archivio privato e le categorie aggregate nei log.
+
+Lo stesso principio vale per le griglie PDF. L’audit distingue quanti
+identificativi formalmente validi si ripetono e quante righe coinvolgono.
+A Rimini le righe di aggiornamento prive delle date restano fuori dal
+denominatore selezionato. Il confronto con le righe datate conserva tutti
+i riferimenti compatibili, anche quando il nome e il codice conducono a
+posizioni diverse. Non aggiorna la selezione e non deduce eventi.
