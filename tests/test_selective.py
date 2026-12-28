@@ -49,7 +49,7 @@ def test_pinned_trials_only(tmp_path,key):
 @pytest.mark.parametrize("key", list(s.TOTALS))
 def test_partition_reaches_corporate_review_for_both_populations(monkeypatch, key):
     from white_list_archive.acquisition.first_edition import selective_review
-    def synthetic(body, cfg):
+    def synthetic(body, cfg, *, calendar_counts=None):
         n = cfg["expected_source_rows"]
         reasons = ["reader"] * n
         if cfg["population_scope"] == "listed":
@@ -63,3 +63,29 @@ def test_partition_reaches_corporate_review_for_both_populations(monkeypatch, ke
     assert "TEST" not in repr(report) and "12345678903" not in repr(report)
     trial = d.selective_trial(key, report, "a"*40, {}, {"sources":[]})
     assert sum(v["count"] for v in trial["changes"].values()) == sum(s.TOTALS[key])
+
+
+def test_venezia_report_checks_first_calendar_partition(monkeypatch):
+    from white_list_archive.acquisition.first_edition import selective_review
+
+    def synthetic(body, cfg, *, calendar_counts=None):
+        n = cfg["expected_source_rows"]
+        assert calendar_counts is not None
+        calendar_counts["both_dates_before_document"] = 1
+        return s.partition(cfg, [(str(i), "TEST SRL", "12345678903", "", "calendar" if i == 0 else "reader", "")
+                                 for i in range(n)])
+
+    monkeypatch.setattr(s, "read", synthetic)
+    report = selective_review("venezia", dict.fromkeys(s.ROLES, b""))
+    assert all(r["calendar_hold_reasons"] == {"both_dates_before_document": 1}
+               and r["partition"]["calendar"] == 1 for r in report.values())
+    assert "TEST" not in repr(report) and "12345678903" not in repr(report)
+
+    def inconsistent(body, cfg, *, calendar_counts=None):
+        result = synthetic(body, cfg, calendar_counts=calendar_counts)
+        calendar_counts.clear()
+        return result
+
+    monkeypatch.setattr(s, "read", inconsistent)
+    with pytest.raises(ValueError, match="Incomplete Venezia calendar partition"):
+        selective_review("venezia", dict.fromkeys(s.ROLES, b""))

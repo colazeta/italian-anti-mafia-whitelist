@@ -314,12 +314,20 @@ def selective_review(key, originals, day=None):
     records, sources, result = [], [], {}
     for role in ROLES:
         cfg = config(key, role, day)
-        rows, counts = read(originals[role], cfg)
+        calendar_counts = Counter() if key == "venezia" else None
+        if calendar_counts is None:
+            rows, counts = read(originals[role], cfg)
+        else:
+            rows, counts = read(originals[role], cfg, calendar_counts=calendar_counts)
+            if sum(calendar_counts.values()) != counts.get("calendar", 0):
+                raise ValueError("Incomplete Venezia calendar partition")
         records.extend(rows)
         sources.append({k: cfg[k] for k in ("source_key","authority_key","register_key",
                         "population_scope","reference_date","sha256","parser")})
         result[role] = dict(total=len(rows), partition=counts, records_sha256=records_digest(rows),
                             statuses=dict(Counter(r["source_status"] for r in rows)))
+        if calendar_counts is not None:
+            result[role]["calendar_hold_reasons"] = dict(calendar_counts)
     meta = dict(record_count=len(records), source_count=2, sources=sources,
                 authority_count=1, authority_counts={key:len(records)},
                 register_count=1, register_counts={key+"-ordinary":len(records)},
