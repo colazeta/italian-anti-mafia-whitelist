@@ -42,9 +42,34 @@ PINS = {
 }
 
 
+# Archive-only geometry from the 23 December pair. Job 161865274534.
+BRINDISI_23 = {
+    'brindisi-listed': ('2026-12-23', 2487931,
+        '7a8cc2bd0c57f862d68d67c9d8888e392ca1c37401c4fdc9d63eaca72791fbc7',
+        [16, 27, 27, 27, 16, 20, 27, 9, 21, 27, 27, 27, 27, 11, 20, 27, 10, 21, 27, 27, 27, 27, 22, 21, 27, 27, 27, 27, 27, 8, 5, 16, 21, 10, 16, 27, 27, 27, 26, 0],
+        {'empty': 1, 'matches_prior_shape': 845, 'review_header': 10}),
+    'brindisi-applicants': ('2026-12-23', 342757,
+        'f1e12116e7b0c06ae7989b3aebaacab4b3ca971feff29d71a03194c86b80aabe',
+        [18, 26, 22],
+        {'empty': 31, 'review_column_bands': 31, 'review_other': 4}),
+}
+
+
+def known_profile(cfg):
+    """Select a measurement by source, date and digest. Unknown versions stay on hold."""
+    for collection in (PINS, BRINDISI_23):
+        pin = collection.get(cfg["source_key"])
+        if pin and pin[0] == cfg["reference_date"] and pin[2] == cfg["sha256"]:
+            return pin
+    return None
+
+
 def require_binding(cfg, raw):
     key = cfg['source_key']
-    day, size, sha, pages, shapes = PINS[key]
+    pin = known_profile(cfg)
+    if not pin:
+        raise ValueError('Unbound PDF profile')
+    day, size, sha, pages, shapes = pin
     owner, population = key.split('-')
     role = 'applicant' if population == 'applicants' else 'listed'
     if (cfg['authority_key'] != owner or cfg['register_key'] != owner+'-ordinary'
@@ -110,8 +135,10 @@ def brindisi_administrative_text(text, role, day, *, require_date=False,
     return False
 
 
-def december_label(role, page, grid, cells):
-    """Call only after require_binding on the reviewed 18 December originals."""
+def december_label(role, page, grid, cells, day='2026-12-18'):
+    """Only these two editions have reviewed footer wording and location."""
+    if day not in ('2026-12-18', '2026-12-23'):
+        return False
     labels = {
         ('applicant', 1, 1): ("ELENCO DELLE IMPRESE RICHIEDENTI L'ISCRIZIONE "
             "NELL'ELENCO DEI FORNITORI, PRESTATORI DI SERVIZI ED ESECUTORI DI LAVORI "
@@ -120,7 +147,7 @@ def december_label(role, page, grid, cells):
             'Sede secondaria con rappresentanza stabile in Italia', 'C.F./Partita IVA',
             "Attività per cui è richiesta l'iscrizione", "Data di presentazione dell'istanza", 'Esito'),
         ('listed', 40, 0): ('Prefettura -Ufficio territoriale del Governo di Brindisi '
-                            'Aggiornamento al 18/12/2026 40',),
+                            f'Aggiornamento al {day[-2:]}/12/2026 40',),
     }
     return labels.get((role, page, grid)) == tuple(' '.join(x.split()) for x in cells)
 
@@ -129,6 +156,20 @@ def short_application(data):
     return (re.fullmatch(r'[0-9]{9}', data['identifier']) is not None
             and all(data[k] for k in ('name', 'office', 'activity', 'application'))
             and not data['secondary_office'] and not data['outcome'])
+
+
+def short_candidate(key, day, page, grid, kind, words, geometry):
+    """Check all fiscal bands on the new page instead of assuming the previous row index."""
+    if key != 'brindisi-applicants' or page != 3 or kind != 'review_other':
+        return False
+    if day == '2026-12-18':
+        return grid == 10
+    if day != '2026-12-23':
+        return False
+    _, top, _, bottom = geometry.bbox
+    data = {field:b._band_text(words, left, right, top, bottom)
+            for field,(left,right) in b._APPLICANT_BANDS.items()}
+    return short_application(data)
 
 
 def measure(path, cfg, classify):
@@ -178,8 +219,7 @@ def measure(path, cfg, classify):
                     kind = classify(owner,role,cells)
                     counts[kind] += 1
                     blob = ' '.join(cells)
-                    short = (key == 'brindisi-applicants' and number == 3 and grid == 10
-                             and kind == 'review_other')
+                    short = short_candidate(key, cfg['reference_date'], number, grid, kind, words, geometry)
                     if short:
                         kind = 'review_column_bands'
                     if kind == 'empty':
@@ -189,13 +229,12 @@ def measure(path, cfg, classify):
                             flags['header_position'] += 1
                         continue
                     if kind in {'review_header','review_other'}:
-                        if key == 'brindisi-applicants' and december_label(role, number, grid, cells):
+                        if key == 'brindisi-applicants' and december_label(
+                                role, number, grid, cells, cfg['reference_date']):
                             administrative['applicant_labels'] += 1
                             continue
-                        # Job 156843127436: the applicant grid has 29 complete
-                        # band candidates, all already classified. The remaining
-                        # text/date signals are on pages 1 and 3. Only a whole
-                        # institutional label can discharge an exception.
+                        # Jobs 156843127436 and 161865274534. Only a whole
+                        # institutional label can discharge a heading or date.
                         if (owner == 'brindisi' and role == 'applicant'
                                 and kind == 'review_other' and number in (1, 3)
                                 and brindisi_administrative_text(blob, role, cfg['reference_date'],
@@ -306,7 +345,7 @@ def measure(path, cfg, classify):
                     # Only the exact tableless final page of this pinned
                     # Brindisi listed original may use the explicit grammar.
                     if (owner == 'brindisi' and role == 'listed' and number == 40
-                            and december_label(role, number, grid, [text])):
+                            and december_label(role, number, grid, [text], cfg['reference_date'])):
                         administrative['listed_footer_pages'] += 1
                     else:
                         flags['unclassified_page'] += 1

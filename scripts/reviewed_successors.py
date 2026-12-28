@@ -67,9 +67,9 @@ def profile(source, raw):
     suffix = Path(urlsplit(source['resource_url']).path).suffix.lower()
     if suffix not in {'.pdf','.xlsx','.xls','.doc','.docx','.ods'}:
         raise ValueError('Review attachment contract')
-    from reviewed_pdf_profiles import PINS, measure as pdf_measure
+    from reviewed_pdf_profiles import PINS, known_profile, measure as pdf_measure
     brescia = source['authority_key'] == 'brescia'
-    pinned_pdf = source['source_key'] in PINS and source['sha256'] == PINS[source['source_key']][2]
+    pinned_pdf = known_profile(source) is not None
     # A new acquisition must not silently fall back to a reader that was
     # reviewed against a different original, even on the same edition date.
     if source['source_key'] in PINS and not pinned_pdf:
@@ -89,7 +89,8 @@ def profile(source, raw):
             else:
                 batch = pdf_measure(path,source,cell_shape)
             if source['source_key'] == 'brindisi-applicants':
-                if (len(batch.records) != 30 or batch.diagnostics.get('unresolved_short_identifiers') != 1
+                expected = known_profile(source)[4]['review_column_bands'] + 1
+                if (len(batch.records) != expected or batch.diagnostics.get('unresolved_short_identifiers') != 1
                         or batch.diagnostics.get('administrative_exceptions') != {'applicant_labels': 3}):
                     raise ValueError('Incomplete Brindisi application reconciliation')
             registry._apply_parser_lineage(batch, source['parser'], '2')
@@ -136,6 +137,9 @@ def profile(source, raw):
                 for name in ('reviewed_successors.py', 'reviewed_pdf_profiles.py')}
         if source['authority_key'] in ('cagliari', 'lucca'):
             code['december_pairs.py'] = hashlib.sha256(Path(december_pairs.__file__).read_bytes()).hexdigest()
+        if source['authority_key'] == 'brindisi':
+            from white_list_archive.semantic.fiscal_audit import measure
+            result['fiscal_review'] = measure(records)
         result['measurement_code_sha256'] = code
         result['profile_sha256'] = digest(dict(source_sha256=source['sha256'],
             reference_date=source['reference_date'], role=source['population_scope'],
@@ -351,10 +355,10 @@ def layout(source, raw):
     columns, groups, rows = Counter(), Counter(), []
     page_evidence = []
     brindisi = source['authority_key'] == 'brindisi'
-    from reviewed_pdf_profiles import PINS, require_binding
+    from reviewed_pdf_profiles import PINS, known_profile, require_binding
     import hashlib
     series = source['source_key']
-    new_version = series in PINS and source['sha256'] != PINS[series][2]
+    new_version = series in PINS and not known_profile(source)
     if new_version:
         # Diagnostic only, after verified archive readback. Do not copy any
         # reviewed page exceptions or logical row decisions from the old pin.
@@ -475,7 +479,8 @@ def compare(robot, snapshot, store, national, selector, revision, out):
                 observation = layout(item,raw)
                 if observation is not None:
                     out.setdefault('layout',{})[role] = observation
-                    if series == 'brindisi-applicants' and observation.get('state') == 'unreviewed_pdf_version':
+                    if (series == 'brindisi-applicants' and day == '2026-12-18'
+                            and observation.get('state') == 'unreviewed_pdf_version'):
                         # Separate evidence only. Keep the existing hold, regardless of the comparison.
                         try:
                             from brindisi_version_comparison import compare_applicants
@@ -490,8 +495,8 @@ def compare(robot, snapshot, store, national, selector, revision, out):
         raise ValueError('review_required')
     out['step'] = 'assemble'
     req = draft(national, selector, revision, sources, changes, versions)
-    from reviewed_pdf_profiles import PINS
-    if any(s['source_key'] in PINS and s['sha256']==PINS[s['source_key']][2] for s in sources):
+    from reviewed_pdf_profiles import known_profile
+    if any(known_profile(s) for s in sources):
         out['requires_production_reader_review'] = True
     out.update(step='review_private_draft', changes=changes, versions=versions,
                trial=req['trial'], draft_sha256=digest(req))
