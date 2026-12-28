@@ -16,6 +16,81 @@ ROUTES = {
 }
 
 
+ADDITIONAL = {"lucca-listed": ".pdf", "lucca-applicants": ".pdf",
+              "napoli-applicants": ".pdf", "firenze-applicants": ".pdf",
+              "matera-listed": ".xlsx", "matera-applicants": ".xlsx"}
+
+
+def literal(cell):
+    if cell.data_type == "s":
+        return _clean(cell.value)
+    if cell.data_type == "f" and isinstance(cell.value, str):
+        match = re.fullmatch(r'="([^"]*)"', cell.value)
+        if match:
+            return _clean(match[1])
+    return ""
+
+
+def matera(path, role):
+    import openpyxl
+    with ZipFile(path) as book:
+        if len(book.infolist()) > 500 or sum(x.file_size for x in book.infolist()) > 40_000_000:
+            raise ValueError("Office bounds")
+    workbook = openpyxl.load_workbook(path, read_only=True, data_only=False, keep_links=False)
+    try:
+        if len(workbook.worksheets) > 10:
+            raise ValueError("Sheet bound")
+        fiscal = 1 if role == "listed" else 2
+        for t, sheet in enumerate(workbook.worksheets, 1):
+            if sheet.sheet_state != "visible" or not 1 <= (sheet.max_row or 0) <= 12000:
+                continue
+            rows = sheet.iter_rows(max_col=7)
+            header = [literal(c) for c in next(rows)]
+            if (header[0].casefold() != "prefettura competente"
+                    or header[fiscal].casefold() != "codice fiscale"
+                    or header[fiscal+1].casefold() != "ragione sociale"):
+                continue
+            for i, row in enumerate(rows, 2):
+                if literal(row[0]).casefold() in {"mt", "matera"}:
+                    yield [t, i], literal(row[fiscal+1]), [literal(row[fiscal])]
+    finally:
+        workbook.close()
+
+
+def additional(path, cfg):
+    area, role = cfg["authority_key"], cfg["population_scope"]
+    if area == "matera":
+        yield from matera(path, role)
+        return
+    import pdfplumber
+    with pdfplumber.open(path) as pdf:
+        if not 1 <= len(pdf.pages) <= (500 if area == "napoli" else 150):
+            raise ValueError("Page bound")
+        for p, page in enumerate(pdf.pages, 1):
+            try:
+                if area == "firenze":
+                    from . import firenze_sources as f
+                    words = page.extract_words(x_tolerance=2, y_tolerance=2, keep_blank_chars=False)
+                    office, code, day, outcome = f._header_x(words, p)
+                    for i, word in enumerate(words, 1):
+                        if (f._DATE.fullmatch(str(word.get("text", "")))
+                                and day-5 <= float(word["x0"]) < outcome):
+                            line = f._words_in_source_row(words, word)
+                            if f._column_text(line, day, outcome) == word["text"]:
+                                yield [p, i], f._column_text(line, 0, office), [f._column_text(line, code, day)]
+                    continue
+                for t, table in enumerate(page.extract_tables(), 1):
+                    for i, row in enumerate(table, 1):
+                        cells = [_clean(x) for x in row]
+                        if area == "napoli":
+                            if len(cells) == 8 and cells[0].isdigit():
+                                yield [p, t, i], cells[1], [cells[4]]
+                        elif len(cells) == (6 if role == "listed" else 5) and cells[1]:
+                            yield [p, t, i], cells[0], [cells[2]]
+            finally:
+                page.close()
+
+
 def office_rows(path):
     if path.suffix == ".doc":
         from . import pescara_legacy_doc as doc
@@ -232,13 +307,14 @@ def physical(path, area):
 def parse(path, cfg):
     key, area = cfg["source_key"], cfg["authority_key"]
     scope = {"listed": "listed", "combined": "listed_and_applicant", "applicants": "applicant"}
-    if (ROUTES.get(key) != path.suffix or area != key.removesuffix("-provincial-listed").removesuffix("-combined").removesuffix("-applicants").removesuffix("-listed")
+    if ((ROUTES | ADDITIONAL).get(key) != path.suffix or area != key.removesuffix("-provincial-listed").removesuffix("-combined").removesuffix("-applicants").removesuffix("-listed")
             or cfg["population_scope"] != scope[key.split("-")[-1]] or cfg.get("reference_date") != ""
-            or not 0 < path.stat().st_size <= 12_000_000
+            or not 0 < path.stat().st_size <= (35_000_000 if area == "napoli" else 12_000_000)
             or sha256(path.read_bytes()).hexdigest() != cfg["sha256"]):
         raise ValueError("Unbound candidate")
     rows, held = [], []
-    for loc, name, codes in physical(path, area):
+    source = additional(path, cfg) if key in ADDITIONAL else physical(path, area)
+    for loc, name, codes in source:
         if len(rows)+len(held) >= 15000:
             raise ValueError("Physical row bound")
         if (not name or len(name) > 500 or "@" in name or not any(c.isalpha() for c in name)
@@ -248,7 +324,7 @@ def parse(path, cfg):
             continue
         row = _record(cfg, len(rows)+1, name=name, identifier_raw=" / ".join(codes),
                       status="other_or_unknown", source_fields=dict(physical_position=loc, fiscal_cells=codes))
-        row.update(parser_name=NAME, parser_version="3", identifiers=[])
+        row.update(parser_name=NAME, parser_version="4", identifiers=[])
         rows.append(row)
     if not rows:
         raise ValueError("No provisional identities")
