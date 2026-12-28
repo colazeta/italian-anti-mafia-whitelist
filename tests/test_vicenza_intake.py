@@ -374,3 +374,52 @@ def test_dec18_layout_needs_exact_pins_without_formatting_tail(monkeypatch):
     assert result["applicant"]["greatest_payload_marker_row"] == 93
     assert result["listed"]["greatest_payload_marker_row"] == 1243
     assert "PRIVATE_PAYLOAD" not in repr(result)
+
+
+def _dec28_book(role, *, beyond=False, hidden_tail=False):
+    book = Workbook()
+    sheet = book.active
+    height, width, sheets = intake._DEC18_LAYOUT[role]
+    for _ in range(sheets - 1):
+        book.create_sheet()
+    sheet.append(["Denominazione", "Sede legale", "Data iscrizione" if role == "listed" else "Data istanza"])
+    sheet.append(["PRIVATE_SYNTHETIC", "PRIVATE_ADDRESS", "01/12/2026"])
+    sheet.cell(height + 1 if beyond else height - 2, width).value = "PRIVATE_RESIDUAL"
+    out = BytesIO()
+    book.save(out)
+    raw = out.getvalue()
+    if hidden_tail:
+        raw = _rewrite(raw, lambda xml: xml.replace(b"</sheetData>", b'<row r="1048576" ht="15"/></sheetData>'))
+    return raw
+
+
+def _pin_dec28(monkeypatch, originals):
+    monkeypatch.setattr(intake, "_DEC28", {role: (sha256(raw).hexdigest(), len(raw))
+                                            for role, raw in originals.items()})
+
+
+def test_dec28_measured_extent_is_bounded_and_not_a_release(monkeypatch):
+    docs = {role: _dec28_book(role) for role in ("listed", "applicant")}
+    _pin_dec28(monkeypatch, docs)
+    result = intake.inspect_pair(docs)
+    assert result["status"] == "diagnostic_only"
+    for role in docs:
+        assert result[role]["xml_reconciled"]
+        assert result[role]["physical_rows"] == intake._DEC18_LAYOUT[role][0] - 2
+        assert result[role]["explicit_tail_rows_format_only"] == 0
+    assert not any(result[k] for k in ("privacy_approved", "publication_approved", "source_edition_approved",
+                                       "logical_record_census_approved"))
+    assert "PRIVATE" not in repr(result)
+    assert intake.inspect_pair({**docs, "applicant": b"different-edition"})["failure"] == "original_identity"
+
+
+@pytest.mark.parametrize("bad_kind", ["over_maximum", "terminal_row"])
+def test_dec28_never_inherits_a_sparse_tail_or_widens_extent(monkeypatch, bad_kind):
+    docs = {"listed": _dec28_book("listed"), "applicant": _dec28_book(
+        "applicant", beyond=bad_kind == "over_maximum", hidden_tail=bad_kind == "terminal_row")}
+    _pin_dec28(monkeypatch, docs)
+    result = intake.inspect_pair(docs)
+    assert result["status"] == "partial" and not result["pair_reconciled"]
+    assert result["applicant"]["failure"] == "bounded_read_failed"
+    assert result["applicant"]["geometry"]["greatest_encoded_row"] > intake._DEC18_LAYOUT["applicant"][0]
+    assert "PRIVATE" not in repr(result)

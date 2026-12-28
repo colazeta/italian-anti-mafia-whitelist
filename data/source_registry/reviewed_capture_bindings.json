@@ -126,20 +126,20 @@
       "source_key": "vicenza-listed",
       "population_scope": "listed",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_3.xlsx",
-      "sha256": "1742e122f107470d29257734722175ad02aa6dc7b036e2dc4f432d3bac53ef89",
-      "byte_size": 82187,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50482292216/job/155766769798"
+      "url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_4.xlsx",
+      "sha256": "f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5",
+      "byte_size": 67535,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52307313400/job/161773463060"
     },
     {
       "authority_key": "vicenza",
       "source_key": "vicenza-applicants",
       "population_scope": "applicant",
       "landing_url": "https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list",
-      "url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_5.xlsx",
-      "sha256": "00c791dac8791a7b48c0aec05154f3bc23793d68f885dfc7c8ab54b6166a3916",
-      "byte_size": 15143,
-      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50482292216/job/155766769798"
+      "url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_6.xlsx",
+      "sha256": "20fa6c78c683dc39d89005c944e99e60cb7b579500cbb485cd7538c714c68327",
+      "byte_size": 11314,
+      "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52307313400/job/161773463060"
     },
     {
       "authority_key": "teramo",

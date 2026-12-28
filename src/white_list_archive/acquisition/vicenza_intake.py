@@ -32,6 +32,13 @@ _DEC18 = {
     "listed": ("1742e122f107470d29257734722175ad02aa6dc7b036e2dc4f432d3bac53ef89", 82187),
     "applicant": ("00c791dac8791a7b48c0aec05154f3bc23793d68f885dfc7c8ab54b6166a3916", 15143),
 }
+# Current pair observed 28 December; both exact originals were rehashed by the
+# protected coverage census before admission to source-capture review.
+# It has not yet been accepted as an edition or public-release candidate.
+_DEC28 = {
+    "listed": ("f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5", 67535),
+    "applicant": ("20fa6c78c683dc39d89005c944e99e60cb7b579500cbb485cd7538c714c68327", 11314),
+}
 # Per-role, closed limits, independent of worksheet dimension metadata.
 _LAYOUT = {"listed": (1242, 10, 3), "applicant": (92, 6, 2)}
 _DEC18_LAYOUT = {"listed": (1243, 10, 3), "applicant": (93, 6, 2)}
@@ -73,11 +80,25 @@ class _PrivateRow:
 
 
 def _layout(raw, role):
-    return (_DEC18_LAYOUT if (sha256(raw).hexdigest(), len(raw)) == _DEC18[role] else _LAYOUT)[role]
+    identity = (sha256(raw).hexdigest(), len(raw))
+    if identity == _DEC28[role]:
+        # Only the exact successor can use its measured extent; existing maxima
+        # and the count of physical sheets are not relaxed. No terminal-row
+        # exception is inherited by a differently pinned workbook.
+        parts = probe.workbook_coordinate_diagnostic(raw)["xml_parts"]
+        active = [p for p in parts if p["encoded_row_elements"] or p["encoded_cell_elements"]]
+        maximum_height, maximum_width, expected_sheets = _DEC18_LAYOUT[role]
+        if len(active) != 1 or len(parts) != expected_sheets:
+            raise ValueError
+        height = active[0]["greatest_encoded_row"]
+        width = active[0]["greatest_encoded_column"]
+        if not (1 <= height <= maximum_height and 1 <= width <= maximum_width):
+            raise ValueError
+        return height, width, expected_sheets
+    return (_DEC18_LAYOUT if identity == _DEC18[role] else _LAYOUT)[role]
 
 
 def _physical(raw, role):
-    height, width, sheets = _layout(raw, role)
     with ZipFile(BytesIO(raw)) as archive:
         members = archive.infolist()
         if (len(members) > 150 or len(set(archive.namelist())) != len(members)
@@ -104,6 +125,7 @@ def _physical(raw, role):
                         relationships["printer_settings"] += 1
                     elif member.filename.startswith("xl/worksheets/"):
                         relationships["other_sheet_relationships"] += 1
+        height, width, sheets = _layout(raw, role)
         parts = probe.workbook_coordinate_diagnostic(raw)["xml_parts"]
         paths = [m.filename for m in members if re.fullmatch(r"xl/worksheets/sheet[0-9]+\.xml", m.filename)]
         active = [(p, d) for p, d in zip(paths, parts, strict=True)
@@ -116,7 +138,8 @@ def _physical(raw, role):
         bad = ("cells_without_coordinates", "rows_without_coordinates",
                "unlocated_cell_with_payload_marker", "cell_row_coordinate_conflicts",
                "cells_outside_row", "out_of_policy_cell_elements")
-        tail = int(role == "applicant" and height == _LAYOUT[role][0])
+        tail = int(role == "applicant" and height == _LAYOUT[role][0]
+                   and (sha256(raw).hexdigest(), len(raw)) != _DEC28[role])
         if (any(part[k] for k in bad) or part["out_of_policy_explicit_row_elements"] != tail
                 or part["explicit_tail_rows_format_only"] != tail
                 or not 1 <= part["greatest_payload_marker_row"] <= height
@@ -599,7 +622,7 @@ def inspect_pair(originals: dict[str, bytes]) -> dict:
     if any(not isinstance(raw, bytes) for raw in originals.values()):
         return {**result, "failure": "original_identity"}
     pair = {role: (sha256(raw).hexdigest(), len(raw)) for role, raw in originals.items()}
-    if pair not in (_PINS, _SUCCESSOR_PINS, _DEC18):
+    if pair not in (_PINS, _SUCCESSOR_PINS, _DEC18, _DEC28):
         return {**result, "failure": "original_identity"}
     identities = {}
     for role in _PINS:
@@ -610,7 +633,7 @@ def inspect_pair(originals: dict[str, bytes]) -> dict:
                 result[role], _, identities[role], _ = _read(originals[role], role)
         except Exception:
             result[role] = {"failure": "bounded_read_failed"}
-            if pair == _DEC18:
+            if pair in (_DEC18, _DEC28):
                 # The exact new pair may have a different layout. Report the
                 # physical envelope for review without changing the old bounds.
                 try:
@@ -621,7 +644,7 @@ def inspect_pair(originals: dict[str, bytes]) -> dict:
                         result[role]["geometry"] = dict(active[0], xml_sheets=len(parts))
                 except Exception:
                     pass
-    if pair == _DEC18 and any("geometry" in result[r] for r in _PINS):
+    if pair in (_DEC18, _DEC28) and any("geometry" in result[r] for r in _PINS):
         result["status"] = "partial"
     if len(identities) == 2:
         result["status"] = "diagnostic_only"
