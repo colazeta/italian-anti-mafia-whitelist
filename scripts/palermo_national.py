@@ -98,7 +98,7 @@ def identifiers(row):
     return valid, bool(valid and valid == parts == raw == found and not re.search("[0-9]", TOKEN.sub(" ", field)))
 
 
-def compare(items, rows, series):
+def compare(items, rows, series, *, area="palermo"):
     counts = Counter()
     labels, wanted = defaultdict(list), defaultdict(list)
     for i, item in enumerate(items):
@@ -108,7 +108,7 @@ def compare(items, rows, series):
         for code in item["codes"]:
             wanted[code].append(i)
     for k,s in series.items():
-        local = k[0] == "palermo"
+        local = k[0] == area
         if not local:
             counts["outside_presences"] += s["presences"]
         if not rows.get(k):
@@ -139,7 +139,7 @@ def compare(items, rows, series):
                     kind = "full"
                 item.setdefault("evidence", []).append(dict(scope=list(k), local=local,
                     index=n, locator=row.get("record_locator") or row.get("ordinal"), kind=kind))
-    counts["outside_authorities"] = len({k[0] for k in series if k[0] != "palermo" and rows.get(k)})
+    counts["outside_authorities"] = len({k[0] for k in series if k[0] != area and rows.get(k)})
     counts["outside_not_detailed"] = counts["outside_presences"] - counts["outside_details"]
     for item in items:
         kinds = Counter(e["kind"] for e in item.get("evidence", ()))

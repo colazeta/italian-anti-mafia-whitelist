@@ -1,0 +1,80 @@
+import json
+from pathlib import Path
+
+import pytest
+
+
+@pytest.fixture
+def audit(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    import documentary_fiscal
+    return documentary_fiscal
+
+
+def test_six_selected_pdfs_no_sector_copy_or_successor(audit):
+    series = [audit.depth.pdf_source(a + "-observed-20261221") for a in audit.PINS]
+    assert sum(audit.scope(a, series)["presences"] for a in audit.PINS) == 1272
+    assert sum(pin[2] for pin in audit.PINS.values()) == 633
+    assert len({pin[4] for pin in audit.PINS.values()}) == len({pin[5] for pin in audit.PINS.values()}) == 6
+    item = audit.scope("rimini", series)
+    for change in (dict(sha256="0"*64), dict(presences=473), dict(population_scope="applicant"),
+                   dict(date_basis="source_reference"), dict(reference_date="2026-04-01")):
+        with pytest.raises(ValueError):
+            audit.scope("rimini", [dict(item, **change)])
+    with pytest.raises(ValueError):
+        audit.scope("rimini", series + [item])
+
+
+@pytest.mark.parametrize("heading, expected", [
+    ("Codice fiscale/Partita IVA", "mixed"), ("P.I. / C.F.", "mixed"),
+    ("Codice fiscale", "cf"), ("P.IVA", "vat"), ("Codice fiscale del titolare", None),
+])
+def test_exact_headers(audit, heading, expected):
+    assert audit.scheme(heading) == expected
+
+
+def reading(*values):
+    return dict(cells=list(values), second=["".join(v.split()).upper() for v in values])
+
+
+def test_paired_numeric_schemes_keep_raw_values_and_leading_zero(audit):
+    row, flags = audit.project([reading("01234567897", "12345678903")], [(0, "cf"), (1, "vat")])
+    metrics = audit.measure([row])
+    assert not flags and row["identifier_field_raw"] == "01234567897 / 12345678903"
+    assert metrics["cf_valid"] == metrics["vat_valid"] == metrics["both_valid"] == 1
+    assert not metrics["mixed_number_valid"]
+    assert "01234567897" not in json.dumps(metrics)
+    with pytest.raises(ValueError):
+        audit.measure([dict(row, verified_fiscal_columns=[["cf", "12345678901"]])])
+
+
+def test_mixed_repeated_fields_count_once(audit):
+    item = reading("01234567897")
+    row, flags = audit.project([item]*3, [(0, "mixed")])
+    result = audit.measure([row])
+    assert not flags and result["mixed_number_valid"] == result["valid_rows"] == 1
+    assert not result["vat_valid"] and not result["cf_valid"]
+    row, flags = audit.project([item, reading("12345678903")], [(0, "mixed")])
+    assert flags == ["repeat_disagreement"] and not row["identifiers"]
+
+
+def test_field_level_hold_and_no_padding(audit):
+    pair = reading("123456789", "12345678903")
+    row, flags = audit.project([pair], [(0, "cf"), (1, "vat")])
+    assert flags == ["compound_or_malformed"] and row["identifiers"] == ["12345678903"]
+    assert row["identifier_field_raw"].startswith("123456789 / ")
+    pair["second"][0] = "01234567897"
+    row, flags = audit.project([pair], [(0, "cf"), (1, "vat")])
+    assert flags == ["reader_disagreement"] and audit.measure([row])["vat_valid"] == 1
+    row, flags = audit.project([reading("12345678903")], [])
+    assert flags == ["candidate_elsewhere", "no_recognised_column"] and not row["identifiers"]
+
+
+def test_explicit_header_alignment(audit):
+    meta = {"layout":[4, 1, 3]}
+    header = ["Name", "Seat", "P.IVA", "Data iscrizione"]
+    assert audit.columns(meta, [[[header]]], 1)[1] == ((2, "vat"),)
+    with pytest.raises(ValueError):
+        audit.columns(meta, [[[header, ["Name", "Seat", "C.F.", "Data iscrizione"]]]], 2)
+    with pytest.raises(ValueError):
+        audit.columns(meta, [[[["Name", "C.F.", "", "Data iscrizione"]]]], 1)

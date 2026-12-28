@@ -62,6 +62,22 @@ def _section_limit(raw):
     return 540 if sha256(raw).hexdigest() == _MONZA_SECTIONS else 180
 
 
+def _sheet_line(row):
+    """Preserve exact quoted numeric constants without evaluating spreadsheet formulas."""
+    words = []
+    for cell in row:
+        value = cell.value
+        if value is None:
+            continue
+        if cell.data_type == "f":
+            literal = re.fullmatch(r'="([0-9]{11})"', value) if isinstance(value, str) else None
+            if literal:
+                words.append(literal[1])
+        elif not str(value).startswith("="):
+            words.append(str(value))
+    return " ".join(words)
+
+
 def _pages(raw, kind, *, max_pages=180):
     if kind == "pdf" and raw.startswith(b"%PDF-"):
         import pypdfium2 as pdf
@@ -99,10 +115,10 @@ def _pages(raw, kind, *, max_pages=180):
                         continue
                     ws.reset_dimensions()
                     rows = []
-                    for row in ws.iter_rows(values_only=True):
+                    for row in ws.iter_rows():
                         if len(row) > 100 or len(rows) >= 12000:
                             raise ValueError
-                        rows.append(" ".join(str(c) for c in row if c is not None and not str(c).startswith("=")))
+                        rows.append(_sheet_line(row))
                     yield rows
             finally:
                 book.close()

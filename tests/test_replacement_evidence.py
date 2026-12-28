@@ -127,3 +127,38 @@ def test_real_pdf_reader_compares_both_text_layers_without_exporting_them():
     assert r.section_profile(pdf(1))["with_text"] == 1
     with pytest.raises(ValueError):
         r.compare(pdf(1), b"x"*(r.MAX_BYTES+1), "pdf")
+
+
+def test_xlsx_quoted_constants_restore_content_comparison_without_evaluating_formulas():
+    from openpyxl import Workbook
+
+    def file(start, values):
+        out = io.BytesIO()
+        workbook = Workbook()
+        tab = workbook.active
+        tab.append(['="Aggiornamento al 16 ottobre 2026"'])
+        for code in numbers(start, 10):
+            tab.append([None, values(code), '="123456789"+1'])
+        hidden = workbook.create_sheet()
+        hidden.sheet_state = "hidden"
+        for code in numbers(start+20):
+            hidden.append([code])
+        workbook.save(out)
+        return out.getvalue()
+
+    old = file(1, lambda s: f'="{s}"')
+    new = file(2, lambda s: f'="{s}"')
+    assert r.compare(old, new, "xlsx") == dict(comparison="different_tokens", margin=None)
+    assert r.compare(old, file(1, str), "xlsx") == dict(comparison="same_tokens", margin=None)
+    # No dates from formulas, concatenation, ranges, padded guesses, or formula-like text.
+    for pattern in ('=A1&"{}"', '="{}"&""', '=INT("{}")', '="{}0"'):
+        blob = file(2, lambda s: pattern.format(s))
+        assert not r._scan(r._pages(blob, "xlsx"))[0]
+
+
+def test_xlsx_constants_require_an_exact_formula_cell():
+    from types import SimpleNamespace
+    def cell(text, kind="f"):
+        return SimpleNamespace(value=text, data_type=kind)
+    assert r._sheet_line([cell('="01234567897"', 's'), cell('="123456789"'), cell('="１２３４５６７８９０１"'),
+                          cell('="01234567897"'), cell('="01/11/2026"')]) == "01234567897"

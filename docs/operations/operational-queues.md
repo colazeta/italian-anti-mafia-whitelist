@@ -491,3 +491,81 @@ Esempio del 28 dicembre su `7e1e656`. Dei 23 link recenti, due di Vicenza
 hanno già la stessa impronta del registro. I restanti 21 in 11 autorità
 comprendono anche formati diversi dello stesso elenco. Solo l'esame della
 fonte può confermare quante edizioni siano effettivamente successive.
+
+### Audit fiscale delle selezioni documentali del 21 dicembre
+
+Il controllo protetto di [National fiscal audit](../../.github/workflows/national-fiscal-audit.yml)
+riutilizza gli originali e le [impronte di griglie e posizioni](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52286277532/job/161698447137).
+[La rilettura](../../scripts/documentary_fiscal.py) riguarda solo le sei selezioni corrispondenti.
+Le date sono di osservazione. Ogni versione successiva richiede una verifica propria.
+
+| Autorità | Ruolo | Posizioni | Occorrenze | Data controllata per riga |
+|---|---|---:|---:|---|
+| Rimini | Iscritte | 426 | 426 | Iscrizione |
+| Nuoro | Iscritte | 285 | 917 | Iscrizione |
+| Pavia | Iscritte | 219 | 219 | Scadenza |
+| Livorno | Iscritte | 155 | 155 | Scadenza |
+| Massa-Carrara | Iscritte | 130 | 130 | Iscrizione |
+| Treviso | Domande | 57 | 58 | Domanda |
+
+L'audit controlla la serie selezionata, l'impronta e la dimensione dell'originale,
+la griglia completa e l'ordine dei collegamenti alle celle. Confronta PDFPlumber con
+PyMuPDF per ogni occorrenza. Le 633 ripetizioni mantengono le coordinate nel deposito
+privato. A Rimini il controllo separato delle righe prive delle due date e con
+indicatore di aggiornamento rimane fuori dal totale. I dieci allegati di settore
+restano esclusi. La verifica delle prime domande è ancora aperta.
+
+Il lettore conserva le celle e le intestazioni originali nel deposito riservato.
+La colonna mista non attribuisce un tipo al numero. Un valore discordante fra lettori
+o fra ripetizioni rimane da riesaminare e non alimenta il conteggio dei valori validi.
+Le anomalie nella denominazione richiedono una verifica della titolarità separata.
+La voce no_field indica assenza di valore disponibile per la misura, anche per
+una colonna non riconosciuta o un valore trattenuto. Controllare i motivi
+reader_disagreement, repeat_disagreement, no_recognised_column, empty_cell
+e candidate_elsewhere prima di concludere che il dato sia assente alla fonte.
+Il controllo formale non certifica l'attribuzione all'impresa.
+
+Le righe entrano nel totale di dettaglio solo dopo la rilettura della copia privata.
+In caso di errore strutturale resta esclusa la singola serie, il controllo elabora
+le altre e termina segnalando il blocco. Nessun aggiornamento SQL, caricamento
+di file pubblici o nuovo orario di esecuzione. Per il ripristino usare una PR
+conservando le ricevute precedenti.
+
+### Matera · due fogli, due popolazioni da verificare
+
+Il controllo riservato `[mt-review]` nel messaggio del commit integrato su main
+riusa la fase protetta dell’audit fiscale nazionale. Lo [script](../../scripts/matera_review.py)
+verifica catalogo, indirizzi, impronte, dimensioni e rilettura degli originali
+individuati in [robot-state](https://github.com/colazeta/italian-anti-mafia-whitelist/blob/7e1e65672697d4ff6f20585d880abe6c689f4689/state.json).
+Confronta per cella le letture XML e openpyxl. Le intestazioni e gli stati
+espliciti prevalgono sui nomi dei file. Le date delle etichette dei link e i
+riferimenti nei nomi dei fogli sono indizi distinti dalla data ufficiale di
+pubblicazione. Entrambi i file risultavano acquisiti il 16 ottobre alle 09:13 UTC,
+prima dell’avvio del tracciamento dei collegamenti il 13 novembre. Il confronto
+con i 248 iscritti e le 90 richieste o aggiornamenti selezionati al 31 luglio
+controlla denominazione, identificativo e possibili ripetizioni nelle due serie.
+Alle osservazioni senza corrispondenza locale si applicano le regole del confronto
+nazionale di Palermo. Una corrispondenza fra stati diversi è documentale.
+I risultati mantengono le coordinate e la prova nella memoria privata con
+rilettura integrale. I log espongono solo aggregati e impronte. Nessuna promozione
+di schede, inferenza di eventi o modifica del denominatore nazionale.
+
+Il riepilogo distingue sovrapposizioni di soli codici, corrispondenze con
+denominazione concorde nelle due serie e casi da verificare. Una presenza
+contemporanea negli elenchi delle iscritte e delle richieste di aggiornamento
+è conservata in entrambi. Nel registro di luglio i 338 record comprendono
+329 codici diversi e nove coppie con denominazione e codice concordi tra le
+due serie. Il conteggio non attesta l’identità legale delle imprese.
+
+### Fogli XLSX con valori testuali costanti
+
+Nel confronto dei contenuti, una cella di tipo formula con la sola costante
+`="01234567897"` conserva le undici cifre, compreso lo zero iniziale. Il lettore
+di [indizi documentali](../../src/white_list_archive/acquisition/replacement_evidence.py)
+non calcola formule, non usa risultati memorizzati e non ricava date da queste
+celle. I fogli nascosti, le espressioni, i riferimenti e le costanti non conformi
+restano esclusi. La soglia minima di dieci token distinti per documento e i
+controlli di provenienza rimangono invariati. Una differenza apre la verifica
+del contenuto. Non attesta validità fiscale, titolarità, data o stato amministrativo.
+Se manca un riferimento esplicito, la coda può usare la prima acquisizione
+verificata come sola data di osservazione.

@@ -261,6 +261,22 @@ def run(path):
     print("Brindisi verified", json.dumps(result, sort_keys=True))
     supplement = (records + venezia + potenza + salerno + reggio + cagliari
                   + calabria + taranto + savona + lucca + brindisi)
+    import documentary_fiscal
+    current = json.loads(presences.exports(Path("data/publication"))["presenze.json"])["series"]
+    blocked = []
+    for area in documentary_fiscal.PINS:
+        try:
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                added, result = documentary_fiscal.replay(store, area, current)
+        except Exception as exc:
+            import traceback
+            lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                     if f.filename == documentary_fiscal.__file__]
+            print("Documentary verification blocked", area, type(exc).__name__, lines)
+            blocked.append(area)
+            continue
+        supplement.extend(added)
+        print("Documentary verified", area, json.dumps(result, sort_keys=True))
     main(path, supplement=supplement)
     if os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
         commit = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}
@@ -275,7 +291,20 @@ def run(path):
                          if f.filename == palermo_national.__file__]
                 raise SystemExit(f"Palermo verification failed ({type(exc).__name__}, lines {lines})") from None
             print("Palermo national comparison", json.dumps(review, sort_keys=True))
+        if "[mt-review]" in commit.get("message", ""):
+            import matera_review
+            try:
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    review = matera_review.run(store, path, supplement)
+            except Exception as exc:
+                import traceback
+                lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                         if f.filename == matera_review.__file__]
+                raise SystemExit(f"Matera verification failed ({type(exc).__name__}, lines {lines})") from None
+            print("Matera national comparison", json.dumps(review, sort_keys=True))
 
 
 if __name__ == "__main__":
     run(sys.argv[1])
+    if blocked:
+        raise SystemExit("Incomplete documentary checks: " + ", ".join(blocked))
