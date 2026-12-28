@@ -90,3 +90,20 @@ Nessun nuovo trigger o permesso. Testare con
 `pytest -q tests/test_operational_queues.py tests/test_national_quality.py tests/test_verify_quality_snapshot.py`.
 Dopo integrazione controllare la coda e il successivo ciclo normale dei robot.
 Per il rollback preservare i rapporti precedenti e usare una PR revisionata.
+
+## Costo delle verifiche di qualità
+
+Il push della PR #977 ha avviato anche la preparazione protetta 52376768000.
+I due script di qualità consumano i risultati e non partecipano alla misura
+degli originali. Se cambia solo national_quality.py, la coda in sola lettura
+riesamina i dati perché importa il modulo. Il produttore resta nel normale
+ciclo dei robot. Il verificatore locale verify_quality_snapshot.py richiede
+solo i test. Nessuno dei due, da solo, invalida la misura protetta precedente.
+Restano obbligatori i controlli di ascendenza, revisione dello stato, selettore
+e tentativo. Le modifiche miste agli input continuano ad attivare il replay.
+
+Se uno dei due moduli diventa una dipendenza del produttore di evidenze
+protette, rimuoverlo sia dalle esclusioni di reviewed-successors.yml sia da
+diagnostics in operational_queues.py. Verificare con
+`pytest -q tests/test_refresh_recovery.py tests/test_operational_queues.py`.
+Le modifiche al workflow di preparazione stesso attivano una verifica protetta.

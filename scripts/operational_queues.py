@@ -72,6 +72,7 @@ def require_compatible_inputs(run):
     # Only independently invoked diagnostics are outside the producer inputs.
     # No directory or wildcard exclusions. New scripts block until reviewed.
     diagnostics = (
+        "national_quality", "verify_quality_snapshot",
         "preserve_salerno_review", "review_ferrara_sections", "review_temporal_evidence",
         "replay_field_evidence", "verify_identity_history", "depth_workbooks", "depth_replay",
         "depth_ragusa", "depth_salerno", "depth_sondrio", "depth_varese", "depth_novara",
