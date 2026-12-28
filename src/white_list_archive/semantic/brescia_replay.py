@@ -86,7 +86,17 @@ def run(path):
                  if f.filename == potenza_replay.__file__]
         raise SystemExit(f"Potenza verification failed ({type(exc).__name__}, lines {lines})") from None
     print("Potenza verified", json.dumps(summary, sort_keys=True))
-    main(path, supplement=records + venezia + potenza)
+    import salerno_fiscal
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            salerno, receipt = salerno_fiscal.replay(store)
+    except Exception as exc:
+        import traceback
+        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                 if f.filename == salerno_fiscal.__file__]
+        raise SystemExit(f"Salerno verification failed ({type(exc).__name__}, lines {lines})") from None
+    print("Salerno verified", json.dumps(receipt, sort_keys=True))
+    main(path, supplement=records + venezia + potenza + salerno)
 
 
 if __name__ == "__main__":
