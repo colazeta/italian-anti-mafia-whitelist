@@ -353931,24 +353931,22 @@
     },
     "treviso": {
       "authority_key": "treviso",
-      "checked_at": "2026-12-28T13:35:44.017242+00:00",
+      "checked_at": "2026-12-28T15:41:25.652084+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-28T13:35:44.017242+00:00",
+      "last_successful_check_at": "2026-12-28T15:41:25.652084+00:00",
       "requests": 4,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/treviso/evidenza/white-list",
         "https://prefettura.interno.gov.it/it/prefetture/treviso/commissione-territoriale-riconoscimento-protezione-internazionale-verona-sezione-treviso"
       ],
-      "new_urls": [
-        "https://prefettura.interno.gov.it/sites/default/files/95/2026-12/imprese-iscritte-nella-white-list-23.12.26.pdf"
-      ],
+      "new_urls": [],
       "captured_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/treviso/evidenza/white-list",
+        "https://prefettura.interno.gov.it/sites/default/files/95/2026-12/imprese-iscritte-nella-white-list-23.12.26.pdf",
         "https://prefettura.interno.gov.it/sites/default/files/95/2026-11/imprese-in-attesa-d-iscrizione-nella-white-list-19.11.26.pdf",
-        "https://prefettura.interno.gov.it/it/prefetture/treviso/commissione-territoriale-riconoscimento-protezione-internazionale-verona-sezione-treviso",
-        "https://prefettura.interno.gov.it/sites/default/files/95/2026-12/imprese-iscritte-nella-white-list-23.12.26.pdf"
+        "https://prefettura.interno.gov.it/it/prefetture/treviso/commissione-territoriale-riconoscimento-protezione-internazionale-verona-sezione-treviso"
       ],
       "document_observations": {
         "https://prefettura.interno.gov.it/sites/default/files/95/2026-11/imprese-in-attesa-d-iscrizione-nella-white-list-11.11.26.pdf": {
@@ -354054,7 +354052,7 @@
         "https://prefettura.interno.gov.it/sites/default/files/95/2026-11/imprese-in-attesa-d-iscrizione-nella-white-list-19.11.26.pdf": {
           "first_seen_at": "2026-11-20T13:22:59.345687+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/treviso/evidenza/white-list",
-          "last_seen_at": "2026-12-28T13:35:44.017242+00:00"
+          "last_seen_at": "2026-12-28T15:41:25.652084+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/95/2026-11/imprese-iscritte-nella-white-list-19.11.26.pdf": {
           "first_seen_at": "2026-11-20T13:22:59.345687+00:00",
@@ -354089,7 +354087,7 @@
         "https://prefettura.interno.gov.it/sites/default/files/95/2026-12/imprese-iscritte-nella-white-list-23.12.26.pdf": {
           "first_seen_at": "2026-12-28T13:35:44.017242+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/treviso/evidenza/white-list",
-          "last_seen_at": "2026-12-28T13:35:44.017242+00:00"
+          "last_seen_at": "2026-12-28T15:41:25.652084+00:00"
         }
       },
       "discovered_documents": [
@@ -354101,22 +354099,22 @@
       ],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-28T13:35:44.017242+00:00",
+      "cycle_started_at": "2026-12-28T15:41:25.652084+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/treviso/evidenza/white-list": {
-          "sha256": "0e7685a1cb1247ab20e14d0136408c889abbaf4d88d5a7e09dd3371833af0cca",
+          "sha256": "b653701cec79ea33293ca09ef23d488ca8bdd6cbd20250cfbfa4e8c007e9cafa",
           "byte_size": 126754,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/treviso/evidenza/white-list",
           "etag": null,
           "last_modified": null,
-          "last_checked_at": "2026-12-28T13:35:44.017242+00:00",
+          "last_checked_at": "2026-12-28T15:41:25.652084+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "0e7685a1cb1247ab20e14d0136408c889abbaf4d88d5a7e09dd3371833af0cca",
+          "archived_sha256": "b653701cec79ea33293ca09ef23d488ca8bdd6cbd20250cfbfa4e8c007e9cafa",
           "capture_ids": [
-            "f1a1433d-99e2-455f-a58e-5e97cedcf114"
+            "2290df19-ea00-403f-91ec-f3bbec21f29a"
           ],
           "capture_history": [
             {
@@ -355348,6 +355346,16 @@
               "captured_at": "2026-12-28T13:35:45.659390+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "2290df19-ea00-403f-91ec-f3bbec21f29a",
+              "source_key": "treviso-robot-discovery",
+              "sha256": "b653701cec79ea33293ca09ef23d488ca8bdd6cbd20250cfbfa4e8c007e9cafa",
+              "byte_size": 126754,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-28T15:41:26.675664+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -355382,18 +355390,18 @@
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/treviso/commissione-territoriale-riconoscimento-protezione-internazionale-verona-sezione-treviso": {
-          "sha256": "c4e9ea7f51bdb40ea4cc72979e3a9dff50495649ec398dafcbaf3a5e12bf2ddc",
+          "sha256": "50b3c5ba520f27e06e6c99ef606fbc661968ea15e40999e0fa6e42d36da12297",
           "byte_size": 84176,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/treviso/commissione-territoriale-riconoscimento-protezione-internazionale-verona-sezione-treviso",
-          "etag": "\"1798464952-gzip\"",
-          "last_modified": "Mon, 28 Dec 2026 13:35:52 GMT",
-          "last_checked_at": "2026-12-28T13:35:44.017242+00:00",
+          "etag": "\"1798472493-gzip\"",
+          "last_modified": "Mon, 28 Dec 2026 15:41:33 GMT",
+          "last_checked_at": "2026-12-28T15:41:25.652084+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "c4e9ea7f51bdb40ea4cc72979e3a9dff50495649ec398dafcbaf3a5e12bf2ddc",
+          "archived_sha256": "50b3c5ba520f27e06e6c99ef606fbc661968ea15e40999e0fa6e42d36da12297",
           "capture_ids": [
-            "af18a1ef-df1b-431f-8b59-f5cb82f2a65f"
+            "d55380eb-1301-4282-bf5b-ff60243482b1"
           ],
           "capture_history": [
             {
@@ -356483,6 +356491,16 @@
               "byte_size": 84176,
               "content_type": "text/html; charset=UTF-8",
               "captured_at": "2026-12-28T13:35:53.149396+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "d55380eb-1301-4282-bf5b-ff60243482b1",
+              "source_key": "treviso-robot-discovery",
+              "sha256": "50b3c5ba520f27e06e6c99ef606fbc661968ea15e40999e0fa6e42d36da12297",
+              "byte_size": 84176,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-28T15:41:39.333640+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -375276,12 +375294,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/95/2026-11/imprese-in-attesa-d-iscrizione-nella-white-list-19.11.26.pdf",
           "etag": "\"35bcf-660b0451c7cfc\"",
           "last_modified": "Fri, 20 Nov 2026 07:34:10 GMT",
-          "last_checked_at": "2026-12-28T13:35:44.017242+00:00",
+          "last_checked_at": "2026-12-28T15:41:25.652084+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "0c6a6caa39ea0d4f954d3855ea5ae4aff87be4e51f27aa87a07b490c530ab20d",
           "capture_ids": [
-            "49fd6fb7-b090-4032-85d7-d7a28d2be724"
+            "adfc6bd1-ae13-477c-9f2a-a710249f28f5"
           ],
           "capture_history": [
             {
@@ -375903,6 +375921,16 @@
               "captured_at": "2026-12-28T13:35:48.514748+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "adfc6bd1-ae13-477c-9f2a-a710249f28f5",
+              "source_key": "treviso-robot-discovery",
+              "sha256": "0c6a6caa39ea0d4f954d3855ea5ae4aff87be4e51f27aa87a07b490c530ab20d",
+              "byte_size": 220111,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T15:41:35.163163+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ],
           "reviewed_capture_history": [
@@ -376240,6 +376268,18 @@
               "reference_date": null,
               "http_status": 200,
               "checked_at": "2026-12-28T13:35:44.017242+00:00",
+              "population_scope": "applicant"
+            },
+            {
+              "capture_id": "f89be820-2d22-43d7-b86c-a59c277acbf7",
+              "source_key": "treviso-applicants",
+              "sha256": "0c6a6caa39ea0d4f954d3855ea5ae4aff87be4e51f27aa87a07b490c530ab20d",
+              "byte_size": 220111,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T15:41:36.725545+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-28T15:41:25.652084+00:00",
               "population_scope": "applicant"
             }
           ]
@@ -377104,12 +377144,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/95/2026-12/imprese-iscritte-nella-white-list-23.12.26.pdf",
           "etag": "\"c57df-663ac0cf77da6\"",
           "last_modified": "Mon, 28 Dec 2026 06:47:43 GMT",
-          "last_checked_at": "2026-12-28T13:35:44.017242+00:00",
+          "last_checked_at": "2026-12-28T15:41:25.652084+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "1668264de7b1b63284171388e95ecb49c6b7a616a900bf4ece9869afc4a4c78b",
           "capture_ids": [
-            "39889255-ce54-4c61-8b76-ebc0bea2694e"
+            "3d240f75-afaf-446b-80e8-13e7357b39b9"
           ],
           "capture_history": [
             {
@@ -377121,13 +377161,37 @@
               "captured_at": "2026-12-28T13:35:56.016620+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "3d240f75-afaf-446b-80e8-13e7357b39b9",
+              "source_key": "treviso-robot-discovery",
+              "sha256": "1668264de7b1b63284171388e95ecb49c6b7a616a900bf4ece9869afc4a4c78b",
+              "byte_size": 808927,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T15:41:30.192827+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "b7fe36ea-4d40-4a50-b43f-8b60db20da3b",
+              "source_key": "treviso-listed",
+              "sha256": "1668264de7b1b63284171388e95ecb49c6b7a616a900bf4ece9869afc4a4c78b",
+              "byte_size": 808927,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T15:41:32.086066+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-28T15:41:25.652084+00:00",
+              "population_scope": "listed"
             }
           ]
         }
       },
-      "population_mapping_reviewed": false,
+      "population_mapping_reviewed": true,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52302504466"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52328358780"
     },
     "avellino": {
       "authority_key": "avellino",

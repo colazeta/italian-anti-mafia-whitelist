@@ -1,10 +1,10 @@
 # White List antimafia · controllo nazionale
 
-[2026-12-28T14:18:56+00:00](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52313314383) · [public-data-51875676598-1](https://github.com/colazeta/italian-anti-mafia-whitelist/tree/ebdd087783b4efb3a112d8bfa128c23bd336280b) · [Dati e impronte](qualita.json) · [Serie storica](indicatori.csv)
+[2026-12-28T15:42:21+00:00](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52328358780) · [public-data-51875676598-1](https://github.com/colazeta/italian-anti-mafia-whitelist/tree/f644ef7dc8dc34c5da49afb417c48b9c3f698a25) · [Dati e impronte](qualita.json) · [Serie storica](indicatori.csv)
 
-**85.020 presenze** · 79.728 schede · 79.657 denominazioni visibili · 71 schede senza nome · 5.292 minimizzate.
+**85.023 presenze** · 79.728 schede · 79.657 denominazioni visibili · 71 schede senza nome · 5.295 minimizzate.
 
-5292 minimizzate nelle serie documentali e 0 nelle serie nazionali. Le presenze possono riferirsi alla stessa impresa.
+5295 minimizzate nelle serie documentali e 0 nelle serie nazionali. Le presenze possono riferirsi alla stessa impresa.
 
 | Misura | Riscontro |
 |---|---:|
@@ -16,10 +16,10 @@
 | Serie con riferimento della fonte | 128 su 187 |
 | Serie con cattura esatta / senza riscontro / altra impronta | 172 / 4 / 11 |
 | Acquisizioni entro 24 ore dal primo link attribuibile | 40 su 40 misurabili |
-| URL storico unico verificato con stessi byte / byte diversi | 149 / 6 |
-| URL non riletto / acquisizione da verificare / più URL | 16 / 0 / 1 |
-| Serie già presenti nel confronto precedente | 186 |
-| Serie viste online entro 48 ore dal link / con limite superiore disponibile | 2 / 40 |
+| URL storico unico verificato con stessi byte / byte diversi | 151 / 6 |
+| URL non riletto / acquisizione da verificare / più URL | 14 / 0 / 1 |
+| Serie già presenti nel confronto precedente | 185 |
+| Serie viste online entro 48 ore dal link / con limite superiore disponibile | 4 / 40 |
 | Edizioni e controlli dello storico selezionato | 280 e 4410 |
 
 Il confronto verifica le cinque risorse storiche, i due formati del registro e il saldo per serie tra schede e posizioni minimizzate. Serve una verifica distinta per la corrispondenza riga per riga con gli originali, le ultime edizioni e gli eventuali supplementi. Il primo riscontro di un link può precedere una sostituzione. Gli intervalli dubbi restano esclusi. Il controllo online non data né la trasformazione né la prima pubblicazione. La prima rilettura positiva indica che l’elenco era già online a quell’ora. Una verifica oltre le 48 ore lascia il ritardo indeterminato. Una variante allo stesso URL richiede un confronto di contenuto. L’uguaglianza dei byte lascia aperta la ricerca di eventuali nuovi collegamenti.
@@ -53,7 +53,7 @@ Prima i controlli incompleti, poi le fonti da chiarire e i residui in ordine cre
 | [rovigo](https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list) | changed | parziale | 2/2 | 327 | 0 | 0 | 327 | fonti, perimetro, schede, percorso da verificare |
 | [savona](https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list) | changed | parziale | 2/2 | 466 | 134 | 51 | 332 | fonti, perimetro, schede, nomi |
 | [vibo-valentia](https://prefettura.interno.gov.it/it/prefetture/vibo-valentia/evidenza/white-list) | changed | parziale | 2/2 | 334 | 0 | 0 | 334 | fonti, perimetro, schede |
-| [vicenza](https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list) | changed | parziale | 2/2 | 357 | 0 | 0 | 357 | fonti, perimetro, schede, percorso da verificare |
+| [vicenza](https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list) | changed | parziale | 2/2 | 360 | 0 | 0 | 360 | fonti, perimetro, schede |
 | [terni](https://prefettura.interno.gov.it/it/prefetture/terni/evidenza/white-list) | changed | parziale | 1/1 | 383 | 0 | 0 | 383 | fonti, perimetro, schede |
 | [venezia](https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list) · [2](https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-imprese-iscritte) · [3](https://prefettura.interno.gov.it/it/prefetture/venezia/white-list-elenco-richiedenti) | changed | parziale | 2/2 | 1750 | 662 | 0 | 1088 | fonti, perimetro, schede |
 | [agrigento](https://prefettura.interno.gov.it/it/prefetture/agrigento/evidenza/white-list) | changed | parziale | 2/2 | 1161 | 1161 | 0 | 0 | completezza documentale |
@@ -314,7 +314,7 @@ Orari UTC. Il trattino indica un dato non provato. Le serie miste restano distin
 | [trapani-listed](https://prefettura.interno.gov.it/it/prefetture/trapani/evidenza/white-list) | listed | 2026-09-11 | — | 2026-09-29T04:01:53+00:00 | 2026-12-28T13:32:34+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [trento-applicants](https://prefettura.interno.gov.it/it/prefetture/trento/white-list-elenco-imprese-richiedenti) | applicant | 2026-09-10 | — | 2026-09-29T04:02:03+00:00 | 2026-12-28T13:33:53+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [trento-listed](https://prefettura.interno.gov.it/it/prefetture/trento/white-list-elenco-imprese-iscritte) | listed | 2026-09-11 | — | 2026-09-29T04:02:07+00:00 | 2026-12-28T13:33:55+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
-| [treviso-observed-20261221](https://prefettura.interno.gov.it/sites/default/files/95/2026-11/imprese-in-attesa-d-iscrizione-nella-white-list-19.11.26.pdf) | applicant | — | 2026-12-21 | 2026-11-20T13:23:15+00:00 | 2026-12-28T13:35:48+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
+| [treviso-observed-20261221](https://prefettura.interno.gov.it/sites/default/files/95/2026-11/imprese-in-attesa-d-iscrizione-nella-white-list-19.11.26.pdf) | applicant | — | 2026-12-21 | 2026-11-20T13:23:15+00:00 | 2026-12-28T15:41:35+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [trieste-observed-20261226](https://prefettura.interno.gov.it/sites/default/files/99/2026-12/sezione-i-estrazione-fornitura-e-trasporto-di-terra-e-materiali-inerti_4.pdf) | listed | — | 2026-12-26 | 2026-12-23T11:43:45+00:00 | 2026-12-28T13:19:57+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [udine-applicants](https://prefettura.interno.gov.it/it/prefetture/udine/evidenza/white-list) | applicant | 2026-09-09 | — | 2026-09-29T03:49:42+00:00 | 2026-12-28T13:16:54+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [udine-listed](https://prefettura.interno.gov.it/it/prefetture/udine/evidenza/white-list) | listed | 2026-09-09 | — | 2026-09-29T03:49:40+00:00 | 2026-12-28T13:16:52+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
@@ -326,7 +326,7 @@ Orari UTC. Il trattino indica un dato non provato. Le serie miste restano distin
 | [verona-observed-20261226](https://prefettura.interno.gov.it/sites/default/files/89/2026-12/richiedenti-21-12-2026ori.xls_.pdf) | applicant | — | 2026-12-26 | 2026-12-22T11:55:56+00:00 | 2026-12-28T13:28:52+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [vibo-valentia-observed-20261226](https://prefettura.interno.gov.it/sites/default/files/17/2026-12/aziende_che_hanno_fatto_richiesta_di_iscrizione_2026-12-14.pdf) | applicant | — | 2026-12-26 | 2026-12-19T23:38:55+00:00 | 2026-12-28T13:30:53+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [vibo-valentia-listed-observed-20261228](https://prefettura.interno.gov.it/sites/default/files/17/2026-12/aziende_iscritte_2026-12-14.pdf) | listed | — | 2026-12-28 | 2026-12-14T21:16:22+00:00 | 2026-12-28T13:30:50+00:00 | stessi byte | 2026-12-28T14:18:56+00:00 |
-| [vicenza-observed-20261221](https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_5.xlsx) | applicant | — | 2026-12-21 | 2026-12-18T10:53:44+00:00 | 2026-12-27T21:36:23+00:00 | non riletto | 2026-12-27T21:37:34+00:00 |
-| [vicenza-listed-observed-20261221](https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_3.xlsx) | listed | — | 2026-12-21 | 2026-12-18T10:53:42+00:00 | 2026-12-27T21:36:20+00:00 | non riletto | 2026-12-27T21:37:34+00:00 |
+| [vicenza-observed-20261228](https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_6.xlsx) | applicant | — | 2026-12-28 | 2026-12-28T13:38:41+00:00 | 2026-12-28T14:17:56+00:00 | stessi byte | 2026-12-28T15:42:21+00:00 |
+| [vicenza-listed-observed-20261228](https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_4.xlsx) | listed | — | 2026-12-28 | 2026-12-28T13:38:38+00:00 | 2026-12-28T14:17:53+00:00 | stessi byte | 2026-12-28T15:42:21+00:00 |
 | [viterbo-applicants](https://prefettura.interno.gov.it/it/prefetture/viterbo/elenco-imprese-richiedenti-iscrizione-elenco-imprese-iscritte) | applicant | 2026-09-02 | — | 2026-09-29T04:02:23+00:00 | 2026-12-28T13:32:56+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [viterbo-listed](https://prefettura.interno.gov.it/it/prefetture/viterbo/elenco-imprese-richiedenti-iscrizione-elenco-imprese-iscritte) | listed | 2026-09-02 | — | 2026-09-29T04:02:26+00:00 | 2026-12-28T13:32:58+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
