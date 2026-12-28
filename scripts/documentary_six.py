@@ -173,6 +173,36 @@ def research_applications(entries, pairs):
                 fonte=OBSERVATIONS["la-spezia"]["url"], domande=rows)
 
 
+def linkage_fields(cell):
+    """Preserve the mixed column. Never infer a missing identifier."""
+    import re
+    from white_list_archive.publishing.source_positions import PERSONAL
+    parts = [part.strip().upper() for part in cell.split("/")]
+    numeric = [part for part in parts if re.fullmatch(r"[0-9]{11}", part)]
+    personal = [part for part in parts if PERSONAL.fullmatch(part)]
+    pair = len(parts) == 2 and len(numeric) == len(personal) == 1
+    number = numeric[0] if pair or (len(parts) == 1 and numeric) else None
+    return dict(campo_originale=cell,
+                cf_alfanumerico=personal[0] if pair or (len(parts) == 1 and personal) else None,
+                numero_11=number, controllo_numero=companies.valid_number(number) if number else None)
+
+
+def research_linkage(research, raw):
+    from white_list_archive.acquisition.la_spezia_applicant import _table_identity, _date
+    rows = list(_table_identity(raw, "applicant")[2])[1:]
+    require(len(rows) == len(research["domande"]) == 13)
+    for (_, _, row), request in zip(rows, research["domande"], strict=True):
+        require(row[0] == request["denominazione"] and _date(row[5]).isoformat() == request["data_domanda"])
+        request.update(linkage_fields(row[3]))
+    research["schema_version"] = 2
+    records = research["domande"]
+    numbers = [r["numero_11"] for r in records if r["numero_11"]]
+    return dict(numeric=len(numbers), distinct_numeric=len(set(numbers)),
+                alphanumeric=sum(bool(r["cf_alfanumerico"]) for r in records),
+                passed=sum(r["controllo_numero"] is True for r in records),
+                failed=sum(r["controllo_numero"] is False for r in records))
+
+
 def replay(store, *, screening=None):
     from observation_history import retain
     result = {}
@@ -197,9 +227,10 @@ def replay(store, *, screening=None):
                 screening.update(spezia_audit(entries, raw, store))
                 stage = "research_readback"
                 research = research_applications(entries, pairs)
+                metrics = research_linkage(research, raw)
                 payload = companies.encode(research)
                 screening["research"] = dict(sha256=retain(store, "observations", payload),
-                                             rows=len(research["domande"]), size=len(payload))
+                                             rows=len(research["domande"]), size=len(payload), **metrics)
             stage = "retention"
             result[key] = dict(digest=retain(store,"observations",body),size=len(body),
                                rows=len(entries),names=sum(bool(e[2]["name"]) for e in entries))

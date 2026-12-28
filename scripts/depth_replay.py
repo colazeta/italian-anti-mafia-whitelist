@@ -170,6 +170,7 @@ def run(key, directory, stage):
             # Only aggregate causes and a private readback receipt may leave the audit.
             research = screening.pop("research")
             require(research["rows"] == 13 and research["size"] > 0)
+            require(research["passed"] + research["failed"] == research["numeric"] <= research["rows"])
             report["la_spezia_research"] = research
             report["la_spezia_field_screen"] = screening
         from avellino_bands import survey

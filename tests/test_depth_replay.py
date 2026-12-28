@@ -143,3 +143,20 @@ def test_uniform_research_records(check):
     for altered in (pairs[:-1], pairs[::-1], [("", pairs[0][1])] + pairs[1:]):
         with pytest.raises(ValueError):
             research_applications(entries, altered)
+
+
+def test_mixed_identifier_fields(check):
+    from documentary_six import linkage_fields
+    number = "01234567897"
+    single = linkage_fields(number)
+    assert single["numero_11"] == number and single["controllo_numero"] is True
+    assert single["cf_alfanumerico"] is None
+    pair = "ZZZZZZ00A00Z000Z/ " + number
+    both = linkage_fields(pair)
+    assert both["cf_alfanumerico"] == pair[:16] and both["numero_11"] == number
+    assert both["campo_originale"] == pair
+    assert linkage_fields("01234567898")["controllo_numero"] is False
+    for value in ("", "123", number + "/" + number):
+        result = linkage_fields(value)
+        assert result["campo_originale"] == value and result["numero_11"] is None
+        assert result["controllo_numero"] is None
