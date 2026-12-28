@@ -68,7 +68,7 @@ def test_receipts_before_any_data_screen_and_partial_failure(mod, monkeypatch):
     seen = []
     def load(p):
         seen.append(p[1]); return p[1].encode(), "receipt"
-    def compare(role, spreadsheet, pdf):
+    def compare(role, spreadsheet, pdf, detail):
         assert len(seen) == 5
         if role == "listed":
             raise ValueError("private content")
@@ -90,3 +90,39 @@ def test_current_grid_keeps_old_geometry_and_exact_pin(mod, monkeypatch):
     assert len(rows) == 110 and not masked and not formulas
     with pytest.raises(ValueError):
         reader._grid(sample+b"!", "listed", current=True)
+
+
+def test_exact_workbook_signature_recovers_line_breaks_not_different_headers(mod):
+    # Physical PDF header can break a single word; the body text cannot be
+    # used to infer missing columns. All seven header cells must match.
+    header = ("Denominazione", "Sede legale", "Altra sede", "Codice fiscale / partita IVA",
+              "Oggetto", "Data istanza", "Note")
+    row = ("Synthetic request", "Common seat", "", "01234567890", "scope", "03/06/2026", "")
+    folded = tuple(v.replace("Denominazione","Denomina\nzione") for v in header)
+    confirmed = mod.workbook_headers([header], set(), "applicant")
+    keys, metrics = mod.bound_rows([([folded,row], set())], "applicant", confirmed)
+    assert metrics["exact_workbook_header_matches"] == 1 and sum(keys.values()) == 1
+    broken = (*folded[:-1], "Different field")
+    keys, metrics = mod.bound_rows([([broken,row], set())], "applicant", confirmed)
+    assert not keys and metrics["unresolved_header_shared_cells_6"] == 1
+
+
+def test_strict_group_screen_never_accepts_unmatched_or_applicant_overlap(mod):
+    from test_depth_novara import key
+    valid = (*ROW[:3], key(100), *ROW[4:])
+    matched, _ = mod.bound_rows([([HEADER,valid],set())],"listed")
+    applicant = ("Other request", "Other seat", "", key(101), "scope", "03/06/2026", "")
+    details = {
+        "listed":{fmt+"_rows":[HEADER,valid] for fmt in ("xlsx","pdf")},
+        "applicant":{fmt+"_rows":[applicant] for fmt in ("xlsx","pdf")},
+    }
+    for fmt in ("xlsx","pdf"):
+        details["listed"][fmt+"_keys"]=matched
+        details["applicant"][fmt+"_keys"]={}
+    result=mod.strict_group_screen(details)
+    assert result["strict_diagnostic_groups"] == 1 and not result["non_linkability_approved"]
+    details["listed"]["pdf_rows"].append(valid)
+    assert not mod.strict_group_screen(details).get("strict_diagnostic_groups")
+    details["listed"]["pdf_rows"].pop()
+    details["applicant"]["pdf_rows"].append(("unknown",key(100)))
+    assert not mod.strict_group_screen(details).get("strict_diagnostic_groups")
