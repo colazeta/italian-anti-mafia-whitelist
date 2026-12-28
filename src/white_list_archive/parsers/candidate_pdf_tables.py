@@ -115,15 +115,15 @@ def explicit_header(row, role):
     def slots(pattern):
         return [i for i, label in enumerate(labels) if re.fullmatch(pattern, label)]
 
-    names = slots(r"ragionesociale(?:dellimpresa)?|denominazione(?:sociale|impresa|dellimpresa)?|ditta|impresa|denominazioneragionesociale")
+    names = slots(r"ragionesociale(?:dellimpresa)?|denominazione(?:sociale|impresa|dellimpresa)?|ditta|impresa|denominazioneragionesociale|ragionesocialedenominazione|denominazioneditta|denominazioneaziendale")
     fiscal = r"(?:codicefiscale|codfiscale|codfisc|cf|partitaiva|piva|pi)"
-    ids = slots(fiscal + "(?:(?:o|e|oppure)?" + fiscal + ")?")
-    starts = slots(r"data(?:di|d)?(?:prima)?iscrizione(?:inwhitelist|nellelenco)?")
-    ends = slots(r"(?:data)?(?:di)?scadenza(?:dell|della|di|d)?(?:iscrizione|validita)?")
-    requests = slots(r"data(?:di)?(?:presentazione|ricezione|prima|presentazionedella)?(?:dell|della|di)?(?:istanza|domanda|richiesta)(?:diiscrizione)?")
+    ids = slots(fiscal + "(?:(?:o|e|eo|oppure|&)?" + fiscal + ")?")
+    starts = slots(r"data(?:di|d)?(?:prima)?iscrizione(?:inwhitelist|nellawhitelist|nellelenco|allelenco)?")
+    ends = slots(r"(?:data)?(?:di)?scadenza(?:dell|della|di|d)?(?:iscrizione|validita|validità)?")
+    requests = slots(r"data(?:di)?(?:presentazione|ricezione|prima|presentazionedella)?(?:dell|della|di)?(?:istanza|domanda|richiesta)(?:diiscrizione|diiscrizioneinwhitelist)?")
     if len(names) != 1 or len(ids) != 1:
         return None
-    if role == "listed" and len(starts) == len(ends) == 1:
+    if role == "listed" and not requests and len(starts) == len(ends) == 1:
         return len(row), names[0], ids[0], starts[0], ends[0]
     if role == "applicant" and len(requests) == 1 and not starts and not ends:
         return len(row), names[0], ids[0], requests[0], None
