@@ -250,6 +250,13 @@ def _inspect(robot, report, store, proofs, originals):
         if seen.get("status") == "unverified":
             stage = seen.get("stage")
             if stage in {"originals","listed_document","listed_reconciliation","applicant_document","applicant_reconciliation"}:
+                if key == "savona" and stage == "originals":
+                    # Discover a profile only for the exact newly archived pair. It
+                    # remains unverified for every delivery/selection gate.
+                    from .savona_successor_probe import candidate_profile
+                    candidate = candidate_profile(originals)
+                    if candidate is not None:
+                        return {"state": "unverified", "at": stage, "successor_probe": candidate}
                 return {"state": "unverified", "at": stage}
             raise ValueError("Unverified")
         result = {role: _population(seen[role]) for role in ROLES}
