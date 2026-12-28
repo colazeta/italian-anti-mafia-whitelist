@@ -82,7 +82,66 @@ def _treviso_nonrecord_clue(row, page_number):
     return None
 
 
-def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified, *, strict_headers=False, visual_rows=None, visual_verified=None, matched=None, include_identifier=False, column_reader=_columns, header_diagnostics=None, residual_diagnostics=None, exact_payloads=None, page_number=None):
+def _treviso_bound_key_evidence(row, cols, ceiling, reason):
+    """Private, exact-header key alternatives; never assign an invalid or absent field."""
+    def value(role):
+        positions = cols.get(role, [])
+        if len(positions) != 1 or positions[0] >= len(row):
+            return ""
+        return row[positions[0]]
+    name, code, address, stamp = (value(role) for role in
+                                   ("name", "identifier", "address", "listing_date"))
+    name = "".join(name.split()) if any(c.isalpha() for c in name) else ""
+    address = "".join(address.split()) if any(c.isalpha() for c in address) else ""
+    code = ("".join(code.split()) if _IDS.fullmatch(code) and not code.isalpha() else "")
+    day = (next(_dates(stamp), (None,))[0]
+           if re.fullmatch(r"\d{1,2}[./-]\d{1,2}[./-]\d{4}", stamp) else None)
+    if not day or not "2012-01-01" <= day <= ceiling:
+        day = None
+    return name, code, address, day, reason
+
+
+def _treviso_alternative_summary(evidence, bound_total):
+    """Only anonymous counts leave this private, in-memory comparison."""
+    counts = Counter()
+    if len(evidence) != bound_total:
+        return {"incomplete_bound_comparison": 1}
+    names = Counter(r[0] for r in evidence if r[0])
+    ids = Counter(r[1] for r in evidence if r[1])
+    addresses = Counter((r[0], r[2]) for r in evidence if r[0] and r[2])
+    for name, code, address, day, reason in evidence:
+        if reason == "date_range":
+            if name and code and address and not day and ids[code] == 1 and addresses[(name, address)] == 1:
+                counts["date_unresolved_unique_documentary_key_clue"] += 1
+            else:
+                counts["date_unresolved_held"] += 1
+        elif reason == "identifier_shape":
+            if name and address and day and not code and names[name] == 1 and addresses[(name, address)] == 1:
+                counts["identifier_unresolved_unique_documentary_key_clue"] += 1
+            else:
+                counts["identifier_unresolved_held"] += 1
+    return dict(counts)
+
+
+def _treviso_whole_row_clue(value, page_number):
+    """Recognize only bounded institutional wording or an isolated calendar shape."""
+    from .treviso_archive_preflight import role as title_role
+    from .treviso_edition_evidence import _DATE
+    if not value:
+        return "blank"
+    clue = _treviso_nonrecord_clue((value,), page_number)
+    if clue:
+        return clue
+    if _DATE.fullmatch(value):
+        return "calendar_only"
+    if (len(value) <= 256 and title_role(value) in {"listed", "applicant"}
+            and "treviso" in value and "white list" in value
+            and not re.search(r"\b[0-9]{11}\b|\b[A-Za-z0-9]{16}\b", value)):
+        return "institutional_title"
+    return None
+
+
+def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified, *, strict_headers=False, visual_rows=None, visual_verified=None, matched=None, include_identifier=False, column_reader=_columns, header_diagnostics=None, residual_diagnostics=None, exact_payloads=None, page_number=None, alternate_evidence=None, margin_diagnostics=None):
     def diagnose(key):
         if header_diagnostics is not None:
             header_diagnostics[key] += 1
@@ -117,6 +176,26 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
             else:
                 clue = _treviso_nonrecord_clue(rows[i], page_number)
                 residual("unbound_clue_" + clue if clue else "unbound_unresolved")
+            if margin_diagnostics is None:
+                continue
+            box = getattr(geometry[i], "bbox", None) if i < len(geometry) else None
+            if box is None or len(box) != 4:
+                margin_diagnostics["row_rectangle_unavailable"] += 1
+                continue
+            x0, top, x1, bottom = box
+            if not (0 <= x0 < x1 <= width and 0 <= top < bottom <= height):
+                margin_diagnostics["row_rectangle_unavailable"] += 1
+                continue
+            source = _clean(" ".join(cell for cell in rows[i] if cell))
+            second = _clean(text.get_text_bounded(x0, height-bottom, x1, height-top,
+                                                  errors="strict"))
+            if source != second:
+                margin_diagnostics["whole_row_unaligned"] += 1
+                continue
+            region = "top" if bottom <= height * .25 else ("bottom" if top >= height * .75 else "middle")
+            margin_diagnostics["whole_row_aligned_" + region] += 1
+            clue = _treviso_whole_row_clue(source, page_number)
+            margin_diagnostics["whole_row_clue_" + clue if clue else "whole_row_unresolved"] += 1
 
     day, opposite = (("application_date", "listing_date") if role == "applicant"
                      else ("listing_date", "application_date"))
@@ -184,7 +263,7 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
     # Stage counts for the whole grid, so a contradictory independent
     # heading cannot leave already-counted rows behind.
     delta, seen, exact, visible = Counter(), Counter(), set(), set()
-    local_residual, local_payloads = Counter(), {}
+    local_residual, local_payloads, local_alternates = Counter(), {}, []
     for i in range(start, len(rows)):
         row = rows[i]
         other = independently_read(i) if len(row) == len(rows[start]) else ()
@@ -204,6 +283,8 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
         seen.update({k for k in (left, right) if k is not None})
         if row == other:
             delta["aligned_rows"] += 1
+            if alternate_evidence is not None:
+                local_alternates.append(_treviso_bound_key_evidence(row, cols, ceiling, reason))
             if left:
                 exact.add(left)
                 if residual_diagnostics is not None:
@@ -226,6 +307,8 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
         residual_diagnostics.update(local_residual)
         for key, payloads in local_payloads.items():
             exact_payloads.setdefault(key, Counter()).update(payloads)
+    if alternate_evidence is not None:
+        alternate_evidence.extend(local_alternates)
     diagnose("table_verified")
     if any(_treviso_name_alias(cell) for cell in rows[start]):
         diagnose("verified_exact_name_alias")
@@ -268,6 +351,8 @@ def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, sele
     header_diagnostics = Counter() if _diagnose_headers else None
     residual_diagnostics = Counter() if _diagnose_headers else None
     exact_payloads = {} if _diagnose_headers else None
+    alternate_evidence = [] if _diagnose_headers else None
+    margin_diagnostics = Counter() if _diagnose_headers else None
     with _PDFIUM, pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as document:
         if not 1 <= len(pdf.pages) == len(document) <= 64:
             raise ValueError("PDF page count")
@@ -293,7 +378,8 @@ def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, sele
                            include_identifier=research is not None, column_reader=_column_reader,
                            header_diagnostics=header_diagnostics,
                            residual_diagnostics=residual_diagnostics, exact_payloads=exact_payloads,
-                           page_number=i + 1)
+                           page_number=i + 1, alternate_evidence=alternate_evidence,
+                           margin_diagnostics=margin_diagnostics)
         counts["pages"] = len(pdf.pages)
     if selected is not None:
         selected.extend((r[1], r[0][3]) for r in matched if r[0] in verified and occurrences[r[0]] == 1)
@@ -318,4 +404,7 @@ def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, sele
                 residual_diagnostics["repeated_unresolved_payload_groups"] += 1
                 residual_diagnostics["repeated_unresolved_payload_rows"] += number
         result["residual_diagnostics"] = dict(residual_diagnostics)
+        result["alternative_key_diagnostics"] = _treviso_alternative_summary(
+            alternate_evidence, counts["bound_rows"])
+        result["unbound_whole_row_diagnostics"] = dict(margin_diagnostics)
     return result

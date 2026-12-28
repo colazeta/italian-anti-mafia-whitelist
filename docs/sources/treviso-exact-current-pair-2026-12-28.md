@@ -91,3 +91,23 @@ The private in-memory full-cell equality check is used solely to detect
 identical repetitions; neither a clue nor a repetition changes the existing
 candidate count or release threshold. A separate evidence and privacy
 decision remains necessary.
+
+## Residual reasons isolated, 17:24 CET
+
+[Protected readback](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52335199264/job/161864468158)
+confirms 660 strict candidate keys, one aligned row with an invalid date
+range, one with an invalid identifier shape, and three outside the bound
+grid (two cell-level disagreements and one unresolved). No duplicate exact
+payload or repeated conflicting payload group. The small residual is not
+approved for publication: no value may be guessed or silently excluded.
+
+The next private diagnostic asks whether the two fully aligned rows have
+unique other keys: exact name, valid identifier and address for the invalid
+date, or exact name/address and valid date for the invalid identifier.
+It requires complete bound-row agreement and uniqueness across that entire
+grid. Invalid fields stay unresolved; source-row existence is not an
+administrative status, identity resolution or authenticated date. A separate
+whole-row rectangle comparison examines the three unbound rows in both
+readers, emitting only aggregate broad regions and narrow institutional or
+calendar clues. No raw fields, exact source locators, new candidate count,
+public proof or release permission are produced.
