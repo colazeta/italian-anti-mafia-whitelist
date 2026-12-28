@@ -184,7 +184,7 @@ def _prior(applications, clean):
     return len(old)
 
 
-def _screen(rows, masked, formulas, applications, prior):
+def _screen(rows, masked, formulas, applications, prior, *, fiscal=None):
     positions, names = defaultdict(set), defaultdict(set)
     veto, labels = set(), set()
     for row in applications:
@@ -236,6 +236,8 @@ def _screen(rows, masked, formulas, applications, prior):
                 or len({row for _, _, row in group}) != 1
                 or covered != positions[key] or names[_key(group[0][2][mapping[0]])] != covered):
             continue
+        if fiscal is not None:
+            fiscal.append((group[0][2][mapping[0]], group[0][2][mapping[2]]))
         selected += 1
         accepted += len(group)
     counts.update(listed=selected, listed_repetitions=accepted-selected, listed_excluded_rows=len(rows)-accepted)
