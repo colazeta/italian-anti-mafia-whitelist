@@ -198,3 +198,23 @@ def test_trieste_section_one_tax_cells(check):
                 [(*pairs[0], number(0)[1:])] + rows[1:], [(*pairs[0], "01234567898")] + rows[1:]):
         with pytest.raises(ValueError):
             trieste_research(pairs, bad)
+
+
+def test_isernia_research_exact_scope_and_field_alignment(check):
+    from documentary_six import listing_research
+    pairs = [(f"Fixture {i}", "2026-10-12") for i in range(42)]
+    cells = ["01234567897", "ZZZZZZ00A00Z000Z", "01234567898", None] + ["unknown"] * 38
+    rows = [(*pair, cell) for pair, cell in zip(pairs, cells, strict=True)]
+    data = listing_research("isernia", pairs, rows)
+    assert data["prefettura"] == "Isernia" and "/11/2026-11/" in data["fonte"]
+    records = data["iscrizioni"]
+    assert [(r["denominazione"], r["data_iscrizione"], r["campo_originale"]) for r in records] == rows
+    assert records[0]["numero_11"] == cells[0] and records[0]["controllo_numero"] is True
+    assert records[1]["cf_alfanumerico"] == cells[1]
+    assert records[2]["controllo_numero"] is False
+    assert records[3]["numero_11"] is None and records[3]["cf_alfanumerico"] is None
+    for bad in (rows[::-1], rows[:-1], [rows[1]] + rows[1:]):
+        with pytest.raises(ValueError):
+            listing_research("isernia", pairs, bad)
+    with pytest.raises(ValueError):
+        listing_research("siena", pairs, rows)
