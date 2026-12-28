@@ -19,3 +19,9 @@ Cron expressions use UTC. Check current workflow files for changes.
 
 - [prefecture-robots.yml](../../.github/workflows/prefecture-robots.yml) `17 4 * * 0`, `17 4 * * 1-6`, `17 16 * * *`
 - [transform-reviewed-captures.yml](../../.github/workflows/transform-reviewed-captures.yml) `43 18 * * 0`
+
+### Controllo delle riduzioni improvvise
+
+Il riepilogo di ogni raccolta segnala le risorse ufficiali associate alla stessa serie e allo stesso URL che scendono al 20% o meno di due acquisizioni consecutive identiche di almeno 10.000 byte. Controlla ricevute, dimensioni e ordine cronologico. Una riduzione può dipendere da una pagina incompleta anche con HTTP 200. La verifica riguarda i byte e non stima il numero di imprese. Il controllo esamina le ultime dieci acquisizioni riuscite. Le versioni storiche e i controlli del lettore restano obbligatori.
+
+Quando cambia il solo criterio di misura in `scripts/source_contractions.py`, senza modifiche al catalogo o ai lettori, il processo esistente ricontrolla le autorità al primo calo. In assenza di tali casi rimane il piano ordinario. La persistenza dello stesso segnale su due letture esclude ulteriori tentativi mirati. Nessun nuovo calendario o credito di pubblicazione.
