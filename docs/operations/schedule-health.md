@@ -25,3 +25,22 @@ Cron expressions use UTC. Check current workflow files for changes.
 Il riepilogo di ogni raccolta segnala le risorse ufficiali associate alla stessa serie e allo stesso URL che scendono al 20% o meno di due acquisizioni consecutive identiche di almeno 10.000 byte. Controlla ricevute, dimensioni e ordine cronologico. Una riduzione può dipendere da una pagina incompleta anche con HTTP 200. La verifica riguarda i byte e non stima il numero di imprese. Il controllo esamina le ultime dieci acquisizioni riuscite. Le versioni storiche e i controlli del lettore restano obbligatori.
 
 Quando cambia il solo criterio di misura in `scripts/source_contractions.py`, senza modifiche al catalogo o ai lettori, il processo esistente ricontrolla le autorità al primo calo. In assenza di tali casi rimane il piano ordinario. La persistenza dello stesso segnale su due letture esclude ulteriori tentativi mirati. Nessun nuovo calendario o credito di pubblicazione.
+
+## Finestre di osservazione del coordinatore
+
+A ogni ciclo Codex eseguire `python3 scripts/schedule_health.py --windows`
+con gh autenticato nella radice del repository. Il comando è di sola lettura.
+Per ogni calendario UTC supportato mostra le ultime tre finestre dall'orario
+atteso fino al successivo, escluso. L'ultima è aperta. I secondi misurano il
+tempo fino alla prima creazione osservata nella finestra. Un evento ritardato
+può cadere nella finestra successiva. Non si può attribuirlo con certezza a un
+singolo cron. I push mirati e i rilanci manuali non contano come schedule.
+
+Una lista di ID vuota indica assenza nel campione. Una finestra aperta senza
+eventi richiede monitoraggio, specialmente se l'ultimo esito appare verde.
+Per finestre chiuse vuote controllare la cronologia per singolo workflow,
+le modifiche al calendario, gli eventi in coda, lo stato dei robot e la
+copertura reale prima di valutare un recupero. Mai rilanciare in base al solo
+conteggio. Con più ID verificare tentativi e sovrapposizioni. La misura
+usa il calendario del checkout anche per il passato. Cron non supportati
+restituiscono null. Con --stdin usare una risposta Actions recente.
