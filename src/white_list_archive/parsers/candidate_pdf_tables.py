@@ -95,11 +95,46 @@ def _heading(row, layout):
     return any(s in labels[primary] for s in ("istanza", "presentaz", "domanda", "richiesta"))
 
 
-def _read(pages, cfg):
+def eligible_header_review(cfg):
+    """Only a single ordinary predecessor, never a combined or special register."""
+    authority = cfg.get("authority_key")
+    role = cfg.get("population_scope")
+    if not authority or role not in ("listed", "applicant"):
+        return False
+    expected = authority + ("-listed" if role == "listed" else "-applicants")
+    return (cfg.get("register_key") == authority + "-ordinary"
+            and cfg.get("source_key") == expected and expected not in LAYOUTS)
+
+
+def explicit_header(row, role):
+    """Require one distinct, explicit label per field on the same ruled table."""
+    if not 3 <= len(row) <= 24 or role not in ("listed", "applicant"):
+        return None
+    labels = [re.sub(r"[\s./’'():_-]", "", cell.casefold()) for cell in row]
+
+    def slots(pattern):
+        return [i for i, label in enumerate(labels) if re.fullmatch(pattern, label)]
+
+    names = slots(r"ragionesociale|denominazione(?:sociale|impresa)?")
+    fiscal = r"(?:codicefiscale|codfisc|cf|partitaiva|piva|pi)"
+    ids = slots(fiscal + "(?:o?" + fiscal + ")?")
+    starts = slots(r"data(?:di|d)?iscrizione")
+    ends = slots(r"(?:data)?(?:di)?scadenza(?:dell|di)?(?:iscrizione)?")
+    requests = slots(r"data(?:di)?(?:presentazione|ricezione|prima)?(?:dell|della)?(?:istanza|domanda|richiesta)(?:diiscrizione)?")
+    if len(names) != 1 or len(ids) != 1:
+        return None
+    if role == "listed" and len(starts) == len(ends) == 1:
+        return len(row), names[0], ids[0], starts[0], ends[0]
+    if role == "applicant" and len(requests) == 1 and not starts and not ends:
+        return len(row), names[0], ids[0], requests[0], None
+    return None
+
+
+def _read(pages, cfg, *, by_header=False):
     from white_list_archive.semantic.fiscal_audit import valid_cf
     if not 0 < len(pages) <= MAX_PAGES:
         raise ValueError("Page bound")
-    shapes = {s[0]:s for s in LAYOUTS[cfg["source_key"]]}
+    shapes = {} if by_header else {s[0]:s for s in LAYOUTS[cfg["source_key"]]}
     records, held = [], []
     counts = Counter(pages=len(pages))
     for page_no, page in enumerate(pages, 1):
@@ -122,7 +157,17 @@ def _read(pages, cfg):
                         continue
                     layout = shapes.get(len(row))
                     loc = [page_no, table_no, row_no]
-                    if layout and _heading(row, layout):
+                    if by_header:
+                        header = explicit_header(row, cfg["population_scope"])
+                        if header:
+                            active = header
+                            counts["headers"] += 1
+                            continue
+                        layout = active if active and active[0] == len(row) else None
+                        if any(re.search(r"codicefiscale|partitaiva|dataiscrizione|ragionesociale|denominazione",
+                                         re.sub("[^a-z]", "", cell.casefold())) for cell in row):
+                            layout = None
+                    elif layout and _heading(row, layout):
                         active = layout
                         counts["headers"] += 1
                         continue
@@ -153,7 +198,7 @@ def _read(pages, cfg):
                                          "physical_position": loc, "column_count": len(row),
                                          "primary_date_raw": row[primary],
                                          "expiry_raw": row[expiry] if expiry is not None else ""})
-                    record.update(parser_name=NAME, parser_version=VERSION, identifiers=[])
+                    record.update(parser_name=NAME, parser_version="3" if by_header else VERSION, identifiers=[])
                     records.append(record)
         finally:
             page.close()
@@ -161,18 +206,21 @@ def _read(pages, cfg):
             != counts["physical_rows"]):
         raise ValueError("No verifiable private grid rows")
     flags = ["physical_candidates_only"]
+    if by_header:
+        flags.append("explicit_header_review")
     if held or counts["tableless_pages"]:
         flags.append("incomplete_physical_coverage")
     return ParsedBatch(records, dict(counts, held_positions=held, candidate_quality_flags=flags,
                                      publication_approved=False, edition_verified=False))
 
 
-def parse(path: Path, cfg):
-    if (not matches(cfg) or cfg.get("reference_date") != "" or path.suffix != ".pdf"
+def parse(path: Path, cfg, *, by_header=False):
+    eligible = eligible_header_review(cfg) if by_header else matches(cfg)
+    if (not eligible or cfg.get("reference_date") != "" or path.suffix != ".pdf"
             or not 0 < path.stat().st_size <= MAX_BYTES):
         raise ValueError("Unsupported private PDF hypothesis")
     raw = path.read_bytes()
     if not raw.startswith(b"%PDF-") or sha256(raw).hexdigest() != cfg["sha256"]:
         raise ValueError("Original PDF differs from capture")
     with pdfplumber.open(path) as pdf:
-        return _read(pdf.pages, cfg)
+        return _read(pdf.pages, cfg, by_header=by_header)
