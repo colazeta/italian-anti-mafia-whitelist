@@ -175,7 +175,13 @@ def measure(*, bundle=False, revised=False, official=False, exact=False, partial
         return new if revised else payload
     from residual_review import census
     delta = []
-    audit = census(replacement_rows, seen, collect=delta)
+
+    def check_national(body, published, selected):
+        if "savona_name_review" in diagnostics:
+            from savona_national_review import review
+            diagnostics["savona_national_review"] = review(body, published, selected, matched)
+
+    audit = census(replacement_rows, seen, collect=delta, review=check_national)
     release = companies.encode(sorted(json.loads(detailed) + delta, key=companies.encode))
     return dict(position_bytes=len(release), position_count=len(json.loads(release)), position_sha=companies.digest(release),
                 residual_census=audit, expanded_bytes=len(detailed), expanded_count=len(json.loads(detailed)),
