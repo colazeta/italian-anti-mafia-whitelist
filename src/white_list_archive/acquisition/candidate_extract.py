@@ -407,18 +407,27 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
                     try:
                         batch = registry._parse_source(path, cfg)
                     except (RuntimeError, ValueError):
-                        if (path.suffix not in {".pdf", ".xlsx"} or cfg["authority_key"] != job["authority_key"]
-                                or not candidate_pdf_tables.eligible_header_review(cfg)):
+                        from white_list_archive.parsers import successor_candidates as successor
+                        if cfg["authority_key"] != job["authority_key"]:
                             raise
-                        # Preserve the predecessor hypothesis. The actual private
-                        # parser and review-only scope are recorded separately.
-                        if path.suffix == ".xlsx":
-                            from white_list_archive.parsers import candidate_sheet_headers
-                            batch = candidate_sheet_headers.parse(path, cfg)
-                            candidate_parser = candidate_sheet_headers.NAME
-                        else:
-                            batch = candidate_pdf_tables.parse(path, cfg, by_header=True)
-                            candidate_parser = candidate_pdf_tables.NAME
+                        try:
+                            if (path.suffix not in {".pdf", ".xlsx"} or cfg["authority_key"] != job["authority_key"]
+                                    or not candidate_pdf_tables.eligible_header_review(cfg)):
+                                raise
+                            # Preserve the predecessor hypothesis. The actual private
+                            # parser and review-only scope are recorded separately.
+                            if path.suffix == ".xlsx":
+                                from white_list_archive.parsers import candidate_sheet_headers
+                                batch = candidate_sheet_headers.parse(path, cfg)
+                                candidate_parser = candidate_sheet_headers.NAME
+                            else:
+                                batch = candidate_pdf_tables.parse(path, cfg, by_header=True)
+                                candidate_parser = candidate_pdf_tables.NAME
+                        except (RuntimeError, ValueError):
+                            if cfg["source_key"] not in successor.ROUTES:
+                                raise
+                            batch = successor.parse(path, cfg)
+                            candidate_parser = successor.NAME
         if not isinstance(batch.records, list) or not batch.records:
             raise ValueError("Candidate parser returned no rows")
         revision = _parser_revision(batch, candidate_parser)
@@ -475,7 +484,7 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
     out = {"fiscal_audit": fiscal_counts(batch.records),
            "status": "extracted_candidate_for_review", "records": len(batch.records),
            "qa_flags": flags, "private_readback": True, "publication_approved": False}
-    if candidate_parser == candidate_pdf_tables.NAME or "explicit_sheet_review" in flags:
+    if candidate_parser == candidate_pdf_tables.NAME or "explicit_sheet_review" in flags or "successor_review" in flags:
         out["grid_v2_layout"] = job["authority_key"] in {"lecce", "messina", "torino", "pisa"}
         out["held_grid_rows"] = len(batch.diagnostics["held_positions"])
     return out

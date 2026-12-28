@@ -255,3 +255,11 @@ La seconda lettura di PDF e XLSX candidati riconosce ulteriori varianti esplicit
 Le 669 richieste documentate sono separate dalle iscrizioni. L'audit verifica la cattura catalogata, la colonna fiscale, il conteggio e l'impronta della proiezione esistente. Conserva nel deposito riservato il campo fiscale originale anche quando non è interpretabile. Nessuna attribuzione automatica del tipo di identificativo numerico.
 
 Il controllo puntuale [review-914] sul push di integrazione usa solo dati storici da Git e codice corrente. Riproduce il turno UTC del 28 dicembre del ciclo 52311623179, controlla 24 ricevute e rilegge i 17 rifiuti. La coppia partizione e progressivo individua il tentativo nel lotto. Le righe di codice nei risultati si riferiscono alla revisione che esegue il controllo. Nessuna modifica delle ricevute o delle decisioni di pubblicazione.
+
+### Taranto · 16 e 18 dicembre 2026
+
+La selezione ricalcolata comprende 400 posizioni tra iscrizioni e rinnovi e 228 domande. La verifica riservata confronta HTML originale, celle della tabella, impronta semantica e impronta delle righe di ciascuna serie. La versione con 227 domande resta separata.
+
+### Nuove edizioni · confronto con #916
+
+Il controllo [replay-916] ripete sugli undici originali la lettura delle posizioni fisiche dopo il rifiuto del lettore ordinario. La coda usa gli stessi lettori per le nuove copie. Il risultato è sempre parziale e riservato. Non certifica né la data né lo stato della posizione. I conteggi per riga possono includere ripetizioni settoriali. Le posizioni trattenute misurano solo le righe proposte ma respinte dal controllo di identità. Il registro selezionato e le precedenti ricevute rimangono invariati.

@@ -1,0 +1,61 @@
+"""Recheck only the eleven dated or paginated refusals from #916."""
+from contextlib import redirect_stdout, redirect_stderr
+import io
+import json
+import logging
+import os
+from pathlib import Path
+import tempfile
+
+from review_quarantines_914 import cohort, refusal, queue, StoreConfig, EvidenceStore, client_for
+from white_list_archive.parsers import successor_candidates as successor
+
+
+def check(store, job, previous):
+    revision = os.environ["GITHUB_SHA"]
+    identity = queue._identity(job, revision)
+    if identity["implementation"] == previous["identity"]["implementation"]:
+        raise ValueError("No version change")
+    result = queue.extract_one(job, store=store, code_revision=revision)
+    receipt = queue._read_existing(store, queue._key(identity), identity)
+    if (not result["private_readback"] or not receipt or receipt["publication_approved"] is not False
+            or receipt["capture_manifest_sha256"] != previous["capture_manifest_sha256"]
+            or receipt["capture_id"] != previous["capture_id"]):
+        raise ValueError("Unverified retention")
+    if not receipt["records"]:
+        manifest, _, data = queue._verified_capture(store, dict(url=job["url"], state=job["capture"]))
+        cfg = dict(job["config"], reference_date="", resource_url=job["url"], sha256=manifest["sha256"])
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / ("candidate"+queue._suffix(job["url"]))
+            path.write_bytes(data)
+            successor.parse(path, cfg)
+        raise ValueError("Failed output validation")
+    if ("successor_review" not in receipt["qa_flags"] or
+            any(r["reference_date"] or r["source_status"] != "other_or_unknown" for r in receipt["records"])):
+        raise ValueError("Unexpected interpretation")
+    return dict(rows=len(receipt["records"]), held=len(receipt["diagnostics"]["held_positions"]))
+
+
+def main():
+    logging.disable(logging.CRITICAL)
+    cfg = StoreConfig.from_env()
+    store = EvidenceStore(client_for(cfg), cfg)
+    with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+        cases = cohort(store)
+    selected = [x for x in cases if x[2]["config"]["source_key"] in successor.ROUTES]
+    if len(selected) != 11 or {x[2]["config"]["source_key"] for x in selected} != set(successor.ROUTES):
+        raise ValueError("Prior cohort mismatch")
+    errors = 0
+    for shard, slot, job, old in selected:
+        try:
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                result = check(store, job, old)
+        except Exception as exc:
+            errors += 1
+            result = refusal(exc)
+        print("successor_case", job["authority_key"], json.dumps(result, sort_keys=True))
+    return int(errors > 0)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
