@@ -11,6 +11,14 @@ from white_list_archive.publishing.presences import FIELDS, _provenance
 ROOT = Path(__file__).resolve().parents[1]
 
 
+
+# The historical candidate was conditional on the old selected pair. It may
+# be reproduced in a historical fixture, but must never promote the new pair.
+@pytest.fixture(autouse=True)
+def historical_selection(monkeypatch):
+    from white_list_archive.acquisition import savona_documentary_candidate as module
+    monkeypatch.setattr(module, "PARTIAL", {module.STEM: (TRIAL_SHA, {"savona-listed": 135, "savona-applicants": 0})})
+
 def fixture():
     trial = json.loads((ROOT / "data/publication/archive_trials/savona-2026-12-18.json").read_text())
     receipt = dict(authority="savona", status="distinct_labelled_pair", pages=1, expected=1,

@@ -34,6 +34,11 @@ def test_national_exports_share_the_selected_source_and_population():
         assert exported == {'coverage': 'national', **{k: str(v) for k, v in row.items()}}
         assert set(row) <= {*presences.FIELDS, 'coverage', 'source_url', 'sha256', 'digest_basis', 'date_basis'}
         assert row['date_basis'] in {'observation', 'source_reference'}
+        if row['authority_key'] == 'savona':
+            from white_list_archive.publishing.documentary_depth import savona_source
+            assert row == savona_source(row['source_key'])
+            selected.pop(row['source_key'])
+            continue
         if row.get('coverage') == 'documentary_only':
             assert row['date_basis'] == 'observation'
             if row['authority_key'] == 'varese':

@@ -143,5 +143,7 @@ def test_partial_research_never_reads_quarantines(monkeypatch):
         study.research_series('oristano-listed')
     monkeypatch.setattr(study, '_partial_rows', lambda series: series['presences'])
     assert study.research_series('oristano-listed') == 117
-    assert study.research_series('savona-applicants') == 0
+    for key in ('savona-applicants', 'savona-listed'):
+        with pytest.raises(ValueError, match='unavailable'):
+            study.research_series(key)
     assert study.research_series('venezia-listed') == 496

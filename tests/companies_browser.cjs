@@ -188,10 +188,10 @@ async function checkCsv(page,series){
         await page.locator(`#national-authority option[value="${key}"]:checked`).waitFor({state:'attached'});
         const editions=series.filter(s=>s.authority===key);
         assert.equal(editions.length,2);
-        if(editions.some(s=>(key==='oristano'&&s.date==='2026-12-09')||(key==='savona'&&['2026-12-03','2026-12-18'].includes(s.date)))){
+        if(editions.some(s=>(key==='oristano'&&s.date==='2026-12-09')||(key==='savona'&&['2026-12-03','2026-12-18','2026-12-23'].includes(s.date)))){
           await page.locator('#company-info summary').click();
           assert.match(await page.locator('#company-coverage').innerText(),/Selezione parziale/);
-          assert.ok(editions.some(s=>s.rows.length>0));
+          if(!editions.every(s=>s.date==='2026-12-23'&&s.authority==='savona'))assert.ok(editions.some(s=>s.rows.length>0));
           if(key==='savona'){
             const requests=editions.find(s=>s.population==='applicant');
             assert.equal(requests.rows.length,0);

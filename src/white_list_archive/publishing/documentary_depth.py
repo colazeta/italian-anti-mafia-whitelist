@@ -123,11 +123,49 @@ def groups(key):
     return result
 
 
+# Dated, exact two-PDF Savona successor, not a population-wide certification.
+# The listed document contains expired and renewal wording, not 437 active entries.
+SAVONA_DAY = "2026-12-23"
+SAVONA_TRIAL = "fbf49f55332dce2b75af946bb163b73ab4b930b3b53dce106ba7e0af2c92f2b6"
+SAVONA_INDEX_SHA = "cfa60301be3a5fa7245e512193bbd7c2caa47e2d8cc7004aef864e4652a95350"
+SAVONA_URL = "https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list"
+SAVONA_COUNTS = {"savona-listed": ("listed", 437, 134,
+                                  "9c836659bdb172982f6f53225de69fd9c356890d1a31687241753af7ed095bfc"),
+                 "savona-applicants": ("applicant", 29, 0,
+                                      "8aa6a54cf13ace64ae60a4a1376b966a8e8acd7500c8a04942fba824bfe21008")}
+
+
+def savona_source(key):
+    role, total, _, raw = SAVONA_COUNTS[key]
+    return dict(authority_key="savona", authority_name="Prefettura di Savona",
+                register_key="savona-ordinary", source_key=key, population_scope=role,
+                reference_date=SAVONA_DAY, presences=total, coverage="documentary_only",
+                date_basis="source_reference", digest_basis="raw", sha256=raw, source_url=SAVONA_URL)
+
+
+def savona_cells(source, group):
+    """Only the exact dated subset is consultable; withhold the remaining states."""
+    key=source["source_key"]
+    if key not in SAVONA_COUNTS:
+        raise ValueError("Unverified Savona source")
+    role, total, limit, _ = SAVONA_COUNTS[key]
+    if (source != savona_source(key) or not group or group["total"] != total
+            or any(group[a] != source[b] for a,b in (("key","source_key"),
+              ("authority","authority_key"),("register","register_key"),
+              ("population","population_scope"),("date","reference_date"),("url","source_url")))
+            or len(group["rows"]) > limit
+            or any(row["status"] not in {"listed","renewal_update_in_progress"} for row in group["rows"])):
+        raise ValueError("Unverified Savona documentary partition")
+    # Global identity conflicts may suppress individual rows, never increase the subset.
+    return {"documented_request" if role == "applicant" else "withheld": total-len(group["rows"])}
+
+
 def validate(rows):
     expected = {s['source_key']: s for key in DECISIONS for s in groups(key)}
+    expected.update({key: savona_source(key) for key in SAVONA_COUNTS})
     for row in rows:
         key = row['source_key']
-        if row['authority_key'] in DECISIONS or key in expected:
+        if row['authority_key'] in DECISIONS or row['authority_key'] == "savona" or key in expected:
             if row != expected.pop(key, None):
                 raise ValueError('Unreviewed external observation')
     if expected:
@@ -190,6 +228,8 @@ def pdf_source(key):
 
 
 def source_cells(source, group):
+    if source["source_key"] in SAVONA_COUNTS or source["authority_key"] == "savona":
+        return savona_cells(source, group)
     role = source["population_scope"]
     label = {"listed": "documented_listing", "applicant": "documented_request"}[role]
     total = source["presences"]

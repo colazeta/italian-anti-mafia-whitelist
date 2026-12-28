@@ -103,7 +103,7 @@ def _check_selection(data):
         authority = row['authority_key']
         if not re.fullmatch('[a-z0-9-]+', authority):
             raise ValueError('Invalid authority key')
-        if authority in documentary_depth.DECISIONS:
+        if authority in documentary_depth.DECISIONS or authority == "savona":
             continue  # Entire grouping, including source URLs, already checked.
         if authority == 'la-spezia' and row.get('coverage') == 'documentary_only':
             # This observation is the HTML document itself. No wildcard HTML
@@ -226,8 +226,8 @@ def project(sources, trials, baseline):
 PARTIAL = {
     'oristano-2026-12-09': ('7d785c4cbb05c4bf203d95b364376688c8377105869955116bccfb744343fc6e',
         {"oristano-applicants":8,"oristano-listed":117}),
-    'savona-2026-12-18': ('626133ef2d1a5c2eb2d9846b40d8465e8edb3891e66e1aefd4d5e28b367b5741',
-        {"savona-applicants":0,"savona-listed":135}),
+    'savona-2026-12-23': ('fbf49f55332dce2b75af946bb163b73ab4b930b3b53dce106ba7e0af2c92f2b6',
+        {"savona-applicants":0,"savona-listed":134}),
     'venezia-2026-12-18': ('ac2d63c759fa04a0f281d5f40a915d7ea00d12476b2c6fefe174a562f0255830',
         {"venezia-applicants":166,"venezia-listed":496}),
 }
@@ -253,8 +253,17 @@ def add_partial(data, folder):
                     or not 0 <= n <= trial['changes'][key]['count']):
                 raise ValueError('Unsafe partial population')
             row = {k:s[k] for k in FIELDS[:-1]}
-            data['series'].append(dict(row, presences=n, coverage='corporate_only', **_provenance(s)))
-            data['total'] += n
+            if authority == "savona":
+                from .documentary_depth import SAVONA_TRIAL, SAVONA_INDEX_SHA, SAVONA_COUNTS, savona_source
+                document = savona_source(key)
+                if (sha != SAVONA_TRIAL or pin['corporate_projection']['sha256'] != SAVONA_INDEX_SHA
+                        or n != SAVONA_COUNTS[key][2] or document['presences'] != trial['changes'][key]['count']
+                        or document != dict(row, presences=document['presences'], coverage='documentary_only', **_provenance(s))):
+                    raise ValueError('Unbound Savona documentary count')
+            else:
+                document = dict(row, presences=n, coverage='corporate_only', **_provenance(s))
+            data['series'].append(document)
+            data['total'] += document['presences']
         occupied.add(authority)
     data['series'].sort(key=lambda s:s['source_key'])
     data['authorities'] = len(occupied)

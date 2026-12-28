@@ -7,8 +7,8 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,38);
-assert.equal(new Set(documents.map(n=>n.authority_key)).size,29);
+assert.equal(documents.length,40);
+assert.equal(new Set(documents.map(n=>n.authority_key)).size,30);
 const expanded=new Map([
   ['monza-e-della-brianza',{listed:[116,'2026-12-26'],applicant:[49,'2026-12-26']}],
   ['latina',{listed:[41,'2026-12-26'],applicant:[202,'2026-12-25']}],
@@ -46,6 +46,19 @@ for(const [key,[role,day,count,digest]] of recentDocuments){
   assert.deepEqual([item.population_scope,item.reference_date,item.presences,item.sha256],[role,day,count,digest]);
 }
 for(const n of documents){
+  if(n.authority_key==='savona'){
+    const group=corporateSeries.find(s=>s.key===n.source_key);
+    const applicant=n.population_scope==='applicant';
+    assert.equal(n.date_basis,'source_reference');
+    assert.equal(n.reference_date,'2026-12-23');
+    assert.equal(n.presences,applicant?29:437);
+    assert.equal(n.sha256,applicant?'8aa6a54cf13ace64ae60a4a1376b966a8e8acd7500c8a04942fba824bfe21008':'9c836659bdb172982f6f53225de69fd9c356890d1a31687241753af7ed095bfc');
+    assert.equal(group.total,n.presences);
+    assert.ok(group.rows.length<=(applicant?0:134));
+    assert.ok(group.rows.every(r=>['listed','renewal_update_in_progress'].includes(r.status)));
+    assert.deepEqual(minimalData.series[n.source_key].cells,{[applicant?'documented_request':'withheld']:n.presences-group.rows.length});
+    continue;
+  }
   assert.equal(n.date_basis,'observation');
   assert.equal(n.reference_date,expanded.get(n.authority_key)?.[n.population_scope]?.[1]||recentDocuments.get(n.authority_key)?.[1]||'2026-12-21');
   assert.match(n.sha256,/^[a-f0-9]{64}$/);
@@ -282,7 +295,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await totals.locator('summary').click();
       const docs=page.locator('#document-counts');
       await docs.locator('summary').click();
-      assert.deepEqual(await docs.locator('.document-admitted').allTextContents(),['oristano','savona'].map(key=>{
+      assert.deepEqual(await docs.locator('.document-admitted').allTextContents(),['oristano'].map(key=>{
         const n=nationalData.series.filter(s=>s.authority_key===key).reduce((sum,s)=>sum+s.presences,0);
         return n.toLocaleString('it-IT')+' schede societarie nel registro';
       }));
@@ -549,7 +562,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.locator('.minimal-card').count(),0);
       await page.locator('#pos-clear').click();
       for(const doc of documents){
-        if(expanded.has(doc.authority_key))continue;
+        if(expanded.has(doc.authority_key)||doc.authority_key==='savona')continue;
         await page.locator('#national-authority').selectOption(doc.authority_key);
         assert.equal(dateNumber((await page.locator('#pos-count').innerText()).split(' di ').at(-1).split(' ')[0]),doc.presences);
         assert.match(await page.locator('#pos-coverage').innerText(),/Copertura parziale.*Stato attuale non verificato/);
@@ -614,8 +627,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#national-authority').selectOption('savona');
       const requests=selectedSeries.find(s=>s.authority==='savona'&&s.population==='applicant');
       await page.locator('#company-series').selectOption(requests.key);
-      assert.ok((await page.locator('#pos-coverage').innerText()).includes(`0 schede pubblicabili su ${requests.total} domande`));
-      assert.equal(await page.locator('#pos-list summary').count(),0);
+      assert.ok((await page.locator('#pos-coverage').innerText()).includes('0 schede consultabili · 29 minimizzate · 29 presenze'));
+      assert.equal(await page.locator('#pos-list summary').count(),1);
       assert.equal(await page.locator('#company-permalink').getAttribute('href'),'#societa/savona');
       await page.locator('#national-authority').selectOption('all');
       await registryTool('#open-archive','[data-archive]');
@@ -720,7 +733,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
           role==='listed'?'Iscrizione':'Domanda'));
         assert.ok(await page.locator('#company-csv').isDisabled());
       }
-      for(const [key,total] of [['oristano',125],['savona',135],['venezia',662],['biella',248],['como',413],['taranto',628],['potenza',1063],['brescia',3187],['brindisi',448],['cagliari',837],['lucca',463]]){
+      for(const [key,total] of [['oristano',125],['savona',466],['venezia',662],['biella',248],['como',413],['taranto',628],['potenza',1063],['brescia',3187],['brindisi',448],['cagliari',837],['lucca',463]]){
         await page.locator('#national-authority').selectOption(key);
         assert.ok(await page.locator('#pos-query').isVisible());
         const label=await page.locator('#national-count').innerText();
@@ -774,7 +787,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#pref-q').waitFor();
       const directory=JSON.parse(fs.readFileSync('public-site/data/prefectures.json')).prefectures;
       const partial=new Set(nationalData.series.filter(s=>s.coverage==='corporate_only').map(s=>s.authority_key));
-      assert.deepEqual([...partial].sort(),['oristano','savona','venezia']);
+      assert.deepEqual([...partial].sort(),['oristano','venezia']);
       for(const n of documents)partial.add(n.authority_key);
       for(const row of directory)if(partial.has(row.authority_key)){row.published=true;row.mapping_status='partial'}
       const sources=new Map(JSON.parse(fs.readFileSync('public-site/data/robots.json')).robots.map(r=>[r.authority_key,r]));
