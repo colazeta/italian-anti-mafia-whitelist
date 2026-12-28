@@ -52,7 +52,10 @@ def test_all_receipts_before_reading_any_document(module, monkeypatch):
              "2026-12-28T00:00:00+00:00","text/html")
     monkeypatch.setattr(module,"LANDING",landing)
     monkeypatch.setattr(module,"pins",pin)
-    monkeypatch.setattr(module,"role_links",lambda *_:{"listed":True,"applicant":True})
+    def agreed_role_links(raw, progress):
+        progress["independent_html"] = "parsed"
+        return {"listed":True,"applicant":True}
+    monkeypatch.setattr(module,"role_links",agreed_role_links)
     seen=[]
     def load(p):
         seen.append(p[1]); return (marker if p==landing else raw[p[1].split("-")[0]],"receipt")
@@ -66,6 +69,15 @@ def test_all_receipts_before_reading_any_document(module, monkeypatch):
     out=module.run(load)
     assert out["both_current_roles_verified"] and out["publications"]==0 and not out["edition_approved"]
     assert out["roles"]["listed"]["independent_full_cell_screen"]["candidate_keys"]==12
+    def recovered_role_links(raw, progress):
+        progress["independent_html"] = "recovered_diagnostic_only"
+        return {"listed":True,"applicant":True}
+    monkeypatch.setattr(module,"role_links",recovered_role_links)
+    seen.clear()
+    recovered = module.run(load)
+    assert recovered["both_current_role_links_agree"] and not recovered["both_current_roles_verified"]
+    assert recovered["publications"] == 0 and not recovered["edition_approved"]
+    assert recovered["landing_role_evidence"]["independent_html"] == "recovered_diagnostic_only"
     monkeypatch.setattr(module,"role_links",lambda *_:{"listed":True,"applicant":False})
     seen.clear()
     progress = {}
@@ -91,3 +103,23 @@ def test_larger_page_bound_only_for_exact_listed_pin(monkeypatch):
         original("listed",b"unbound","0"*64,7,first,strict_headers=True,_max_pages=120)
     with pytest.raises(ValueError,match="Unbound PDF page limit"):
         original("listed",b"unbound",digest,size,first,strict_headers=True,_max_pages=120,research=[])
+
+def test_malformed_landing_is_only_a_diagnostic(module):
+    raw = html(module).replace(b"</body>", b"</aside></body>")
+    evidence = {}
+    assert module.role_links(raw, evidence) == {"listed":True,"applicant":True}
+    assert evidence["independent_html"] == "recovered_diagnostic_only"
+    assert evidence["strict_html_error_types"]
+    for change in ({"hidden":True}, {"duplicate":True}, {"swapped":True}):
+        malformed = html(module, **change).replace(b"</body>", b"</aside></body>")
+        assert not all(module.role_links(malformed).values())
+    with pytest.raises(ValueError):
+        module.role_links(raw.replace(b"<body>", b'<body><base href="https://invalid.test/">'))
+    with pytest.raises(UnicodeDecodeError):
+        module.role_links(raw+b"\xff")
+
+
+def test_hidden_descendant_cannot_supply_label(module):
+    raw = html(module).replace(b"Elenco dei fornitori", b'<span hidden>Elenco dei fornitori</span>')
+    assert not module.role_links(raw)["listed"]
+    assert not module.role_links(raw.replace(b"</body>", b"</aside></body>"))["listed"]
