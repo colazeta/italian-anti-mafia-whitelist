@@ -157,7 +157,17 @@ def run(path):
                  if f.filename == __file__]
         raise SystemExit(f"Cagliari verification failed ({type(exc).__name__}, lines {lines})") from None
     print("Cagliari verified", json.dumps(summary, sort_keys=True))
-    main(path, supplement=records + venezia + potenza + salerno + reggio + cagliari)
+    import reggio_calabria_fiscal
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            calabria, result = reggio_calabria_fiscal.replay(store)
+    except Exception as exc:
+        import traceback
+        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                 if f.filename == reggio_calabria_fiscal.__file__]
+        raise SystemExit(f"Reggio Calabria verification failed ({type(exc).__name__}, lines {lines})") from None
+    print("Reggio Calabria verified", json.dumps(result, sort_keys=True))
+    main(path, supplement=records + venezia + potenza + salerno + reggio + cagliari + calabria)
 
 
 if __name__ == "__main__":
