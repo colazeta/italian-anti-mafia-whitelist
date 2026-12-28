@@ -5,6 +5,7 @@ from white_list_archive.semantic.locator_replay import (
     pointers,
     reconcile,
     series_coverage,
+    scope_position_coverage,
 )
 
 
@@ -372,3 +373,62 @@ def test_download_holds_are_redacted_and_preserve_the_denominator(monkeypatch):
         series_coverage({"unavailable": 2}, {"unavailable_access_denied": 1})
     with pytest.raises(ValueError):
         series_coverage({"unavailable": 2}, {"unavailable_access_denied": 2, "row": 2})
+
+
+class ScopePositionCoverageTest(unittest.TestCase):
+    def setUp(self):
+        def source(key, register, role):
+            return dict(source_key=key, authority_key="synthetic",
+                        register_key=register, population_scope=role)
+
+        self.sources = {
+            "a": source("a", "ordinary", "listed"),
+            "b": source("b", "ordinary", "listed"),
+            "c": source("c", "ordinary", "applicant"),
+            "d": source("d", "special", "listed_and_applicant"),
+            "e": source("e", "ordinary", "listed_and_applicant"),
+        }
+        self.ledger = {
+            "a": series_coverage({"observed": 2, "unavailable": 3},
+                                 {"unavailable_timeout": 3}),
+            "b": series_coverage({"derived": 1, "unavailable": 2},
+                                 {"row": 1, "page": 1}),
+            "c": series_coverage({"unavailable": 1}),
+            "d": series_coverage({"unavailable": 2}, {"missing_original": 2}),
+            "e": series_coverage({"observed": 1}),
+        }
+
+    def test_population_register_and_denominators(self):
+        result = scope_position_coverage(self.sources, self.ledger)
+        self.assertEqual(len(result), 4)
+        self.assertEqual([g["unavailable"] for g in result], [1, 2, 3, 0])
+        self.assertEqual(sum(g["denominator"] for g in result), 12)
+        group = result[2]
+        self.assertEqual(group["population_scope"], "listed")
+        self.assertEqual(group["register_key"], "ordinary")
+        self.assertEqual(group["series"], 2)
+        self.assertEqual(group["denominator"], 8)
+        self.assertEqual(group["observed"], 2)
+        self.assertEqual(group["derived"], 1)
+        self.assertEqual(group["replayed_row"], 1)
+        self.assertEqual(group["replayed_page"], 1)
+        self.assertEqual(group["unavailable_by_reason"], {"unavailable_timeout": 3})
+        self.assertEqual(result[1]["population_scope"], "listed_and_applicant")
+        self.assertEqual(result[1]["register_key"], "special")
+        self.assertEqual(result[0]["unavailable_by_reason"], {"not_routed": 1})
+
+    def test_mismatch_and_unclassified_holds_fail_closed(self):
+        with self.assertRaisesRegex(ValueError, "series mismatch"):
+            scope_position_coverage(self.sources, {"a": self.ledger["a"]})
+        for altered in (
+            dict(self.ledger["a"], denominator=6),
+            dict(self.ledger["a"], unavailable=True),
+            dict(self.ledger["a"], reason="arbitrary raw message"),
+        ):
+            with self.subTest(altered=altered), self.assertRaises(ValueError):
+                scope_position_coverage(self.sources, dict(self.ledger, a=altered))
+        with self.assertRaisesRegex(ValueError, "metadata"):
+            scope_position_coverage(
+                dict(self.sources, a=dict(self.sources["a"], source_key="b")),
+                self.ledger,
+            )
