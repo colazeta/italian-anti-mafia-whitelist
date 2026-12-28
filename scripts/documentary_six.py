@@ -89,7 +89,25 @@ def project(key, pairs):
     return entries
 
 
-def replay(store):
+def screen_la_spezia(entries):
+    """Count field candidates only. Never return names, dates or row references."""
+    require(len(entries) == 13)
+    accepted = 0
+    day = "2026-12-26"
+    for i, (source, observed, item) in enumerate(entries, 1):
+        require(source == "la-spezia-observed-20261226" and observed == day)
+        require(item["position"] == f"{source}/{day}/{i}")
+        require(item["status"] == item["status_text"] == "documented_request")
+        require(not any(item[k] for k in ("identifier", "source_codes", "sections", "expiry", "listed")))
+        require("2012-01-01" <= date.fromisoformat(item["application"]).isoformat() <= day)
+        name = item["name"]
+        match = companies.corporate_name(name) if name else None
+        if match and match[1] and match[1] == name and match[0] == item["form"]:
+            accepted += 1
+    return dict(corporate_candidates=accepted, withheld=13-accepted, approved=False)
+
+
+def replay(store, *, screening=None):
     from observation_history import retain
     result = {}
     for key in SOURCES:
@@ -106,6 +124,9 @@ def replay(store):
             stage = "projection"
             entries = project(key,pairs)
             body = companies.encode(entries)
+            if key == "la-spezia" and screening is not None:
+                stage = "field_screen"
+                screening.update(screen_la_spezia(entries))
             stage = "retention"
             result[key] = dict(digest=retain(store,"observations",body),size=len(body),
                                rows=len(entries),names=sum(bool(e[2]["name"]) for e in entries))
