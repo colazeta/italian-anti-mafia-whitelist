@@ -1,0 +1,98 @@
+name: National fiscal audit
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Prefecture robots', 'Transform reviewed captures into private observations', 'External source review']
+    types: [completed]
+    branches: [main]
+  pull_request:
+    paths:
+      - '.github/workflows/national-fiscal-audit.yml'
+      - 'src/white_list_archive/semantic/fiscal_audit.py'
+      - 'src/white_list_archive/semantic/brescia_replay.py'
+      - 'src/white_list_archive/semantic/venezia_replay.py'
+      - 'src/white_list_archive/semantic/potenza_replay.py'
+      - 'scripts/salerno_fiscal.py'
+      - 'scripts/reggio_emilia_fiscal.py'
+      - 'scripts/depth_reggio.py'
+      - 'scripts/check_first_observations.py'
+      - 'scripts/depth_salerno.py'
+      - 'scripts/review_salerno.py'
+      - 'scripts/withheld_recovery.py'
+      - 'src/white_list_archive/parsers/potenza_webapp.py'
+      - 'src/white_list_archive/parsers/venezia_selective.py'
+      - 'src/white_list_archive/storage/private_observations.py'
+      - 'src/white_list_archive/parsers/december_pairs.py'
+      - 'src/white_list_archive/parsers/cagliari_tables.py'
+      - 'data/publication/archive_trials/cagliari-2026-12-13.json'
+      - 'tests/test_cagliari_fiscal.py'
+      - 'tests/test_fiscal_audit.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/national-fiscal-audit.yml'
+      - 'src/white_list_archive/semantic/fiscal_audit.py'
+      - 'src/white_list_archive/semantic/brescia_replay.py'
+      - 'src/white_list_archive/semantic/venezia_replay.py'
+      - 'src/white_list_archive/semantic/potenza_replay.py'
+      - 'scripts/salerno_fiscal.py'
+      - 'scripts/reggio_emilia_fiscal.py'
+      - 'scripts/depth_reggio.py'
+      - 'scripts/check_first_observations.py'
+      - 'scripts/depth_salerno.py'
+      - 'scripts/review_salerno.py'
+      - 'scripts/withheld_recovery.py'
+      - 'src/white_list_archive/parsers/potenza_webapp.py'
+      - 'src/white_list_archive/parsers/venezia_selective.py'
+      - 'src/white_list_archive/storage/private_observations.py'
+      - 'src/white_list_archive/publishing/**'
+      - 'data/source_registry/**'
+      - 'data/publication/**'
+      - 'docs/publication/societa/editions/**'
+permissions:
+  contents: read
+jobs:
+  fiscal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Reconcile selected editions and write aggregate counts only
+        run: |
+          python -m white_list_archive.publishing.public_snapshot restore --manifest data/publication/public_snapshot.json --data "$RUNNER_TEMP/selected"
+          python -m white_list_archive.semantic.fiscal_audit "$RUNNER_TEMP/selected/registry.json"
+  protected-pairs:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: evidence-archive
+    timeout-minutes: 12
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - run: |
+          python -m pip install -e '.[publication,storage]' 'pdfplumber==0.11.9' 'PyMuPDF==1.26.6'
+          python -m white_list_archive.publishing.public_snapshot restore --manifest data/publication/public_snapshot.json --data "$RUNNER_TEMP/selected"
+      - name: Verify and retain Brescia, Venezia, Potenza, Salerno, Reggio Emilia and Cagliari in private storage and recompute national totals
+        env:
+          EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+          EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
+          EVIDENCE_REGION: ${{ vars.EVIDENCE_REGION }}
+          EVIDENCE_POLICY_EVIDENCE: ${{ vars.EVIDENCE_POLICY_EVIDENCE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.EVIDENCE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: PYTHONPATH=src:scripts python -m white_list_archive.semantic.brescia_replay "$RUNNER_TEMP/selected/registry.json"

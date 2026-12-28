@@ -109,11 +109,12 @@ def _key(value):
     return "".join(value.split()).lstrip("0")
 
 
-def _count(rows, *, selected=None):
+def _count(rows, *, selected=None, positions=None):
     keys = Counter(_key(r[3]) for r in rows)
     names = Counter(_name(r[0]) for r in rows)
     count = 0
-    for name, seat, secondary, key, sectors, outcome, listed, renewed, expiry, note in rows:
+    for index, row in enumerate(rows):
+        name, seat, secondary, key, sectors, outcome, listed, renewed, expiry, note = row
         if (note or outcome or secondary or not _name(name) or not _name(seat)
                 or not all(s in _SECTORS for s in sectors.split("-"))
                 or not _identifier(key) or keys[_key(key)] != 1 or names[_name(name)] != 1):
@@ -129,6 +130,8 @@ def _count(rows, *, selected=None):
             continue
         if selected is not None:
             selected.append((name, start.isoformat()))
+        if positions is not None:
+            positions.append(index)
         count += 1
     return count
 

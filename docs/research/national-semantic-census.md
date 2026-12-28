@@ -200,6 +200,55 @@ far fallire il job dopo la rendicontazione delle altre serie. Il totale dei
 residui per causa deve coincidere con il totale nazionale. Il riepilogo contiene
 solo chiavi e date di serie pubbliche e contatori, nessuna posizione individuale.
 
+## Identificativi fiscali
+
+[Audit su GitHub Actions](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/workflows/national-fiscal-audit.yml). Dopo il ripristino descritto sopra eseguire `python -m white_list_archive.semantic.fiscal_audit "$work/selected/registry.json"`. Riepilogo per autorità e log aggregati. Nessun identificativo in uscita.
+
+Il calcolo usa il registro storico verificato, al netto delle intestazioni strutturali escluse. Lo confronta con le presenze correnti per autorità, registro, serie, popolazione, data e numerosità. Il totale storico comprende le edizioni sostituite e non va sommato al corrente. Le serie senza confronto individuale sono non misurate, anche quando esiste una ricevuta riservata separata, come per le [sei osservazioni](../operations/documentary-six-2026-12-26.md). Domande e iscrizioni restano osservazioni separate.
+
+- rows e names contano righe misurate e denominazioni non vuote. no_field indica assenza in entrambi i campi estratti. Non dimostra assenza nel documento. unresolved indica testo senza formato riconosciuto. recoverable richiede un valore formalmente ammesso nel campo originale, mancante nello strutturato, senza conflitto fra insiemi riconosciuti.
+- with_token include numeri di undici cifre e CF alfanumerici riconoscibili. cf include CF alfanumerici e numeri con etichetta specifica. vat richiede etichetta specifica. both richiede entrambi. mixed_number comprende numeri senza tipo certo. Una cifra di controllo corretta non certifica esistenza o titolarità.
+- valid_rows e failed_rows possono sovrapporsi in celle multiple. Il controllo numerico usa la regola del progetto, inclusa l'esclusione di numeri con meno di tre cifre diverse. Per CF alfanumerici si controllano formato, lettera del mese e carattere di controllo. distinct_valid deduplica i valori ammessi a livello nazionale. distinct_confirmed richiede inoltre riscontro singolo nei due campi. Non equivale a imprese distinte.
+
+Dopo i cicli dei robot, di trasformazione o di revisione esterna su main il workflow ricalcola la selezione ammessa senza leggere artefatti a monte. Anche le modifiche alla selezione avviano un calcolo. In parallelo le trasformazioni e le estrazioni candidate registrano fiscal_audit nella ricevuta privata per lotto, anche al riuso. Non sommare lotti, esecuzioni o ricevute al totale nazionale. Le acquisizioni senza estrazione non danno misure fiscali. Nessun cambio di pubblicazione.
+
+Le [ricevute del 28 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52286277532/job/161698447137) contano separatamente solo a parità di autorità, registro, serie, ruolo, data, numerosità e impronta. Se manca il confronto con lo storico (unmeasured), si distinguono righe già verificate con ricevuta (receipt_rows, di cui receipt_numeric_pass con controllo numerico positivo) e residue (pending). Presenze = rows + receipt_rows + pending. Le ricevute non alimentano la deduplicazione.
+
+### Brescia e acquisizione senza database
+
+Il job protected-pairs su main produce la matrice nazionale estesa. Il job fiscal conserva la base riproducibile senza credenziali. Il primo verifica gli [originali del 15 dicembre](../sources/brescia-2026-12-15-7d7c99c2ab2608d0.md), dimensioni, profili, impronte delle righe, ruoli e selezione corrente. Conserva entrambe le serie complete nella famiglia privata observations, con campo fiscale originale e identificativi estratti. La rilettura esatta precede il ricalcolo dei distinti. Non sommare le due matrici. Una nuova selezione richiede una nuova verifica.
+
+Prima di qualsiasi scrittura delle nuove interpretazioni in PostgreSQL, il trasformatore delle fonti già associate usa --archive-only con gli stessi controlli su catalogo, originali, composizione dei fascicoli e compatibilità del lettore. Salva osservazioni, diagnostica e riferimenti alla cattura in un oggetto immutabile con verifica dei byte. Il rapporto operativo privato collega l'impronta agli indicatori. Una rilettura privata non incrementa i conteggi PostgreSQL. Restano separati il recupero dei dati pregressi in PostgreSQL, i controlli relazionali e gli indicatori del database. I documenti incompatibili rimangono in quarantena. Le nuove URL seguono la procedura autonoma di estrazione delle candidature.
+
+### Venezia del 18 dicembre e verifica del percorso indipendente
+
+Alla matrice estesa si aggiungono soltanto i 1.499 gruppi del documento delle iscritte e i 251 delle richiedenti della [partizione verificata](../../data/publication/documentary/venezia-2026-12-18.json). Si riproducono gli originali, le impronte delle righe e la partizione completa. Restano esclusi i 172 gruppi con riserve su struttura, campi o concordanza di lettura. La chiave fisica lega denominazione e cella fiscale originale alla medesima riga. Si conservano anche i valori che falliscono il controllo formale. Le riserve su date, identità e stato non vengono sciolte. Nessuna promozione pubblica.
+
+Il salvataggio privato delle nuove interpretazioni parte anche con database disponibile. I report di archivio e SQL hanno percorsi separati. archive_verified conta solo le riletture confermate. Un errore del lettore resta visibile come quarantena senza generare un secondo errore di disponibilità SQL. Le scritture SQL tentate e fallite restano errori.
+
+### Potenza del 20 dicembre
+
+La [fonte combinata](../sources/potenza-private-trial-2026-12-20.md) è osservata il 20 dicembre. La data dell'osservazione non è una data di edizione ufficiale. Il job protetto rilegge l'originale e verifica la dimensione, le impronte del contenuto e delle righe, la distribuzione degli stati e il collegamento univoco a ciascun ID della fonte. Conserva la cella originale partita_iva_cf nella serie privata, anche quando il controllo formale fallisce. Il tipo dei numeri di undici cifre rimane indeterminato in assenza di indicazioni specifiche. Ricalcola i distinti nazionali solo dopo la rilettura.
+
+Il lettore privato delle tabelle PDF versione 2 aggiunge i formati di Lecce, Pisa e Torino per le due popolazioni e quello delle iscritte di Messina. La colonna fiscale accetta anche singoli CF alfanumerici con controllo formale positivo. Restano necessari intestazione, registro, geometria e date concordanti. Le righe prive dei requisiti restano in verifica. I contatori new_grid_v2_documents e new_grid_v2_rows misurano le estrazioni nuove nei sette formati. Nessuna assegnazione automatica di stato, collegamento di impresa o pubblicazione.
+
+### Salerno del 26 dicembre
+
+Il job protetto rilegge le [tabelle archiviate](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52286277532/job/161698447137) con impronta vincolata. Ripete la riconciliazione di 10 settori e 53 pagine di domande e verifica la precedente proiezione. Conserva la denominazione e la cella mista P.IVA o Cod. Fisc. di ciascuna delle 696 posizioni documentate nelle sezioni e delle 352 domande selezionate. Una posizione ripetuta in più settori vale una volta. Si conservano separatamente entrambe le celle quando c'è riscontro fra domanda e iscrizione. Nessuna deduzione di stato corrente o attribuzione del tipo fiscale.
+
+Per i nuovi PDF di serie ordinarie senza lettore privato dedicato, dopo il rifiuto del lettore precedente è possibile una seconda lettura riservata. Richiede intestazioni univoche sulla stessa tabella e date coerenti con il ruolo ipotizzato. Nessun trasferimento tra tabelle o pagine. L'ipotesi iniziale resta distinta dal lettore effettivo. header_recoveries e header_rows contano documenti e righe fisiche recuperati in questo modo. I risultati restano provvisori e non entrano nel censimento nazionale.
+
+### Reggio Emilia · osservazione del 21 dicembre
+
+Il [PDF misto](../operations/first-edition-2026-12-21.md) riguarda il regime ordinario e il post-sisma. Nessuna attribuzione di regime per riga. Si verificano la ricevuta di cattura, l'originale e le [impronte già ottenute](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52286277532/job/161698447137) per griglia, selezione fisica e proiezione. Sono attese 47 intestazioni, 1.000 posizioni e una riga esclusa per discordanza di data. L'archivio privato mantiene le celle fiscali originali e la posizione fisica. La selezione fiscale non decide la pubblicazione di nomi né lo stato amministrativo corrente.
+
+Per gli XLSX candidati di serie ordinarie, la seconda lettura dopo un rifiuto del lettore precedente richiede intestazioni univoche nello stesso foglio, identificativi testuali e date compatibili. Formule, celle numeriche che potrebbero aver perso zeri iniziali e righe senza intestazione restano in verifica. I contatori sheet_recoveries e sheet_rows riguardano solo documenti e righe provvisorie del ciclo. Nessuna confluenza automatica nel registro.
+
+### Cagliari · edizione del 13 dicembre 2026
+
+L’audit riservato riproduce i due PDF di #650 con il lettore della stessa edizione. Verifica le impronte delle righe, la selezione corrente e i riferimenti univoci prima del salvataggio. Le 1.913 righe settoriali corrispondono a 806 posizioni. Le 31 istanze restano separate. I campi fiscali originali restano disponibili anche quando la lettura strutturata è incompleta. Nessun aggiornamento dello stato amministrativo o della pubblicazione nominativa.
+
+La seconda lettura di PDF e XLSX candidati riconosce ulteriori varianti esplicite delle intestazioni. Se coesistono date di domanda e di iscrizione, la tabella resta in verifica. Il confronto tra cicli riguarda lotti potenzialmente diversi.
 
 Il 28 dicembre 2026 il [censimento](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52278635649/job/161673070659)
 ha mantenuto le 18.843 posizioni osservate e 10.113 derivate ma non ha

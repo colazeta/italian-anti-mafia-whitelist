@@ -19,7 +19,7 @@ def require(ok):
         raise ValueError("Unverified cohort")
 
 
-def extract(key, raw, path, *, siena_rows=None, trieste_rows=None, isernia_rows=None, verbano_rows=None):
+def extract(key, raw, path, *, siena_rows=None, trieste_rows=None, isernia_rows=None, verbano_rows=None, vercelli_rows=None):
     import fitz
     import pdfplumber
     out = []
@@ -44,10 +44,17 @@ def extract(key, raw, path, *, siena_rows=None, trieste_rows=None, isernia_rows=
         pages = base._plumber(raw)
         rows = base._table(pages)
         require(rows==base._table(base._mupdf(raw)))
-        require(base._count(rows,selected=out)==count)
-        literal = [r[0] for i,p in enumerate(pages) for r in p[int(i==0):int(i==0)+base._BODY[i]]]
-        names = {row[0]:name for row,name in zip(rows,literal,strict=True)}
-        out = [(names[k],stamp) for k,stamp in out]
+        positions = []
+        require(base._count(rows, selected=out, positions=positions) == count)
+        literal = [r for i,p in enumerate(pages) for r in p[int(i==0):int(i==0)+base._BODY[i]]]
+        require(len(literal) == len(rows))
+        for j, (index, (name, stamp)) in enumerate(zip(positions, out, strict=True)):
+            original = literal[index]
+            require(name == rows[index][0] and original[3] == rows[index][3])
+            require(base._day(original[6]).isoformat() == stamp)
+            out[j] = (original[0], stamp)
+            if vercelli_rows is not None:
+                vercelli_rows.append((original[0], stamp, original[3]))
     elif key == "verbano-cusio-ossola":
         import check_verbano_observation as base
         with fitz.open(stream=raw,filetype="pdf") as doc, pdfplumber.open(BytesIO(raw)) as other:
@@ -214,9 +221,14 @@ def siena_research(pairs, rows):
 
 def listing_research(key, pairs, rows):
     """Use only the exact dual-reader subset. A secondary address is never a tax key."""
-    require(key in ("siena", "isernia"))
+    require(key in ("siena", "isernia", "vercelli"))
     meta = OBSERVATIONS[key]
-    expected = {"siena": 14, "isernia": 42}[key]
+    expected = {"siena": 14, "isernia": 42, "vercelli": 85}[key]
+    if key == "vercelli":
+        import check_vercelli_observation as base
+        require(meta["url"] == base.URL and meta["sha256"] == base.DIGEST and meta["byte_size"] == base.SIZE)
+        require(len({cell for _, _, cell in rows}) == expected)
+        require(all(base._identifier(cell) for _, _, cell in rows))
     require(len(pairs) == len(rows) == meta["count"] == expected)
     records = []
     for pair, (name, stamp, cell) in zip(pairs, rows, strict=True):
@@ -283,8 +295,9 @@ def replay(store, *, screening=None):
                 trieste_rows = [] if key == "trieste" else None
                 isernia_rows = [] if key == "isernia" else None
                 verbano_rows = [] if key == "verbano-cusio-ossola" else None
+                vercelli_rows = [] if key == "vercelli" else None
                 pairs = extract(key, raw, path, siena_rows=siena_rows, trieste_rows=trieste_rows,
-                                isernia_rows=isernia_rows, verbano_rows=verbano_rows)
+                                isernia_rows=isernia_rows, verbano_rows=verbano_rows, vercelli_rows=vercelli_rows)
             stage = "projection"
             entries = project(key,pairs)
             body = companies.encode(entries)
@@ -299,7 +312,7 @@ def replay(store, *, screening=None):
                 payload = companies.encode(research)
                 screening["research"] = dict(sha256=retain(store, "observations", payload),
                                              rows=len(research["domande"]), size=len(payload), **metrics)
-            if key in ("siena", "trieste", "isernia", "verbano-cusio-ossola") and screening is not None:
+            if key in ("siena", "trieste", "isernia", "verbano-cusio-ossola", "vercelli") and screening is not None:
                 stage = key + "_research_readback"
                 if key == "trieste":
                     require(companies.digest(body) == "22abcf5c402b48e8acd75ee23192107b0ce2713617a66c63cc6e8e8d45e653b0")
@@ -307,6 +320,9 @@ def replay(store, *, screening=None):
                 elif key == "verbano-cusio-ossola":
                     require(companies.digest(body) == "c82029da501a1a37d4e1758d9b2fcea31fa788fdf2652688d46bedadb9bbe584")
                     dataset = verbano_research(pairs, verbano_rows)
+                elif key == "vercelli":
+                    require(companies.digest(body) == "9618d7259509a15e427571ed36401b33e4fba8b1c8e849359190d42a46446db6")
+                    dataset = listing_research(key, pairs, vercelli_rows)
                 elif key == "isernia":
                     require(companies.digest(body) == "c9e1badbd2eba8e1f3340a3288c2aa9cdea195e1a61432edf77ad3f45b2c99d3")
                     dataset = listing_research(key, pairs, isernia_rows)

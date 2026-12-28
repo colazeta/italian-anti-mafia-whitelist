@@ -375,6 +375,7 @@ function nationalHeader(){
 function documentaryNote(rows){
   const row=rows[0];
   if(!row||!rows.every(r=>r.coverage==='documentary_only'&&r.authority_key===row.authority_key))return '';
+  if(row.authority_key==='vibo-valentia'&&rows.length===2)return '116 posizioni datate e concordanti nell’elenco generale delle iscritte e 218 domande documentate in una fonte separata. Copertura parziale; non sono imprese distinte né iscrizioni o domande oggi valide.';
   const scope={
     'latina':'Iscrizioni e domande provengono da due elenchi distinti. Le iscrizioni ripetute in più settori contano una volta.',
     'monza-e-della-brianza':'Lo stesso PDF distingue iscrizioni riportate e prime domande con le celle di permanenza e iscrizione vuote. Sono escluse le righe ambigue; lo stato attuale non è verificato.',
@@ -400,11 +401,26 @@ function documentaryNote(rows){
     'vercelli-observed-20261226':'Per Vercelli contiamo 85 iscrizioni con date e identificativi concordanti. Sono escluse le righe in aggiornamento, scadute o dubbie. Le prime domande restano da verificare.',
     'isernia-observed-20261226':'Per Isernia contiamo solo le iscrizioni datate nelle tabelle con intestazione verificata. La fonte delle prime domande resta da individuare.',
     'la-spezia-observed-20261226':'Per La Spezia contiamo le 13 domande datate nella tabella della Prefettura.',
-    'vibo-valentia-observed-20261226':'Per Vibo Valentia contiamo solo le domande datate e concordanti tra le due letture. Le righe ripetute o dubbie e l’elenco delle iscritte restano fuori dal conteggio.',
+    'vibo-valentia-listed-observed-20261228':'Per Vibo Valentia contiamo 116 posizioni datate e concordanti dell’elenco generale delle iscritte. Le ripetizioni o righe dubbie restano escluse; non attesta iscrizioni oggi valide né imprese distinte. Copertura parziale.',
+    'vibo-valentia-observed-20261226':'Per Vibo Valentia questo gruppo conta 218 domande datate e concordanti tra le due letture. Le iscrizioni sono documentate in un elenco separato; nessun dato individuale è consultabile.',
   };
   if(['livorno','pavia'].includes(row.authority_key))return 'Per Livorno e Pavia contiamo le sole righe con stato «iscritta» e data di scadenza leggibile.';
   if(row.source_key==='reggio-emilia-observed-20261221'&&row.sha256==='38ed86dec9852fb1d70fd59a57a36da140515af894b4433f1ecb0cd075bb58a2')return 'Il documento di Reggio Emilia richiama la disciplina ordinaria e quella post-sisma. Le 1.000 iscrizioni documentate non sono ancora distinte per regime.';
   return Object.hasOwn(notes,row.source_key)?notes[row.source_key]:'';
+}
+
+// Reviewed count-only marker evidence, never assigned to individual positions.
+const VENEZIA_MARKER = {"authority":"venezia","day":"2026-12-18","eligible_cohort":798,"observed_update_marker":479,"official_policy":"https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list","other_or_unclassified":319,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52287557783/job/161702913551","selected_presences":1499,"source_key":"venezia-listed","source_sha256":"c27afbd0209b87e69158c39c8119fecb5222e20083d86e29b14c2184ada9e87d"}; // evidence-bound marker aggregate
+function veneziaMarkerPanel(rows,authority){
+  const r=VENEZIA_MARKER;
+  if(authority!==r.authority||!rows.length||!rows.every(s=>s.authority_key===r.authority)||!rows.some(s=>
+    s.source_key===r.source_key&&s.population_scope==='listed'&&s.coverage==='documentary_only'&&
+    s.date_basis==='source_reference'&&s.digest_basis==='raw'&&s.source_url===r.official_policy&&
+    s.reference_date===r.day&&s.sha256===r.source_sha256&&s.presences===r.selected_presences))return '';
+  const csv=['prefettura,data_fonte,coorte_sospesa,dicitura_aggiornamento,altre_o_non_classificate,verifica,fonte',
+    ['Venezia',r.day,r.eligible_cohort,r.observed_update_marker,r.other_or_unclassified,r.proof,r.official_policy].join(',')].join('\n')+'\n';
+  return `<section id="venezia-marker-evidence" class="documentary-marker-note"><p><strong>${fmt(r.observed_update_marker)} diciture di aggiornamento</strong> su ${fmt(r.eligible_cohort)} posizioni sospese per date nell’intero elenco del ${esc(displayDate(r.day))}. Sono già comprese nelle ${fmt(r.selected_presences)} presenze dell’elenco delle iscritte; non indicano imprese distinte o iscrizioni oggi valide.</p>
+    <p>Conteggio documentale separato dalle schede. <a href="${esc(r.proof)}" target="_blank" rel="noopener noreferrer">Verifica della doppia lettura</a> · <a href="${esc(r.official_policy)}" target="_blank" rel="noopener noreferrer">Fonte e significato della dicitura</a> · <a download="venezia-diciture-2026-12-18.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}">CSV conteggio</a></p></section>`;
 }
 
 function presencePanel(seriesKey='all',companies=null){
@@ -417,7 +433,7 @@ function presencePanel(seriesKey='all',companies=null){
   const note=documentaryNote(rows);
   const html=rows.map(r=>{
     const observed=r.date_basis==='observation';
-    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?(['savona','oristano','venezia'].includes(r.authority_key)?'Posizioni nell’elenco iscritte':'Iscrizioni riportate'):roles[r.population_scope]||r.population_scope;
+    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?(['savona','oristano','venezia','vibo-valentia'].includes(r.authority_key)?'Posizioni nell’elenco iscritte':'Iscrizioni riportate'):roles[r.population_scope]||r.population_scope;
     const url=prefecturePage({verified_primary_page:r.source_url});
     const corporate=companies?.get(r.source_key);
     const digest={raw:'File originale',bundle:'Insieme di file',semantic:'Contenuto normalizzato'}[r.digest_basis];
@@ -435,6 +451,7 @@ function presencePanel(seriesKey='all',companies=null){
     ${rows.some(r=>r.coverage==='corporate_only')?'<p>Copertura societaria parziale. Sono conteggiate solo le posizioni societarie verificate. Zero schede pubblicabili non significa nessuna domanda.</p>':''}
     ${!note&&rows.some(r=>r.coverage==='documentary_only')?'<p>Negli elenchi parziali la data di osservazione indica la consultazione della fonte.</p>':''}
     ${note?`<p class="documentary-note">${esc(note)}</p>`:''}
+    ${veneziaMarkerPanel(rows,presenceAuthority)}
     <p>La Prefettura può avere pubblicato edizioni successive. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a></p>
     <div id="company-information"></div>
     <ul class="national-series" tabindex="0" aria-label="Elenchi per data">${html}</ul>
@@ -911,38 +928,40 @@ function missingAuthorities(directory){
 }
 // Generated with scripts/verify_documentary_publication.py --refresh-totals.
 const STATUS_TOTALS = [{"authority":"biella","basis":"edizione","day":"2026-12-21","listed":206,"pending":20,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":22,"total":248},{"authority":"brescia","basis":"edizione","day":"2026-12-15","listed":2011,"pending":996,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50800509268/job/156773142108","renewal_update_in_progress":180,"total":3187},{"authority":"brindisi","basis":"edizione","day":"2026-12-18","listed":333,"pending":30,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50869912362/job/157013758227","renewal_update_in_progress":85,"total":448},{"authority":"cagliari","basis":"edizione","day":"2026-12-13","listed":750,"pending":31,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744","renewal_update_in_progress":56,"total":837},{"authority":"como","basis":"edizione","day":"2026-12-24","listed":358,"pending":19,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":41,"total":418},{"authority":"lucca","basis":"edizione","day":"2026-12-15","listed":218,"pending":107,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744","renewal_update_in_progress":138,"total":463},{"authority":"potenza","basis":"osservazione","day":"2026-12-25","listed":276,"pending":385,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":407,"total":1068},{"authority":"taranto","basis":"edizione","day":"2026-12-23","listed":229,"pending":224,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":176,"total":629}]; // documentary counts
-const DOCUMENT_COUNTS = {"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688","rows":[{"applicant":19,"basis":"sezione","day":"2026-12-09","groups":[["Sezione I",73],["Sezione II",36],["Sezione III",57],["Sezione IV",22],["Sezione V",68],["Sezione VI",32],["Sezione VII",5],["Sezione VIII",5],["Sezione IX",10],["Sezione X",45]],"listed":353,"name":"Oristano","note":"La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare."},{"applicant":28,"basis":"esito riportato","day":"2026-12-18","groups":[["Nulla osta",36],["Rinnovo",130],["In fase di rinnovo",68],["Nulla osta scaduto",128],["Rinnovo scaduto",76]],"listed":438,"name":"Savona","note":"Gli esiti descrivono il documento alla data indicata. Un identificativo resta incerto."}]}; // document occurrences
+const DOCUMENT_COUNTS = {"rows":[{"applicant":19,"basis":"sezione","day":"2026-12-09","groups":[["Sezione I",73],["Sezione II",36],["Sezione III",57],["Sezione IV",22],["Sezione V",68],["Sezione VI",32],["Sezione VII",5],["Sezione VIII",5],["Sezione IX",10],["Sezione X",45]],"historical":false,"listed":353,"name":"Oristano","note":"La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare.","proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688"},{"applicant":29,"basis":null,"day":"2026-12-23","groups":[],"historical":false,"listed":437,"name":"Savona","note":"Totali documentali dell’edizione del 23 dicembre; nessun dettaglio per stato delle posizioni sospese.","proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52260478768/job/161613044860","source_shas":{"applicant":"8aa6a54cf13ace64ae60a4a1376b966a8e8acd7500c8a04942fba824bfe21008","listed":"9c836659bdb172982f6f53225de69fd9c356890d1a31687241753af7ed095bfc"}},{"applicant":28,"basis":"esito riportato","day":"2026-12-18","groups":[["Nulla osta",36],["Rinnovo",130],["In fase di rinnovo",68],["Nulla osta scaduto",128],["Rinnovo scaduto",76]],"historical":true,"listed":438,"name":"Savona","note":"Edizione storica del 18 dicembre; gli esiti non descrivono quella del 23 dicembre. Un identificativo resta incerto.","proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688"}]}; // document occurrences
 function documentCounts(){
   const lines=['prefettura,data_fonte,occorrenze_elenco_iscritte,occorrenze_elenco_richiedenti,unita,nota,fonte,verifica'];
   const details=['prefettura,data_fonte,elenco,criterio,voce,occorrenze,fonte,verifica'];
   const cards=DOCUMENT_COUNTS.rows.map(row=>{
     const key=row.name.toLowerCase();
     const url='https://prefettura.interno.gov.it/it/prefetture/'+key+'/evidenza/white-list';
-    const selected=PRESENCES.series.filter(s=>s.authority_key===key&&s.reference_date===row.day&&s.coverage==='documentary_only');
+    const matched=PRESENCES.series.filter(s=>s.authority_key===key&&s.reference_date===row.day&&s.coverage==='documentary_only');
+    const exactPair=!row.source_shas||matched.length===2&&['listed','applicant'].every(role=>
+      matched.some(s=>s.population_scope===role&&s.sha256===row.source_shas[role]&&s.presences===row[role]));
+    const selected=exactPair?matched:[];
     const admitted=selected.reduce((sum,s)=>sum+s.presences,0);
-    lines.push([row.name,row.day,row.listed,row.applicant,'occorrenze documentali',row.note,url,DOCUMENT_COUNTS.proof].join(','));
+    lines.push([row.name,row.day,row.listed,row.applicant,'occorrenze documentali',row.note,url,row.proof].join(','));
     const breakdown=row.groups.map(([label,count])=>{
-      details.push([row.name,row.day,'iscritte',row.basis,label,count,url,DOCUMENT_COUNTS.proof].join(','));
+      details.push([row.name,row.day,'iscritte',row.basis,label,count,url,row.proof].join(','));
       return `<div><dt>${esc(label)}</dt><dd>${fmt(count)}</dd></div>`;
     });
     return `<article>
-      <h3>${esc(row.name)} <span>${esc(displayDate(row.day))}</span></h3>
+      <h3>${esc(row.name)} <span>${esc(displayDate(row.day))}${row.historical||!selected.length?' · storico':''}</span></h3>
       <dl><div><dt>Elenco delle iscritte</dt><dd>${fmt(row.listed)}</dd></div>
           <div><dt>Elenco delle richiedenti</dt><dd>${fmt(row.applicant)}</dd></div></dl>
-      <h4>Elenco delle iscritte per ${esc(row.basis)}</h4>
-      <dl class="document-groups">${breakdown.join('')}</dl>
+      ${row.groups.length?`<h4>Elenco delle iscritte per ${esc(row.basis)}</h4>
+      <dl class="document-groups">${breakdown.join('')}</dl>`:''}
       <p>${esc(row.note)}</p>
       ${selected.length?`<p class="document-admitted">${fmt(admitted)} presenze documentali nel registro</p>`:''}
-      <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Fonte ufficiale di ${esc(row.name)}</a>
+      <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Fonte ufficiale di ${esc(row.name)}</a> · <a href="${esc(row.proof)}" target="_blank" rel="noopener noreferrer">Verifica dei conteggi</a>
     </article>`;
   });
   return `<details class="pref-gaps" id="document-counts">
     <summary>Oristano e Savona · righe nei documenti · CSV</summary>
-    <p>Qui contiamo le righe dei documenti, incluse le ripetizioni. Il registro nazionale include solo le posizioni documentali ammesse; le schede societarie ne rappresentano una parte. I conteggi dei documenti non indicano imprese distinte, iscrizioni attive o domande pendenti.</p>
+    <p>Qui contiamo le righe dei documenti, incluse le ripetizioni. Il registro nazionale include solo le posizioni documentali ammesse; le schede societarie ne rappresentano una parte. I conteggi dei documenti non indicano imprese distinte, iscrizioni attive o domande pendenti. Le edizioni storiche non vanno sommate a quelle selezionate.</p>
     <div class="source-cards">${cards.join('')}</div>
     <p><a class="btn linkbtn" download="occorrenze-documentali.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(lines.join('\n')+'\n')}">Scarica i conteggi CSV</a></p>
     <p><a class="btn linkbtn" download="dettaglio-elenchi.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(details.join('\n')+'\n')}">Scarica sezioni ed esiti CSV</a></p>
-    <p><a href="${esc(DOCUMENT_COUNTS.proof)}" target="_blank" rel="noopener noreferrer">Verifica dei conteggi</a></p>
   </details>`;
 }
 

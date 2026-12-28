@@ -399,3 +399,56 @@ righe. Per l'eventuale diffusione delle sole presenze minimizzate occorre
 verificare separatamente prove, riuso, rischio di identificazione, data di
 osservazione, assenza di doppio conteggio e corrispondenza dei file online.
 Nessuna approvazione o variazione del registro deriva dal controllo.
+
+### Vibo Valentia · elenco generale delle iscritte, riesame del 28 dicembre
+
+La [pagina istituzionale delle iscritte](https://prefettura.interno.gov.it/it/prefetture/vibo-valentia/consultazione-iscrizione-sezione-white-list)
+ha un titolo generico di consultazione per sezione; il paragrafo introduttivo
+identifica espressamente la popolazione e la pagina elenca il PDF generale
+distintamente dai dieci allegati settoriali. L'indice web pubblico conferma
+la formulazione; il riscontro diretto del 28 dicembre ha restituito HTTP 403.
+Il successivo controllo usa soltanto gli originali già acquisiti e le loro
+ricevute. Non si trasferisce un'associazione da un altro documento o da un URL
+costruito: il titolo, il paragrafo visibile univoco e il testo del collegamento
+al preciso PDF generale devono coincidere senza un altro elenco generale.
+L'impronta del PDF resta `c67974a32b01912eec72d13b76e0cfa50f51ea6b9476848b91d105611f4017fc`
+(72.166 byte); la stampa generica e i dieci allegati non concorrono ai conteggi.
+
+Il [precedente riscontro protetto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52292744464/job/161720258422)
+ha contato 15 pagine, 212 righe fisiche, 15 intestazioni, 196 righe candidate
+e una non risolta. La verifica aggiunge una seconda lettura posizionale delle
+undici celle e dell'intestazione di ogni pagina. Ammettere un eventuale
+conteggio prudenziale soltanto per righe concordanti, con codice presente in
+modo univoco nei due lettori, denominazione e stato non vuoti, data d'iscrizione
+letterale valida e scadenza, se presente, non contraddittoria. Gli esiti non
+sono interpretati come stato amministrativo corrente. Le ripetizioni, i dubbi
+di lettura e le date non attribuibili restano separati. La soglia minima per
+una possibile diffusione aggregata vale sia per il gruppo sia per il complemento;
+il profilo resta esclusivamente diagnostico, senza approvazione, nuovi dati
+pubblicati, cambiamenti delle selezioni, identificativi o partizioni per stato.
+Il numero già pubblicato di 218 richieste non cambia.
+
+### Vicenza — sostituzione documentale del 28 dicembre 2026
+
+Il [censimento protetto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52307313400/job/161773463060)
+sullo stato robot `a0fbefb8276fd1eb502f3fe4c0656c6615c9e3e9` ha verificato
+un solo collegamento etichettato per popolazione e ha riletto dal catalogo
+privato entrambi i nuovi originali osservati il 28 dicembre alle 13:38 UTC:
+
+| Popolazione | Originale | Byte | SHA-256 |
+| --- | --- | ---: | --- |
+| Iscritte | antimafia-white_list-imprese_iscritte_4.xlsx | 67.535 | f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5 |
+| Richiedenti | antimafia-white-list-imprese-richiedenti_6.xlsx | 11.314 | 20fa6c78c683dc39d89005c944e99e60cb7b579500cbb485cd7538c714c68327 |
+
+Il controllo si arrestava a `review_pins`. Sostituire esclusivamente le due
+ricevute da acquisire, mantenendo immutate le impronte delle coppie storiche
+nel lettore. Il riesame privato del 18 dicembre conserva le proprie ricevute e
+impronte, indipendenti dai vincoli correnti. Non attribuire una data di edizione
+dall'ora HTTP o dal percorso.
+La nuova coppia esatta ammette una misura della griglia effettiva entro i
+massimi della coppia del 18 dicembre (1.243 × 10, tre fogli; 93 × 6, due fogli);
+i due lettori devono riconciliare ogni cella e non ereditano l'eccezione della
+riga terminale storica. Una geometria non conforme resta solo diagnostica.
+Sono ancora necessarie le due ricevute indipendenti per ogni originale,
+la riconciliazione delle righe, la distinzione di date e stati e la revisione
+di riuso. Non cambia la selezione pubblica, né viene approvata un'edizione.

@@ -511,8 +511,27 @@ jobs:
           python -m white_list_archive.acquisition.release_readiness
           --state "${RUNNER_TEMP}/robot-state.json"
           --source-config data/publication/multi_prefecture_pilot.json
+      - name: Retain reviewed observations independently of PostgreSQL
+        id: archive-transform
+        if: ${{ always() && !cancelled() && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' }}
+        env:
+          EVIDENCE_DATABASE_URL: ''
+          SHARD: ${{ matrix.shard }}
+        run: |
+          set -euo pipefail
+          python -m white_list_archive.acquisition.auto_transform --archive-only \
+            --state "${RUNNER_TEMP}/robot-state.json" \
+            --source-config data/publication/multi_prefecture_pilot.json \
+            --authority-registry data/source_registry/territorial_authorities.csv \
+            --series-registry data/source_registry/source_series_inventory.csv \
+            --shard "$SHARD" \
+            --shards 4 \
+            --code-revision "$(git rev-parse HEAD)" \
+            --report "${RUNNER_TEMP}/auto-transform-summary.json" \
+            --public-report /tmp/public-actions/white-list-auto-transform/summary.json
       - name: Interpret changed captures from verified archive objects
-        if: ${{ steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
+        id: db-transform
+        if: ${{ always() && !cancelled() && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
         env:
           SHARD: ${{ matrix.shard }}
         run: |
@@ -525,8 +544,8 @@ jobs:
             --shard "$SHARD" \
             --shards 4 \
             --code-revision "$(git rev-parse HEAD)" \
-            --report "${RUNNER_TEMP}/auto-transform-summary.json" \
-            --public-report /tmp/public-actions/white-list-auto-transform/summary.json
+            --report "${RUNNER_TEMP}/db-transform-summary.json" \
+            --public-report /tmp/public-actions/white-list-db-transform/summary.json
       - name: Backfill bounded missing snapshots of exact approved archived inputs
         if: ${{ always() && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' }}
         env:
@@ -580,6 +599,8 @@ jobs:
           import os
           from pathlib import Path
           data = json.loads((Path(os.environ['RUNNER_TEMP']) / 'auto-transform-summary.json').read_text())
+          sql = Path(os.environ["RUNNER_TEMP"]) / "db-transform-summary.json"
+          db = json.loads(sql.read_text()) if sql.exists() else {}
           with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as out:
               out.write(f"## Reviewed capture transformations: shard {data['shard']}\n\n")
               out.write(f"Changed reviewed sources: **{data['changed_sources']}**. ")
@@ -587,11 +608,12 @@ jobs:
               out.write(f"Quarantined: **{data['quarantined']}**. ")
               out.write(f"Blocked: **{data['blocked']}**. ")
               out.write(f"Deferred: **{data['deferred']}**. ")
-              out.write(f"Database readbacks: **{data['database_verified']}**. ")
+              out.write(f"Archive snapshot readbacks: **{data.get('archive_verified', 0)}**. ")
+              out.write(f"Database readbacks: **{db.get('database_verified', 'not run')}**. ")
               out.write(f"Source QA flags: **{data['source_quality_flags']}**. ")
-              out.write(f"Client TLS verified: **{data['database_tls_verified']}**. ")
+              out.write(f"Client TLS verified: **{db.get('database_tls_verified', 'not run')}**. ")
               out.write(f"Private report readback: **{data['private_report_verified']}**. ")
-              out.write(f"Reused interpretations: **{data['reused']}**. ")
+              out.write(f"Reused interpretations: **{db.get('reused', 'not run')}**. ")
               out.write("Public promotions: **0**.\n")
           PY
           fi
@@ -610,9 +632,9 @@ jobs:
         run: exit 1
 
       - name: Surface blocked private database stages after independent work
-        if: ${{ always() && !cancelled() && (steps.db-preflight.outcome != 'success' || steps.db-preflight.outputs.available != 'true' || steps.ascoli-write.outcome == 'failure' || steps.historical-write.outcome == 'failure') }}
+        if: ${{ always() && !cancelled() && (steps.ascoli-write.outcome == 'failure' || steps.historical-write.outcome == 'failure') }}
         run: |
-          echo 'Private database availability or required database write not verified'
+          echo 'Required database write failed'
           exit 1
 
       - name: Surface incomplete reviewed archive replay after independent work

@@ -1,0 +1,88 @@
+"""Second reading of unbound ordinary XLSX candidates. No publication parser."""
+from datetime import date
+from hashlib import sha256
+from zipfile import ZipFile
+import re
+
+from .multi_prefecture_tables import ParsedBatch, _clean, _record
+from .candidate_pdf_tables import explicit_header, eligible_header_review, _calendar
+from white_list_archive.semantic.fiscal_audit import valid_cf
+
+NAME = "private_sheet_header_candidate"
+
+
+def stamp(value, authority):
+    if isinstance(value, date):
+        return date(value.year, value.month, value.day)
+    return _calendar(_clean(value), authority) if isinstance(value, str) else None
+
+
+def parse(path, cfg):
+    from openpyxl import load_workbook
+    if (path.suffix != ".xlsx" or not eligible_header_review(cfg) or cfg["reference_date"]
+            or not 0 < path.stat().st_size <= 5000000
+            or sha256(path.read_bytes()).hexdigest() != cfg["sha256"]):
+        raise ValueError("Unverified sheet input")
+    with ZipFile(path) as archive:
+        members = archive.infolist()
+        if len(members) > 500 or sum(m.file_size for m in members) > 40000000:
+            raise ValueError("Workbook bound")
+    book = load_workbook(path, read_only=True, data_only=False, keep_links=False)
+    rows, held = [], []
+    visited = 0
+    try:
+        if not 1 <= len(book.worksheets) <= 24:
+            raise ValueError("Sheet count")
+        for sheet_no, sheet in enumerate(book.worksheets, 1):
+            if (sheet.sheet_state != "visible" or not sheet.max_column
+                    or sheet.max_column > 24 or not sheet.max_row or sheet.max_row > 12000):
+                raise ValueError("Unverified sheet dimensions")
+            active = None
+            for index, cells in enumerate(sheet.iter_rows(), 1):
+                visited += len(cells)
+                if visited > 150000:
+                    raise ValueError("Sheet cell bound")
+                loc = [sheet_no, index]
+                values = [c.value for c in cells]
+                if not any(v is not None for v in values):
+                    active = None
+                    continue
+                if any(c.data_type in ("f", "e") for c in cells):
+                    active = None
+                    held.append((loc, "formula_or_error"))
+                    continue
+                labels = [_clean(v) if isinstance(v, str) else "" for v in values]
+                header = explicit_header(labels, cfg["population_scope"])
+                if header:
+                    active = header
+                    continue
+                if not active or any(re.search("ragione sociale|denominazione|codice fiscale|partita iva",
+                                               v, re.I) for v in labels):
+                    active = None
+                    held.append((loc, "header"))
+                    continue
+                _, name, fiscal, primary, expiry = active
+                token = labels[fiscal].upper()
+                start = stamp(values[primary], cfg["authority_key"])
+                end = stamp(values[expiry], cfg["authority_key"]) if expiry is not None else None
+                if (not start or (expiry is not None and (not end or end < start))
+                        or not (re.fullmatch("[0-9]{11}", token) or (token.isascii() and valid_cf(token)))
+                        or not 1 <= len(labels[name]) <= 500 or "@" in labels[name]
+                        or not any(c.isalpha() for c in labels[name])):
+                    held.append((loc, "fields"))
+                    continue
+                row = _record(cfg, len(rows)+1, name=labels[name], identifier_raw=labels[fiscal],
+                              status="other_or_unknown", source_fields={
+                                  "physical_position": loc, "primary_date_raw": str(values[primary]),
+                                  "expiry_raw": str(values[expiry]) if expiry is not None else ""})
+                row.update(parser_name=NAME, parser_version="1", identifiers=[])
+                rows.append(row)
+    finally:
+        book.close()
+    if not rows:
+        raise ValueError("No verifiable sheet observations")
+    flags = ["physical_candidates_only", "explicit_sheet_review"]
+    if held:
+        flags.append("incomplete_physical_coverage")
+    return ParsedBatch(rows, dict(held_positions=held, candidate_quality_flags=flags,
+                                  publication_approved=False, edition_verified=False))

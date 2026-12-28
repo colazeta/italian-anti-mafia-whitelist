@@ -15,11 +15,18 @@ import pdfplumber
 from .multi_prefecture_tables import ParsedBatch, _clean, _record
 
 NAME = "private_pdf_table_candidate"
-VERSION = "1"
+VERSION = "2"
 # Exact predecessor column positions, zero based, from the respective *_tables
 # readers. Each layout is (width, name, identifier, primary date, optional expiry).
 # Never infer a different shape from a neighbouring document or population.
 LAYOUTS = {
+    "lecce-listed":          ((7, 0, 3, 4, 5),),
+    "lecce-applicants":      ((4, 0, 2, 3, None),),
+    "messina-listed":        ((8, 0, 3, 4, 5),),
+    "torino-listed":         ((10, 0, 3, 7, 8),),
+    "torino-applicants":     ((7, 0, 3, 5, None),),
+    "pisa-listed":           ((10, 3, 2, 8, 9),),
+    "pisa-applicants":       ((7, 3, 2, 1, None),),
     "brindisi-listed":       ((7, 0, 3, 4, 5),),
     "cagliari-listed":       ((9, 2, 5, 6, 7),),
     "cagliari-applicants":   ((8, 1, 4, 6, None), (7, 1, 3, 5, None)),
@@ -48,7 +55,8 @@ def matches(cfg):
     if key not in LAYOUTS:
         return False
     authority, population = key.split("-")
-    return (cfg.get("authority_key") == authority and cfg.get("register_key") == authority + "-ordinary"
+    register = "pisa-white-list" if authority == "pisa" else authority + "-ordinary"
+    return (cfg.get("authority_key") == authority and cfg.get("register_key") == register
             and cfg.get("population_scope") == ("listed" if population == "listed" else "applicant")
             and cfg.get("parser") == key.replace("-", "_"))
 
@@ -87,10 +95,46 @@ def _heading(row, layout):
     return any(s in labels[primary] for s in ("istanza", "presentaz", "domanda", "richiesta"))
 
 
-def _read(pages, cfg):
+def eligible_header_review(cfg):
+    """Only a single ordinary predecessor, never a combined or special register."""
+    authority = cfg.get("authority_key")
+    role = cfg.get("population_scope")
+    if not authority or role not in ("listed", "applicant"):
+        return False
+    expected = authority + ("-listed" if role == "listed" else "-applicants")
+    return (cfg.get("register_key") == authority + "-ordinary"
+            and cfg.get("source_key") == expected and expected not in LAYOUTS)
+
+
+def explicit_header(row, role):
+    """Require one distinct, explicit label per field on the same ruled table."""
+    if not 3 <= len(row) <= 24 or role not in ("listed", "applicant"):
+        return None
+    labels = [re.sub(r"[\s./’'():_-]", "", cell.casefold()) for cell in row]
+
+    def slots(pattern):
+        return [i for i, label in enumerate(labels) if re.fullmatch(pattern, label)]
+
+    names = slots(r"ragionesociale(?:dellimpresa)?|denominazione(?:sociale|impresa|dellimpresa)?|ditta|impresa|denominazioneragionesociale|ragionesocialedenominazione|denominazioneditta|denominazioneaziendale")
+    fiscal = r"(?:codicefiscale|codfiscale|codfisc|cf|partitaiva|piva|pi)"
+    ids = slots(fiscal + "(?:(?:o|e|eo|oppure|&)?" + fiscal + ")?")
+    starts = slots(r"data(?:di|d)?(?:prima)?iscrizione(?:inwhitelist|nellawhitelist|nellelenco|allelenco)?")
+    ends = slots(r"(?:data)?(?:di)?scadenza(?:dell|della|di|d)?(?:iscrizione|validita|validità)?")
+    requests = slots(r"data(?:di)?(?:presentazione|ricezione|prima|presentazionedella)?(?:dell|della|di)?(?:istanza|domanda|richiesta)(?:diiscrizione|diiscrizioneinwhitelist)?")
+    if len(names) != 1 or len(ids) != 1:
+        return None
+    if role == "listed" and not requests and len(starts) == len(ends) == 1:
+        return len(row), names[0], ids[0], starts[0], ends[0]
+    if role == "applicant" and len(requests) == 1 and not starts and not ends:
+        return len(row), names[0], ids[0], requests[0], None
+    return None
+
+
+def _read(pages, cfg, *, by_header=False):
+    from white_list_archive.semantic.fiscal_audit import valid_cf
     if not 0 < len(pages) <= MAX_PAGES:
         raise ValueError("Page bound")
-    shapes = {s[0]:s for s in LAYOUTS[cfg["source_key"]]}
+    shapes = {} if by_header else {s[0]:s for s in LAYOUTS[cfg["source_key"]]}
     records, held = [], []
     counts = Counter(pages=len(pages))
     for page_no, page in enumerate(pages, 1):
@@ -113,7 +157,17 @@ def _read(pages, cfg):
                         continue
                     layout = shapes.get(len(row))
                     loc = [page_no, table_no, row_no]
-                    if layout and _heading(row, layout):
+                    if by_header:
+                        header = explicit_header(row, cfg["population_scope"])
+                        if header:
+                            active = header
+                            counts["headers"] += 1
+                            continue
+                        layout = active if active and active[0] == len(row) else None
+                        if any(re.search(r"codicefiscale|partitaiva|dataiscrizione|ragionesociale|denominazione",
+                                         re.sub("[^a-z]", "", cell.casefold())) for cell in row):
+                            layout = None
+                    elif layout and _heading(row, layout):
                         active = layout
                         counts["headers"] += 1
                         continue
@@ -132,7 +186,8 @@ def _read(pages, cfg):
                         continue
                     code = row[identifier]
                     token = code.removeprefix("*").strip() if cfg["authority_key"] == "catanzaro" else code
-                    if (not re.fullmatch(r"[0-9]{11}", token) or not 1 <= len(row[name]) <= 500
+                    if (not (re.fullmatch(r"[0-9]{11}", token) or (token.isascii() and valid_cf(token.upper())))
+                            or not 1 <= len(row[name]) <= 500
                             or not any(c.isalpha() for c in row[name]) or "@" in row[name]):
                         held.append((loc, "identity"))
                         continue
@@ -143,7 +198,7 @@ def _read(pages, cfg):
                                          "physical_position": loc, "column_count": len(row),
                                          "primary_date_raw": row[primary],
                                          "expiry_raw": row[expiry] if expiry is not None else ""})
-                    record.update(parser_name=NAME, parser_version=VERSION, identifiers=[])
+                    record.update(parser_name=NAME, parser_version="3" if by_header else VERSION, identifiers=[])
                     records.append(record)
         finally:
             page.close()
@@ -151,18 +206,21 @@ def _read(pages, cfg):
             != counts["physical_rows"]):
         raise ValueError("No verifiable private grid rows")
     flags = ["physical_candidates_only"]
+    if by_header:
+        flags.append("explicit_header_review")
     if held or counts["tableless_pages"]:
         flags.append("incomplete_physical_coverage")
     return ParsedBatch(records, dict(counts, held_positions=held, candidate_quality_flags=flags,
                                      publication_approved=False, edition_verified=False))
 
 
-def parse(path: Path, cfg):
-    if (not matches(cfg) or cfg.get("reference_date") != "" or path.suffix != ".pdf"
+def parse(path: Path, cfg, *, by_header=False):
+    eligible = eligible_header_review(cfg) if by_header else matches(cfg)
+    if (not eligible or cfg.get("reference_date") != "" or path.suffix != ".pdf"
             or not 0 < path.stat().st_size <= MAX_BYTES):
         raise ValueError("Unsupported private PDF hypothesis")
     raw = path.read_bytes()
     if not raw.startswith(b"%PDF-") or sha256(raw).hexdigest() != cfg["sha256"]:
         raise ValueError("Original PDF differs from capture")
     with pdfplumber.open(path) as pdf:
-        return _read(pdf.pages, cfg)
+        return _read(pdf.pages, cfg, by_header=by_header)

@@ -242,3 +242,28 @@ def test_verbano_applications_preserve_identifiers_and_dates(check):
     late = (pairs[0][0], "2025-08-13")
     with pytest.raises(ValueError):
         verbano_research([late] + pairs[1:], [(*late, rows[0][2])] + rows[1:])
+
+
+def test_vercelli_row_positions_and_identifiers(check):
+    from documentary_six import listing_research
+    from check_vercelli_observation import _count
+    rows = []
+    for i in range(85):
+        stem = f"01234567{i:02d}"
+        digits = list(map(int, stem))
+        total = sum(digits[::2]) + sum(sum(divmod(2*n, 10)) for n in digits[1::2])
+        rows.append((f"Fixture{i}", "Seat", "", stem + str(-total % 10), "I", "",
+                     "01/12/2026", "", "01/12/2027", ""))
+    rows.insert(3, ("",) * 10)
+    pairs, indices = [], []
+    assert _count(rows, selected=pairs, positions=indices) == 85
+    assert indices == [i for i in range(86) if i != 3]
+    selected = [(*pair, rows[i][3]) for pair, i in zip(pairs, indices, strict=True)]
+    data = listing_research("vercelli", pairs, selected)
+    assert data["prefettura"] == "Vercelli"
+    assert [(r["denominazione"], r["data_iscrizione"], r["campo_originale"])
+            for r in data["iscrizioni"]] == selected
+    for invalid in (selected[::-1], selected[:-1], [(*pairs[0], selected[1][2])] + selected[1:],
+                    [(*pairs[0], selected[0][2][1:])] + selected[1:]):
+        with pytest.raises(ValueError):
+            listing_research("vercelli", pairs, invalid)

@@ -197,3 +197,61 @@ def test_merged_cells_are_held_individually_and_bad_coordinates_refuse_page():
     page.rotation = 90
     with pytest.raises(ValueError):
         vibo._applicant_cells(page, other, reader, table, [header, header])
+
+
+def test_exact_listed_hub_introduction_binds_general_pdf_not_sector_or_other_edition():
+    page, original = vibo.PINS['listed']
+    h = '<h1>Consultazione iscrizione per sezione - White List</h1>'
+    intro = '<p>In questa pagina sono allegati gli elenchi delle aziende iscritte alle White List ordinati per sezione di appartenenza.</p>'
+    link = f'<a href="{original[0]}">{original[0].rsplit("/",1)[-1]}</a>'
+    sector = '<a href="/sites/default/files/17/2026-12/aziende_iscritte_nella_sezione-i-2026-12-14.pdf">aziende_iscritte_nella_sezione-i-2026-12-14.pdf</a>'
+    prefix = vibo.HOST
+    def check(fragment, p=page[0], candidate=original[0]):
+        return vibo.landing_clues(fragment.encode(),prefix+p,prefix+candidate,'listed')
+    assert check(h+intro+link+sector)['role_association']
+    assert check(h+intro+link+sector)['listed_introduction']
+    assert not check(h+link+sector)['role_association']
+    assert not check(h+intro.replace('<p>', '<p hidden>')+link)['role_association']
+    assert not check(h+intro+intro+link)['role_association']
+    assert not check(h+intro+'<p>Elenco aziende richiedenti l’iscrizione</p>'+link)['role_association']
+    assert not check(h+intro+link+link)['role_association']
+    assert not check(h+intro+link.replace('aziende_iscritte_2026-12-14.pdf</a>','Scarica allegato</a>'))['role_association']
+    assert not check(h+intro+link, p='/it/prefetture/vibo-valentia/other')['role_association']
+    assert not check(h+intro+sector, candidate='/sites/default/files/17/2026-12/aziende_iscritte_nella_sezione-i-2026-12-14.pdf')['role_association']
+    other = '<a href="/sites/default/files/17/2026-12/aziende_iscritte_2026-12-01.pdf">aziende_iscritte_2026-12-01.pdf</a>'
+    assert not check(h+intro+link+other)['role_association']
+
+
+def test_listed_cell_profile_has_independent_header_and_holds_blank_row():
+    result = vibo.document_profile(pdf('listed',extra_unresolved=True),'listed')
+    assert result['listing_review'] == dict(header_verified=True, exact_candidate_rows=1,
+                                           blank_agreement_rows=1, threshold_met=False)
+    assert result['unresolved_rows'] == 1 and not result['physical_partition_reviewable']
+    assert 'listing_review' not in vibo.document_profile(pdf('applicant'),'applicant')
+    assert 'listing_review' not in vibo.document_profile(pdf('listed',footer='14/12/2026'),'listed')
+
+
+def test_listed_review_exact_cells_dated_unique_and_no_status_inference():
+    header = list(map(str,range(11)))
+    def pair(i, day='01/01/2026', expiry='01/01/2027'):
+        # Synthetic rows only; a nonempty status is not interpreted as legal validity.
+        row = ['fictional','town','',f'{i:011}','I','01/12/2025',day,expiry,'recorded','','']
+        return row,list(row)
+    first = [(header,header), *(pair(i) for i in range(12))]
+    second = [(header,header),pair(11),pair(12,day='15/12/2026'),pair(13,day='31/02/2026'),
+              pair(14,expiry='01/01/2025'),pair(15,expiry='unreadable'),
+              pair(16),pair(17),pair(18),pair(19),pair(20),pair(21),pair(22)]
+    for i in range(6,13):
+        second[i][1][-1] = 'different non-key cell'
+    result=vibo._listed_review([first,second],header,vibo.date(2026,12,14))
+    assert result == dict(header_verified=True,exact_candidate_rows=17,blank_agreement_rows=0,
+                          threshold_met=True,candidate_keys=11,held_or_repeated_rows=13,
+                          non_linkable_floor_met=True)
+    assert 'fictional' not in repr(result) and '00000000001' not in repr(result)
+    # A conflict in just one reader vetoes the key throughout the pair.
+    second[6][1][3]=first[1][0][3]
+    assert vibo._listed_review([first,second],header,vibo.date(2026,12,14))['candidate_keys']==10
+    second[7][1][3]=first[2][0][3]
+    assert not vibo._listed_review([first,second],header,vibo.date(2026,12,14))['threshold_met']
+    second[0]=(header,header[::-1])
+    assert vibo._listed_review([first,second],header,vibo.date(2026,12,14))=={'header_verified':False}

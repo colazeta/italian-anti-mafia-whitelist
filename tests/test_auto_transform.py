@@ -455,3 +455,43 @@ def test_actions_artifact_contains_only_aggregate_safe_operational_fields():
     report["publications"] = 1
     with pytest.raises(ValueError, match="never publish"):
         public_operational_summary(report)
+
+
+def test_archive_mode_requires_exact_readback_without_database(monkeypatch):
+    import gzip
+    import io
+    import json
+    from types import SimpleNamespace
+    from white_list_archive.acquisition import auto_transform as auto
+    from white_list_archive.publishing import public_national_registry as registry
+
+    jobs, _ = select_reviewed_jobs(*_scalar())
+    job = jobs[0]
+    state = job["captures"]["primary"]["state"]
+    monkeypatch.setattr(auto, "_verified_capture", lambda *_: (
+        state, {"catalogue_record_sha256": H3}, b"fixture"))
+    monkeypatch.setattr(auto, "private_connection", lambda *_: pytest.fail("database attempted"))
+    record = dict(parser_name="sample_parser", parser_version="1",
+                  source_status="pending", identifier_field_raw="01234567897",
+                  identifiers=["01234567897"])
+    monkeypatch.setattr(registry, "_parse_source", lambda *_: SimpleNamespace(
+        records=[record], diagnostics={}))
+    writes = {}
+    client = SimpleNamespace(put_object=lambda **kwargs: writes.update(kwargs),
+                             get_object=lambda **kwargs: {"Body": io.BytesIO(writes["Body"])})
+    store = SimpleNamespace(client=client, config=SimpleNamespace(bucket="test"))
+
+    def run():
+        return auto.transform_one(job, store=store, dsn="", archive_only=True,
+                                  code_revision="a"*40, authority_registry=None, series_registry=None)
+
+    result = run()
+    assert result["archive_readback"] == "verified" and not result["publication_approved"]
+    assert result["fiscal_audit"]["valid_rows"] == 1
+    assert "01234567897" not in json.dumps(result)
+    payload = json.loads(gzip.decompress(writes["Body"]))
+    assert writes["IfNoneMatch"] == "*" and payload["records"] == [record]
+    assert payload["configuration"]["reference_date"] == ""
+    client.get_object = lambda **kwargs: {"Body": io.BytesIO(gzip.compress(b"changed"))}
+    with pytest.raises(ValueError, match="readback"):
+        run()

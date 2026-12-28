@@ -7,6 +7,8 @@ is produced here. Full extracted rows stay in the protected evidence store.
 """
 from __future__ import annotations
 
+from white_list_archive.semantic.fiscal_audit import measure as fiscal_counts
+
 import argparse
 from collections import Counter, deque
 from copy import deepcopy
@@ -232,6 +234,7 @@ _EXTRA_PATHS = (
     "src/white_list_archive/acquisition/interpretation_code.py",
     "src/white_list_archive/acquisition/auto_transform.py",
     "src/white_list_archive/acquisition/prefecture_robots.py",
+    "src/white_list_archive/semantic/fiscal_audit.py",
     "src/white_list_archive/storage",
     "src/white_list_archive/persistence",
     ".github/workflows/transform-reviewed-captures.yml",
@@ -366,6 +369,7 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
         quarantined = old["review_status"] == "quarantined_candidate_extraction"
         return {"status": "reused_candidate_quarantine" if quarantined
                 else "reused_candidate_extraction",
+                "fiscal_audit": fiscal_counts(old["records"]),
                 "records": len(old["records"]), "qa_flags": old["qa_flags"],
                 "private_readback": True, "publication_approved": False}
     capture = {"url": job["url"], "state": job["capture"]}
@@ -400,7 +404,21 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
                     from white_list_archive.parsers.catania_candidate import parse_candidate_xlsx
                     batch = parse_candidate_xlsx(path, cfg)
                 else:
-                    batch = registry._parse_source(path, cfg)
+                    try:
+                        batch = registry._parse_source(path, cfg)
+                    except (RuntimeError, ValueError):
+                        if (path.suffix not in {".pdf", ".xlsx"} or cfg["authority_key"] != job["authority_key"]
+                                or not candidate_pdf_tables.eligible_header_review(cfg)):
+                            raise
+                        # Preserve the predecessor hypothesis. The actual private
+                        # parser and review-only scope are recorded separately.
+                        if path.suffix == ".xlsx":
+                            from white_list_archive.parsers import candidate_sheet_headers
+                            batch = candidate_sheet_headers.parse(path, cfg)
+                            candidate_parser = candidate_sheet_headers.NAME
+                        else:
+                            batch = candidate_pdf_tables.parse(path, cfg, by_header=True)
+                            candidate_parser = candidate_pdf_tables.NAME
         if not isinstance(batch.records, list) or not batch.records:
             raise ValueError("Candidate parser returned no rows")
         revision = _parser_revision(batch, candidate_parser)
@@ -454,9 +472,11 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
                 "qa_flags": [], "private_readback": True,
                 "publication_approved": False}
     _persist(store, key, payload)
-    out = {"status": "extracted_candidate_for_review", "records": len(batch.records),
+    out = {"fiscal_audit": fiscal_counts(batch.records),
+           "status": "extracted_candidate_for_review", "records": len(batch.records),
            "qa_flags": flags, "private_readback": True, "publication_approved": False}
-    if candidate_parser == candidate_pdf_tables.NAME:
+    if candidate_parser == candidate_pdf_tables.NAME or "explicit_sheet_review" in flags:
+        out["grid_v2_layout"] = job["authority_key"] in {"lecce", "messina", "torino", "pisa"}
         out["held_grid_rows"] = len(batch.diagnostics["held_positions"])
     return out
 
@@ -472,7 +492,7 @@ def _public(report: dict) -> dict:
                   "current_check_files", "current_check_attempts",
                   "historical_files", "historical_attempts",
                   "reused_quarantines", "unverified_attempts", "new_grid_documents",
-                  "new_grid_candidates", "new_grid_held_rows", "new_grid_partial_documents"):
+                  "new_grid_candidates", "sheet_recoveries", "sheet_rows", "header_recoveries", "header_rows", "new_grid_v2_documents", "new_grid_v2_rows", "new_grid_held_rows", "new_grid_partial_documents"):
         if field in report:
             result[field] = report[field]
     return result
@@ -538,6 +558,12 @@ def main(argv: list[str] | None = None) -> int:
              and "held_grid_rows" in r]
     report = {
         "new_grid_documents": len(grids),
+        "sheet_recoveries": sum("explicit_sheet_review" in r["qa_flags"] for r in grids),
+        "sheet_rows": sum(r["records"] for r in grids if "explicit_sheet_review" in r["qa_flags"]),
+        "header_recoveries": sum("explicit_header_review" in r["qa_flags"] for r in grids),
+        "header_rows": sum(r["records"] for r in grids if "explicit_header_review" in r["qa_flags"]),
+        "new_grid_v2_documents": sum(bool(r.get("grid_v2_layout")) for r in grids),
+        "new_grid_v2_rows": sum(r["records"] for r in grids if r.get("grid_v2_layout")),
         "new_grid_candidates": sum(r["records"] for r in grids),
         "new_grid_held_rows": sum(r["held_grid_rows"] for r in grids),
         "new_grid_partial_documents": sum("incomplete_physical_coverage" in r["qa_flags"] for r in grids),

@@ -7,9 +7,10 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,44);
+assert.equal(documents.length,45);
 assert.equal(new Set(documents.map(n=>n.authority_key)).size,32);
 const expanded=new Map([
+  ['vibo-valentia',{listed:[116,'2026-12-28'],applicant:[218,'2026-12-26']}],
   ['monza-e-della-brianza',{listed:[116,'2026-12-26'],applicant:[49,'2026-12-26']}],
   ['latina',{listed:[41,'2026-12-26'],applicant:[202,'2026-12-25']}],
   ['mantova',{listed:[222,'2026-12-26'],applicant:[44,'2026-12-26']}],
@@ -37,7 +38,6 @@ const recentDocuments=new Map([
   ['vercelli',['listed','2026-12-26',85,'33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43',/Per Vercelli contiamo 85 iscrizioni/]],
   ['isernia',['listed','2026-12-26',42,'5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b',/Per Isernia contiamo solo le iscrizioni/]],
   ['la-spezia',['applicant','2026-12-26',13,'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7',/Per La Spezia/]],
-  ['vibo-valentia',['applicant','2026-12-26',218,'b394df6b6bb28e6268cfa5678741605e3189b9b04010b1a9884fc2debfdb8361',/Per Vibo Valentia/]],
 ]);
 for(const [key,[role,day,count,digest]] of recentDocuments){
   const found=documents.filter(n=>n.authority_key===key);
@@ -323,17 +323,22 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await totals.locator('summary').click();
       const docs=page.locator('#document-counts');
       await docs.locator('summary').click();
-      assert.deepEqual(await docs.locator('.document-admitted').allTextContents(),['oristano'].map(key=>{
+      assert.deepEqual(await docs.locator('.document-admitted').allTextContents(),['oristano','savona'].map(key=>{
         const n=nationalData.series.filter(s=>s.authority_key===key).reduce((sum,s)=>sum+s.presences,0);
         return n.toLocaleString('it-IT')+' presenze documentali nel registro';
       }));
-      assert.deepEqual(await docs.locator('dl:first-of-type dd').allTextContents(),['353','19','438','28']);
+      assert.deepEqual(await docs.locator('dl:first-of-type dd').allTextContents(),['353','19','437','29','438','28']);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       const [exported]=await Promise.all([page.waitForEvent('download'),docs.locator('[download="occorrenze-documentali.csv"]').click()]);
       const rows=fs.readFileSync(await exported.path(),'utf8').trim().split('\n');
       assert.ok(rows.every(line=>line.split(',').length===8));
       assert.deepEqual(rows.slice(1).map(s=>s.split(',').slice(0,4).join(',')),[
-        'Oristano,2026-12-09,353,19','Savona,2026-12-18,438,28']);
+        'Oristano,2026-12-09,353,19','Savona,2026-12-23,437,29','Savona,2026-12-18,438,28']);
+      const savonaCurrent=docs.locator('article').filter({hasText:'23/12/2026'});
+      assert.equal(await savonaCurrent.locator('.document-groups').count(),0);
+      assert.match(await savonaCurrent.textContent(), /466 presenze documentali nel registro/);
+      assert.ok(rows[2].endsWith('/runs/52260478768/job/161613044860'));
+      assert.match(await docs.locator('article').filter({hasText:'18/12/2026'}).locator('h3').textContent(),/storico/);
       const [detailFile]=await Promise.all([page.waitForEvent('download'),docs.locator('[download="dettaglio-elenchi.csv"]').click()]);
       const detailRows=fs.readFileSync(await detailFile.path(),'utf8').trim().split('\n').slice(1);
       const values=['73','36','57','22','68','32','5','5','10','45','36','130','68','128','76'];
@@ -719,6 +724,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         assert.equal(await page.locator('#company-series-filter').isVisible(),groups.length>1);
         assert.equal(await page.locator('#pos-query').isVisible(),false);
         assert.equal(await page.locator('.documentary-note').count(),1);
+        if(key==='vibo-valentia')assert.match(await page.locator('.documentary-note').textContent(),/116 posizioni datate.*218 domande/s);
         if(key==='rovigo')assert.match(await page.locator('.documentary-note').textContent(),/285 iscrizioni verificate e 42 domande documentate.*Copertura parziale/);
         for(const row of groups){
           const role=row.population_scope;
@@ -767,6 +773,20 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         const label=await page.locator('#national-count').innerText();
         assert.equal(label.replace(/\.(?=\d{3} presenze)/,''),String(total)+(key==='potenza'?' presenze · 1 elenco':' presenze · 2 elenchi'));
         assert.equal(await page.locator('.national-series li').count(),key==='potenza'?1:2);
+        const marker=page.locator('#venezia-marker-evidence');
+        if(key==='venezia'){
+          assert.equal(await marker.count(),1);
+          assert.match(await marker.textContent(),/479 diciture di aggiornamento.*798 posizioni.*già comprese.*1\.?499 presenze.*non indicano imprese distinte o iscrizioni oggi valide/s);
+          assert.equal(await marker.locator('a').first().getAttribute('href'),'https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52287557783/job/161702913551');
+          assert.equal(await marker.locator('a[download]').getAttribute('download'),'venezia-diciture-2026-12-18.csv');
+          await page.locator('#company-series').selectOption('venezia-applicants');
+          assert.equal(await marker.count(),0);
+          await page.locator('#company-series').selectOption('venezia-listed');
+          assert.equal(await marker.count(),1);
+          assert.equal(dateNumber((await page.locator('#national-count').innerText()).split(' ')[0]),1499);
+          await page.locator('#company-series').selectOption('all');
+          assert.equal(dateNumber((await page.locator('#national-count').innerText()).split(' ')[0]),1750);
+        }else assert.equal(await marker.count(),0);
       }
       await page.locator('#national-authority').selectOption('all');
       assert.match(await page.locator('#national-sources').textContent(),/Ultima edizione nazionale/);

@@ -176,6 +176,55 @@ def status_identities():
             for row in status_totals()}
 
 
+# A distinct, non-linkable marker count, not a row status or a new selection.
+VENEZIA_MARKER_PIN = "49f4fea1edec878e4a95b52fd3d4885c3828960dbceb915a2f1e365d5d3be5e0"
+VENEZIA_MARKER_DATA = re.compile(rb"^const VENEZIA_MARKER = (.+); // evidence-bound marker aggregate$", re.M)
+
+
+def venezia_marker_row(proof, census, trial, pin):
+    from white_list_archive.publishing.documentary_depth import (
+        VENEZIA_DAY, VENEZIA_URL, venezia_proof_counts,
+    )
+    if digest(canonical(proof)) != VENEZIA_MARKER_PIN:
+        raise ValueError('Unverified Venezia marker receipt')
+    selected = venezia_proof_counts(census, trial, pin)['venezia-listed']
+    source = census['roles']['listed']
+    cohort, marker, other = (proof[k] for k in ('eligible_cohort', 'observed_update_marker', 'other_or_unclassified'))
+    if (set(proof) != {'schema_version','authority','source_key','population_scope','day','raw_sha256',
+                      'records_sha256','trial_sha256','packet_sha256','code_revision','verification_url',
+                      'official_policy_url','selected_presences','eligible_cohort','observed_update_marker',
+                      'other_or_unclassified','decision'}
+            or proof['schema_version'] != 1 or proof['authority'] != 'venezia'
+            or proof['source_key'] != 'venezia-listed' or proof['population_scope'] != 'listed'
+            or proof['day'] != VENEZIA_DAY or proof['official_policy_url'] != VENEZIA_URL
+            or proof['raw_sha256'] != source['sha256'] or proof['records_sha256'] != source['records_sha256']
+            or proof['trial_sha256'] != census['trial_sha256'] or proof['packet_sha256'] != census['packet_sha256']
+            or proof['code_revision'] != '5b94bbb9ac2b5ff5d1fd44ed00c0f63af6fabac9'
+            or proof['verification_url'] != 'https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52287557783/job/161702913551'
+            or proof['decision'] != 'non_linkable_aggregate_only'
+            or proof['selected_presences'] != selected or cohort != source['partition']['calendar']
+            or any(type(n) is not int for n in (cohort, marker, other))
+            or min(marker, other) < 10 or marker + other != cohort
+            or cohort + source['corporate'] > selected):
+        raise ValueError('Inconsistent Venezia marker aggregate')
+    # Collapse every other note category into one complement. Never emit the
+    # rare note count, dates, locators, identities, or status-labelled rows.
+    return dict(authority='venezia', source_key='venezia-listed', day=VENEZIA_DAY,
+                source_sha256=source['sha256'], selected_presences=selected,
+                eligible_cohort=cohort, observed_update_marker=marker,
+                other_or_unclassified=other, proof=proof['verification_url'],
+                official_policy=VENEZIA_URL)
+
+
+def venezia_marker():
+    folder = ROOT/'data/publication'
+    proof = json.loads((folder/'documentary/venezia-marker-2026-12-18.json').read_bytes())
+    census = json.loads((folder/'documentary/venezia-2026-12-18.json').read_bytes())
+    trial = json.loads((folder/'archive_trials/venezia-2026-12-18.json').read_bytes())
+    pin = json.loads((ROOT/'docs/publication/societa/editions/venezia-2026-12-18.json').read_bytes())
+    return venezia_marker_row(proof, census, trial, pin)
+
+
 def refresh_status_totals():
     path = ROOT/'public-site/app.js'
     original = path.read_bytes()
@@ -185,6 +234,14 @@ def refresh_status_totals():
         raise ValueError('Missing Potenza comparison')
     original = POTENZA_HISTORY.sub(lambda _: b'const POTENZA_HISTORY = '+canonical(potenza_history())
                                     +b'; // observed history', original)
+    if len(VENEZIA_MARKER_DATA.findall(original)) != 1:
+        raise ValueError('Missing Venezia marker declaration')
+    original = VENEZIA_MARKER_DATA.sub(lambda _: b'const VENEZIA_MARKER = '+canonical(venezia_marker())
+                                       +b'; // evidence-bound marker aggregate', original)
+    if len(DOCUMENT_DATA.findall(original)) != 1:
+        raise ValueError('Missing documentary counts declaration')
+    original = DOCUMENT_DATA.sub(lambda _: b'const DOCUMENT_COUNTS = '+canonical(document_counts())
+                                 +b'; // document occurrences', original)
     path.write_bytes(STATUS_DATA.sub(lambda _: b'const STATUS_TOTALS = '+canonical(status_totals())
                                      +b'; // documentary counts', original))
 
@@ -262,6 +319,60 @@ DOCUMENT_COUNTS = dict(
 )
 
 
+# The latest Savona pair is already cleared for the company index and
+# documentary totals, not for individual status or complementary status counts.
+SAVONA_DOCUMENT_TRIAL = 'fbf49f55332dce2b75af946bb163b73ab4b930b3b53dce106ba7e0af2c92f2b6'
+SAVONA_DOCUMENT_DECISION = 'ad5859808658308284642c13c2502461929f55fb229db2be8b61d5b5251be657'
+SAVONA_DOCUMENT_PROOF = 'https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52260478768/job/161613044860'
+
+
+def savona_document_count(trial, decision):
+    if (digest(canonical(trial)) != SAVONA_DOCUMENT_TRIAL
+            or digest(canonical(decision)) != SAVONA_DOCUMENT_DECISION
+            or decision['decision'] != 'company_index_only'
+            or decision['trial_sha256'] != SAVONA_DOCUMENT_TRIAL):
+        raise ValueError('Unverified Savona documentary totals')
+    sources = trial['config']['sources']
+    changes = trial['changes']
+    counts = {}
+    shas = {}
+    for src in sources:
+        role = src['population_scope']
+        change = changes[src['source_key']]
+        if (role not in ('listed', 'applicant') or role in counts
+                or src['authority_key'] != 'savona'
+                or src['reference_date'] != '2026-12-23'
+                or change['reference_date'] != src['reference_date']
+                or src['sha256'] != change['sha256']
+                or src['expected_source_rows'] != change['count']
+                or type(change['count']) is not int
+                or not re.fullmatch('[a-f0-9]{64}', src['sha256'])):
+            raise ValueError('Inconsistent Savona documentary sources')
+        counts[role] = change['count']
+        shas[role] = src['sha256']
+    if (counts != {'listed': 437, 'applicant': 29}
+            or sum(counts.values()) != decision['corporate_projection']['observations']):
+        raise ValueError('Inconsistent Savona documentary totals')
+    return dict(name='Savona', day='2026-12-23', **counts,
+                basis=None, groups=[], historical=False, source_shas=shas, proof=SAVONA_DOCUMENT_PROOF,
+                note='Totali documentali dell’edizione del 23 dicembre; nessun dettaglio per stato delle posizioni sospese.')
+
+
+def document_counts():
+    stem = 'savona-2026-12-23.json'
+    trial = json.loads((ROOT/'data/publication/archive_trials'/stem).read_bytes())
+    decision = json.loads((ROOT/'docs/publication/societa/editions'/stem).read_bytes())
+    old = DOCUMENT_COUNTS['rows']
+    # Preserve the older breakdown explicitly as history rather than presenting
+    # it as the currently selected pair. No new status breakdown is released.
+    return dict(rows=[
+        {**old[0], 'historical': False, 'proof': DOCUMENT_COUNTS['proof']},
+        savona_document_count(trial, decision),
+        {**old[1], 'historical': True, 'proof': DOCUMENT_COUNTS['proof'],
+         'note': 'Edizione storica del 18 dicembre; gli esiti non descrivono quella del 23 dicembre. Un identificativo resta incerto.'},
+    ])
+
+
 def validate(shell):
     approved = expected()
     if (RESEARCH.findall(shell['robots.js']) != [canonical(research())]
@@ -275,12 +386,15 @@ def validate(shell):
                                                           b'2016/679/oj/ita', b'3134436')):
         raise ValueError('Missing public privacy note')
     check_rights(shell)
-    for row in DOCUMENT_COUNTS['rows']:
+    counts = document_counts()
+    for row in counts['rows']:
         groups = row['groups']
-        if (len(dict(groups)) != len(groups) or sum(n for _, n in groups) != row['listed']
+        if (not JOB.fullmatch(row['proof']) or len(dict(groups)) != len(groups)
+                or (groups and (row['basis'] is None or sum(n for _, n in groups) != row['listed']))
+                or (not groups and (row['name'], row['day'], row['basis']) != ('Savona', '2026-12-23', None))
                 or any(type(n) is not int or n < 0 for _, n in groups)):
             raise ValueError('Inconsistent document groups')
-    if (DOCUMENT_DATA.findall(shell['app.js']) != [canonical(DOCUMENT_COUNTS)]
+    if (DOCUMENT_DATA.findall(shell['app.js']) != [canonical(counts)]
             or b'download="dettaglio-elenchi.csv"' not in shell['app.js']
             or b'download="occorrenze-documentali.csv"' not in shell['app.js']):
         raise ValueError('Unverified document occurrences or missing export')
@@ -291,6 +405,10 @@ def validate(shell):
             or b'download="stati-documentali.csv"' not in shell['app.js']
             or b'id="source-totals"' not in shell['app.js']):
         raise ValueError('Unverified aggregate comparison or missing export')
+    if (VENEZIA_MARKER_DATA.findall(shell['app.js']) != [canonical(venezia_marker())]
+            or b'id="venezia-marker-evidence"' not in shell['app.js']
+            or b'download="venezia-diciture-2026-12-18.csv"' not in shell['app.js']):
+        raise ValueError('Unverified Venezia marker aggregate or missing export')
     # A different source URL for the same counts is not another update.
     row = {k: v for k, v in approved['checks'][0].items() if not k.endswith('_url')}
     return digest(canonical(row))
@@ -315,7 +433,8 @@ def confirm(base_url, shell, *, fetch=download, sleep=time.sleep):
                 sleep(5*attempt)
     if validate(live) != identity:
         raise ValueError('Online comparison identity changed')
-    return dict(potenza_history_verified=digest(canonical(potenza_history())), document_counts=DOCUMENT_COUNTS, status_totals_verified=status_identities(), documentary_comparison_verified=identity, authority_key='taranto',
+    return dict(venezia_marker_verified=digest(canonical(venezia_marker())),
+                potenza_history_verified=digest(canonical(potenza_history())), document_counts=document_counts(), status_totals_verified=status_identities(), documentary_comparison_verified=identity, authority_key='taranto',
                 reference_date=expected()['checks'][0]['reference_date'], registry_publications_attributed=0,
                 research_csv_sha256=digest(research_csv()), privacy_note_verified=True, rights_contact_verified=True, public_assets={k: digest(v) for k, v in live.items()})
 
@@ -345,7 +464,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--base-url')
-    mode.add_argument('--refresh-totals', action='store_true', help='Regenerate only the reviewed status counts')
+    mode.add_argument('--refresh-totals', action='store_true', help='Regenerate only reviewed documentary aggregates')
     args = parser.parse_args()
     if args.refresh_totals:
         refresh_status_totals()

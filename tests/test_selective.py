@@ -49,7 +49,7 @@ def test_pinned_trials_only(tmp_path,key):
 @pytest.mark.parametrize("key", list(s.TOTALS))
 def test_partition_reaches_corporate_review_for_both_populations(monkeypatch, key):
     from white_list_archive.acquisition.first_edition import selective_review
-    def synthetic(body, cfg, *, calendar_counts=None):
+    def synthetic(body, cfg, *, calendar_counts=None, calendar_context_counts=None):
         n = cfg["expected_source_rows"]
         reasons = ["reader"] * n
         if cfg["population_scope"] == "listed":
@@ -68,10 +68,14 @@ def test_partition_reaches_corporate_review_for_both_populations(monkeypatch, ke
 def test_venezia_report_checks_first_calendar_partition(monkeypatch):
     from white_list_archive.acquisition.first_edition import selective_review
 
-    def synthetic(body, cfg, *, calendar_counts=None):
+    def synthetic(body, cfg, *, calendar_counts=None, calendar_context_counts=None):
         n = cfg["expected_source_rows"]
         assert calendar_counts is not None
         calendar_counts["both_dates_before_document"] = 1
+        if cfg["population_scope"] == "listed":
+            calendar_context_counts["iscrizione_validita|note_blank|365_or_366_days"] = 1
+        else:
+            assert calendar_context_counts is None
         return s.partition(cfg, [(str(i), "TEST SRL", "12345678903", "", "calendar" if i == 0 else "reader", "")
                                  for i in range(n)])
 
@@ -79,13 +83,28 @@ def test_venezia_report_checks_first_calendar_partition(monkeypatch):
     report = selective_review("venezia", dict.fromkeys(s.ROLES, b""))
     assert all(r["calendar_hold_reasons"] == {"both_dates_before_document": 1}
                and r["partition"]["calendar"] == 1 for r in report.values())
+    assert report["listed"]["calendar_hold_context"] == {
+        "iscrizione_validita|note_blank|365_or_366_days": 1}
+    assert "calendar_hold_context" not in report["applicant"]
     assert "TEST" not in repr(report) and "12345678903" not in repr(report)
 
-    def inconsistent(body, cfg, *, calendar_counts=None):
-        result = synthetic(body, cfg, calendar_counts=calendar_counts)
+    def inconsistent(body, cfg, *, calendar_counts=None, calendar_context_counts=None):
+        result = synthetic(body, cfg, calendar_counts=calendar_counts,
+                           calendar_context_counts=calendar_context_counts)
         calendar_counts.clear()
         return result
 
     monkeypatch.setattr(s, "read", inconsistent)
     with pytest.raises(ValueError, match="Incomplete Venezia calendar partition"):
+        selective_review("venezia", dict.fromkeys(s.ROLES, b""))
+
+    def incomplete_context(body, cfg, *, calendar_counts=None, calendar_context_counts=None):
+        result = synthetic(body, cfg, calendar_counts=calendar_counts,
+                           calendar_context_counts=calendar_context_counts)
+        if calendar_context_counts is not None:
+            calendar_context_counts.clear()
+        return result
+
+    monkeypatch.setattr(s, "read", incomplete_context)
+    with pytest.raises(ValueError, match="Incomplete Venezia calendar context"):
         selective_review("venezia", dict.fromkeys(s.ROLES, b""))

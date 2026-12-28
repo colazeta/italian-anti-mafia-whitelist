@@ -127,7 +127,18 @@ def pins(key):
         from white_list_archive.acquisition.ragusa_archive_preflight import PINS, _FILES
         require([s for s, *_ in PINS] == ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "applicant"])
         return [dict(sha256=digest, byte_size=size, url=_FILES + name) for _, name, digest, size in PINS]
-    if key in ("vicenza", "latina"):
+    if key == "vicenza":
+        # PAIRS and the private depth reader replay the reviewed 18 December
+        # originals, not the current ingestion bindings. Preserve those inputs
+        # when the Prefecture publishes newer workbooks.
+        from depth_vicenza import PINS
+        url = "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/"
+        digest, size = PINS["listed"]
+        applicant = OBSERVATIONS[key]
+        require((applicant["sha256"], applicant["byte_size"]) == PINS["applicant"])
+        return [dict(url=url + "antimafia-white_list-imprese_iscritte_3.xlsx",
+                     sha256=digest, byte_size=size), applicant]
+    if key == "latina":
         source = Path(__file__).parents[1] / "data/source_registry/reviewed_capture_bindings.json"
         pair = [r for r in json.loads(source.read_bytes())["bindings"] if r["authority_key"] == key]
         require([r["population_scope"] for r in pair] == ["listed", "applicant"])

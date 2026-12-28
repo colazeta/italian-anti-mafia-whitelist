@@ -24,8 +24,6 @@ EXPECTED = {
                   '5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b'),
     'la-spezia': ('applicant', '2026-12-26', 13,
                   'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7'),
-    'vibo-valentia': ('applicant', '2026-12-26', 218,
-                      'b394df6b6bb28e6268cfa5678741605e3189b9b04010b1a9884fc2debfdb8361'),
 }
 
 
@@ -83,6 +81,12 @@ def test_documentary_html_does_not_open_a_generic_exception(change):
 
 
 EXPANDED = {
+    'vibo-valentia-listed-observed-20261228': ('vibo-valentia', 'listed', '2026-12-28', 116,
+        'raw', 'c67974a32b01912eec72d13b76e0cfa50f51ea6b9476848b91d105611f4017fc',
+        'https://prefettura.interno.gov.it/sites/default/files/17/2026-12/aziende_iscritte_2026-12-14.pdf'),
+    'vibo-valentia-observed-20261226': ('vibo-valentia', 'applicant', '2026-12-26', 218,
+        'raw', 'b394df6b6bb28e6268cfa5678741605e3189b9b04010b1a9884fc2debfdb8361',
+        'https://prefettura.interno.gov.it/sites/default/files/17/2026-12/aziende_che_hanno_fatto_richiesta_di_iscrizione_2026-12-14.pdf'),
     'monza-e-della-brianza-listed-observed-20261226': ('monza-e-della-brianza', 'listed', '2026-12-26', 116,
         'raw', '6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090',
         'https://prefettura.interno.gov.it/sites/default/files/105/2026-10/white-list-del-27.10.2026.pdf'),
@@ -183,3 +187,18 @@ def test_exact_linked_group(key, field):
                   'reference_date': '2026-12-01'}.get(field, 'other')
     with pytest.raises(ValueError, match='Unreviewed external observation'):
         presences._check_selection(data)
+
+def test_vibo_two_roles_are_aggregate_only(monkeypatch):
+    folder = Path(__file__).resolve().parents[1] / 'data/publication'
+    national = json.loads(presences.exports(folder)['presenze.json'])
+    rows = [r for r in national['series'] if r['authority_key'] == 'vibo-valentia']
+    assert len(rows) == 2 and sum(r['presences'] for r in rows) == 334
+    assert {r['population_scope'] for r in rows} == {'listed', 'applicant'}
+    monkeypatch.setattr(presences,'SELECTION',{})
+    monkeypatch.setattr(presences,'exports',lambda *a: {'presenze.json':presences.encode(dict(series=rows,total=334))})
+    minimal = json.loads(minimal_positions.render(folder,b'{"records":[]}',{'series':[]}))
+    assert minimal['minimal']==334 and minimal['corporate']==0
+    assert minimal['series']=={
+        'vibo-valentia-listed-observed-20261228':dict(date='2026-12-28',cells={'documented_listing':116}),
+        'vibo-valentia-observed-20261226':dict(date='2026-12-26',cells={'documented_request':218}),
+    }
