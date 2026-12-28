@@ -64,20 +64,35 @@ def role_links(raw, evidence=None):
     if evidence is None:
         evidence = {}
     evidence["role_checks"] = {}
-    from lxml import html
+    from lxml import etree, html
+    # Recovery is only a way to screen the exact archived originals; it
+    # cannot certify the current role binding or establish an edition.
+    require(0 < len(raw) <= 300_000)
+    raw.decode("utf-8", errors="strict")
+    strict = html.HTMLParser(encoding="utf-8", no_network=True, recover=False)
     try:
-        root = html.fromstring(raw, parser=html.HTMLParser(encoding="utf-8", no_network=True, recover=False))
-    except Exception:
+        root = html.fromstring(raw, parser=strict)
+        evidence["independent_html"] = "parsed"
+    except etree.XMLSyntaxError:
+        # Fixed parser enum names/counts only, never raw HTML/error text.
+        from collections import Counter
+        evidence["strict_html_error_types"] = dict(Counter(e.type_name for e in strict.error_log))
         evidence["independent_html"] = "unverified"
-        raise ValueError("Unverified role link layout") from None
-    evidence["independent_html"] = "parsed"
+        root = html.fromstring(raw, parser=html.HTMLParser(encoding="utf-8", no_network=True, recover=True))
+        evidence["independent_html"] = "recovered_diagnostic_only"
+    require(not root.xpath("//base[@href]") and len(root.xpath("//a[@href]")) <= 10_000)
     result = {}
     for role in PATHS:
         url = pins(role)[0][0]
         clue = link_clues(raw, LANDING[0], url, role, None, "teramo")
         matches = [a for a in root.xpath("//a[@href]") if urljoin(LANDING[0], a.get("href")) == url]
-        visible = sum(_visible_hub_node(node) for node in matches)
-        role_agree = sum(classify(" ".join(" ".join(node.itertext()).split()).casefold(), "teramo") == role
+        def visible_label(node):
+            return (_visible_hub_node(node) and not any(
+                isinstance(child.tag, str) and not _visible_hub_node(child)
+                and child.text_content().strip() for child in node.iterdescendants()))
+        visible = sum(visible_label(node) for node in matches)
+        role_agree = sum(visible_label(node) and
+                         classify(" ".join(" ".join(node.itertext()).split()).casefold(), "teramo") == role
                          for node in matches)
         evidence["role_checks"][role] = dict(primary_exact=clue["exact_links"],
             primary_matching=clue["matching_role_labels"], primary_conflicting=clue["conflicting_role_labels"],
@@ -139,7 +154,11 @@ def run(loader, progress=None):
     # Both current populations and their first exact original must have been
     # read back before either document is screened.
     result = dict(authority="teramo", diagnostic_only=True, edition_approved=False,
-                  status_approved=False, publications=0, both_current_roles_verified=True,
+                  status_approved=False, publications=0,
+                  both_current_roles_verified=progress.get("independent_html") == "parsed",
+                  both_current_role_links_agree=True,
+                  landing_role_evidence={k: progress[k] for k in
+                      ("independent_html", "strict_html_error_types", "role_checks") if k in progress},
                   landing_catalogue_sha256=receipt, roles={})
     for role, raw in originals.items():
         pin = pins(role)[1]
