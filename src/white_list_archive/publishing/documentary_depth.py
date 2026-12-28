@@ -7,6 +7,16 @@ one-group decisions remain reproducible via check_first_observations.
 # One exact record per source and role. A retained group keeps its
 # original observation date and identity. The URL can differ by role.
 DECISIONS = {
+    'la-spezia': {
+        'listed': (
+            'la-spezia-listed-observed-20261226', '2026-12-26', 65, 'raw',
+            'ba0726931dd0d5d1bb7ad8b0ebcca021bb08c01646aa93a7eea8158401143d98',
+            'https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-iscritte-alla-white-list'),
+        'applicant': (
+            'la-spezia-observed-20261226', '2026-12-26', 13, 'raw',
+            'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7',
+            'https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list'),
+    },
     'latina': {
         'listed': (
             'latina-listed-observed-20261226', '2026-12-26', 41, 'raw',
@@ -186,6 +196,33 @@ def vibo_proof_counts(proof):
             or count + proof['held'] + proof['blank'] + proof['header_rows'] != proof['physical_rows']):
         raise ValueError('Inconsistent Vibo documentary proof')
     return count
+
+
+LA_SPEZIA_PROOF = "100193e31a3dada7ac343d114a336af6699d35154111083cc2e126d5a17aa987"
+
+
+def la_spezia_proof_counts(proof):
+    """Bind the non-linkable historical screen and preserve the prior applicant group."""
+    from .presences import fingerprint
+    if fingerprint(proof) != LA_SPEZIA_PROOF:
+        raise ValueError('Unbound La Spezia documentary proof')
+    if (proof['authority'] != 'la-spezia' or proof['decision'] != 'non_linkable_documentary_total_only'
+            or proof['date_basis'] != 'observation' or proof['edition_date'] is not None
+            or proof['continuity_verified_on'] <= proof['observed_on']
+            or set(proof['roles']) != {'listed', 'applicant'}):
+        raise ValueError('Unreviewed La Spezia decision')
+    result = {}
+    for role, (_, day, count, basis, digest, _) in DECISIONS['la-spezia'].items():
+        item = proof['roles'][role]
+        if (basis != 'raw' or proof['observed_on'] != day or item['source_sha256'] != digest
+                or item['observations'] != count or item['continuity_sha256'] == digest
+                or count < 10 or item['held_rows'] < 0 or 0 < item['held_rows'] < 10
+                or item['exact_repetitions'] < 0 or 0 < item['exact_repetitions'] < 10
+                or count + item['held_rows'] + item['exact_repetitions'] + item['header_rows']
+                    != item['physical_rows']):
+            raise ValueError('Inconsistent La Spezia documentary proof')
+        result[role] = count
+    return result
 
 
 def groups(key):

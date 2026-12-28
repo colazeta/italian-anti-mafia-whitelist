@@ -411,6 +411,7 @@ function nationalHeader(){
 function documentaryNote(rows){
   const row=rows[0];
   if(!row||!rows.every(r=>r.coverage==='documentary_only'&&r.authority_key===row.authority_key))return '';
+  if(row.authority_key==='la-spezia'&&rows.length===2)return '65 posizioni datate e concordanti nell’elenco delle iscritte e 13 domande in un elenco separato. Osservazione del 26 dicembre; contenuto riconfermato il 28 dicembre. Copertura parziale, stato attuale non verificato.';
   if(row.authority_key==='vicenza'&&rows.length===2)return '265 posizioni verificate nell’elenco delle iscritte e 95 domande datate in un elenco separato. Osservazione del 28 dicembre: sostituisce la precedente; copertura parziale, non attesta lo stato attuale.';
   if(row.authority_key==='vibo-valentia'&&rows.length===2)return '116 posizioni datate e concordanti nell’elenco generale delle iscritte e 218 domande documentate in una fonte separata. Copertura parziale; non sono imprese distinte né iscrizioni o domande oggi valide.';
   const scope={
@@ -436,6 +437,7 @@ function documentaryNote(rows){
     'trieste-observed-20261226':'Per Trieste contiamo 39 iscrizioni nella sola sezione I (terra e materiali inerti).',
     'vercelli-observed-20261226':'Per Vercelli contiamo 85 iscrizioni con date e identificativi concordanti. Sono escluse le righe in aggiornamento, scadute o dubbie. Le prime domande restano da verificare.',
     'isernia-observed-20261226':'Per Isernia contiamo solo le iscrizioni datate nelle tabelle con intestazione verificata. La fonte delle prime domande resta da individuare.',
+    'la-spezia-listed-observed-20261226':'Per La Spezia contiamo 65 posizioni datate e concordanti. Le ripetizioni identiche tra settori e le righe dubbie restano distinte dal conteggio. Copertura parziale, stato attuale non verificato.',
     'la-spezia-observed-20261226':'Per La Spezia contiamo le 13 domande datate nella tabella della Prefettura.',
     'vicenza-listed-observed-20261228':'265 posizioni concordanti selezionate nelle dieci sezioni; le ripetizioni o righe dubbie restano escluse. Copertura parziale, non attesta iscrizioni oggi valide.',
     'vicenza-observed-20261228':'95 domande datate concordanti tra le letture. Nessuna scheda individuale o indicazione di stato attuale.',
