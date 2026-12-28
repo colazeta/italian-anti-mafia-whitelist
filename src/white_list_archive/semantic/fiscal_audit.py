@@ -183,7 +183,7 @@ def main(path, *, supplement=()):
     for group in ("selected", "historical"):
         print(group, json.dumps(result[group], sort_keys=True))
     with open(os.environ.get("GITHUB_STEP_SUMMARY", os.devnull), "a") as out:
-        print("## Audit fiscale nazionale" + (" con Brescia, Venezia, Potenza, Salerno e Reggio Emilia" if supplement else " di base") + "\n", file=out)
+        print("## Audit fiscale nazionale" + (" con Brescia, Venezia, Potenza, Salerno, Reggio Emilia e Cagliari" if supplement else " di base") + "\n", file=out)
         print("Serie correnti confrontabili con lo storico. Ricevute riservate separate dai conteggi di dettaglio. Pending indica le altre righe da verificare. "
               "CF e IVA richiedono evidenza specifica. Nessuna attribuzione di titolarità.\n", file=out)
         fields = ["presences", "pending", "receipt_rows", "receipt_numeric_pass", "rows", "names", "with_token", "cf", "vat", "both",
