@@ -15,6 +15,8 @@ def test_exact_old_and_new_are_distinct(m):
     assert len({p[1] for p in pins}) == len(pins) == 5
     assert all(len(p[2]) == 64 and p[4].startswith('2026-12-28T13:32') for p in pins)
     assert m.BASE == {'listed':230,'applicant':26}
+    assert m.LANDING[0].endswith('/white-list-elenco-imprese-iscritte')
+    assert m.LANDING[1] == '109715cf-c77a-4105-aa20-37578e8e05e6'
     for r in m.BASE:
         assert m.PAIR[r][2] != m.PREVIOUS[r][2]
         with pytest.raises(ValueError):
@@ -125,3 +127,13 @@ def test_unseen_outcome_and_invalid_calendar_are_only_shape_holds(m):
     f=m.row_shape_flags(row,'listed')
     assert f['outcome_shape']=='other' and not f['primary_valid_calendar']
     assert f['expiry_valid_calendar'] and f['activity_shape']
+
+
+def test_fragment_or_query_cannot_confirm_exact_link(m):
+    url=m.PAIR['listed'][0].encode()
+    r=m.role_links(markup(m).replace(url,url+b'#page=1'))['listed']
+    assert r['independent_exact']==0 and r['independent_fragment_only']==1
+    assert not r['annex_date_agrees']
+    r=m.role_links(markup(m).replace(url,url+b'?different=1'))['listed']
+    assert r['independent_exact']==0 and r['independent_fragment_only']==0
+    assert not r['annex_date_agrees']
