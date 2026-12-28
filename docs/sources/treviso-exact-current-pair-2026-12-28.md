@@ -70,3 +70,24 @@ opposite role, exact geometry and full independent header/cell agreement.
 Emit only aggregate reason counters and the number of shaped/verified alias
 headers, never text, names, identifiers, per-row values or source positions.
 The strict review remains diagnostic only.
+
+## The exact alias unlocked all 35 headers, 17:13 CET
+
+[Protected readback](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52333373459/job/161858140607)
+confirms 35/35 shaped headers use the exact combined alias and agree with
+the independent reader; one additional table has no candidate header.
+There are 700 physical rows, 35 verified headers, 662 bound and aligned
+rows, 660 unique strict candidate keys, 2 held bound rows and 3 other
+unbound physical rows. The publisher's non-linkability floor must not be
+circumvented by publishing a small residual distinction. This is diagnostic,
+not an approved public count. Existing 57 applicant observations remain
+unchanged; no edition date is authenticated.
+
+The next exact pass separates bound invalid key/name/date shapes, repetitions
+with identical full row payload versus unresolved conflict, and unbound
+closed-label/page-number clues versus unresolved or unaligned cells. All
+counts are aggregate, source-only, no names/identifiers/raw locators or values.
+The private in-memory full-cell equality check is used solely to detect
+identical repetitions; neither a clue nor a repetition changes the existing
+candidate count or release threshold. A separate evidence and privacy
+decision remains necessary.

@@ -67,13 +67,57 @@ def _treviso_columns(row):
     return columns
 
 
-def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified, *, strict_headers=False, visual_rows=None, visual_verified=None, matched=None, include_identifier=False, column_reader=_columns, header_diagnostics=None):
+def _treviso_nonrecord_clue(row, page_number):
+    """Only exact closed labels or a matching physical page marker are non-record clues."""
+    from .paired_intake import _TREVISO_LABELS, _TREVISO_PAGE
+    filled = [cell for cell in row if cell]
+    if not filled:
+        return "blank"
+    if len(filled) == 1 and page_number is not None:
+        marker = _TREVISO_PAGE.fullmatch(filled[0])
+        if marker and int(marker[1]) == page_number:
+            return "page_number"
+    if all(cell in _TREVISO_LABELS for cell in filled):
+        return "known_labels"
+    return None
+
+
+def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified, *, strict_headers=False, visual_rows=None, visual_verified=None, matched=None, include_identifier=False, column_reader=_columns, header_diagnostics=None, residual_diagnostics=None, exact_payloads=None, page_number=None):
     def diagnose(key):
         if header_diagnostics is not None:
             header_diagnostics[key] += 1
+    def residual(key):
+        if residual_diagnostics is not None:
+            residual_diagnostics[key] += 1
 
     original_rows = rows
     rows = [tuple(map(_clean, row)) for row in rows]
+
+    def independently_read(i):
+        row = rows[i]
+        if i >= len(geometry) or len(geometry[i].cells) != len(row):
+            return ()
+        other = []
+        for box in geometry[i].cells:
+            if box is None:
+                break
+            x0, top, x1, bottom = box
+            if not (0 <= x0 < x1 <= width and 0 <= top < bottom <= height):
+                break
+            other.append(_clean(text.get_text_bounded(x0, height-bottom, x1, height-top,
+                                                      errors="strict")))
+        return tuple(other)
+
+    def unbound(indices):
+        if residual_diagnostics is None:
+            return
+        for i in indices:
+            if rows[i] != independently_read(i):
+                residual("unbound_unaligned")
+            else:
+                clue = _treviso_nonrecord_clue(rows[i], page_number)
+                residual("unbound_clue_" + clue if clue else "unbound_unresolved")
+
     day, opposite = (("application_date", "listing_date") if role == "applicant"
                      else ("listing_date", "application_date"))
     if header_diagnostics is not None:
@@ -95,9 +139,11 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
                if "name" in (cols := column_reader(row)) and day in cols]
     if len(geometry) != len(rows):
         diagnose("table_geometry_mismatch")
+        unbound(range(len(rows)))
         return
     if len(headers) != 1:
         diagnose("table_missing_candidate_header" if not headers else "table_multiple_candidate_headers")
+        unbound(range(len(rows)))
         return
     start, cols = headers[0]
     def heading_clue(row):
@@ -106,60 +152,63 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
     # to the first population. Keep earlier pinned replays unchanged.
     if strict_headers and any(i != start and heading_clue(row) for i, row in enumerate(rows)):
         diagnose("table_other_heading_clue")
+        unbound(range(len(rows)))
         return
     secondary = "identifier" if "identifier" in cols else "address"
     fields = ("name", secondary, day)
     if opposite in cols or any(len(cols.get(k, [])) != 1 for k in fields):
         diagnose("table_ambiguous_or_opposite_roles")
+        unbound(range(len(rows)))
         return
     indices = tuple(cols[k][0] for k in fields)
     if len(set(indices)) != 3:
         diagnose("table_overlapping_roles")
+        unbound(range(len(rows)))
         return
 
-    def identity(row):
+    def identity_reason(row):
         if len(row) != len(rows[start]):
-            return
+            return None, "width"
         name, code, stamp = (row[i] for i in indices)
-        if (not name or not code or (secondary == "identifier" and
-                (not _IDS.fullmatch(code) or code.isalpha()))
-                or not re.fullmatch(r"\d{1,2}[./-]\d{1,2}[./-]\d{4}", stamp)):
-            return
+        if not name or not code:
+            return None, "missing_name_or_key"
+        if secondary == "identifier" and (not _IDS.fullmatch(code) or code.isalpha()):
+            return None, "identifier_shape"
+        if not re.fullmatch(r"\d{1,2}[./-]\d{1,2}[./-]\d{4}", stamp):
+            return None, "date_shape"
         value = next(_dates(stamp), (None,))[0]
-        if value and "2012-01-01" <= value <= ceiling:
-            return "".join(name.split()), secondary, "".join(code.split()), value
+        if not value or not "2012-01-01" <= value <= ceiling:
+            return None, "date_range"
+        return ("".join(name.split()), secondary, "".join(code.split()), value), None
 
     # Stage counts for the whole grid, so a contradictory independent
     # heading cannot leave already-counted rows behind.
     delta, seen, exact, visible = Counter(), Counter(), set(), set()
+    local_residual, local_payloads = Counter(), {}
     for i in range(start, len(rows)):
-        row, boxes = rows[i], geometry[i].cells
-        other = []
-        if len(row) == len(rows[start]) == len(boxes):
-            for box in boxes:
-                if box is None:
-                    break
-                x0, top, x1, bottom = box
-                if not (0 <= x0 < x1 <= width and 0 <= top < bottom <= height):
-                    break
-                other.append(_clean(text.get_text_bounded(x0, height-bottom, x1, height-top,
-                                                          errors="strict")))
+        row = rows[i]
+        other = independently_read(i) if len(row) == len(rows[start]) else ()
         if i == start:
-            if row != tuple(other):
+            if row != other:
                 diagnose("table_independent_header_mismatch")
+                unbound(range(len(rows)))
                 return
             delta["verified_headers"] += 1
             continue
         if strict_headers and heading_clue(other):
             diagnose("table_independent_later_heading")
+            unbound(range(len(rows)))
             return
         delta["bound_rows"] += 1
-        left, right = identity(row), identity(other)
+        (left, reason), (right, _) = identity_reason(row), identity_reason(other)
         seen.update({k for k in (left, right) if k is not None})
-        if row == tuple(other):
+        if row == other:
             delta["aligned_rows"] += 1
             if left:
                 exact.add(left)
+                if residual_diagnostics is not None:
+                    local_payloads.setdefault(left, Counter())[row] += 1
+                    local_residual["bound_exact_candidate_rows"] += 1
                 if matched is not None:
                     entry = (left, original_rows[i][indices[0]])
                     if include_identifier:
@@ -167,6 +216,16 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
                     matched.append(entry)
                 if visual_rows is not None and i in visual_rows:
                     visible.add(left)
+            elif residual_diagnostics is not None:
+                clue = _treviso_nonrecord_clue(row, page_number)
+                local_residual["bound_clue_" + clue if clue else "bound_invalid_" + reason] += 1
+        elif residual_diagnostics is not None:
+            local_residual["bound_unaligned"] += 1
+    unbound(range(start))
+    if residual_diagnostics is not None:
+        residual_diagnostics.update(local_residual)
+        for key, payloads in local_payloads.items():
+            exact_payloads.setdefault(key, Counter()).update(payloads)
     diagnose("table_verified")
     if any(_treviso_name_alias(cell) for cell in rows[start]):
         diagnose("verified_exact_name_alias")
@@ -207,6 +266,8 @@ def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, sele
                             "verified_headers", "bound_rows", "aligned_rows"), 0)
     occurrences, verified = Counter(), set()
     header_diagnostics = Counter() if _diagnose_headers else None
+    residual_diagnostics = Counter() if _diagnose_headers else None
+    exact_payloads = {} if _diagnose_headers else None
     with _PDFIUM, pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as document:
         if not 1 <= len(pdf.pages) == len(document) <= 64:
             raise ValueError("PDF page count")
@@ -230,7 +291,9 @@ def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, sele
                     _table(rows, table.rows, width, height, text, role, first[:10],
                            counts, occurrences, verified, strict_headers=strict_headers, matched=matched,
                            include_identifier=research is not None, column_reader=_column_reader,
-                           header_diagnostics=header_diagnostics)
+                           header_diagnostics=header_diagnostics,
+                           residual_diagnostics=residual_diagnostics, exact_payloads=exact_payloads,
+                           page_number=i + 1)
         counts["pages"] = len(pdf.pages)
     if selected is not None:
         selected.extend((r[1], r[0][3]) for r in matched if r[0] in verified and occurrences[r[0]] == 1)
@@ -244,4 +307,15 @@ def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, sele
         result.update(candidate_keys=n, held_bound_rows=counts["bound_rows"] - n)
     if header_diagnostics is not None:
         result["header_diagnostics"] = dict(header_diagnostics)
+        for key, payloads in exact_payloads.items():
+            if occurrences[key] <= 1:
+                continue
+            number = sum(payloads.values())
+            if len(payloads) == 1 and number == occurrences[key]:
+                residual_diagnostics["repeated_exact_payload_groups"] += 1
+                residual_diagnostics["repeated_exact_payload_rows"] += number
+            else:
+                residual_diagnostics["repeated_unresolved_payload_groups"] += 1
+                residual_diagnostics["repeated_unresolved_payload_rows"] += number
+        result["residual_diagnostics"] = dict(residual_diagnostics)
     return result
