@@ -16,6 +16,10 @@
 - Verified delta and exclusions / integrated SHA and main CI / deployed revision and smoke test
 - Blocker or decision / next reproducible check / rollback
 
+## Terni group isolation
+
+[Audit on 721c2f6](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52370791000/job/161986171435) confirmed all 327 Rovigo positions, including five identifier holds. The only remaining series at that point was Terni. The exact workbook contains formulas in names as well as fiscal cells. Keep the existing 383-group denominator. If any occurrence has a formula in column A or D, withhold both name and code for that entire group, even when another occurrence is literal. These groups count as inspected exceptions only. Do not treat them as resolved identifiers. Use the latest #808 results for counts.
+
 ## Cell-level exceptions after #969
 
 [Verified balance](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52367773517/job/161975778893) confirmed Novara and left 710 pending. Rovigo has 42 documentary applications (#861) and only 37 accepted identifier cells. Preserve the five holds from #848 without guessing codes. Terni has formulas in the fiscal column. Audit the XML and workbook positions, discard all computed code values and hold the entire affected group on any conflict.
