@@ -53,3 +53,10 @@ def test_ruled_fiscal_columns_require_repeated_corroboration():
     assert len(list(reader.ruled(table))) == 2
     table[1][3] = "01234567898"
     assert not list(reader.ruled(table))
+
+
+def test_palermo_keeps_both_cells_and_checks_layout():
+    table = [["1", "Prima", "Comune", "", "", "01234567897", "12345678903"] + [""]*11]
+    assert list(reader.palermo_grid([(1, 1, table)])) == [([1, 1, 1], "Prima", table[0][5:7])]
+    table[0].pop()
+    assert not list(reader.palermo_grid([(1, 1, table)]))

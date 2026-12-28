@@ -100,15 +100,38 @@ def ruled(table):
             yield n, cells[name], accepted
 
 
+def palermo_grid(tables):
+    # The source keeps CF and IVA in adjacent cells. Never overwrite one
+    # with the other, including when a single value fails its checksum.
+    from white_list_archive.semantic.fiscal_audit import valid_cf
+    evidence = set()
+    rows = []
+    for page, t, table in tables:
+        for i, raw in enumerate(table, 1):
+            if len(raw) != 18:
+                continue
+            cells = [_clean(x) for x in raw]
+            if not any(c.isalpha() for c in cells[1]) or not cells[2]:
+                continue
+            for value in cells[5:7]:
+                token = "".join(value.upper().split())
+                if token.isascii() and (valid_number(token) or valid_cf(token)):
+                    evidence.add(token)
+            rows.append(([page, t, i], cells[1], cells[5:7]))
+    if len(evidence) >= 2:
+        yield from rows
+
+
 def positioned(path, area):
     if area == "palermo":
         import pdfplumber
         with pdfplumber.open(path) as pdf:
+            tables = []
             for n, page in enumerate(pdf.pages, 1):
                 for t, table in enumerate(page.extract_tables(), 1):
-                    for i, name, codes in ruled(table):
-                        yield [n, t, i], name, codes
+                    tables.append((n, t, table))
                 page.close()
+            yield from palermo_grid(tables)
     else:
         from . import cuneo_positioned as c
         lines, texts = c._lines(path)
@@ -225,7 +248,7 @@ def parse(path, cfg):
             continue
         row = _record(cfg, len(rows)+1, name=name, identifier_raw=" / ".join(codes),
                       status="other_or_unknown", source_fields=dict(physical_position=loc, fiscal_cells=codes))
-        row.update(parser_name=NAME, parser_version="2", identifiers=[])
+        row.update(parser_name=NAME, parser_version="3", identifiers=[])
         rows.append(row)
     if not rows:
         raise ValueError("No provisional identities")
