@@ -164,7 +164,7 @@ def category(r):
     return "no_form", False
 
 
-def census(replacements, keys, *, package=None, collect=None):
+def census(replacements, keys, *, package=None, collect=None, review=None):
     from company_index import SELECTOR, snapshot, REVIEWED_REGISTRY
     manifest = json.loads(SELECTOR.read_bytes())
     spec = manifest["files"]["registry.json"]
@@ -229,6 +229,8 @@ def census(replacements, keys, *, package=None, collect=None):
         raise ValueError("Unbalanced census")
     if collect is not None:
         collect.extend(changes)
+    if review is not None:
+        review(body, published, national)
     return dict(observations=stats, replacements=changed, proof=companies.digest(companies.encode(main)),
                 total=sum(totals.values()), documentary=documentary, reasons=totals, explicit=markers, largest=vacant.most_common(10),
                 matches=extra, baseline=companies.digest(body), base_count=len(base),

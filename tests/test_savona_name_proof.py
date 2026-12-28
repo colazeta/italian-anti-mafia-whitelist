@@ -95,3 +95,86 @@ def test_savona_fails_closed(audit, proof, defect):
         stats["mismatch"] = False
     with pytest.raises(ValueError, match="Savona"):
         audit._savona_proof(projection, stats)
+
+
+@pytest.fixture
+def national(proof, monkeypatch):
+    from white_list_archive.publishing.official_names import parse
+    import savona_national_review as gate
+
+    published, _ = proof
+    entries = sorted([[g["key"], g["date"], dict(r, **parse("ESEMPIO RISERVATO SRL", companies.FORMS))]
+                      for g in published["series"] for r in g["rows"] if not r["name"]], key=companies.encode)
+    selection = dict(total=466, authorities=1, series=[depth.savona_source(g["key"]) for g in published["series"]])
+    minimal = dict(corporate=134, minimal=332, series={
+        "savona-listed": dict(date=depth.SAVONA_DAY, cells={"withheld": 303}),
+        "savona-applicants": dict(date=depth.SAVONA_DAY, cells={"documented_request": 29})})
+    for key, obj in (("SELECTION", selection), ("INDEX", published), ("PROPOSAL", entries), ("MINIMAL", minimal)):
+        raw = companies.encode(obj)
+        monkeypatch.setattr(gate, key, (len(raw), companies.digest(raw)))
+    remote = {"presenze.json": companies.encode(selection), "minime.json": companies.encode(minimal)}
+    monkeypatch.setattr(gate.snapshot, "download", lambda url, limit: remote[url.split("/")[-1]])
+    return gate, published, selection, entries, remote
+
+
+def test_national_review_only_returns_aggregates(national, capsys):
+    gate, published, selection, entries, _ = national
+    raw = companies.encode(published)
+    report = gate.review(raw, published, selection, entries + [["unrelated", "2026-12-01", {}]])
+    assert companies.encode(published) == raw
+    assert report["names_before"] == 83 and report["restored"] == 51
+    assert report["minimal"] == 332 and report["presences"] == 466
+    assert report["national_candidate"]["names"] == report["savona_candidate"]["names"] == 134
+    assert report["code_overlaps"] == report["publications"] == report["approvals"] == 0
+    assert "RISERVATO" not in json.dumps(report)
+    assert entries[0][2]["identifier"] not in json.dumps(report)
+    assert capsys.readouterr() == ("", "")
+
+
+@pytest.mark.parametrize("defect", ["index", "proposal", "presenze.json", "minime.json", "selection"])
+def test_national_inputs_are_exact(national, defect):
+    gate, published, selection, entries, remote = national
+    raw = companies.encode(published)
+    if defect == "index":
+        raw += b" "
+    elif defect == "proposal":
+        entries[0][2]["name"] = "DIVERGENTE SRL"
+    elif defect == "selection":
+        selection["total"] += 1
+    else:
+        remote[defect] += b" "
+    with pytest.raises(ValueError, match="Savona"):
+        gate.review(raw, published, selection, entries)
+
+
+@pytest.mark.parametrize("defect", ["other_series", "other_code", "status", "added_field", "date",
+                                    "role", "duplicate", "withheld_card", "mixed"])
+def test_national_exclusions_even_if_rehashed(national, monkeypatch, defect):
+    gate, published, selection, entries, _ = national
+    first = entries[0][2]
+    if defect in ("other_series", "other_code"):
+        row = dict(first, name="")
+        if defect == "other_code":
+            row.update(identifier="", source_codes=[dict(value=first["identifier"])])
+        published["series"].append(dict(key="other", rows=[row]))
+    elif defect == "status":
+        first["status"] = "pending"
+    elif defect == "added_field":
+        first["contact"] = "PRIVATE"
+    elif defect == "date":
+        entries[0][1] = "2026-12-18"
+    elif defect == "role":
+        entries[0][0] = "savona-applicants"
+    elif defect == "duplicate":
+        entries[-1] = entries[0]
+    elif defect == "withheld_card":
+        published["series"][1]["rows"].pop()
+    else:
+        first["name"] = first["source_name"] = "ESEMPIO PEC SRL"
+        payload = companies.encode(sorted(entries, key=companies.encode))
+        monkeypatch.setattr(gate, "PROPOSAL", (len(payload), companies.digest(payload)))
+        with pytest.raises(ValueError, match="Invalid official name"):
+            gate.review(companies.encode(published), published, selection, entries)
+        return
+    with pytest.raises(ValueError, match="Savona"):
+        gate._replace(published, entries)
