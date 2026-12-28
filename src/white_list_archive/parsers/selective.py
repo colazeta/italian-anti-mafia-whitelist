@@ -12,7 +12,9 @@ PARSERS = {f"selective_{key}_{role}" for key in TOTALS for role in ROLES}
 
 
 def version(cfg):
-    return "2" if cfg["authority_key"] == "savona" and cfg["reference_date"] == "2026-12-18" else VERSION
+    if cfg["authority_key"] == "savona":
+        return {"2026-12-18": "2", "2026-12-23": "3"}.get(cfg["reference_date"], VERSION)
+    return VERSION
 
 
 def config(key, role, day=None):

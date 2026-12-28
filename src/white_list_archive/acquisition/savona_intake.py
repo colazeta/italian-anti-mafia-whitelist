@@ -56,16 +56,37 @@ DEC18 = Edition(
 )
 
 
+# Physical census from protected run 52253509241 / job 161590240591.
+# These are the new exact originals, not the 18 December pair. In both
+# documents every page carries the 23 December footer and the roles have
+# distinct official attachment bindings. Neither text reader found a
+# positive authority heading, and neither detected a conflicting one.
+# This finite profile permits private reconciliation only; documentary_date
+# must still bind the official landing and both exact originals.
+DEC23 = Edition(
+    date(2026, 12, 23),
+    (("listed", "whitelist-226-1.pdf",
+      "9c836659bdb172982f6f53225de69fd9c356890d1a31687241753af7ed095bfc", 346908),
+     ("applicant", "richieste-226-1.pdf",
+      "8aa6a54cf13ace64ae60a4a1376b966a8e8acd7500c8a04942fba824bfe21008", 29524)),
+    {"listed": (110, 10, 437, 423, 1), "applicant": (8, 7, 29, 28, 0)},
+    {"nulla_osta": 33, "rinnovo": 131, "nulla_osta_scaduto": 131,
+     "rinnovo_scaduto": 79, "in_fase_di_rinnovo": 63},
+)
+
+
 def edition(day=None):
     if day is None or day == _DAY.isoformat():
         return Edition(_DAY, qa.SAVONA_DECEMBER_SOURCES, _PROFILE, _OUTCOMES)
     if day == DEC18.day.isoformat():
         return DEC18
+    if day == DEC23.day.isoformat():
+        return DEC23
     raise ValueError("Unreviewed Savona edition")
 
 
 def matched_edition(digests):
-    for item in (edition(), DEC18):
+    for item in (edition(), DEC18, DEC23):
         if digests == {role: digest for role, _, digest, _ in item.sources}:
             return item
     raise ValueError("Unrecognised or mixed Savona pair")

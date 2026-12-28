@@ -35,3 +35,29 @@ case remains unverified even if OCR finds the authority; the physical
 row counts may be established separately under an explicitly unconfirmed
 authority census, with no admitted profile, edition approval or release.
 Conflicting optical role evidence also stops the census.
+
+## Exact successor profile for private reconciliation
+
+Protected run 52253509241, job 161590240591, 28 December 08:11 UTC,
+re-read both exact originals with distinct verified official bindings.
+Both text readers were available, had no positive territorial authority
+clue and no conflicting authority; optical clue unavailable. The observed
+physical profile is 110 listed pages, 437 ordinal rows, 423 eleven-digit
+fields, one extra occurrence; 8 applicant pages, 29 ordinal rows, 28
+eleven-digit fields, no extra occurrence. All 466 ordinals and names
+match the independent reader; one listed identifier/cell disagreement
+remains. All 437 listed outcome cells agree: 33 nulla osta, 131 rinnovo,
+131 nulla osta scaduto, 79 rinnovo scaduto, 63 in fase di rinnovo. All
+29 applicant outcome fields are unbound. Every numbered footer states
+23 December 2026. Totals match the earlier 466 observations only by
+coincidence: the roles and wording changed. No November or 18 December
+profile or approval carries forward.
+
+The finite DEC23 profile is only for the existing private reconciliation
+and exact-source selective partition (parser revision 3). The existing
+documentary_date gate still requires the matched official landing, URLs,
+raw checksums and sizes, both roles, receipt verification, title/footer
+checks, available independent text reader, and no authority conflict.
+Neither a source date nor a private trial approves release, reuse,
+current status or integral coverage. No selection, approval or public
+projection is changed.
