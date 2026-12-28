@@ -12,6 +12,11 @@ from unittest.mock import patch
 spec = importlib.util.spec_from_file_location("private_portal", Path(__file__).parents[1] / "scripts/private_portal.py")
 portal = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(portal)
+launcher_spec = importlib.util.spec_from_file_location(
+    "start_private_image", Path(__file__).parents[1] / "scripts/start_private_image.py"
+)
+launcher = importlib.util.module_from_spec(launcher_spec)
+launcher_spec.loader.exec_module(launcher)
 
 
 class PrivatePortal(unittest.TestCase):
@@ -69,6 +74,25 @@ class PrivatePortal(unittest.TestCase):
         self.assertEqual(self.request("/research/la-spezia.json", self.key), (200, self.body))
         self.series.write_bytes(gzip.compress(self.body.replace(b"0001", b"0002")))
         self.assertEqual(self.request("/research/la-spezia", self.key)[0], 503)
+
+    def test_render_generated_key_passes_startup_checks(self):
+        # Exercise the documented 256-bit Base64 format, including both symbols.
+        key = base64.b64encode(b"\xfb\xff" + os.urandom(30)).decode("ascii")
+        os.environ["WL_ACCESS_KEY"] = key
+        self.assertEqual(self.request("/healthz"), (200, b"up"))
+        self.assertEqual(self.request("/", key[:-1]), (401, b""))
+        self.assertEqual(self.request("/", key, scheme="http")[0], 403)
+        launcher.check(portal, key, mounted=True)
+        self.series.unlink()
+        launcher.check(portal, key, mounted=False)
+
+    def test_malformed_generated_keys_fail_closed(self):
+        key = base64.b64encode(bytes(32)).decode("ascii")
+        for bad in (key + "\n", key + "=", key[:-2] + "B=", key[:10] + ":" + key[11:],
+                    base64.b64encode(bytes(31)).decode("ascii"), "x" * 31, "x" * 129):
+            os.environ["WL_ACCESS_KEY"] = bad
+            self.assertEqual(self.request("/", bad), (503, b""))
+            self.assertEqual(self.request("/research/la-spezia.json"), (503, b""))
 
 
 if __name__ == "__main__":
