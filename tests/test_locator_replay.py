@@ -305,3 +305,70 @@ def test_lecce_private_replay_is_opt_in(monkeypatch, tmp_path):
     import pytest
     with pytest.raises(ValueError, match="Different capture"):
         replay(path, cfg, selected)
+
+
+def test_download_holds_are_redacted_and_preserve_the_denominator(monkeypatch):
+    import urllib.error
+    from test_reviewed_publication_isolation import script
+
+    worker = script("replay_field_evidence")
+    cfg = {
+        "source_key": "lecce-listed", "authority_key": "lecce",
+        "resource_url": "https://prefettura.interno.gov.it/test.pdf",
+        "sha256": "a" * 64, "expected_source_rows": 2,
+    }
+    selected = [{"record_locator": key, "capture_sha256": cfg["sha256"]}
+                for key in ("a", "b")]
+    monkeypatch.setattr(worker, "review", lambda _: {"locator": {"state": "unavailable"}})
+
+    def unexpected_replay(*args):
+        raise AssertionError("A failed download must never be parsed")
+
+    monkeypatch.setattr(worker, "replay", unexpected_replay)
+    for code, reason in (
+        (401, "unavailable_access_denied"), (403, "unavailable_access_denied"),
+        (407, "unavailable_access_denied"), (404, "unavailable_http_missing"),
+        (410, "unavailable_http_missing"), (429, "unavailable_rate_limited"),
+        (408, "unavailable_timeout"), (504, "unavailable_timeout"),
+        (503, "unavailable_service_error"), (400, "unavailable_other_http"),
+    ):
+        error = urllib.error.HTTPError(
+            "https://example.invalid/synthetic-private", code,
+            "synthetic-private-message", None, None,
+        )
+        calls = []
+
+        def refused(*args):
+            calls.append(1)
+            raise error
+
+        monkeypatch.setattr(worker.public_snapshot, "download", refused)
+        key, result = worker.run(cfg, selected, None)
+        assert key == cfg["source_key"] and result == {reason: 2}
+        assert len(calls) == 1
+        held = series_coverage({"unavailable": 2}, result)
+        assert held["unavailable"] == held["denominator"] == 2
+        assert held["reason"] == reason
+        assert held["replayed_page"] == held["replayed_row"] == 0
+        assert "synthetic-private" not in repr(result)
+
+    for error, reason in (
+        (TimeoutError("synthetic-private"), "unavailable_timeout"),
+        (urllib.error.URLError(TimeoutError("synthetic-private")), "unavailable_timeout"),
+        (urllib.error.URLError("synthetic-private"), "unavailable_transport"),
+        (ConnectionError("synthetic-private"), "unavailable_transport"),
+    ):
+        def refused(*args):
+            raise error
+
+        monkeypatch.setattr(worker.public_snapshot, "download", refused)
+        _, result = worker.run(cfg, selected, None)
+        assert result == {reason: 2}
+        assert series_coverage({"unavailable": 2}, result)["reason"] == reason
+        assert "synthetic-private" not in repr(result)
+
+    import pytest
+    with pytest.raises(ValueError):
+        series_coverage({"unavailable": 2}, {"unavailable_access_denied": 1})
+    with pytest.raises(ValueError):
+        series_coverage({"unavailable": 2}, {"unavailable_access_denied": 2, "row": 2})

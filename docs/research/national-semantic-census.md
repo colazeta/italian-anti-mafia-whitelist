@@ -199,3 +199,18 @@ numero di righe mancanti arresta il controllo; un replay fallito continua a
 far fallire il job dopo la rendicontazione delle altre serie. Il totale dei
 residui per causa deve coincidere con il totale nazionale. Il riepilogo contiene
 solo chiavi e date di serie pubbliche e contatori, nessuna posizione individuale.
+
+
+Il 28 dicembre 2026 il [censimento](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52278635649/job/161673070659)
+ha mantenuto le 18.843 posizioni osservate e 10.113 derivate ma non ha
+riprodotto le 24.208 localizzazioni ottenute nel
+[turno precedente](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52162638220/job/161298910266).
+Il selettore e i lettori erano invariati. Il precedente motivo generico
+`unavailable` non consente di distinguere rifiuto, indisponibilità e timeout.
+I nuovi esiti ammessi distinguono accesso negato, risposta HTTP 404/410,
+limitazione, timeout, errore di servizio, altra risposta HTTP e trasporto.
+Non si registra l'URL, il messaggio o il corpo della risposta. Una risposta
+404/410 non dimostra l'assenza del documento. Non si aggiungono tentativi né
+si aggirano rifiuti. Il riepilogo segnala esplicitamente le osservazioni
+trattenute per recupero fallito, senza attribuire loro nuove posizioni.
+La quadratura per serie e nazionale e i pin delle fonti non cambiano.

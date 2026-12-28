@@ -22,6 +22,28 @@ from white_list_archive.semantic.locator_replay import (
 )
 
 
+def download_hold_reason(error):
+    """Classify retrieval failures without logging URLs, messages or bodies."""
+    if isinstance(error, urllib.error.HTTPError):
+        if error.code in (401, 403, 407):
+            return "unavailable_access_denied"
+        if error.code in (404, 410):
+            return "unavailable_http_missing"
+        if error.code == 429:
+            return "unavailable_rate_limited"
+        if error.code in (408, 504):
+            return "unavailable_timeout"
+        if 500 <= error.code < 600:
+            return "unavailable_service_error"
+        return "unavailable_other_http"
+    if isinstance(error, TimeoutError) or (
+        isinstance(error, urllib.error.URLError)
+        and isinstance(error.reason, TimeoutError)
+    ):
+        return "unavailable_timeout"
+    return "unavailable_transport"
+
+
 def run(cfg, rows, directory):
     key = cfg["source_key"]
     pending = {
@@ -61,8 +83,8 @@ def run(cfg, rows, directory):
         else:
             try:
                 path.write_bytes(public_snapshot.download(url, 32 * 1024 * 1024))
-            except (urllib.error.URLError, TimeoutError, ConnectionError):
-                return key, {"unavailable": len(pending)}
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
+                return key, {download_hold_reason(error): len(pending)}
         import hashlib
 
         if hashlib.sha256(path.read_bytes()).hexdigest() != cfg["sha256"]:
@@ -145,6 +167,15 @@ def main():
             or sum(residual.values()) != combined["unavailable"]):
         raise ValueError("Combined coverage denominator mismatch")
     print("Combined position coverage", json.dumps(combined, sort_keys=True))
+    download_held = sum(
+        count for reason, count in residual.items()
+        if reason == "unavailable" or reason.startswith("unavailable_")
+    )
+    if download_held:
+        print(
+            f"::warning::Original download unavailable for {download_held} observations; "
+            "no source absence or position recovery inferred."
+        )
     if os.getenv("GITHUB_STEP_SUMMARY"):
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
             print("### Combined position coverage\n\n```json", file=out)
@@ -153,6 +184,12 @@ def main():
                 "```\nEach observation counts once. Page evidence alone does not identify a row.",
                 file=out,
             )
+            if download_held:
+                print(
+                    f"\n**Download holds: {download_held} observations.** "
+                    "A completed census does not verify their physical positions.",
+                    file=out,
+                )
             print("\n### Position coverage by selected edition\n", file=out)
             print("Series | Reference date | Rows | Observed | Derived | Replayed row | Replayed page | Unlocated | Verification path", file=out)
             print(" | ".join(["---"] * 9), file=out)
