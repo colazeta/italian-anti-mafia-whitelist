@@ -51,3 +51,11 @@ Remaining baseline outside these three checks, ordered by volume — Como 413, V
 [First protected replay](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52363481303). Check the same job for Series held and Series audited on each successor. Additional candidates are Rieti 277, Novara 254, Ragusa 251, Varese 199, Monza e della Brianza 165, Sondrio 159 and La Spezia 65. Combined ceiling 1,370. The 13 La Spezia applications stay on their receipt. Ragusa uses the ten-section digest and the same application bytes observed earlier. Varese requires two independent ordered passes with the same semantic digest.
 
 Outside both batches remain Como, Vibo Valentia, Rovigo, Oristano, Teramo, Biella, Latina and Verona. Check #808 for failed replays in addition to those eight. Only the protected fiscal_queue confirms the current balance.
+
+### Selected originals and outstanding holds
+
+#965 [protected result](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52363481303/job/161961150263) confirmed 80,972 audited. 2,046 minimal positions have detail, 266 receipt only and 3,048 pending. A further 1,068 pending already have cards. #966 extends seven checks. Subsequent totals belong in #808.
+
+All 18 authorities now have a replay attempt. Verify the last protected job before reporting completed checks. Search Workbook held, Series held and Selected cohort held, then reconcile fiscal_queue against access_balance. The final eight use selected originals only, including the 21 December Teramo file. A digest read proves content equality only. It does not repair missing capture provenance. Terni date caches reproduce frozen membership only. Names, seats and fiscal identifiers cannot come from formulas. DOC comparisons use the existing independent readers before accepting either role. No database or public release action follows.
+
+The national audit uses existing main push triggers, UTC and evidence-archive read access for the additional checks. Word readers are installed before the protected step. No new scheduler. Revert via a reviewed PR. Recheck both evidence and access snapshots if any binding changes.
