@@ -199,3 +199,17 @@ numero di righe mancanti arresta il controllo; un replay fallito continua a
 far fallire il job dopo la rendicontazione delle altre serie. Il totale dei
 residui per causa deve coincidere con il totale nazionale. Il riepilogo contiene
 solo chiavi e date di serie pubbliche e contatori, nessuna posizione individuale.
+
+## Identificativi fiscali
+
+[Audit su GitHub Actions](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/workflows/national-fiscal-audit.yml). Dopo il ripristino descritto sopra eseguire `python -m white_list_archive.semantic.fiscal_audit "$work/selected/registry.json"`. Riepilogo per autorità e log aggregati. Nessun identificativo in uscita.
+
+Il calcolo usa il registro storico verificato, al netto delle intestazioni strutturali escluse. Lo confronta con le presenze correnti per autorità, registro, serie, popolazione, data e numerosità. Il totale storico comprende le edizioni sostituite e non va sommato al corrente. Le serie senza confronto individuale sono non misurate, anche quando esiste una ricevuta riservata separata, come per le [sei osservazioni](../operations/documentary-six-2026-12-26.md). Domande e iscrizioni restano osservazioni separate.
+
+- rows e names contano righe misurate e denominazioni non vuote. no_field indica assenza in entrambi i campi estratti. Non dimostra assenza nel documento. unresolved indica testo senza formato riconosciuto. recoverable richiede un valore formalmente ammesso nel campo originale, mancante nello strutturato, senza conflitto fra insiemi riconosciuti.
+- with_token include numeri di undici cifre e CF alfanumerici riconoscibili. cf include CF alfanumerici e numeri con etichetta specifica. vat richiede etichetta specifica. both richiede entrambi. mixed_number comprende numeri senza tipo certo. Una cifra di controllo corretta non certifica esistenza o titolarità.
+- valid_rows e failed_rows possono sovrapporsi in celle multiple. Il controllo numerico usa la regola del progetto, inclusa l'esclusione di numeri con meno di tre cifre diverse. Per CF alfanumerici si controllano formato, lettera del mese e carattere di controllo. distinct_valid deduplica i valori ammessi a livello nazionale. distinct_confirmed richiede inoltre riscontro singolo nei due campi. Non equivale a imprese distinte.
+
+Dopo i cicli dei robot, di trasformazione o di revisione esterna su main il workflow ricalcola la selezione ammessa senza leggere artefatti a monte. Anche le modifiche alla selezione avviano un calcolo. In parallelo le trasformazioni e le estrazioni candidate registrano fiscal_audit nella ricevuta privata per lotto, anche al riuso. Non sommare lotti, esecuzioni o ricevute al totale nazionale. Le acquisizioni senza estrazione non danno misure fiscali. Nessun cambio di pubblicazione.
+
+Le [ricevute del 28 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52286277532/job/161698447137) contano separatamente solo a parità di autorità, registro, serie, ruolo, data, numerosità e impronta. Se manca il confronto con lo storico (unmeasured), si distinguono righe già verificate con ricevuta (receipt_rows, di cui receipt_numeric_pass con controllo numerico positivo) e residue (pending). Presenze = rows + receipt_rows + pending. Le ricevute non alimentano la deduplicazione.

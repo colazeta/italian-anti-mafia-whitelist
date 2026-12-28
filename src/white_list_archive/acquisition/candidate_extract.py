@@ -7,6 +7,8 @@ is produced here. Full extracted rows stay in the protected evidence store.
 """
 from __future__ import annotations
 
+from white_list_archive.semantic.fiscal_audit import measure as fiscal_counts
+
 import argparse
 from collections import Counter, deque
 from copy import deepcopy
@@ -366,6 +368,7 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
         quarantined = old["review_status"] == "quarantined_candidate_extraction"
         return {"status": "reused_candidate_quarantine" if quarantined
                 else "reused_candidate_extraction",
+                "fiscal_audit": fiscal_counts(old["records"]),
                 "records": len(old["records"]), "qa_flags": old["qa_flags"],
                 "private_readback": True, "publication_approved": False}
     capture = {"url": job["url"], "state": job["capture"]}
@@ -454,7 +457,8 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
                 "qa_flags": [], "private_readback": True,
                 "publication_approved": False}
     _persist(store, key, payload)
-    out = {"status": "extracted_candidate_for_review", "records": len(batch.records),
+    out = {"fiscal_audit": fiscal_counts(batch.records),
+           "status": "extracted_candidate_for_review", "records": len(batch.records),
            "qa_flags": flags, "private_readback": True, "publication_approved": False}
     if candidate_parser == candidate_pdf_tables.NAME:
         out["held_grid_rows"] = len(batch.diagnostics["held_positions"])

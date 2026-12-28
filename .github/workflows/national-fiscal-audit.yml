@@ -1,0 +1,40 @@
+name: National fiscal audit
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ['Prefecture robots', 'Transform reviewed captures into private observations', 'External source review']
+    types: [completed]
+    branches: [main]
+  pull_request:
+    paths:
+      - '.github/workflows/national-fiscal-audit.yml'
+      - 'src/white_list_archive/semantic/fiscal_audit.py'
+      - 'tests/test_fiscal_audit.py'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/national-fiscal-audit.yml'
+      - 'src/white_list_archive/semantic/fiscal_audit.py'
+      - 'src/white_list_archive/publishing/**'
+      - 'data/source_registry/**'
+      - 'data/publication/**'
+      - 'docs/publication/societa/editions/**'
+permissions:
+  contents: read
+jobs:
+  fiscal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.13'
+      - name: Reconcile selected editions and write aggregate counts only
+        run: |
+          python -m white_list_archive.publishing.public_snapshot restore --manifest data/publication/public_snapshot.json --data "$RUNNER_TEMP/selected"
+          python -m white_list_archive.semantic.fiscal_audit "$RUNNER_TEMP/selected/registry.json"
