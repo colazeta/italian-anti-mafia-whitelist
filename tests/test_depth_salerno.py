@@ -353,3 +353,26 @@ def test_six_cohorts_preserve_roles_without_codes(reader):
         assert not row["source_codes"] and not row["identifier"]
         with pytest.raises(ValueError):
             project(key,pairs[:-1])
+
+
+def test_fiscal_cohort_keeps_exact_code_once_and_excludes_conflicts(reader):
+    m = reader
+    sector = [[tuple(listing(1)), tuple(listing(2))], [tuple(listing(1))]]
+    requests = [tuple(application(m, 1, [3, 4])), tuple(application(m, 2, [4])),
+                tuple(application(m, 3))]
+    rows = []
+    m._reconcile(sector, requests, research=rows)
+    assert [(r["ordinal"], r["role"], r["identifier_field_raw"], r["listing_cell"])
+            for r in rows] == [(1, "listed", key(1), key(1)), (3, "applicant", key(3), None)]
+    assert rows[0]["sectors"] == [3, 4]
+    assert rows[0]["identifier_field_raw"].startswith("0")
+
+
+def test_corrupt_salerno_history_fails_closed(reader):
+    import gzip
+    import io
+    from types import SimpleNamespace
+    import salerno_fiscal
+    client = SimpleNamespace(get_object=lambda **kwargs: {"Body": io.BytesIO(gzip.compress(b"{}"))})
+    with pytest.raises(ValueError, match="history mismatch"):
+        salerno_fiscal.restore(SimpleNamespace(client=client, config=SimpleNamespace(bucket="test")))
