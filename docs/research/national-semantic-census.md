@@ -263,3 +263,11 @@ La selezione ricalcolata comprende 400 posizioni tra iscrizioni e rinnovi e 228 
 ### Nuove edizioni · confronto con #916
 
 Il controllo [replay-916] ripete sugli undici originali la lettura delle posizioni fisiche dopo il rifiuto del lettore ordinario. La coda usa gli stessi lettori per le nuove copie. Il risultato è sempre parziale e riservato. Non certifica né la data né lo stato della posizione. I conteggi per riga possono includere ripetizioni settoriali. Le posizioni trattenute misurano solo le righe proposte ma respinte dal controllo di identità. Il registro selezionato e le precedenti ricevute rimangono invariati.
+
+### Savona · 23 dicembre 2026
+
+Il controllo fiscale riproduce le due proiezioni selettive verificate e recupera le celle originali solo nel deposito privato tramite pagina e riga. Mantiene i segnali di disaccordo tra lettori. Le 437 righe della serie delle iscritte e le 29 richieste non implicano conferma di uno stato amministrativo attuale.
+
+### Riconciliazione delle righe fisiche di #922
+
+Il controllo [balance-922] usa le ricevute originali sui dieci file, senza sostituirle con acquisizioni successive. Confronta solo la stessa autorità, registro, serie e popolazione. Raggruppa identificativi formalmente validi con denominazione coincidente dopo normalizzazione di spazi e maiuscole. Isola casi plurimi, non interpretabili e conflitti. Le coppie non riscontrate nella serie sono ipotesi da verificare. Nessuna data di successione, cancellazione o variazione è dedotta dal confronto. Le sei ulteriori letture restano separate dal denominatore iniziale.

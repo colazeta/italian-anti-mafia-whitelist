@@ -223,7 +223,17 @@ def run(path):
                  if f.filename == __file__]
         raise SystemExit(f"Taranto verification failed ({type(exc).__name__}, lines {lines})") from None
     print("Taranto verified", json.dumps(summary, sort_keys=True))
-    main(path, supplement=records + venezia + potenza + salerno + reggio + cagliari + calabria + taranto)
+    import savona_fiscal
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            savona, summary = savona_fiscal.replay(store)
+    except Exception as exc:
+        import traceback
+        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                 if f.filename == savona_fiscal.__file__]
+        raise SystemExit(f"Savona verification failed ({type(exc).__name__}, lines {lines})") from None
+    print("Savona verified", json.dumps(summary, sort_keys=True))
+    main(path, supplement=records + venezia + potenza + salerno + reggio + cagliari + calabria + taranto + savona)
 
 
 if __name__ == "__main__":
