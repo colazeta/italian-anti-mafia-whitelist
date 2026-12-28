@@ -219,6 +219,7 @@ def test_national_queue_verifies_both_exports_before_splitting_archive_gaps(monk
     assert queue["partial_counts"]["varese"] == {"listed": 199}
     assert queue["partial_counts"]["savona"] == {"listed": 437, "applicant": 29}
     assert queue["partial_counts"]["oristano"] == {"listed": 283, "applicant": 19}
+    assert queue["partial_counts"]["venezia"] == {"listed": 1499, "applicant": 251}
     assert queue["partial_with_both_roles"] == sum(
         min(roles.get("listed", 0), roles.get("applicant", 0)) > 0
         for roles in queue["partial_counts"].values())
@@ -399,6 +400,7 @@ def test_superseded_only_on_new_export_inputs(monkeypatch):
         assert "data/publication/archive_trials/potenza-2026-12-16.json" not in paths
         assert "data/publication/archive_trials/biella-2026-12-14.json" in paths
         assert "docs/publication/societa/editions/savona-2026-12-23.json" in paths
+        assert "data/publication/documentary/venezia-2026-12-18.json" in paths
 
 
 def test_age_and_last_attempt_are_not_publication_lag():

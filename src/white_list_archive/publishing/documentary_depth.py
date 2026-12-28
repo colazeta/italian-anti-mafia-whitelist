@@ -199,13 +199,98 @@ def oristano_cells(source, group):
     return {"documented_request" if role == "applicant" else "withheld": total-len(group["rows"])}
 
 
+# Venezia: both-reader structural and role evidence, without asserting status.
+# Retain the already approved company asset's full physical source totals.
+VENEZIA_DAY = "2026-12-18"
+VENEZIA_TRIAL = "ac2d63c759fa04a0f281d5f40a915d7ea00d12476b2c6fefe174a562f0255830"
+VENEZIA_INDEX_SHA = "ab115a4fff6944b1108920740cb3436011e179258f5c9e667a5dbb510db30077"
+VENEZIA_PROOF_SHA = "bd16ca4509ded02d5e75ea7a1653bb89adb58368788e50cb8a5120fbc572245a"
+VENEZIA_URL = "https://prefettura.interno.gov.it/it/prefetture/venezia/evidenza/white-list"
+VENEZIA_COUNTS = {
+    "venezia-listed": ("listed", 1499, 1615, 496,
+        "c27afbd0209b87e69158c39c8119fecb5222e20083d86e29b14c2184ada9e87d"),
+    "venezia-applicants": ("applicant", 251, 307, 166,
+        "900b3aad8cca3ad4b3efa919f3d5a72b2bd9ac5bb8997763b1c07af4c25c6194"),
+}
+
+
+def venezia_proof_counts(proof, trial, pin):
+    """Bind only the count-only derivative to the exact protected partition.
+
+    Candidate, calendar, identity and status follow the successful structural
+    witness and second reader. Header/structure/field/reader holds stay out.
+    No held identity, date or status is inferred by subtraction.
+    """
+    from .presences import fingerprint
+    if (fingerprint(proof) != VENEZIA_PROOF_SHA or fingerprint(trial) != VENEZIA_TRIAL
+            or pin['trial_sha256'] != VENEZIA_TRIAL or pin['decision'] != 'company_index_only'
+            or pin['corporate_projection']['sha256'] != VENEZIA_INDEX_SHA):
+        raise ValueError('Unbound Venezia documentary proof')
+    if (proof['authority'] != 'venezia' or proof['day'] != VENEZIA_DAY
+            or proof['status'] != 'distinct_labelled_pair' or proof['intake_status'] != 'receipts_verified'
+            or proof['physical_state'] != 'diagnostic_only' or proof['same_header_date'] is not True
+            or proof['pages'] != proof['expected_pages'] or proof['pages'] != 3
+            or proof['link_counts'] != {'listed':1,'applicant':1}):
+        raise ValueError('Unverified Venezia population binding')
+    result = {}
+    accepted = {'candidate','calendar','identity','status'}
+    unresolved = {'header','structure','fields'}
+    for key, (role, selected, original, limit, raw) in VENEZIA_COUNTS.items():
+        row = proof['roles'][role]
+        ch = trial['changes'][key]
+        partition = row['partition']
+        pages = 20 if role == 'listed' else 7
+        candidate = row['statuses']['listed' if role == 'listed' else 'pending']
+        if (row['sha256'] != ch['sha256'] or row['sha256'] != raw or row['header_date'] != VENEZIA_DAY
+                or row['header_within_capture'] is not True or row['records_sha256'] != ch['records_sha256']
+                or row['statuses'] != ch['statuses'] or row['total'] != ch['count']
+                or any(row[k] != pages for k in ('pages','grid_pages','title_pages','grid_tables'))
+                or any(row[k] for k in ('opposite_title_pages','conflicting_header_pages','conflicting_page_numbers',
+                    'continuation_blocked_rows','outside_grid_identifiers')) or row['column_headers'] != 1
+                or set(partition) - (accepted | unresolved | {'reader'})
+                or any(type(n) is not int or n < 0 for n in partition.values())
+                or sum(partition.values()) != row['total'] or row['total'] != row['observed'] or row['total'] != original
+                or sum(partition.get(k,0) for k in unresolved) != row['unresolved']
+                or row['reconciled'] + row['unresolved'] != original
+                or partition['candidate'] != candidate or row['corporate'] != limit or limit > candidate
+                or sum(partition.get(k,0) for k in accepted) != row['reconciled'] - partition.get('reader',0)
+                or selected != row['reconciled'] - partition.get('reader',0)):
+            raise ValueError('Unverified Venezia documentary partition')
+        result[key] = selected
+    return result
+
+
+def venezia_source(key):
+    role, total, _, _, raw = VENEZIA_COUNTS[key]
+    return dict(authority_key="venezia", authority_name="Prefettura di Venezia",
+                register_key="venezia-ordinary", source_key=key, population_scope=role,
+                reference_date=VENEZIA_DAY, presences=total, coverage="documentary_only",
+                date_basis="source_reference", digest_basis="raw", sha256=raw, source_url=VENEZIA_URL)
+
+
+def venezia_cells(source, group):
+    key=source["source_key"]
+    if key not in VENEZIA_COUNTS:
+        raise ValueError("Unverified Venezia source")
+    role, total, original, limit, _ = VENEZIA_COUNTS[key]
+    if (source != venezia_source(key) or not group or group["total"] != original
+            or any(group[a] != source[b] for a,b in (("key","source_key"),
+                ("authority","authority_key"),("register","register_key"),
+                ("population","population_scope"),("date","reference_date"),("url","source_url")))
+            or len(group["rows"]) > limit
+            or any(row["status"] != ("listed" if role == "listed" else "pending") for row in group["rows"])):
+        raise ValueError("Unverified Venezia documentary partition")
+    return {"documented_request" if role == "applicant" else "withheld": total-len(group["rows"])}
+
+
 def validate(rows):
     expected = {s['source_key']: s for key in DECISIONS for s in groups(key)}
     expected.update({key: savona_source(key) for key in SAVONA_COUNTS})
     expected.update({key: oristano_source(key) for key in ORISTANO_COUNTS})
+    expected.update({key: venezia_source(key) for key in VENEZIA_COUNTS})
     for row in rows:
         key = row['source_key']
-        if row['authority_key'] in DECISIONS or row['authority_key'] in {"savona", "oristano"} or key in expected:
+        if row['authority_key'] in DECISIONS or row['authority_key'] in {"savona", "oristano", "venezia"} or key in expected:
             if row != expected.pop(key, None):
                 raise ValueError('Unreviewed external observation')
     if expected:
@@ -272,6 +357,8 @@ def source_cells(source, group):
         return savona_cells(source, group)
     if source["source_key"] in ORISTANO_COUNTS or source["authority_key"] == "oristano":
         return oristano_cells(source, group)
+    if source["source_key"] in VENEZIA_COUNTS or source["authority_key"] == "venezia":
+        return venezia_cells(source, group)
     role = source["population_scope"]
     label = {"listed": "documented_listing", "applicant": "documented_request"}[role]
     total = source["presences"]

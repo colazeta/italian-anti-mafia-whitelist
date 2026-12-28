@@ -23,6 +23,9 @@ def directory_candidate(tmp_path, request):
     for name in (*presences.SELECTION, *presences.PARTIAL):
         trial = Path('archive_trials') / (name + '.json')
         shutil.copyfile(PUBLICATION / trial, folder / trial)
+    proof = Path('documentary/venezia-2026-12-18.json')
+    (folder / proof).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(PUBLICATION / proof, folder / proof)
     for name in presences.PARTIAL:
         path = Path('docs/publication/societa/editions') / (name + '.json')
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
@@ -62,3 +65,12 @@ def test_unrelated_data_cannot_inherit_directory_approval(directory_candidate, c
     path.write_text(json.dumps(payload))
     with pytest.raises(ValueError, match='Unverified trial or baseline'):
         presences.exports(folder)
+
+
+def test_directory_handoff_rejects_changed_documentary_proof(directory_candidate):
+    proof = directory_candidate/'documentary/venezia-2026-12-18.json'
+    data = json.loads(proof.read_bytes())
+    data['roles']['listed']['partition']['calendar'] += 1
+    proof.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match='Unbound Venezia documentary proof'):
+        presences.exports(directory_candidate)

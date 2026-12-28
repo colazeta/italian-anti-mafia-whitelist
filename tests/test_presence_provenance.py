@@ -44,6 +44,11 @@ def test_national_exports_share_the_selected_source_and_population():
             assert row == oristano_source(row['source_key'])
             selected.pop(row['source_key'])
             continue
+        if row['authority_key'] == 'venezia':
+            from white_list_archive.publishing.documentary_depth import venezia_source
+            assert row == venezia_source(row['source_key'])
+            selected.pop(row['source_key'])
+            continue
         if row.get('coverage') == 'documentary_only':
             assert row['date_basis'] == 'observation'
             if row['authority_key'] == 'varese':
