@@ -62,3 +62,21 @@ class FiscalAuditTest(unittest.TestCase):
             reconcile(["a"], [item], [item], [item])
         with self.assertRaises(ValueError):
             reconcile(["a"], [item], [], [old])
+
+    def test_venezia_keeps_raw_values_and_source_holds(self):
+        from white_list_archive.semantic.venezia_replay import project
+        def row(n):
+            return dict(name="", identifier_field_raw="", source_status="other_or_unknown",
+                        source_fields={"physical_locator": str(n)})
+        rows = [row(1), row(2), row(3)]
+        cells = {"1": ("Prima", "01234 567897"), "3": ("Terza", "RSSMRA85T10A562S")}
+        selected = project(rows, cells, 2)
+        self.assertEqual(selected[0]["identifier_field_raw"], "01234 567897")
+        self.assertEqual(selected[0]["identifiers"], ["01234567897"])
+        self.assertEqual(selected[1]["identifiers"], ["RSSMRA85T10A562S"])
+        self.assertEqual(selected[1]["source_status"], "other_or_unknown")
+        self.assertEqual(rows[0]["name"], "")
+        with self.assertRaises(ValueError):
+            project(rows[:2], cells, 2)
+        with self.assertRaises(ValueError):
+            project([dict(rows[0], name="Altra"), *rows[1:]], cells, 2)
