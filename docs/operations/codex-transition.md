@@ -2,7 +2,7 @@
 
 Seguire [AGENTS.md](../../AGENTS.md), la [continuità](continuity.md) e il
 [registro #808](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/808).
-Le responsabilità sotto descrivono la presa in carico del 28 dicembre 2026.
+La tabella documenta la fase precedente al [subentro esclusivo di Codex](codex-mandate.md). Le attività di Work sono ora a carico di Codex.
 Ricontrollare prima di intervenire. Per i saldi usare la matrice del ciclo verificato.
 
 | Responsabile osservato o riservato | Perimetro | Condizione per riprendere |

@@ -1,5 +1,7 @@
 # Working on the White List Archive
 
+Read the [standing Codex mandate](docs/operations/codex-mandate.md) at every restart. Since 28 December 2026 Codex is the sole operational coordinator. The former Work cycle is paused.
+
 Read [project rules](docs/project-rules.md), [contribution workflow](CONTRIBUTING.md) and [documentation index](docs/README.md). Check the operational roadmap there before selecting work. Use a focused branch and the [PR template](.github/pull_request_template.md).
 
 Preserve source wording, raw evidence and prior parser results. Keep applications separate from listings. Never infer an administrative event from absence alone. Update the catalog and documentation with persistent data. Apply the release gates before distribution. A passing build cannot authorise publication of personal data.

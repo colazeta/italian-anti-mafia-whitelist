@@ -1,5 +1,7 @@
 # Operational continuity
 
+Read the [standing Codex mandate](codex-mandate.md) at every restart. Since 28 December 2026 Codex is the sole operational coordinator. The former Work cycle is paused.
+
 [Live iteration log · #808](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/808) · [Roadmap](national-pipeline-state-and-next-actions.md) · [Open PRs](https://github.com/colazeta/italian-anti-mafia-whitelist/pulls) · [Actions](https://github.com/colazeta/italian-anti-mafia-whitelist/actions)
 
 ## Resume without chat history
