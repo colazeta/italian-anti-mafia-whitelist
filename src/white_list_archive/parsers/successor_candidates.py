@@ -31,6 +31,17 @@ def literal(cell):
     return ""
 
 
+def matera_layout(labels):
+    columns = []
+    for options in ({"prefetturacompetente", "prefettura"}, {"codicefiscale", "cf", "codicefiscalepartitaiva"},
+                    {"ragionesociale", "denominazione", "denominazionesociale"}):
+        indices = [i for i, label in enumerate(labels) if label in options]
+        if len(indices) != 1:
+            return None
+        columns.append(indices[0])
+    return tuple(columns)
+
+
 def matera(path, role):
     import openpyxl
     with ZipFile(path) as book:
@@ -40,19 +51,20 @@ def matera(path, role):
     try:
         if len(workbook.worksheets) > 10:
             raise ValueError("Sheet bound")
-        fiscal = 1 if role == "listed" else 2
         for t, sheet in enumerate(workbook.worksheets, 1):
             if sheet.sheet_state != "visible" or not 1 <= (sheet.max_row or 0) <= 12000:
                 continue
-            rows = sheet.iter_rows(max_col=7)
-            header = [literal(c) for c in next(rows)]
-            if (header[0].casefold() != "prefettura competente"
-                    or header[fiscal].casefold() != "codice fiscale"
-                    or header[fiscal+1].casefold() != "ragione sociale"):
-                continue
-            for i, row in enumerate(rows, 2):
-                if literal(row[0]).casefold() in {"mt", "matera"}:
-                    yield [t, i], literal(row[fiscal+1]), [literal(row[fiscal])]
+            layout = None
+            for i, row in enumerate(sheet.iter_rows(max_col=16), 1):
+                values = [literal(c) for c in row]
+                labels = [re.sub("[^a-z]", "", v.casefold()) for v in values]
+                if any(x in labels for x in ("codicefiscale", "ragionesociale", "prefetturacompetente")):
+                    layout = matera_layout(labels)
+                    continue
+                if layout:
+                    authority, fiscal, company = layout
+                    if labels[authority] in {"mt", "matera", "prefetturadimatera"}:
+                        yield [t, i], values[company], [values[fiscal]]
     finally:
         workbook.close()
 
@@ -317,14 +329,18 @@ def parse(path, cfg):
     for loc, name, codes in source:
         if len(rows)+len(held) >= 15000:
             raise ValueError("Physical row bound")
+        probes = codes
+        if area == "lucca":
+            from .lucca_tables import _source_identifiers
+            probes = _source_identifiers(codes[0])
         if (not name or len(name) > 500 or "@" in name or not any(c.isalpha() for c in name)
                 or not any(re.fullmatch(r"[0-9]{11}|[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]",
-                                        "".join(code.upper().split())) for code in codes)):
+                                        "".join(code.upper().split())) for code in probes)):
             held.append((loc, "unconfirmed"))
             continue
         row = _record(cfg, len(rows)+1, name=name, identifier_raw=" / ".join(codes),
                       status="other_or_unknown", source_fields=dict(physical_position=loc, fiscal_cells=codes))
-        row.update(parser_name=NAME, parser_version="4", identifiers=[])
+        row.update(parser_name=NAME, parser_version="5", identifiers=[])
         rows.append(row)
     if not rows:
         raise ValueError("No provisional identities")
