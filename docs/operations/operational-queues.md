@@ -169,6 +169,14 @@ le eccezioni di regime. Una proposta è temporanea e non autorizza modifiche al 
    job di produzione riuscito, inclusi i cinque file. Il controllo locale delle ricevute verifica
    la coerenza dei metadati. Il registro integrale richiede la ricevuta di consegna prevista.
 
+**Bergamo e Padova · 28 dicembre 2026.** Il [censimento](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52381123926/job/162023974736)
+sullo stato robot `82bd96a6e05a731057e0704d8095c5672abf5c04` distingue due PDF per territorio.
+Le quattro serie ordinarie coincidono per ruolo e pagina con l’inventario. I contenuti differiscono
+dai precedenti. L’11 dicembre indica la prima acquisizione osservata. La data ufficiale resta ignota.
+Le impronte delle due proposte corrispondono alla [coda](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52382543358/job/162026482895).
+La modifica riguarda solo l’acquisizione. Verificare due nuove ricevute di serie per territorio
+prima del confronto fisico. Conservare le selezioni pubbliche e sospendere la coppia se cambia un originale.
+
 Il riepilogo `edition_pipeline` misura la coorte delle coppie sostitutive documentate e delle
 prove tracciate da questa modifica in avanti. Deduplica verifiche ripetute della stessa versione.
 Il denominatore non è il numero di Prefetture. Segnalare le altre pratiche a parte finché mancano
