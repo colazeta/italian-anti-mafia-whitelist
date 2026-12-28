@@ -160,3 +160,20 @@ def test_mixed_identifier_fields(check):
         result = linkage_fields(value)
         assert result["campo_originale"] == value and result["numero_11"] is None
         assert result["controllo_numero"] is None
+
+
+def test_siena_research_binds_raw_fields_without_filtering_names(check):
+    from documentary_six import siena_research
+    pairs = [(f"Fixture {i}", "2026-10-12") for i in range(14)]
+    fields = ["01234\n567897", "ZZZZZZ00A00Z000Z", "01234567898", None] + ["unknown"] * 10
+    rows = [(*pair, cell) for pair, cell in zip(pairs, fields, strict=True)]
+    records = siena_research(pairs, rows)["iscrizioni"]
+    assert [r["campo_originale"] for r in records] == fields
+    assert [r["denominazione"] for r in records] == [p[0] for p in pairs]
+    assert records[0]["numero_11"] == "01234567897"
+    assert records[1]["cf_alfanumerico"] == fields[1]
+    assert records[2]["controllo_numero"] is False
+    assert records[3]["numero_11"] is None
+    for invalid in (rows[::-1], rows[:-1], [rows[1]] + rows[1:]):
+        with pytest.raises(ValueError):
+            siena_research(pairs, invalid)

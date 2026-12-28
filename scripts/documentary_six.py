@@ -19,7 +19,7 @@ def require(ok):
         raise ValueError("Unverified cohort")
 
 
-def extract(key, raw, path):
+def extract(key, raw, path, *, siena_rows=None):
     import fitz
     import pdfplumber
     out = []
@@ -32,7 +32,7 @@ def extract(key, raw, path):
         return [(r[0],_date(r[5]).isoformat()) for _,_,r in list(rows)[1:]]
     if key == "siena":
         import check_siena_observation as base
-        require(base.review._audit(raw,base.DIGEST,base.SIZE,base.FIRST,selected=out)==base.REVIEWED)
+        require(base.review._audit(raw,base.DIGEST,base.SIZE,base.FIRST,selected=out,research=siena_rows)==base.REVIEWED)
     elif key == "isernia":
         import check_single_pdf_observation as base
         require(base.verify(key,path,count)==count)
@@ -203,6 +203,21 @@ def research_linkage(research, raw):
                 failed=sum(r["controllo_numero"] is False for r in records))
 
 
+def siena_research(pairs, rows):
+    """Use only the exact dual-reader subset. A secondary address is never a tax key."""
+    require(len(pairs) == len(rows) == 14)
+    records = []
+    for pair, (name, stamp, cell) in zip(pairs, rows, strict=True):
+        require(pair == (name, stamp) and name.strip())
+        fields = linkage_fields("".join(cell.split()) if cell else "")
+        fields["campo_originale"] = cell
+        records.append(dict(denominazione=name, data_iscrizione=stamp, **fields))
+    meta = OBSERVATIONS["siena"]
+    require(meta["role"] == "listed" and meta["observed_on"] == "2026-12-26")
+    return dict(schema_version=2, prefettura="Siena", osservazione=meta["observed_on"],
+                fonte=meta["url"], sha256_fonte=meta["sha256"], iscrizioni=records)
+
+
 def replay(store, *, screening=None):
     from observation_history import retain
     result = {}
@@ -216,7 +231,8 @@ def replay(store, *, screening=None):
             with TemporaryDirectory() as tmp, redirect_stdout(StringIO()), redirect_stderr(StringIO()):
                 path = Path(tmp)/"source"
                 path.write_bytes(raw)
-                pairs = extract(key,raw,path)
+                siena_rows = [] if key == "siena" else None
+                pairs = extract(key,raw,path,siena_rows=siena_rows)
             stage = "projection"
             entries = project(key,pairs)
             body = companies.encode(entries)
@@ -231,6 +247,18 @@ def replay(store, *, screening=None):
                 payload = companies.encode(research)
                 screening["research"] = dict(sha256=retain(store, "observations", payload),
                                              rows=len(research["domande"]), size=len(payload), **metrics)
+            if key == "siena" and screening is not None:
+                stage = "siena_research_readback"
+                dataset = siena_research(pairs, siena_rows)
+                records = dataset["iscrizioni"]
+                payload = companies.encode(dataset)
+                numbers = [r["numero_11"] for r in records if r["numero_11"]]
+                screening["siena_research"] = dict(
+                    sha256=retain(store, "observations", payload), size=len(payload), rows=len(records),
+                    source_cells=sum(bool(r["campo_originale"]) for r in records),
+                    numeric=len(numbers), distinct_numeric=len(set(numbers)),
+                    passed=sum(r["controllo_numero"] is True for r in records),
+                    alphanumeric=sum(bool(r["cf_alfanumerico"]) for r in records))
             stage = "retention"
             result[key] = dict(digest=retain(store,"observations",body),size=len(body),
                                rows=len(entries),names=sum(bool(e[2]["name"]) for e in entries))

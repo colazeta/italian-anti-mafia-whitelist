@@ -39,3 +39,9 @@ La ricevuta la_spezia_research del controllo protetto riporta il conteggio, la d
 Lo schema riservato 2 conserva la colonna mista originale come testo per tutte le domande. I campi cf_alfanumerico e numero_11 sono candidati per formato. Il controllo numerico verifica la cifra di controllo ed esclude sequenze poco variabili. Nessun controllo attesta titolarità o identità. Un valore mancante resta nullo. Non ricostruire il codice fiscale dal nominativo.
 
 Per collegare ricavi e domande occorre verificare il tipo di identificativo, il soggetto e il periodo nella fonte commerciale. Sospendere collegamenti automatici per numeri anomali, ambigui o multipli. Conservare separatamente le chiavi e le variabili economiche dopo il collegamento. L'esigenza di evitare omonimie giustifica la verifica delle chiavi per la ricerca. Per la consultazione pubblica rimane aperta la [valutazione di riuso](../publication/valutazione-riuso.md).
+
+### Siena · serie di ricerca parziale
+
+Per le 14 iscrizioni verificate nel PDF del 26 dicembre (data di osservazione) il controllo conserva denominazione e data di iscrizione con la cella fiscale della stessa riga. I due lettori devono concordare e i controlli visivi e di unicità restano invariati. In assenza della colonna identificativa il dato rimane nullo. Non usare l'indirizzo come identificativo. Il testo fiscale originale resta disponibile anche se il valore non supera il controllo numerico. La classificazione per formato non prova l’identità.
+
+La ricevuta siena_research riporta impronta, dimensione e conteggi aggregati dopo la rilettura della serie riservata nella famiglia observations. Non usare l'impronta della proiezione precedente per aprire la serie di ricerca. Le 125 righe sospese tra le 139 attribuite e le tabelle non attribuite restano da esaminare. Nessuna modifica al sito pubblico o dipendenza dal servizio di consultazione.

@@ -52,7 +52,7 @@ def _clean(value):
     return " ".join((value or "").casefold().split())
 
 
-def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified, *, strict_headers=False, visual_rows=None, visual_verified=None, matched=None):
+def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrences, verified, *, strict_headers=False, visual_rows=None, visual_verified=None, matched=None, include_identifier=False):
     original_rows = rows
     rows = [tuple(map(_clean, row)) for row in rows]
     day, opposite = (("application_date", "listing_date") if role == "applicant"
@@ -118,7 +118,10 @@ def _table(rows, geometry, width, height, text, role, ceiling, counts, occurrenc
             if left:
                 exact.add(left)
                 if matched is not None:
-                    matched.append((left, original_rows[i][indices[0]]))
+                    entry = (left, original_rows[i][indices[0]])
+                    if include_identifier:
+                        entry += (original_rows[i][indices[1]] if secondary == "identifier" else None,)
+                    matched.append(entry)
                 if visual_rows is not None and i in visual_rows:
                     visible.add(left)
     for k, n in delta.items():
