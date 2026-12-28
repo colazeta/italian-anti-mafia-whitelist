@@ -19,7 +19,7 @@ def require(ok):
         raise ValueError("Unverified cohort")
 
 
-def extract(key, raw, path, *, siena_rows=None, trieste_rows=None, isernia_rows=None):
+def extract(key, raw, path, *, siena_rows=None, trieste_rows=None, isernia_rows=None, verbano_rows=None):
     import fitz
     import pdfplumber
     out = []
@@ -51,7 +51,7 @@ def extract(key, raw, path, *, siena_rows=None, trieste_rows=None, isernia_rows=
     elif key == "verbano-cusio-ossola":
         import check_verbano_observation as base
         with fitz.open(stream=raw,filetype="pdf") as doc, pdfplumber.open(BytesIO(raw)) as other:
-            require(base._count(doc,*base._read(doc,other),selected=out)==count)
+            require(base._count(doc, *base._read(doc, other), selected=out, research=verbano_rows) == count)
     elif key == "trieste":
         import check_trieste_observation as base
         rows, cells = [], []
@@ -246,6 +246,26 @@ def trieste_research(pairs, rows):
                 fonte=base.URL, sha256_fonte=base.DIGEST, iscrizioni=records)
 
 
+def verbano_research(pairs, rows):
+    """Preserve the single mixed identifier column for the exact applicant cohort."""
+    import check_verbano_observation as base
+    meta = OBSERVATIONS["verbano-cusio-ossola"]
+    require(meta["role"] == "applicant" and meta["date_field"] == "application")
+    require(meta["observed_on"] == base.OBSERVED and meta["url"] == base.URL)
+    require(meta["sha256"] == base.DIGEST and meta["byte_size"] == base.SIZE)
+    require(len(pairs) == len(rows) == meta["count"] == 73)
+    records = []
+    for pair, (name, stamp, cell) in zip(pairs, rows, strict=True):
+        require(pair == (name, stamp) and name.strip())
+        require("2012-01-01" <= stamp <= "2025-08-12" and date.fromisoformat(stamp).isoformat() == stamp)
+        fields = linkage_fields(cell)
+        require(fields["numero_11"] == cell and fields["controllo_numero"] is True)
+        records.append(dict(denominazione=name, data_domanda=stamp, **fields))
+    require(len({r["numero_11"] for r in records}) == 73)
+    return dict(schema_version=2, prefettura="Verbano-Cusio-Ossola", osservazione=base.OBSERVED,
+                fonte=base.URL, sha256_fonte=base.DIGEST, domande=records)
+
+
 def replay(store, *, screening=None):
     from observation_history import retain
     result = {}
@@ -262,8 +282,9 @@ def replay(store, *, screening=None):
                 siena_rows = [] if key == "siena" else None
                 trieste_rows = [] if key == "trieste" else None
                 isernia_rows = [] if key == "isernia" else None
+                verbano_rows = [] if key == "verbano-cusio-ossola" else None
                 pairs = extract(key, raw, path, siena_rows=siena_rows, trieste_rows=trieste_rows,
-                                isernia_rows=isernia_rows)
+                                isernia_rows=isernia_rows, verbano_rows=verbano_rows)
             stage = "projection"
             entries = project(key,pairs)
             body = companies.encode(entries)
@@ -278,17 +299,20 @@ def replay(store, *, screening=None):
                 payload = companies.encode(research)
                 screening["research"] = dict(sha256=retain(store, "observations", payload),
                                              rows=len(research["domande"]), size=len(payload), **metrics)
-            if key in ("siena", "trieste", "isernia") and screening is not None:
+            if key in ("siena", "trieste", "isernia", "verbano-cusio-ossola") and screening is not None:
                 stage = key + "_research_readback"
                 if key == "trieste":
                     require(companies.digest(body) == "22abcf5c402b48e8acd75ee23192107b0ce2713617a66c63cc6e8e8d45e653b0")
                     dataset = trieste_research(pairs, trieste_rows)
+                elif key == "verbano-cusio-ossola":
+                    require(companies.digest(body) == "c82029da501a1a37d4e1758d9b2fcea31fa788fdf2652688d46bedadb9bbe584")
+                    dataset = verbano_research(pairs, verbano_rows)
                 elif key == "isernia":
                     require(companies.digest(body) == "c9e1badbd2eba8e1f3340a3288c2aa9cdea195e1a61432edf77ad3f45b2c99d3")
                     dataset = listing_research(key, pairs, isernia_rows)
                 else:
                     dataset = siena_research(pairs, siena_rows)
-                records = dataset["iscrizioni"]
+                records = dataset["domande" if key == "verbano-cusio-ossola" else "iscrizioni"]
                 payload = companies.encode(dataset)
                 numbers = [r["numero_11"] for r in records if r["numero_11"]]
                 screening[key + "_research"] = dict(
