@@ -255,3 +255,28 @@ def parse(path, cfg):
     return ParsedBatch(rows, dict(held_positions=held, candidate_quality_flags=[
         "physical_candidates_only", "incomplete_physical_coverage", "successor_review"],
         publication_approved=False, edition_verified=False))
+
+
+def form_clues(text):
+    """Route to manual document review only, never decide an edition."""
+    flat = " ".join(text.casefold().split())
+    if (not 40 <= len(flat.split()) <= 500 or "fiscale" not in flat and "partita iva" not in flat
+            or not re.search(r"firma|sottoscrizione", flat)
+            or not re.search(r"_{4,}|\.{6,}", flat)
+            or len(re.findall(r"sottoscritt[oa]|dichiara di|chiede|richiede", flat)) < 2
+            or re.search(r"sezion|elenco delle (?:imprese|ditte)|provv\.|scadenza", flat)
+            or re.search(r"\d{11}|[a-z]{6}\d\d[a-z]\d\d[a-z]\d{3}[a-z]", flat.replace(" ", ""))):
+        return False
+    return True
+
+
+def review_attachment(raw):
+    import io
+    import pdfplumber
+    if not raw.startswith(b"%PDF-") or len(raw) > 2_500_000:
+        return False
+    with pdfplumber.open(io.BytesIO(raw)) as pdf:
+        if len(pdf.pages) != 1:
+            return False
+        page = pdf.pages[0]
+        return not page.images and not page.find_tables() and form_clues(page.extract_text() or "")
