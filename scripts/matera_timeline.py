@@ -158,6 +158,69 @@ def compare_holds(held, later, residual):
     return dict(summary)
 
 
+def held_grid(held, later, residual):
+    """Check every cell, never derive a missing value from another workbook."""
+    names, codes = defaultdict(set), defaultdict(set)
+    evidence = {}
+    for row in later:
+        code, name = identity(row)
+        loc = row["record_locator"]
+        names[name].add(loc)
+        codes[code].add(loc)
+        evidence[loc] = row["source_fields"]["confirmed"]["status"]
+    summary, patterns, links, shapes = Counter(), Counter(), [], Counter()
+    checked = set()
+    for facts in held:
+        fiscal, company = facts["columns"][1:3]
+        values = facts["literal_cells"]
+        if values.get(fiscal, "") != facts["fiscal"] or values.get(company, "") != facts["name"]:
+            raise ValueError("Held cell drift")
+        observed, labelled = {}, {}
+        for column, value in values.items():
+            code = mt.compact(value)
+            name = mt.prior.name({"name": value})
+            if mt.check(code, "cf") == "pass":
+                observed[column] = code
+            if name in names:
+                labelled[column] = name
+            if column in (fiscal, company):
+                kind = ("valid" if column in observed else "reference_name" if column in labelled
+                        else "blank" if not code else "digits" if code.isascii() and code.isdigit()
+                        else "text")
+                shapes[column + "_" + kind] += 1
+        by_code = {loc for v in observed.values() for loc in codes.get(v, ())}
+        by_name = {loc for v in labelled.values() for loc in names.get(v, ())}
+        common = by_code & by_name
+        eligible = {loc for loc in common if evidence[loc] == facts["status"] == "update"}
+        summary["has_valid_token"] += bool(observed)
+        summary["has_reference_name"] += bool(labelled)
+        summary["has_both_on_row"] += bool(common)
+        summary["residual_partial"] += any(code in observed.values() or name in labelled.values()
+                                           for code,name in residual)
+        checked.update((code,name) for code in observed.values() for name in labelled.values())
+        match = None
+        if (len(eligible) == 1 and len(observed) == len(labelled) == 1
+                and by_code == by_name and not set(observed) & set(labelled)):
+            match, = eligible
+            patterns[(next(iter(observed)),next(iter(labelled)))] += 1
+        link = dict(code_columns=sorted(observed), name_columns=sorted(labelled),
+                    by_code=sorted(by_code), by_name=sorted(by_name), candidate=match)
+        facts["grid_review"] = link
+        links.append(link)
+    occurrences = Counter(link["candidate"] for link in links if link["candidate"])
+    # A layout is corroborated only for a complete one-to-one block. This
+    # supplies private row hypotheses, not a relabelling of the source header.
+    targets = {k for k,v in evidence.items() if v == "update"}
+    corroborated = (bool(held) and len(patterns) == 1 and set(occurrences) == targets
+                    and len(targets) == len(held) and all(v == 1 for v in occurrences.values()))
+    for link in links:
+        link["block_confirmed"] = corroborated
+    return dict(rows=len(held), distinct_targets=len(occurrences), matched=sum(occurrences.values()),
+                block_confirmed=corroborated, residual_exact=len(checked & residual),
+                counts=dict(summary), header_cells=dict(shapes),
+                patterns=[dict(fiscal=f, name=n, rows=c) for (f,n),c in sorted(patterns.items())])
+
+
 def replay(store, config, *, held=None):
     import traceback
     receipts, files, profiles, failed = {}, {}, {}, {}
@@ -261,7 +324,8 @@ def run(store, path, supplement):
         cohorts["residual_comparison"] = dict(shared=len(current & historical),
             only_current=len(current - historical), only_historical=len(historical - current))
         cohorts["held_comparison"] = compare_holds(held["listed_1"], files["listed_2"], current | historical)
-    digest = mt.prior.save_snapshot(store, dict(schema_version=1, method="matera_intermediate_v2",
+        cohorts["held_grid"] = held_grid(held["listed_1"], files["listed_2"], current | historical)
+    digest = mt.prior.save_snapshot(store, dict(schema_version=1, method="matera_intermediate_v3",
         held=held,
         revision=os.environ["GITHUB_SHA"], receipt=REVIEW, originals=receipts, failed=failed,
         profiles=profiles, counts=counts, rows=files, decisions=trace, cohorts=cohorts, targeted=targeted,

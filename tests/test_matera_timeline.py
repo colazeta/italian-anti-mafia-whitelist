@@ -105,3 +105,30 @@ def test_holds_never_copy_a_valid_identifier(monkeypatch):
     assert report["field_empty"] == report["name_alone"] == report["residual_partial_hits"] == 1
     assert held[0]["fiscal"] == "" and "Example" not in str(report)
     assert "01234567897" not in str(held)
+
+
+def test_mixed_positions_need_complete_bijection(monkeypatch):
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    import matera_timeline as mt
+    def held(code, name):
+        return dict(columns=["A","B","C","E"], name=code, fiscal=name,
+                    status="update",literal_cells={"B":name, "C":code})
+    def row(code, name, status="update"):
+        return dict(name=name, record_locator=name+status, source_fields=dict(
+            confirmed=dict(fiscal=code,status=status)))
+    values = [("01234567897","Example"),("12345678903","Second")]
+    records = [row(*v) for v in values] + [row(*values[0],"listed")]
+    rows = [held(*v) for v in reversed(values)]
+    audit = mt.held_grid(rows,records,{mt.identity(r) for r in records})
+    assert audit["block_confirmed"] and audit["residual_exact"] == 2
+    assert audit["patterns"] == [dict(fiscal="C",name="B",rows=2)]
+    assert rows[0]["fiscal"] == "Second" and rows[0]["grid_review"]["candidate"] == "Secondupdate"
+    assert not any(v in str(audit) for pair in values for v in pair)
+    assert not mt.held_grid(rows[:1],records,set())["block_confirmed"]
+    assert not mt.held_grid(rows[:1]*2,records,set())["block_confirmed"]
+    assert not mt.held_grid([held("01234567897","Second")],records,set())["matched"]
+    rows[0]["literal_cells"]["F"] = "01234567897"
+    assert not mt.held_grid(rows,records,set())["block_confirmed"]
+    rows[0]["literal_cells"]["C"] = "modified"
+    with pytest.raises(ValueError):
+        mt.held_grid(rows,records,set())
