@@ -10,6 +10,8 @@ on:
       - '.github/workflows/national-fiscal-audit.yml'
       - 'src/white_list_archive/semantic/fiscal_audit.py'
       - 'src/white_list_archive/semantic/brescia_replay.py'
+      - 'src/white_list_archive/semantic/venezia_replay.py'
+      - 'src/white_list_archive/parsers/venezia_selective.py'
       - 'src/white_list_archive/storage/private_observations.py'
       - 'tests/test_fiscal_audit.py'
   push:
@@ -18,6 +20,8 @@ on:
       - '.github/workflows/national-fiscal-audit.yml'
       - 'src/white_list_archive/semantic/fiscal_audit.py'
       - 'src/white_list_archive/semantic/brescia_replay.py'
+      - 'src/white_list_archive/semantic/venezia_replay.py'
+      - 'src/white_list_archive/parsers/venezia_selective.py'
       - 'src/white_list_archive/storage/private_observations.py'
       - 'src/white_list_archive/publishing/**'
       - 'data/source_registry/**'
@@ -42,7 +46,7 @@ jobs:
         run: |
           python -m white_list_archive.publishing.public_snapshot restore --manifest data/publication/public_snapshot.json --data "$RUNNER_TEMP/selected"
           python -m white_list_archive.semantic.fiscal_audit "$RUNNER_TEMP/selected/registry.json"
-  brescia:
+  protected-pairs:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: evidence-archive
@@ -59,7 +63,7 @@ jobs:
       - run: |
           python -m pip install -e '.[publication,storage]'
           python -m white_list_archive.publishing.public_snapshot restore --manifest data/publication/public_snapshot.json --data "$RUNNER_TEMP/selected"
-      - name: Verify and retain Brescia in private storage and recompute national totals
+      - name: Verify and retain Brescia and Venezia in private storage and recompute national totals
         env:
           EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
           EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
