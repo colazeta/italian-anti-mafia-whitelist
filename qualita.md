@@ -1,6 +1,6 @@
 # White List antimafia · controllo nazionale
 
-[2026-12-28T17:39:36+00:00](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52349370052) · [public-data-51875676598-1](https://github.com/colazeta/italian-anti-mafia-whitelist/tree/ff4d10a80682c29e5344c15c19fbc51b49133681) · [Dati e impronte](qualita.json) · [Serie storica](indicatori.csv)
+[2026-12-28T21:03:11+00:00](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52384659457) · [public-data-51875676598-1](https://github.com/colazeta/italian-anti-mafia-whitelist/tree/69d99b93ad7499525ad8d17519c96ac8c60b3f63) · [Dati e impronte](qualita.json) · [Serie storica](indicatori.csv)
 
 **85.088 presenze** · 79.728 schede · 79.657 denominazioni visibili · 71 schede senza nome · 5.360 minimizzate.
 
@@ -18,11 +18,17 @@
 | Acquisizioni entro 24 ore dal primo link attribuibile | 40 su 40 misurabili |
 | URL storico unico verificato con stessi byte / byte diversi | 151 / 7 |
 | URL non riletto / acquisizione da verificare / più URL | 14 / 0 / 1 |
-| Serie già presenti nel confronto precedente | 187 |
+| Serie già presenti nel confronto precedente | 188 |
 | Serie viste online entro 48 ore dal link / con limite superiore disponibile | 4 / 40 |
 | Edizioni e controlli dello storico selezionato | 280 e 4410 |
 
 Il confronto verifica le cinque risorse storiche, i due formati del registro e il saldo per serie tra schede e posizioni minimizzate. Serve una verifica distinta per la corrispondenza riga per riga con gli originali, le ultime edizioni e gli eventuali supplementi. Il primo riscontro di un link può precedere una sostituzione. Gli intervalli dubbi restano esclusi. Il controllo online non data né la trasformazione né la prima pubblicazione. La prima rilettura positiva indica che l’elenco era già online a quell’ora. Una verifica oltre le 48 ore lascia il ritardo indeterminato. Una variante allo stesso URL richiede un confronto di contenuto. L’uguaglianza dei byte lascia aperta la ricerca di eventuali nuovi collegamenti.
+
+## Evidenze per autorità
+
+Ambiti censiti tutti approvati per 72 autorità su 106. Riscontro esatto di tutte le serie selezionate nello storico robot per 95 su 106.
+
+Le due misure sono indipendenti. Consultabilità, date e acquisizioni sono distinte in qualita.json. I valori nulli indicano verifiche prive di prova conclusiva.
 
 ## Priorità per autorità
 
@@ -165,8 +171,8 @@ Orari UTC. Il trattino indica un dato non provato. Le serie miste restano distin
 | [belluno-combined](https://prefettura.interno.gov.it/it/prefetture/belluno/evidenza/white-list) | listed_and_applicant | 2026-09-02 | — | 2026-09-29T03:58:46+00:00 | 2026-12-28T13:31:39+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [benevento-applicants](https://prefettura.interno.gov.it/it/prefetture/benevento/white-list-elenco-imprese-richiedenti) | applicant | 2026-08-31 | — | 2026-09-29T04:03:09+00:00 | 2026-12-28T13:33:48+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [benevento-listed](https://prefettura.interno.gov.it/it/prefetture/benevento/white-list-elenco-imprese-iscritte) | listed | 2026-08-31 | — | 2026-09-29T04:03:12+00:00 | 2026-12-28T13:33:51+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
-| [bergamo-applicants](https://prefettura.interno.gov.it/it/prefetture/bergamo/evidenza/white-list) | applicant | 2026-08-27 | — | 2026-09-29T03:47:32+00:00 | 2026-12-28T13:15:07+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
-| [bergamo-listed](https://prefettura.interno.gov.it/it/prefetture/bergamo/evidenza/white-list) | listed | 2026-08-27 | — | 2026-09-29T03:47:35+00:00 | 2026-12-28T13:15:10+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
+| [bergamo-applicants](https://prefettura.interno.gov.it/it/prefetture/bergamo/evidenza/white-list) | applicant | 2026-08-27 | — | 2026-09-29T03:47:32+00:00 | 2026-12-28T21:01:55+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
+| [bergamo-listed](https://prefettura.interno.gov.it/it/prefetture/bergamo/evidenza/white-list) | listed | 2026-08-27 | — | 2026-09-29T03:47:35+00:00 | 2026-12-28T21:01:58+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [biella-applicants](https://prefettura.interno.gov.it/it/prefetture/biella/evidenza/white-list) | applicant | 2026-12-14 | — | 2026-12-16T15:28:27+00:00 | 2026-12-16T15:28:29+00:00 | byte diversi | 2026-12-27T21:37:34+00:00 |
 | [biella-listed](https://prefettura.interno.gov.it/it/prefetture/biella/evidenza/white-list) | listed | 2026-12-14 | — | 2026-12-16T15:28:27+00:00 | 2026-12-16T15:28:29+00:00 | byte diversi | 2026-12-27T21:37:34+00:00 |
 | [bologna-post-sisma-applicants](https://prefettura.interno.gov.it/it/prefetture/bologna/white-list-post-sisma-elenco-imprese-iscritte) | applicant | 2026-08-14 | — | 2026-09-29T03:47:41+00:00 | 2026-12-28T13:15:17+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
@@ -261,8 +267,8 @@ Orari UTC. Il trattino indica un dato non provato. Le serie miste restano distin
 | [nuoro-observed-20261221](https://prefettura.interno.gov.it/sites/default/files/68/2026-12/07.12.2026-white-list-elenco-iscritti-da-pubblicare-copia.pdf) | listed | — | 2026-12-21 | 2026-12-07T15:43:06+00:00 | 2026-12-28T13:18:06+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [oristano-applicants](https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-richiedenti-iscrizione) | applicant | 2026-12-09 | — | 2026-12-13T02:30:39+00:00 | 2026-12-28T13:16:24+00:00 | stessi byte | 2026-12-28T13:39:53+00:00 |
 | [oristano-listed](https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-iscritte) | listed | 2026-12-09 | — | 2026-12-13T02:30:41+00:00 | 2026-12-28T13:16:27+00:00 | stessi byte | 2026-12-28T13:39:53+00:00 |
-| [padova-applicants](https://prefettura.interno.gov.it/it/prefetture/padova/white-list-elenco-imprese-richiedenti) | applicant | 2026-08-14 | — | 2026-09-29T03:50:52+00:00 | 2026-12-28T13:25:57+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
-| [padova-listed](https://prefettura.interno.gov.it/it/prefetture/padova/white-list-elenco-imprese-iscritte) | listed | 2026-08-14 | — | 2026-09-29T03:50:54+00:00 | 2026-12-28T13:26:00+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
+| [padova-applicants](https://prefettura.interno.gov.it/it/prefetture/padova/white-list-elenco-imprese-richiedenti) | applicant | 2026-08-14 | — | 2026-09-29T03:50:52+00:00 | 2026-12-28T21:02:04+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
+| [padova-listed](https://prefettura.interno.gov.it/it/prefetture/padova/white-list-elenco-imprese-iscritte) | listed | 2026-08-14 | — | 2026-09-29T03:50:54+00:00 | 2026-12-28T21:02:07+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [palermo-applicants](https://prefettura.interno.gov.it/it/prefetture/palermo/evidenza/white-list) | applicant | 2026-09-17 | — | 2026-09-29T03:51:46+00:00 | 2026-12-28T13:21:56+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [palermo-listed](https://prefettura.interno.gov.it/it/prefetture/palermo/evidenza/white-list) | listed | 2026-09-18 | — | 2026-09-29T03:51:43+00:00 | 2026-12-28T13:21:52+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [parma-operational](https://prefettura.interno.gov.it/it/prefetture/parma/evidenza/white-list) | operational_mixed | 2026-09-05 | — | 2026-09-29T03:53:25+00:00 | 2026-12-28T13:22:28+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |

@@ -551749,11 +551749,11 @@
     },
     "padova": {
       "authority_key": "padova",
-      "checked_at": "2026-12-28T13:25:49.156041+00:00",
+      "checked_at": "2026-12-28T21:01:43.927066+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-28T13:25:49.156041+00:00",
+      "last_successful_check_at": "2026-12-28T21:01:43.927066+00:00",
       "requests": 8,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/padova/white-list-elenco-imprese-richiedenti",
@@ -551766,11 +551766,11 @@
         "https://prefettura.interno.gov.it/it/prefetture/padova/white-list-elenco-imprese-richiedenti",
         "https://prefettura.interno.gov.it/it/prefetture/padova/white-list-elenco-imprese-iscritte",
         "https://prefettura.interno.gov.it/it/prefetture/padova/white-list",
+        "https://prefettura.interno.gov.it/sites/default/files/75/2026-12/elenco-imprese-richiedenti.pdf",
+        "https://prefettura.interno.gov.it/sites/default/files/75/2026-12/elenco-imprese-iscritte_1.pdf",
         "https://prefettura.interno.gov.it/sites/default/files/75/2026-08/elenco-imprese-richiedenti.pdf",
         "https://prefettura.interno.gov.it/sites/default/files/75/2026-08/elenco-imprese-iscritte.pdf",
-        "https://prefettura.interno.gov.it/it/prefetture/padova/evidenza/white-list",
-        "https://prefettura.interno.gov.it/sites/default/files/75/2026-12/elenco-imprese-richiedenti.pdf",
-        "https://prefettura.interno.gov.it/sites/default/files/75/2026-12/elenco-imprese-iscritte_1.pdf"
+        "https://prefettura.interno.gov.it/it/prefetture/padova/evidenza/white-list"
       ],
       "document_observations": {
         "https://prefettura.interno.gov.it/sites/default/files/75/2026-11/elenco-imprese-richiedenti-1.pdf": {
@@ -551786,12 +551786,12 @@
         "https://prefettura.interno.gov.it/sites/default/files/75/2026-12/elenco-imprese-richiedenti.pdf": {
           "first_seen_at": "2026-12-11T21:04:58.584424+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/padova/white-list-elenco-imprese-richiedenti",
-          "last_seen_at": "2026-12-28T13:25:49.156041+00:00"
+          "last_seen_at": "2026-12-28T21:01:43.927066+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/75/2026-12/elenco-imprese-iscritte_1.pdf": {
           "first_seen_at": "2026-12-11T21:04:58.584424+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/padova/white-list-elenco-imprese-iscritte",
-          "last_seen_at": "2026-12-28T13:25:49.156041+00:00"
+          "last_seen_at": "2026-12-28T21:01:43.927066+00:00"
         }
       },
       "discovered_documents": [
@@ -551803,22 +551803,22 @@
       ],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-28T13:25:49.156041+00:00",
+      "cycle_started_at": "2026-12-28T21:01:43.927066+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/padova/white-list": {
-          "sha256": "a9cddb7aedd1d6fdc83e0203332989c7a8894fc6f3e05e977e24f965f5550079",
+          "sha256": "abef71d00b36189609c2a8eca168e0515f486d9a645b1155707ff2a93fb8011c",
           "byte_size": 78492,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/padova/white-list",
-          "etag": "\"1798464354-gzip\"",
-          "last_modified": "Mon, 28 Dec 2026 13:25:54 GMT",
-          "last_checked_at": "2026-12-28T13:25:49.156041+00:00",
+          "etag": "\"1798491541-gzip\"",
+          "last_modified": "Mon, 28 Dec 2026 20:59:01 GMT",
+          "last_checked_at": "2026-12-28T21:01:43.927066+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "a9cddb7aedd1d6fdc83e0203332989c7a8894fc6f3e05e977e24f965f5550079",
+          "archived_sha256": "abef71d00b36189609c2a8eca168e0515f486d9a645b1155707ff2a93fb8011c",
           "capture_ids": [
-            "971880f4-1fac-4573-933f-936d5f8e4ad9"
+            "f4b846e8-dc8c-421c-8eb7-6472be3a4134"
           ],
           "capture_history": [
             {
@@ -552870,22 +552870,32 @@
               "captured_at": "2026-12-28T13:25:55.484771+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "f4b846e8-dc8c-421c-8eb7-6472be3a4134",
+              "source_key": "padova-robot-discovery",
+              "sha256": "abef71d00b36189609c2a8eca168e0515f486d9a645b1155707ff2a93fb8011c",
+              "byte_size": 78492,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-28T21:01:50.898778+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/padova/white-list-elenco-imprese-iscritte": {
-          "sha256": "71398f72b11d6a1f7384712f83d472d42fd9d797ad63798144b46b7e71d27713",
+          "sha256": "f02c0b10e99e4c266031dd4e078f8b8218cff0221fc80683c38f6fc09efd2c74",
           "byte_size": 78209,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/padova/white-list-elenco-imprese-iscritte",
-          "etag": "\"1798464352-gzip\"",
-          "last_modified": "Mon, 28 Dec 2026 13:25:52 GMT",
-          "last_checked_at": "2026-12-28T13:25:49.156041+00:00",
+          "etag": "\"1798491542-gzip\"",
+          "last_modified": "Mon, 28 Dec 2026 20:59:02 GMT",
+          "last_checked_at": "2026-12-28T21:01:43.927066+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "71398f72b11d6a1f7384712f83d472d42fd9d797ad63798144b46b7e71d27713",
+          "archived_sha256": "f02c0b10e99e4c266031dd4e078f8b8218cff0221fc80683c38f6fc09efd2c74",
           "capture_ids": [
-            "993f2363-3211-42b4-9500-1454c0ffb6af"
+            "9a5dc3cf-a570-48cd-b190-c61cd68292c6"
           ],
           "capture_history": [
             {
@@ -553917,22 +553927,32 @@
               "captured_at": "2026-12-28T13:25:52.859758+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "9a5dc3cf-a570-48cd-b190-c61cd68292c6",
+              "source_key": "padova-robot-discovery",
+              "sha256": "f02c0b10e99e4c266031dd4e078f8b8218cff0221fc80683c38f6fc09efd2c74",
+              "byte_size": 78209,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-28T21:01:48.214280+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/padova/white-list-elenco-imprese-richiedenti": {
-          "sha256": "45004f7366e06e54bab548c2862e6116316f438974f9319c2f02344066bb4f10",
+          "sha256": "9fecf252b84e929722a4888cd48e17435e38d75ded6d46bd26b27eda09a8089d",
           "byte_size": 79004,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/padova/white-list-elenco-imprese-richiedenti",
-          "etag": "\"1798464349-gzip\"",
-          "last_modified": "Mon, 28 Dec 2026 13:25:49 GMT",
-          "last_checked_at": "2026-12-28T13:25:49.156041+00:00",
+          "etag": "\"1798491542-gzip\"",
+          "last_modified": "Mon, 28 Dec 2026 20:59:02 GMT",
+          "last_checked_at": "2026-12-28T21:01:43.927066+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "45004f7366e06e54bab548c2862e6116316f438974f9319c2f02344066bb4f10",
+          "archived_sha256": "9fecf252b84e929722a4888cd48e17435e38d75ded6d46bd26b27eda09a8089d",
           "capture_ids": [
-            "ee0b35c9-fbcb-468b-8f9c-cd2faee70afe"
+            "0835ea10-cc5d-427e-981f-cd295fc5f36d"
           ],
           "capture_history": [
             {
@@ -554964,6 +554984,16 @@
               "captured_at": "2026-12-28T13:25:50.234862+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "0835ea10-cc5d-427e-981f-cd295fc5f36d",
+              "source_key": "padova-robot-discovery",
+              "sha256": "9fecf252b84e929722a4888cd48e17435e38d75ded6d46bd26b27eda09a8089d",
+              "byte_size": 79004,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-28T21:01:45.055875+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -554974,14 +555004,14 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/75/2026-08/elenco-imprese-iscritte.pdf",
           "etag": "\"158b26-65939e5caff3c\"",
           "last_modified": "Mon, 17 Aug 2026 08:24:23 GMT",
-          "last_checked_at": "2026-12-28T13:25:49.156041+00:00",
+          "last_checked_at": "2026-12-28T21:01:43.927066+00:00",
           "role": "source",
           "source_keys": [
             "padova-listed"
           ],
           "archived_sha256": "d140451c7a091e7df497f49465177ba012422917d2031c24df676e76dd909289",
           "capture_ids": [
-            "dec1210f-a04a-44bc-9b58-60ac7d3584fa"
+            "b998e3f8-fc78-4db6-ba79-0e5c1ba7f9a1"
           ],
           "capture_history": [
             {
@@ -556163,6 +556193,16 @@
               "captured_at": "2026-12-28T13:26:00.045662+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "b998e3f8-fc78-4db6-ba79-0e5c1ba7f9a1",
+              "source_key": "padova-listed",
+              "sha256": "d140451c7a091e7df497f49465177ba012422917d2031c24df676e76dd909289",
+              "byte_size": 1411878,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T21:02:07.288510+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -556173,14 +556213,14 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/75/2026-08/elenco-imprese-richiedenti.pdf",
           "etag": "\"53ecb-65939e77217bb\"",
           "last_modified": "Mon, 17 Aug 2026 08:24:51 GMT",
-          "last_checked_at": "2026-12-28T13:25:49.156041+00:00",
+          "last_checked_at": "2026-12-28T21:01:43.927066+00:00",
           "role": "source",
           "source_keys": [
             "padova-applicants"
           ],
           "archived_sha256": "b2cce4c2d34db016a7b84ac83f71032acdf319c020e1bf881d923ef1d45601a3",
           "capture_ids": [
-            "f11a1cc5-9bc8-4499-8234-92941d35c9bc"
+            "6f980712-feeb-4890-8c21-d7848cdbc99a"
           ],
           "capture_history": [
             {
@@ -557362,22 +557402,32 @@
               "captured_at": "2026-12-28T13:25:57.683402+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "6f980712-feeb-4890-8c21-d7848cdbc99a",
+              "source_key": "padova-applicants",
+              "sha256": "b2cce4c2d34db016a7b84ac83f71032acdf319c020e1bf881d923ef1d45601a3",
+              "byte_size": 343755,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T21:02:04.165400+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/padova/evidenza/white-list": {
-          "sha256": "fad481e059929c1e565270e2edd701486a57a3adc13f9374cc7f914f923e1719",
+          "sha256": "8131d82daefea717eb1f30998f5c74cee27362e0ad9c1645add27037c80b1f5c",
           "byte_size": 104654,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/padova/evidenza/white-list",
-          "etag": "\"1798464362-gzip\"",
-          "last_modified": "Mon, 28 Dec 2026 13:26:02 GMT",
-          "last_checked_at": "2026-12-28T13:25:49.156041+00:00",
+          "etag": "\"1798491730-gzip\"",
+          "last_modified": "Mon, 28 Dec 2026 21:02:10 GMT",
+          "last_checked_at": "2026-12-28T21:01:43.927066+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "fad481e059929c1e565270e2edd701486a57a3adc13f9374cc7f914f923e1719",
+          "archived_sha256": "8131d82daefea717eb1f30998f5c74cee27362e0ad9c1645add27037c80b1f5c",
           "capture_ids": [
-            "2042ace1-4f39-42de-83cd-3b6f4e534e8b"
+            "103902d6-b944-4131-818c-29808929e25b"
           ],
           "capture_history": [
             {
@@ -558467,6 +558517,16 @@
               "byte_size": 104654,
               "content_type": "text/html; charset=UTF-8",
               "captured_at": "2026-12-28T13:26:02.880930+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "103902d6-b944-4131-818c-29808929e25b",
+              "source_key": "padova-robot-discovery",
+              "sha256": "8131d82daefea717eb1f30998f5c74cee27362e0ad9c1645add27037c80b1f5c",
+              "byte_size": 104654,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-28T21:02:11.056875+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -560281,12 +560341,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/75/2026-12/elenco-imprese-richiedenti.pdf",
           "etag": "\"32eda-6625bf1573271\"",
           "last_modified": "Fri, 11 Dec 2026 13:48:10 GMT",
-          "last_checked_at": "2026-12-28T13:25:49.156041+00:00",
+          "last_checked_at": "2026-12-28T21:01:43.927066+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "9ccdd054a5ba32fe1292ccfc9de5baadf38953f3aac11dcedb2fa3137482d357",
           "capture_ids": [
-            "a1d37ab4-1026-4755-9be6-23e4fda8ae06"
+            "b55dc271-0ecb-41ae-8406-46156d5b5289"
           ],
           "capture_history": [
             {
@@ -560618,6 +560678,30 @@
               "captured_at": "2026-12-28T13:26:05.101516+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "b55dc271-0ecb-41ae-8406-46156d5b5289",
+              "source_key": "padova-robot-discovery",
+              "sha256": "9ccdd054a5ba32fe1292ccfc9de5baadf38953f3aac11dcedb2fa3137482d357",
+              "byte_size": 208602,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T21:01:53.753049+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "27d20080-cc91-4bc9-88b8-af103116d3a4",
+              "source_key": "padova-applicants",
+              "sha256": "9ccdd054a5ba32fe1292ccfc9de5baadf38953f3aac11dcedb2fa3137482d357",
+              "byte_size": 208602,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T21:01:55.418296+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-28T21:01:43.927066+00:00",
+              "population_scope": "applicant"
             }
           ]
         },
@@ -560628,12 +560712,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/75/2026-12/elenco-imprese-iscritte_1.pdf",
           "etag": "\"16e396-6625bf5e44c0e\"",
           "last_modified": "Fri, 11 Dec 2026 13:49:27 GMT",
-          "last_checked_at": "2026-12-28T13:25:49.156041+00:00",
+          "last_checked_at": "2026-12-28T21:01:43.927066+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "77511dd02cc977ad2c31648412bf3cbf1fac9a7eca1252536009e2f15c188e52",
           "capture_ids": [
-            "0fdeec59-93c5-427b-afa4-682e8341c300"
+            "c4772447-8ab0-475d-b16a-9a690ea96f69"
           ],
           "capture_history": [
             {
@@ -560965,13 +561049,37 @@
               "captured_at": "2026-12-28T13:26:07.391213+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "c4772447-8ab0-475d-b16a-9a690ea96f69",
+              "source_key": "padova-robot-discovery",
+              "sha256": "77511dd02cc977ad2c31648412bf3cbf1fac9a7eca1252536009e2f15c188e52",
+              "byte_size": 1500054,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T21:01:58.677848+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "47262051-c097-42f8-af5b-9c9a2f025ba9",
+              "source_key": "padova-listed",
+              "sha256": "77511dd02cc977ad2c31648412bf3cbf1fac9a7eca1252536009e2f15c188e52",
+              "byte_size": 1500054,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T21:02:00.737737+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-28T21:01:43.927066+00:00",
+              "population_scope": "listed"
             }
           ]
         }
       },
       "population_mapping_reviewed": true,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52302504466"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52384659457"
     },
     "prato": {
       "authority_key": "prato",
@@ -733263,11 +733371,11 @@
     },
     "bergamo": {
       "authority_key": "bergamo",
-      "checked_at": "2026-12-28T13:15:04.625612+00:00",
+      "checked_at": "2026-12-28T21:01:45.692212+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-28T13:15:04.625612+00:00",
+      "last_successful_check_at": "2026-12-28T21:01:45.692212+00:00",
       "requests": 5,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/bergamo/evidenza/white-list"
@@ -733275,10 +733383,10 @@
       "new_urls": [],
       "captured_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/bergamo/evidenza/white-list",
-        "https://prefettura.interno.gov.it/sites/default/files/20/2026-08/elenco-richiedenti-iscrizione.pdf",
-        "https://prefettura.interno.gov.it/sites/default/files/20/2026-08/elenco-iscritte.pdf",
         "https://prefettura.interno.gov.it/sites/default/files/20/2026-12/elenco-richiedenti-iscrizione-9.pdf",
-        "https://prefettura.interno.gov.it/sites/default/files/20/2026-12/elenco-iscritte-9.pdf"
+        "https://prefettura.interno.gov.it/sites/default/files/20/2026-12/elenco-iscritte-9.pdf",
+        "https://prefettura.interno.gov.it/sites/default/files/20/2026-08/elenco-richiedenti-iscrizione.pdf",
+        "https://prefettura.interno.gov.it/sites/default/files/20/2026-08/elenco-iscritte.pdf"
       ],
       "document_observations": {
         "https://prefettura.interno.gov.it/sites/default/files/20/2026-11/elenco-iscritte.pdf": {
@@ -733314,12 +733422,12 @@
         "https://prefettura.interno.gov.it/sites/default/files/20/2026-12/elenco-iscritte-9.pdf": {
           "first_seen_at": "2026-12-11T21:01:29.945185+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/bergamo/evidenza/white-list",
-          "last_seen_at": "2026-12-28T13:15:04.625612+00:00"
+          "last_seen_at": "2026-12-28T21:01:45.692212+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/20/2026-12/elenco-richiedenti-iscrizione-9.pdf": {
           "first_seen_at": "2026-12-11T21:01:29.945185+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/bergamo/evidenza/white-list",
-          "last_seen_at": "2026-12-28T13:15:04.625612+00:00"
+          "last_seen_at": "2026-12-28T21:01:45.692212+00:00"
         }
       },
       "discovered_documents": [
@@ -733329,22 +733437,22 @@
       "external_links_for_review": [],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-28T13:15:04.625612+00:00",
+      "cycle_started_at": "2026-12-28T21:01:45.692212+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/bergamo/evidenza/white-list": {
-          "sha256": "ad93f2c692cd6e889310ef821457183fcf814ebc658329aa787211563bbff333",
+          "sha256": "e58b26b67f7ed6fccdea816f05e9b747c3081bd699530c72042faf775f225251",
           "byte_size": 120401,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/bergamo/evidenza/white-list",
-          "etag": "\"1798463705-gzip\"",
-          "last_modified": "Mon, 28 Dec 2026 13:15:05 GMT",
-          "last_checked_at": "2026-12-28T13:15:04.625612+00:00",
+          "etag": "\"1798491525-gzip\"",
+          "last_modified": "Mon, 28 Dec 2026 20:58:45 GMT",
+          "last_checked_at": "2026-12-28T21:01:45.692212+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "ad93f2c692cd6e889310ef821457183fcf814ebc658329aa787211563bbff333",
+          "archived_sha256": "e58b26b67f7ed6fccdea816f05e9b747c3081bd699530c72042faf775f225251",
           "capture_ids": [
-            "6ff16b7d-7cdd-46f9-af76-571b8eeaf5f2"
+            "442d77b3-900f-44e9-b8bb-5a36677c7a67"
           ],
           "capture_history": [
             {
@@ -734396,6 +734504,16 @@
               "captured_at": "2026-12-28T13:15:05.659892+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "442d77b3-900f-44e9-b8bb-5a36677c7a67",
+              "source_key": "bergamo-robot-discovery",
+              "sha256": "e58b26b67f7ed6fccdea816f05e9b747c3081bd699530c72042faf775f225251",
+              "byte_size": 120401,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-28T21:01:46.545954+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -734406,14 +734524,14 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/20/2026-08/elenco-iscritte.pdf",
           "etag": "\"52a2c-65a099f7dbcae\"",
           "last_modified": "Thu, 27 Aug 2026 16:13:57 GMT",
-          "last_checked_at": "2026-12-28T13:15:04.625612+00:00",
+          "last_checked_at": "2026-12-28T21:01:45.692212+00:00",
           "role": "source",
           "source_keys": [
             "bergamo-listed"
           ],
           "archived_sha256": "b5f6229d4aac3674bcaf68895f93f5f5c60848a1bb6ab78b2e3d98a6c89ecaef",
           "capture_ids": [
-            "3362a51f-605b-43be-a82e-60ad7dd23fb8"
+            "95244099-2c9a-4e58-9cf6-31ef331183ba"
           ],
           "capture_history": [
             {
@@ -735605,6 +735723,16 @@
               "captured_at": "2026-12-28T13:15:10.231571+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "95244099-2c9a-4e58-9cf6-31ef331183ba",
+              "source_key": "bergamo-listed",
+              "sha256": "b5f6229d4aac3674bcaf68895f93f5f5c60848a1bb6ab78b2e3d98a6c89ecaef",
+              "byte_size": 338476,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T21:01:58.087571+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -735615,14 +735743,14 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/20/2026-08/elenco-richiedenti-iscrizione.pdf",
           "etag": "\"2274a-65a09a160096d\"",
           "last_modified": "Thu, 27 Aug 2026 16:14:28 GMT",
-          "last_checked_at": "2026-12-28T13:15:04.625612+00:00",
+          "last_checked_at": "2026-12-28T21:01:45.692212+00:00",
           "role": "source",
           "source_keys": [
             "bergamo-applicants"
           ],
           "archived_sha256": "65f3db950b3c75f073edc2eaba47cebee9771b706b6c6dcbae21ef881a523ce6",
           "capture_ids": [
-            "d5193849-ada5-4893-bd2a-5238e7635174"
+            "2fc931ac-a7d0-4576-a88b-e27f4112510d"
           ],
           "capture_history": [
             {
@@ -736812,6 +736940,16 @@
               "byte_size": 141130,
               "content_type": "application/pdf",
               "captured_at": "2026-12-28T13:15:07.999856+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "2fc931ac-a7d0-4576-a88b-e27f4112510d",
+              "source_key": "bergamo-applicants",
+              "sha256": "65f3db950b3c75f073edc2eaba47cebee9771b706b6c6dcbae21ef881a523ce6",
+              "byte_size": 141130,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T21:01:55.771572+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -738796,12 +738934,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/20/2026-12/elenco-richiedenti-iscrizione-9.pdf",
           "etag": "\"23ef6-6625a27c9989b\"",
           "last_modified": "Fri, 11 Dec 2026 11:40:14 GMT",
-          "last_checked_at": "2026-12-28T13:15:04.625612+00:00",
+          "last_checked_at": "2026-12-28T21:01:45.692212+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "9932c1cb195fabcd1b8559468468869935e00616645948e61c7f061e0bb64992",
           "capture_ids": [
-            "fbb2b97b-2928-4c8a-8ce3-4e8e35c52ea6"
+            "cf79acff-fa67-4201-be64-d5b975b69686"
           ],
           "capture_history": [
             {
@@ -739143,6 +739281,30 @@
               "captured_at": "2026-12-28T13:15:12.600157+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "cf79acff-fa67-4201-be64-d5b975b69686",
+              "source_key": "bergamo-robot-discovery",
+              "sha256": "9932c1cb195fabcd1b8559468468869935e00616645948e61c7f061e0bb64992",
+              "byte_size": 147190,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T21:01:48.771722+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "e60b95c2-eadf-491e-8097-3c1dcf6ea85c",
+              "source_key": "bergamo-applicants",
+              "sha256": "9932c1cb195fabcd1b8559468468869935e00616645948e61c7f061e0bb64992",
+              "byte_size": 147190,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T21:01:49.864503+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-28T21:01:45.692212+00:00",
+              "population_scope": "applicant"
             }
           ]
         },
@@ -739153,12 +739315,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/20/2026-12/elenco-iscritte-9.pdf",
           "etag": "\"57d67-6625a2a478919\"",
           "last_modified": "Fri, 11 Dec 2026 11:40:56 GMT",
-          "last_checked_at": "2026-12-28T13:15:04.625612+00:00",
+          "last_checked_at": "2026-12-28T21:01:45.692212+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "7e62637e02e33d30ebffb029d13a495dc8ab56161a636d6018a420548eef8eea",
           "capture_ids": [
-            "f38670f9-695d-4940-b01f-bfe414768840"
+            "2b039645-39e6-4612-b937-87f1ceec81af"
           ],
           "capture_history": [
             {
@@ -739500,13 +739662,37 @@
               "captured_at": "2026-12-28T13:15:14.938787+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "2b039645-39e6-4612-b937-87f1ceec81af",
+              "source_key": "bergamo-robot-discovery",
+              "sha256": "7e62637e02e33d30ebffb029d13a495dc8ab56161a636d6018a420548eef8eea",
+              "byte_size": 359783,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T21:01:52.170613+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "a07807e4-ac66-4d3e-9b12-85e5597d500e",
+              "source_key": "bergamo-listed",
+              "sha256": "7e62637e02e33d30ebffb029d13a495dc8ab56161a636d6018a420548eef8eea",
+              "byte_size": 359783,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-28T21:01:53.354017+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-28T21:01:45.692212+00:00",
+              "population_scope": "listed"
             }
           ]
         }
       },
       "population_mapping_reviewed": true,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52302504466"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52384659457"
     },
     "chieti": {
       "authority_key": "chieti",
