@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: white-list-ricerca-privata
+    runtime: image
+    plan: free
+    region: frankfurt
+    image:
+      url: docker.io/library/python:3.13-slim
+    healthCheckPath: /healthz
+    dockerCommand: >-
+      python -c "import hashlib,urllib.request,pathlib,runpy;
+      b=urllib.request.urlopen('https://raw.githubusercontent.com/colazeta/italian-anti-mafia-whitelist/8a4340a4938a9d4ac04c249bf30797e8eed71447/scripts/start_private_image.py',timeout=60).read();
+      hashlib.sha256(b).hexdigest()=='969e9a686fcc69bc73bc93c2539b87502ebeba9a704ac1c1457641d8f08ca4b1' or exit(1);
+      pathlib.Path('/tmp/private_entry.py').write_bytes(b);
+      runpy.run_path('/tmp/private_entry.py',run_name='__main__')"
+    envVars:
+      - key: WL_ACCESS_KEY
+        generateValue: true
