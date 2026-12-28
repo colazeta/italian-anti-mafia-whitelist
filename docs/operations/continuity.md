@@ -56,6 +56,14 @@ Outside both batches remain Como, Vibo Valentia, Rovigo, Oristano, Teramo, Biell
 
 #965 [protected result](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52363481303/job/161961150263) confirmed 80,972 audited. 2,046 minimal positions have detail, 266 receipt only and 3,048 pending. A further 1,068 pending already have cards. #966 extends seven checks. Subsequent totals belong in #808.
 
-All 18 authorities now have a replay attempt. Verify the last protected job before reporting completed checks. Search Workbook held, Series held and Selected cohort held, then reconcile fiscal_queue against access_balance. The final eight use selected originals only, including the 21 December Teramo file. A digest read proves content equality only. It does not repair missing capture provenance. Terni date caches reproduce frozen membership only. Names, seats and fiscal identifiers cannot come from formulas. DOC comparisons use the existing independent readers before accepting either role. No database or public release action follows.
+All 18 authorities now have a replay attempt. Verify the last protected job before reporting completed checks. Search Workbook held, Series held and Selected cohort held, then reconcile fiscal_queue against access_balance. The final eight use selected originals only, including the 21 December Teramo file. A digest read proves content equality only. It does not repair missing capture provenance. Terni seat and date caches reproduce the frozen A/B/E membership only. Never export those values from fiscal replay. Names and fiscal identifiers must be literal. DOC comparisons use the existing independent readers before accepting either role. No database or public release action follows.
 
 The national audit uses existing main push triggers, UTC and evidence-archive read access for the additional checks. Word readers are installed before the protected step. No new scheduler. Revert via a reviewed PR. Recheck both evidence and access snapshots if any binding changes.
+
+### Residual verification after #967
+
+[Audit on 1162c48](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52365038231/job/161966422540) matched all 79,728 cards to audited series. Among 5,360 minimal positions, 4,130 had detailed coverage, 266 receipt only and 964 remained open. These are aggregate partitions, not person-level links. Recompute on main.
+
+- Novara 254. [Independent recapture](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51960419292/job/160652169695) on 26 December matches the 21 December applicant selection byte for byte. Bind its exact catalogue receipt and timestamp. Never advance the reference date from this comparison.
+- Rovigo 327. Use the approved single-gap algorithm directly, and keep applicant and listing results separate. Never import counts from the successor.
+- Terni 383. The original XML and workbook reader agree on the cached seat used by frozen membership. Do not rely on that cache for fiscal evidence. Hold computed names or identifiers and conflicting codes.
