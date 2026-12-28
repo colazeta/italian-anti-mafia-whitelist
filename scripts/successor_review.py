@@ -48,13 +48,13 @@ PINS = {
          "/sites/default/files/3/2026-12/el_impr_richiedenti_prime-iscrizioni.doc",
          "46d88a802bac3664f30bcff6f714f02420cdd987523db03517a480561ca9f764", 400896),
     )),
-    "treviso": ("2026-12-16T15:46:59.064368+00:00", None, "expansion", (
+    "treviso": ("2026-12-28T13:35:44.017242+00:00", None, "expansion", (
         ("listed", "/it/prefetture/treviso/evidenza/white-list",
-         "ca3e7be1a6793ba126647b6787742609e7158ef307c4a027478bbd83600f30d2", 126760,
-         "/sites/default/files/95/2026-12/imprese-iscritte-nella-white-list-15.12.26.pdf",
-         "a5927f45ab686a07a51e78ce23c3db76a8e3b0da51bd6050872d0d84be3ad3f8", 812364),
+         "0e7685a1cb1247ab20e14d0136408c889abbaf4d88d5a7e09dd3371833af0cca", 126754,
+         "/sites/default/files/95/2026-12/imprese-iscritte-nella-white-list-23.12.26.pdf",
+         "1668264de7b1b63284171388e95ecb49c6b7a616a900bf4ece9869afc4a4c78b", 808927),
         ("applicant", "/it/prefetture/treviso/evidenza/white-list",
-         "ca3e7be1a6793ba126647b6787742609e7158ef307c4a027478bbd83600f30d2", 126760,
+         "0e7685a1cb1247ab20e14d0136408c889abbaf4d88d5a7e09dd3371833af0cca", 126754,
          "/sites/default/files/95/2026-11/imprese-in-attesa-d-iscrizione-nella-white-list-19.11.26.pdf",
          "0c6a6caa39ea0d4f954d3855ea5ae4aff87be4e51f27aa87a07b490c530ab20d", 220111),
     )),

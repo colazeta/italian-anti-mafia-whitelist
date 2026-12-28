@@ -145,11 +145,35 @@ def test_successor_pins_have_distinct_population_originals_and_no_edition_day(au
     when, day, purpose, pins = review.PINS[authority]
     from white_list_archive.acquisition.paired_intake import PAIRS
     assert {pin[0]: pin[5:] for pin in pins} == PAIRS[authority]
-    assert when.startswith("2026-12-18" if authority == "latina" else "2026-12-16")
+    assert when.startswith("2026-12-18" if authority == "latina" else "2026-12-28")
     assert day is None and purpose == "expansion"
     assert {p[0] for p in pins} == {"listed", "applicant"}
     assert len({p[5] for p in pins}) == 2
     assert all(len(p[5]) == 64 and p[6] > 0 for p in pins)
+
+
+def test_treviso_current_replay_and_capture_binding_are_the_same_pair():
+    from pathlib import Path
+    from white_list_archive.acquisition.paired_intake import _TREVISO_DATE_HYPOTHESES
+    import json
+    when, day, purpose, pins = review.PINS["treviso"]
+    assert when == "2026-12-28T13:35:44.017242+00:00"
+    assert day is None and purpose == "expansion"
+    by_role = {p[0]: p for p in pins}
+    assert by_role["listed"][1:4] == by_role["applicant"][1:4] == (
+        "/it/prefetture/treviso/evidenza/white-list",
+        "0e7685a1cb1247ab20e14d0136408c889abbaf4d88d5a7e09dd3371833af0cca", 126754)
+    assert by_role["listed"][5:] == (
+        "1668264de7b1b63284171388e95ecb49c6b7a616a900bf4ece9869afc4a4c78b", 808927)
+    rows = json.loads(Path("data/source_registry/reviewed_capture_bindings.json").read_text())["bindings"]
+    actual = {r["population_scope"]: r for r in rows if r["authority_key"] == "treviso"}
+    assert set(actual) == set(by_role) == {"listed", "applicant"}
+    for role, pin in by_role.items():
+        assert actual[role]["url"] == review.HOST + pin[4]
+        assert (actual[role]["sha256"], actual[role]["byte_size"]) == pin[5:]
+        assert actual[role]["landing_url"] == review.HOST + pin[1]
+    # The filename dates remain independent hypotheses only, never editions.
+    assert _TREVISO_DATE_HYPOTHESES == {"listed": "2026-12-23", "applicant": "2026-11-19"}
 
 
 def test_teramo_pins_match_exact_bounded_original_and_remain_undated():
