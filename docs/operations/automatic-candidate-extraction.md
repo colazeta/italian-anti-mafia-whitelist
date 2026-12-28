@@ -344,3 +344,36 @@ quarantine. A retained refusal still fails the worker. Compare new and reused
 quarantines and unverified attempts separately. The next normal robot-triggered
 run must be checked independently of push acceptance. No automatic release.
 Rollback by reviewed revert, retaining all prior private receipts.
+
+## Bilancio riproducibile di un tentativo
+
+Dalla radice del repository eseguire con Python 3 e gh autenticato in lettura
+
+```sh
+python research/candidate_balance.py 52385071265 1
+```
+
+Sostituire entrambi i numeri con run e tentativo del trasformatore. Il
+[controllo](../../research/candidate_balance.py) legge metadati e log da GitHub
+Actions. Richiede main, quattro partizioni distinte dello stesso tentativo,
+lo stesso commit, rendiconti privati verificati e conti coerenti. I log
+vengono elaborati in memoria con la normale cache locale di gh. Non allegare
+i log al rapporto. Se mancano dati o cambia il formato, il comando si ferma.
+Controllare i singoli job prima di usare un altro canale di lettura autorizzato.
+Uno zero non può sostituire un log mancante.
+
+Il codice di uscita riguarda il calcolo del bilancio. Verificare sempre
+`transform_succeeded` ed esito delle singole fasi. La misura riguarda solo
+i candidati privi di associazione. Un tentativo nuovo conta una volta tra
+estrazioni, allegati nuovi da esaminare, nuove quarantene ed esiti non verificati.
+Il totale delle quarantene comprende anche i riusi e i tentativi non verificati.
+Le letture di righe nuove e riusate rimangono separate. I conteggi dei due
+gruppi non identificano imprese distinte. Le righe di griglia trattenute
+restano fuori dalle righe estratte. Due esecuzioni possono esaminare file
+diversi, anche con lo stesso numero di tentativi. Nessuna autorizzazione
+di pubblicazione discende dal bilancio.
+
+Eseguire `pytest -q tests/test_candidate_balance.py` per verificare anche
+rifiuto di tentativi misti, riepiloghi incompleti e conteggi incoerenti.
+Nessuna nuova pianificazione o scrittura. Per rimuovere il controllo basta
+una PR di revert revisionata.
