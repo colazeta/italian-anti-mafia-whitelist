@@ -465,3 +465,29 @@ riscontro è esatto attende il completamento. Il nuovo controllo scarica main
 e ripete tutte le verifiche di compatibilità. Nessun recupero di dati dal
 commit sconosciuto, nessuna autorizzazione, nessun invio al pubblico.
 Restano bloccanti le prove mancanti, i rami divergenti e i tentativi falliti.
+
+### Allegati correnti oltre le coppie già riconciliate
+
+Il confronto degli allegati parte da entrambe le esportazioni del registro
+verificate online e dal medesimo stato dei robot usato per la tempestività.
+Funziona anche mentre si prepara il confronto protetto delle coppie.
+Una chiave è un URL distinto nella singola autorità. Per attribuirlo a
+un'impronta servono rilettura corrente, indirizzo risolto, ricevuta di
+acquisizione con identità, dimensione e SHA-256 concordanti. Il riscontro
+nel registro richiede il digest originale nella stessa autorità.
+Un archivio o un derivato richiede un confronto diverso.
+
+Solo sui controlli completi e recenti, la finestra di 48 ore termina al
+tentativo dell'autorità. Distingue collegamenti osservati per la prima
+volta, collegamenti nuovi con impronta fuori dalla selezione e collegamenti
+visti di recente ma non ritrovati. Quest'ultimo segnale non prova il
+ritiro di un documento. Per calcolare i secondi dalla prima osservazione
+all'acquisizione si escludono cronologie incoerenti e URL con più impronte.
+Il tempo si riferisce ai link, compresi quelli non ancora selezionati.
+Non si somma alla misura sulle serie online. I risultati espongono solo
+conteggi, senza URL dei documenti o righe.
+
+Esempio del 28 dicembre su `7e1e656`. Dei 23 link recenti, due di Vicenza
+hanno già la stessa impronta del registro. I restanti 21 in 11 autorità
+comprendono anche formati diversi dello stesso elenco. Solo l'esame della
+fonte può confermare quante edizioni siano effettivamente successive.
