@@ -18,6 +18,8 @@
 
 ## Terni group isolation
 
+[Capture evidence from #735](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51959544116/job/160649426035) verifies the byte-identical workbook captured on 26 December for the selection observed on 21 December. Keep both timestamps. Bind the catalogue receipt and exact digest before the group audit. Check #808 for the integrated result.
+
 [Audit on 721c2f6](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52370791000/job/161986171435) confirmed all 327 Rovigo positions, including five identifier holds. The only remaining series at that point was Terni. The exact workbook contains formulas in names as well as fiscal cells. Keep the existing 383-group denominator. If any occurrence has a formula in column A or D, withhold both name and code for that entire group, even when another occurrence is literal. These groups count as inspected exceptions only. Do not treat them as resolved identifiers. Use the latest #808 results for counts.
 
 ## Cell-level exceptions after #969
