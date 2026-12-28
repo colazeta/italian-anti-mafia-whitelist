@@ -109,7 +109,7 @@ def _key(value):
     return "".join(value.split()).lstrip("0")
 
 
-def _count(rows):
+def _count(rows, *, selected=None):
     keys = Counter(_key(r[3]) for r in rows)
     names = Counter(_name(r[0]) for r in rows)
     count = 0
@@ -127,6 +127,8 @@ def _count(rows):
             continue
         if renewal is not None and not start < renewal <= _AS_OF:
             continue
+        if selected is not None:
+            selected.append((name, start.isoformat()))
         count += 1
     return count
 

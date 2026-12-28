@@ -344,8 +344,14 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.equal(await page.locator('#pos-coverage').isVisible(),false);
       const sourceMenu=page.locator('#national-sources summary');
       async function registryTool(id,mobile){
-        const button=page.locator(id);
-        if(await button.isVisible())return button.click();
+        // On narrow screens the desktop button exists during loading and
+        // moves into the sources menu once positions have rendered.
+        const panel=page.locator('#view-registry.active #national-panel[data-ready]');
+        await panel.locator('#pos-query').waitFor();
+        const button=panel.locator(id);
+        const compact=width<=760 && await panel.locator('.public-banner').count()>0;
+        assert.equal(await button.isVisible(),!compact,'Archive and coverage controls must match the settled layout');
+        if(!compact)return button.click();
         if(!await page.locator('#national-sources details').evaluate(el=>el.open))await sourceMenu.click();
         await page.locator('#national-sources '+mobile).click();
       }

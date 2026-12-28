@@ -739,6 +739,9 @@ function drawOverview(minimal){
   const rows=accessBalance(PRESENCES,minimal,PREFECTURES.prefectures);
   const areas=regionalAccess(rows);
   const available=rows.filter(r=>r.series.length);
+  const partial=available.filter(r=>r.series.some(({source})=>(source.coverage??'national')!=='national')).length;
+  if(partial!==PRESENCES.partial_authorities)throw Error('coverage totals');
+  const integral=available.length-partial;
   const observed=PRESENCES.series.filter(s=>s.date_basis==='observation').map(s=>s.reference_date).sort().at(-1);
   const editions=PRESENCES.series.filter(s=>s.date_basis==='source_reference').sort((a,b)=>b.reference_date.localeCompare(a.reference_date));
   const places=new Map(rows.map(r=>[r.key,r.name]));
@@ -761,7 +764,9 @@ function drawOverview(minimal){
       ${measure('Autorità con dati / censite',fmt(available.length)+' / '+fmt(rows.length),'#prefectures')}
     </dl>
     <p class="overview-note">Imprese distinte non calcolate. Una stessa impresa può comparire più volte.
-      <a href="#quality">${fmt(PRESENCES.partial_authorities)} autorità con copertura parziale</a></p>
+    </p>
+    <p class="overview-note" id="overview-coverage">Copertura del registro selezionato: <strong>${fmt(integral)} integrali</strong> · <strong>${fmt(partial)} parziali</strong>.
+      Non attesta la completezza o l’attualità delle fonti ufficiali. <a href="#quality">Verifiche di copertura</a></p>
     <div class="atlas"><section><h2>Consultabilità per regione</h2>
       <p>Schede individuali sul totale delle presenze pubblicate.</p>${regionMap(areas)}
       <details class="coverage"><summary>Edizioni e consultazioni</summary>
@@ -777,10 +782,13 @@ function drawOverview(minimal){
       <section class="editions"><h2>Edizioni più recenti</h2><p>Per data della fonte</p>
         <ul>${recent.map(id=>`<li><a href="#registry/${esc(id)}">${esc(places.get(id))}</a>
           <time>${when(editions.find(s=>s.authority_key===id).reference_date)}</time></li>`).join('')||'<li>Data non disponibile</li>'}</ul>
-        <a href="#history">Confronta le edizioni storiche →</a>
+        <button type="button" class="btn" id="overview-history" aria-haspopup="dialog">Confronta le edizioni storiche →</button>
         <p>Le domande sono distinte dalle iscrizioni. Per la situazione attuale consulta la <a href="#prefectures">fonte ufficiale</a>.</p>
       </section></div>`;
   $('#view-overview form').onsubmit=submitGlobal;
+  $('#overview-history').onclick=()=>registerNotice('Confronto storico',
+    '<p>La consultazione delle edizioni storiche richiede il file nominativo di 113 MB. Vuoi proseguire?</p>',
+    'Apri confronto',()=>activate('history'));
 }
 function submitGlobal(event){
   event.preventDefault();

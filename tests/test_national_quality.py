@@ -101,3 +101,110 @@ def test_late_and_unverifiable_discovery():
     assert "oltre 24 h" in q.build(*args)["authorities"][0]["issues"]
     obs["first_seen_at"] = "2026-12-11T00:01:00Z"
     assert "links_timed" not in q.build(*args)["totals"]
+
+
+def clock_data():
+    args = inputs()
+    resource = args[5]["a"]["resources"]["private"]
+    resource.update(last_checked_at=STAMP)
+    return args, resource
+
+
+def observed_report(args, run="987-1"):
+    return dict(q.build(*args), run=run)
+
+
+def test_same_route_variants_and_reversions():
+    args, resource = clock_data()
+    def state():
+        return observed_report(args)["authorities"][0]["series"][0]["route"]
+    assert state() == "same_bytes"
+    resource["last_checked_at"] = None
+    assert state() == "not_rechecked"
+    resource.update(last_checked_at=STAMP, sha256="e"*64)
+    assert state() == "unconfirmed"
+    resource.update(archived_sha256="e"*64)
+    assert state() == "unconfirmed"
+    resource["capture_history"].append(dict(sha256="e"*64, http_status=200, capture_id="other", captured_at=STAMP))
+    assert state() == "changed_bytes"
+    assert "variante allo stesso URL" in observed_report(args)["authorities"][0]["issues"]
+    assert observed_report(args)["authorities"][0]["series"][0]["edition"] is None
+    args[5]["a"]["resources"]["alias"] = resource
+    assert state() == "multiple_routes"
+
+
+def test_readback_bounds_and_legacy_prior():
+    args, resource = clock_data()
+    previous = observed_report(args)
+    previous["checked_at"] = "2026-12-11T23:59:59+00:00"
+    now = observed_report(args, "988-1")
+    q.attach_readback(now, previous)
+    assert now["readback"]["seen_by_48h"] == 1
+    assert now["readback"]["bounded"] == now["readback"]["also_seen_previously"] == 1
+    proof = now["authorities"][0]["series"][0]["readback"]
+    assert proof["first_run"] == previous["run"] and proof["upper_seconds_from_link"] == 172800
+    assert proof["last_seen"] == STAMP
+    next_report = observed_report(args, "989-1")
+    q.attach_readback(next_report, now)
+    assert next_report["authorities"][0]["series"][0]["readback"] == proof
+    previous["checked_at"] = "2026-12-12T00:00:00+00:00"
+    q.attach_readback(now, previous)
+    assert now["readback"]["seen_by_48h"] == 0
+    assert "late" not in str(now["readback"])
+
+
+@pytest.mark.parametrize("k,v",[("role","applicant"), ("sha256","c"*64), ("url","https://other.invalid"),
+                               ("observation","2026-12-09"), ("presences",3), ("register","other")])
+def test_changed_selection_does_not_inherit_date(k,v):
+    args, _ = clock_data()
+    previous = observed_report(args)
+    previous["authorities"][0]["series"][0][k] = v
+    now = observed_report(args, "988-1")
+    q.attach_readback(now, previous)
+    assert not now["readback"]["also_seen_previously"]
+    assert now["authorities"][0]["series"][0]["readback"]["first_run"] == "988-1"
+
+
+def test_unprovable_intervals_and_bad_state():
+    args, resource = clock_data()
+    now = observed_report(args)
+    q.attach_readback(now, None)
+    assert now["readback"]["bounded"] == 1 and not now["readback"]["seen_by_48h"]
+    for value in ["2026-11-01T00:00:00Z", "2026-12-10T12:05:00Z"]:
+        previous = dict(observed_report(args),checked_at=value)
+        q.attach_readback(now, previous)
+        assert not now["readback"]["bounded"]
+    for key, value in [("run","untrusted"), ("checked_at","2027-01-01T00:00:00Z"), ("schema_version",99)]:
+        with pytest.raises(ValueError):
+            q.attach_readback(now, dict(previous, **{key:value}))
+
+
+def test_previous_report_reads_only_blob(monkeypatch, tmp_path):
+    import subprocess
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+    def git(*args):
+        subprocess.run(["git",*args], check=True, capture_output=True)
+    git("init")
+    assert q.previous_report() is None
+    f = tmp_path / "qualita.json"
+    f.write_text('{"run":"987-1"}')
+    git("add", "qualita.json")
+    git("-c","user.name=test","-c","user.email=test@example.org","commit","-m","fixture")
+    git("update-ref","refs/remotes/origin/robot-state","HEAD")
+    f.write_text("invalid")
+    assert q.previous_report() == {"run":"987-1"}
+    monkeypatch.delenv("GITHUB_ACTIONS")
+    assert q.previous_report() is None
+
+
+def test_all_landing_pages_and_selection_links():
+    args, _ = clock_data()
+    args[3][0]["landing_pages"].append("https://example.org/extra")
+    report = dict(observed_report(args), revision="b"*40, selector="release")
+    q.attach_readback(report, None)
+    assert "[2](https://example.org/extra)" in q.markdown(report)
+    assert "[a-listed](https://example.org/a)" in q.markdown(report)
+    args[3][0]["landing_pages"].append("https://example.org/)|unsafe")
+    with pytest.raises(ValueError):
+        q.markdown(report)
