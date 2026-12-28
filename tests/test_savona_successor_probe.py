@@ -48,11 +48,47 @@ def test_bad_structure_reports_only_stage_and_never_admits(monkeypatch, change, 
     docs = pin(monkeypatch, listed=_pdf("listed", **args))
     got = probe.candidate_profile(docs)
     assert got["failure_stages"] == {"pair" if stage == "footer_date_disagreement" else "listed": stage}
-    assert set(got) == {"failure_stages", "distribution", "publication_approved", "integral_approved", "profile_approved"}
-    assert all(value is False for k, value in got.items() if k != "failure_stages")
+    assert "profiles" not in got and "unconfirmed_authority_physical_census" not in got
+    assert all(got[k] is False for k in ("distribution", "publication_approved", "integral_approved", "profile_approved"))
+    if stage == "authority_readback":
+        assert not got["authority_checks"]["listed"]["conflict_excluded"]
     physical = first_edition.inspect({"authority_key": "savona"}, {}, None, {}, docs)
     assert physical == {"state": "unverified", "at": "originals", "successor_probe": got}
 
+
+
+@pytest.mark.parametrize("clue", ["exact_authority_clue", "unavailable", "not_found", "conflicting_role_clue"])
+def test_missing_text_authority_never_promotes_but_balances_physical_rows(monkeypatch, clue):
+    docs = pin(monkeypatch)
+    real = probe.sv._second_reading
+    def no_positive(raw, page, boundary):
+        got = real(raw, page, boundary)
+        return dict(got, literal_authority=False, spaced_authority_clue=False)
+    monkeypatch.setattr(probe.sv, "_second_reading", no_positive)
+    monkeypatch.setattr(probe.sv.qa, "_savona_december_optical_authority", lambda *_: clue)
+    got = probe.candidate_profile(docs)
+    assert got["failure_stages"] == {"listed": "authority_readback", "applicant": "authority_readback"}
+    assert "profiles" not in got
+    assert all(got[k] is False for k in ("distribution", "publication_approved", "integral_approved", "profile_approved"))
+    assert all(v["optical_clue"] == clue and v["conflict_excluded"] and not v["both_positive"]
+               for v in got["authority_checks"].values())
+    if clue == "conflicting_role_clue":
+        assert "unconfirmed_authority_physical_census" not in got
+    else:
+        assert got["unconfirmed_authority_physical_census"]["listed"]["document_positions"] == 2
+        assert got["unconfirmed_authority_physical_census"]["applicant"]["document_positions"] == 1
+    assert all(value not in repr(got) for value in ("PRIVATE", "12345678903", "private@email"))
+
+
+def test_failed_independent_reader_does_not_attempt_optical_or_rows(monkeypatch):
+    docs = pin(monkeypatch)
+    def fail(*args):
+        raise ValueError("private source details")
+    monkeypatch.setattr(probe.sv, "_second_reading", fail)
+    monkeypatch.setattr(probe.sv.qa, "_savona_december_optical_authority", lambda *_: pytest.fail("must stop"))
+    got = probe.candidate_profile(docs)
+    assert not got["authority_checks"]["listed"]["pdfium_available"]
+    assert "unconfirmed_authority_physical_census" not in got and "private source details" not in repr(got)
 
 def test_both_roles_are_checked_and_exception_text_is_not_emitted(monkeypatch):
     docs = pin(monkeypatch)
@@ -74,10 +110,14 @@ def test_unbound_bytes_never_reach_reader(monkeypatch):
         assert probe.candidate_profile(bad) is None
 
 
-@pytest.mark.parametrize("failed_profile", [False, True])
+@pytest.mark.parametrize("failed_profile", [False, True, "missing_positive"])
 def test_successor_receipt_never_produces_a_trial_or_linked_edition(monkeypatch, failed_profile):
     from white_list_archive.acquisition import first_delivery
-    docs = pin(monkeypatch, listed=_pdf("listed", authority="Prefettura di Torino") if failed_profile else None)
+    docs = pin(monkeypatch, listed=_pdf("listed", authority="Prefettura di Torino") if failed_profile is True else None)
+    if failed_profile == "missing_positive":
+        real = probe.sv._second_reading
+        monkeypatch.setattr(probe.sv, "_second_reading", lambda *args: dict(real(*args), literal_authority=False, spaced_authority_clue=False))
+        monkeypatch.setattr(probe.sv.qa, "_savona_december_optical_authority", lambda *_: "exact_authority_clue")
     physical = first_edition.inspect({"authority_key": "savona"}, {}, None, {}, docs)
     base = "https://prefettura.interno.gov.it"
     bindings = [

@@ -21,3 +21,17 @@ when one fails. No exception messages, source cells, partial profiles,
 new approval, selected edition, or distribution result are emitted.
 Unmatched bytes still receive no diagnostic and cannot reach the reader.
 The existing physical and delivery gates remain unchanged.
+
+## Independent authority readback on the new pair
+
+Protected run 52249462745 (job 161577317279, 28 December 07:41 UTC)
+identified authority_readback as the first failed gate for both exact
+originals. The next probe reports fixed boolean signals separately for the
+text and PDFium readers. An unavailable reader or a conflicting authority
+continues to veto further work. When both readers are available and no
+conflict is detected, but the positive authority clue is absent, the
+existing bounded optical reader may provide an additional clue. Such a
+case remains unverified even if OCR finds the authority; the physical
+row counts may be established separately under an explicitly unconfirmed
+authority census, with no admitted profile, edition approval or release.
+Conflicting optical role evidence also stops the census.
