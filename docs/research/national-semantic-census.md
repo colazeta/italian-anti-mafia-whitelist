@@ -249,3 +249,9 @@ Per gli XLSX candidati di serie ordinarie, la seconda lettura dopo un rifiuto de
 L’audit riservato riproduce i due PDF di #650 con il lettore della stessa edizione. Verifica le impronte delle righe, la selezione corrente e i riferimenti univoci prima del salvataggio. Le 1.913 righe settoriali corrispondono a 806 posizioni. Le 31 istanze restano separate. I campi fiscali originali restano disponibili anche quando la lettura strutturata è incompleta. Nessun aggiornamento dello stato amministrativo o della pubblicazione nominativa.
 
 La seconda lettura di PDF e XLSX candidati riconosce ulteriori varianti esplicite delle intestazioni. Se coesistono date di domanda e di iscrizione, la tabella resta in verifica. Il confronto tra cicli riguarda lotti potenzialmente diversi.
+
+### Reggio Calabria · osservazione del 21 dicembre 2026
+
+Le 669 richieste documentate sono separate dalle iscrizioni. L'audit verifica la cattura catalogata, la colonna fiscale, il conteggio e l'impronta della proiezione esistente. Conserva nel deposito riservato il campo fiscale originale anche quando non è interpretabile. Nessuna attribuzione automatica del tipo di identificativo numerico.
+
+Il controllo puntuale [review-914] sul push di integrazione usa solo dati storici da Git e codice corrente. Riproduce il turno UTC del 28 dicembre del ciclo 52311623179, controlla 24 ricevute e rilegge i 17 rifiuti. La coppia partizione e progressivo individua il tentativo nel lotto. Le righe di codice nei risultati si riferiscono alla revisione che esegue il controllo. Nessuna modifica delle ricevute o delle decisioni di pubblicazione.
