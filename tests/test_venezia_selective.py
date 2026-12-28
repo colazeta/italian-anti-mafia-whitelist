@@ -1,3 +1,4 @@
+from collections import Counter
 from copy import deepcopy
 from datetime import date
 import json
@@ -83,3 +84,36 @@ def test_replay_needs_two_complete_verified_populations():
     assert "request" not in first_delivery.route(other, *args)[1]
     with pytest.raises(ValueError):
         selective.config("venezia", "listed", "2026-12-17")
+
+
+@pytest.mark.parametrize("role,values,header,reason", [
+    ("listed", LIST[:5]+("19-dic-26", "01-dic-27", ""), LISTED, "first_date_after_document"),
+    ("listed", LIST[:5]+("01/12/1999", "01-dic-27", ""), LISTED, "first_date_before_supported_window"),
+    ("listed", LIST[:5]+("01-dic-25", "10-dic-26", ""), LISTED, "both_dates_before_document"),
+    ("applicant", REQ[:-1]+("19/12/2026",), APPLICANT, "first_date_after_document"),
+    ("applicant", REQ, APPLICANT[:-1]+("Data",), "applicant_date_label_unbound"),
+])
+def test_calendar_categories_preserve_closed_gate(role, values, header, reason):
+    row = v.vi._Row(1, 1, values, True, header)
+    witness = v.vi._witness(row, role)
+    assert witness
+    assert v._calendar_hold_reason(row, role, DAY, witness) == reason
+    assert v._item(row, role, DAY, True)[4] == "calendar"
+
+
+def test_calendar_diagnostic_preserves_items_and_excludes_prior_holds():
+    old = LIST[:5]+("01-dic-25", "10-dic-26", "")
+    future = LIST[:5]+("19-dic-26", "01-dic-27", "")
+    # Invalid date is a fields hold, not a calendar hold.
+    invalid = LIST[:-2]+("31-feb-27", "")
+    raw = _pdf("listed", [LIST, old, future, invalid], ("18/12/2026",), pagination=False)
+    baseline = v._items(raw, "listed", 1, 4, DAY)
+    counts = Counter()
+    items = v._items(raw, "listed", 1, 4, DAY, counts)
+    assert items == baseline
+    assert counts == {"both_dates_before_document": 1, "first_date_after_document": 1}
+    cfg = dict(selective.config("venezia", "listed"), expected_source_rows=4)
+    records, partition = selective.partition(cfg, items)
+    assert sum(counts.values()) == partition["calendar"]
+    assert (records, partition) == selective.partition(cfg, baseline)
+    assert "EXAMPLE" not in repr(counts) and "12345678903" not in repr(counts)

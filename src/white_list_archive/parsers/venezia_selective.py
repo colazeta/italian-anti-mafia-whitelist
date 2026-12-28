@@ -80,6 +80,21 @@ def _agrees(row, layer, width, height):
     return True
 
 
+def _calendar_hold_reason(row, role, day, witness):
+    """Disjoint non-semantic reasons, after a valid ordered date witness."""
+    cells = tuple((v or "").strip() for v in row.cells)
+    stamps = [vi._parse(vi._DATE.fullmatch(cells[i])) for i in witness[1]]
+    if stamps[0] < date(2000, 1, 1):
+        return "first_date_before_supported_window"
+    if stamps[0] > day:
+        return "first_date_after_document"
+    if role == "listed" and stamps[1] < day:
+        return "both_dates_before_document"
+    if role == "applicant" and not vi._bound_dates(row, role, witness[1]):
+        return "applicant_date_label_unbound"
+    return None
+
+
 def _item(row, role, day, agreed):
     locator = f"page-{row.page}!group-{row.ordinal}"
     cells = tuple((v or "").strip() for v in row.cells)
@@ -104,10 +119,7 @@ def _item(row, role, day, agreed):
         return hold("reader")
     # Use the two ordered dates as an exclusion test only. The listed
     # headings cannot support attributing individual event dates.
-    stamps = [vi._parse(vi._DATE.fullmatch(cells[i])) for i in witness[1]]
-    if not date(2000, 1, 1) <= stamps[0] <= day or (role == "listed" and stamps[1] < day):
-        return hold("calendar")
-    if role == "applicant" and not vi._bound_dates(row, role, witness[1]):
+    if _calendar_hold_reason(row, role, day, witness):
         return hold("calendar")
     if not re.fullmatch(r"[0-9]{11}", cells[ids[0]]) or not vi.valid_number(number):
         return hold("identity")
@@ -119,7 +131,7 @@ def _item(row, role, day, agreed):
     return locator, name, number, "listed" if role == "listed" else "pending", "", ""
 
 
-def _items(raw, role, pages, total, day):
+def _items(raw, role, pages, total, day, calendar_counts=None):
     with pdfplumber.open(BytesIO(raw)) as pdf:
         if len(pdf.pages) != pages:
             raise ValueError("Venezia PDF page count changed")
@@ -140,15 +152,21 @@ def _items(raw, role, pages, total, day):
                 w, h = page.get_size()
                 for row in group:
                     agreed = page.get_rotation() == 0 and _agrees(row, layer, w, h)
-                    result.append(_item(row, role, day, agreed))
+                    item = _item(row, role, day, agreed)
+                    if calendar_counts is not None and item[4] == "calendar":
+                        reason = _calendar_hold_reason(row, role, day, vi._witness(row, role))
+                        if not reason:
+                            raise ValueError("Unclassified Venezia calendar hold")
+                        calendar_counts[reason] += 1
+                    result.append(item)
     return result
 
 
-def read(raw, cfg):
+def read(raw, cfg, *, calendar_counts=None):
     from .selective import partition
     role = cfg["population_scope"]
     _, _, digest, size, _ = next(pin for pin in vi._DEC18 if pin[0] == role)
     if len(raw) != size or sha256(raw).hexdigest() != digest or cfg["reference_date"] != DAY:
         raise ValueError("Unverified Venezia original")
     pages, total, _ = PROFILE[role]
-    return partition(cfg, _items(raw, role, pages, total, date.fromisoformat(DAY)))
+    return partition(cfg, _items(raw, role, pages, total, date.fromisoformat(DAY), calendar_counts))

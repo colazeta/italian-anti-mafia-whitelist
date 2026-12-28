@@ -63,4 +63,23 @@ Il [riesame del 19 dicembre](https://github.com/colazeta/italian-anti-mafia-whit
 
 Le prime sei cause di sospensione si escludono a vicenda. La loro somma più le candidate ricostruisce i gruppi di origine. La colonna finale è un sottoinsieme delle candidate. Restano fuori dalla proiezione locale 1.119 e 141 gruppi. Le esclusioni per data non attestano cessazioni, rigetti o altre vicende amministrative. Le ripetizioni per attività impediscono di interpretare i conteggi come numero di imprese. Vietato trasferire gli esiti alla versione successiva senza una nuova verifica.
 
-La prova integrata deve ancora essere riprodotta sull’archivio. L’eventuale decisione societaria richiede una ricevuta verificata e resta distinta dalla diffusione del registro integrale.
+La [rilettura protetta del 28 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52275019643/job/161661276273) ha riprodotto i conteggi e le impronte delle osservazioni. La distinta [decisione documentaria](../publication/venezia-documentary-2026-12-18.md) ha selezionato 1.750 presenze, conservando le 662 schede societarie già approvate. Non certifica la copertura integrale o gli stati amministrativi individuali.
+
+### Venezia: distinguere la cronologia dai campi non riconosciuti
+
+La prova del 19 dicembre ha sospeso 798 gruppi delle iscritte e uno delle
+richiedenti al primo controllo temporale. La stessa ricevuta conta 724 date
+successive al documento nelle iscritte: una coppia ordinata con prima data
+successiva richiede due di queste occorrenze. Ne segue un limite superiore di
+362 gruppi del primo tipo e almeno 436 sospensioni per gli altri motivi di
+calendario, non una loro quantificazione esatta. Per le sole impronte del 18 dicembre,
+la nuova diagnosi ripartisce questi gruppi (non quelli già sospesi per struttura,
+campi o lettori discordanti) fra prima data prima del 2000, prima data successiva
+al documento, entrambe le date precedenti al documento o etichetta della data
+della domanda non attribuita. Le categorie sono disgiunte e devono quadrare con
+la partizione originaria. Le date delle iscritte rimangono prive di attribuzione
+semantica: entrambe precedenti al documento non significa cancellazione,
+scadenza amministrativa certa o assenza dall'elenco. Il rapporto emette soltanto
+conteggi per categoria, nessuna data individuale o identificativo; non cambia
+la partizione, gli stati, i campi, la versione delle osservazioni o la scelta
+per la pubblicazione. Serve una nuova rilettura protetta sul codice integrato.
