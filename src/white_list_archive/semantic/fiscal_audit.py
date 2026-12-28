@@ -111,7 +111,7 @@ def receipt(item):
     return 0, 0
 
 
-def reconcile(authorities, series, records):
+def reconcile(authorities, series, records, supplement=()):
     from white_list_archive.publishing.structural_rows import excluded
     from white_list_archive.semantic.ferrara_sections import section_link
 
@@ -125,6 +125,13 @@ def reconcile(authorities, series, records):
             row = dict(row, identifiers=[], identifier_field_raw="")
         groups[key(row)].append(row)
         history.append(row)
+    extra = defaultdict(list)
+    for row in supplement:
+        k = key(row)
+        if k in groups:
+            raise ValueError("Duplicate observation cohort")
+        extra[k].append(row)
+    groups.update(extra)
     by_area = {a: [] for a in authorities}
     totals = Counter()
     private = Counter()
@@ -145,6 +152,9 @@ def reconcile(authorities, series, records):
             private[k[0]] += count
             passed[k[0]] += valid
 
+    if extra.keys() - seen:
+        raise ValueError("Unselected supplement")
+
     def summary(rows, total):
         return dict(measure(rows), presences=total, unmeasured=total-len(rows))
 
@@ -158,7 +168,7 @@ def reconcile(authorities, series, records):
     return dict(authorities=areas, selected=active, historical=measure(history))
 
 
-def main(path):
+def main(path, *, supplement=()):
     from white_list_archive.publishing import presences
     from white_list_archive.semantic.national_census import census
 
@@ -166,14 +176,14 @@ def main(path):
     checked = census(raw=raw)
     sources = json.loads(presences.exports(Path("data/publication"), raw)["presenze.json"])
     areas = [a["authority_key"] for a in checked["authorities"]]
-    result = reconcile(areas, sources["series"], json.loads(raw)["records"])
+    result = reconcile(areas, sources["series"], json.loads(raw)["records"], supplement)
     if len(result["authorities"]) != 106 or result["selected"]["presences"] != sources["total"]:
         raise ValueError("National reconciliation failed")
     print("Fiscal edition", checked["summary"]["archive_tag"])
     for group in ("selected", "historical"):
         print(group, json.dumps(result[group], sort_keys=True))
     with open(os.environ.get("GITHUB_STEP_SUMMARY", os.devnull), "a") as out:
-        print("## Audit fiscale nazionale\n", file=out)
+        print("## Audit fiscale nazionale" + (" con Brescia verificata" if supplement else " di base") + "\n", file=out)
         print("Serie correnti confrontabili con lo storico. Ricevute riservate separate dai conteggi di dettaglio. Pending indica le altre righe da verificare. "
               "CF e IVA richiedono evidenza specifica. Nessuna attribuzione di titolarità.\n", file=out)
         fields = ["presences", "pending", "receipt_rows", "receipt_numeric_pass", "rows", "names", "with_token", "cf", "vat", "both",
