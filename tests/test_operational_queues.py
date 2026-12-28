@@ -402,6 +402,7 @@ def test_superseded_only_on_new_export_inputs(monkeypatch):
         assert "docs/publication/societa/editions/savona-2026-12-23.json" in paths
         assert "data/publication/documentary/venezia-2026-12-18.json" in paths
         assert "data/publication/documentary/vibo-listed-2026-12-28.json" in paths
+        assert "data/publication/documentary/vicenza-2026-12-28.json" in paths
 
 
 def test_age_and_last_attempt_are_not_publication_lag():

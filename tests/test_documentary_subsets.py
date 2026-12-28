@@ -138,12 +138,12 @@ EXPANDED = {
     'varese-listed-observed-20261226': ('varese', 'listed', '2026-12-26', 199,
         'semantic', '887fc1b34da457f43db23409250e9e3c4e228e5e3065435eac119b572886a2b0',
         'https://prefettura.interno.gov.it/it/prefetture/varese/evidenza/white-list'),
-    'vicenza-listed-observed-20261221': ('vicenza', 'listed', '2026-12-21', 266,
-        'raw', '1742e122f107470d29257734722175ad02aa6dc7b036e2dc4f432d3bac53ef89',
-        'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_3.xlsx'),
-    'vicenza-observed-20261221': ('vicenza', 'applicant', '2026-12-21', 91,
-        'raw', '00c791dac8791a7b48c0aec05154f3bc23793d68f885dfc7c8ab54b6166a3916',
-        'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_5.xlsx'),
+    'vicenza-listed-observed-20261228': ('vicenza', 'listed', '2026-12-28', 265,
+        'raw', 'f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5',
+        'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_4.xlsx'),
+    'vicenza-observed-20261228': ('vicenza', 'applicant', '2026-12-28', 95,
+        'raw', '20fa6c78c683dc39d89005c944e99e60cb7b579500cbb485cd7538c714c68327',
+        'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_6.xlsx'),
 }
 
 
@@ -201,4 +201,25 @@ def test_vibo_two_roles_are_aggregate_only(monkeypatch):
     assert minimal['series']=={
         'vibo-valentia-listed-observed-20261228':dict(date='2026-12-28',cells={'documented_listing':116}),
         'vibo-valentia-observed-20261226':dict(date='2026-12-26',cells={'documented_request':218}),
+    }
+
+
+def test_vicenza_pair_replaces_both_old_observations_without_individuals(monkeypatch):
+    from white_list_archive.publishing import documentary_depth
+    folder = Path(__file__).resolve().parents[1] / 'data/publication'
+    national = json.loads(presences.exports(folder)['presenze.json'])
+    rows = [r for r in national['series'] if r['authority_key'] == 'vicenza']
+    assert len(rows) == 2 and sum(r['presences'] for r in rows) == 360
+    assert {r['population_scope'] for r in rows} == {'listed', 'applicant'}
+    previous = documentary_depth.VICENZA_PREVIOUS
+    assert sum(v[2] for v in previous.values()) == 357
+    assert not {v[0] for v in previous.values()} & {r['source_key'] for r in rows}
+    assert observations.OBSERVATIONS['vicenza']['sha256'] == previous['applicant'][4]
+    monkeypatch.setattr(presences,'SELECTION',{})
+    monkeypatch.setattr(presences,'exports',lambda *a: {'presenze.json':presences.encode(dict(series=rows,total=360))})
+    minimal = json.loads(minimal_positions.render(folder,b'{"records":[]}',{'series':[]}))
+    assert minimal['minimal']==360 and minimal['corporate']==0
+    assert minimal['series']=={
+        'vicenza-listed-observed-20261228':dict(date='2026-12-28',cells={'documented_listing':265}),
+        'vicenza-observed-20261228':dict(date='2026-12-28',cells={'documented_request':95}),
     }
