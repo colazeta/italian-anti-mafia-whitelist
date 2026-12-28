@@ -89,7 +89,7 @@ def checked(body, path, pin):
 
 def fetch(sha, entry):
     url = f'{REPO}/releases/download/companies-{sha}/{sha}.json'
-    body = snapshot.download(url, entry[1]['corporate_projection']['bytes'])
+    body = read_release(url, entry[1]['corporate_projection']['bytes'])
     return checked(body, *entry)
 
 
@@ -156,7 +156,7 @@ def checked_extra(body):
 
 def fetch_extra():
     url = f"{REPO}/releases/download/companies-{EXTRA_SHA}/{EXTRA_SHA}.json"
-    return checked_extra(snapshot.download(url, EXTRA_BYTES))
+    return checked_extra(read_release(url, EXTRA_BYTES))
 
 
 def missing_extra():
@@ -605,7 +605,6 @@ def retain(directory):
             notes = (f"Indice parziale delle società. {pin['corporate_projection']['corporate']} presenze societarie. "
                      f"Fonti, limiti e verifica {REPO}/blob/{os.environ['GITHUB_SHA']}/{ROOT}/editions/{trial.stem}.md")
         # On retry, skip a release only after verifying the exact payload.
-        documentary = sha in (NAMES_SHA, SMALL_SHA) or sha in PDF_SERIES_ASSETS
         def verify_remote():
             if sha == SMALL_SHA:
                 fetch_small()
@@ -636,7 +635,9 @@ def retain(directory):
                             '--notes',notes],check=True)
         except subprocess.CalledProcessError:
             print("Release creation failed. Checking for a verified concurrent publication.")
-        attempts = 9 if documentary else 5
+        # All newly retained assets can take time to reach the public CDN.
+        # Retry only HTTP 404 within a finite budget, never digest failures or 403.
+        attempts = 9
         for attempt in range(attempts):
             try:
                 verify_remote()
