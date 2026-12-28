@@ -92,3 +92,19 @@ def test_private_hold_is_tied_to_its_original_cell(audit):
     assert held[0]["row"] == 3 and held[0]["status"] == "update"
     assert held[0]["columns"][1] == "C" and not held[0]["fiscal"]
     assert "Impresa" not in str(profile)
+
+
+def test_shifted_cells_keep_literal_provenance_and_skip_expressions(audit):
+    raw, cfg = sample(audit)
+    doc = openpyxl.load_workbook(io.BytesIO(raw))
+    doc.active.append(["MT", "Other", "Impresa A", '="01234567897"', "IN AGGIORNAMENTO",
+                       "=1+2", 12345678903])
+    stream = io.BytesIO()
+    doc.save(stream)
+    held = []
+    rows, profile = audit.inspect(stream.getvalue(),"listed",cfg,held=held)
+    assert "literal_cells" not in rows[0]["source_fields"]["confirmed"]
+    assert len(held) == profile["held"] == 1
+    cells = held[0]["literal_cells"]
+    assert cells["D"] == "01234567897" and cells["C"] == "Impresa A"
+    assert "F" not in cells and cells["G"] == "12345678903"

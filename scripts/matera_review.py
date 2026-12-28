@@ -160,6 +160,16 @@ def inspect(raw, role, cfg, *, held=None):
                 state = STATUSES.get(tags[status[0]], "unknown") if len(status)==1 else "unknown"
                 found[idx,n] = dict(status=state, scheme=scheme, columns=head, name=values[layout[2]],
                                     fiscal=values[layout[1]], row=n, sheet=idx)
+                if held is not None:
+                    # Only literal text and whole numbers verified at the same
+                    # address by both readers. Never evaluate spreadsheet code.
+                    literal_cells = {}
+                    for j, cell in enumerate(line):
+                        column = openpyxl.utils.get_column_letter(j+1)
+                        text = str(cell.value) if cell.data_type == "n" and type(cell.value) is int else values[j]
+                        if text and grids[idx].get(column+str(n)) == text:
+                            literal_cells[column] = text
+                    found[idx,n]["literal_cells"] = literal_cells
                 measured["source_" + state] += 1
     finally:
         book.close()
@@ -169,6 +179,7 @@ def inspect(raw, role, cfg, *, held=None):
         if (facts["name"] != r["name"] or [facts["fiscal"]] != fields["fiscal_cells"]
                 or check(compact(facts["fiscal"]),"cf") != "pass"):
             raise ValueError("Row evidence mismatch")
+        facts.pop("literal_cells", None)
         fields["confirmed"] = facts
         measured[facts["scheme"] + "_valid"] += 1
     positions = [tuple(loc) for loc, reason in parsed.diagnostics["held_positions"]]
