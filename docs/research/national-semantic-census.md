@@ -338,3 +338,33 @@ irraggiungibile resta in sospeso. Confrontare in National semantic census
 le sette voci Source replay e Position backlog by scope con il
 [censimento precedente](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52380941737).
 Controllare anche gli altri ambiti e gli eventuali errori di rete.
+
+### Rilettura delle edizioni con più registri o più righe fisiche
+
+Il modulo `semantic.edition_positions` limita il riscontro a 18 edizioni
+puntuali di 10 autorità. Le 9.823 osservazioni costituiscono il perimetro
+candidato. Solo le righe riscontrate su byte identici e assenti nella base
+di partenza aumentano la copertura. Ricalcolare il saldo con
+`PYTHONPATH=src python scripts/replay_field_evidence.py "$DATA/registry.json"`
+nel job esistente o con `--originals "$ARCHIVE"` su una copia locale
+autorizzata. Servono le dipendenze publication e pdftotext per Cosenza.
+Una risorsa cambiata, non raggiungibile o non verificata resta sospesa.
+
+* Verificare chiave di fonte, autorità, registro, popolazione, lettore, giorno,
+  numero di osservazioni e SHA-256. Conservare separatamente i due registri
+  bolognesi e le tre serie di Pisa. L'ordinale lega l'osservazione, senza
+  assegnarle una coordinata fisica. Confrontare anche il contenuto letterale,
+  comprese sedi, date, attività e stato. Rifiutare l'intera serie se diverge.
+* Ricostruire da tabella e riga le appartenenze multiple di Parma e Cagliari.
+  Per Bolzano verificare i vettori delle sezioni e delle righe DOCX, tenendo
+  distinte le domande. Contare ogni osservazione una volta anche se compare
+  in più sezioni. Rifiutare riusi della stessa riga.
+* Per Bologna, Caltanissetta e Pisa riscontrare la riga nella griglia completa.
+  Per Ancona, Forlì-Cesena, Pesaro e Urbino e le domande di Cagliari limitarsi
+  alla pagina ricavata dai conteggi del lettore nell'ordine del documento.
+  A Cosenza si rileva la pagina iniziale del blocco, anche quando il testo
+  prosegue sulla pagina successiva.
+* Sono pubblicati soltanto conteggi. Nessuna coordinata aggiunta alle schede,
+  nessuna promozione di identificativi e nessun confronto tra imprese.
+  La copertura riguarda la selezione del censimento semantico, distinta dal
+  registro corrente e dalla verifica di ogni singolo campo.
