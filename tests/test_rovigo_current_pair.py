@@ -44,17 +44,18 @@ def test_no_repair_or_overlap_for_documentary_group(mod):
 
 
 def test_parent_read_all_receipts_then_isolate_child(mod,monkeypatch):
-    data={"landing":b"landing","listed":b"listed","applicant":b"applicant"}
+    data={"landing":b"landing","listed":b"listed","applicant":b"applicant","old-listed":b"old-listed","old-applicant":b"old-applicant"}
     def pin(name):
         raw=data[name]
         return ("https://example.test",name,sha256(raw).hexdigest(),len(raw),"2026-12-28T13:00:00+00:00","x")
     monkeypatch.setattr(mod,"LANDING",pin("landing"))
     monkeypatch.setattr(mod,"PINS",{r:pin(r) for r in ("listed","applicant")})
+    monkeypatch.setattr(mod,"PREVIOUS",{r:pin("old-"+r) for r in ("listed","applicant")})
     seen=[]
     def load(p):
         seen.append(p[1]);return data[p[1]],"receipt"
     def child(argv, **kwargs):
-        assert len(seen)==3 and kwargs["env"]=={"PYTHONUTF8":"1"}
+        assert len(seen)==5 and kwargs["env"]=={"PYTHONUTF8":"1"}
         assert kwargs["timeout"]==300 and kwargs["capture_output"]
         class R:stdout=b"{}";returncode=0
         for k,v in data.items(): assert (Path(argv[-1])/(k+".bin")).read_bytes()==v
@@ -75,3 +76,11 @@ def test_current_role_links_must_be_visible(mod):
     raw=f'<html><body><a href="{listed}">Elenco ditte iscritte</a><a href="{app}">Elenco ditte richiedenti</a></body></html>'.encode()
     assert mod.role_evidence(raw)=={"listed":True,"applicant":True}
     assert not mod.role_evidence(raw.replace(b"<a href",b"<a hidden href",1))["listed"]
+
+
+def test_continuity_counts_full_rows_not_substrings(mod):
+    from test_depth_rovigo import _grid, _set
+    old,current=_grid(),_grid()
+    assert mod.continuity(old,current,"applicant") == dict(previous_rows=42,current_rows=42,shared_exact_rows=42,identical=True)
+    _set(current,1,5,"28/12/2026")
+    assert mod.continuity(old,current,"applicant") == dict(previous_rows=42,current_rows=42,shared_exact_rows=41,identical=False)

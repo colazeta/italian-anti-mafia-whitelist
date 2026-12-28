@@ -33,6 +33,17 @@ PINS = {
                   "512ed4ab08806d4abc669305d5614c2e6c08a71d0f04d410a11b494bd0c51ef9",
                   98304, "2026-12-28T13:33:40.800918+00:00", "application/msword"),
 }
+PREVIOUS = {
+    # The exact prior pair already used for documentary 285/42 publication.
+    "listed": (HOST + "/sites/default/files/0/2026-12/elenco-ditte-iscritte-wl_1.doc",
+               "412c97a1-1fc9-44b5-b79f-e79100bd10b5",
+               "35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e",
+               490496, "2026-12-26T00:32:05.213027+00:00", "application/msword"),
+    "applicant": (HOST + "/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-wl_1.doc",
+                  "ba1009cd-0154-454c-b5c1-824a06fada91",
+                  "0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa",
+                  97280, "2026-12-26T00:32:00.278848+00:00", "application/msword"),
+}
 OBSERVED = "2026-12-28"
 
 
@@ -96,7 +107,7 @@ def source_dates(report):
     return result
 
 
-def listed_review(native, docbook):
+def listed_review(native, docbook, landing_role=False):
     physical, readings, report = {}, {}, {}
     veto = []
     summary = {}
@@ -109,8 +120,8 @@ def listed_review(native, docbook):
         veto.extend(legacy._token(" ".join(row)) for row in rows)
         veto.extend(map(legacy._token,paras))
         summary[engine] = dict(physical_rows=len(rows), candidate_rows=census["candidate_rows"],
-                               explicit_role=bool(census["role_cue"] and census["authority_cue"]
-                                                  and not census["explicit_empty_cue"]),
+                               explicit_role=bool(census["role_cue"] and not census["explicit_empty_cue"]),
+                               document_authority_cue=bool(census["authority_cue"]),
                                labelled_dates=source_dates(census))
     comparison = word._listed_reviews(physical, readings, report, OBSERVED)
     strict = comparison.get("rovigo_listing_review", {})
@@ -123,7 +134,10 @@ def listed_review(native, docbook):
                    current_candidate_keys=0)
     # Choose only a full exact positional match or the existing unique single-gap
     # rule. Neither is approval of the role/edition or any row dissemination.
-    if all(summary[e]["explicit_role"] for e in ("native","docbook")) and strict.get("header_verified"):
+    # The independently verified official Rovigo landing is the authority
+    # attribution; do not require a fictitious authority name inside a DOC.
+    # Both DOC readers still need explicit population cues and exact header.
+    if landing_role is True and all(summary[e]["explicit_role"] for e in ("native","docbook")) and strict.get("header_verified"):
         a,b = (report[e]["candidate_rows"] for e in ("native","docbook"))
         if a == b == strict.get("aligned_rows") and ordered.get("contiguous") and strict.get("threshold_met"):
             summary["current_candidate_keys"] = strict["candidate_keys"]
@@ -181,28 +195,65 @@ def application_review(native, writer, veto):
     return summary
 
 
+def continuity(previous, current, role):
+    """Compare exact body row multisets across already pinned captures."""
+    def bound(read):
+        rows, paras = read
+        if role=="applicant":
+            layout=legacy._layout(rows,paras)
+            require(layout is not None and layout[2])
+            col, table, _=layout
+            return tuple(sorted(col.items())), Counter(table[1:])
+        report, candidates, _=word._reconcile(rows,paras,"listed")
+        require(report["role_cue"] and report["header_rows"]==1)
+        result=Counter((tuple((k,tuple(v)) for k,v in sorted(columns.items())),
+                        tuple(map(word._normal,row))) for _,row,columns in candidates)
+        return tuple(sorted((k,tuple(v)) for k,v in report["header_columns"][0].items())), result
+    try:
+        a,left=bound(previous)
+        b,right=bound(current)
+        require(a==b and left and right)
+        shared=left & right
+        return dict(previous_rows=sum(left.values()),current_rows=sum(right.values()),
+                    shared_exact_rows=sum(shared.values()),
+                    identical=left==right)
+    except Exception:
+        return {"comparison_verified":False}
+
+
 def screen(folder,progress=None):
     if progress is None: progress={}
     progress["stage"]="verify_child_pins"
     landing=checked((folder/"landing.bin").read_bytes(),LANDING)
     originals={role:checked((folder/(role+".bin")).read_bytes(),pin) for role,pin in PINS.items()}
+    previous={role:checked((folder/("old-"+role+".bin")).read_bytes(),pin) for role,pin in PREVIOUS.items()}
     roles={"listed":False,"applicant":False}
     try:
         roles=role_evidence(landing)
     except Exception:
         pass
     progress["stage"]="listed_review"
-    listed,veto=listed_review(word._native(originals["listed"]),word._docbook(originals["listed"]))
+    native_l,other_l=word._native(originals["listed"]),word._docbook(originals["listed"])
+    listed,veto=listed_review(native_l,other_l,roles["listed"])
     progress["stage"]="applicant_review"
-    applicants=application_review(word._native(originals["applicant"]),legacy._writer(originals["applicant"]),veto)
+    native_a,other_a=word._native(originals["applicant"]),legacy._writer(originals["applicant"])
+    applicants=application_review(native_a,other_a,veto)
+    progress["stage"]="continuity_review"
+    history={
+        "listed_native":continuity(word._native(previous["listed"]),native_l,"listed"),
+        "listed_docbook":continuity(word._docbook(previous["listed"]),other_l,"listed"),
+        "applicant_native":continuity(word._native(previous["applicant"]),native_a,"applicant"),
+        "applicant_writer":continuity(legacy._writer(previous["applicant"]),other_a,"applicant"),
+    }
     return dict(authority="rovigo",diagnostic_only=True,role_links=roles,listed=listed,applicant=applicants,
+                continuity=history,
                 edition_approved=False,population_binding_approved=False,privacy_approved=False,publications=0)
 
 
 def validate(result):
     # A child parser cannot return arbitrary strings/private position details.
     allowed={"authority","diagnostic_only","role_links","listed","applicant","edition_approved",
-             "population_binding_approved","privacy_approved","publications"}
+             "population_binding_approved","privacy_approved","publications","continuity"}
     require(type(result) is dict and set(result)==allowed and result["authority"]=="rovigo"
             and result["diagnostic_only"] is True and type(result["publications"]) is int and result["publications"]==0
             and all(result[k] is False for k in ("edition_approved","population_binding_approved","privacy_approved")))
@@ -213,15 +264,25 @@ def validate(result):
     require(set(a)=={"native_rows","writer_rows","body_rows","agreed_rows","header_and_role_agree",
                     "all_context_matches","documentary_candidate_positions"})
     for e in ("native","docbook"):
-        require(set(l[e])=={"physical_rows","candidate_rows","explicit_role","labelled_dates"})
+        require(set(l[e])=={"physical_rows","candidate_rows","explicit_role","document_authority_cue","labelled_dates"})
         source_dates({"labelled_document_dates":l[e]["labelled_dates"]})
-        require(type(l[e]["explicit_role"]) is bool)
+        require(type(l[e]["explicit_role"]) is bool and type(l[e]["document_authority_cue"]) is bool)
         require(all(type(l[e][k]) is int and 0<=l[e][k]<=2000 for k in ("physical_rows","candidate_rows")))
     for group,bools,skip in ((l,{"header_verified","ordered_gap_verified"},{"native","docbook"}),
                              (a,{"header_and_role_agree","all_context_matches"},set())):
         for k,v in group.items():
             if k not in skip:
                 require(type(v) is bool if k in bools else type(v) is int and 0<=v<=2000)
+    continuity_result=result["continuity"]
+    require(set(continuity_result)=={"listed_native","listed_docbook","applicant_native","applicant_writer"})
+    for c in continuity_result.values():
+        if c=={"comparison_verified":False}:
+            continue
+        require(set(c)=={"previous_rows","current_rows","shared_exact_rows","identical"}
+                and type(c["identical"]) is bool
+                and all(type(c[k]) is int and 0<=c[k]<=2000 for k in ("previous_rows","current_rows","shared_exact_rows"))
+                and c["shared_exact_rows"]<=min(c["previous_rows"],c["current_rows"])
+                and c["identical"] == (c["shared_exact_rows"]==c["previous_rows"]==c["current_rows"]))
     return result
 
 
@@ -230,7 +291,7 @@ def run(loader,progress=None):
     with TemporaryDirectory() as root:
         folder=Path(root)
         receipts={}
-        for name,pin in (("landing",LANDING),*PINS.items()):
+        for name,pin in (("landing",LANDING),*PINS.items(),*((f"old-{r}",pin) for r,pin in PREVIOUS.items())):
             progress["stage"]=name+"_receipt"
             raw,receipt=loader(pin)
             with (folder/(name+".bin")).open("xb") as target:
@@ -245,7 +306,7 @@ def run(loader,progress=None):
         result=json.loads(child.stdout)
         if child.returncode:
             if (type(result) is dict and result.get("status")=="blocked"
-                    and result.get("stage") in {"verify_child_pins","listed_review","applicant_review"}):
+                    and result.get("stage") in {"verify_child_pins","listed_review","applicant_review","continuity_review"}):
                 progress["stage"]=result["stage"]
             raise ValueError("Current Rovigo source check incomplete")
         result=validate(result)
