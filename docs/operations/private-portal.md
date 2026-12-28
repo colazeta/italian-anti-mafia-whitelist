@@ -47,3 +47,14 @@ modifiche ai segreti. Dopo il deploy verificare lo stato live, il segnale
 Provare senza credenziali /, /data/registry.csv, /research/la-spezia e /research/la-spezia.json. Atteso 401 con chiave configurata, 503 se assente. Con credenziali valide verificare la navigazione e le 13 domande sul file esatto. I numeri non verificati richiedono un riscontro prima del collegamento commerciale. La pubblicazione protetta non autorizza ridistribuzione.
 
 Prima di sostituire Pages censire anche le release pubbliche e i processi che dipendono dagli URL esistenti. La rimozione del portale pubblico richiede un passaggio separato. Per disattivare il servizio privato rimuovere la chiave, fermare il processo e smontare il file. Non rimuovere l'originale dall'archivio.
+
+### Avvio dell’immagine precompilata
+
+Il [tentativo successivo alla correzione della chiave](https://dashboard.render.com/web/srv-dcp3k84ipgvc739fc1n0/deploys/dep-dcp8pkuq1p3s73bcasfg)
+si è fermato prima del primo messaggio Python. Se il programma dopo
+`python3 -c` arriva come argomento letterale, le virgolette esterne lo
+trasformano in una stringa inerte. Il test esegue il codice con questa
+convenzione, simula il download e verifica la chiamata del launcher.
+Mantenere `-c` subito dopo l’eseguibile e il testo del programma senza
+virgolette esterne. Non eseguire il campo YAML come comando della shell locale.
+Verificare il riscontro HTTP dopo ogni avvio.

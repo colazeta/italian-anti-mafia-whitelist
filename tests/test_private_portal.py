@@ -97,3 +97,28 @@ class PrivatePortal(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_render_launcher_is_executable_when_command_tail_is_literal():
+    """A quoted Python program after -c can be a docstring and exit successfully."""
+    import ast
+    import hashlib
+    import re
+    from unittest.mock import patch
+    root = Path(__file__).resolve().parents[1]
+    spec = (root / "render.private.yaml").read_text()
+    block = spec.split("dockerCommand: >-\n", 1)[1].split("\n    envVars:", 1)[0]
+    argv = " ".join(line.strip() for line in block.splitlines()).split(" ", 2)
+    assert argv[:2] == ["/usr/local/bin/python3", "-c"]
+    program = argv[2]
+    tree = ast.parse(program)
+    assert ast.get_docstring(tree) is None
+    assert re.search(r"/[0-9a-f]{40}/scripts/start_private_image\.py", program)
+    launcher = (root / "scripts/start_private_image.py").read_bytes()
+    assert hashlib.sha256(launcher).hexdigest() in program
+    with patch("urllib.request.urlopen") as get, patch("pathlib.Path.write_bytes") as save, \
+            patch("runpy.run_path") as run:
+        get.return_value.read.return_value = launcher
+        exec(compile(tree, "render.private.yaml", "exec"), {})
+        save.assert_called_once_with(launcher)
+        run.assert_called_once_with("/tmp/private_entry.py", run_name="__main__")
