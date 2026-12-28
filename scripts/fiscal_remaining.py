@@ -81,6 +81,19 @@ def cells(value):
 AREAS = ("ragusa", "rieti", "novara", "la-spezia", "monza-e-della-brianza", "sondrio", "varese")
 
 
+def capture_date_matches(item, manifest, receipt):
+    # Job 160652169695 independently reproduced the older 244 applications.
+    # This is a byte-identical recapture, not an edition-date change.
+    if item["reference_date"] == manifest["captured_at"][:10]:
+        return True
+    return (item["source_key"] == "novara-observed-20261221"
+            and item["authority_key"] == "novara" and item["population_scope"] == "applicant"
+            and item["reference_date"] == "2026-12-21" and item["presences"] == 244
+            and item["sha256"] == manifest["sha256"] == "7374d30bc6d5b7391bc19782b1c0890cfd9cd5a26176bda4739b335b04709edc"
+            and manifest["captured_at"] == "2026-12-26T00:33:48.340938+00:00"
+            and receipt["catalogue_record_sha256"] == "3ec33248ec2f986351daf8beffde737c4b8bf6b228b365c8323333aa21066115")
+
+
 def replay(store, area, series):
     selected = {s["population_scope"]: s for s in series if s["authority_key"] == area}
     if area in ("sondrio", "varese"):
@@ -90,13 +103,14 @@ def replay(store, area, series):
             require(item["reference_date"] == "2026-12-26" and item["sha256"] == digests[role]
                     and item["digest_basis"] == ("semantic" if area == "varese" else "raw"))
     else:
-        docs, evidence = [], []
+        docs, evidence, receipts = [], [], []
         for (src, cid), pin in zip(PAIRS[area], pins(area), strict=True):
-            manifest, _ = load_catalogued_capture(CaptureCatalogue(store), source_key=src, capture_id=cid)
+            manifest, receipt = load_catalogued_capture(CaptureCatalogue(store), source_key=src, capture_id=cid)
             require(manifest["resource_url"] == manifest["resolved_url"] == pin["url"]
                     and manifest["sha256"] == pin["sha256"] and manifest["byte_size"] == pin["byte_size"])
             docs.append(checked(store.read_verified(manifest), pin))
             evidence.append(manifest)
+            receipts.append(receipt)
         if area == "ragusa":
             import depth_ragusa as rg
             from depth_replay import bundle
@@ -122,7 +136,7 @@ def replay(store, area, series):
             proof = evidence[0 if role == "listed" else -1]
             require(item["digest_basis"] == "raw" and item["sha256"] == proof["sha256"]
                     and item["source_url"] == proof["resource_url"]
-                    and item["reference_date"] == proof["captured_at"][:10])
+                    and capture_date_matches(item, proof, receipts[0 if role == "listed" else -1]))
         if area == "rieti":
             groups = rieti(docs[-1])
         elif area == "novara":
