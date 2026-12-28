@@ -96,7 +96,17 @@ def run(path):
                  if f.filename == salerno_fiscal.__file__]
         raise SystemExit(f"Salerno verification failed ({type(exc).__name__}, lines {lines})") from None
     print("Salerno verified", json.dumps(receipt, sort_keys=True))
-    main(path, supplement=records + venezia + potenza + salerno)
+    import reggio_emilia_fiscal
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            reggio, result = reggio_emilia_fiscal.replay(store)
+    except Exception as exc:
+        import traceback
+        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                 if f.filename == reggio_emilia_fiscal.__file__]
+        raise SystemExit(f"Reggio Emilia verification failed ({type(exc).__name__}, lines {lines})") from None
+    print("Reggio Emilia verified", json.dumps(result, sort_keys=True))
+    main(path, supplement=records + venezia + potenza + salerno + reggio)
 
 
 if __name__ == "__main__":
