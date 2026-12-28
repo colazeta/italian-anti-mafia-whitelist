@@ -127,6 +127,35 @@ def test_document_counts_reject_changed_observations():
         audit.validate({**files, 'app.js': altered})
 
 
+def test_savona_selected_pair_has_its_own_exact_proof_without_status_detail():
+    import json
+    from copy import deepcopy
+    stem = 'savona-2026-12-23.json'
+    trial = json.loads((audit.ROOT/'data/publication/archive_trials'/stem).read_bytes())
+    decision = json.loads((audit.ROOT/'docs/publication/societa/editions'/stem).read_bytes())
+    _, latest, historic = audit.document_counts()['rows']
+    assert latest == audit.savona_document_count(trial, decision)
+    assert (latest['day'], latest['listed'], latest['applicant']) == ('2026-12-23',437,29)
+    assert not latest['historical'] and latest['groups'] == [] and latest['basis'] is None
+    assert latest['source_shas'] == {src['population_scope']:src['sha256'] for src in trial['config']['sources']}
+    assert latest['proof'] != historic['proof']
+    assert historic['historical'] and historic['day'] == '2026-12-18'
+    assert sum(n for _, n in historic['groups']) == 438
+    broken = deepcopy(trial)
+    broken['changes']['savona-listed']['count'] = 436
+    with pytest.raises(ValueError, match='Unverified Savona'):
+        audit.savona_document_count(broken, decision)
+    broken = deepcopy(decision)
+    broken['decision'] = 'full_registry'
+    with pytest.raises(ValueError, match='Unverified Savona'):
+        audit.savona_document_count(trial, broken)
+    files = shell()
+    from_rejected_state = files['app.js'].replace(b'"groups":[]', b'"groups":[["Scaduto",437]]',1)
+    assert from_rejected_state != files['app.js']
+    with pytest.raises(ValueError, match='document occurrences'):
+        audit.validate({**files, 'app.js': from_rejected_state})
+
+
 def test_document_group_totals_must_reconcile(monkeypatch):
     monkeypatch.setitem(audit.DOCUMENT_COUNTS['rows'][0], 'groups', [['Sezione I', 73]])
     with pytest.raises(ValueError, match='Inconsistent document groups'):

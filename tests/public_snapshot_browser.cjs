@@ -323,17 +323,22 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await totals.locator('summary').click();
       const docs=page.locator('#document-counts');
       await docs.locator('summary').click();
-      assert.deepEqual(await docs.locator('.document-admitted').allTextContents(),['oristano'].map(key=>{
+      assert.deepEqual(await docs.locator('.document-admitted').allTextContents(),['oristano','savona'].map(key=>{
         const n=nationalData.series.filter(s=>s.authority_key===key).reduce((sum,s)=>sum+s.presences,0);
         return n.toLocaleString('it-IT')+' presenze documentali nel registro';
       }));
-      assert.deepEqual(await docs.locator('dl:first-of-type dd').allTextContents(),['353','19','438','28']);
+      assert.deepEqual(await docs.locator('dl:first-of-type dd').allTextContents(),['353','19','437','29','438','28']);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       const [exported]=await Promise.all([page.waitForEvent('download'),docs.locator('[download="occorrenze-documentali.csv"]').click()]);
       const rows=fs.readFileSync(await exported.path(),'utf8').trim().split('\n');
       assert.ok(rows.every(line=>line.split(',').length===8));
       assert.deepEqual(rows.slice(1).map(s=>s.split(',').slice(0,4).join(',')),[
-        'Oristano,2026-12-09,353,19','Savona,2026-12-18,438,28']);
+        'Oristano,2026-12-09,353,19','Savona,2026-12-23,437,29','Savona,2026-12-18,438,28']);
+      const savonaCurrent=docs.locator('article').filter({hasText:'23/12/2026'});
+      assert.equal(await savonaCurrent.locator('.document-groups').count(),0);
+      assert.match(await savonaCurrent.textContent(), /466 presenze documentali nel registro/);
+      assert.ok(rows[2].endsWith('/runs/52260478768/job/161613044860'));
+      assert.match(await docs.locator('article').filter({hasText:'18/12/2026'}).locator('h3').textContent(),/storico/);
       const [detailFile]=await Promise.all([page.waitForEvent('download'),docs.locator('[download="dettaglio-elenchi.csv"]').click()]);
       const detailRows=fs.readFileSync(await detailFile.path(),'utf8').trim().split('\n').slice(1);
       const values=['73','36','57','22','68','32','5','5','10','45','36','130','68','128','76'];
