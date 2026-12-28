@@ -64,19 +64,51 @@ def office_rows(path):
         book.close()
 
 
+def valid_number(token):
+    if not re.fullmatch("[0-9]{11}", token) or len(set(token)) < 3:
+        return False
+    return sum(int(c) if i % 2 == 0 else (0, 2, 4, 6, 8, 1, 3, 5, 7, 9)[int(c)]
+               for i, c in enumerate(token)) % 10 == 0
+
+
+def ruled(table):
+    """Infer a fiscal column only with repeated, independent checksum evidence."""
+    from collections import defaultdict
+    from white_list_archive.semantic.fiscal_audit import valid_cf
+    groups = defaultdict(set)
+    rows = []
+    for n, raw in enumerate(table, 1):
+        cells = [_clean(x) for x in raw]
+        if not 3 <= len(cells) <= 16:
+            continue
+        name = 1 if not cells[0] or re.fullmatch(r"\d{1,5}[.)]?", cells[0]) else 0
+        if not any(c.isalpha() for c in cells[name]):
+            continue
+        codes = []
+        for i, cell in enumerate(cells[name+1:], name+1):
+            token = "".join(cell.upper().split())
+            if not token.isascii():
+                continue
+            if ((re.fullmatch("[0-9]{11}", token) and valid_number(token))
+                    or (len(token) == 16 and valid_cf(token))):
+                groups[len(raw), name, i].add(token)
+                codes.append(i)
+        rows.append((n, name, cells, codes))
+    for n, name, cells, codes in rows:
+        accepted = [cells[i] for i in codes if len(groups[len(cells), name, i]) >= 2]
+        if accepted:
+            yield n, cells[name], accepted
+
+
 def positioned(path, area):
     if area == "palermo":
-        from . import palermo_positioned as p
-        words, texts, sizes = p._load_words(path)
-        if set(sizes) != {p._APPLICANT_GEOMETRY}:
-            raise ValueError("Page dimensions")
-        numbers = tuple(int(w["text"]) for w in words
-                        if 20 <= w["xc"] < 45 and re.fullmatch(r"\d{1,4}", w["text"]))
-        if len(numbers) < 2 or len(numbers) > 5000 or len(set(numbers)) != len(numbers):
-            raise ValueError("Ambiguous anchors")
-        for row in p._extract_rows(words, ordinal_band=(20, 45), bands=p._APPLICANT_BANDS,
-                                   expected_numbers=numbers, outcome_near_anchor=True):
-            yield [row["page"], row["source_number"]], row["name"], [row["cf"], row["vat"]]
+        import pdfplumber
+        with pdfplumber.open(path) as pdf:
+            for n, page in enumerate(pdf.pages, 1):
+                for t, table in enumerate(page.extract_tables(), 1):
+                    for i, name, codes in ruled(table):
+                        yield [n, t, i], name, codes
+                page.close()
     else:
         from . import cuneo_positioned as c
         lines, texts = c._lines(path)
@@ -101,10 +133,24 @@ def page_rows(page, area):
     if area == "forli-cesena":
         from . import forli_cesena_combined as f
         lines = (page.extract_text(layout=True, x_tolerance=1, y_tolerance=3) or "").splitlines()
-        for i, line in enumerate(lines, 1):
-            start = f._record_start(line)
-            if start:
-                yield [i], start[1], [start[0]]
+        starts = [(i, f._record_start(line)) for i, line in enumerate(lines, 1)]
+        if any(start and start[0] for _, start in starts):
+            for i, start in starts:
+                if start:
+                    yield [i], start[1], [start[0]]
+            return
+        grids = list(page.extract_tables())
+        found = False
+        for t, table in enumerate(grids, 1):
+            for i, name, codes in ruled(table):
+                found = True
+                yield [t, i], name, codes
+        if found:
+            return
+        for i, line in enumerate((page.extract_text() or "").splitlines(), 1):
+            match = re.fullmatch(r"\s*(?:\d{1,4}[.)]?\s+)?([0-9]{11})\s+(.+)", line)
+            if match and valid_number(match[1]):
+                yield [i], match[2], [match[1]]
     elif area == "lecco":
         from . import lecco_rect_tables as l
         for i, rect in enumerate(page.rects, 1):
@@ -179,7 +225,7 @@ def parse(path, cfg):
             continue
         row = _record(cfg, len(rows)+1, name=name, identifier_raw=" / ".join(codes),
                       status="other_or_unknown", source_fields=dict(physical_position=loc, fiscal_cells=codes))
-        row.update(parser_name=NAME, parser_version="1", identifiers=[])
+        row.update(parser_name=NAME, parser_version="2", identifiers=[])
         rows.append(row)
     if not rows:
         raise ValueError("No provisional identities")

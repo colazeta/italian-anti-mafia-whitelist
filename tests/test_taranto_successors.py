@@ -44,3 +44,12 @@ def test_physical_candidates_keep_separate_rows_and_no_decision(tmp_path, monkey
                    dict(reference_date="2026-09-11"), dict(sha256="0"*64)):
         with pytest.raises(ValueError):
             reader.parse(path, dict(cfg, **change))
+
+
+def test_ruled_fiscal_columns_require_repeated_corroboration():
+    table = [["1", "Prima", "Comune", "01234567897"],
+             ["2", "Seconda", "Comune", "12345678903"]]
+    assert list(reader.ruled(table[:1])) == []
+    assert len(list(reader.ruled(table))) == 2
+    table[1][3] = "01234567898"
+    assert not list(reader.ruled(table))
