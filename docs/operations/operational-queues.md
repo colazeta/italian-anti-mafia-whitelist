@@ -614,3 +614,41 @@ righe del foglio storico delle domande, acquisito per l’ultima volta il 15 ott
 Il gruppo di 327 non costituisce una coppia di elenchi contemporanei. Si confrontano
 separatamente i gruppi, le occorrenze con lo stesso stato e le sovrapposizioni
 con stati diversi, senza inferire il numero di pratiche né aggregare le due versioni.
+
+### Allegati che comprendono più popolazioni
+
+Il confronto riga per riga del [documento di Matera](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52349888779/job/161914527451)
+destinato alle iscritte rileva anche 33 richieste su 287 righe. La coda conserva
+la versione e la rinvia a `review_population_scope` con motivo `mixed_attachment`.
+Per questa impronta la coda esclude la proposta di associazione a un unico ruolo,
+anche se cambia il documento complementare. Gli originali restano acquisibili.
+La revisione successiva deve assegnare i ruoli per riga e controllare le
+sovrapposizioni tra i documenti. Le versioni con impronte differenti
+seguono i controlli ordinari.
+
+Il secondo file contiene 33 richieste e 67 aggiornamenti. Sono due stati
+distinti già previsti nella serie delle istanze di Matera, incompatibili
+con la destinazione alle sole iscritte. Il controllo si applica alle due
+impronte esatte, alla proposta, alla prova di aggiornamento e al conteggio
+del progresso. La CI verifica anche le associazioni, le prove archiviate
+e le selezioni nazionali. Il controllo non autorizza il secondo file e
+non modifica i requisiti del lettore di luglio o l’acquisizione originale.
+
+### Graduatoria fiscale nella verifica nazionale
+
+Nel riepilogo di `protected-pairs` il [controllo fiscale](../../src/white_list_archive/semantic/fiscal_audit.py)
+bilancia il dettaglio, le sole ricevute e le posizioni residue di ogni autorità con
+la selezione nazionale. Controlla separatamente che le righe con un identificativo
+riconoscibile, quelle senza campo e quelle con campo irrisolto ricostruiscano il
+dettaglio. La graduatoria si aggiorna nello stesso processo, senza ulteriori letture
+degli originali. Se manca un controllo documentale obbligatorio o è disponibile
+solo la base pubblica, la graduatoria resta sospesa. Per il consuntivo usare
+solo un job completato con successo.
+
+La riga `fiscal_queue` riporta il residuo in ordine decrescente, a parità di
+volume ordinato per codice di autorità. Il totale cumulato è una simulazione
+a denominatore fisso. Per superare il 95% servono almeno
+`floor(95 × presenze / 100) + 1` posizioni verificate, indipendentemente
+dall’arrotondamento mostrato. Un controllo con esito negativo contribuisce
+all’audit. La validità formale e la conferma singola stretta restano
+misure diverse e non accertano la titolarità.

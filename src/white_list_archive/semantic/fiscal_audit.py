@@ -182,7 +182,69 @@ def reconcile(authorities, series, records, supplement=()):
     return dict(authorities=areas, selected=active, historical=measure(history))
 
 
-def main(path, *, supplement=()):
+def audit_queue(result):
+    """Balance disjoint evidence layers before ranking remaining selected positions."""
+    areas, total = result["authorities"], result["selected"]
+    fields = ("presences", "rows", "receipt_rows", "pending", "receipt_numeric_pass",
+              "with_token", "valid_rows", "confirmed_single", "no_field", "unresolved")
+    for area, metrics in [*areas.items(), ("Italia", total)]:
+        if (not re.fullmatch("[a-z0-9_-]+", area, re.I | re.ASCII)
+                or any(type(metrics[k]) is not int or metrics[k] < 0 for k in fields)
+                or metrics["rows"] + metrics["receipt_rows"] + metrics["pending"] != metrics["presences"]
+                or metrics["receipt_numeric_pass"] > metrics["receipt_rows"]
+                or metrics["with_token"] + metrics["no_field"] + metrics["unresolved"] != metrics["rows"]
+                or not metrics["confirmed_single"] <= metrics["valid_rows"] <= metrics["with_token"]):
+            raise ValueError("Inconsistent fiscal evidence")
+    if any(total[k] != sum(a[k] for a in areas.values()) for k in fields):
+        raise ValueError("National fiscal balance changed")
+    n = total["presences"]
+    audited = total["rows"] + total["receipt_rows"]
+    target = n * 95 // 100 + 1 if n else None
+    projection = audited
+    order = []
+    for area in sorted(areas, key=lambda a: (-areas[a]["pending"], a)):
+        gap = areas[area]["pending"]
+        if gap:
+            projection += gap
+            order.append(dict(authority=area, pending=gap, projected_audited=projection))
+    return dict(presences=n, detailed=total["rows"], receipt_only=total["receipt_rows"],
+                audited=audited, remaining=total["pending"], target_over_95=target,
+                needed_over_95=max(0, target-audited) if n else None, queue=order)
+
+
+def write_queue(result, out, *, protected, incomplete):
+    # The base-only job cannot establish the remaining national private workload.
+    plan = audit_queue(result)
+    if incomplete or not protected:
+        print("Verifica incompleta o limitata alla base. Graduatoria nazionale sospesa.\n", file=out)
+        return
+    print("fiscal_queue", json.dumps(plan, sort_keys=True))
+    n, audited = plan["presences"], plan["audited"]
+    if not n:
+        print("Nessuna presenza selezionata. Percentuali non calcolabili.\n", file=out)
+        return
+    t = result["selected"]
+    print(f"**Audit di {audited} presenze su {n} ({100*audited/n:.3f}%)** "
+          f"con {plan['detailed']} dettagli e {plan['receipt_only']} sole ricevute. "
+          f"Restano {plan['remaining']} posizioni. Per superare il 95% ne servono "
+          f"{plan['needed_over_95']} a selezione invariata.\n", file=out)
+    print(f"Nel dettaglio {t['with_token']} posizioni con un identificativo riconoscibile, "
+          f"{t['valid_rows']} con almeno uno formalmente valido e {t['confirmed_single']} "
+          f"con una conferma singola stretta. Separatamente, {t['receipt_numeric_pass']} "
+          "controlli numerici positivi su sola ricevuta. La conferma singola richiede "
+          "ancora la verifica dell’attribuzione e dell’unicità per il collegamento.\n", file=out)
+    if plan["queue"]:
+        print("### Residuo per autorità\n\nLa proiezione ipotizza la verifica di tutte le "
+              "presenze residue nell’ordine indicato. Non misura identificativi validi o imprese.\n"
+              "\nAutorità | Residuo | Totale ipotetico | Copertura ipotetica\n"
+              "---|---:|---:|---:", file=out)
+        for row in plan["queue"]:
+            projected = row["projected_audited"]
+            print(f"{row['authority']} | {row['pending']} | {projected} | {100*projected/n:.3f}%", file=out)
+        print(file=out)
+
+
+def main(path, *, supplement=(), incomplete=False):
     from white_list_archive.publishing import presences
     from white_list_archive.semantic.national_census import census
 
@@ -200,6 +262,7 @@ def main(path, *, supplement=()):
         print("## Audit fiscale nazionale" + (" con supplementi verificati in archivio" if supplement else " di base") + "\n", file=out)
         print("Serie correnti confrontabili con lo storico. Ricevute riservate separate dai conteggi di dettaglio. Pending indica le altre righe da verificare. "
               "CF e IVA richiedono evidenza specifica. I conteggi *_valid indicano posizioni con validità formale e possono sovrapporsi. Nessuna attribuzione di titolarità.\n", file=out)
+        write_queue(result, out, protected=bool(supplement), incomplete=incomplete)
         fields = ["presences", "pending", "receipt_rows", "receipt_numeric_pass", "rows", "names", "with_token", "cf", "vat", "both",
                   "mixed_number", "cf_valid", "vat_valid", "both_valid", "mixed_number_valid",
                   "valid_rows", "distinct_valid", "recoverable", "unresolved", "no_field"]

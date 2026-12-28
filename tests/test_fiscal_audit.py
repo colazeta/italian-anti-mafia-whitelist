@@ -97,3 +97,50 @@ class FiscalAuditTest(unittest.TestCase):
                     [originals[0], dict(originals[1], partita_iva_cf="12345678903")]):
             with self.assertRaises(ValueError):
                 attach_originals(rows, bad)
+
+
+class AuditQueueTest(unittest.TestCase):
+    def balance(self, n=20, pending=1):
+        a = dict(presences=n, rows=n-pending-1, receipt_rows=1, pending=pending,
+                 receipt_numeric_pass=1, with_token=0, valid_rows=0,
+                 confirmed_single=0, unresolved=0, no_field=n-pending-1)
+        return dict(authorities={"a": a}, selected=a.copy())
+
+    def test_strict_threshold_including_receipts(self):
+        from white_list_archive.semantic.fiscal_audit import audit_queue
+        q = audit_queue(self.balance())
+        self.assertEqual((q["audited"], q["target_over_95"], q["needed_over_95"]), (19, 20, 1))
+        self.assertEqual(audit_queue(self.balance(85088, 4742))["needed_over_95"], 488)
+        self.assertEqual(audit_queue(self.balance(85088, 0))["queue"], [])
+        q = audit_queue(self.balance(85088, 4254))
+        self.assertEqual(q["needed_over_95"], 0)
+
+    def test_ties_and_balanced_layers(self):
+        from white_list_archive.semantic.fiscal_audit import audit_queue
+        r = self.balance()
+        r["authorities"].update(b=r["selected"].copy(), c=self.balance(30, 2)["selected"])
+        r["selected"] = {k:sum(a[k] for a in r["authorities"].values()) for k in r["selected"]}
+        q = audit_queue(r)
+        self.assertEqual([(i["authority"], i["projected_audited"]) for i in q["queue"]],
+                         [("c", 68), ("a", 69), ("b", 70)])
+        r["authorities"]["b"]["receipt_rows"] = 2
+        with self.assertRaises(ValueError):
+            audit_queue(r)
+        r["authorities"]["b"] = self.balance(40)["selected"]
+        with self.assertRaises(ValueError):
+            audit_queue(r)
+
+    def test_incomplete_or_base_has_no_forecast(self):
+        from contextlib import redirect_stdout
+        import io
+        from white_list_archive.semantic.fiscal_audit import write_queue, audit_queue
+        for protected, incomplete in ((False, False), (True, True), (True, False)):
+            report, log = io.StringIO(), io.StringIO()
+            with redirect_stdout(log):
+                write_queue(self.balance(), report, protected=protected, incomplete=incomplete)
+            self.assertEqual("fiscal_queue" in log.getvalue(), protected and not incomplete)
+            self.assertEqual("ipotetico" in report.getvalue(), protected and not incomplete)
+        zero = self.balance()
+        zero["selected"] = {k:0 for k in zero["selected"]}
+        zero["authorities"] = {}
+        self.assertIsNone(audit_queue(zero)["needed_over_95"])

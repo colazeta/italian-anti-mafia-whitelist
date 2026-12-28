@@ -322,3 +322,67 @@ def test_undated_pair_only_from_matching_receipts():
     next(iter(snapshot['resources'].values()))['capture_history'] = []
     with pytest.raises(ValueError):
         pipeline.observation_checks(pair, hint, snapshot)
+
+
+def test_mixed_attachment_cannot_be_proposed_as_one_population():
+    pair, candidate, state, robot = fixture()
+    old = candidate['originals']['listed']
+    mixed = '466a6c87f281dd8f98935dcd563c7085ac14793bc62ac5b037590f7f782fec70'
+    candidate['originals']['listed'] = mixed
+    with pytest.raises(ValueError,match='Mixed attachment'):
+        pipeline.binding_packet(pair,candidate,state,robot,review)
+    checks = [dict(source=s['source_key'],check='same_bytes_at_selected_url') for s in pair]
+    census = dict(report_verified=True,selector='s',revision='rev',roster=1,gaps=0,
+                  selected_refresh=dict(series_checks=checks),replacements=dict(results={'brescia':candidate}))
+    args = ('rev',dict(release_tag='s'),dict(sources=pair),dict(robots={'brescia':state}),
+            dict(robots=[robot]),[],review)
+    decision, proposals = pipeline.plan(census,*args)
+    item, = decision['work']
+    assert not proposals and item['action'] == 'review_population_scope'
+    assert item['reason'] == 'mixed_attachment' and not item['verified']
+    assert not item['reconciliation']['distribution']
+    candidate['originals']['listed'] = old
+    assert pipeline.plan(census,*args)[1]['brescia']
+
+
+def test_mixed_attachment_cannot_be_restored_from_earlier_proposal(tmp_path):
+    pair, candidate, state, robot = fixture()
+    pins = pipeline.binding_packet(pair,candidate,state,robot,review)
+    pins[0]['sha256'] = '466a6c87f281dd8f98935dcd563c7085ac14793bc62ac5b037590f7f782fec70'
+    out = tmp_path/'pins.json'
+    with pytest.raises(ValueError,match='Mixed attachment'):
+        pipeline.write_review_packet(pipeline.digest(pins),'brescia',dict(brescia=pins),out)
+    assert not out.exists()
+    with pytest.raises(ValueError,match='Mixed attachment'):
+        script('reviewed_successors').draft({}, {}, 'c'*40, pins, {}, {})
+
+
+def test_past_measurement_does_not_override_population_review(monkeypatch):
+    doc, = [x for x in pipeline.load_progress() if x['trial']=='brescia-2026-12-15']
+    path = Path('data/publication/archive_trials')/(doc['trial']+'.json')
+    source = json.loads(path.read_bytes())['config']['sources'][0]
+    monkeypatch.setitem(pipeline.population_scope.EXCLUDED_ROLES,source['sha256'],{source['population_scope']})
+    with pytest.raises(ValueError,match='Mixed attachment'):
+        pipeline.progress([], [doc])
+
+
+def test_matera_population_scope_includes_applications_and_updates():
+    scope = pipeline.population_scope
+    mixed = '466a6c87f281dd8f98935dcd563c7085ac14793bc62ac5b037590f7f782fec70'
+    requests = 'd9eaa4e4a46d479bad8a04346a092a89b0208b12773e58095226cfc0d54649fb'
+    assert scope.needs_review(dict(listed=mixed, applicant=requests))
+    assert scope.needs_review(dict(listed='a'*64, applicant=mixed))
+    assert scope.needs_review(dict(listed=requests, applicant='b'*64))
+    assert not scope.needs_review(dict(listed='a'*64, applicant=requests))
+    assert not scope.needs_review(dict(listed_and_applicant=mixed))
+    with pytest.raises(ValueError,match='Mixed attachment'):
+        scope.require_compatible([dict(population_scope='listed',resources={'part':dict(sha256=mixed)})])
+
+
+def test_reviewed_populations_in_bindings_trials_and_selection():
+    check = pipeline.population_scope.require_compatible
+    check(json.loads(pipeline.bindings.BINDINGS.read_bytes())['bindings'])
+    path = Path('data/publication')
+    check(json.loads((path/'multi_prefecture_pilot.json').read_bytes())['sources'])
+    for trial in (path/'archive_trials').glob('*.json'):
+        check(json.loads(trial.read_bytes())['config']['sources'])

@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 import re
 
-from white_list_archive.acquisition import capture_bindings as bindings, changed_pins
+from white_list_archive.acquisition import capture_bindings as bindings, changed_pins, population_scope
 from white_list_archive.acquisition.archive_selection import _indexed_capture
 from white_list_archive.publishing.frozen_release import configuration_sha256 as digest
 
@@ -84,6 +84,8 @@ def binding_packet(pair, candidate, snapshot, robot, review_url):
             or candidate['state'] != 'review_replacement_pair'
             or not bindings._REVIEW.fullmatch(review_url)):
         raise ValueError('Missing evidence')
+    if population_scope.needs_review(candidate['originals']):
+        raise ValueError('Mixed attachment requires population review')
     owner = robot['authority_key']
     if (snapshot['authority_key'] != owner or snapshot.get('status') not in {'baseline','changed','unchanged'}
             or snapshot['checked_at'] != snapshot['last_successful_check_at']
@@ -237,6 +239,7 @@ def plan(census, revision, selector, national, state, catalog, gaps, review_url,
                 raise ValueError('Unexpected acquisition review')
             rows = changed_pins.reproduce(robots[key], state['robots'][key], revision,
                                           delivery['pin_review_sha256'], review_url, digest)
+            population_scope.require_compatible(rows)
             proposals[key] = rows
             item['binding_sha256'] = digest(rows)
         work.append(item)
@@ -273,6 +276,9 @@ def plan(census, revision, selector, national, state, catalog, gaps, review_url,
         item['verified'] = all(c.get('candidate_date') and c.get('comparison') == 'different_tokens'
                                and c.get('date_signal') in {'concordant','label_only','margin_only'}
                                for c in (hint.get('document_checks', {}).get(r, {}) for r in ('listed','applicant')))
+        if population_scope.needs_review(item['originals']):
+            item.update(action='review_population_scope', reason='mixed_attachment', verified=False)
+            continue
         if version in tracked:
             item.update(action='resume_tracked_review', trial=tracked[version])
             continue
@@ -335,6 +341,7 @@ def write_review_packet(sha, key, proposals, path):
     """Materialise only one independently reviewed public binding pair."""
     if not re.fullmatch('[a-z0-9-]+', key) or digest(proposals[key]) != sha:
         raise ValueError('Wrong acquisition packet')
+    population_scope.require_compatible(proposals[key])
     with path.open('x', encoding='utf-8') as stream:
         json.dump(proposals[key], stream, indent=2, ensure_ascii=False)
         stream.write('\n')
@@ -355,6 +362,7 @@ def progress(work, documents, root=Path('.')):
             raise ValueError('Unsafe trial')
         trial = json.loads((root/'data/publication/archive_trials'/(stem+'.json')).read_bytes())
         sources = trial['config']['sources']
+        population_scope.require_compatible(sources)
         scope, = {(s['authority_key'],s['register_key']) for s in sources}
         originals = {s['population_scope']:s['sha256'] for s in sources}
         identity = edition_key(*scope, originals)
@@ -531,6 +539,7 @@ def reproduce(measurement, item, group, pins, national, selector, revision, chec
             or measurement['step'] != 'review_private_draft' or 'hold' in measurement
             or measurement['checks'] or len(group) != 2 or len(pins) != 2):
         raise ValueError('Unverified replacement')
+    population_scope.require_compatible(pins)
     edits = {}
     for previous in group:
         key, role = previous['source_key'],previous['population_scope']
