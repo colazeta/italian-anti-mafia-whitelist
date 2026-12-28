@@ -326,6 +326,10 @@ def _read_existing(store, key: str, identity: dict) -> dict | None:
     if status == "unapproved_candidate_extraction":
         if not payload["records"]:
             raise ValueError("Empty immutable candidate extraction")
+    elif status == "manual_attachment_review":
+        if (identity["source_series_hypothesis"] != "forli-cesena-combined" or payload["records"]
+                or payload["qa_flags"] != ["possible_form"] or payload["diagnostics"] != {"pages": 1}):
+            raise ValueError("Invalid manual review receipt")
     elif status == "quarantined_candidate_extraction":
         if (payload["records"] or not isinstance(payload.get("error_type"), str)
                 or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,99}", payload["error_type"])
@@ -366,6 +370,9 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
     key = _key(identity)
     old = _read_existing(store, key, identity)
     if old is not None:
+        if old["review_status"] == "manual_attachment_review":
+            return dict(status="reused_attachment_review", records=0, qa_flags=old["qa_flags"],
+                        private_readback=True, publication_approved=False)
         quarantined = old["review_status"] == "quarantined_candidate_extraction"
         return {"status": "reused_candidate_quarantine" if quarantined
                 else "reused_candidate_extraction",
@@ -468,6 +475,14 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
     except Exception as exc:
         # Format-specific parsers also raise BadZipFile, XML parser errors and
         # library-specific exceptions outside the ValueError hierarchy.
+        if (job["authority_key"] == "forli-cesena" and identity["source_series_hypothesis"] == "forli-cesena-combined"
+                and _suffix(job["url"]) == ".pdf" and isinstance(exc, (ValueError, RuntimeError))):
+            from white_list_archive.parsers.successor_candidates import review_attachment
+            if review_attachment(content):
+                _persist(store, key, dict(**provenance, records=[], review_status="manual_attachment_review",
+                                         qa_flags=["possible_form"], diagnostics={"pages": 1}))
+                return dict(status="manual_attachment_review", records=0, qa_flags=["possible_form"],
+                            private_readback=True, publication_approved=False)
         rejected = {
             **provenance,
             "review_status": "quarantined_candidate_extraction",
@@ -497,7 +512,7 @@ def _public(report: dict) -> dict:
         "extracted", "reused", "quarantined", "blocked", "deferred",
         "private_readback_verified", "source_quality_flags", "publications"
     )}
-    for field in ("new_attempts", "attempted_authorities", "fresh_quarantines",
+    for field in ("attachment_reviews", "new_attempts", "attempted_authorities", "fresh_quarantines",
                   "current_check_files", "current_check_attempts",
                   "historical_files", "historical_attempts",
                   "reused_quarantines", "unverified_attempts", "new_grid_documents",
@@ -551,7 +566,7 @@ def main(argv: list[str] | None = None) -> int:
             outcome = extract_one(job, store=store, code_revision=args.code_revision)
             outcomes.append({**outcome, "candidate_url": job["url"],
                              "source_series_hypothesis": job["source_key_hypothesis"]})
-            if outcome["status"] not in {"reused_candidate_extraction", "reused_candidate_quarantine"}:
+            if outcome["status"] not in {"reused_candidate_extraction", "reused_candidate_quarantine", "reused_attachment_review"}:
                 attempts[job["queue"]] += 1
                 attempted.add(job["authority_key"])
         except Exception as exc:
@@ -566,6 +581,8 @@ def main(argv: list[str] | None = None) -> int:
     grids = [r for r in outcomes if r["status"] == "extracted_candidate_for_review"
              and "held_grid_rows" in r]
     report = {
+        "attachment_reviews": sum(r["status"] in {"manual_attachment_review", "reused_attachment_review"}
+                                  for r in outcomes),
         "new_grid_documents": len(grids),
         "sheet_recoveries": sum("explicit_sheet_review" in r["qa_flags"] for r in grids),
         "sheet_rows": sum(r["records"] for r in grids if "explicit_sheet_review" in r["qa_flags"]),
