@@ -15,11 +15,18 @@ import pdfplumber
 from .multi_prefecture_tables import ParsedBatch, _clean, _record
 
 NAME = "private_pdf_table_candidate"
-VERSION = "1"
+VERSION = "2"
 # Exact predecessor column positions, zero based, from the respective *_tables
 # readers. Each layout is (width, name, identifier, primary date, optional expiry).
 # Never infer a different shape from a neighbouring document or population.
 LAYOUTS = {
+    "lecce-listed":          ((7, 0, 3, 4, 5),),
+    "lecce-applicants":      ((4, 0, 2, 3, None),),
+    "messina-listed":        ((8, 0, 3, 4, 5),),
+    "torino-listed":         ((10, 0, 3, 7, 8),),
+    "torino-applicants":     ((7, 0, 3, 5, None),),
+    "pisa-listed":           ((10, 3, 2, 8, 9),),
+    "pisa-applicants":       ((7, 3, 2, 1, None),),
     "brindisi-listed":       ((7, 0, 3, 4, 5),),
     "cagliari-listed":       ((9, 2, 5, 6, 7),),
     "cagliari-applicants":   ((8, 1, 4, 6, None), (7, 1, 3, 5, None)),
@@ -48,7 +55,8 @@ def matches(cfg):
     if key not in LAYOUTS:
         return False
     authority, population = key.split("-")
-    return (cfg.get("authority_key") == authority and cfg.get("register_key") == authority + "-ordinary"
+    register = "pisa-white-list" if authority == "pisa" else authority + "-ordinary"
+    return (cfg.get("authority_key") == authority and cfg.get("register_key") == register
             and cfg.get("population_scope") == ("listed" if population == "listed" else "applicant")
             and cfg.get("parser") == key.replace("-", "_"))
 
@@ -88,6 +96,7 @@ def _heading(row, layout):
 
 
 def _read(pages, cfg):
+    from white_list_archive.semantic.fiscal_audit import valid_cf
     if not 0 < len(pages) <= MAX_PAGES:
         raise ValueError("Page bound")
     shapes = {s[0]:s for s in LAYOUTS[cfg["source_key"]]}
@@ -132,7 +141,8 @@ def _read(pages, cfg):
                         continue
                     code = row[identifier]
                     token = code.removeprefix("*").strip() if cfg["authority_key"] == "catanzaro" else code
-                    if (not re.fullmatch(r"[0-9]{11}", token) or not 1 <= len(row[name]) <= 500
+                    if (not (re.fullmatch(r"[0-9]{11}", token) or (token.isascii() and valid_cf(token.upper())))
+                            or not 1 <= len(row[name]) <= 500
                             or not any(c.isalpha() for c in row[name]) or "@" in row[name]):
                         held.append((loc, "identity"))
                         continue

@@ -48,7 +48,7 @@ def test_closed_layout_and_literal_positions(key, shape):
         assert record["source_status"] == "other_or_unknown"
         assert not record["identifiers"] and not record["reference_date"]
         assert not record["application_date"] and not record["observed_listing_date"]
-    assert pipeline._parser_revision(result, pdf.NAME) == pdf.NAME+"@1"
+    assert pipeline._parser_revision(result, pdf.NAME) == pdf.NAME+"@2"
     for field in ("population_scope", "authority_key", "parser", "source_key", "register_key"):
         assert not pdf.matches(dict(cfg, **{field:"different"}))
 
@@ -144,3 +144,17 @@ def test_crotone_months_do_not_inherit_historical_date_repairs(role):
     assert len(batch.records) == 1 and len(batch.diagnostics["held_positions"]) == 3
     assert batch.records[0]["source_fields"]["primary_date_raw"] == row[primary]
     assert pdf._calendar("1° agosto 2025", "foggia") is None
+
+
+def test_valid_alphanumeric_is_literal_private_evidence_only():
+    cfg = source("torino-listed")
+    head, row = example(pdf.LAYOUTS["torino-listed"][0])
+    row[3] = "RSSMRA85T10A562S"
+    invalid = row.copy()
+    invalid[3] = "RSSMRA85T10A562Z"
+    result = pdf._read([page([head, invalid, row])], cfg)
+    record, = result.records
+    assert record["identifier_field_raw"] == row[3] and not record["identifiers"]
+    assert record["source_status"] == "other_or_unknown"
+    assert result.diagnostics["held_positions"] == [([1, 1, 2], "identity")]
+    assert not pdf.matches(dict(source("pisa-listed"), register_key="pisa-ordinary"))
