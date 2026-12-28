@@ -8,9 +8,9 @@ services:
       url: docker.io/library/python:3.13-slim
     healthCheckPath: /healthz
     dockerCommand: >-
-      python -c "import hashlib,urllib.request,pathlib,runpy;
-      b=urllib.request.urlopen('https://raw.githubusercontent.com/colazeta/italian-anti-mafia-whitelist/8a4340a4938a9d4ac04c249bf30797e8eed71447/scripts/start_private_image.py',timeout=60).read();
-      hashlib.sha256(b).hexdigest()=='969e9a686fcc69bc73bc93c2539b87502ebeba9a704ac1c1457641d8f08ca4b1' or exit(1);
+      /usr/local/bin/python3 -u -c "print('Starting pinned viewer',flush=True); import sys,hashlib,urllib.request,pathlib,runpy;
+      b=urllib.request.urlopen('https://raw.githubusercontent.com/colazeta/italian-anti-mafia-whitelist/0c85f42a1c546c6f85fea82f26bdae5d6219ac46/scripts/start_private_image.py',timeout=60).read();
+      hashlib.sha256(b).hexdigest()=='7e64fe900bef04c6a9a80b01945aa683001b121d4e9fa4d17b72d1d1d29ad6ee' or sys.exit('Unexpected application digest');
       pathlib.Path('/tmp/private_entry.py').write_bytes(b);
       runpy.run_path('/tmp/private_entry.py',run_name='__main__')"
     envVars:
