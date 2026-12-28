@@ -294,3 +294,22 @@ class AccessBalanceTest(unittest.TestCase):
         result["selected"].update(held_formula=0, held_conflict=1)
         with self.assertRaises(ValueError):
             audit_queue(result)
+
+    def test_exact_terni_recapture(self):
+        import sys
+        from pathlib import Path
+        from unittest.mock import patch
+        from white_list_archive.publishing.observations import OBSERVATIONS
+        with patch.object(sys, "path", [str(Path("scripts").resolve()), *sys.path]):
+            from fiscal_workbooks import terni_capture
+        pin = OBSERVATIONS["terni"]
+        manifest = dict(captured_at="2026-12-26T00:27:54.983917+00:00", sha256=pin["sha256"])
+        receipt = dict(catalogue_record_sha256="37f46052165911c171f330a6e0a8132921a870e812448c86c7be3f3ed1ceef2e")
+        proof = terni_capture(manifest, receipt, pin)
+        self.assertEqual(proof["day"], "2026-12-21")
+        self.assertEqual(proof["recaptured_at"], manifest["captured_at"])
+        for delta in (dict(sha256="other"), dict(captured_at="2026-12-26")):
+            with self.assertRaises(ValueError):
+                terni_capture(dict(manifest, **delta), receipt, pin)
+        with self.assertRaises(ValueError):
+            terni_capture(manifest, dict(catalogue_record_sha256="other"), pin)
