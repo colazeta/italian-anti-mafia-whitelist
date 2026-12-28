@@ -347,6 +347,15 @@ jobs:
           umask 077
           python scripts/audit_rovigo_identifier_holds.py
 
+      - name: Review exact Vicenza 28 December workbooks independently (source only)
+        if: ${{ !cancelled() && steps.targets.outputs.workbooks == 'yes' && steps.fixtures.outcome == 'success' }}
+        env: *storage
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          umask 077
+          python scripts/depth_workbooks.py vicenza-28
+
       - name: Replay archived workbooks for mantova
         if: ${{ !cancelled() && steps.targets.outputs.workbooks == 'yes' && steps.fixtures.outcome == 'success' }}
         env: *storage

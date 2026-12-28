@@ -95,7 +95,7 @@ def _shared(raw):
     return target.getvalue()
 
 
-def _book(listed):
+def _book(listed, *, extra=0):
     wb = openpyxl.Workbook()
     sheet = wb.active
     if listed:
@@ -120,7 +120,7 @@ def _book(listed):
         sheet.merge_cells("A1:F1")
         sheet.append(["Ragione sociale", "Sede legale", "Sede secondaria", "Attività",
                       "Data di presentazione dell'istanza", "Esito"])
-        for i in range(1, 92):
+        for i in range(1, 92 + extra):
             name = "Agent 1" if i == 1 else f"Applicant {max(i, 3)}"
             sheet.append([name, f"Seat {i}", None, "I,II", date(2026, 12, 1)])
     wb.create_sheet()
@@ -173,3 +173,21 @@ def test_xml_and_decoded_cells_must_match(vi, monkeypatch):
     rows[2], rows[3] = rows[3], rows[2]
     with pytest.raises(ValueError):
         vi._check_xml(raw, path, rows)
+
+
+
+def test_current_exact_pair_is_separate_from_historical_replay(vi, monkeypatch, capsys):
+    pair = dict(listed=_book(True), applicant=_book(False, extra=4))
+    pins = {k: (sha256(v).hexdigest(), len(v)) for k,v in pair.items()}
+    monkeypatch.setattr(vi, "PINS_28", pins)
+    monkeypatch.setattr(vi.intake, "_DEC28", pins)
+    result = vi.profile_28(*pair.values())
+    assert result["applicant_rows"] == result["applicant"] == 95
+    assert result["applicant_strict"] == 93
+    assert result["listed_rows"] == 1201 and result["listed"] == 1197
+    assert result["listed_unusable"] == 1
+    assert capsys.readouterr() == ("", "")
+    with pytest.raises(ValueError, match="^Vicenza check 0$"):
+        vi.profile_28(pair["listed"], _book(False))
+    with pytest.raises(ValueError, match="^Vicenza check 0$"):
+        vi.profile(*pair.values())
