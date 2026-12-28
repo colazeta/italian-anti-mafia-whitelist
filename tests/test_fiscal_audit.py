@@ -144,3 +144,43 @@ class AuditQueueTest(unittest.TestCase):
         zero["selected"] = {k:0 for k in zero["selected"]}
         zero["authorities"] = {}
         self.assertIsNone(audit_queue(zero)["needed_over_95"])
+
+
+class AccessBalanceTest(unittest.TestCase):
+    def test_partial_access_mixed_evidence_and_drift(self):
+        from white_list_archive.semantic.fiscal_audit import access_balance, key
+        series = [dict(authority_key="a", register_key="r", source_key=k,
+                       population_scope="listed", reference_date="2026-12-28", presences=5)
+                  for k in "abc"]
+        coverage = {key(s): t for s, t in zip(series, ("detail", "receipt", "pending"))}
+        minimal = dict(minimal=6, corporate=9, series={
+            k: dict(date="2026-12-28", cells={"x": i}) for i, k in enumerate("abc", 1)})
+        result = access_balance(series, minimal, coverage)
+        self.assertEqual(result["areas"]["a"], dict(detail=1, receipt=2, pending=3))
+        self.assertEqual(result["total"]["cards_pending"], 2)
+        for field, value in (("date", "2026-12-27"), ("cells", {"x": 6}), ("cells", {"x": True})):
+            current = minimal["series"]["a"]
+            original = current[field]
+            current[field] = value
+            with self.assertRaises(ValueError):
+                access_balance(series, minimal, coverage)
+            current[field] = original
+        minimal["minimal"] += 1
+        with self.assertRaises(ValueError):
+            access_balance(series, minimal, coverage)
+
+    def test_no_inferred_number_or_role_transfer(self):
+        import sys
+        from pathlib import Path
+        from unittest.mock import patch
+        with patch.object(sys, "path", [str(Path("scripts").resolve()), *sys.path]):
+            from fiscal_workbooks import project
+        item = dict(authority_key="a", population_scope="listed", coverage="documentary_only",
+                    digest_basis="raw", sha256="d", source_url="u", reference_date="day", presences=2)
+        proof = {"listed": dict(sha256="d", url="u", day="day")}
+        groups = {"listed": [("A", 123), ("B", "00123")]}
+        rows = project("a", [item], groups, proof)
+        self.assertEqual([r["identifier_field_raw"] for r in rows], ["", "00123"])
+        for change in (dict(sha256="other"), dict(population_scope="applicant"), dict(presences=3)):
+            with self.assertRaises(ValueError):
+                project("a", [dict(item, **change)], groups, proof)
