@@ -16,7 +16,7 @@ LABEL = re.compile(rf"(?<!\w)({CF}|{VAT})\s*[:=-]?\s*([0-9]{{11}})(?!\w)")
 TOKEN = re.compile(r"(?<!\w)([0-9]{11}|[A-Z0-9]{16})(?!\w)")
 FIELDS = """rows names structured raw raw_only no_field unresolved recoverable
 numeric alpha cf vat both mixed_number valid_rows failed_rows multiple
-confirmed_single conflicts""".split()
+confirmed_single conflicts cf_valid vat_valid both_valid mixed_number_valid""".split()
 
 
 def valid_cf(value):
@@ -73,6 +73,9 @@ def measure(records):
             recoverable=bool((observed - structured) & good and not conflict),
             numeric=bool(numbers), alpha=bool(alpha), cf=bool(cf), vat=bool(vat),
             both=bool(cf and vat), mixed_number=bool(numbers - cf - vat),
+            cf_valid=bool(good & cf), vat_valid=bool(good & vat),
+            both_valid=bool((good & cf) and (good & vat)),
+            mixed_number_valid=bool((numbers - cf - vat) & good),
             valid_rows=bool(good), failed_rows=bool(tokens - good),
             multiple=len(tokens) > 1, confirmed_single=bool(single), conflicts=conflict,
         ))
@@ -183,11 +186,12 @@ def main(path, *, supplement=()):
     for group in ("selected", "historical"):
         print(group, json.dumps(result[group], sort_keys=True))
     with open(os.environ.get("GITHUB_STEP_SUMMARY", os.devnull), "a") as out:
-        print("## Audit fiscale nazionale" + (" con Brescia, Venezia, Potenza, Salerno, Reggio Emilia, Cagliari, Reggio Calabria, Taranto, Savona e Lucca" if supplement else " di base") + "\n", file=out)
+        print("## Audit fiscale nazionale" + (" con Brescia, Venezia, Potenza, Salerno, Reggio Emilia, Cagliari, Reggio Calabria, Taranto, Savona, Lucca e Brindisi" if supplement else " di base") + "\n", file=out)
         print("Serie correnti confrontabili con lo storico. Ricevute riservate separate dai conteggi di dettaglio. Pending indica le altre righe da verificare. "
-              "CF e IVA richiedono evidenza specifica. Nessuna attribuzione di titolarità.\n", file=out)
+              "CF e IVA richiedono evidenza specifica. I conteggi *_valid indicano posizioni con validità formale e possono sovrapporsi. Nessuna attribuzione di titolarità.\n", file=out)
         fields = ["presences", "pending", "receipt_rows", "receipt_numeric_pass", "rows", "names", "with_token", "cf", "vat", "both",
-                  "mixed_number", "valid_rows", "distinct_valid", "recoverable", "unresolved", "no_field"]
+                  "mixed_number", "cf_valid", "vat_valid", "both_valid", "mixed_number_valid",
+                  "valid_rows", "distinct_valid", "recoverable", "unresolved", "no_field"]
         print("Autorità | " + " | ".join(fields), file=out)
         print(" | ".join(["---"] * (len(fields)+1)), file=out)
         for area, metrics in [("Italia", result["selected"]), *result["authorities"].items()]:

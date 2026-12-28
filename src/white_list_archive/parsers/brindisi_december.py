@@ -72,13 +72,14 @@ def shape(authority, role, values):
 
 
 
-def measure(path, cfg, classify=shape):
+def measure(path, cfg, classify=shape, *, locations=None):
     expected, shapes = require_binding(cfg, path.read_bytes())
     owner, role, key = cfg['authority_key'], cfg['population_scope'], cfg['source_key']
     counts, sections, flags = Counter(), Counter(), Counter()
     administrative = Counter()
     groups, applications, ordinals = {}, [], set()
     seen_markers = []
+    application_locations = []
     section = None
     with pdfplumber.open(path) as pdf:
         if len(pdf.pages) != len(expected):
@@ -152,6 +153,11 @@ def measure(path, cfg, classify=shape):
                             counts['short_application'] += 1
                         raw_date = data['application']
                         day = b._parse_source_date(raw_date, source_key=key,page=number,row=grid,allow_blank=True)
+                        if locations is not None:
+                            boxes = {field: (left, top, right, bottom)
+                                     for field, (left, right) in b._APPLICANT_BANDS.items()
+                                     if field in ('name', 'identifier')}
+                            application_locations.append(dict(page=number, grid=grid, **boxes))
                         applications.append((data['name'],data['office'],'',data['identifier'],
                             [data['activity']] if data['activity'] else [],data['activity'],raw_date,day,
                             data['outcome'] or 'richiedente iscrizione',[] if short else b._strict_identifiers(data['identifier'])))
@@ -172,6 +178,10 @@ def measure(path, cfg, classify=shape):
                         dict(name=name,office=office,secondary=secondary,identity=identity,ids=identifiers,
                              listing=day,expiry=expires,raw_date=raw_date,expiry_raw=expiry_raw,status=status,
                              note=note,activities=[],notes=[]))
+                    if locations is not None:
+                        group.setdefault('locations', []).append(dict(
+                            page=number, grid=grid, section=sector,
+                            name=geometry.cells[0], identifier=geometry.cells[3]))
                     label = f'Sezione {sector}'
                     if label in group['activities']:
                         flags['duplicate_section'] += 1
@@ -221,6 +231,8 @@ def measure(path, cfg, classify=shape):
                       listing_date=g['listing'],expiry_date=g['expiry'],primary_date_label='Data iscrizione',
                       source_fields=fields)
         row['identifiers'] = g['ids']
+        if locations is not None:
+            locations[row['record_locator']] = g['locations']
         rows.append(row)
     for name,office,secondary,identity,activities,actual_activity,raw_date,day,note,identifiers in applications:
         row = _record(cfg,len(rows)+1,name=name,office=office,secondary=secondary,
@@ -229,6 +241,8 @@ def measure(path, cfg, classify=shape):
                       source_fields=dict(application_date_raw_variants=[raw_date] if raw_date else [],
                                          requested_activities_source=actual_activity))
         row['identifiers'] = identifiers
+        if locations is not None:
+            locations[row['record_locator']] = [application_locations[len(rows)]]
         rows.append(row)
     if not rows or any(not r['name'] for r in rows):
         raise ValueError('Incomplete names')
@@ -259,12 +273,14 @@ MEASUREMENT = {
 }
 
 
-def parse(path, cfg):
+def parse(path, cfg, *, private_locations=None):
+    """Optionally return physical evidence separately, only after profile verification."""
     from white_list_archive.publishing.frozen_release import configuration_sha256
     from white_list_archive.publishing.public_contract import public_record
     from white_list_archive.publishing.public_national_registry import _apply_parser_lineage
 
-    batch = _apply_parser_lineage(measure(path, cfg), cfg['parser'], '2')
+    locations = {} if private_locations is not None else None
+    batch = _apply_parser_lineage(measure(path, cfg, locations=locations), cfg['parser'], '2')
     fingerprint = configuration_sha256(dict(
         source_sha256=cfg['sha256'], reference_date=cfg['reference_date'],
         role=cfg['population_scope'], diagnostics=batch.diagnostics,
@@ -273,4 +289,6 @@ def parse(path, cfg):
         measurement_code=MEASUREMENT))
     if fingerprint != PROFILES[cfg['source_key']]:
         raise ValueError('Brindisi profile mismatch')
+    if private_locations is not None:
+        private_locations.update(locations)
     return batch
