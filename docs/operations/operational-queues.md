@@ -177,6 +177,27 @@ Le impronte delle due proposte corrispondono alla [coda](https://github.com/cola
 La modifica riguarda solo l’acquisizione. Verificare due nuove ricevute di serie per territorio
 prima del confronto fisico. Conservare le selezioni pubbliche e sospendere la coppia se cambia un originale.
 
+**Lettura protetta delle tre coppie.** Dopo #985 la
+[misura privata](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886)
+su `49baf598c1d10170594a22b1ae75ba4ef6533f33` ha raggiunto i lettori per i quattro PDF.
+Bergamo presenta 139 pagine di iscritte e 58 di domande senza griglie rilevate.
+Padova presenta 116 e 8 pagine con griglie a 17 colonne.
+I lettori di agosto restano invariati. Al passaggio successivo di Reviewed edition preparation,
+leggere `layout` in `reviewed_successors`. Per i soli originali osservati l’11 dicembre
+`paired_pdf_review.py` confronta il testo delle celle letto con pdfplumber e Poppler
+nella stessa geometria, ignorando gli spazi. Verificare per Bergamo le fasce occupate,
+i vuoti interni e le divergenze. Per Padova riconciliare intestazioni, righe vuote,
+larghezza e campi anomali. `occupied` conta candidati fisici, `agree_all_cells` le
+coincidenze di testo. Il confronto dipende dalla geometria adottata. Anche una concordanza
+totale richiede verifica dei limiti delle righe, delle eccezioni e del contratto di lettura.
+
+A Brescia il foglio delle iscritte del 22 dicembre ha 3.559 righe non vuote sotto le
+intestazioni, una forma estranea, 100 nomi spostati e una scadenza vuota. Solo la misura
+privata sul file esatto può mantenere la scadenza ignota con identificativo e data di
+iscrizione leggibili. Verificare `blank_expiry_dates`, le 3.558 righe settoriali e i
+raggruppamenti. Non imputare una scadenza da righe simili. Il passaggio successivo resta
+la revisione del lettore prima della prova nazionale. Nessuna autorizzazione di rilascio.
+
 Il riepilogo `edition_pipeline` misura la coorte delle coppie sostitutive documentate e delle
 prove tracciate da questa modifica in avanti. Deduplica verifiche ripetute della stessa versione.
 Il denominatore non è il numero di Prefetture. Segnalare le altre pratiche a parte finché mancano
