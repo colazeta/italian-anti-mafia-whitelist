@@ -64,10 +64,16 @@ def office_rows(path):
         book.close()
 
 
+def valid_number(token):
+    if not re.fullmatch("[0-9]{11}", token) or len(set(token)) < 3:
+        return False
+    return sum(int(c) if i % 2 == 0 else (0, 2, 4, 6, 8, 1, 3, 5, 7, 9)[int(c)]
+               for i, c in enumerate(token)) % 10 == 0
+
+
 def ruled(table):
     """Infer a fiscal column only with repeated, independent checksum evidence."""
     from collections import defaultdict
-    from white_list_archive.publishing.companies import valid_number
     from white_list_archive.semantic.fiscal_audit import valid_cf
     groups = defaultdict(set)
     rows = []
@@ -141,7 +147,6 @@ def page_rows(page, area):
                 yield [t, i], name, codes
         if found:
             return
-        from white_list_archive.publishing.companies import valid_number
         for i, line in enumerate((page.extract_text() or "").splitlines(), 1):
             match = re.fullmatch(r"\s*(?:\d{1,4}[.)]?\s+)?([0-9]{11})\s+(.+)", line)
             if match and valid_number(match[1]):
