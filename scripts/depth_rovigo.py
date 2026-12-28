@@ -62,7 +62,7 @@ def _layout(rows, outside):
     return col, table, okay
 
 
-def _screen(native, other, veto):
+def _screen(native, other, veto, *, fiscal=None):
     source, paras = native
     converted, secondary = other if other is not None else ([], [])
     report, _, _ = word._reconcile(source, paras, "applicant")
@@ -112,15 +112,17 @@ def _screen(native, other, veto):
         info["no_note"] += int(not row[col["status"]])
         if (valid and dated and labelled and clean and not any(_HOLD.search(_token(c)) for c in row)
                 and not any(word._DATE.search(c) for j, c in enumerate(row) if j != col["application_date"])):
-            complete.append((name, code.lstrip("0")))
+            complete.append((name, code.lstrip("0"), row[col["name"]], code))
     info["doc_unclassified_rows"] -= len(complete)
     info["doc_complete_rows"] = len(complete)
     accepted = 0
-    for name, code in complete:
+    for name, code, literal, original in complete:
         repeated = names[name] != 1 or codes[code] != 1
         overlap = any(name in text or code in text for text in veto)
         info["doc_duplicate_rows"] += int(repeated)
         info["doc_overlap_rows"] += int(overlap)
+        if fiscal is not None and not repeated and not overlap and a and b:
+            fiscal.append((literal, original))
         accepted += int(not repeated and not overlap)
     if a and b and accepted >= 10:
         info["applicant"] = accepted
