@@ -303,6 +303,10 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.match(await totals.locator('[data-authority=brescia]').innerText(),/15\/12\/2026 · edizione/);
       assert.match(await totals.locator('[data-authority=potenza]').innerText(),/25\/12\/2026 · osservazione/);
       assert.deepEqual(await totals.locator('[data-authority=biella] dd').allTextContents(),['206','22','20']);
+      const brindisiTotals=totals.locator('[data-authority=brindisi]');
+      assert.match(await brindisiTotals.innerText(),/23\/12\/2026 · edizione/);
+      assert.deepEqual(await brindisiTotals.locator('dd').allTextContents(),['328','90','32']);
+      assert.match(await brindisiTotals.locator('a').getAttribute('href'),/52338980422\/job\/161879960220$/);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       const historyPanel=totals.locator('#potenza-history');
       assert.deepEqual(await historyPanel.locator('tbody tr td:last-child').allTextContents(),['+4','-3','+9','+10']);
@@ -315,7 +319,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       const csv=fs.readFileSync(await countsFile.path(),'utf8').trim().split('\n');
       assert.deepEqual(csv.slice(1).map(s=>s.split(',').slice(0,7).join(',')),[
         'Biella,2026-12-21,edizione,206,22,20,248',
-        'Brescia,2026-12-15,edizione,2011,180,996,3187','Brindisi,2026-12-18,edizione,333,85,30,448','Cagliari,2026-12-13,edizione,750,56,31,837','Como,2026-12-24,edizione,358,41,19,418','Lucca,2026-12-15,edizione,218,138,107,463',
+        'Brescia,2026-12-15,edizione,2011,180,996,3187','Brindisi,2026-12-23,edizione,328,90,32,450','Cagliari,2026-12-13,edizione,750,56,31,837','Como,2026-12-24,edizione,358,41,19,418','Lucca,2026-12-15,edizione,218,138,107,463',
         'Potenza,2026-12-25,osservazione,276,407,385,1068','Taranto,2026-12-23,edizione,229,176,224,629']);
       assert.ok(csv.every(line=>line.split(',').length===10));
       assert.deepEqual(csv.at(-1).split(',').slice(-2),['2026-12-23','2026-12-23']);
