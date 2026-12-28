@@ -21,8 +21,7 @@ def terni(raw):
             continue
         # Reproduce the frozen A/B/E group exactly. The seat and date are
         # grouping keys only, never fiscal evidence or exported attributes.
-        require((i, 1) not in formulas)
-        if (i, 4) in formulas:
+        if (i, 1) in formulas or (i, 4) in formulas:
             code = FORMULA_HOLD
         groups[t._clean(name), t._clean(seat), start.date()].append((name, code))
     require(set(groups) == expected)
@@ -30,7 +29,7 @@ def terni(raw):
     for group in groups.values():
         values = {code for _, code in group}
         if FORMULA_HOLD in values:
-            result.append((group[0][0], FORMULA_HOLD))
+            result.append((None, FORMULA_HOLD))
         elif len(values) != 1:
             result.append((group[0][0], CONFLICT_HOLD))
         else:
@@ -77,10 +76,14 @@ def project(area, series, cohorts, proofs):
                 and item["sha256"] == pin["sha256"] and item["source_url"] == pin["url"]
                 and item["reference_date"] == pin["day"] and item["presences"] == len(cohorts[role]))
         for name, code in cohorts[role]:
+            if code is FORMULA_HOLD:
+                require(area == "terni" and role == "listed" and name is None)
+                result.append(dict(item, fiscal_hold="formula"))
+                continue
             require(isinstance(name, str) and name.strip())
-            if code is FORMULA_HOLD or code is CONFLICT_HOLD:
+            if code is CONFLICT_HOLD:
                 require(area == "terni" and role == "listed")
-                result.append(dict(item, name=name, fiscal_hold="formula" if code is FORMULA_HOLD else "conflict"))
+                result.append(dict(item, name=name, fiscal_hold="conflict"))
                 continue
             require(code is None or type(code) in (str, int, float))
             # Only literal text can support an identifier. No padding or conversion.
