@@ -35,3 +35,13 @@ Novara #960–961 is the latest comparison sequence, with #961 integrated. Check
 - Research and access — #723 ontology, #763 identity, #759 individual access, #218 public interface, #764 progress dashboard, #765 maturity.
 
 Reconcile this snapshot against live issues. Keep unresolved evidence when replacing a draft. Close only after documenting the equivalent integrated change or the remaining exclusion.
+
+## 28 December · reconcile access and fiscal evidence (#759, #760, #764)
+
+Baseline from [Pages](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52342903373/job/161893130553) and [protected fiscal audit](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52354338613/job/161929772872). 85,088 positions, 79,728 cards, 5,360 minimal. Fiscal evidence covers 80,080 detailed positions plus 266 receipt-only positions. 4,742 pending across 18 authorities. These are overlapping partitions.
+
+On the protected national fiscal job read access_balance and fiscal_queue together. The former compares the exact national export and minimal file verified on Pages. Refresh both SHA-256 pins and byte limit together only after a new verified deployment. Null means unverified. A series with full detail can still contain invalid or missing identifiers. No individual linkage or publication approval follows from totals.
+
+Replay the selected Terni, Mantova and Vicenza workbooks independently. Check Workbook held before claiming any reduction. For Vicenza applications no fiscal column is available. Preserve the observed identifiers without normalising numerical cells into inferred codes. For later editions verify the exact capture and selection again. Do not copy previous counts. Record post-merge results in #808.
+
+Remaining baseline outside these three checks, ordered by volume — Como 413, Vibo Valentia 334, Rovigo 327, Oristano 302, Teramo 282, Rieti 277, Novara 254, Ragusa 251, Biella 248, Latina 243, Verona 214, Varese 199, Monza e della Brianza 165, Sondrio 159, La Spezia 65. Compare original bytes and scope before reusing any diagnostic on a later capture. #964 concerns Rovigo successors. Never replace the selected 285 and 42 using successor counts alone.
