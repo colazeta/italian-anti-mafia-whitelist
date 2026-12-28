@@ -71,6 +71,8 @@ def test_boundary(check, monkeypatch, capsys):
 def test_six_cohort_incomplete_readback_is_visible(check, monkeypatch, capsys):
     from documentary_six import SOURCES
     outcomes = {key: {"digest":"b" * 64, "rows":20, "names":19, "size":500} for key in SOURCES}
+    outcomes["la-spezia"] = dict(digest="31a579a5bdf209b4e6cb3790339eae6e5d0c183fb0c0709acf31325fe754ad42",
+                                 rows=13, names=13, size=4125)
     monkeypatch.setattr(check,"run",lambda *_: {"six_sources":outcomes})
     assert check.main(["salerno"]) == 0
     outcomes[SOURCES[1]] = {"unverified":"retention"}
@@ -78,3 +80,17 @@ def test_six_cohort_incomplete_readback_is_visible(check, monkeypatch, capsys):
     assert "retention" in capsys.readouterr().out
     outcomes.pop(SOURCES[1])
     assert check.main(["salerno"]) == 1
+
+
+@pytest.mark.parametrize("change", [{"digest": "a" * 64}, {"names": 12}, {"rows": 13.0},
+                                    {"size": 4126}, {"unexpected": "PRIVATE"}])
+def test_la_spezia_receipt_drift(check, monkeypatch, capsys, change):
+    from documentary_six import SOURCES
+    outcomes = {key: {} for key in SOURCES}
+    receipt = dict(digest="31a579a5bdf209b4e6cb3790339eae6e5d0c183fb0c0709acf31325fe754ad42",
+                   rows=13, names=13, size=4125)
+    outcomes["la-spezia"] = {**receipt, **change}
+    monkeypatch.setattr(check, "run", lambda *_: {"six_sources": outcomes})
+    assert check.main(["salerno"]) == 1
+    output = capsys.readouterr().out
+    assert "projection_receipt" in output and "PRIVATE" not in output

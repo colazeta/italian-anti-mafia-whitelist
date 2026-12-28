@@ -204,6 +204,17 @@ def run(key, directory, stage):
                 reference_date=None, approved=False, publications=0, **report)
 
 
+def check_la_spezia(outcomes):
+    """Match the private readback in run 52171273801, job 161326712769."""
+    receipt = outcomes.get("la-spezia")
+    if isinstance(receipt, dict) and "unverified" in receipt:
+        return
+    expected = dict(digest="31a579a5bdf209b4e6cb3790339eae6e5d0c183fb0c0709acf31325fe754ad42",
+                    rows=13, names=13, size=4125)
+    if receipt != expected or any(type(receipt[k]) is not int for k in ("rows", "names", "size")):
+        outcomes["la-spezia"] = {"unverified": "projection_receipt"}
+
+
 def main(args):
     key = args[0]
     require(key in SIZES)
@@ -219,6 +230,8 @@ def main(args):
     except Exception:
         print(json.dumps({"authority": key, "status": "blocked", **stage}))
         return 1
+    if key == "salerno" and len(args) == 1:
+        check_la_spezia(result.setdefault("six_sources", {}))
     print(json.dumps(result, sort_keys=True))
     if "six_sources" in result:
         from documentary_six import SOURCES
