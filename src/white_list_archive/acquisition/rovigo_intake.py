@@ -611,7 +611,7 @@ def _flat_applicant_text(candidates, paragraphs):
                 and not overlaps and ordered == intervals)
 
 
-def _listed_keys(matches, occurrences, readings):
+def _listed_keys(matches, occurrences, readings, latest="2026-12-21"):
     """Apply identical eligibility rules to two independent coordinate tests."""
     keys = set()
     for indices, cells in matches:
@@ -621,7 +621,7 @@ def _listed_keys(matches, occurrences, readings):
                 or not re.fullmatch(r"\d{1,2}[./-]\d{1,2}[./-]\d{4}", day)):
             continue
         value = next(_dates(day), (None,))[0]
-        if value and "2012-01-01" <= value <= "2026-12-21":
+        if value and "2012-01-01" <= value <= latest:
             keys.add(("".join(name.upper().split()), code.upper(), value))
     result = dict(threshold_met=len(keys) >= 10)
     if result["threshold_met"]:
@@ -630,7 +630,7 @@ def _listed_keys(matches, occurrences, readings):
     return result
 
 
-def _single_gap_review(left, right, occurrences, readings, contiguous):
+def _single_gap_review(left, right, occurrences, readings, contiguous, latest="2026-12-21"):
     """Can exactly one omission explain the entire difference, in order?
 
     An omission is possible only between the matching prefix and suffix.
@@ -650,11 +650,11 @@ def _single_gap_review(left, right, occurrences, readings, contiguous):
     result.update(prefix_matches=prefix, suffix_matches=suffix, ambiguous_gap=prefix + suffix > len(right))
     if prefix + suffix == len(right):
         result.update(order_verified=True, aligned_rows=len(right),
-                      **_listed_keys(right, occurrences, readings))
+                      **_listed_keys(right, occurrences, readings, latest))
     return result
 
 
-def _listed_reviews(physical, readings, report):
+def _listed_reviews(physical, readings, report, latest="2026-12-21"):
     """Compare the exact eight-column rows relative to the single shared header.
 
     The two converters disagree on the preamble. Never search for the best
@@ -698,9 +698,9 @@ def _listed_reviews(physical, readings, report):
     left, right = by_position
     matched = [item for pos, item in left.items() if right.get(pos) == item]
     strict = dict(header_verified=True, aligned_rows=len(matched),
-                  **_listed_keys(matched, occurrences, readings))
+                  **_listed_keys(matched, occurrences, readings, latest))
     ordered = _single_gap_review(list(left.values()), list(right.values()),
-                                 occurrences, readings, contiguous)
+                                 occurrences, readings, contiguous, latest)
     return dict(rovigo_listing_review=strict, rovigo_ordered_review=ordered)
 
 
