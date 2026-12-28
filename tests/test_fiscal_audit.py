@@ -80,3 +80,20 @@ class FiscalAuditTest(unittest.TestCase):
             project(rows[:2], cells, 2)
         with self.assertRaises(ValueError):
             project([dict(rows[0], name="Altra"), *rows[1:]], cells, 2)
+
+    def test_potenza_matches_original_cell_by_source_id(self):
+        from white_list_archive.semantic.potenza_replay import attach_originals
+        def row(n, value):
+            return dict(source_fields={"physical_locator": f"source-id:{n}"},
+                        record_locator=f"test:id-{n}", identifier_field_raw=value)
+        rows = [row(1, "01234567897"), row(2, "RSSMRA85T10A562S")]
+        originals = [dict(id="2", partita_iva_cf="RSSMRA85T10A562S"),
+                     dict(id="1", partita_iva_cf=" 01234567897 ")]
+        result = attach_originals(rows, originals)
+        self.assertEqual(result[0]["partita_iva_cf_original"], " 01234567897 ")
+        self.assertEqual(measure(result)["alpha"], 1)
+        self.assertNotIn("partita_iva_cf_original", rows[0])
+        for bad in ([originals[0]] * 2, originals[:1],
+                    [originals[0], dict(originals[1], partita_iva_cf="12345678903")]):
+            with self.assertRaises(ValueError):
+                attach_originals(rows, bad)
