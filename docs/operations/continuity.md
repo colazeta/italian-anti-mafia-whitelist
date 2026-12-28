@@ -16,6 +16,14 @@
 - Verified delta and exclusions / integrated SHA and main CI / deployed revision and smoke test
 - Blocker or decision / next reproducible check / rollback
 
+## Residual verification after #967
+
+[Audit on 1162c48](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52365038231/job/161966422540) matched all 79,728 cards to audited series. Among 5,360 minimal positions, 4,130 had detailed coverage, 266 receipt only and 964 remained open. These are aggregate partitions, not person-level links. Recompute on main.
+
+- Novara 254. [Independent recapture](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51960419292/job/160652169695) on 26 December matches the 21 December applicant selection byte for byte. Bind its exact catalogue receipt and timestamp. Never advance the reference date from this comparison.
+- Rovigo 327. Use the approved single-gap algorithm directly, and keep applicant and listing results separate. Never import counts from the successor.
+- Terni 383. The original XML and workbook reader agree on the cached seat used by frozen membership. Do not rely on that cache for fiscal evidence. Hold computed names or identifiers and conflicting codes.
+
 ## Recovery snapshot · 28 December 2026 · main 10c2921
 
 Novara #960–961 is the latest comparison sequence, with #961 integrated. Check the protected follow-up and release evidence before reporting new coverage. No pending history branch returned at inspection. Recheck on resume.
@@ -59,11 +67,3 @@ Outside both batches remain Como, Vibo Valentia, Rovigo, Oristano, Teramo, Biell
 All 18 authorities now have a replay attempt. Verify the last protected job before reporting completed checks. Search Workbook held, Series held and Selected cohort held, then reconcile fiscal_queue against access_balance. The final eight use selected originals only, including the 21 December Teramo file. A digest read proves content equality only. It does not repair missing capture provenance. Terni seat and date caches reproduce the frozen A/B/E membership only. Never export those values from fiscal replay. Names and fiscal identifiers must be literal. DOC comparisons use the existing independent readers before accepting either role. No database or public release action follows.
 
 The national audit uses existing main push triggers, UTC and evidence-archive read access for the additional checks. Word readers are installed before the protected step. No new scheduler. Revert via a reviewed PR. Recheck both evidence and access snapshots if any binding changes.
-
-### Residual verification after #967
-
-[Audit on 1162c48](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52365038231/job/161966422540) matched all 79,728 cards to audited series. Among 5,360 minimal positions, 4,130 had detailed coverage, 266 receipt only and 964 remained open. These are aggregate partitions, not person-level links. Recompute on main.
-
-- Novara 254. [Independent recapture](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51960419292/job/160652169695) on 26 December matches the 21 December applicant selection byte for byte. Bind its exact catalogue receipt and timestamp. Never advance the reference date from this comparison.
-- Rovigo 327. Use the approved single-gap algorithm directly, and keep applicant and listing results separate. Never import counts from the successor.
-- Terni 383. The original XML and workbook reader agree on the cached seat used by frozen membership. Do not rely on that cache for fiscal evidence. Hold computed names or identifiers and conflicting codes.
