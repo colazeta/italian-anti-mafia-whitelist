@@ -75,11 +75,11 @@ def test_treviso_residual_partition_and_date_context_are_diagnostic_only():
                 ["SYNTHETIC", "12345678901"],
                 [None, "Data iscrizione"],
                 ["other", "private"],
-                ["protocollo del 15/12/2026", None],
+                ["protocollo del 23/12/2026", None],
             ])]
         def crop(self, box):
-            text = ("Elenco imprese iscritte\nAggiornamento al 15/12/2026"
-                    if box[1] == 0 else "Pubblicazione del 15/12/2026")
+            text = ("Elenco imprese iscritte\nAggiornamento al 23/12/2026"
+                    if box[1] == 0 else "Pubblicazione del 23/12/2026")
             return SimpleNamespace(extract_text=lambda: text)
         def close(self):
             pass
@@ -100,7 +100,7 @@ def test_treviso_residual_partition_and_date_context_are_diagnostic_only():
     projected = first_edition._population(dict(grid=grid))
     assert projected["grid"]["residual_unclassified"] == 1
     assert projected["grid"]["above_expected_long_edition_wording"] == 1
-    assert not any(value in json.dumps(projected) for value in ("SYNTHETIC", "private", "15/12/2026", "12345678901"))
+    assert not any(value in json.dumps(projected) for value in ("SYNTHETIC", "private", "23/12/2026", "12345678901"))
 
 
 def test_treviso_date_hypotheses_do_not_transfer_across_populations():
@@ -110,7 +110,7 @@ def test_treviso_date_hypotheses_do_not_transfer_across_populations():
     assert counts["above_role_clue"] == 1
     assert counts["above_expected_long_edition_wording"] == 1
     counts = paired.Counter()
-    paired._treviso_date_context(counts, "Imprese iscritte\nAggiornato al 15/12/2026",
+    paired._treviso_date_context(counts, "Imprese iscritte\nAggiornato al 23/12/2026",
                                 "above", "applicant")
     assert counts["above_role_conflict"] == 1
     assert counts["above_other_edition_wording"] == 1
