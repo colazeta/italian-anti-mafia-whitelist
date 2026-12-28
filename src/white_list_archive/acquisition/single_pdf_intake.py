@@ -335,7 +335,26 @@ def profile_treviso_listed(raw, digest, size, first):
                           _column_reader=_treviso_columns, _diagnose_headers=True)
 
 
-def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, selected=None, research=None, _column_reader=_columns, _diagnose_headers=False):
+# Only these exact archived successors may use the Teramo-specific larger
+# listed-page bound. The previous listed original had 105 pages; never raise
+# the general bound or accept a later wrapper/digest under this exception.
+TERAMO_CURRENT = {
+    "listed": ("eec9927475bde7b8978cd9ccd016574dbdd573eca892a1105a90b4fa8efb01ed",
+               2602949, "2026-12-22T15:59:25.748378+00:00"),
+    "applicant": ("989640d835b79a8ba8272cdec00249735386fae5b1a80a23422a75f710b8c271",
+                  1181900, "2026-12-22T15:59:21.433039+00:00"),
+}
+
+
+def profile_teramo_current(role, raw, digest, size, first):
+    """Diagnostic full-cell screen; no inherited record or edition approval."""
+    if TERAMO_CURRENT.get(role) != (digest, size, first):
+        raise ValueError("Unbound Teramo successor")
+    return profile_pinned(role, raw, digest, size, first, strict_headers=True,
+                          _max_pages=120 if role == "listed" else 64)
+
+
+def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, selected=None, research=None, _column_reader=_columns, _diagnose_headers=False, _max_pages=64):
     matched = [] if selected is not None or research is not None else None
     """Reuse the private reader for an independently reviewed, exact source pin."""
     import pdfplumber
@@ -343,6 +362,11 @@ def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, sele
 
     if role not in {"listed", "applicant"}:
         raise ValueError("Unsupported population")
+    if _max_pages != 64 and not (
+            _max_pages == 120 and role == "listed" and strict_headers
+            and selected is None and research is None
+            and TERAMO_CURRENT[role] == (digest, size, first)):
+        raise ValueError("Unbound PDF page limit")
     if len(raw) != size or sha256(raw).hexdigest() != digest or not raw.startswith(b"%PDF-"):
         raise ValueError("Unsupported original")
     counts = dict.fromkeys(("tables", "physical_rows", "physical_cells", "unavailable_pages",
@@ -354,7 +378,7 @@ def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, sele
     alternate_evidence = [] if _diagnose_headers else None
     margin_diagnostics = Counter() if _diagnose_headers else None
     with _PDFIUM, pdfplumber.open(BytesIO(raw)) as pdf, closing(pypdfium2.PdfDocument(raw)) as document:
-        if not 1 <= len(pdf.pages) == len(document) <= 64:
+        if not 1 <= len(pdf.pages) == len(document) <= _max_pages:
             raise ValueError("PDF page count")
         for i, page in enumerate(pdf.pages):
             with closing(document[i]) as rendered, closing(rendered.get_textpage()) as text:
