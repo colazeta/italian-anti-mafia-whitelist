@@ -2,11 +2,12 @@
 
 ## Scope
 
-The Prefecture robots already monitor the 106 territorial authorities and archive
+The Prefecture robots monitor 106 territorial authorities and archive
 verified source bytes in the protected evidence store. The existing
-`auto_transform` pipeline parses changed **previously associated resource URLs**
-into the private PostgreSQL `source.parse_snapshot` table, preserving the
-source data, provenance and independent database readback.
+`auto_transform` worker parses changed **previously associated resource URLs**
+into private immutable snapshots and verifies the archived output independently.
+A separate SQL pass can update `source.parse_snapshot` following a positive
+[database preflight](transform-database-availability.md).
 
 For Catania XLSX, the provisional workflow uses the separate
 `catania_candidate` family: it requires the expected column headers but
@@ -59,8 +60,8 @@ The candidate extractor:
    identity reuses the stored extraction instead of rerunning the parser.
 
 A parser mismatch after verified archive readback is stored instead as a
-`quarantined_candidate_extraction` receipt containing **only the error class**,
-the unbound source identity and zero rows. Subsequent runs reuse this immutable
+`quarantined_candidate_extraction` receipt containing the error class,
+a fixed processing stage, the unbound source identity and zero rows. Subsequent runs reuse this immutable
 quarantine until the source/parser/code identity changes; failures cannot
 indefinitely consume the six-new-attempts-per-shard budget. Provider/archive
 readback failures are not cached as parser mismatches.
@@ -97,6 +98,28 @@ and remains retryable. The combined quarantine count includes unverified
 attempts. Do not equate that total with newly interpreted documents. Only
 aggregate counts leave the protected worker. Discovery for authorities with
 no reviewed mapping stays separate from parser selection.
+
+### Reading the transform log
+
+Each shard emits one `transform_triage` line per worker that reaches its
+report. Check `bound_archive`, `bound_sql` and `unbound` separately. A
+missing line gives no processing credit. `verified_rows` counts observations
+parsed and read back on this pass. `reused_rows` counts observations verified
+from previous interpretations. The same source can occur in multiple passes.
+These figures do not estimate distinct companies or new administrative events.
+`report_verified` concerns the separate private operating report. A null value
+means that its write was not attempted.
+
+Failure counts group by the public catalogue's authority, role and parser
+profile, processing stage, reason and a fixed set of error classes. For an
+unbound candidate these labels describe the hypothesis only. The stage shows
+which reader last refused the input or whether the archive, output contract or
+persistence path failed. Earlier receipts without a stage show `unknown`.
+A fresh or previously verified parser refusal remains a failure. A failed
+verification remains retryable. Compare the counts with the existing
+quarantine and readback totals before choosing a repair. No source key, URL,
+capture ID, row, exception text or storage location is printed. The uploaded
+summaries retain their existing contract.
 
 ## Where outputs go
 
@@ -272,3 +295,30 @@ sector/status treatment and provenance before a separately versioned
 production parser can be proposed. The new private-review step is isolated
 as a best-effort lane inside the existing transform workflow; other
 acquisition/backfill activities are not interrupted by its failure.
+
+### Legacy DOC applicant profiles and Parma attachment review
+
+In [shard 3 on 28 December](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52338980458/job/161878370954)
+the worker attempted six inputs and recorded three fresh refusals. The
+Imperia and Prato approved readers both require a previously reviewed
+reference date. A new DOC cannot inherit that date. The private fallback
+now verifies source, role, approved predecessor parser, office document
+signature, digest and a complete seven-field header before taking a
+candidate name and tax field from the same observation.
+
+Imperia uses numbered DocBook table rows. Activity-only continuations
+remain attached to their physical anchor. Prato uses the start and end
+pipe-token ordinals relative to the header. Missing boundaries or header
+drift stop the layout. Unconfirmed identities remain held at their
+locators. Normalised reader cells and the unaltered original remain private.
+All administrative dates remain unassigned and the review-only status
+remains unknown. Exact public readers and approved series are unchanged.
+
+For the historical Parma PDF only its pinned size and digest together
+with positive institutional telephone clues and no conflicting register
+headings can create a manual attachment receipt with zero rows. The
+filename has no decision role. Further editions require separate review.
+The standard scheduled queue and fresh-attempt cap apply. The
+`new_candidates` and `new_attachments` counters in the triage log use
+only public predecessor profiles and verified fresh receipts. A missing
+held count means the reader supplied no row-level holding metric.

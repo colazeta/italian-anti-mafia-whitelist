@@ -514,7 +514,7 @@ def test_candidate_io_errors_are_retryable(monkeypatch):
     assert store.client.writes == 0
 
 
-def test_real_cli_moves_past_unchanged_quarantines_without_expanding_public_data(tmp_path, monkeypatch):
+def test_real_cli_moves_past_unchanged_quarantines_without_expanding_public_data(tmp_path, monkeypatch, capsys):
     from white_list_archive.storage import evidence
     from white_list_archive.parsers import catania_candidate
 
@@ -546,6 +546,14 @@ def test_real_cli_moves_past_unchanged_quarantines_without_expanding_public_data
     monkeypatch.setattr(catania_candidate, "parse_candidate_xlsx", reject)
     for i, (new, reused, remaining) in enumerate(((6, 0, 6), (6, 6, 0), (0, 12, 0))):
         assert c.main(args + ["--code-revision", str(i + 1) * 40]) == 1
+        console = capsys.readouterr().out
+        assert "https" not in console and "sensitive" not in console
+        triage, = [json.loads(line.split(" ", 1)[1]) for line in console.splitlines()
+                   if line.startswith("transform_triage ")]
+        assert triage["report_verified"] is True and triage["lane"] == "unbound"
+        assert all(f["stage"] == "catania_sheet" for f in triage["failures"])
+        for reason, count in (("new_extraction_refusal", new), ("prior_extraction_refusal", reused)):
+            assert sum(f["count"] for f in triage["failures"] if f["reason"] == reason) == count
         raw = (tmp_path / "public-report").read_text()
         out = json.loads(raw)
         assert out["candidate_files"] == 12

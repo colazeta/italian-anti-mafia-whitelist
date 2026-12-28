@@ -192,6 +192,14 @@ def _activity(section_heading: str, section_number: int) -> str:
 def parse_milano_combined(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
     _validate_cfg(path, cfg)
     tables = _parse_tables(_decode(path))
+    return _group_tables(tables, cfg, _EXPECTED_SECTOR_ROWS, _EXPECTED_RECORDS,
+                         _EXPECTED_STATUS_COUNTS, _EXPECTED_IDENTIFIER_COVERAGE,
+                         _EXPECTED_NONBLANK_NOTES)
+
+
+def _group_tables(tables, cfg, expected_sector_rows, expected_records,
+                  expected_status_counts, expected_identifier_coverage, expected_nonblank_notes):
+    """Apply the same physical and grouping checks with an independently reviewed profile."""
     if len(tables) != _EXPECTED_TABLES:
         raise RuntimeError(f"Milano table-count drift: {len(tables)} != {_EXPECTED_TABLES}")
 
@@ -245,8 +253,8 @@ def parse_milano_combined(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
                 }
             )
 
-    if len(sector_rows) != _EXPECTED_SECTOR_ROWS:
-        raise RuntimeError(f"Milano sector-row drift: {len(sector_rows)} != {_EXPECTED_SECTOR_ROWS}")
+    if len(sector_rows) != expected_sector_rows:
+        raise RuntimeError(f"Milano sector-row drift: {len(sector_rows)} != {expected_sector_rows}")
 
     grouped: dict[tuple[str, ...], dict[str, Any]] = {}
     for row in sector_rows:
@@ -269,8 +277,8 @@ def parse_milano_combined(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
         group["sections"].append(row["section"])
         group["locators"].append(f"section-{row['section']}:row-{row['physical_row']}")
 
-    if len(grouped) != _EXPECTED_RECORDS:
-        raise RuntimeError(f"Milano grouped-record drift: {len(grouped)} != {_EXPECTED_RECORDS}")
+    if len(grouped) != expected_records:
+        raise RuntimeError(f"Milano grouped-record drift: {len(grouped)} != {expected_records}")
 
     records: list[dict[str, Any]] = []
     seen_identifiers: set[str] = set()
@@ -312,16 +320,16 @@ def parse_milano_combined(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
         records.append(record)
 
     statuses = dict(Counter(record["source_status"] for record in records))
-    if statuses != _EXPECTED_STATUS_COUNTS:
-        raise RuntimeError(f"Milano status-count drift: {statuses!r} != {_EXPECTED_STATUS_COUNTS!r}")
+    if statuses != expected_status_counts:
+        raise RuntimeError(f"Milano status-count drift: {statuses!r} != {expected_status_counts!r}")
     identifier_coverage = sum(bool(record["identifiers"]) for record in records)
-    if identifier_coverage != _EXPECTED_IDENTIFIER_COVERAGE:
+    if identifier_coverage != expected_identifier_coverage:
         raise RuntimeError(
-            f"Milano identifier-coverage drift: {identifier_coverage} != {_EXPECTED_IDENTIFIER_COVERAGE}"
+            f"Milano identifier-coverage drift: {identifier_coverage} != {expected_identifier_coverage}"
         )
     nonblank_notes = sum(bool(record["source_fields"]["note"]) for record in records)
-    if nonblank_notes != _EXPECTED_NONBLANK_NOTES:
-        raise RuntimeError(f"Milano note-denominator drift: {nonblank_notes} != {_EXPECTED_NONBLANK_NOTES}")
+    if nonblank_notes != expected_nonblank_notes:
+        raise RuntimeError(f"Milano note-denominator drift: {nonblank_notes} != {expected_nonblank_notes}")
 
     return ParsedBatch(
         records=records,

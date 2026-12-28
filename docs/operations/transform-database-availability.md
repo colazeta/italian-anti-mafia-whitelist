@@ -2,11 +2,35 @@
 
 The 6 December 2026 protected run [47630854485](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/47630854485) demonstrates a provider quota/connection failure independent of source-format QA. A failed Ascoli write on shard 0 also suppressed subsequent archive-only steps and the capture-index load. The original probe alone could not distinguish the exhausted allowance.
 
-The existing protected transform matrix now performs one read-only availability probe per existing shard (at most four connections per run, no retries or additional job). The actual production client TLS check and constant SELECT 1 must succeed. The entire probe (including query and context exit) has a 45-second process deadline plus a five-second forced-kill grace period, backed by a two-minute step timeout. A timed-out/failed probe has no successful gate even if an output was partially emitted. The probe step can fail without suppressing independent work; the terminal gate retains failure. Only a fixed boolean and reason are logged; provider text, DSN, host and credentials are not emitted. A positive probe is not a verified write, database integrity result or recovery checkpoint.
+One read-only probe is shared by the four transform shards. It checks the
+production client TLS connection and runs a constant `SELECT 1`. Its deadline
+is 45 seconds plus a five-second forced-kill grace period, with a two-minute
+step timeout. The gate requires a successful probe job and an affirmative
+output. Provider messages, DSN, host and credentials stay private.
 
-When unavailable, legacy SQL replay and deferred analytics, Ascoli and historical capture writes, changed-source interpretation, approved snapshot backfill and database KPI collection are skipped explicitly. The source-only probes, existing candidate extraction, private archive QA and readiness metadata are not gated by PostgreSQL availability. A failed Ascoli or historical write also no longer suppresses otherwise independent steps; their real failure outcomes are retained by a terminal failure gate. The existing archive-replay terminal gate remains. The workflow must remain failed if the database probe failed/timed out or is unavailable/absent or one of those mandatory writes fails. No false zero KPI, changed cursor, archive deletion, retry loop, public promotion or permission change.
+Each shard verifies the reviewed observations in the private archive
+independently. A negative probe, timeout or setup failure leaves SQL
+unconfirmed and skips dependent work. This includes legacy SQL replay,
+Ascoli and historical capture writes, SQL interpretation, approved snapshot
+backfill and database KPI collection. A successful probe job alone proves
+neither availability nor a committed write. The SQL steps themselves must
+succeed once attempted. Terminal gates still surface required write failures
+and incomplete archive replay. Extraction quarantines and failed evidence
+checks remain failures irrespective of SQL availability.
 
-A connection can still fail after a successful probe. Existing write and readback checks remain authoritative. After provider recovery, independently verify persisted counts and checkpoint before resuming the existing backlog. This gate does not participate in [publication from the archive](archive-delivery.md). The historical and Cosenza SQL workflows retain their own controls. No new runner, credential, service or schedule.
+The [scheduled runs on 7](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/47723785671),
+[14](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/49242622410),
+[20](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50685144322)
+and [27 December](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52182483412)
+used an earlier terminal availability gate. On all four occasions the probe
+was negative and candidate extraction also failed. On 27 December, 23 fresh
+refusals and 41 previously stored refusals accounted for 64 candidate
+quarantines across the four shards. On [28 December](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52335408702)
+the robot-triggered run verified nine archive snapshots independently of
+SQL and kept three reviewed edition refusals and 15 fresh candidate
+quarantines visible. These runs examined different inputs. Check the
+[separate worker summaries](automatic-candidate-extraction.md#reading-the-transform-log)
+before attributing any change to a parser or treating it as a new release.
 
 ## Free plan recovery and transfer controls
 
@@ -34,3 +58,12 @@ Each of the four shards can claim one 16,000,000-byte window per UTC day in the 
 This limits these bulk values to 64 MB a day and 1.984 GB in a 31-day month. Metadata, protocol overhead, fresh input processing, independent readbacks and other consumers also use transfer. The provider counter remains authoritative for the project.
 
 A rollback-only PostgreSQL 18 TLS rehearsal used the five-file release's public rows for 139 routable sources at robot state `6cb8612` (70,689 presences), synthetic diagnostics and one interpretation per source. Counting returned SQL field values, the earlier lookup used 112,110,661 bytes. Day one verified 84 and deferred 55. A same-day restart downloaded no further bodies. Day two verified all 139, including two rotational rechecks. A subsequent unchanged pass returned 50,730 bytes. The exercise measures this lookup locally, excludes transport overhead and establishes no production totals.
+
+### Letture riservate del 28 dicembre 2026
+
+Il [controllo per impronta e ruolo](../../src/white_list_archive/parsers/reviewed_mutable.py) riguarda solo tre corpi già associati. Le altre versioni rimangono soggette alla verifica della compatibilità. La nuova lettura conserva lo stato della fonte, la posizione fisica e il riferimento all’originale. Le date del documento restano ignote. La serie di settembre e il registro diffuso non cambiano.
+
+* Per Lodi le due griglie di sette colonne conservano distintamente le intestazioni, compresa quella della sezione VIII. Le 269 appartenenze settoriali producono 169 osservazioni con confronto conservativo di denominazione, sedi, identificativo, date e marcatori. Le otto righe delle domande restano separate. La coincidenza di un identificativo non autorizza da sola il raggruppamento. La prova indipendente confronta dimensioni e SHA-256 dei CSV letti direttamente con le ricevute della raccolta.
+* Per Milano la [rilettura mirata](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52349370052) ha conservato il corpo da 12.128 byte e ottenuto 992.522 byte, identici alla lettura diretta. Si confrontano le dieci sezioni e le celle dei due lettori HTML. Una riga su 4.292 contiene un byte non decodificabile nella denominazione. Il lettore riservato mantiene il riferimento alla sezione 4, riga fisica 127 e trattiene la riga senza spostare le successive. Le 4.291 righe integre sono confrontate su tutte le colonne e ricondotte a 2.665 osservazioni. Nessun carattere sostitutivo entra nei dati di ricerca.
+
+La prova operativa richiede la rilettura privata dei risultati. Le osservazioni così ottenute restano candidate. Le misure di validità formale non dimostrano titolarità. Per una regressione ripristinare il blocco con una PR, senza modificare le versioni già conservate.

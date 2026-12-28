@@ -12,7 +12,7 @@ ROUTES = {
     "forli-cesena-combined": ".pdf", "asti-listed": ".pdf",
     "palermo-applicants": ".pdf", "cuneo-applicants": ".pdf",
     "imperia-listed": ".xlsx", "bolzano-bozen-listed": ".docx",
-    "pescara-applicants": ".doc",
+    "pescara-applicants": ".doc", "imperia-applicants": ".doc", "prato-applicants": ".doc",
 }
 
 
@@ -324,6 +324,9 @@ def parse(path, cfg):
             or not 0 < path.stat().st_size <= (35_000_000 if area == "napoli" else 12_000_000)
             or sha256(path.read_bytes()).hexdigest() != cfg["sha256"]):
         raise ValueError("Unbound candidate")
+    if key in {"imperia-applicants", "prato-applicants"}:
+        from . import legacy_applicant_candidates
+        return legacy_applicant_candidates.parse(path, cfg, NAME)
     rows, held = [], []
     source = additional(path, cfg) if key in ADDITIONAL else physical(path, area)
     for loc, name, codes in source:

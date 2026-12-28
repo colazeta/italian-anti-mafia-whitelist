@@ -340,6 +340,8 @@ def _quality_flags(cfg: dict[str, Any], records: list[dict], diagnostics: dict) 
     expected_sectors = cfg.get("expected_sector_rows")
     if expected_sectors is not None and diagnostics.get("sector_rows") != int(expected_sectors):
         flags.append("source_sector_count_changed")
+    if diagnostics.get("held"):
+        flags.append("physical_rows_held")
     if diagnostics.get("dropped_date_rows", 0):
         flags.append("source_date_rows_dropped")
     if any(not isinstance(record, dict) for record in records):
@@ -500,7 +502,11 @@ def _require_edition_review(path: Path, parser_name: str, progress: dict[str, An
 def parse_verified(paths, job, cfg, progress, registry):
     progress["stage"] = "parser_compatibility"
     if cfg["parser"] in {"lodi_listed", "lodi_applicants", "milano_combined"}:
-        _require_edition_review(paths["primary"], cfg["parser"], progress)
+        from white_list_archive.parsers import reviewed_mutable
+        if not reviewed_mutable.eligible(cfg):
+            _require_edition_review(paths["primary"], cfg["parser"], progress)
+        progress["stage"] = "parsing"
+        return reviewed_mutable.parse(paths["primary"], cfg)
     progress["stage"] = "parsing"
     source_input = paths["primary"] if job["config"].get("resources") is None else paths
     batch = registry._parse_source(source_input, cfg)
@@ -562,6 +568,8 @@ def transform_one(
             }
             digest = save_snapshot(store, payload)
             return dict(source_key=job["source_key"], status="parsed_private_review_required",
+                        held_rows=len(batch.diagnostics.get("held", []))
+                        if isinstance(batch.diagnostics.get("held"), list) else 0,
                         records=len(batch.records), fiscal_audit=fiscal_counts(batch.records),
                         qa_flags=_quality_flags(job["config"], batch.records, batch.diagnostics),
                         archive_readback="verified", snapshot_sha256=digest, publication_approved=False)
@@ -840,6 +848,10 @@ def main(argv: list[str] | None = None) -> int:
             json.dumps(public_operational_summary(report), sort_keys=True, indent=2) + "\n",
             encoding="utf-8",
         )
+    from .transform_triage import summary
+    triage = summary(outcomes, lane="bound_archive" if args.archive_only else "bound_sql",
+                     report_verified=report["private_report_verified"] if store is not None else None)
+    print("transform_triage", json.dumps(triage, sort_keys=True))
     print(json.dumps({
         **quarantine_console_summary(outcomes, report_persistence_failed=report_persistence_failed),
         "changed_sources": report["changed_sources"],
