@@ -33,3 +33,9 @@ Per ciascuna posizione il controllo riservato conserva il motivo tecnico princip
 L’esportazione riservata contiene tutte le 13 domande con denominazione originale e data della domanda. La fonte e la data di osservazione valgono per l’intero gruppo. Il confronto con la proiezione esatta precede la scrittura. Nessun campo descrive il filtro applicato alla diffusione. Non deduplicare né interpretare una domanda come iscrizione.
 
 La ricevuta la_spezia_research del controllo protetto riporta il conteggio, la dimensione non compressa e l'impronta. Con accesso di lettura autorizzato recuperare history/v1/observations/<sha256>.json.gz, verificando lunghezza e impronta del JSON decompresso. La pagina Qualità dei dati rimanda alla tabella corrente della Prefettura, che può differire dalla copia storica. Il portale non riceve il file di ricerca.
+
+### La Spezia · collegamento con dati economici
+
+Lo schema riservato 2 conserva la colonna mista originale come testo per tutte le domande. I campi cf_alfanumerico e numero_11 sono candidati per formato. Il controllo numerico verifica la cifra di controllo ed esclude sequenze poco variabili. Nessun controllo attesta titolarità o identità. Un valore mancante resta nullo. Non ricostruire il codice fiscale dal nominativo.
+
+Per collegare ricavi e domande occorre verificare il tipo di identificativo, il soggetto e il periodo nella fonte commerciale. Sospendere collegamenti automatici per numeri anomali, ambigui o multipli. Conservare separatamente le chiavi e le variabili economiche dopo il collegamento. L'esigenza di evitare omonimie giustifica la verifica delle chiavi per la ricerca. Per la consultazione pubblica rimane aperta la [valutazione di riuso](../publication/valutazione-riuso.md).
