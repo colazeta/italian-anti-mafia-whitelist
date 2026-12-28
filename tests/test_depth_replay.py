@@ -218,3 +218,27 @@ def test_isernia_research_exact_scope_and_field_alignment(check):
             listing_research("isernia", pairs, bad)
     with pytest.raises(ValueError):
         listing_research("siena", pairs, rows)
+
+
+def test_verbano_applications_preserve_identifiers_and_dates(check):
+    from documentary_six import verbano_research
+    pairs = [(f"Fixture {i}", "2025-07-12") for i in range(73)]
+    rows = []
+    for i, pair in enumerate(pairs):
+        stem = f"01234567{i:02d}"
+        digits = list(map(int, stem))
+        total = sum(digits[::2]) + sum(sum(divmod(2*n, 10)) for n in digits[1::2])
+        rows.append((*pair, stem + str(-total % 10)))
+    data = verbano_research(pairs, rows)
+    assert "iscrizioni" not in data and data["osservazione"] == "2026-12-26"
+    records = data["domande"]
+    assert [(r["denominazione"], r["data_domanda"], r["campo_originale"]) for r in records] == rows
+    assert all(r["numero_11"] == r["campo_originale"] and r["cf_alfanumerico"] is None
+               and "data_iscrizione" not in r for r in records)
+    for invalid in (rows[::-1], rows[:-1], [(*pairs[0], rows[1][2])] + rows[1:],
+                    [(*pairs[0], rows[0][2][1:])] + rows[1:], [(*pairs[0], "01234567898")] + rows[1:]):
+        with pytest.raises(ValueError):
+            verbano_research(pairs, invalid)
+    late = (pairs[0][0], "2025-08-13")
+    with pytest.raises(ValueError):
+        verbano_research([late] + pairs[1:], [(*late, rows[0][2])] + rows[1:])

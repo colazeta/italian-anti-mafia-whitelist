@@ -57,3 +57,9 @@ La ricevuta trieste_research verifica il salvataggio e la rilettura nella famigl
 Il [PDF prefettizio](https://prefettura.interno.gov.it/sites/default/files/11/2026-11/elenco_ditte_iscritte_alla_w-25.11.2026.pdf) è vincolato a dimensione e impronta. Le 42 righe devono riprodurre la [proiezione verificata](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52279798079/job/161676984652). La denominazione, la data di iscrizione e la cella fiscale provengono dalla stessa riga concordante tra i due lettori. Una sede usata per il confronto non diventa un identificativo fiscale. Il testo fiscale rimane intatto anche quando il controllo formale fallisce.
 
 La ricevuta isernia_research documenta il salvataggio e la rilettura nella famiglia riservata observations. I numeri di undici cifre non sono attribuiti automaticamente a un tipo fiscale o a un titolare. I valori alfanumerici sono riconosciuti per formato. Nessuna riga individuale nei log o sul sito pubblico.
+
+### Verbano-Cusio-Ossola · 73 domande
+
+Il [PDF prefettizio](https://prefettura.interno.gov.it/sites/default/files/102/2025-08/elencorichiedentiscrizionewhitelist-12ago25.pdf) è stato osservato il 26 dicembre 2026. La data del 12 agosto 2025 nel nome del documento serve solo come limite superiore per le date delle domande. La selezione deve riprodurre la [proiezione precedente](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52281735950/job/161683428297).
+
+I due lettori devono concordare sulla quarta cella della stessa riga. Conservare il valore originale di undici cifre, con eventuali zeri iniziali, senza attribuzione automatica del tipo fiscale. La ricevuta verbano_research documenta il salvataggio e la rilettura nella famiglia riservata observations. Le 73 domande selezionate non attestano iscrizioni né esauriscono il documento. Nei log compaiono solo conteggi, dimensione e impronta. Nessuna modifica al registro pubblico.
