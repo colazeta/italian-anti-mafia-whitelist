@@ -5,6 +5,7 @@ from datetime import date
 import io
 import json
 import logging
+import os
 from pathlib import Path
 import re
 import sys
@@ -14,6 +15,7 @@ from xml.etree import ElementTree
 
 import reconcile_successors as prior
 from white_list_archive.semantic.brescia_replay import lucca_pair
+from white_list_archive.semantic.fiscal_pairs import recheck
 from white_list_archive.parsers.lucca_tables import _source_identifiers
 
 SECOND = "e313da98f3b13e1b13968671f389c884d7dca405"
@@ -46,10 +48,14 @@ def adjudicate(code, label, same, other, candidate_labels, source_conflict):
     return "repeated_match"
 
 
-def evidence(job, store, old):
+def original(job, store, old):
     manifest, _, data = prior.queue._verified_capture(store, dict(url=job["url"], state=job["capture"]))
     if prior.queue._digest(manifest) != old["capture_manifest_sha256"]:
         raise ValueError("Capture drift")
+    return data
+
+
+def evidence(job, data):
     suffix = prior.queue._suffix(job["url"])
     if suffix == ".pdf":
         import fitz
@@ -76,7 +82,7 @@ def evidence(job, store, old):
     return []
 
 
-def edition(texts, base, captured):
+def edition(texts, base, captured, details=None):
     dates = set()
     for text in texts:
         for d, m, y in re.findall(r"(?:ultima modifica|aggiornat[oa] al|aggiornamento al|ultimo aggiornamento|stand vom)\s*[:\-]?\s*(\d{1,2})[./-](\d{1,2})[./-](20\d\d)", text, re.I):
@@ -89,6 +95,8 @@ def edition(texts, base, captured):
     marker, = dates
     if marker > captured:
         return "uncertain"
+    if details is not None:
+        details["document_marker_" + marker] = 1
     return "later_marker" if marker > base else "not_later"
 
 
@@ -105,6 +113,15 @@ def investigate(store, job, old, series, base):
     same = base[k]
     if not same or len(same) != series[k]["presences"]:
         raise ValueError("Selected population")
+    physical = None
+    if not extra or area == "lucca":
+        data = original(job, store, old)
+        other = [r for key, group in base.items() if key != k and key[0] == area for r in group]
+    if area in {"palermo", "lucca"}:
+        local = [key for key in series if key[0] == area and key != k]
+        if len(local) != 1 or any(len(base[key]) != series[key]["presences"] for key in local):
+            raise ValueError("Incomplete comparison series")
+        physical = recheck(data, source, rows, proof["diagnostics"]["held_positions"])
     if area == "lucca":
         for row in rows:
             fields = row["source_fields"]
@@ -113,10 +130,9 @@ def investigate(store, job, old, series, base):
     counts, decisions, held = prior.compare(rows, same)
     details = Counter()
     if not extra:
-        other = [r for key, group in base.items() if key != k and key[0] == area for r in group]
-        texts = evidence(job, store, old)
+        texts = evidence(job, data)
         captured = job["capture"]["captured_at"][:10]
-        marker = edition(texts, k[-1], captured)
+        marker = edition(texts, k[-1], captured, details if area == "palermo" else None)
         details["capture_before_or_same"] = int(captured <= k[-1])
         details[marker] = 1
         raw_codes = set(prior.TOKEN.findall("\n".join(texts).upper()))
@@ -150,6 +166,20 @@ def investigate(store, job, old, series, base):
                 details["token_confirmed"] += int(code in raw_codes)
                 details["later_and_confirmed"] += int(marker == "later_marker" and code in raw_codes
                                                        and result == "absent_from_selection")
+    if physical:
+        checks, suspended, measurements = physical
+        measurements.update(prior.compare_fiscal_fields(rows, same, other, checks, held, decisions))
+        if area == "palermo" and (len(held) != 132 or len(suspended) != 3 or
+                                  measurements["previous_absent"] != 57 or len(same) != 609):
+            raise ValueError("Frozen cohort drift")
+        digest = prior.save_snapshot(store, dict(schema_version=2, method="fiscal_fields_v1",
+            revision=os.environ["GITHUB_SHA"], candidate=proof["payload_sha256"],
+            capture=proof["capture_manifest_sha256"], selected=series[k],
+            other_selected=[s for key,s in series.items() if key != k and key[0] == area],
+            measurements=dict(measurements), rows=checks, suspended=suspended,
+            publication_approved=False))
+        details.update({"fiscal_" + key: value for key, value in measurements.items()})
+        details["fiscal_snapshot_" + digest] = 1
     prior.save_snapshot(store, dict(schema_version=1, candidate=proof["payload_sha256"],
         selected=series[k], counts=counts, review=dict(details), decisions=decisions,
         unresolved=held, publication_approved=False))

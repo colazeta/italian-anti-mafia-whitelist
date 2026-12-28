@@ -53,3 +53,30 @@ The source contains 609 sequential applicant observations. All carry a positive 
 The dedicated `palermo_positioned` parser uses PDF word geometry and explicit x-bands. It fails closed on page count/geometry, document-date markers, page denominators, source row numbering, outcome vocabulary, source section cells, identifier-anomaly boundaries, expiry anomalies and structured-identifier coverage. Registered office locality and the printed address column are joined only as a presentation-preserving office string; the source's secondary-office column remains separate. Activities are emitted as explicit source section numbers (`Sezione 1` … `Sezione 10`) without inventing semantic labels beyond what the source marks.
 
 The temporary source-probe workflow and its short-retention artifact are implementation evidence only and must be removed before a reviewable expansion PR. Permanent publication must pin the two resource URLs and SHA-256 values above and continue to fail closed if future bytes drift.
+
+## Separate successor review on the 28 December 2026 capture
+
+The [protected comparison](../../scripts/review_national_balance.py) on a main push marked
+`[review-925]` replays the [frozen receipts](../../scripts/reconcile_successors.py).
+It preserves the original 474 candidate rows, three suspended grid positions and
+609 selected applicants. The earlier 132 unresolved rows and the 57 candidates
+absent from both selected Palermo series are disjoint subsets of the 474.
+Neither set contributes new presences to the selected national register.
+
+The [field review](../../src/white_list_archive/semantic/fiscal_pairs.py) checks
+page, table and physical row against the receipt and reads the name and both
+cells independently with MuPDF. Only the unique CF and VAT headings on a
+consistent 18-column grid bind the schemes. Counts by field include only
+confirmed rows. Equal values are preserved in both fields. A malformed field
+does not erase its valid neighbour but blocks a full-set match. Suspended
+positions and the independent numbering check are separate diagnostics.
+
+A same-series match requires one complete identifier set in one prior row,
+the same whitespace- and case-normalised name, and no competing evidence.
+Other-series matches and absence from the local selection remain separate.
+The same comparison also checks Lucca's mixed fields without assigning the
+numeric token a scheme. Previously held outcomes count physical rows and
+never imply a new firm, a transition, an exit or a release. The verified
+private snapshot links each decision to its receipt, the selected series,
+the capture manifest and the processing revision. Logs contain only totals,
+the document marker when unambiguous and a readback digest per snapshot.
