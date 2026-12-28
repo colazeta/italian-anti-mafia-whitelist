@@ -1,0 +1,25 @@
+{
+  "trial": "brindisi-2026-12-23",
+  "trial_sha256": "bb1c1d28dd1b0015c3a8d46f4e8ea8b7d3ce68023b888640fb0bed943fd09af0",
+  "trial_job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52338980422/job/161879960220",
+  "version": "ea2280596ac13065939f25762276f6e12b005190ff35ea00436ada7e16479857",
+  "release_tag": "public-data-51875676598-1",
+  "products": {
+    "aggregates": {
+      "aggregate": {
+        "authority": "brindisi",
+        "day": "2026-12-23",
+        "basis": "edizione",
+        "total": 450,
+        "listed": 328,
+        "renewal_update_in_progress": 90,
+        "pending": 32,
+        "proof": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52338980422/job/161879960220"
+      },
+      "sha256": "973f7efd7589f4694314667fc4024d5ef53ca3ea4f0432308255bd3725468180",
+      "live_job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52341191102/job/161887090052",
+      "decision": "https://github.com/colazeta/italian-anti-mafia-whitelist/pull/945",
+      "verified_files": 5
+    }
+  }
+}

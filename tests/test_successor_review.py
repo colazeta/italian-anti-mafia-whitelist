@@ -145,11 +145,35 @@ def test_successor_pins_have_distinct_population_originals_and_no_edition_day(au
     when, day, purpose, pins = review.PINS[authority]
     from white_list_archive.acquisition.paired_intake import PAIRS
     assert {pin[0]: pin[5:] for pin in pins} == PAIRS[authority]
-    assert when.startswith("2026-12-18" if authority == "latina" else "2026-12-16")
+    assert when.startswith("2026-12-18" if authority == "latina" else "2026-12-28")
     assert day is None and purpose == "expansion"
     assert {p[0] for p in pins} == {"listed", "applicant"}
     assert len({p[5] for p in pins}) == 2
     assert all(len(p[5]) == 64 and p[6] > 0 for p in pins)
+
+
+def test_treviso_current_replay_and_capture_binding_are_the_same_pair():
+    from pathlib import Path
+    from white_list_archive.acquisition.paired_intake import _TREVISO_DATE_HYPOTHESES
+    import json
+    when, day, purpose, pins = review.PINS["treviso"]
+    assert when == "2026-12-28T13:35:44.017242+00:00"
+    assert day is None and purpose == "expansion"
+    by_role = {p[0]: p for p in pins}
+    assert by_role["listed"][1:4] == by_role["applicant"][1:4] == (
+        "/it/prefetture/treviso/evidenza/white-list",
+        "0e7685a1cb1247ab20e14d0136408c889abbaf4d88d5a7e09dd3371833af0cca", 126754)
+    assert by_role["listed"][5:] == (
+        "1668264de7b1b63284171388e95ecb49c6b7a616a900bf4ece9869afc4a4c78b", 808927)
+    rows = json.loads(Path("data/source_registry/reviewed_capture_bindings.json").read_text())["bindings"]
+    actual = {r["population_scope"]: r for r in rows if r["authority_key"] == "treviso"}
+    assert set(actual) == set(by_role) == {"listed", "applicant"}
+    for role, pin in by_role.items():
+        assert actual[role]["url"] == review.HOST + pin[4]
+        assert (actual[role]["sha256"], actual[role]["byte_size"]) == pin[5:]
+        assert actual[role]["landing_url"] == review.HOST + pin[1]
+    # The filename dates remain independent hypotheses only, never editions.
+    assert _TREVISO_DATE_HYPOTHESES == {"listed": "2026-12-23", "applicant": "2026-11-19"}
 
 
 def test_teramo_pins_match_exact_bounded_original_and_remain_undated():
@@ -598,6 +622,49 @@ def test_treviso_independent_reader_rejects_unpinned_original_and_other_scope():
         review.treviso_independent_pdf_clues(b"%PDF-synthetic", "combined")
     with pytest.raises(ValueError, match="Unreviewed independent reader scope"):
         review._bounded_identifier_pdf_clues(b"%PDF-synthetic", "listed", "genova")
+
+
+def test_treviso_current_listed_profile_requires_both_exact_current_role_receipts(monkeypatch):
+    from white_list_archive.acquisition import single_pdf_intake as single
+    from copy import deepcopy
+    first, _, _, pins = review.PINS["treviso"]
+    checked = "2026-12-28T15:41:25.652084+00:00"
+    report = dict(authority_key="treviso", checked_at=checked, last_successful_check_at=checked,
+                  errors=[], pending_urls=[], discovered_documents=[], captured_urls=[],
+                  document_observations={}, resources={})
+    for role, page, _, _, path, digest, size in pins:
+        url = review.HOST + path
+        report["discovered_documents"].append(url)
+        report["captured_urls"].append(url)
+        report["document_observations"][url] = dict(
+            landing_page=review.HOST+page, first_seen_at=first, last_seen_at=checked)
+        receipt = dict(checked_at=checked, population_scope=role,
+                       source_key="treviso-listed" if role == "listed" else "treviso-applicants",
+                       sha256=digest, byte_size=size, content_type="application/pdf",
+                       http_status=200, reference_date=None)
+        report["resources"][url] = dict(resolved_url=url, sha256=digest, byte_size=size,
+                                        content_type="application/pdf", reviewed_capture_history=[receipt])
+    calls = []
+    def strict(raw, digest, size, ceiling):
+        calls.append((raw, digest, size, ceiling))
+        return {"status": "diagnostic_only", "threshold_met": True, "candidate_keys": 12}
+    monkeypatch.setattr(single, "profile_treviso_listed", strict)
+    result = review.treviso_current_listed_profile(report, b"%PDF-test")
+    assert result == {"status": "diagnostic_only", "threshold_met": True, "candidate_keys": 12}
+    assert calls == [(b"%PDF-test", pins[0][5], pins[0][6], first)]
+    for change in ("missing", "wrong_role", "dated", "duplicate", "stale", "pending"):
+        bad = deepcopy(report)
+        applicant = review.HOST+pins[1][4]
+        receipts = bad["resources"][applicant]["reviewed_capture_history"]
+        if change == "missing": receipts.clear()
+        if change == "wrong_role": receipts[0]["population_scope"] = "listed"
+        if change == "dated": receipts[0]["reference_date"] = "2026-12-28"
+        if change == "duplicate": receipts.append(dict(receipts[0]))
+        if change == "stale": bad["document_observations"][applicant]["last_seen_at"] = first
+        if change == "pending": bad["pending_urls"] = [applicant]
+        with pytest.raises(ValueError):
+            review.treviso_current_listed_profile(bad, b"%PDF-test")
+    assert len(calls) == 1
 
 
 def test_treviso_successor_independent_comparison_is_role_gated(monkeypatch):

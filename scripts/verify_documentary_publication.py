@@ -56,6 +56,8 @@ def expected():
 # including outcomes of applications. Never publish the cross-tabulation by series.
 # Prior decisions stay bound to the exact earlier trials, including Taranto's split dates.
 PREVIOUS_STATUS_TRIALS = {
+    'brindisi-2026-12-18': ('d0755f8ab2aa98ee39c9837401c4913c28dd3ca9cf9ee432828e1b09a5628a04',
+                       50869912362, 157013758227, 'edizione'),
     'biella-2026-12-14': ('ddc1f895a89b949a6a490713150300e9eb086e331d1279033a38910f60547c5b',
                        49868998091, 153673823028, 'edizione'),
     'como-2026-12-15': ('8d3ee6fa42d8eb9d1539308a41c5cb3a3b65d890a2a66d2ebd44d42696933197',
@@ -70,8 +72,8 @@ STATUS_TRIALS = {
                        51965307510, 160667589610, 'edizione'),
     'brescia-2026-12-15': ('13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629',
                        50800509268, 156773142108, 'edizione'),
-    'brindisi-2026-12-18': ('d0755f8ab2aa98ee39c9837401c4913c28dd3ca9cf9ee432828e1b09a5628a04',
-                       50869912362, 157013758227, 'edizione'),
+    'brindisi-2026-12-23': ('bb1c1d28dd1b0015c3a8d46f4e8ea8b7d3ce68023b888640fb0bed943fd09af0',
+                       52338980422, 161879960220, 'edizione'),
     'cagliari-2026-12-13': ('4c05146bb905c1a92162ba0abf0f8ba11c13680b1e6254b51f31ffc926d1f9ef',
                        50874622713, 157030133744, 'edizione'),
     'como-2026-12-24': ('b2bda0c622fd944975f7023bbed78038e04e5fcf45b4c9c294386b8c87cf7f49',

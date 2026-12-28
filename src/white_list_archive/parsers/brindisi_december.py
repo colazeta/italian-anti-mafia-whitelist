@@ -1,4 +1,4 @@
-"""Closed reconstruction of the two reviewed Brindisi originals of 18 December."""
+"""Closed reconstruction of the two reviewed Brindisi pairs of 18 and 23 December."""
 from collections import Counter
 import hashlib
 import re
@@ -22,9 +22,23 @@ PINS = {
 }
 
 
+# Separate geometry, page counts and byte identity. Job 161871689984.
+BRINDISI_23 = {
+    'brindisi-listed': ('2026-12-23', 2487931,
+        '7a8cc2bd0c57f862d68d67c9d8888e392ca1c37401c4fdc9d63eaca72791fbc7',
+        [16, 27, 27, 27, 16, 20, 27, 9, 21, 27, 27, 27, 27, 11, 20, 27, 10, 21, 27, 27, 27, 27, 22, 21, 27, 27, 27, 27, 27, 8, 5, 16, 21, 10, 16, 27, 27, 27, 26, 0],
+        {'empty': 1, 'matches_prior_shape': 845, 'review_header': 10}),
+    'brindisi-applicants': ('2026-12-23', 342757,
+        'f1e12116e7b0c06ae7989b3aebaacab4b3ca971feff29d71a03194c86b80aabe',
+        [18, 26, 22],
+        {'empty': 31, 'review_column_bands': 31, 'review_other': 4}),
+}
+
+
 def require_binding(cfg, raw):
     key = cfg['source_key']
-    day, size, sha, pages, shapes = PINS[key]
+    versions = BRINDISI_23 if cfg['reference_date'] == '2026-12-23' else PINS
+    day, size, sha, pages, shapes = versions[key]
     owner, population = key.split('-')
     role = 'applicant' if population == 'applicants' else 'listed'
     if (cfg['authority_key'] != owner or cfg['register_key'] != owner+'-ordinary'
@@ -35,8 +49,10 @@ def require_binding(cfg, raw):
     return pages, shapes
 
 
-def december_label(role, page, grid, cells):
-    """Call only after require_binding on the reviewed 18 December originals."""
+def december_label(role, page, grid, cells, day='2026-12-18'):
+    """Call only after require_binding on one of the two reviewed editions."""
+    if day not in ('2026-12-18', '2026-12-23'):
+        return False
     labels = {
         ('applicant', 1, 1): ("ELENCO DELLE IMPRESE RICHIEDENTI L'ISCRIZIONE "
             "NELL'ELENCO DEI FORNITORI, PRESTATORI DI SERVIZI ED ESECUTORI DI LAVORI "
@@ -45,7 +61,7 @@ def december_label(role, page, grid, cells):
             'Sede secondaria con rappresentanza stabile in Italia', 'C.F./Partita IVA',
             "Attività per cui è richiesta l'iscrizione", "Data di presentazione dell'istanza", 'Esito'),
         ('listed', 40, 0): ('Prefettura -Ufficio territoriale del Governo di Brindisi '
-                            'Aggiornamento al 18/12/2026 40',),
+                            f'Aggiornamento al {day[-2:]}/12/2026 40',),
     }
     return labels.get((role, page, grid)) == tuple(' '.join(x.split()) for x in cells)
 
@@ -72,13 +88,14 @@ def shape(authority, role, values):
 
 
 
-def measure(path, cfg, classify=shape):
+def measure(path, cfg, classify=shape, *, locations=None):
     expected, shapes = require_binding(cfg, path.read_bytes())
     owner, role, key = cfg['authority_key'], cfg['population_scope'], cfg['source_key']
     counts, sections, flags = Counter(), Counter(), Counter()
     administrative = Counter()
     groups, applications, ordinals = {}, [], set()
     seen_markers = []
+    application_locations = []
     section = None
     with pdfplumber.open(path) as pdf:
         if len(pdf.pages) != len(expected):
@@ -116,8 +133,15 @@ def measure(path, cfg, classify=shape):
                     kind = classify(owner,role,cells)
                     counts[kind] += 1
                     blob = ' '.join(cells)
-                    short = (key == 'brindisi-applicants' and number == 3 and grid == 10
-                             and kind == 'review_other')
+                    short = False
+                    if key == 'brindisi-applicants' and number == 3 and kind == 'review_other':
+                        if cfg['reference_date'] == '2026-12-18':
+                            short = grid == 10
+                        else:
+                            _, top, _, bottom = geometry.bbox
+                            short = short_application({
+                                field: b._band_text(words, left, right, top, bottom)
+                                for field, (left, right) in b._APPLICANT_BANDS.items()})
                     if short:
                         kind = 'review_column_bands'
                     if kind == 'empty':
@@ -127,12 +151,16 @@ def measure(path, cfg, classify=shape):
                             flags['header_position'] += 1
                         continue
                     if kind in {'review_header','review_other'}:
-                        if key == 'brindisi-applicants' and december_label(role, number, grid, cells):
+                        if key == 'brindisi-applicants' and december_label(role, number, grid, cells, cfg['reference_date']):
                             administrative['applicant_labels'] += 1
                             continue
                         if role == 'listed' and kind == 'review_header':
                             continue
-                        if role == 'applicant' and number == 3 and grid == 17 and _clean(blob) == 'AGGIORNATO AL 18/12/2026':
+                        if (role == 'applicant' and number == 3
+                                and ((cfg['reference_date'] == '2026-12-18' and grid == 17
+                                      and _clean(blob) == 'AGGIORNATO AL 18/12/2026')
+                                     or (cfg['reference_date'] == '2026-12-23'
+                                         and _clean(blob) == 'AGGIORNATO AL 23/12/2026'))):
                             administrative['applicant_labels'] += 1
                             continue
                         raise ValueError('Unclassified row')
@@ -152,6 +180,11 @@ def measure(path, cfg, classify=shape):
                             counts['short_application'] += 1
                         raw_date = data['application']
                         day = b._parse_source_date(raw_date, source_key=key,page=number,row=grid,allow_blank=True)
+                        if locations is not None:
+                            boxes = {field: (left, top, right, bottom)
+                                     for field, (left, right) in b._APPLICANT_BANDS.items()
+                                     if field in ('name', 'identifier')}
+                            application_locations.append(dict(page=number, grid=grid, **boxes))
                         applications.append((data['name'],data['office'],'',data['identifier'],
                             [data['activity']] if data['activity'] else [],data['activity'],raw_date,day,
                             data['outcome'] or 'richiedente iscrizione',[] if short else b._strict_identifiers(data['identifier'])))
@@ -172,6 +205,10 @@ def measure(path, cfg, classify=shape):
                         dict(name=name,office=office,secondary=secondary,identity=identity,ids=identifiers,
                              listing=day,expiry=expires,raw_date=raw_date,expiry_raw=expiry_raw,status=status,
                              note=note,activities=[],notes=[]))
+                    if locations is not None:
+                        group.setdefault('locations', []).append(dict(
+                            page=number, grid=grid, section=sector,
+                            name=geometry.cells[0], identifier=geometry.cells[3]))
                     label = f'Sezione {sector}'
                     if label in group['activities']:
                         flags['duplicate_section'] += 1
@@ -185,7 +222,7 @@ def measure(path, cfg, classify=shape):
                     # Only the exact tableless final page of this pinned
                     # Brindisi listed original may use the explicit grammar.
                     if (owner == 'brindisi' and role == 'listed' and number == 40
-                            and december_label(role, number, grid, [text])):
+                            and december_label(role, number, grid, [text], cfg['reference_date'])):
                         administrative['listed_footer_pages'] += 1
                     else:
                         flags['unclassified_page'] += 1
@@ -221,6 +258,8 @@ def measure(path, cfg, classify=shape):
                       listing_date=g['listing'],expiry_date=g['expiry'],primary_date_label='Data iscrizione',
                       source_fields=fields)
         row['identifiers'] = g['ids']
+        if locations is not None:
+            locations[row['record_locator']] = g['locations']
         rows.append(row)
     for name,office,secondary,identity,activities,actual_activity,raw_date,day,note,identifiers in applications:
         row = _record(cfg,len(rows)+1,name=name,office=office,secondary=secondary,
@@ -229,6 +268,8 @@ def measure(path, cfg, classify=shape):
                       source_fields=dict(application_date_raw_variants=[raw_date] if raw_date else [],
                                          requested_activities_source=actual_activity))
         row['identifiers'] = identifiers
+        if locations is not None:
+            locations[row['record_locator']] = [application_locations[len(rows)]]
         rows.append(row)
     if not rows or any(not r['name'] for r in rows):
         raise ValueError('Incomplete names')
@@ -259,18 +300,34 @@ MEASUREMENT = {
 }
 
 
-def parse(path, cfg):
+PROFILES_23 = {
+    "brindisi-applicants": "b9f776fbe17a95c37fd6c88b5f81a4c0497f0bc9d66bbd176753f3c3b9599b31",
+    "brindisi-listed": "31cda4d334d077384de36be38a34a2620c541b09721b7061fd18b20b4e419495"
+}
+MEASUREMENT_23 = {
+    "reviewed_pdf_profiles.py": "0e3541a6db94f170b0376aa70378dbb85ea2d82b6ceb394c2bf22305637023f7",
+    "reviewed_successors.py": "d15c5580383ebb2003003e5c14067af1a13844a1b59c515afd337d004374990e"
+}
+
+
+def parse(path, cfg, *, private_locations=None):
+    """Optionally return physical evidence separately, only after profile verification."""
     from white_list_archive.publishing.frozen_release import configuration_sha256
     from white_list_archive.publishing.public_contract import public_record
     from white_list_archive.publishing.public_national_registry import _apply_parser_lineage
 
-    batch = _apply_parser_lineage(measure(path, cfg), cfg['parser'], '2')
+    locations = {} if private_locations is not None else None
+    batch = _apply_parser_lineage(measure(path, cfg, locations=locations), cfg['parser'], '2')
+    profiles, evidence = ((PROFILES_23, MEASUREMENT_23) if cfg['reference_date'] == '2026-12-23'
+                          else (PROFILES, MEASUREMENT))
     fingerprint = configuration_sha256(dict(
         source_sha256=cfg['sha256'], reference_date=cfg['reference_date'],
         role=cfg['population_scope'], diagnostics=batch.diagnostics,
         records_sha256=configuration_sha256(sorted(
             (public_record(r) for r in batch.records), key=lambda row: row['record_locator'])),
-        measurement_code=MEASUREMENT))
-    if fingerprint != PROFILES[cfg['source_key']]:
+        measurement_code=evidence))
+    if fingerprint != profiles[cfg['source_key']]:
         raise ValueError('Brindisi profile mismatch')
+    if private_locations is not None:
+        private_locations.update(locations)
     return batch

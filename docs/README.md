@@ -7,6 +7,7 @@ This directory is the documentation entry point for the Open Italian Anti-Mafia 
 | Need | Read |
 |---|---|
 | Check national progress, remaining authorities, blockers and next acceptance tests | [Operational roadmap](operations/national-pipeline-state-and-next-actions.md) |
+| Fiscal audit, version checks and publication across 106 authorities | [28 December measurements](operations/qualita-2026-12-28.md) |
 | Timeliness and automation across 106 authorities | [27 December audit](operations/tempi-2026-12-27.md) |
 | Check how old each published register is and what blocks its update | [Update debt at 22 December 2026](operations/update-debt-2026-12-22.md) |
 | Understand the project in five minutes | [`../README.md`](../README.md) |

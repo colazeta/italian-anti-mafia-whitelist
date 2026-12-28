@@ -7,9 +7,10 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,45);
+assert.equal(documents.length,46);
 assert.equal(new Set(documents.map(n=>n.authority_key)).size,32);
 const expanded=new Map([
+  ['la-spezia',{listed:[65,'2026-12-26'],applicant:[13,'2026-12-26']}],
   ['vibo-valentia',{listed:[116,'2026-12-28'],applicant:[218,'2026-12-26']}],
   ['monza-e-della-brianza',{listed:[116,'2026-12-26'],applicant:[49,'2026-12-26']}],
   ['latina',{listed:[41,'2026-12-26'],applicant:[202,'2026-12-25']}],
@@ -20,7 +21,7 @@ const expanded=new Map([
   ['salerno',{listed:[696,'2026-12-26'],applicant:[352,'2026-12-26']}],
   ['sondrio',{listed:[132,'2026-12-26'],applicant:[27,'2026-12-26']}],
   ['varese',{listed:[199,'2026-12-26']}],
-  ['vicenza',{listed:[266,'2026-12-21'],applicant:[91,'2026-12-21']}],
+  ['vicenza',{listed:[265,'2026-12-28'],applicant:[95,'2026-12-28']}],
 ]);
 const rovigo=documents.filter(n=>n.authority_key==='rovigo');
 assert.equal(rovigo.length,2);
@@ -37,7 +38,6 @@ const recentDocuments=new Map([
   ['siena',['listed','2026-12-26',14,'219f281e59707e60301674589ded240346e462fd5b016a06b77288c07bbc6dc7',/Per Siena contiamo 14 iscrizioni/]],
   ['vercelli',['listed','2026-12-26',85,'33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43',/Per Vercelli contiamo 85 iscrizioni/]],
   ['isernia',['listed','2026-12-26',42,'5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b',/Per Isernia contiamo solo le iscrizioni/]],
-  ['la-spezia',['applicant','2026-12-26',13,'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7',/Per La Spezia/]],
 ]);
 for(const [key,[role,day,count,digest]] of recentDocuments){
   const found=documents.filter(n=>n.authority_key===key);
@@ -303,6 +303,10 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.match(await totals.locator('[data-authority=brescia]').innerText(),/15\/12\/2026 · edizione/);
       assert.match(await totals.locator('[data-authority=potenza]').innerText(),/25\/12\/2026 · osservazione/);
       assert.deepEqual(await totals.locator('[data-authority=biella] dd').allTextContents(),['206','22','20']);
+      const brindisiTotals=totals.locator('[data-authority=brindisi]');
+      assert.match(await brindisiTotals.innerText(),/23\/12\/2026 · edizione/);
+      assert.deepEqual(await brindisiTotals.locator('dd').allTextContents(),['328','90','32']);
+      assert.match(await brindisiTotals.locator('a').getAttribute('href'),/52338980422\/job\/161879960220$/);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       const historyPanel=totals.locator('#potenza-history');
       assert.deepEqual(await historyPanel.locator('tbody tr td:last-child').allTextContents(),['+4','-3','+9','+10']);
@@ -315,7 +319,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       const csv=fs.readFileSync(await countsFile.path(),'utf8').trim().split('\n');
       assert.deepEqual(csv.slice(1).map(s=>s.split(',').slice(0,7).join(',')),[
         'Biella,2026-12-21,edizione,206,22,20,248',
-        'Brescia,2026-12-15,edizione,2011,180,996,3187','Brindisi,2026-12-18,edizione,333,85,30,448','Cagliari,2026-12-13,edizione,750,56,31,837','Como,2026-12-24,edizione,358,41,19,418','Lucca,2026-12-15,edizione,218,138,107,463',
+        'Brescia,2026-12-15,edizione,2011,180,996,3187','Brindisi,2026-12-23,edizione,328,90,32,450','Cagliari,2026-12-13,edizione,750,56,31,837','Como,2026-12-24,edizione,358,41,19,418','Lucca,2026-12-15,edizione,218,138,107,463',
         'Potenza,2026-12-25,osservazione,276,407,385,1068','Taranto,2026-12-23,edizione,229,176,224,629']);
       assert.ok(csv.every(line=>line.split(',').length===10));
       assert.deepEqual(csv.at(-1).split(',').slice(-2),['2026-12-23','2026-12-23']);
@@ -724,6 +728,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         assert.equal(await page.locator('#company-series-filter').isVisible(),groups.length>1);
         assert.equal(await page.locator('#pos-query').isVisible(),false);
         assert.equal(await page.locator('.documentary-note').count(),1);
+        if(key==='la-spezia')assert.match(await page.locator('.documentary-note').textContent(),/65 posizioni datate.*13 domande.*Copertura parziale/s);
+        if(key==='vicenza')assert.match(await page.locator('.documentary-note').textContent(),/265 posizioni verificate.*95 domande.*copertura parziale/s);
         if(key==='vibo-valentia')assert.match(await page.locator('.documentary-note').textContent(),/116 posizioni datate.*218 domande/s);
         if(key==='rovigo')assert.match(await page.locator('.documentary-note').textContent(),/285 iscrizioni verificate e 42 domande documentate.*Copertura parziale/);
         for(const row of groups){

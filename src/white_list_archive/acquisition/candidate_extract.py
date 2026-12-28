@@ -326,6 +326,10 @@ def _read_existing(store, key: str, identity: dict) -> dict | None:
     if status == "unapproved_candidate_extraction":
         if not payload["records"]:
             raise ValueError("Empty immutable candidate extraction")
+    elif status == "manual_attachment_review":
+        if (identity["source_series_hypothesis"] != "forli-cesena-combined" or payload["records"]
+                or payload["qa_flags"] != ["possible_form"] or payload["diagnostics"] != {"pages": 1}):
+            raise ValueError("Invalid manual review receipt")
     elif status == "quarantined_candidate_extraction":
         if (payload["records"] or not isinstance(payload.get("error_type"), str)
                 or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,99}", payload["error_type"])
@@ -366,6 +370,9 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
     key = _key(identity)
     old = _read_existing(store, key, identity)
     if old is not None:
+        if old["review_status"] == "manual_attachment_review":
+            return dict(status="reused_attachment_review", records=0, qa_flags=old["qa_flags"],
+                        private_readback=True, publication_approved=False)
         quarantined = old["review_status"] == "quarantined_candidate_extraction"
         return {"status": "reused_candidate_quarantine" if quarantined
                 else "reused_candidate_extraction",
@@ -397,7 +404,14 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
             candidate_parser = _parser_hypothesis(job)
             if candidate_parser == candidate_pdf_tables.NAME:
                 # The adapter verifies the predecessor binding, not its date.
-                batch = candidate_pdf_tables.parse(path, cfg)
+                try:
+                    batch = candidate_pdf_tables.parse(path, cfg)
+                except (ValueError, RuntimeError):
+                    from white_list_archive.parsers import successor_candidates as successor
+                    if cfg["source_key"] not in successor.ADDITIONAL:
+                        raise
+                    batch = successor.parse(path, cfg)
+                    candidate_parser = successor.NAME
             else:
                 cfg["parser"] = candidate_parser
                 if candidate_parser.startswith("catania_candidate_"):
@@ -407,18 +421,27 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
                     try:
                         batch = registry._parse_source(path, cfg)
                     except (RuntimeError, ValueError):
-                        if (path.suffix not in {".pdf", ".xlsx"} or cfg["authority_key"] != job["authority_key"]
-                                or not candidate_pdf_tables.eligible_header_review(cfg)):
+                        from white_list_archive.parsers import successor_candidates as successor
+                        if cfg["authority_key"] != job["authority_key"]:
                             raise
-                        # Preserve the predecessor hypothesis. The actual private
-                        # parser and review-only scope are recorded separately.
-                        if path.suffix == ".xlsx":
-                            from white_list_archive.parsers import candidate_sheet_headers
-                            batch = candidate_sheet_headers.parse(path, cfg)
-                            candidate_parser = candidate_sheet_headers.NAME
-                        else:
-                            batch = candidate_pdf_tables.parse(path, cfg, by_header=True)
-                            candidate_parser = candidate_pdf_tables.NAME
+                        try:
+                            if (path.suffix not in {".pdf", ".xlsx"} or cfg["authority_key"] != job["authority_key"]
+                                    or not candidate_pdf_tables.eligible_header_review(cfg)):
+                                raise
+                            # Preserve the predecessor hypothesis. The actual private
+                            # parser and review-only scope are recorded separately.
+                            if path.suffix == ".xlsx":
+                                from white_list_archive.parsers import candidate_sheet_headers
+                                batch = candidate_sheet_headers.parse(path, cfg)
+                                candidate_parser = candidate_sheet_headers.NAME
+                            else:
+                                batch = candidate_pdf_tables.parse(path, cfg, by_header=True)
+                                candidate_parser = candidate_pdf_tables.NAME
+                        except (RuntimeError, ValueError):
+                            if cfg["source_key"] not in (successor.ROUTES | successor.ADDITIONAL):
+                                raise
+                            batch = successor.parse(path, cfg)
+                            candidate_parser = successor.NAME
         if not isinstance(batch.records, list) or not batch.records:
             raise ValueError("Candidate parser returned no rows")
         revision = _parser_revision(batch, candidate_parser)
@@ -459,6 +482,14 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
     except Exception as exc:
         # Format-specific parsers also raise BadZipFile, XML parser errors and
         # library-specific exceptions outside the ValueError hierarchy.
+        if (job["authority_key"] == "forli-cesena" and identity["source_series_hypothesis"] == "forli-cesena-combined"
+                and _suffix(job["url"]) == ".pdf" and isinstance(exc, (ValueError, RuntimeError))):
+            from white_list_archive.parsers.successor_candidates import review_attachment
+            if review_attachment(content):
+                _persist(store, key, dict(**provenance, records=[], review_status="manual_attachment_review",
+                                         qa_flags=["possible_form"], diagnostics={"pages": 1}))
+                return dict(status="manual_attachment_review", records=0, qa_flags=["possible_form"],
+                            private_readback=True, publication_approved=False)
         rejected = {
             **provenance,
             "review_status": "quarantined_candidate_extraction",
@@ -475,7 +506,7 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
     out = {"fiscal_audit": fiscal_counts(batch.records),
            "status": "extracted_candidate_for_review", "records": len(batch.records),
            "qa_flags": flags, "private_readback": True, "publication_approved": False}
-    if candidate_parser == candidate_pdf_tables.NAME or "explicit_sheet_review" in flags:
+    if candidate_parser == candidate_pdf_tables.NAME or "explicit_sheet_review" in flags or "successor_review" in flags:
         out["grid_v2_layout"] = job["authority_key"] in {"lecce", "messina", "torino", "pisa"}
         out["held_grid_rows"] = len(batch.diagnostics["held_positions"])
     return out
@@ -488,7 +519,7 @@ def _public(report: dict) -> dict:
         "extracted", "reused", "quarantined", "blocked", "deferred",
         "private_readback_verified", "source_quality_flags", "publications"
     )}
-    for field in ("new_attempts", "attempted_authorities", "fresh_quarantines",
+    for field in ("attachment_reviews", "new_attempts", "attempted_authorities", "fresh_quarantines",
                   "current_check_files", "current_check_attempts",
                   "historical_files", "historical_attempts",
                   "reused_quarantines", "unverified_attempts", "new_grid_documents",
@@ -542,7 +573,7 @@ def main(argv: list[str] | None = None) -> int:
             outcome = extract_one(job, store=store, code_revision=args.code_revision)
             outcomes.append({**outcome, "candidate_url": job["url"],
                              "source_series_hypothesis": job["source_key_hypothesis"]})
-            if outcome["status"] not in {"reused_candidate_extraction", "reused_candidate_quarantine"}:
+            if outcome["status"] not in {"reused_candidate_extraction", "reused_candidate_quarantine", "reused_attachment_review"}:
                 attempts[job["queue"]] += 1
                 attempted.add(job["authority_key"])
         except Exception as exc:
@@ -557,6 +588,8 @@ def main(argv: list[str] | None = None) -> int:
     grids = [r for r in outcomes if r["status"] == "extracted_candidate_for_review"
              and "held_grid_rows" in r]
     report = {
+        "attachment_reviews": sum(r["status"] in {"manual_attachment_review", "reused_attachment_review"}
+                                  for r in outcomes),
         "new_grid_documents": len(grids),
         "sheet_recoveries": sum("explicit_sheet_review" in r["qa_flags"] for r in grids),
         "sheet_rows": sum(r["records"] for r in grids if "explicit_sheet_review" in r["qa_flags"]),

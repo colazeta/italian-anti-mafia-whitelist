@@ -402,6 +402,8 @@ def test_superseded_only_on_new_export_inputs(monkeypatch):
         assert "docs/publication/societa/editions/savona-2026-12-23.json" in paths
         assert "data/publication/documentary/venezia-2026-12-18.json" in paths
         assert "data/publication/documentary/vibo-listed-2026-12-28.json" in paths
+        assert "data/publication/documentary/vicenza-2026-12-28.json" in paths
+        assert "data/publication/documentary/la-spezia-2026-12-26.json" in paths
 
 
 def test_age_and_last_attempt_are_not_publication_lag():
@@ -463,3 +465,226 @@ def test_four_dates_and_partial_diagnostics():
     assert b["edition_date"] == "2026-12-09" and b["last_acquired_at"] is None
     issue, = ops.partial_diagnostics(reports, [dict(authority_key="a", landing_pages=["private"], sources=[])])
     assert issue["issues"][0]["role"] == "page" and "private" not in str(issue)
+
+
+def _public_compare(monkeypatch):
+    from datetime import datetime
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path("scripts").resolve()))
+    raw = {"listed": "a"*64, "applicant": "b"*64}
+    owner, register = "a", "a-ordinary"
+    clock = "2026-12-28T13:02:00+00:00"
+    now = datetime.fromisoformat(clock)
+    routes = [dict(authority=owner, register=register, version="f"*64, action="review_binding_packet",
+                   originals=raw, waiting_hours=12), dict(authority="other", register=None)]
+    checks = {role: dict(candidate_date="2026-12-23", comparison="different_tokens", date_signal="margin_only")
+              for role in raw}
+    hint = dict(state="review_replacement_pair", originals=raw.copy(), document_checks=checks)
+    census = dict(report_verified=True, roster=2, replacements=dict(results={owner: hint}))
+    docs = {role: dict(sha256=sha, archived_sha256=sha, capture_ids=["capture"], last_checked_at=clock,
+                        byte_size=30, capture_history=[dict(sha256=sha, http_status=200, byte_size=30,
+                        captured_at=clock, capture_id="capture", source_key="a-robot-discovery")])
+            for role, sha in raw.items()}
+    robot = dict(authority_key=owner, checked_at=clock, last_successful_check_at=clock, status="changed",
+                 resources=docs, captured_urls=list(docs), discovered_documents=list(docs))
+    series = [dict(authority_key=owner, register_key=register, population_scope=k, reference_date="2026-12-18",
+                   date_basis="source_reference", sha256="d"*64, digest_basis="raw") for k in raw]
+    return routes, census, series, {owner: robot, "other": dict(authority_key="other")}, now
+
+
+def test_presence_dates_compare_live_version_not_archive_or_first_detection(monkeypatch, tmp_path):
+    items = _public_compare(monkeypatch)
+    work, census, series, robots, now = items
+    result = ops.presence_backlog(*items)
+    assert result["classifications"] == {"both_later": 1}
+    assert result["details"][0]["roles"]["applicant"]["edition_gap_days"] == 5
+    assert (result["authorities"], result["authorities_with_pair"]) == (2, 1)
+    assert result["official_to_first_publication"] is None
+    assert result["link_to_capture_seconds"] == {"n": 0, "mean": None, "median": None}
+    for s in series:
+        s["sha256"] = work[0]["originals"][s["population_scope"]]
+    robots["a"]["document_observations"] = {"listed": {"first_seen_at": "2026-12-28T13:01:50+00:00"}}
+    result = ops.presence_backlog(*items)
+    assert result["classifications"] == {"online": 1}
+    assert result["link_to_capture_seconds"] == {"n": 1, "mean": 10, "median": 10}
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(tmp_path / "report"))
+    ops.report_presence_backlog(result)
+    assert "| a-ordinary | online |" in (tmp_path / "report").read_text()
+    assert "products" not in work[0] and work[0]["waiting_hours"] == 12
+
+
+@pytest.mark.parametrize("reason", ["observation", "wrong_register", "other_basis", "duplicate", "stale",
+                                   "missing_receipt", "pending", "date_conflict", "same_day", "future",
+                                   "unconfirmed_content", "ambiguous_document"])
+def test_presence_backlog_refuses_unsafe_comparisons(monkeypatch, reason):
+    items = _public_compare(monkeypatch)
+    work, census, series, robots, now = items
+    robot = robots["a"]
+    hint = census["replacements"]["results"]["a"]["document_checks"]["listed"]
+    if reason == "observation":
+        series[0]["date_basis"] = "observation"
+    if reason == "wrong_register":
+        series[0]["register_key"] = "a-special"
+    if reason == "other_basis":
+        series[0]["digest_basis"] = "derived"
+    if reason == "duplicate":
+        series.append(series[0])
+    if reason == "stale":
+        robot["resources"]["listed"]["last_checked_at"] = "2026-12-27T13:02:00+00:00"
+    if reason == "missing_receipt":
+        robot["resources"]["listed"]["capture_history"][0]["capture_id"] = ""
+    if reason == "pending":
+        robot["pending_urls"] = ["private"]
+    if reason == "date_conflict":
+        hint["date_signal"] = "review_dates"
+    if reason == "same_day":
+        hint["candidate_date"] = "2026-12-18"
+    if reason == "future":
+        hint["candidate_date"] = "2027-01-03"
+    if reason == "unconfirmed_content":
+        hint["comparison"] = "insufficient_tokens"
+    if reason == "ambiguous_document":
+        robot["resources"]["second"] = robot["resources"]["listed"]
+        robot["discovered_documents"].append("second")
+        robot["captured_urls"].append("second")
+    result = ops.presence_backlog(*items)
+    item, = result["details"]
+    assert item["roles"]["listed"]["state"] in {"not_comparable", "different_bytes"}
+    assert item["category"] == ("review" if reason == "pending" else "one_later")
+    assert "private" not in str(result)
+
+
+def test_presence_backlog_refuses_crossed_evidence(monkeypatch):
+    items = _public_compare(monkeypatch)
+    items[0].append(items[0][0])
+    with pytest.raises(ValueError, match="Duplicate replacement"):
+        ops.presence_backlog(*items)
+    items[0].pop()
+    items[1]["replacements"]["results"]["a"]["originals"]["listed"] = "c"*64
+    with pytest.raises(ValueError, match="Replacement evidence mismatch"):
+        ops.presence_backlog(*items)
+    items[1]["report_verified"] = False
+    with pytest.raises(ValueError, match="Incomplete replacement scope"):
+        ops.presence_backlog(*items)
+
+
+@pytest.mark.parametrize("case", ["child", "fork", "unrelated", "merge", "wrong_sha", "completed",
+                                  "failed", "cancelled", "other_git_error", "missing_commit"])
+def test_checkout_precedes_new_archive_push(monkeypatch, case):
+    import json
+    from subprocess import DEVNULL
+    monkeypatch.setenv("GITHUB_REPOSITORY", "owner/project")
+    old = dict(path=".github/workflows/reviewed-successors.yml", head_branch="main",
+               head_repository={"full_name": "owner/project"}, event="push", id=21, head_sha="a"*40,
+               status="completed", conclusion="success", run_attempt=1)
+    child = dict(old, id=22, head_sha="c"*40, status="pending", conclusion=None)
+    local = "b" * 40
+    if case == "fork":
+        child.update(head_repository={"full_name": "other/project"})
+    if case in {"completed", "failed", "cancelled"}:
+        child.update(status="completed", conclusion="success" if case == "completed" else case)
+    proof = dict(sha=child["head_sha"], parents=[dict(sha=local)])
+    if case == "unrelated":
+        proof["parents"][0]["sha"] = "d"*40
+    if case == "merge":
+        proof["parents"].append(dict(sha="e"*40))
+    if case == "wrong_sha":
+        proof["sha"] = old["head_sha"]
+    api = Mock(side_effect=[json.dumps({"workflow_runs": [child]}),
+                            "{}" if case == "missing_commit" else json.dumps(proof)])
+    monkeypatch.setattr(ops, "api", api)
+    git = Mock(side_effect=[SimpleNamespace(returncode=c) for c in
+                            ([0, 1, 0, 128] if case == "other_git_error" else [0, 1, 128])])
+    monkeypatch.setattr(ops.subprocess, "run", git)
+    monkeypatch.setattr(ops.subprocess, "check_output", Mock(return_value=local+"\n"))
+    with pytest.raises(ops.CensusInProgress if case == "child" else ValueError) as outcome:
+        ops.current_census(old, archive=True)
+    if case == "child":
+        assert outcome.value.run_id == 22 and outcome.value.resume_on == "preparation_completed"
+        assert api.call_args.args == ("commits/" + child["head_sha"],)
+        git.assert_called_with(["git", "merge-base", "--is-ancestor", child["head_sha"], "HEAD"],
+                               stdout=DEVNULL, stderr=DEVNULL)
+    assert not any("/logs" in c.args[0] for c in api.call_args_list)
+
+
+def _inventory_inputs(monkeypatch):
+    _, _, series, robots, now = _public_compare(monkeypatch)
+    a = robots["a"]
+    a["document_observations"] = {"private-example": dict(last_seen_at="2026-12-27T13:02:00Z")}
+    a["discovered_documents"].append("listed")
+    for url, meta in a["resources"].items():
+        meta["resolved_url"] = url
+        a["document_observations"][url] = dict(first_seen_at="2026-12-26T13:02:00Z",
+                                                last_seen_at=a["checked_at"])
+    series[0]["sha256"] = "a"*64
+    series.append(dict(series[1], authority_key="other", sha256="b"*64))
+    return series, set(robots), robots, now
+
+
+def test_inventory_uses_authority_and_bytes_and_counts_link_once(monkeypatch, capsys):
+    from io import StringIO
+    result = ops.attachment_inventory(*_inventory_inputs(monkeypatch))
+    assert result["authorities"] == 2 and result["with_links"] == 1
+    assert (result["links"], result["matched"], result["other"]) == (2, 1, 1)
+    assert (result["new_links"], result["other_new"], result["recently_unseen"]) == (2, 1, 1)
+    assert result["link_to_capture_seconds"] == dict(n=2, mean=172800, median=172800, by_48h=2)
+    out = StringIO()
+    ops.report_attachments(out, result)
+    logs = capsys.readouterr().out + out.getvalue()
+    for token in ("private-example", "listed", "applicant", "a"*64):
+        assert token not in logs
+
+
+@pytest.mark.parametrize("reason", ["missing_id", "stale", "partial", "scope", "source", "moved",
+                                    "same_url", "derived", "no_time", "missing_body", "bad_size"])
+def test_inventory_preserves_uncertainty(monkeypatch, reason):
+    series, roster, reports, now = args = _inventory_inputs(monkeypatch)
+    robot = reports["a"]
+    doc = robot["resources"]["listed"]
+    if reason == "scope":
+        with pytest.raises(ValueError):
+            ops.attachment_inventory(series, {"a"}, reports, now)
+        return
+    if reason == "source":
+        robot["authority_key"] = "other"
+        with pytest.raises(ValueError):
+            ops.attachment_inventory(*args)
+        return
+    if reason in ("partial", "stale"):
+        robot["errors"] = ["network"] if reason == "partial" else []
+        if reason == "stale":
+            from datetime import timedelta
+            now += timedelta(days=2)
+        r = ops.attachment_inventory(series, roster, reports, now)
+        assert r["complete"] == r["other_new"] == r["recently_unseen"] == 0
+        assert r["link_to_capture_seconds"]["n"] == 0
+        return
+    if reason == "same_url":
+        doc["capture_history"].append(dict(doc["capture_history"][0], sha256="c"*64))
+        r = ops.attachment_inventory(*args)
+        assert r["multiple_bodies"] == 1 and r["link_to_capture_seconds"]["n"] == 1
+        return
+    if reason == "derived":
+        series[0]["digest_basis"] = "derived"
+        assert ops.attachment_inventory(*args)["matched"] == 0
+        return
+    if reason == "missing_id":
+        doc["capture_ids"] = []
+    elif reason == "moved":
+        doc["resolved_url"] = "other"
+    elif reason == "no_time":
+        robot["document_observations"]["listed"]["first_seen_at"] = None
+    elif reason == "missing_body":
+        doc.pop("archived_sha256")
+    elif reason == "bad_size":
+        doc["byte_size"] = 0
+    r = ops.attachment_inventory(*args)
+    assert (r["matched"], r["other"], r["unverified"]) == (0, 1, 1)
+
+
+def test_unobserved_authorities_are_explicit_and_never_credited(monkeypatch):
+    series, roster, _, now = _inventory_inputs(monkeypatch)
+    result = ops.attachment_inventory(series, roster, {}, now)
+    assert result["missing"] == result["authorities"] == 2
+    assert result["links"] == result["complete"] == 0
+    assert all(not row["complete"] for row in result["details"])

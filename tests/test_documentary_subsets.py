@@ -22,8 +22,6 @@ EXPECTED = {
                  '33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43'),
     'isernia': ('listed', '2026-12-26', 42,
                   '5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b'),
-    'la-spezia': ('applicant', '2026-12-26', 13,
-                  'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7'),
 }
 
 
@@ -72,15 +70,20 @@ def test_one_documentary_group_only_for_the_reviewed_authority(key, monkeypatch)
 def test_documentary_html_does_not_open_a_generic_exception(change):
     folder = Path(__file__).resolve().parents[1] / 'data/publication'
     national = json.loads(presences.exports(folder)['presenze.json'])
-    [row] = [s for s in national['series'] if s['authority_key'] == 'la-spezia']
+    [row] = [s for s in national['series'] if s['source_key'] == 'la-spezia-observed-20261226']
     row.update(change)
-    message = ('Unreviewed external observation' if change.get('authority_key') == 'latina'
-               else 'Unreviewed La Spezia HTML observation')
+    message = 'Unreviewed external observation'
     with pytest.raises(ValueError, match=message):
         presences._check_selection(national)
 
 
 EXPANDED = {
+    'la-spezia-listed-observed-20261226': ('la-spezia', 'listed', '2026-12-26', 65,
+        'raw', 'ba0726931dd0d5d1bb7ad8b0ebcca021bb08c01646aa93a7eea8158401143d98',
+        'https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-iscritte-alla-white-list'),
+    'la-spezia-observed-20261226': ('la-spezia', 'applicant', '2026-12-26', 13,
+        'raw', 'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7',
+        'https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list'),
     'vibo-valentia-listed-observed-20261228': ('vibo-valentia', 'listed', '2026-12-28', 116,
         'raw', 'c67974a32b01912eec72d13b76e0cfa50f51ea6b9476848b91d105611f4017fc',
         'https://prefettura.interno.gov.it/sites/default/files/17/2026-12/aziende_iscritte_2026-12-14.pdf'),
@@ -138,12 +141,12 @@ EXPANDED = {
     'varese-listed-observed-20261226': ('varese', 'listed', '2026-12-26', 199,
         'semantic', '887fc1b34da457f43db23409250e9e3c4e228e5e3065435eac119b572886a2b0',
         'https://prefettura.interno.gov.it/it/prefetture/varese/evidenza/white-list'),
-    'vicenza-listed-observed-20261221': ('vicenza', 'listed', '2026-12-21', 266,
-        'raw', '1742e122f107470d29257734722175ad02aa6dc7b036e2dc4f432d3bac53ef89',
-        'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_3.xlsx'),
-    'vicenza-observed-20261221': ('vicenza', 'applicant', '2026-12-21', 91,
-        'raw', '00c791dac8791a7b48c0aec05154f3bc23793d68f885dfc7c8ab54b6166a3916',
-        'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_5.xlsx'),
+    'vicenza-listed-observed-20261228': ('vicenza', 'listed', '2026-12-28', 265,
+        'raw', 'f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5',
+        'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_4.xlsx'),
+    'vicenza-observed-20261228': ('vicenza', 'applicant', '2026-12-28', 95,
+        'raw', '20fa6c78c683dc39d89005c944e99e60cb7b579500cbb485cd7538c714c68327',
+        'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_6.xlsx'),
 }
 
 
@@ -201,4 +204,39 @@ def test_vibo_two_roles_are_aggregate_only(monkeypatch):
     assert minimal['series']=={
         'vibo-valentia-listed-observed-20261228':dict(date='2026-12-28',cells={'documented_listing':116}),
         'vibo-valentia-observed-20261226':dict(date='2026-12-26',cells={'documented_request':218}),
+    }
+
+
+def test_vicenza_pair_replaces_both_old_observations_without_individuals(monkeypatch):
+    from white_list_archive.publishing import documentary_depth
+    folder = Path(__file__).resolve().parents[1] / 'data/publication'
+    national = json.loads(presences.exports(folder)['presenze.json'])
+    rows = [r for r in national['series'] if r['authority_key'] == 'vicenza']
+    assert len(rows) == 2 and sum(r['presences'] for r in rows) == 360
+    assert {r['population_scope'] for r in rows} == {'listed', 'applicant'}
+    previous = documentary_depth.VICENZA_PREVIOUS
+    assert sum(v[2] for v in previous.values()) == 357
+    assert not {v[0] for v in previous.values()} & {r['source_key'] for r in rows}
+    assert observations.OBSERVATIONS['vicenza']['sha256'] == previous['applicant'][4]
+    monkeypatch.setattr(presences,'SELECTION',{})
+    monkeypatch.setattr(presences,'exports',lambda *a: {'presenze.json':presences.encode(dict(series=rows,total=360))})
+    minimal = json.loads(minimal_positions.render(folder,b'{"records":[]}',{'series':[]}))
+    assert minimal['minimal']==360 and minimal['corporate']==0
+    assert minimal['series']=={
+        'vicenza-listed-observed-20261228':dict(date='2026-12-28',cells={'documented_listing':265}),
+        'vicenza-observed-20261228':dict(date='2026-12-28',cells={'documented_request':95}),
+    }
+
+def test_la_spezia_two_roles_are_aggregate_only(monkeypatch):
+    folder = Path(__file__).resolve().parents[1] / 'data/publication'
+    national = json.loads(presences.exports(folder)['presenze.json'])
+    rows = [r for r in national['series'] if r['authority_key'] == 'la-spezia']
+    assert len(rows) == 2 and sum(r['presences'] for r in rows) == 78
+    monkeypatch.setattr(presences,'SELECTION',{})
+    monkeypatch.setattr(presences,'exports',lambda *a: {'presenze.json':presences.encode(dict(series=rows,total=78))})
+    minimal = json.loads(minimal_positions.render(folder,b'{"records":[]}',{'series':[]}))
+    assert minimal['minimal']==78 and minimal['corporate']==0
+    assert minimal['series']=={
+        'la-spezia-listed-observed-20261226':dict(date='2026-12-26',cells={'documented_listing':65}),
+        'la-spezia-observed-20261226':dict(date='2026-12-26',cells={'documented_request':13}),
     }

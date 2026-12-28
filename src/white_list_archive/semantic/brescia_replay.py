@@ -2,6 +2,7 @@
 from contextlib import redirect_stderr, redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
 import sys
 import tempfile
@@ -54,17 +55,26 @@ def replay(store, folder=Path("data/publication")):
 
 
 def cagliari_pair(store, folder=Path("data/publication")):
+    return december_pair(store, folder, "cagliari", "2026-12-13", 806, 31)
+
+
+def lucca_pair(store, folder=Path("data/publication")):
+    return december_pair(store, folder, "lucca", "2026-12-15", 356, 107)
+
+
+def december_pair(store, folder, area, day, listed, applicants):
     from white_list_archive.publishing import public_national_registry as registry
     from white_list_archive.parsers import december_pairs
-    stem = "cagliari-2026-12-13"
-    expected = {"cagliari-listed": 806, "cagliari-applicants": 31}
+    stem = area + "-" + day
+    expected = {area+"-listed": listed, area+"-applicants": applicants}
+    total = listed + applicants
     trial = json.loads((folder / "archive_trials" / (stem + ".json")).read_bytes())
     if presences.fingerprint(trial) != presences.SELECTION[stem]:
         raise ValueError("Trial drift")
     current = json.loads(presences.exports(folder)["presenze.json"])
-    selected = {s["source_key"]: s for s in current["series"] if s["authority_key"] == "cagliari"}
+    selected = {s["source_key"]: s for s in current["series"] if s["authority_key"] == area}
     if set(selected) != set(expected) or len(trial["config"]["sources"]) != 2:
-        raise ValueError("Unexpected Cagliari series")
+        raise ValueError("Unexpected Cagliari series" if area == "cagliari" else "Unexpected Lucca series")
     records, reports = [], {}
     for cfg in trial["config"]["sources"]:
         key = cfg["source_key"]
@@ -87,9 +97,56 @@ def cagliari_pair(store, folder=Path("data/publication")):
             raise ValueError("Reviewed rows changed")
         reports[key] = measure(rows)
         records.extend(rows)
-    if (set(reports) != set(expected) or len(records) != 837
-            or len({r["record_locator"] for r in records}) != 837):
-        raise ValueError("Incomplete Cagliari pair")
+    if (set(reports) != set(expected) or len(records) != total
+            or len({r["record_locator"] for r in records}) != total):
+        raise ValueError("Incomplete December pair")
+    digest = save_snapshot(store, dict(schema_version=1, trial=presences.SELECTION[stem],
+                                        records=records, publication_approved=False))
+    return records, dict(series=reports, combined=measure(records), verified_sha256=digest)
+
+
+def taranto_pair(store, folder=Path("data/publication")):
+    from white_list_archive.publishing import public_national_registry as registry
+    from white_list_archive.acquisition.taranto_field_review import reconcile
+    from white_list_archive.acquisition.release_readiness import taranto_evidence_rows
+    stem = "taranto-2026-12-18-rcb6684e66ff7aa35"
+    expected = {"taranto-listed": 400, "taranto-applicants": 228}
+    trial = json.loads((folder / "archive_trials" / (stem + ".json")).read_bytes())
+    if presences.fingerprint(trial) != presences.SELECTION[stem]:
+        raise ValueError("Trial drift")
+    current = json.loads(presences.exports(folder)["presenze.json"])
+    selected = {s["source_key"]: s for s in current["series"] if s["authority_key"] == "taranto"}
+    if set(selected) != set(expected) or len(trial["config"]["sources"]) != 2:
+        raise ValueError("Unexpected Taranto series")
+    records, reports = [], {}
+    for cfg in trial["config"]["sources"]:
+        key = cfg["source_key"]
+        series = selected[key]
+        change = trial["changes"][key]
+        if (any(series[k] != cfg[k] for k in ("authority_key", "reference_date", "register_key",
+                                              "population_scope"))
+                or series["digest_basis"] != "semantic" or series["sha256"] != cfg["semantic_sha256"]
+                or series["presences"] != change["count"]):
+            raise ValueError("Current scope mismatch")
+        body = store.read_digest_verified(cfg["sha256"])
+        if change["count"] != expected[key] or change["sha256"] != cfg["sha256"]:
+            raise ValueError("Unexpected source")
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / (key + ".html")
+            path.write_bytes(body)
+            batch = registry._parse_source(path, cfg)
+            registry._validate_batch(cfg, batch)
+            reconcile(taranto_evidence_rows(path, cfg["population_scope"]), batch.records, cfg)
+            if registry._semantic_digest(batch.records) != cfg["semantic_sha256"]:
+                raise ValueError("Semantic source mismatch")
+        rows = [public_record(row) for row in batch.records]
+        if len(rows) != change["count"] or records_digest(rows) != change["records_sha256"]:
+            raise ValueError("Reviewed rows changed")
+        reports[key] = measure(rows)
+        records.extend(rows)
+    if (set(reports) != set(expected) or len(records) != 628
+            or len({r["record_locator"] for r in records}) != 628):
+        raise ValueError("Incomplete Taranto pair")
     digest = save_snapshot(store, dict(schema_version=1, trial=presences.SELECTION[stem],
                                         records=records, publication_approved=False))
     return records, dict(series=reports, combined=measure(records), verified_sha256=digest)
@@ -157,7 +214,67 @@ def run(path):
                  if f.filename == __file__]
         raise SystemExit(f"Cagliari verification failed ({type(exc).__name__}, lines {lines})") from None
     print("Cagliari verified", json.dumps(summary, sort_keys=True))
-    main(path, supplement=records + venezia + potenza + salerno + reggio + cagliari)
+    import reggio_calabria_fiscal
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            calabria, result = reggio_calabria_fiscal.replay(store)
+    except Exception as exc:
+        import traceback
+        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                 if f.filename == reggio_calabria_fiscal.__file__]
+        raise SystemExit(f"Reggio Calabria verification failed ({type(exc).__name__}, lines {lines})") from None
+    print("Reggio Calabria verified", json.dumps(result, sort_keys=True))
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            taranto, summary = taranto_pair(store)
+    except Exception as exc:
+        import traceback
+        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                 if f.filename == __file__]
+        raise SystemExit(f"Taranto verification failed ({type(exc).__name__}, lines {lines})") from None
+    print("Taranto verified", json.dumps(summary, sort_keys=True))
+    import savona_fiscal
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            savona, summary = savona_fiscal.replay(store)
+    except Exception as exc:
+        import traceback
+        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                 if f.filename == savona_fiscal.__file__]
+        raise SystemExit(f"Savona verification failed ({type(exc).__name__}, lines {lines})") from None
+    print("Savona verified", json.dumps(summary, sort_keys=True))
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            lucca, result = lucca_pair(store)
+    except Exception as exc:
+        raise SystemExit(f"Lucca verification failed ({type(exc).__name__})") from None
+    print("Lucca verified", json.dumps(result, sort_keys=True))
+    import brindisi_fiscal
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            brindisi, result = brindisi_fiscal.replay(store)
+    except Exception as exc:
+        import traceback
+        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                 if f.filename == brindisi_fiscal.__file__]
+        raise SystemExit(f"Brindisi verification failed ({type(exc).__name__}, lines {lines})") from None
+    print("Brindisi verified", json.dumps(result, sort_keys=True))
+    supplement = (records + venezia + potenza + salerno + reggio + cagliari
+                  + calabria + taranto + savona + lucca + brindisi)
+    main(path, supplement=supplement)
+    if os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
+        commit = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}
+        if "[palermo-933]" in commit.get("message", ""):
+            import palermo_national
+            try:
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    review = palermo_national.run(store, path, supplement)
+            except Exception as exc:
+                import traceback
+                lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                         if f.filename == palermo_national.__file__]
+                raise SystemExit(f"Palermo verification failed ({type(exc).__name__}, lines {lines})") from None
+            print("Palermo national comparison", json.dumps(review, sort_keys=True))
 
 
 if __name__ == "__main__":

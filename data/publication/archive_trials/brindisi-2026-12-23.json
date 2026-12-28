@@ -1,0 +1,77 @@
+{
+  "trial": {
+    "baseline_manifest_sha256": "fffb409401d0402a59a61b1684a9fd0390c25e020d571386f068949ccec6f9fa",
+    "review_document": "docs/sources/brindisi-2026-12-23-d37d5716b57cc29a.md",
+    "schema_version": 1,
+    "source_config_sha256": "723a98e57d21bd84dc95cd9b16b179fafad028bd940ff5e8994661f5f4b331f7"
+  },
+  "robot_revision": "7e1e65672697d4ff6f20585d880abe6c689f4689",
+  "parser_versions": {
+    "brindisi-applicants": "2",
+    "brindisi-listed": "2"
+  },
+  "changes": {
+    "brindisi-applicants": {
+      "count": 32,
+      "parser": "brindisi_applicants",
+      "records_sha256": "11b53f594c6aca5da7e07a36133cf95dd5ce4f80877d1b375a5a5bea106de2be",
+      "reference_date": "2026-12-23",
+      "sha256": "f1e12116e7b0c06ae7989b3aebaacab4b3ca971feff29d71a03194c86b80aabe",
+      "statuses": {
+        "pending": 32
+      }
+    },
+    "brindisi-listed": {
+      "count": 418,
+      "parser": "brindisi_listed",
+      "records_sha256": "2454d367ce7bacd87b7b8b498c789fe6c766f9f641025ae5a8aef399a4964abb",
+      "reference_date": "2026-12-23",
+      "sha256": "7a8cc2bd0c57f862d68d67c9d8888e392ca1c37401c4fdc9d63eaca72791fbc7",
+      "statuses": {
+        "listed": 328,
+        "renewal_update_in_progress": 90
+      }
+    }
+  },
+  "config": {
+    "schema_version": 1,
+    "verified_at": "2026-09-11",
+    "sources": [
+      {
+        "source_key": "brindisi-listed",
+        "parser": "brindisi_listed",
+        "authority_key": "brindisi",
+        "authority_name": "Prefettura di Brindisi",
+        "register_key": "brindisi-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "listed",
+        "reference_date": "2026-12-23",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/brindisi/evidenza/white-list",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white-list-elenco-imprese-iscritte_4.pdf",
+        "sha256": "7a8cc2bd0c57f862d68d67c9d8888e392ca1c37401c4fdc9d63eaca72791fbc7",
+        "expected_source_rows": 418,
+        "expected_sector_rows": 845,
+        "last_source_update": "2026-12-23",
+        "last_source_update_basis": "Explicit date in the margin of the reviewed attachment.",
+        "notes": "Archive comparison. Keep the two source populations and all source exceptions separate."
+      },
+      {
+        "source_key": "brindisi-applicants",
+        "parser": "brindisi_applicants",
+        "authority_key": "brindisi",
+        "authority_name": "Prefettura di Brindisi",
+        "register_key": "brindisi-ordinary",
+        "register_name": "White List ordinaria",
+        "population_scope": "applicant",
+        "reference_date": "2026-12-23",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/brindisi/evidenza/white-list",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/23/2026-12/white_list_della_provincia_di_brindisi-elenco_delle_imprese_richiedenti_l-iscrizione_5.pdf",
+        "sha256": "f1e12116e7b0c06ae7989b3aebaacab4b3ca971feff29d71a03194c86b80aabe",
+        "expected_source_rows": 32,
+        "last_source_update": "2026-12-23",
+        "last_source_update_basis": "Explicit date in the margin of the reviewed attachment.",
+        "notes": "Archive comparison. Keep the two source populations and all source exceptions separate."
+      }
+    ]
+  }
+}

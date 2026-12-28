@@ -250,6 +250,42 @@ L’audit riservato riproduce i due PDF di #650 con il lettore della stessa ediz
 
 La seconda lettura di PDF e XLSX candidati riconosce ulteriori varianti esplicite delle intestazioni. Se coesistono date di domanda e di iscrizione, la tabella resta in verifica. Il confronto tra cicli riguarda lotti potenzialmente diversi.
 
+### Reggio Calabria · osservazione del 21 dicembre 2026
+
+Le 669 richieste documentate sono separate dalle iscrizioni. L'audit verifica la cattura catalogata, la colonna fiscale, il conteggio e l'impronta della proiezione esistente. Conserva nel deposito riservato il campo fiscale originale anche quando non è interpretabile. Nessuna attribuzione automatica del tipo di identificativo numerico.
+
+Il controllo puntuale [review-914] sul push di integrazione usa solo dati storici da Git e codice corrente. Riproduce il turno UTC del 28 dicembre del ciclo 52311623179, controlla 24 ricevute e rilegge i 17 rifiuti. La coppia partizione e progressivo individua il tentativo nel lotto. Le righe di codice nei risultati si riferiscono alla revisione che esegue il controllo. Nessuna modifica delle ricevute o delle decisioni di pubblicazione.
+
+### Taranto · 16 e 18 dicembre 2026
+
+La selezione ricalcolata comprende 400 posizioni tra iscrizioni e rinnovi e 228 domande. La verifica riservata confronta HTML originale, celle della tabella, impronta semantica e impronta delle righe di ciascuna serie. La versione con 227 domande resta separata.
+
+### Nuove edizioni · confronto con #916
+
+Il controllo [replay-916] ripete sugli undici originali la lettura delle posizioni fisiche dopo il rifiuto del lettore ordinario. La coda usa gli stessi lettori per le nuove copie. Il risultato è sempre parziale e riservato. Non certifica né la data né lo stato della posizione. I conteggi per riga possono includere ripetizioni settoriali. Le posizioni trattenute misurano solo le righe proposte ma respinte dal controllo di identità. Il registro selezionato e le precedenti ricevute rimangono invariati.
+
+### Savona · 23 dicembre 2026
+
+Il controllo fiscale riproduce le due proiezioni selettive verificate e recupera le celle originali solo nel deposito privato tramite pagina e riga. Mantiene i segnali di disaccordo tra lettori. Le 437 righe della serie delle iscritte e le 29 richieste non implicano conferma di uno stato amministrativo attuale.
+
+### Riconciliazione delle righe fisiche di #922
+
+Il controllo [balance-922] usa le ricevute originali sui dieci file, senza sostituirle con acquisizioni successive. Confronta solo la stessa autorità, registro, serie e popolazione. Raggruppa identificativi formalmente validi con denominazione coincidente dopo normalizzazione di spazi e maiuscole. Isola casi plurimi, non interpretabili e conflitti. Le coppie non riscontrate nella serie sono ipotesi da verificare. Nessuna data di successione, cancellazione o variazione è dedotta dal confronto. Le sei ulteriori letture restano separate dal denominatore iniziale.
+
+### Lucca e confronto fra edizioni
+
+L’audit riproduce le impronte delle due serie del 15 dicembre 2026 con il lettore delle coppie di dicembre. Comprende 356 righe fra iscrizioni e rinnovi e 107 richieste. Il controllo [review-925] confronta le 3.513 righe aggiuntive con le rispettive serie selezionate e rilegge le ricevute delle prime 4.216 righe. Le celle etichettate di Lucca sono interpretate mediante il lettore locale. Gli originali rimangono invariati.
+
+Per i 387 casi ambigui si controllano separatamente ripetizioni, attività disponibili, grafie e conflitti. Per le 207 coppie assenti si verificano anche le altre serie disponibili della stessa autorità, il testo del documento e le eventuali date esplicite di aggiornamento. Il riscontro di una variante grafica o di un identificativo non certifica un soggetto giuridico o un evento amministrativo. Il controllo delle pagine pubbliche confronta i totali effettivamente serviti e legge separatamente lo stato dei robot.
+
+### Brindisi e validità formale dei campi fiscali
+
+La [coppia selezionata del 18 dicembre](../sources/brindisi-2026-12-18-c6d582113e159498.md) è vincolata alle impronte della prova, dei PDF, dei profili e delle osservazioni. Il job protetto controlla 845 righe settoriali per 418 posizioni e 30 domande, con 2 e 8 eccezioni al criterio del singolo identificativo. La [verifica delle due versioni delle domande](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52178242478/job/161349464321) ha riscontrato tutte le 30 occorrenze in entrambi i PDF. Su tre pagine e 170 celle non risultano variazioni di testo, immagine, geometria o valori. Si considera soltanto la versione selezionata da 334.162 byte. Gli originali del 23 dicembre richiedono un profilo autonomo.
+
+Nel deposito privato ogni posizione rimanda a pagina, riga di griglia progressiva nella pagina e coordinate di denominazione e campo fiscale, anche per i settori ripetuti. Il secondo lettore confronta le celle sulle stesse coordinate. Il conteggio `aligned` richiede concordanza di entrambe le celle in tutte le occorrenze, al netto di spazi e maiuscole. Il solo recupero automatico ammesso per un campo senza token riguarda la spaziatura quando il secondo lettore trova un singolo valore integro con carattere di controllo valido. Il campo di nove cifre resta grezzo. La prova privata include anche il risultato precedente. Una divergenza non produce una nuova identità.
+
+A livello nazionale `cf_valid` e `vat_valid` contano le posizioni con almeno un valore del tipo indicato che supera il controllo formale. `both_valid` richiede entrambi, anche se il valore coincide. `mixed_number_valid` riguarda un numero valido di tipo incerto. Le categorie possono sovrapporsi. Le ricevute prive di righe di dettaglio restano escluse da questi indicatori. Nessun conteggio attribuisce la titolarità o autorizza la pubblicazione.
+
 Il 28 dicembre 2026 il [censimento](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52278635649/job/161673070659)
 ha mantenuto le 18.843 posizioni osservate e 10.113 derivate ma non ha
 riprodotto le 24.208 localizzazioni ottenute nel

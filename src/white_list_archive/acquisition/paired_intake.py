@@ -17,7 +17,7 @@ PAIRS = {
         "applicant": ("d497292647e2e7d70efe94362243daa1c5bf9624643773917f96f515879ae39e", 1191065),
     },
     "treviso": {
-        "listed": ("a5927f45ab686a07a51e78ce23c3db76a8e3b0da51bd6050872d0d84be3ad3f8", 812364),
+        "listed": ("1668264de7b1b63284171388e95ecb49c6b7a616a900bf4ece9869afc4a4c78b", 808927),
         "applicant": ("0c6a6caa39ea0d4f954d3855ea5ae4aff87be4e51f27aa87a07b490c530ab20d", 220111),
     },
 }
@@ -173,7 +173,7 @@ def _dated_word_intersection(native, docbook, role, *, documentary=None):
 
 # These are explicit review hypotheses for the pinned Treviso pair, not
 # edition dates. A matching filename or a row date cannot establish either.
-_TREVISO_DATE_HYPOTHESES = {"listed": "2026-12-15", "applicant": "2026-11-19"}
+_TREVISO_DATE_HYPOTHESES = {"listed": "2026-12-23", "applicant": "2026-11-19"}
 _TREVISO_LABELS = {
     "ragione/denominazione sociale", "ragione sociale", "denominazione",
     "indirizzo", "sede legale", "codice fiscale", "sezione di iscrizione",

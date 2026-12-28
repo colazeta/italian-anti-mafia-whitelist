@@ -298,3 +298,39 @@ def test_short_application_requires_complete_independent_bands():
     for change in (dict(name=''), dict(identifier='12345678X'), dict(identifier='1234567890'),
                    dict(secondary_office='X'), dict(activity=''), dict(application='')):
         assert not pdf.short_application(dict(data, **change))
+
+
+def test_brindisi_new_pair_requires_its_own_scope_date_and_original():
+    packet = json.loads(Path('docs/operations/edition-cohorts/2026-12-28-brindisi.json').read_bytes())
+    doc, = packet['editions']
+    for key, new in pdf.BRINDISI_23.items():
+        role = 'applicant' if key.endswith('applicants') else 'listed'
+        assert new[2] == doc['originals'][role]
+        assert sum(new[3]) == sum(new[4].values())
+        old = pdf.PINS[key]
+        source = dict(source_key=key, reference_date=new[0], sha256=new[2], population_scope=role,
+                      parser=key.replace('-', '_'), authority_key='brindisi', register_key='brindisi-ordinary')
+        assert pdf.known_profile(source) == new
+        assert pdf.known_profile(dict(source, reference_date=old[0], sha256=old[2])) == old
+        for changes in (dict(reference_date=old[0]), dict(sha256=old[2]), dict(sha256='f'*64)):
+            assert pdf.known_profile(dict(source, **changes)) is None
+        with pytest.raises(ValueError, match='Unbound PDF'):
+            pdf.require_binding(source, b'synthetic')
+
+
+def test_brindisi_footer_and_short_field_must_match_their_own_version():
+    day = '2026-12-23'
+    line = 'Prefettura -Ufficio territoriale del Governo di Brindisi Aggiornamento al 23/12/2026 40'
+    assert pdf.december_label('listed', 40, 0, [line], day)
+    assert not pdf.december_label('listed', 40, 0, [line])
+    assert not pdf.december_label('listed', 40, 0, [line.replace('23/', '18/')], day)
+    geometry = SimpleNamespace(bbox=(0, 40, 842, 60))
+    words = [dict(x0=x, x1=x+1, top=45, text=t) for x,t in (
+        (80, 'Demo'), (190, 'City'), (360, '123456789'), (460, 'Activity'), (700, '01/01/2026'))]
+    def match(values, date, page=3):
+        return pdf.short_candidate('brindisi-applicants', date, page, 14, 'review_other', values, geometry)
+    assert match(words, day)
+    assert not match(words, '2026-12-18')
+    assert not match(words, day, 2)
+    assert not match(words[:-1], day)
+    assert not match(words + [dict(x0=770, x1=771, top=45, text='Other')], day)

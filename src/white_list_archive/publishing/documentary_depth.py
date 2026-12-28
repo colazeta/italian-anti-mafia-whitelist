@@ -7,6 +7,16 @@ one-group decisions remain reproducible via check_first_observations.
 # One exact record per source and role. A retained group keeps its
 # original observation date and identity. The URL can differ by role.
 DECISIONS = {
+    'la-spezia': {
+        'listed': (
+            'la-spezia-listed-observed-20261226', '2026-12-26', 65, 'raw',
+            'ba0726931dd0d5d1bb7ad8b0ebcca021bb08c01646aa93a7eea8158401143d98',
+            'https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-iscritte-alla-white-list'),
+        'applicant': (
+            'la-spezia-observed-20261226', '2026-12-26', 13, 'raw',
+            'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7',
+            'https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list'),
+    },
     'latina': {
         'listed': (
             'latina-listed-observed-20261226', '2026-12-26', 41, 'raw',
@@ -107,15 +117,60 @@ DECISIONS = {
     },
     'vicenza': {
         'listed': (
-            'vicenza-listed-observed-20261221', '2026-12-21', 266, 'raw',
-            '1742e122f107470d29257734722175ad02aa6dc7b036e2dc4f432d3bac53ef89',
-            'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_3.xlsx'),
+            'vicenza-listed-observed-20261228', '2026-12-28', 265, 'raw',
+            'f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5',
+            'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_4.xlsx'),
         'applicant': (
-            'vicenza-observed-20261221', '2026-12-21', 91, 'raw',
-            '00c791dac8791a7b48c0aec05154f3bc23793d68f885dfc7c8ab54b6166a3916',
-            'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_5.xlsx'),
+            'vicenza-observed-20261228', '2026-12-28', 95, 'raw',
+            '20fa6c78c683dc39d89005c944e99e60cb7b579500cbb485cd7538c714c68327',
+            'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_6.xlsx'),
     },
 }
+
+
+# The old 21 December groups remain reproducible, but never enter the
+# current national selection alongside their 28 December successors.
+VICENZA_PREVIOUS = {
+    'listed': (
+        'vicenza-listed-observed-20261221', '2026-12-21', 266, 'raw',
+        '1742e122f107470d29257734722175ad02aa6dc7b036e2dc4f432d3bac53ef89',
+        'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_3.xlsx'),
+    'applicant': (
+        'vicenza-observed-20261221', '2026-12-21', 91, 'raw',
+        '00c791dac8791a7b48c0aec05154f3bc23793d68f885dfc7c8ab54b6166a3916',
+        'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_5.xlsx'),
+}
+
+VICENZA_PROOF = "4338924696b704fcba80113d125122417e7db1026df325e9a03d740e5a5fcc87"
+
+
+def vicenza_proof_counts(proof):
+    """Check the exact reviewed pair and its non-linkable replacement scope."""
+    from .presences import fingerprint
+    if fingerprint(proof) != VICENZA_PROOF:
+        raise ValueError('Unbound Vicenza documentary proof')
+    if (proof['authority'] != 'vicenza' or proof['decision'] != 'non_linkable_documentary_total_only'
+            or proof['date_basis'] != 'observation' or proof['edition_date'] is not None
+            or set(proof['roles']) != {'listed', 'applicant'}
+            or set(proof['supersedes']) != {'listed', 'applicant'}):
+        raise ValueError('Unreviewed Vicenza decision')
+    result = {}
+    for role, (key, day, count, basis, digest, url) in DECISIONS['vicenza'].items():
+        item = proof['roles'][role]
+        old_key, old_day, old_count, old_basis, old_digest, old_url = VICENZA_PREVIOUS[role]
+        if (basis != 'raw' or old_basis != 'raw'
+                or proof['supersedes'][role] != dict(source_key=old_key, observed_on=old_day,
+                    observations=old_count, source_sha256=old_digest, source_url=old_url)
+                or item['source_key'] != key or item['source_sha256'] != digest
+                or item['source_url'] != url or item['observations'] != count
+                or proof['observed_on'] != day or not old_day < day
+                or count < 10 or item['held'] < 0 or 0 < item['held'] < 10
+                or count + item['held'] != item['data_rows']
+                or item['data_rows'] + item['header_rows'] + item['blank'] +
+                    item['unresolved_single'] != item['physical_rows']):
+            raise ValueError('Inconsistent Vicenza documentary proof')
+        result[role] = count
+    return result
 
 
 # Bind the newly released total to the exact protected replay; this is not an
@@ -141,6 +196,33 @@ def vibo_proof_counts(proof):
             or count + proof['held'] + proof['blank'] + proof['header_rows'] != proof['physical_rows']):
         raise ValueError('Inconsistent Vibo documentary proof')
     return count
+
+
+LA_SPEZIA_PROOF = "100193e31a3dada7ac343d114a336af6699d35154111083cc2e126d5a17aa987"
+
+
+def la_spezia_proof_counts(proof):
+    """Bind the non-linkable historical screen and preserve the prior applicant group."""
+    from .presences import fingerprint
+    if fingerprint(proof) != LA_SPEZIA_PROOF:
+        raise ValueError('Unbound La Spezia documentary proof')
+    if (proof['authority'] != 'la-spezia' or proof['decision'] != 'non_linkable_documentary_total_only'
+            or proof['date_basis'] != 'observation' or proof['edition_date'] is not None
+            or proof['continuity_verified_on'] <= proof['observed_on']
+            or set(proof['roles']) != {'listed', 'applicant'}):
+        raise ValueError('Unreviewed La Spezia decision')
+    result = {}
+    for role, (_, day, count, basis, digest, _) in DECISIONS['la-spezia'].items():
+        item = proof['roles'][role]
+        if (basis != 'raw' or proof['observed_on'] != day or item['source_sha256'] != digest
+                or item['observations'] != count or item['continuity_sha256'] == digest
+                or count < 10 or item['held_rows'] < 0 or 0 < item['held_rows'] < 10
+                or item['exact_repetitions'] < 0 or 0 < item['exact_repetitions'] < 10
+                or count + item['held_rows'] + item['exact_repetitions'] + item['header_rows']
+                    != item['physical_rows']):
+            raise ValueError('Inconsistent La Spezia documentary proof')
+        result[role] = count
+    return result
 
 
 def groups(key):

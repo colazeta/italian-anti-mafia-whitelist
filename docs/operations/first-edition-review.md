@@ -452,3 +452,32 @@ riga terminale storica. Una geometria non conforme resta solo diagnostica.
 Sono ancora necessarie le due ricevute indipendenti per ogni originale,
 la riconciliazione delle righe, la distinzione di date e stati e la revisione
 di riuso. Non cambia la selezione pubblica, né viene approvata un'edizione.
+
+Il [censimento protetto successivo](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52313684191/job/161790845118)
+ha letto quattro ricevute indipendenti sullo stato
+`f82ce33abc80a2df0d4c6884e2ab712df862d051`. La griglia delle iscritte
+coincide con il lettore XML (1.243 righe, 10 intestazioni, 1.200 candidate, 24
+irrisolte, 9 vuote). Restano 485 occorrenze dell'identificativo ripetute e
+una data non valida; nessuna data di edizione esplicita. Per le richiedenti
+la geometria esatta ammette 97 righe codificate e 405 celle, con massimo
+97 × 6 su due fogli, nessuna coda di formattazione e nessun conflitto di
+coordinate. Il limite storico di 93 righe ha sospeso il lettore.
+Si aggiunge un limite esclusivo di 97 × 6 per **quella sola impronta**;
+i dati e i limiti storici restano immutati. La verifica del contenuto
+delle 97 righe, delle ripetizioni, delle date e del riuso rimane da
+eseguire. La geometria non certifica alcuna popolazione o rilascio.
+
+Il [riesame protetto dopo il nuovo limite](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52317081550/job/161804349888)
+ha riconciliato anche il foglio delle richiedenti: 97 righe, una intestazione,
+95 righe con denominazione, indirizzo e data di domanda, una riga singola
+irrisolta, nessuna colonna identificativa, formula o errore. Entrambi i
+fogli hanno la partizione fisica riconciliata; non esiste una data di edizione
+esplicita comune. Per la coppia del 28 dicembre si aggiunge un replay
+privato distinto, con le due ricevute di serie esatte e confronto delle celle
+XML e openpyxl, nonché il riscontro separato delle tuple delle domande.
+Le righe multi-cella irrisolte sono conservate nel conteggio di veto, non
+ammesse come occorrenze. L'osservazione storica del 18 dicembre e le precedenti
+prove restano immutate; il 28 dicembre serve solo come limite di osservazione.
+Il nuovo profilo produce esclusivamente conteggi diagnostici, non candidati
+approvati né pubblicazioni. Un conteggio non prova la copertura integrale o
+la validità amministrativa attuale.

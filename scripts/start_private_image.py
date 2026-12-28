@@ -11,6 +11,7 @@ from urllib.request import urlopen
 
 
 BASE = "https://raw.githubusercontent.com/colazeta/italian-anti-mafia-whitelist/47ad9956230004138c2e248622d0b94ac69e050f/"
+VIEWER = "https://raw.githubusercontent.com/colazeta/italian-anti-mafia-whitelist/52fa782b8448b5c6599bb148eaf0ec13f270f38b/"
 ASSETS = ("index.html", "styles.css", "summary.js", "robots.js", "app.js",
           "history.js", "electoral.js", "companies.js", "archivio-192.png",
           "archivio-512.png", "manifest.webmanifest")
@@ -29,8 +30,9 @@ def get(name):
 def download(name):
     path = Path(name)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with urlopen(BASE + name, timeout=60) as response:
-        if response.url != BASE + name:
+    url = (VIEWER if name == "scripts/private_portal.py" else BASE) + name
+    with urlopen(url, timeout=60) as response:
+        if response.url != url:
             raise ValueError("Unexpected origin")
         path.write_bytes(response.read())
 

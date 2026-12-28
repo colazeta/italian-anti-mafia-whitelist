@@ -80,6 +80,9 @@ const loadingRows=(label='Caricamento…')=>`<div class="loading" role="status">
 const SECTIONS=['overview','registry','prefectures','statistics','history','robots','electoral','method','privacy'];
 const scrollMemory=new Map();
 let currentSection='';
+let currentRoute='';
+const historyDownloadRoutes=new Set(['history','archive','statistics']);
+let pendingDownloadConfirmation=null;
 function restoreScroll(){
   const y=scrollMemory.get(currentSection);
   if(y)window.scrollTo(0,y);
@@ -93,7 +96,37 @@ function updateBar(){
   document.body.classList.toggle('title-passed',passed||Boolean(compact));
 }
 
-async function activate(name,{replace=false}={}){
+async function activate(name,{replace=false,askArchive=false,confirmedArchive=false}={}){
+  // Every route which needs the nominative file shares the same preflight.
+  // An explicit Archive button still offers its existing confirmation even
+  // if the file is in memory; direct tabs / links need it before transfer.
+  if(historyDownloadRoutes.has(name)&&!confirmedArchive&&(askArchive||!loadingData.has('registry'))){
+    if(pendingDownloadConfirmation)return false;
+    const request={};
+    pendingDownloadConfirmation=request;
+    const initial=!currentRoute;
+    if(initial){
+      await activate('overview',{replace:true});
+      if(currentRoute!=='overview'){
+        if(pendingDownloadConfirmation===request)pendingDownloadConfirmation=null;
+        return false;
+      }
+    }
+    const from=currentRoute;
+    if(location.hash==='#'+name&&from!==name)history.replaceState(null,'','#'+from);
+    const copy={
+      archive:['Archivio storico','Il registro storico richiede un file di 113 MB. Vuoi aprirlo?','Apri archivio'],
+      history:['Confronto storico','La consultazione delle edizioni storiche richiede il file nominativo di 113 MB. Vuoi proseguire?','Apri confronto'],
+      statistics:['Statistiche','Le statistiche richiedono il file nominativo storico di 113 MB. Vuoi proseguire?','Apri statistiche']
+    }[name];
+    const accepted=await new Promise(resolve=>{
+      registerNotice(copy[0],'<p>'+esc(copy[1])+'</p>',copy[2],()=>resolve(true),()=>resolve(false));
+    });
+    if(pendingDownloadConfirmation===request)pendingDownloadConfirmation=null;
+    if(!accepted||currentRoute!==from)return false;
+    await activate(name,{replace:initial||replace,confirmedArchive:true});
+    return true;
+  }
   closeMore();
   $('.dossier[open]')?.close();
   $('#pos-picker[open]')?.close();
@@ -130,6 +163,7 @@ async function activate(name,{replace=false}={}){
   if(section!==currentSection)$('.content').dataset.move=
     SECTIONS.indexOf(sectionName)<SECTIONS.indexOf(previousTab)?'back':'next';
   currentSection=section;
+  currentRoute=route;
   const version=++navigationVersion;
   if(location.hash!==`#${route}`)history[replace||!location.hash?'replaceState':'pushState'](null,'',`#${route}`);
   closeDetail();
@@ -219,7 +253,8 @@ async function activate(name,{replace=false}={}){
     }
     if(name==='registry'&&PRESENCES&&showArchive){
       showArchive=false;
-      history.replaceState(null,'','#'+(positionRoute||'registry'));
+      currentRoute=positionRoute||'registry';
+      history.replaceState(null,'','#'+currentRoute);
       showPositions(positionRoute.startsWith('societa'));
       $('#open-archive').dataset.retry='archive';
       $('#open-archive').removeAttribute('aria-label');
@@ -350,7 +385,7 @@ let positionFilters=positionDefaults();
 let positionRoute='';
 
 // Shared, transient register notices. Closing or pressing Escape leaves the selection intact.
-function registerNotice(title,content,confirmLabel='',onConfirm=null){
+function registerNotice(title,content,confirmLabel='',onConfirm=null,onDismiss=null){
   const dialog=document.createElement('dialog');
   dialog.className='register-notice';
   dialog.setAttribute('aria-labelledby','notice-title');
@@ -361,6 +396,7 @@ function registerNotice(title,content,confirmLabel='',onConfirm=null){
   dialog.onclose=()=>{
     dialog.remove();
     if(dialog.returnValue==='confirm')onConfirm?.();
+    else onDismiss?.();
   };
   dialog.showModal();
 }
@@ -375,6 +411,8 @@ function nationalHeader(){
 function documentaryNote(rows){
   const row=rows[0];
   if(!row||!rows.every(r=>r.coverage==='documentary_only'&&r.authority_key===row.authority_key))return '';
+  if(row.authority_key==='la-spezia'&&rows.length===2)return '65 posizioni datate e concordanti nell’elenco delle iscritte e 13 domande in un elenco separato. Osservazione del 26 dicembre; contenuto riconfermato il 28 dicembre. Copertura parziale, stato attuale non verificato.';
+  if(row.authority_key==='vicenza'&&rows.length===2)return '265 posizioni verificate nell’elenco delle iscritte e 95 domande datate in un elenco separato. Osservazione del 28 dicembre: sostituisce la precedente; copertura parziale, non attesta lo stato attuale.';
   if(row.authority_key==='vibo-valentia'&&rows.length===2)return '116 posizioni datate e concordanti nell’elenco generale delle iscritte e 218 domande documentate in una fonte separata. Copertura parziale; non sono imprese distinte né iscrizioni o domande oggi valide.';
   const scope={
     'latina':'Iscrizioni e domande provengono da due elenchi distinti. Le iscrizioni ripetute in più settori contano una volta.',
@@ -389,7 +427,6 @@ function documentaryNote(rows){
     'salerno':'Ogni iscrizione verificata nelle dieci sezioni conta una volta. Per le prime domande la colonna «Stato attuale» è vuota.',
     'sondrio':'Due fogli distinti per iscrizioni e domande. Le iscrizioni ripetute in più settori contano una volta.',
     'varese':'Iscrizioni distinte nelle dieci sezioni. Domande escluse.',
-    'vicenza':'Iscrizioni distinte nelle dieci sezioni. Le domande provengono da un elenco separato.',
   };
   if(Object.hasOwn(scope,row.authority_key))return scope[row.authority_key];
   if(rows.length!==1)return '';
@@ -400,7 +437,10 @@ function documentaryNote(rows){
     'trieste-observed-20261226':'Per Trieste contiamo 39 iscrizioni nella sola sezione I (terra e materiali inerti).',
     'vercelli-observed-20261226':'Per Vercelli contiamo 85 iscrizioni con date e identificativi concordanti. Sono escluse le righe in aggiornamento, scadute o dubbie. Le prime domande restano da verificare.',
     'isernia-observed-20261226':'Per Isernia contiamo solo le iscrizioni datate nelle tabelle con intestazione verificata. La fonte delle prime domande resta da individuare.',
+    'la-spezia-listed-observed-20261226':'Per La Spezia contiamo 65 posizioni datate e concordanti. Le ripetizioni identiche tra settori e le righe dubbie restano distinte dal conteggio. Copertura parziale, stato attuale non verificato.',
     'la-spezia-observed-20261226':'Per La Spezia contiamo le 13 domande datate nella tabella della Prefettura.',
+    'vicenza-listed-observed-20261228':'265 posizioni concordanti selezionate nelle dieci sezioni; le ripetizioni o righe dubbie restano escluse. Copertura parziale, non attesta iscrizioni oggi valide.',
+    'vicenza-observed-20261228':'95 domande datate concordanti tra le letture. Nessuna scheda individuale o indicazione di stato attuale.',
     'vibo-valentia-listed-observed-20261228':'Per Vibo Valentia contiamo 116 posizioni datate e concordanti dell’elenco generale delle iscritte. Le ripetizioni o righe dubbie restano escluse; non attesta iscrizioni oggi valide né imprese distinte. Copertura parziale.',
     'vibo-valentia-observed-20261226':'Per Vibo Valentia questo gruppo conta 218 domande datate e concordanti tra le due letture. Le iscrizioni sono documentate in un elenco separato; nessun dato individuale è consultabile.',
   };
@@ -433,7 +473,7 @@ function presencePanel(seriesKey='all',companies=null){
   const note=documentaryNote(rows);
   const html=rows.map(r=>{
     const observed=r.date_basis==='observation';
-    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?(['savona','oristano','venezia','vibo-valentia'].includes(r.authority_key)?'Posizioni nell’elenco iscritte':'Iscrizioni riportate'):roles[r.population_scope]||r.population_scope;
+    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?(['savona','oristano','venezia','vibo-valentia','vicenza'].includes(r.authority_key)?'Posizioni nell’elenco iscritte':'Iscrizioni riportate'):roles[r.population_scope]||r.population_scope;
     const url=prefecturePage({verified_primary_page:r.source_url});
     const corporate=companies?.get(r.source_key);
     const digest={raw:'File originale',bundle:'Insieme di file',semantic:'Contenuto normalizzato'}[r.digest_basis];
@@ -514,9 +554,9 @@ function showPositions(companiesOnly=false){
       <p>Archivio indipendente · consulta sempre la fonte ufficiale.</p>`,
       'Vai alle Prefetture',()=>activate('prefectures'));
   };
-  $('#open-archive').onclick=()=>registerNotice('Archivio storico',
-    '<p>Il registro storico richiede un file di 113 MB. Vuoi aprirlo?</p>',
-    'Apri archivio',()=>activate('archive').then(()=>$('#reg-q')?.focus()));
+  $('#open-archive').onclick=()=>activate('archive',{askArchive:true}).then(opened=>{
+    if(opened!==false)$('#reg-q')?.focus();
+  });
   openPositions(companiesOnly);
 }
 
@@ -806,9 +846,7 @@ function drawOverview(minimal){
         <p>Le domande sono distinte dalle iscrizioni. Per la situazione attuale consulta la <a href="#prefectures">fonte ufficiale</a>.</p>
       </section></div>`;
   $('#view-overview form').onsubmit=submitGlobal;
-  $('#overview-history').onclick=()=>registerNotice('Confronto storico',
-    '<p>La consultazione delle edizioni storiche richiede il file nominativo di 113 MB. Vuoi proseguire?</p>',
-    'Apri confronto',()=>activate('history'));
+  $('#overview-history').onclick=()=>activate('history',{askArchive:true});
 }
 function submitGlobal(event){
   event.preventDefault();
@@ -927,7 +965,7 @@ function missingAuthorities(directory){
       </details>`:'';
 }
 // Generated with scripts/verify_documentary_publication.py --refresh-totals.
-const STATUS_TOTALS = [{"authority":"biella","basis":"edizione","day":"2026-12-21","listed":206,"pending":20,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":22,"total":248},{"authority":"brescia","basis":"edizione","day":"2026-12-15","listed":2011,"pending":996,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50800509268/job/156773142108","renewal_update_in_progress":180,"total":3187},{"authority":"brindisi","basis":"edizione","day":"2026-12-18","listed":333,"pending":30,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50869912362/job/157013758227","renewal_update_in_progress":85,"total":448},{"authority":"cagliari","basis":"edizione","day":"2026-12-13","listed":750,"pending":31,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744","renewal_update_in_progress":56,"total":837},{"authority":"como","basis":"edizione","day":"2026-12-24","listed":358,"pending":19,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":41,"total":418},{"authority":"lucca","basis":"edizione","day":"2026-12-15","listed":218,"pending":107,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744","renewal_update_in_progress":138,"total":463},{"authority":"potenza","basis":"osservazione","day":"2026-12-25","listed":276,"pending":385,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":407,"total":1068},{"authority":"taranto","basis":"edizione","day":"2026-12-23","listed":229,"pending":224,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":176,"total":629}]; // documentary counts
+const STATUS_TOTALS = [{"authority":"biella","basis":"edizione","day":"2026-12-21","listed":206,"pending":20,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":22,"total":248},{"authority":"brescia","basis":"edizione","day":"2026-12-15","listed":2011,"pending":996,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50800509268/job/156773142108","renewal_update_in_progress":180,"total":3187},{"authority":"brindisi","basis":"edizione","day":"2026-12-23","listed":328,"pending":32,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52338980422/job/161879960220","renewal_update_in_progress":90,"total":450},{"authority":"cagliari","basis":"edizione","day":"2026-12-13","listed":750,"pending":31,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744","renewal_update_in_progress":56,"total":837},{"authority":"como","basis":"edizione","day":"2026-12-24","listed":358,"pending":19,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":41,"total":418},{"authority":"lucca","basis":"edizione","day":"2026-12-15","listed":218,"pending":107,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744","renewal_update_in_progress":138,"total":463},{"authority":"potenza","basis":"osservazione","day":"2026-12-25","listed":276,"pending":385,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":407,"total":1068},{"authority":"taranto","basis":"edizione","day":"2026-12-23","listed":229,"pending":224,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":176,"total":629}]; // documentary counts
 const DOCUMENT_COUNTS = {"rows":[{"applicant":19,"basis":"sezione","day":"2026-12-09","groups":[["Sezione I",73],["Sezione II",36],["Sezione III",57],["Sezione IV",22],["Sezione V",68],["Sezione VI",32],["Sezione VII",5],["Sezione VIII",5],["Sezione IX",10],["Sezione X",45]],"historical":false,"listed":353,"name":"Oristano","note":"La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare.","proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688"},{"applicant":29,"basis":null,"day":"2026-12-23","groups":[],"historical":false,"listed":437,"name":"Savona","note":"Totali documentali dell’edizione del 23 dicembre; nessun dettaglio per stato delle posizioni sospese.","proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52260478768/job/161613044860","source_shas":{"applicant":"8aa6a54cf13ace64ae60a4a1376b966a8e8acd7500c8a04942fba824bfe21008","listed":"9c836659bdb172982f6f53225de69fd9c356890d1a31687241753af7ed095bfc"}},{"applicant":28,"basis":"esito riportato","day":"2026-12-18","groups":[["Nulla osta",36],["Rinnovo",130],["In fase di rinnovo",68],["Nulla osta scaduto",128],["Rinnovo scaduto",76]],"historical":true,"listed":438,"name":"Savona","note":"Edizione storica del 18 dicembre; gli esiti non descrivono quella del 23 dicembre. Un identificativo resta incerto.","proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688"}]}; // document occurrences
 function documentCounts(){
   const lines=['prefettura,data_fonte,occorrenze_elenco_iscritte,occorrenze_elenco_richiedenti,unita,nota,fonte,verifica'];
@@ -1414,6 +1452,15 @@ async function main(){
   $('#scrim').addEventListener('click',closeDetail);
   $('#detail-close').addEventListener('click',closeDetail);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMore();closeDetail()}});
+  document.addEventListener('click',e=>{
+    const link=e.target.closest('a[href^="#"]');
+    const route=link?.getAttribute('href')?.slice(1);
+    // Keep the current history entry and focus intact if an in-page link is
+    // cancelled; ordinary modified clicks and external links are unchanged.
+    if(!historyDownloadRoutes.has(route)||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||link.hasAttribute('download')||link.target)return;
+    e.preventDefault();
+    activate(route);
+  });
   window.addEventListener('hashchange',()=>{if(location.hash==='#main-content'){$('#main-content').focus();return}activate(location.hash.slice(1),{replace:true})});
   await activate(location.hash.slice(1)||'overview',{replace:true});
 }

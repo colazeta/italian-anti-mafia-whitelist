@@ -413,3 +413,81 @@ Il controllo protetto esamina sei coppie di acquisizioni su cinque indirizzi. Bi
 Una modifica ai [riferimenti](../../scripts/compare_route_pins.py) o al [verificatore](../../scripts/compare_selected_routes.py) attiva il controllo esistente su main. I dodici identificativi di acquisizione provengono dallo stato pubblico dei robot. Il confronto richiede riscontro nel catalogo, indirizzo, orario, tipo, dimensione e impronta. Se manca il manifesto nei formati storici è ammessa solo una verifica diagnostica dei byte con esito incompleto. Il processo prosegue sulle altre serie e segnala l’errore. Il log riporta esclusivamente esiti per serie.
 
 Il verificatore confronta la serializzazione delle tabelle HTML, compreso l’ordine, o le celle CSV in ordine. Per La Spezia ripete inoltre il controllo a due lettori di entrambe le versioni. Un esito uguale non convalida i contenuti fuori tabella, un aggiornamento amministrativo o la diffusione di ulteriori dati. Un esito diverso richiede un confronto di contenuto. Nessuna modifica ai dati pubblicati, alle decisioni di ammissione o all’archivio privato.
+
+### Confronto delle coppie con il registro delle presenze
+
+Per #761 e #764 la coda emette `presence_backlog` dopo la rilettura positiva
+del CSV e del JSON nazionali e il controllo del censimento protetto dello
+stesso ciclo. La verifica precedente confrontava i documenti con il solo
+archivio congelato. Per esempio, nella [coda del 28 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52334167532/job/161860604620)
+Lucca attende ancora la revisione del prodotto integrale, ma i due SHA-256
+sono già quelli del registro delle presenze. Il tempo di attesa del prodotto
+integrale rimane nella coda originaria.
+
+Ogni confronto richiede stessa autorità, registro, popolazione e una sola
+serie con impronta dei byte. `online` richiede entrambe le impronte nel
+registro delle presenze. `both_later` e `one_later` segnalano due o una
+data candidata successiva a quella esplicita nella serie online. Richiedono
+un controllo completo nelle ultime 24 ore, un collegamento univoco attivo,
+una ricevuta di scoperta e contenuto diverso rispetto all’archivio congelato.
+Il segnale di data distingue etichetta, margine e concordanza. Una semplice
+variante dei byte richiede ancora verifica. `not_comparable` segnala
+l’assenza di un confronto univoco per almeno un ruolo, salvo l’eventuale
+segnale positivo sull’altro. Le altre coppie restano in `review`.
+
+L’ordine privilegia le coppie con due date successive, poi quelle con una.
+A parità di classe precedono le coppie in attesa da più ore. Il tempo
+trascorso dall’acquisizione di entrambi gli allegati e la distanza tra date
+di edizione non misurano il ritardo dalla pubblicazione ufficiale.
+`link_to_capture_seconds` riusa il criterio di attribuzione di
+`national_quality.py` sulle serie online. Riporta numerosità, media e
+mediana fra primo link e acquisizione. La misura dalla pubblicazione
+ufficiale alla prima disponibilità online resta nulla senza entrambi gli
+estremi. Nessun credito di consegna o modifica delle autorizzazioni.
+
+Nella riproduzione del [censimento](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52333373459/job/161858140607)
+con 106 autorità e 187 serie, le 21 coppie comprendevano Lucca già online,
+due con entrambi i ruoli candidati (Brescia e Brindisi), tre con le sole
+domande candidate (Asti, Viterbo e Foggia) e 15 da chiarire. Per le altre
+85 autorità l’assenza di una coppia confrontabile non certifica la
+tempestività. Il controllo si esegue nella coda già programmata senza
+nuove acquisizioni, scritture, dipendenze SQL o pubblicazione di righe.
+
+### Nuovo push durante il controllo del 28 dicembre
+
+Nel [controllo interrotto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52337331788/job/161871431369)
+la coda aveva già scaricato `386ff5e` quando la preparazione più recente
+è passata a `cb47e99`. Il nuovo commit mancava nella copia locale.
+Solo dopo aver accertato il cambio degli ingressi del precedente censimento,
+la coda può verificare tramite GitHub che il nuovo push attivo del medesimo
+workflow su main abbia per unico genitore la revisione locale. Se il
+riscontro è esatto attende il completamento. Il nuovo controllo scarica main
+e ripete tutte le verifiche di compatibilità. Nessun recupero di dati dal
+commit sconosciuto, nessuna autorizzazione, nessun invio al pubblico.
+Restano bloccanti le prove mancanti, i rami divergenti e i tentativi falliti.
+
+### Allegati correnti oltre le coppie già riconciliate
+
+Il confronto degli allegati parte da entrambe le esportazioni del registro
+verificate online e dal medesimo stato dei robot usato per la tempestività.
+Funziona anche mentre si prepara il confronto protetto delle coppie.
+Una chiave è un URL distinto nella singola autorità. Per attribuirlo a
+un'impronta servono rilettura corrente, indirizzo risolto, ricevuta di
+acquisizione con identità, dimensione e SHA-256 concordanti. Il riscontro
+nel registro richiede il digest originale nella stessa autorità.
+Un archivio o un derivato richiede un confronto diverso.
+
+Solo sui controlli completi e recenti, la finestra di 48 ore termina al
+tentativo dell'autorità. Distingue collegamenti osservati per la prima
+volta, collegamenti nuovi con impronta fuori dalla selezione e collegamenti
+visti di recente ma non ritrovati. Quest'ultimo segnale non prova il
+ritiro di un documento. Per calcolare i secondi dalla prima osservazione
+all'acquisizione si escludono cronologie incoerenti e URL con più impronte.
+Il tempo si riferisce ai link, compresi quelli non ancora selezionati.
+Non si somma alla misura sulle serie online. I risultati espongono solo
+conteggi, senza URL dei documenti o righe.
+
+Esempio del 28 dicembre su `7e1e656`. Dei 23 link recenti, due di Vicenza
+hanno già la stessa impronta del registro. I restanti 21 in 11 autorità
+comprendono anche formati diversi dello stesso elenco. Solo l'esame della
+fonte può confermare quante edizioni siano effettivamente successive.
