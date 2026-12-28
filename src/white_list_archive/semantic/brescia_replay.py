@@ -290,6 +290,19 @@ def run(path):
             continue
         supplement.extend(added)
         print("Workbook audited", area, len(added))
+    import fiscal_remaining
+    for area in fiscal_remaining.AREAS:
+        try:
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                added = fiscal_remaining.replay(store, area, current)
+        except Exception as exc:
+            import traceback
+            lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                     if f.filename == fiscal_remaining.__file__]
+            print("Series held", area, type(exc).__name__, lines)
+            continue
+        supplement.extend(added)
+        print("Series audited", area, len(added))
     main(path, supplement=supplement, incomplete=bool(blocked))
     if os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
         commit = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}
