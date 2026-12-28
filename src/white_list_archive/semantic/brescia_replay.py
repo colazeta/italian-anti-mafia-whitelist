@@ -302,9 +302,9 @@ def run(path):
                          if f.filename == matera_review.__file__]
                 raise SystemExit(f"Matera verification failed ({type(exc).__name__}, lines {lines})") from None
             print("Matera national comparison", json.dumps(review, sort_keys=True))
+    if blocked:
+        raise SystemExit("Incomplete documentary checks: " + ", ".join(blocked))
 
 
 if __name__ == "__main__":
     run(sys.argv[1])
-    if blocked:
-        raise SystemExit("Incomplete documentary checks: " + ", ".join(blocked))
