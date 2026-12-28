@@ -111,3 +111,24 @@ def test_application_screen_only_counts_explicit_corporate_matches(check):
             screen_la_spezia(changed)
     with pytest.raises(ValueError):
         screen_la_spezia(entries[:-1])
+
+
+@pytest.mark.parametrize("name, form, reason", [
+    ("Zetarco Srl", "SRL", "candidate"),
+    ("Zetarco Srl", "SPA", "form_or_text_mismatch"),
+    ("Zetarco Sas", "", "other_legal_suffix"),
+    ("Zetarco", "", "no_supported_suffix"),
+    ("Zetarco di Qerpo Srl", "SRL", "link_marker"),
+    ("Zetarco Qerpo Srl", "SRL", "multiple_unclassified_words"),
+    ("Q Zetarco Srl", "SRL", "initial"),
+    ("", "", "missing_name"),
+])
+def test_spezia_diagnostic(check, name, form, reason):
+    from documentary_six import spezia_reason
+    assert spezia_reason(name, form) == reason
+
+
+def test_spezia_no_audit_for_unbound_projection(check):
+    from documentary_six import spezia_audit
+    with pytest.raises(ValueError):
+        spezia_audit([], b"", None)
