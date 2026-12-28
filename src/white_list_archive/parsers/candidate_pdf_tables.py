@@ -96,6 +96,7 @@ def _heading(row, layout):
 
 
 def _read(pages, cfg):
+    from white_list_archive.semantic.fiscal_audit import valid_cf
     if not 0 < len(pages) <= MAX_PAGES:
         raise ValueError("Page bound")
     shapes = {s[0]:s for s in LAYOUTS[cfg["source_key"]]}
