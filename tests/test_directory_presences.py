@@ -26,6 +26,8 @@ def directory_candidate(tmp_path, request):
     proof = Path('documentary/venezia-2026-12-18.json')
     (folder / proof).parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(PUBLICATION / proof, folder / proof)
+    vibo = Path('documentary/vibo-listed-2026-12-28.json')
+    shutil.copyfile(PUBLICATION / vibo, folder / vibo)
     for name in presences.PARTIAL:
         path = Path('docs/publication/societa/editions') / (name + '.json')
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
@@ -73,4 +75,12 @@ def test_directory_handoff_rejects_changed_documentary_proof(directory_candidate
     data['roles']['listed']['partition']['calendar'] += 1
     proof.write_text(json.dumps(data))
     with pytest.raises(ValueError, match='Unbound Venezia documentary proof'):
+        presences.exports(directory_candidate)
+
+def test_directory_handoff_rejects_changed_vibo_proof(directory_candidate):
+    proof = directory_candidate/'documentary/vibo-listed-2026-12-28.json'
+    data = json.loads(proof.read_bytes())
+    data['observations'] += 1
+    proof.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match='Unbound Vibo documentary proof'):
         presences.exports(directory_candidate)

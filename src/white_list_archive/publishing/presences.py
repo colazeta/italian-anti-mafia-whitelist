@@ -303,6 +303,8 @@ def exports(folder, registry=None):
             raise ValueError('Historical series mismatch')
     trials = {k: json.loads((folder/'archive_trials'/(k+'.json')).read_bytes()) for k in SELECTION}
     data = project(sources, trials, _trial_baseline(manifest, config))
+    from .documentary_depth import vibo_proof_counts
+    vibo_proof_counts(json.loads((folder/'documentary/vibo-listed-2026-12-28.json').read_bytes()))
     from .observations import append_observations
     selection = append_observations(add_partial(data, folder))
     from .structural_rows import adjust_selection
