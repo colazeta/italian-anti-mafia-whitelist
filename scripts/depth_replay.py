@@ -165,6 +165,11 @@ def run(key, directory, stage):
         from documentary_six import replay
         screening = {}
         report["six_sources"] = replay(store, screening=screening)
+        verbano = screening.pop("verbano-cusio-ossola_research", None)
+        if "unverified" not in report["six_sources"]["verbano-cusio-ossola"]:
+            require(verbano and verbano["size"] > 0 and verbano["alphanumeric"] == 0)
+            require(all(verbano[k] == 73 for k in ("rows", "source_cells", "numeric", "distinct_numeric", "passed")))
+            report["verbano_research"] = verbano
         isernia = screening.pop("isernia_research", None)
         if "unverified" not in report["six_sources"]["isernia"]:
             require(isernia and isernia["rows"] == 42 and isernia["size"] > 0)
