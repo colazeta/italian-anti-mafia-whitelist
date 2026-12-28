@@ -279,3 +279,61 @@ def series_coverage(baseline, outcome=None):
         "unavailable": pending - row - page,
         "reason": reason,
     }
+
+
+def scope_position_coverage(sources, ledger):
+    """Aggregate a verified series partition by authority, register and population.
+
+    Combined sources retain their population scope, rather than being counted
+    in both populations. A verification hold is not a missing source or a
+    recovered locator. Only aggregate counts and public scope keys are emitted.
+    """
+    if set(sources) != set(ledger):
+        raise ReplayMismatch("Scope coverage series mismatch")
+    fields = ("observed", "derived", "replayed_row", "replayed_page", "unavailable")
+    holds = {
+        "not_routed", "replay_failed", "unsupported_resource", "missing_original",
+        "changed_or_unverified", "unavailable", "unavailable_access_denied",
+        "unavailable_http_missing", "unavailable_rate_limited", "unavailable_timeout",
+        "unavailable_service_error", "unavailable_other_http", "unavailable_transport",
+    }
+    groups = {}
+    for key, source in sources.items():
+        scope = tuple(source.get(k) for k in (
+            "authority_key", "register_key", "population_scope"
+        ))
+        if source.get("source_key") != key or any(
+            not isinstance(v, str) or not v for v in scope
+        ):
+            raise ReplayMismatch("Invalid scope coverage metadata")
+        counts = ledger[key]
+        values = {k: counts.get(k) for k in ("denominator", *fields)}
+        if any(type(n) is not int or n < 0 for n in values.values()) or (
+            sum(values[k] for k in fields) != values["denominator"]
+        ):
+            raise ReplayMismatch("Scope coverage denominator mismatch")
+        if counts.get("unavailable"):
+            if counts.get("reason") not in holds:
+                raise ReplayMismatch("Unknown scope coverage hold")
+        elif counts.get("reason") not in {"already_covered", "replayed"}:
+            raise ReplayMismatch("Unexpected scope coverage hold")
+        group = groups.setdefault(scope, {
+            "authority_key": scope[0], "register_key": scope[1],
+            "population_scope": scope[2], "series": 0,
+            **dict.fromkeys(values, 0), "unavailable_by_reason": Counter(),
+        })
+        group["series"] += 1
+        for field, value in values.items():
+            group[field] += value
+        if values["unavailable"]:
+            group["unavailable_by_reason"][counts["reason"]] += values["unavailable"]
+    result = []
+    for group in groups.values():
+        group["unavailable_by_reason"] = dict(sorted(group["unavailable_by_reason"].items()))
+        if sum(group["unavailable_by_reason"].values()) != group["unavailable"]:
+            raise ReplayMismatch("Scope coverage hold mismatch")
+        result.append(group)
+    return sorted(result, key=lambda g: (
+        g["unavailable"] == 0, g["unavailable"],
+        g["authority_key"], g["register_key"], g["population_scope"]
+    ))
