@@ -225,7 +225,7 @@
     }).sort((a,b)=>b.comparable-a.comparable||b.editions-a.editions||a.name.localeCompare(b.name,'it'));
     const state={authority:authorityScores[0]?.key||'all',series:''};
 
-    const section=(title,body)=>`<div class="section"><div class="section-title" role="heading" aria-level="2">${esc(title)}</div><div class="section-body">${body}</div></div>`;
+    const section=(title,body,isDetail=false)=>`<div class="section"><div class="section-title" role="heading" aria-level="2"${isDetail?' id="h-detail" tabindex="-1"':''}>${esc(title)}</div><div class="section-body">${body}</div></div>`;
     const option=(v,n,current)=>`<option value="${esc(v)}" ${String(v)===String(current)?'selected':''}>${esc(n)}</option>`;
     const link=(url,text)=>url?.startsWith('https://')?`<a href="${esc(url)}" target="_blank" rel="noopener">${esc(text)}</a>`:'—';
     const roles={listed:'Iscritte',applicant:'Domande',listed_and_applicant:'Iscritte e domande',operational_mixed:'Elenco misto'};
@@ -253,29 +253,33 @@
     function seriesTable(groups) {
       const rows=groups.map(({key,series})=>{
         const pair=latestComparablePair(series), selected=key===state.series;
-        if(!pair.after) return '<tr><th scope="row">'+esc(seriesName(series[0]))+'</th><td colspan="6">Date mancanti o versioni diverse con la stessa data: confronto non ordinabile.</td><td><button class="btn" type="button" data-h-series="'+esc(key)+'">Apri</button></td></tr>';
+        const name=esc(seriesName(pair.after||series[0]));
+        const action=selected?'Selezionato':'Apri';
+        const control=`<button class="btn" type="button" data-h-series="${esc(key)}" aria-controls="h-detail" aria-label="${action} · ${name}"${selected?' aria-current="true"':''}>${action}</button>`;
+        if(!pair.after) return `<tr class="${selected?'history-selected':''}"><th scope="row">${name}</th><td colspan="6">Date mancanti o versioni diverse con la stessa data: confronto non ordinabile.</td><td>${control}</td></tr>`;
         const interval=pair.before?days(pair.before.reference_date,pair.after.reference_date):null;
         const delta=pair.before?pair.after.total-pair.before.total:null;
         return `<tr class="${selected?'history-selected':''}">
-          <th scope="row">${esc(seriesName(pair.after))}</th>
+          <th scope="row">${name}</th>
           <td>${pair.before?esc(dateLabel(pair.before.reference_date)):'—'}</td>
           <td>${esc(dateLabel(pair.after.reference_date))}</td>
           <td class="num">${fmt(interval)}</td>
           <td class="num">${pair.before?fmt(pair.before.total):'—'}</td>
           <td class="num">${fmt(pair.after.total)}</td>
           <td class="num">${pair.before?signed(delta):'—'}</td>
-          <td><button class="btn" type="button" data-h-series="${esc(key)}">${selected?'Selezionato':'Apri'}</button></td>
+          <td>${control}</td>
         </tr>`;
       }).join('');
       return `<div class="gridwrap"><table class="grid history-series-table"><thead><tr><th>Registro / elenco</th><th>Edizione precedente</th><th>Ultima edizione</th><th>Giorni</th><th>Presenze A</th><th>Presenze B</th><th>Differenza</th><th></th></tr></thead><tbody>${rows||'<tr><td colspan="8">Nessuna edizione disponibile.</td></tr>'}</tbody></table></div>`;
     }
     function detail(groups) {
+      const detailSection=(title,body)=>section(title,body,true);
       const selected=groups.find(g=>g.key===state.series);
-      if(!selected) return section('Variazioni', '<p>Nessun elenco disponibile per la Prefettura selezionata.</p>');
+      if(!selected) return detailSection('Variazioni', '<p>Nessun elenco disponibile per la Prefettura selezionata.</p>');
       const pair=latestComparablePair(selected.series), after=pair.after;
-      if(!after) return section(`Variazioni · ${seriesName(selected.series[0])}`, '<p>Non sono disponibili edizioni datate confrontabili.</p>');
+      if(!after) return detailSection(`Variazioni · ${seriesName(selected.series[0])}`, '<p>Non sono disponibili edizioni datate confrontabili.</p>');
       if(!pair.before) {
-        return section(`Variazioni · ${seriesName(after)}`, `<div class="note">Per questo elenco è disponibile una sola edizione comparabile. La variazione resta indeterminata.</div><p class="history-source-line">Ultima fonte: ${link(after.resource_url,'consulta l’elenco ufficiale')}.</p>`);
+        return detailSection(`Variazioni · ${seriesName(after)}`, `<div class="note">Per questo elenco è disponibile una sola edizione comparabile. La variazione resta indeterminata.</div><p class="history-source-line">Ultima fonte: ${link(after.resource_url,'consulta l’elenco ufficiale')}.</p>`);
       }
       const before=pair.before;
       const interval=days(before.reference_date,after.reference_date);
@@ -293,7 +297,7 @@
       } else {
         observed='<div class="note">Sono verificati solo i totali. Le variazioni delle singole righe non sono disponibili.</div>';
       }
-      return section(`Variazioni · ${seriesName(after)}`,
+      return detailSection(`Variazioni · ${seriesName(after)}`,
         `<p><b>${esc(TYPES[type])}.</b> ${fmt(interval)} ${interval===1?'giorno':'giorni'} fra le due edizioni.</p>`+
         statusTable+
         `<p><b>Confronto delle righe</b></p>${observed}`+
@@ -312,11 +316,15 @@
         state.authority=e.target.value;
         state.series='';
         renderHistory();
+        root.querySelector('#h-authority').focus({preventScroll:true});
       });
       root.querySelectorAll('[data-h-series]').forEach(button=>button.addEventListener('click',()=>{
         state.series=button.dataset.hSeries;
         renderHistory();
-        root.querySelector('.history-delta')?.scrollIntoView({block:'nearest'});
+        // A single edition or an unresolved date has no comparison table.
+        const heading=root.querySelector('#h-detail');
+        heading.focus({preventScroll:true});
+        heading.scrollIntoView({block:'start'});
       }));
     }
     function renderHistory() {
