@@ -16,13 +16,19 @@
 - Verified delta and exclusions / integrated SHA and main CI / deployed revision and smoke test
 - Blocker or decision / next reproducible check / rollback
 
+## Cell-level exceptions after #969
+
+[Verified balance](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52367773517/job/161975778893) confirmed Novara and left 710 pending. Rovigo has 42 documentary applications (#861) and only 37 accepted identifier cells. Preserve the five holds from #848 without guessing codes. Terni has formulas in the fiscal column. Audit the XML and workbook positions, discard all computed code values and hold the entire affected group on any conflict.
+
+Read held_formula, held_conflict and held_documentary alongside pending, no_field and valid_rows. A held field has a verified negative decision, with no usable identifier attributed. Do not equate complete inspection with complete identification. Only the protected run linked in #808 establishes actual counts. No public promotion or status inference follows.
+
 ## Residual verification after #967
 
 [Audit on 1162c48](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52365038231/job/161966422540) matched all 79,728 cards to audited series. Among 5,360 minimal positions, 4,130 had detailed coverage, 266 receipt only and 964 remained open. These are aggregate partitions, not person-level links. Recompute on main.
 
 - Novara 254. [Independent recapture](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51960419292/job/160652169695) on 26 December matches the 21 December applicant selection byte for byte. Bind its exact catalogue receipt and timestamp. Never advance the reference date from this comparison.
 - Rovigo 327. Use the approved single-gap algorithm directly, and keep applicant and listing results separate. Never import counts from the successor.
-- Terni 383. The original XML and workbook reader agree on the cached seat used by frozen membership. Do not rely on that cache for fiscal evidence. Hold computed names or identifiers and conflicting codes.
+- Terni 383. The original XML and workbook reader agree on the cached seat used by frozen membership. Do not rely on that cache for fiscal evidence. Reject computed names. Isolate computed and conflicting identifiers from fiscal values.
 
 ## Recovery snapshot · 28 December 2026 · main 10c2921
 

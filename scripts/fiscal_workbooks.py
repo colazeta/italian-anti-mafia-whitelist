@@ -5,6 +5,10 @@ from datetime import datetime
 from depth_workbooks import PAIRS, pins, checked, require, CaptureCatalogue, load_catalogued_capture
 
 
+FORMULA_HOLD = object()
+CONFLICT_HOLD = object()
+
+
 def terni(raw):
     import depth_terni as t
     rows, formulas, physical = t._grid(raw)
@@ -18,11 +22,20 @@ def terni(raw):
         # Reproduce the frozen A/B/E group exactly. The seat and date are
         # grouping keys only, never fiscal evidence or exported attributes.
         require((i, 1) not in formulas)
-        require((i, 4) not in formulas)
+        if (i, 4) in formulas:
+            code = FORMULA_HOLD
         groups[t._clean(name), t._clean(seat), start.date()].append((name, code))
     require(set(groups) == expected)
-    require(all(len({code for _, code in group}) == 1 for group in groups.values()))
-    return {"listed": [group[0] for group in groups.values()]}
+    result = []
+    for group in groups.values():
+        values = {code for _, code in group}
+        if FORMULA_HOLD in values:
+            result.append((group[0][0], FORMULA_HOLD))
+        elif len(values) != 1:
+            result.append((group[0][0], CONFLICT_HOLD))
+        else:
+            result.append(group[0])
+    return {"listed": result}
 
 
 def mantova(raw):
@@ -64,7 +77,12 @@ def project(area, series, cohorts, proofs):
                 and item["sha256"] == pin["sha256"] and item["source_url"] == pin["url"]
                 and item["reference_date"] == pin["day"] and item["presences"] == len(cohorts[role]))
         for name, code in cohorts[role]:
-            require(isinstance(name, str) and name.strip() and (code is None or type(code) in (str, int, float)))
+            require(isinstance(name, str) and name.strip())
+            if code is FORMULA_HOLD or code is CONFLICT_HOLD:
+                require(area == "terni" and role == "listed")
+                result.append(dict(item, name=name, fiscal_hold="formula" if code is FORMULA_HOLD else "conflict"))
+                continue
+            require(code is None or type(code) in (str, int, float))
             # Only literal text can support an identifier. No padding or conversion.
             result.append(dict(item, name=name, identifier_field_raw=code if isinstance(code, str) else ""))
     return result

@@ -225,6 +225,8 @@ class AccessBalanceTest(unittest.TestCase):
             with patch.object(t, "_PREVIOUS", 1), patch.object(t, "_grid", return_value=(rows, formulas, cells)):
                 self.assertEqual(wb.terni(b"fixture"), {"listed": [("A", "001")]})
                 formulas.add((12, 4))
+                self.assertIs(wb.terni(b"fixture")["listed"][0][1], wb.FORMULA_HOLD)
+                formulas.add((12, 1))
                 with self.assertRaises(ValueError):
                     wb.terni(b"fixture")
 
@@ -258,3 +260,26 @@ class AccessBalanceTest(unittest.TestCase):
         self.assertEqual(len(fiscal), result["candidate_keys"])
         self.assertEqual(len(fiscal), 10)
         self.assertEqual(fiscal[0], ("Company Srl", "10000000000"))
+
+    def test_holds_are_neither_codes_nor_missing_cells(self):
+        items = [dict(name="A", fiscal_hold=k) for k in ("formula", "conflict", "documentary")]
+        result = measure(items)
+        self.assertEqual(result["rows"], 3)
+        for k in ("held_formula", "held_conflict", "held_documentary"):
+            self.assertEqual(result[k], 1)
+        for k in ("with_token", "valid_rows", "no_field", "raw", "distinct", "confirmed_single", "failed_rows"):
+            self.assertEqual(result[k], 0)
+        for k in ("identifiers", "identifier_field_raw", "verified_fiscal_columns"):
+            with self.assertRaises(ValueError):
+                measure([dict(items[0], **{k: "123"})])
+
+    def test_audit_partition_includes_holds(self):
+        from white_list_archive.semantic.fiscal_audit import audit_queue
+        m = dict(measure([dict(fiscal_hold="formula"), {}, dict(identifier_field_raw="01234567897")]),
+                 presences=3, receipt_rows=0, receipt_numeric_pass=0, pending=0)
+        self.assertEqual(m["with_token"], 1)
+        result = dict(authorities={"test": m}, selected=dict(m))
+        audit_queue(result)
+        result["selected"].update(held_formula=0, held_conflict=1)
+        with self.assertRaises(ValueError):
+            audit_queue(result)

@@ -104,6 +104,11 @@ def replay(store, area, series):
         require(len(entries) == selected[role]["presences"])
         for name, value in entries:
             require(isinstance(name, str) and name.strip() and isinstance(value, str))
+            if area == "rovigo" and role == "applicant":
+                import depth_rovigo as rov
+                if not rov._identifier(value):
+                    rows.append(dict(selected[role], name=name, fiscal_hold="documentary"))
+                    continue
             rows.append(dict(selected[role], name=name, identifier_field_raw=value))
     return rows
 
@@ -189,8 +194,14 @@ def word_pair(area, docs):
     else:
         require((sha256(apps).hexdigest(), len(apps)) == w._DEC21_PINS["applicant"])
         veto = rov._legacy(listed, apps)
-        result = rov._screen(w._native(apps), rov._writer(apps), veto, fiscal=output["applicant"])
-        require(result["applicant"] == len(output["applicant"]) == 42)
+        import audit_rovigo_identifier_holds as holds
+        native, other = w._native(apps), rov._writer(apps)
+        report = holds._classify(native, other, veto)
+        require(report["identifier_hold_rows"] == 5)
+        columns, table, okay = rov._layout(*native)
+        require(okay and len(table) == 43)
+        output["applicant"] = [(row[columns["name"]], row[columns["identifier"]]) for row in table[1:]]
+        require(sum(rov._identifier(code) for _, code in output["applicant"]) == 37)
         ordered = w._inspect(listed, "listed", fiscal=output["listed"])["rovigo_ordered_review"]
         require(ordered["order_verified"] and ordered["candidate_keys"] == len(output["listed"]) == 285)
     return output
