@@ -411086,20 +411086,22 @@
     },
     "milano": {
       "authority_key": "milano",
-      "checked_at": "2026-12-28T13:29:11.351680+00:00",
+      "checked_at": "2026-12-28T17:38:38.674133+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-28T13:29:11.351680+00:00",
-      "requests": 2,
+      "last_successful_check_at": "2026-12-28T17:38:38.674133+00:00",
+      "requests": 3,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/milano/evidenza/white-list",
-        "https://whitelist.prefmi.it/elenco/elenco.php"
+        "https://whitelist.prefmi.it/elenco/elenco.php",
+        "https://whitelist.prefmi.it/elenco/elenco_xls.php"
       ],
       "new_urls": [],
       "captured_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/milano/evidenza/white-list",
-        "https://whitelist.prefmi.it/elenco/elenco.php"
+        "https://whitelist.prefmi.it/elenco/elenco.php",
+        "https://whitelist.prefmi.it/elenco/elenco_xls.php"
       ],
       "document_observations": {},
       "discovered_documents": [],
@@ -411109,22 +411111,22 @@
       ],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-28T13:29:11.351680+00:00",
+      "cycle_started_at": "2026-12-28T17:38:38.674133+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/milano/evidenza/white-list": {
-          "sha256": "a1e1a30219c646bb40ee16589539531a37c2a01831188e20c1635f5fb646cb2f",
+          "sha256": "74588543b57aa7521f89ecd947195680870b0ea7c31ea5cbcaa21137a75902fd",
           "byte_size": 139432,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/milano/evidenza/white-list",
-          "etag": "\"1798464551-gzip\"",
-          "last_modified": "Mon, 28 Dec 2026 13:29:11 GMT",
-          "last_checked_at": "2026-12-28T13:29:11.351680+00:00",
+          "etag": "\"1798479519-gzip\"",
+          "last_modified": "Mon, 28 Dec 2026 17:38:39 GMT",
+          "last_checked_at": "2026-12-28T17:38:38.674133+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "a1e1a30219c646bb40ee16589539531a37c2a01831188e20c1635f5fb646cb2f",
+          "archived_sha256": "74588543b57aa7521f89ecd947195680870b0ea7c31ea5cbcaa21137a75902fd",
           "capture_ids": [
-            "5a4905da-eb5d-4f5b-9f1b-9da6ac17b7f5"
+            "02eab283-01ab-4141-b0e7-25ab0d973cc5"
           ],
           "capture_history": [
             {
@@ -412136,24 +412138,34 @@
               "captured_at": "2026-12-28T13:29:12.811233+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "02eab283-01ab-4141-b0e7-25ab0d973cc5",
+              "source_key": "milano-robot-discovery",
+              "sha256": "74588543b57aa7521f89ecd947195680870b0ea7c31ea5cbcaa21137a75902fd",
+              "byte_size": 139432,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-28T17:38:40.463279+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://whitelist.prefmi.it/elenco/elenco.php": {
-          "sha256": "3a0bee461f971289bab3c711e3379c071a9a0053cfa66a1b167d92a904f94284",
-          "byte_size": 12128,
+          "sha256": "aeeaf45f41c3e0f208d2f8c81f68de367f83e78ad4a1e605391d62ba84d7518d",
+          "byte_size": 992522,
           "content_type": "text/html",
           "resolved_url": "https://whitelist.prefmi.it/elenco/elenco.php",
           "etag": null,
           "last_modified": null,
-          "last_checked_at": "2026-12-28T13:29:11.351680+00:00",
+          "last_checked_at": "2026-12-28T17:38:38.674133+00:00",
           "role": "source",
           "source_keys": [
             "milano-combined"
           ],
-          "archived_sha256": "3a0bee461f971289bab3c711e3379c071a9a0053cfa66a1b167d92a904f94284",
+          "archived_sha256": "aeeaf45f41c3e0f208d2f8c81f68de367f83e78ad4a1e605391d62ba84d7518d",
           "capture_ids": [
-            "800b8601-b051-4d57-8484-108505c56982"
+            "f66143b9-a62a-4e0d-a95e-dd5a133fb27e"
           ],
           "capture_history": [
             {
@@ -413335,22 +413347,32 @@
               "captured_at": "2026-12-28T13:29:16.073627+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "f66143b9-a62a-4e0d-a95e-dd5a133fb27e",
+              "source_key": "milano-combined",
+              "sha256": "aeeaf45f41c3e0f208d2f8c81f68de367f83e78ad4a1e605391d62ba84d7518d",
+              "byte_size": 992522,
+              "content_type": "text/html; charset=iso-8859-1",
+              "captured_at": "2026-12-28T17:38:45.017717+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://whitelist.prefmi.it/elenco/elenco_xls.php": {
-          "sha256": "053849b6b8eb7c1d26c058caeeb0b6ef17af33007e6b0a572a264c98b5be07d3",
-          "byte_size": 1010875,
+          "sha256": "151113999a8c8a33d8cfe3fe6fc7e3d7ae1bd184d5e417c1c468afb0a3fb72a9",
+          "byte_size": 1011380,
           "content_type": "application/x-download",
           "resolved_url": "https://whitelist.prefmi.it/elenco/elenco_xls.php",
           "etag": null,
           "last_modified": null,
-          "last_checked_at": "2026-12-27T21:28:57.370700+00:00",
+          "last_checked_at": "2026-12-28T17:38:38.674133+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "053849b6b8eb7c1d26c058caeeb0b6ef17af33007e6b0a572a264c98b5be07d3",
+          "archived_sha256": "151113999a8c8a33d8cfe3fe6fc7e3d7ae1bd184d5e417c1c468afb0a3fb72a9",
           "capture_ids": [
-            "ec34b36c-65e8-4f13-a3c9-8c6d4a86f4a7"
+            "8ac10e21-6160-43e4-9d7f-a416c36ce832"
           ],
           "capture_history": [
             {
@@ -414012,13 +414034,23 @@
               "captured_at": "2026-12-24T11:48:34.126391+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "8ac10e21-6160-43e4-9d7f-a416c36ce832",
+              "source_key": "milano-robot-discovery",
+              "sha256": "151113999a8c8a33d8cfe3fe6fc7e3d7ae1bd184d5e417c1c468afb0a3fb72a9",
+              "byte_size": 1011380,
+              "content_type": "application/x-download",
+              "captured_at": "2026-12-28T17:38:51.139082+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         }
       },
       "population_mapping_reviewed": true,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52302504466"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52349370052"
     },
     "pesaro-e-urbino": {
       "authority_key": "pesaro-e-urbino",

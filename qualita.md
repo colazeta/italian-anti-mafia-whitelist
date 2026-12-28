@@ -1,10 +1,10 @@
 # White List antimafia · controllo nazionale
 
-[2026-12-28T16:19:41+00:00](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52335065870) · [public-data-51875676598-1](https://github.com/colazeta/italian-anti-mafia-whitelist/tree/44386e9dba01edd2a9b734e46867deeef8a587a5) · [Dati e impronte](qualita.json) · [Serie storica](indicatori.csv)
+[2026-12-28T17:39:36+00:00](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52349370052) · [public-data-51875676598-1](https://github.com/colazeta/italian-anti-mafia-whitelist/tree/ff4d10a80682c29e5344c15c19fbc51b49133681) · [Dati e impronte](qualita.json) · [Serie storica](indicatori.csv)
 
-**85.023 presenze** · 79.728 schede · 79.657 denominazioni visibili · 71 schede senza nome · 5.295 minimizzate.
+**85.088 presenze** · 79.728 schede · 79.657 denominazioni visibili · 71 schede senza nome · 5.360 minimizzate.
 
-5295 minimizzate nelle serie documentali e 0 nelle serie nazionali. Le presenze possono riferirsi alla stessa impresa.
+5360 minimizzate nelle serie documentali e 0 nelle serie nazionali. Le presenze possono riferirsi alla stessa impresa.
 
 | Misura | Riscontro |
 |---|---:|
@@ -12,11 +12,11 @@
 | Controlli completi nelle ultime 24 ore | 104 su 106 |
 | Autorità con regimi censiti | 102 su 106 |
 | Integrale certificata / parziale / assente / non verificabile | 0 / 100 / 0 / 6 |
-| Serie di iscritte / domande / combinate / miste | 91 / 84 / 11 / 1 |
-| Serie con riferimento della fonte | 128 su 187 |
-| Serie con cattura esatta / senza riscontro / altra impronta | 172 / 4 / 11 |
+| Serie di iscritte / domande / combinate / miste | 92 / 84 / 11 / 1 |
+| Serie con riferimento della fonte | 128 su 188 |
+| Serie con cattura esatta / senza riscontro / altra impronta | 173 / 4 / 11 |
 | Acquisizioni entro 24 ore dal primo link attribuibile | 40 su 40 misurabili |
-| URL storico unico verificato con stessi byte / byte diversi | 151 / 6 |
+| URL storico unico verificato con stessi byte / byte diversi | 151 / 7 |
 | URL non riletto / acquisizione da verificare / più URL | 14 / 0 / 1 |
 | Serie già presenti nel confronto precedente | 187 |
 | Serie viste online entro 48 ore dal link / con limite superiore disponibile | 4 / 40 |
@@ -36,10 +36,10 @@ Prima i controlli incompleti, poi le fonti da chiarire e i residui in ordine cre
 | [vercelli](https://prefettura.interno.gov.it/it/prefetture/vercelli/evidenza/white-list) | changed | non verificabile | 1/1 | 85 | 0 | 0 | 85 | ruoli, perimetro, schede |
 | [nuoro](https://prefettura.interno.gov.it/it/prefetture/nuoro/evidenza/white-list) · [2](https://prefettura.interno.gov.it/it/prefetture/nuoro/white-list-elenco-imprese-iscritte) | changed | non verificabile | 1/1 | 285 | 285 | 0 | 0 | ruoli, perimetro |
 | [rimini](https://prefettura.interno.gov.it/it/prefetture/rimini/evidenza/white-list) | changed | non verificabile | 1/1 | 426 | 426 | 1 | 0 | ruoli, perimetro, nomi |
-| [la-spezia](https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list) · [2](https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-iscritte-alla-white-list) · [3](https://prefettura.interno.gov.it/it/prefetture/spezia/evidenza/white-list) | changed | parziale | 1/1 | 13 | 0 | 0 | 13 | fonti, perimetro, schede, variante allo stesso URL |
 | [siena](https://prefettura.interno.gov.it/it/prefetture/siena/elenco-ditte-white-list) · [2](https://prefettura.interno.gov.it/it/prefetture/siena/evidenza/white-list) · [3](https://prefettura.interno.gov.it/it/prefetture/siena/imprese-richiedenti-iscrizione-white-list-0) | changed | parziale | 1/1 | 14 | 0 | 0 | 14 | fonti, perimetro, schede |
 | [trieste](https://prefettura.interno.gov.it/it/prefetture/trieste/elenco-imprese-richiedenti-iscrizione-white-list-29-dl-240614-n) · [2](https://prefettura.interno.gov.it/it/prefetture/trieste/evidenza/white-list) | changed | parziale | 1/1 | 39 | 0 | 0 | 39 | fonti, perimetro, schede |
 | [verbano-cusio-ossola](https://prefettura.interno.gov.it/it/prefetture/verbano-cusio-ossola/evidenza/white-list) | changed | parziale | 1/1 | 73 | 0 | 0 | 73 | fonti, perimetro, schede |
+| [la-spezia](https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list) · [2](https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-iscritte-alla-white-list) · [3](https://prefettura.interno.gov.it/it/prefetture/spezia/evidenza/white-list) | changed | parziale | 2/2 | 78 | 0 | 0 | 78 | fonti, perimetro, schede, variante allo stesso URL |
 | [sondrio](https://prefettura.interno.gov.it/it/prefetture/sondrio/evidenza/white-list) | changed | parziale | 0/2 | 159 | 0 | 0 | 159 | fonti, perimetro, originali, schede |
 | [monza-e-della-brianza](https://prefettura.interno.gov.it/it/prefetture/monza-e-brianza/evidenza/white-list) | changed | parziale | 2/2 | 165 | 0 | 0 | 165 | fonti, perimetro, schede |
 | [oristano](https://prefettura.interno.gov.it/it/prefetture/oristano/evidenza/white-list) · [2](https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-iscritte) · [3](https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-richiedenti-iscrizione) | changed | parziale | 2/2 | 302 | 125 | 0 | 177 | fonti, perimetro, schede |
@@ -224,6 +224,7 @@ Orari UTC. Il trattino indica un dato non provato. Le serie miste restano distin
 | [imperia-listed](https://prefettura.interno.gov.it/it/prefetture/imperia/evidenza/white-list) | listed | 2026-09-18 | — | 2026-09-29T03:52:58+00:00 | 2026-12-28T13:21:59+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [isernia-observed-20261226](https://prefettura.interno.gov.it/sites/default/files/11/2026-11/elenco_ditte_iscritte_alla_w-25.11.2026.pdf) | listed | — | 2026-12-26 | 2026-11-26T14:06:06+00:00 | 2026-12-28T13:25:52+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [la-spezia-observed-20261226](https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list) | applicant | — | 2026-12-26 | 2026-12-26T00:08:43+00:00 | 2026-12-26T00:08:43+00:00 | byte diversi | 2026-12-27T21:37:34+00:00 |
+| [la-spezia-listed-observed-20261226](https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-iscritte-alla-white-list) | listed | — | 2026-12-26 | 2026-12-26T00:08:40+00:00 | 2026-12-26T00:08:40+00:00 | byte diversi | 2026-12-28T17:39:36+00:00 |
 | [laquila-applicants](https://prefettura.interno.gov.it/it/prefetture/laquila/white-list-elenchi-imprese) | applicant | 2026-09-11 | — | 2026-09-29T03:54:34+00:00 | 2026-12-28T13:26:04+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [laquila-listed](https://prefettura.interno.gov.it/it/prefetture/laquila/white-list-elenchi-imprese) | listed | 2026-09-11 | — | 2026-09-29T03:54:38+00:00 | 2026-12-28T13:26:08+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
 | [latina-observed-20261225](https://prefettura.interno.gov.it/sites/default/files/3/2026-12/el_impr_richiedenti_prime-iscrizioni.doc) | applicant | — | 2026-12-25 | 2026-12-18T17:53:51+00:00 | 2026-12-28T13:36:01+00:00 | stessi byte | 2026-12-27T21:37:34+00:00 |
