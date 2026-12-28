@@ -120,6 +120,28 @@ async function checkOverview(browser,base=defaultBase){
       await p.close();
       console.log('History confirmation path '+entry+' passed');
     }
+    // Slow aggregate load on a cold deep link must not create stacked confirmations.
+    const racing=await browser.newPage({viewport:{width:390,height:840}});
+    let releaseOverview,registryAttempts=0;
+    const hold=new Promise(resolve=>{releaseOverview=resolve});
+    await racing.route('**/data/presenze.json',async r=>{await hold;return r.continue()});
+    await racing.route('**/data/registry.json',r=>{registryAttempts++;return r.fulfill({status:503,body:'Unavailable in this test'})});
+    await racing.goto(base+'#history',{waitUntil:'domcontentloaded'});
+    await racing.locator('#view-overview.active').waitFor();
+    await racing.locator('[data-view=statistics]').click();
+    releaseOverview();
+    const pending=racing.locator('dialog.register-notice[open]');
+    await pending.waitFor();
+    assert.equal(await pending.count(),1);
+    assert.match(await pending.innerText(),/Confronto storico/);
+    assert.equal(registryAttempts,0);
+    await pending.locator('button').first().click();
+    await racing.locator('dialog.register-notice').waitFor({state:'detached'});
+    await racing.locator('[data-view=statistics]').click();
+    await pending.waitFor();
+    assert.match(await pending.innerText(),/Apri statistiche/);
+    assert.equal(registryAttempts,0);
+    await racing.close();
     const wrong=await browser.newPage();
     await wrong.route('**/data/presenze.json',r=>r.fulfill({json:{...national,partial_authorities:national.partial_authorities+1}}));
     await wrong.goto(base);

@@ -102,8 +102,16 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
   // if the file is in memory; direct tabs / links need it before transfer.
   if(historyDownloadRoutes.has(name)&&!confirmedArchive&&(askArchive||!loadingData.has('registry'))){
     if(pendingDownloadConfirmation)return false;
+    const request={};
+    pendingDownloadConfirmation=request;
     const initial=!currentRoute;
-    if(initial)await activate('overview',{replace:true});
+    if(initial){
+      await activate('overview',{replace:true});
+      if(currentRoute!=='overview'){
+        if(pendingDownloadConfirmation===request)pendingDownloadConfirmation=null;
+        return false;
+      }
+    }
     const from=currentRoute;
     if(location.hash==='#'+name&&from!==name)history.replaceState(null,'','#'+from);
     const copy={
@@ -111,11 +119,9 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
       history:['Confronto storico','La consultazione delle edizioni storiche richiede il file nominativo di 113 MB. Vuoi proseguire?','Apri confronto'],
       statistics:['Statistiche','Le statistiche richiedono il file nominativo storico di 113 MB. Vuoi proseguire?','Apri statistiche']
     }[name];
-    const request=new Promise(resolve=>{
+    const accepted=await new Promise(resolve=>{
       registerNotice(copy[0],'<p>'+esc(copy[1])+'</p>',copy[2],()=>resolve(true),()=>resolve(false));
     });
-    pendingDownloadConfirmation=request;
-    const accepted=await request;
     if(pendingDownloadConfirmation===request)pendingDownloadConfirmation=null;
     if(!accepted||currentRoute!==from)return false;
     await activate(name,{replace:initial||replace,confirmedArchive:true});
