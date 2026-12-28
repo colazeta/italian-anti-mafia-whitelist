@@ -61,7 +61,7 @@ def test_mixed_repeated_fields_count_once(audit):
 def test_field_level_hold_and_no_padding(audit):
     pair = reading("123456789", "12345678903")
     row, flags = audit.project([pair], [(0, "cf"), (1, "vat")])
-    assert flags == ["compound_or_malformed"] and row["identifiers"] == ["12345678903"]
+    assert flags == ["malformed", "wrong_numeric_length"] and row["identifiers"] == ["12345678903"]
     assert row["identifier_field_raw"].startswith("123456789 / ")
     pair["second"][0] = "01234567897"
     row, flags = audit.project([pair], [(0, "cf"), (1, "vat")])
@@ -78,3 +78,48 @@ def test_explicit_header_alignment(audit):
         audit.columns(meta, [[[header, ["Name", "Seat", "C.F.", "Data iscrizione"]]]], 2)
     with pytest.raises(ValueError):
         audit.columns(meta, [[[["Name", "C.F.", "", "Data iscrizione"]]]], 1)
+
+
+def test_fiscal_anchor_requires_the_exact_reviewed_layout(audit):
+    cases = [
+        ("livorno", [4, 0, 3, 1, 2], ["C.F.", "Nome", "Stato", "Scadenza"], ((0, "cf"),)),
+        ("massa-carrara", [7, 1, 4], ["Nome", "P.I./C.F.", "", "", "Data", "", ""], ((1, "mixed"),)),
+    ]
+    for area, layout, header, expected in cases:
+        meta = {"layout": layout}
+        assert audit.columns(meta, [[[header]]], 1, area=area)[1] == expected
+        with pytest.raises(ValueError):
+            audit.columns(meta, [[[header]]], 1, area="nuoro")
+        header[layout[1]] = "Sede"
+        with pytest.raises(ValueError):
+            audit.columns(meta, [[[header]]], 1, area=area)
+
+
+def test_review_signals_distinguish_mixed_fields_and_words(audit):
+    mixed = [(0, "mixed")]
+    assert audit.project([reading("CF 01234567897", "ABCDEFGHIJKLMNOP")], mixed)[1] == ["single_with_text"]
+    pair = reading("CF 01234567897 P.IVA 12345678903", "Other")
+    assert audit.project([pair], mixed)[1] == ["multiple_tokens"]
+
+
+def test_character_agreement_does_not_override_another_identifier(audit):
+    item = reading("01234567897")
+    item.update(second=["012345678"], glyphs={"0": "01234567897"})
+    row, flags = audit.project([item], [(0, "mixed")])
+    assert flags == ["character_agreement"] and row["identifiers"] == ["01234567897"]
+    item["second"] = ["12345678903"]
+    row, flags = audit.project([item], [(0, "mixed")])
+    assert flags == ["reader_disagreement"] and row["identifiers"] == []
+
+
+def test_profile_aggregates_only(audit):
+    rows = []
+    for raw in ("CF01234567897", "123456789", "01234567898", "", "01234567897 / 12345678903"):
+        items = [reading(raw)]
+        row, flags = audit.project(items, [(0, "mixed")])
+        rows.append(dict(row, occurrences=items, review=flags))
+    profile = audit.profile(rows, [(0, "mixed")])
+    assert profile["outcomes"] == dict(valid_with_text=1, format=1, failed_formal_check=1,
+                                       missing=1, valid_multiple=1)
+    assert profile["cell_lengths"]["digits_9"] == 1
+    assert "01234567897" not in json.dumps(profile)

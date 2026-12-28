@@ -302,6 +302,19 @@ def run(path):
                          if f.filename == matera_review.__file__]
                 raise SystemExit(f"Matera verification failed ({type(exc).__name__}, lines {lines})") from None
             print("Matera national comparison", json.dumps(review, sort_keys=True))
+        if "[mt-history]" in commit.get("message", ""):
+            import matera_timeline
+            try:
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    review = matera_timeline.run(store, path, supplement)
+            except Exception as exc:
+                import traceback
+                lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                         if f.filename == matera_timeline.__file__]
+                raise SystemExit(f"Matera history failed ({type(exc).__name__}, lines {lines})") from None
+            print("Matera intermediate comparison", json.dumps(review, sort_keys=True))
+            if review["failed"]:
+                blocked.append("matera-history")
     if blocked:
         raise SystemExit("Incomplete documentary checks: " + ", ".join(blocked))
 
