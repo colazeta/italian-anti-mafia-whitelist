@@ -87,6 +87,46 @@ def date_context(text, authority, role, day):
     return dict(counts)
 
 
+
+# These diagnostic cues are deliberately narrower than _date_label's generic
+# "del". A statutory reference may contain a date followed by a list date.
+_LINE_EDITION = re.compile(
+    r"\b(?:aggiornat[oaie]\s+(?:al|all['’])|aggiornamento\s*(?:al|del|:)|"
+    r"(?:situazione|edizione)\s*(?:al|del|:)|alla\s+data\s+del|"
+    r"(?:iscritt[ei]|richiedent[ie])(?:\s+(?:l['’]\s*)?iscrizion[ei])?"
+    r"(?:\s+in\s+white\s+list)?\s+al)\s*$")
+_LINE_LEGAL = re.compile(
+    r"\b(?:legge|d\.?\s*lgs\.?|d\.?\s*l\.?|d\.?\s*p\.?\s*c\.?\s*m\.?|"
+    r"d\.?\s*p\.?\s*r\.?|decreto|circolare|art\.?|protocollo|prot\.?)\s*"
+    r"[^;:()]{0,90}$")
+
+
+def line_date_context(text, day):
+    """Partition heading date occurrences using local wording, not page-level co-occurrence.
+
+    An adjacent line can supply a cue only if the date occupies the entire
+    following line. Return counts alone; do not treat them as edition proof.
+    """
+    lines = [_collapse(line) for line in (text or "").splitlines()]
+    if len(" ".join(lines)) > 2500 or len(lines) > 100:
+        raise ValueError("Heading outside bound")
+    expected = date.fromisoformat(day)
+    if expected.year != 2026 or expected.month != 12:
+        raise ValueError("Outside reviewed December 2026 scope")
+    candidate = re.compile(rf"0?{expected.day}(?:[./-]12[./-]2026|\s+dicembre\s+2026)")
+    counts = Counter()
+    for i, line in enumerate(lines):
+        for match in _DATE_SHAPE.finditer(line):
+            previous = lines[i - 1] if i and match.group() == line else ""
+            prefix = (line[:match.start()] or previous).rstrip()
+            edition = bool(_LINE_EDITION.search(prefix))
+            legal = bool(_LINE_LEGAL.search(prefix))
+            kind = "edition_cue" if edition and not legal else "legal_cue" if legal and not edition else "unattributed"
+            identity = "candidate" if candidate.fullmatch(match.group()) else "other"
+            counts[f"{identity}_{kind}"] += 1
+    return dict(counts)
+
+
 def title_row_context(row, authority, role, day):
     """Recognize sparse title candidates only, not row admission evidence."""
     cells = [_collapse(value) for value in row if _collapse(value)]
@@ -108,6 +148,7 @@ def pdf_profile(raw, authority, role, day):
     heads = Counter()
     date_contexts = Counter()
     title_contexts = Counter()
+    line_contexts = Counter()
     with pdfplumber.open(BytesIO(raw)) as pdf:
         if not 0 < len(pdf.pages) <= 100:
             raise ValueError("Page count outside bounds")
@@ -126,6 +167,7 @@ def pdf_profile(raw, authority, role, day):
                     text = page.crop((0, 0, page.width, top)).extract_text()
                     heads.update({k: int(v) for k, v in heading(text, authority, role, day).items()})
                     date_contexts.update(date_context(text, authority, role, day))
+                    line_contexts.update(line_date_context(text, day))
             for table in tables:
                 for ordinal, row in enumerate(table.extract()):
                     if ordinal < 2:
@@ -141,7 +183,8 @@ def pdf_profile(raw, authority, role, day):
     return {"physical_shape": dict(counts), "physical_widths": dict(sorted(widths.items())),
             "bounded_heading_counts": dict(heads),
             "bounded_heading_date_context": dict(date_contexts),
-            "bounded_table_title_context": dict(title_contexts)}
+            "bounded_table_title_context": dict(title_contexts),
+            "bounded_heading_line_date_context": dict(line_contexts)}
 
 
 def audit(store, pins=PINS, inspect=pdf_profile):

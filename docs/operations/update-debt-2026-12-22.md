@@ -115,3 +115,8 @@ La colonna *Indizio successivo* riporta la data più recente leggibile nei nomi 
 isernia, la-spezia, latina, mantova, monza-e-della-brianza, rovigo, salerno, siena, sondrio, trieste, varese, verbano-cusio-ossola, vercelli, verona, vibo-valentia.
 
 Le azioni per ciascuna sono nella [coda della prima edizione](first-edition-review.md) e nelle voci `coverage_result` del censimento.
+
+
+## Dati di edizione: approfondimento del 27 dicembre
+
+Per le due coppie di Cagliari e Catanzaro fissate nel [controllo circoscritto](../../src/white_list_archive/acquisition/december_successor_pair_preflight.py), il confronto separa le occorrenze della data candidata e quelle delle altre date nei soli margini sopra le tabelle. Per ciascuna riporta soltanto conteggi di contesti locali: indicazione di edizione/aggiornamento, riferimento normativo o amministrativo, oppure attribuzione non risolta. Un’indicazione nella riga precedente è considerata solo se la data occupa da sola la riga successiva. Le co-occorrenze di segnali incompatibili restano non attribuite. Non sono emessi testo, date inattese o dati delle imprese. I conteggi non approvano un’edizione e non modificano i gate preesistenti di ruolo, data e distribuzione. L’esito deve essere riletto nel controllo protetto degli stessi originali; nessun nuovo download o selezione pubblica è richiesto.
