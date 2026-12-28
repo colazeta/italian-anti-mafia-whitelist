@@ -17,6 +17,19 @@ CAPTURE_CEILING = date(2026, 12, 24)
 WORDING = set(sv._STATUS) | {"other", "blank", "unbound", "in_istruttoria"}
 
 
+
+def _authority_summary(first, second):
+    """Fixed booleans only, no source heading text or alternative authority names."""
+    keys = ("literal_authority", "spaced_authority_clue", "other_authority_clue", "territory_clue")
+    return {"pdfplumber": {k: first.get(k) is True for k in keys},
+            "pdfium": {k: second.get(k) is True for k in keys},
+            "pdfium_available": second.get("available") is True,
+            "conflict_excluded": all(signal.get("other_authority_clue") is False
+                                     for signal in (first, second)),
+            "both_positive": all(signal.get("literal_authority") is True
+                                 or signal.get("spaced_authority_clue") is True
+                                 for signal in (first, second))}
+
 def _discover(raw, role, width, stage):
     records, counts = [], Counter()
     candidate = None
@@ -57,12 +70,25 @@ def _discover(raw, role, width, stage):
                     raise ValueError
                 stage[0] = "authority_readback"
                 first = sv._authority(prefix)
-                second = sv._second_reading(raw, page, boundary)
-                if (second.get("available") is not True or any(
-                        signal.get("other_authority_clue") is not False
-                        or not (signal.get("literal_authority") or signal.get("spaced_authority_clue"))
-                        for signal in (first, second))):
+                try:
+                    second = sv._second_reading(raw, page, boundary)
+                except Exception:
+                    second = {"available": False}
+                authority = _authority_summary(first, second)
+                stage[1:] = [authority]
+                if not authority["pdfium_available"] or not authority["conflict_excluded"]:
                     raise ValueError
+                if not authority["both_positive"]:
+                    # No conflict is not proof of the authority. Reuse the
+                    # existing bounded optical reader as a clue only. Still
+                    # collect the independent physical balances below, but
+                    # never return an admitted profile for this role.
+                    clue = sv.qa._savona_december_optical_authority(raw, page, role)
+                    allowed = {"exact_authority_clue", "conflicting_role_clue", "not_found",
+                               "not_eligible", "unavailable"}
+                    authority["optical_clue"] = clue if clue in allowed else "unavailable"
+                    if authority["optical_clue"] == "conflicting_role_clue":
+                        raise ValueError
             stage[0] = "row_geometry"
             records.extend(sv._rows(page, role, number, len(records), counts, spec))
             page.close()
@@ -106,16 +132,29 @@ def candidate_profile(originals):
             return None
     vetoes = dict(distribution=False, publication_approved=False,
                   integral_approved=False, profile_approved=False)
-    profiles, failures = {}, {}
+    profiles, failures, authority_checks, diagnostic = {}, {}, {}, {}
     for role, spec in PINS.items():
         stage = ["pdf_open"]
         try:
-            profiles[role] = _discover(originals[role], role, spec[2], stage)
+            profile = _discover(originals[role], role, spec[2], stage)
         except Exception:
             # Never include exception messages, field values, or part profiles.
             failures[role] = stage[0]
+        else:
+            if len(stage) == 2 and not stage[1]["both_positive"]:
+                failures[role] = "authority_readback"
+                diagnostic[role] = profile
+            else:
+                profiles[role] = profile
+        if len(stage) == 2:
+            authority_checks[role] = stage[1]
     if failures:
-        return dict(failure_stages=failures, **vetoes)
+        result = dict(failure_stages=failures, **vetoes)
+        if authority_checks:
+            result["authority_checks"] = authority_checks
+        if diagnostic:
+            result["unconfirmed_authority_physical_census"] = diagnostic
+        return result
     if len({item["footer_candidate"] for item in profiles.values()}) != 1:
         return dict(failure_stages={"pair": "footer_date_disagreement"}, **vetoes)
     return dict(profiles=profiles, **vetoes)
