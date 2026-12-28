@@ -40,6 +40,7 @@ def compare(rows, baseline):
         by_name[name(r)].update(tokens(r) or {""})
     labels = defaultdict(set)
     held = []
+    candidate_names = defaultdict(set)
     for row in rows:
         values = {"".join(cell.upper().split()) for cell in row["source_fields"]["fiscal_cells"] if cell.strip()}
         label = name(row)
@@ -52,13 +53,14 @@ def compare(rows, baseline):
         if not code.isascii() or not (reader.valid_number(code) or valid_cf(code)):
             held.append(row["record_locator"])
             continue
+        candidate_names[label].add(code)
         groups[code, label].append(row["record_locator"])
     counts = dict(rows=len(rows), unresolved=len(held), repeat_rows=0, matched=0,
                   ambiguous=0, unseen=0, groups=len(groups), baseline=len(baseline))
     decisions = []
     for (code, label), locators in groups.items():
         matches = by_id.get(code, [])
-        if (len(labels[code]) != 1 or not baseline or len(matches) > 1
+        if (len(labels[code]) != 1 or len(candidate_names[label]) != 1 or not baseline or len(matches) > 1
                 or any(name(r) != label for r in matches)
                 or (label in by_name and by_name[label] != {code})):
             category = "ambiguous"
@@ -86,7 +88,7 @@ def selected(path):
             continue
         link = section_link(row)
         if link and link["detached_heading"]:
-            continue
+            row = dict(row, identifiers=[], identifier_field_raw="")
         by_key[key(row)].append(row)
     return series, by_key
 
@@ -123,6 +125,10 @@ def audit(store, job, old, series, base):
     return counts
 
 
+class SheetBoundary(ValueError):
+    pass
+
+
 def recover(store, job, old):
     revision = os.environ["GITHUB_SHA"]
     outcome = queue.extract_one(job, store=store, code_revision=revision)
@@ -133,6 +139,28 @@ def recover(store, job, old):
         with tempfile.TemporaryDirectory() as root:
             path = Path(root) / ("candidate"+queue._suffix(job["url"]))
             path.write_bytes(data)
+            if job["authority_key"] == "matera":
+                import openpyxl
+                book = openpyxl.load_workbook(path, read_only=True, data_only=False)
+                counts = Counter()
+                for sheet in book.worksheets[:10]:
+                    for i, row in enumerate(sheet.iter_rows(max_col=16, max_row=500), 1):
+                        for col, cell in enumerate(row):
+                            value = reader.literal(cell)
+                            if i == 1:
+                                for clue in ("fisc", "prefettura", "ragione", "denominazione", "iva"):
+                                    if clue in value.casefold():
+                                        counts[clue + str(col)] += 1
+                            elif value.casefold() in {"mt","matera"}:
+                                counts["area"+str(col)] += 1
+                            elif reader.valid_number(value):
+                                counts["code"+str(col)] += 1
+                            elif value:
+                                counts["text"+str(col)] += 1
+                            elif cell.data_type == "f":
+                                counts["formula"+str(col)] += 1
+                book.close()
+                raise SheetBoundary(dict(counts))
             reader.parse(path, cfg)
         raise ValueError("Unverified output")
     proof = receipt(store, job, old, revision)
@@ -165,6 +193,8 @@ def main(path):
                     totals.update(result)
         except Exception as exc:
             result = refusal(exc)
+            if isinstance(exc, SheetBoundary):
+                result["profile"] = exc.args[0]
             errors += 1
         print("candidate_balance", source, json.dumps(result, sort_keys=True), flush=True)
     print("original_balance", json.dumps(totals, sort_keys=True))
