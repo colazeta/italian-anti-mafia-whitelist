@@ -1206,7 +1206,7 @@ async function showAccessBalance(host){
         <span><i>Minime </i>${r.series.length?fmt(r.hidden):'—'}</span></summary>
         <div>${evidenceSummary(evidence.get(r.key))}${r.series.map(({source:s,hidden})=>`<p><b>${esc(role[s.population_scope]||'Elenco')} · ${esc(s.register_key)}</b><br>
           ${s.date_basis==='observation'?'Osservazione':'Riferimento della fonte'} del ${esc(displayDate(s.reference_date))} ·
-          ${fmt(s.presences-hidden)} schede su ${fmt(s.presences)} presenze${captureSummary(evidence.get(r.key)?.series.find(d=>d.source===s.source_key))}</p>`).join('')}
+          ${fmt(s.presences-hidden)} schede su ${fmt(s.presences)} presenze${captureSummary(evidence.get(r.key)?.series.find(d=>d.source===s.source_key))}${s.source_key==='la-spezia-observed-20261226' && s.population_scope==='applicant' ? '<br><a href="https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list" rel="noreferrer">Consulta le domande sul sito della Prefettura</a> · L’elenco può essere più recente.' : ''}</p>`).join('')}
         ${r.series.length?`<a href="#registry/${esc(r.key)}">Apri il registro di ${esc(r.name)}</a>`:'Nessuna serie pubblicata'}</div></details>`).join('');
     };
     const verify=host.querySelector('#q-verify'),note=host.querySelector('#q-evidence');
