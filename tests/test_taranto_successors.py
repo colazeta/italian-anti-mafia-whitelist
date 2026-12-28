@@ -1,0 +1,46 @@
+from hashlib import sha256
+import json
+from pathlib import Path
+
+import pytest
+
+from white_list_archive.parsers import successor_candidates as reader
+from white_list_archive.semantic import brescia_replay as audit
+
+
+def test_taranto_semantic_boundary(monkeypatch):
+    folder = Path("data/publication")
+    trial = json.loads((folder / "archive_trials/taranto-2026-12-18-rcb6684e66ff7aa35.json").read_bytes())
+    series = [dict(s, presences=s["expected_source_rows"], digest_basis="semantic",
+                   sha256=s["semantic_sha256"]) for s in trial["config"]["sources"]]
+    assert sorted(s["presences"] for s in series) == [228, 400]
+    monkeypatch.setattr(audit.presences, "exports", lambda folder: {"presenze.json": json.dumps(dict(series=series))})
+    series[0]["sha256"] = "0"*64
+    with pytest.raises(ValueError, match="Current scope"):
+        audit.taranto_pair(None)
+
+
+def test_physical_candidates_keep_separate_rows_and_no_decision(tmp_path, monkeypatch):
+    path = tmp_path / "source.pdf"
+    path.write_bytes(b"synthetic")
+    cfg = dict(authority_key="belluno", register_key="belluno-ordinary",
+               population_scope="listed_and_applicant", source_key="belluno-combined",
+               authority_name="Belluno", register_name="White List", reference_date="",
+               resource_url="https://example.test/a.pdf", source_page_url="https://example.test/",
+               sha256=sha256(path.read_bytes()).hexdigest())
+    class Page:
+        def extract_tables(self):
+            return [[["Nome", "", code, "", "", "", "", ""] for code in
+                     ("01234567897", "01234567897", "123", "")]]
+    monkeypatch.setattr(reader, "physical", lambda path, area: reader.page_rows(Page(), area))
+    batch = reader.parse(path, cfg)
+    assert len(batch.records) == len(batch.diagnostics["held_positions"]) == 2
+    assert len({r["record_locator"] for r in batch.records}) == 2
+    assert not batch.diagnostics["publication_approved"]
+    for row in batch.records:
+        assert row["source_status"] == "other_or_unknown"
+        assert not row["reference_date"] and not row["identifiers"]
+    for change in (dict(population_scope="listed"), dict(authority_key="asti"),
+                   dict(reference_date="2026-09-11"), dict(sha256="0"*64)):
+        with pytest.raises(ValueError):
+            reader.parse(path, dict(cfg, **change))
