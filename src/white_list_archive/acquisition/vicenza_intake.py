@@ -42,6 +42,11 @@ _DEC28 = {
 # Per-role, closed limits, independent of worksheet dimension metadata.
 _LAYOUT = {"listed": (1242, 10, 3), "applicant": (92, 6, 2)}
 _DEC18_LAYOUT = {"listed": (1243, 10, 3), "applicant": (93, 6, 2)}
+# The exact 28 December applicant workbook has 97 physically encoded rows,
+# six columns and two sheets (protected census 52313684191, shard 0). Its
+# payload reaches the same coordinate, with no tail or coordinate conflicts.
+# Retain a separate finite envelope, never a global limit change.
+_DEC28_LAYOUT = {"listed": (1243, 10, 3), "applicant": (97, 6, 2)}
 _NS = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
 _DATE_FIELDS = ("application_date", "listing_date", "expiry_date")
 _MONTHS = ("gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno",
@@ -82,12 +87,12 @@ class _PrivateRow:
 def _layout(raw, role):
     identity = (sha256(raw).hexdigest(), len(raw))
     if identity == _DEC28[role]:
-        # Only the exact successor can use its measured extent; existing maxima
-        # and the count of physical sheets are not relaxed. No terminal-row
-        # exception is inherited by a differently pinned workbook.
+        # Only the exact successor can use its measured extent, within its
+        # independently verified finite envelope. The historical maxima and
+        # sheet counts remain unchanged. No terminal-row exception is inherited.
         parts = probe.workbook_coordinate_diagnostic(raw)["xml_parts"]
         active = [p for p in parts if p["encoded_row_elements"] or p["encoded_cell_elements"]]
-        maximum_height, maximum_width, expected_sheets = _DEC18_LAYOUT[role]
+        maximum_height, maximum_width, expected_sheets = _DEC28_LAYOUT[role]
         if len(active) != 1 or len(parts) != expected_sheets:
             raise ValueError
         height = active[0]["greatest_encoded_row"]
