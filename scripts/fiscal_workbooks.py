@@ -91,15 +91,25 @@ def project(area, series, cohorts, proofs):
     return result
 
 
+def terni_capture(manifest, receipt, pin):
+    # Job 160649426035: identical workbook, later catalogue observation.
+    require(manifest["captured_at"] == "2026-12-26T00:27:54.983917+00:00"
+            and receipt["catalogue_record_sha256"] == "37f46052165911c171f330a6e0a8132921a870e812448c86c7be3f3ed1ceef2e"
+            and manifest["sha256"] == pin["sha256"] == "968ea88fe9c5f0e0d011fdb14982d703be2f2075ce21bda1162b33b72f58f494"
+            and pin["observed_on"] == "2026-12-21" and pin["count"] == 383 and pin["role"] == "listed")
+    return dict(pin, day=pin["observed_on"], recaptured_at=manifest["captured_at"])
+
+
 def replay(store, area, series):
     key = "vicenza-28" if area == "vicenza" else area
     docs, proofs = [], {}
     for (source, cid), pin in zip(PAIRS[key], pins(key), strict=True):
-        manifest, _ = load_catalogued_capture(CaptureCatalogue(store), source_key=source, capture_id=cid)
+        manifest, receipt = load_catalogued_capture(CaptureCatalogue(store), source_key=source, capture_id=cid)
         require(manifest["resource_url"] == manifest["resolved_url"] == pin["url"]
                 and manifest["sha256"] == pin["sha256"] and manifest["byte_size"] == pin["byte_size"])
         docs.append(checked(store.read_verified(manifest), pin))
-        proof = dict(pin, day=manifest["captured_at"][:10])
+        proof = (terni_capture(manifest, receipt, pin) if area == "terni"
+                 else dict(pin, day=manifest["captured_at"][:10]))
         proofs["listed" if len(docs) == 1 else "applicant"] = proof
     if area == "mantova":
         proofs["applicant"] = proofs["listed"]
