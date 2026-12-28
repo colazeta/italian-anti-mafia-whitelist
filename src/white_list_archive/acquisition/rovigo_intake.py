@@ -614,6 +614,7 @@ def _flat_applicant_text(candidates, paragraphs):
 def _listed_keys(matches, occurrences, readings, latest="2026-12-21", *, fiscal=None):
     """Apply identical eligibility rules to two independent coordinate tests."""
     keys = set()
+    literals = {}
     for indices, cells in matches:
         name, code, day = (cells[i] for i in indices)
         if (not name or not _IDS.fullmatch(code)
@@ -622,10 +623,13 @@ def _listed_keys(matches, occurrences, readings, latest="2026-12-21", *, fiscal=
             continue
         value = next(_dates(day), (None,))[0]
         if value and "2012-01-01" <= value <= latest:
-            keys.add(("".join(name.upper().split()), code.upper(), value))
+            identity = ("".join(name.upper().split()), code.upper(), value)
+            keys.add(identity)
+            if fiscal is not None:
+                literals.setdefault(identity, (name, code))
     result = dict(threshold_met=len(keys) >= 10)
     if result["threshold_met"] and fiscal is not None:
-        fiscal.extend((name, code) for name, code, _ in sorted(keys))
+        fiscal.extend(literals[identity] for identity in sorted(keys))
     if result["threshold_met"]:
         result.update(candidate_keys=len(keys), held_native=len(readings["native"]) - len(keys),
                       held_docbook=len(readings["docbook"]) - len(keys))
