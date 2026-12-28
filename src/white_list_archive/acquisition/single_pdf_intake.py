@@ -137,8 +137,8 @@ def profile(key, raw):
     return profile_pinned(role, raw, digest, size, first)
 
 
-def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, selected=None):
-    matched = [] if selected is not None else None
+def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, selected=None, research=None):
+    matched = [] if selected is not None or research is not None else None
     """Reuse the private reader for an independently reviewed, exact source pin."""
     import pdfplumber
     import pypdfium2
@@ -171,10 +171,14 @@ def profile_pinned(role, raw, digest, size, first, *, strict_headers=False, sele
                     if counts["physical_rows"] > 20_000 or counts["physical_cells"] > 200_000:
                         raise ValueError("PDF grid bounds")
                     _table(rows, table.rows, width, height, text, role, first[:10],
-                           counts, occurrences, verified, strict_headers=strict_headers, matched=matched)
+                           counts, occurrences, verified, strict_headers=strict_headers, matched=matched,
+                           include_identifier=research is not None)
         counts["pages"] = len(pdf.pages)
     if selected is not None:
-        selected.extend((v,k[3]) for k,v in matched if k in verified and occurrences[k] == 1)
+        selected.extend((r[1], r[0][3]) for r in matched if r[0] in verified and occurrences[r[0]] == 1)
+    if research is not None:
+        research.extend((name, k[3], cell) for k, name, cell in matched
+                        if k in verified and occurrences[k] == 1)
     n = sum(occurrences[k] == 1 for k in verified)
     result = dict(status="diagnostic_only", role=role, **counts,
                   threshold_met=n >= 10 and not counts["unavailable_pages"])
