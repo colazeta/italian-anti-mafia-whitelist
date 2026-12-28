@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 import tempfile
 
-from white_list_archive.acquisition import capture_bindings
+from white_list_archive.acquisition import capture_bindings, population_scope
 from white_list_archive.acquisition.archive_delivery import frozen_state
 from white_list_archive.acquisition.archive_selection import _indexed_capture
 from white_list_archive.acquisition.auto_transform import _verified_capture
@@ -28,6 +28,7 @@ from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, clie
 
 def draft(national, selector, revision, sources, changes, versions):
     """Apply one complete register to the reviewed baseline, never to main."""
+    population_scope.require_compatible(sources)
     keys = {s['source_key'] for s in sources}
     if not sources or len(keys) != len(sources) or keys != set(changes) or keys != set(versions):
         raise ValueError('Missing source metadata')
@@ -61,6 +62,7 @@ def draft(national, selector, revision, sources, changes, versions):
 
 
 def profile(source, raw):
+    population_scope.require_compatible([source])
     from urllib.parse import urlsplit
     from white_list_archive.parsers import brescia_openxml as reader
     from white_list_archive.acquisition.auto_transform import _parser_revision

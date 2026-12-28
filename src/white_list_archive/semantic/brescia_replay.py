@@ -277,7 +277,7 @@ def run(path):
             continue
         supplement.extend(added)
         print("Documentary verified", area, json.dumps(result, sort_keys=True))
-    main(path, supplement=supplement)
+    main(path, supplement=supplement, incomplete=bool(blocked))
     if os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
         commit = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}
         if "[palermo-933]" in commit.get("message", ""):
