@@ -176,6 +176,8 @@ def test_no_completed_robot_run_and_stale_shard_stop_before_log_access(monkeypat
 
 
 def test_national_queue_verifies_both_exports_before_splitting_archive_gaps(monkeypatch):
+    # Keep this offline even in authenticated shells. Rollout retries are tested separately.
+    monkeypatch.delenv("GH_TOKEN", raising=False)
     import json
     from pathlib import Path
     from white_list_archive.publishing.presences import exports
