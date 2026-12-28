@@ -17,17 +17,19 @@ def transient_io_failure(exc: Exception, stage: str) -> bool:
     """Only typed transient errors at I/O boundaries qualify; messages are unused."""
     if stage not in _IO_STAGES:
         return False
-    import psycopg
     from botocore.exceptions import ClientError, ConnectTimeoutError, EndpointConnectionError, ReadTimeoutError
-    if isinstance(exc, psycopg.Error):
-        return exc.sqlstate in _SQLSTATES
     if isinstance(exc, (ConnectTimeoutError, EndpointConnectionError, ReadTimeoutError)):
         return True
     if isinstance(exc, ClientError):
         response = exc.response
         return (response.get("ResponseMetadata", {}).get("HTTPStatusCode") in {429, 500, 502, 503, 504}
                 or response.get("Error", {}).get("Code") in {"SlowDown", "RequestTimeout", "InternalError", "ServiceUnavailable"})
-    return False
+    try:
+        import psycopg
+    except ImportError:
+        # Archive-only installations do not require a database driver.
+        return False
+    return isinstance(exc, psycopg.Error) and exc.sqlstate in _SQLSTATES
 
 
 def retry_io[T](operation: Callable[[], T], progress: dict,
