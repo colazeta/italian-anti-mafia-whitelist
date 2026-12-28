@@ -158,3 +158,43 @@ def test_valid_alphanumeric_is_literal_private_evidence_only():
     assert record["source_status"] == "other_or_unknown"
     assert result.diagnostics["held_positions"] == [([1, 1, 2], "identity")]
     assert not pdf.matches(dict(source("pisa-listed"), register_key="pisa-ordinary"))
+
+
+def test_explicit_header_recovery_is_local_and_role_bound():
+    cfg = source("bari-listed")
+    assert pdf.eligible_header_review(cfg)
+    assert not pdf.eligible_header_review(dict(cfg, register_key="bari-special"))
+    assert not pdf.eligible_header_review(dict(cfg, population_scope="listed_and_applicant"))
+    assert not pdf.eligible_header_review(source("lucca-listed"))
+    head, row = example((6, 2, 1, 0, 4))
+    assert pdf.explicit_header(head, "applicant") is None
+    assert pdf.explicit_header(head + ["Partita IVA"], "listed") is None
+    assert pdf.explicit_header(head + ["Denominazione"], "listed") is None
+    result = pdf._read([page([head, row], [row]), page([row])], cfg, by_header=True)
+    record, = result.records
+    assert record["source_fields"]["physical_position"] == [1, 1, 2]
+    assert record["source_status"] == "other_or_unknown"
+    assert len(result.diagnostics["held_positions"]) == 2
+    assert "explicit_header_review" in result.diagnostics["candidate_quality_flags"]
+
+
+def test_recovery_after_predecessor_refusal_keeps_private_provenance(monkeypatch):
+    cfg = source("bari-applicants")
+    head, row = example((5, 0, 3, 4, None))
+    raw = b"%PDF-1.6 test"
+    data = dict(source_key="bari-robot-discovery", capture_id="fake",
+                sha256=sha256(raw).hexdigest(), byte_size=len(raw))
+    job = dict(config=cfg, authority_key="bari", url="https://example.test/one.pdf", capture=data)
+    monkeypatch.setattr(pipeline, "_verified_capture", lambda *_: (data, {}, raw))
+    def refuse(*args):
+        raise ValueError("unapproved successor")
+    monkeypatch.setattr(registry, "_parse_source", refuse)
+    monkeypatch.setattr(pdf.pdfplumber, "open", lambda p: nullcontext(SimpleNamespace(pages=[page([head,row])])))
+    store = _store()
+    outcome = pipeline.extract_one(job, store=store, code_revision=SHA_CODE)
+    assert outcome["records"] == 1 and not outcome["publication_approved"]
+    assert "explicit_header_review" in outcome["qa_flags"]
+    packet = json.loads(next(iter(store.client.objects.values())))
+    assert packet["identity"]["parser_hypothesis"] == cfg["parser"]
+    assert packet["parser_revision"] == pdf.NAME + "@3"
+    assert packet["records"][0]["source_key"] == data["source_key"]
