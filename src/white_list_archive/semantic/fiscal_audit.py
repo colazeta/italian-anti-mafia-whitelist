@@ -14,7 +14,7 @@ CF = r"(?:C\.?\s*F\.?|CODICE\s+FISCALE)"
 VAT = r"(?:P\.?\s*I\.?(?:VA)?\.?|PARTITA\s+IVA)"
 LABEL = re.compile(rf"(?<!\w)({CF}|{VAT})\s*[:=-]?\s*([0-9]{{11}})(?!\w)")
 TOKEN = re.compile(r"(?<!\w)([0-9]{11}|[A-Z0-9]{16})(?!\w)")
-FIELDS = """rows names structured raw raw_only no_field unresolved recoverable
+FIELDS = """rows held_formula held_conflict held_documentary names structured raw raw_only no_field unresolved recoverable
 numeric alpha cf vat both mixed_number valid_rows failed_rows multiple
 confirmed_single conflicts cf_valid vat_valid both_valid mixed_number_valid""".split()
 
@@ -40,6 +40,14 @@ def measure(records):
     counts = Counter(dict.fromkeys(FIELDS, 0))
     distinct, passed, confirmed = set(), set(), set()
     for row in records:
+        hold = row.get("fiscal_hold")
+        if hold is not None:
+            if hold not in ("formula", "conflict", "documentary") or row.get("identifier_field_raw") or row.get("identifiers") or row.get("verified_fiscal_columns"):
+                raise ValueError("Held cell must not carry a fiscal value")
+            counts["rows"] += 1
+            counts["names"] += bool(clean(row.get("name")))
+            counts["held_" + hold] += 1
+            continue
         raw = clean(row.get("identifier_field_raw"))
         parts = row.get("identifiers") or []
         if not isinstance(parts, list):
@@ -319,8 +327,10 @@ def main(path, *, supplement=(), incomplete=False):
                 print(file=out)
             else:
                 print("Confronto accesso non verificato. Controllare le due impronte Pages.", file=out)
+        print("Le celle sospese sono esiti di controllo, escluse dai valori validi, mancanti e distinti. "
+              "La copertura della verifica non equivale alla disponibilità del codice.\n", file=out)
         write_queue(result, out, protected=bool(supplement), incomplete=incomplete)
-        fields = ["presences", "pending", "receipt_rows", "receipt_numeric_pass", "rows", "names", "with_token", "cf", "vat", "both",
+        fields = ["presences", "pending", "held_formula", "held_conflict", "held_documentary", "receipt_rows", "receipt_numeric_pass", "rows", "names", "with_token", "cf", "vat", "both",
                   "mixed_number", "cf_valid", "vat_valid", "both_valid", "mixed_number_valid",
                   "valid_rows", "distinct_valid", "recoverable", "unresolved", "no_field"]
         print("Autorità | " + " | ".join(fields), file=out)
