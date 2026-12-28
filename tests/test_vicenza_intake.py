@@ -376,15 +376,15 @@ def test_dec18_layout_needs_exact_pins_without_formatting_tail(monkeypatch):
     assert "PRIVATE_PAYLOAD" not in repr(result)
 
 
-def _dec28_book(role, *, beyond=False, hidden_tail=False):
+def _dec28_book(role, *, beyond=False, hidden_tail=False, at_limit=False):
     book = Workbook()
     sheet = book.active
-    height, width, sheets = intake._DEC18_LAYOUT[role]
+    height, width, sheets = intake._DEC28_LAYOUT[role]
     for _ in range(sheets - 1):
         book.create_sheet()
     sheet.append(["Denominazione", "Sede legale", "Data iscrizione" if role == "listed" else "Data istanza"])
     sheet.append(["PRIVATE_SYNTHETIC", "PRIVATE_ADDRESS", "01/12/2026"])
-    sheet.cell(height + 1 if beyond else height - 2, width).value = "PRIVATE_RESIDUAL"
+    sheet.cell(height + 1 if beyond else (height if at_limit else height - 2), width).value = "PRIVATE_RESIDUAL"
     out = BytesIO()
     book.save(out)
     raw = out.getvalue()
@@ -405,7 +405,7 @@ def test_dec28_measured_extent_is_bounded_and_not_a_release(monkeypatch):
     assert result["status"] == "diagnostic_only"
     for role in docs:
         assert result[role]["xml_reconciled"]
-        assert result[role]["physical_rows"] == intake._DEC18_LAYOUT[role][0] - 2
+        assert result[role]["physical_rows"] == intake._DEC28_LAYOUT[role][0] - 2
         assert result[role]["explicit_tail_rows_format_only"] == 0
     assert not any(result[k] for k in ("privacy_approved", "publication_approved", "source_edition_approved",
                                        "logical_record_census_approved"))
@@ -421,5 +421,16 @@ def test_dec28_never_inherits_a_sparse_tail_or_widens_extent(monkeypatch, bad_ki
     result = intake.inspect_pair(docs)
     assert result["status"] == "partial" and not result["pair_reconciled"]
     assert result["applicant"]["failure"] == "bounded_read_failed"
-    assert result["applicant"]["geometry"]["greatest_encoded_row"] > intake._DEC18_LAYOUT["applicant"][0]
+    assert result["applicant"]["geometry"]["greatest_encoded_row"] > intake._DEC28_LAYOUT["applicant"][0]
     assert "PRIVATE" not in repr(result)
+
+
+def test_dec28_applicant_exact_geometry_has_no_effect_on_historical_limit(monkeypatch):
+    docs = {"listed": _dec28_book("listed"), "applicant": _dec28_book("applicant", at_limit=True)}
+    _pin_dec28(monkeypatch, docs)
+    result = intake.inspect_pair(docs)
+    assert result["applicant"]["xml_reconciled"] is True
+    assert result["applicant"]["physical_rows"] == 97
+    assert result["applicant"]["explicit_tail_rows_format_only"] == 0
+    assert intake._DEC18_LAYOUT["applicant"] == (93, 6, 2)
+    assert not result["publication_approved"] and not result["source_edition_approved"]

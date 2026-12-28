@@ -452,3 +452,17 @@ riga terminale storica. Una geometria non conforme resta solo diagnostica.
 Sono ancora necessarie le due ricevute indipendenti per ogni originale,
 la riconciliazione delle righe, la distinzione di date e stati e la revisione
 di riuso. Non cambia la selezione pubblica, né viene approvata un'edizione.
+
+Il [censimento protetto successivo](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52313684191/job/161790845118)
+ha letto quattro ricevute indipendenti sullo stato
+`f82ce33abc80a2df0d4c6884e2ab712df862d051`. La griglia delle iscritte
+coincide con il lettore XML (1.243 righe, 10 intestazioni, 1.200 candidate, 24
+irrisolte, 9 vuote). Restano 485 occorrenze dell'identificativo ripetute e
+una data non valida; nessuna data di edizione esplicita. Per le richiedenti
+la geometria esatta ammette 97 righe codificate e 405 celle, con massimo
+97 × 6 su due fogli, nessuna coda di formattazione e nessun conflitto di
+coordinate. Il limite storico di 93 righe ha sospeso il lettore.
+Si aggiunge un limite esclusivo di 97 × 6 per **quella sola impronta**;
+i dati e i limiti storici restano immutati. La verifica del contenuto
+delle 97 righe, delle ripetizioni, delle date e del riuso rimane da
+eseguire. La geometria non certifica alcuna popolazione o rilascio.
