@@ -226,9 +226,20 @@ class AccessBalanceTest(unittest.TestCase):
                 self.assertEqual(wb.terni(b"fixture"), {"listed": [("A", "001")]})
                 formulas.add((12, 4))
                 self.assertIs(wb.terni(b"fixture")["listed"][0][1], wb.FORMULA_HOLD)
+                formulas.remove((12, 4))
                 formulas.add((12, 1))
-                with self.assertRaises(ValueError):
-                    wb.terni(b"fixture")
+                groups = wb.terni(b"fixture")
+                self.assertEqual(groups["listed"], [(None, wb.FORMULA_HOLD)])
+                item = dict(authority_key="terni", population_scope="listed", coverage="documentary_only",
+                            digest_basis="raw", sha256="d", source_url="u", reference_date="day", presences=1)
+                pins = {"listed": dict(sha256="d", url="u", day="day")}
+                held = wb.project("terni", [item], groups, pins)
+                self.assertEqual(held, [dict(item, fiscal_hold="formula")])
+                self.assertEqual(measure(held)["names"], 0)
+                self.assertEqual(measure(held)["with_token"], 0)
+                rows[13] = rows[12]
+                cells.update({(13, 1): "A", (13, 2): "B"})
+                self.assertEqual(wb.terni(b"fixture"), groups)
 
     def test_novara_exact_recapture(self):
         import sys
@@ -283,3 +294,22 @@ class AccessBalanceTest(unittest.TestCase):
         result["selected"].update(held_formula=0, held_conflict=1)
         with self.assertRaises(ValueError):
             audit_queue(result)
+
+    def test_exact_terni_recapture(self):
+        import sys
+        from pathlib import Path
+        from unittest.mock import patch
+        from white_list_archive.publishing.observations import OBSERVATIONS
+        with patch.object(sys, "path", [str(Path("scripts").resolve()), *sys.path]):
+            from fiscal_workbooks import terni_capture
+        pin = OBSERVATIONS["terni"]
+        manifest = dict(captured_at="2026-12-26T00:27:54.983917+00:00", sha256=pin["sha256"])
+        receipt = dict(catalogue_record_sha256="37f46052165911c171f330a6e0a8132921a870e812448c86c7be3f3ed1ceef2e")
+        proof = terni_capture(manifest, receipt, pin)
+        self.assertEqual(proof["day"], "2026-12-21")
+        self.assertEqual(proof["recaptured_at"], manifest["captured_at"])
+        for delta in (dict(sha256="other"), dict(captured_at="2026-12-26")):
+            with self.assertRaises(ValueError):
+                terni_capture(dict(manifest, **delta), receipt, pin)
+        with self.assertRaises(ValueError):
+            terni_capture(manifest, dict(catalogue_record_sha256="other"), pin)
