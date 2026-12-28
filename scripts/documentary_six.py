@@ -107,6 +107,59 @@ def screen_la_spezia(entries):
     return dict(corporate_candidates=accepted, withheld=13-accepted, approved=False)
 
 
+def spezia_reason(name, form):
+    """Explain the strict filter without inferring an individual's identity."""
+    import re
+    if not name:
+        return "missing_name"
+    folded = companies._fold(name)
+    suffix = companies._FORM.search(folded)
+    if not suffix:
+        if re.search(r"\b(?:S *N *C|S *A *S|S *A *P *A)$", folded):
+            return "other_legal_suffix"
+        return "no_supported_suffix"
+    stem = folded[:suffix.start()]
+    match = companies.corporate_name(name)
+    if not match:
+        return "conflicting_marker" if companies._CONFLICT.search(stem) else "syntax_or_structure"
+    if not match[1]:
+        if companies._LINK.search(stem):
+            return "link_marker"
+        words = stem.split()
+        unknown = [w for w in words if w not in companies._BUSINESS and not w.isdigit() and len(w)>1]
+        return "multiple_unclassified_words" if len(unknown)>1 else "initial"
+    if match[1] != name or match[0] != form:
+        return "form_or_text_mismatch"
+    return "candidate"
+
+
+def spezia_audit(entries, raw, store):
+    from html.parser import HTMLParser
+    from observation_history import retain
+
+    class Links(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            if tag in ("a", "link"):
+                links.add((dict(attrs).get("href") or "").rstrip("/"))
+
+    links = set()
+    parser = Links()
+    parser.feed(raw.decode("utf-8", errors="replace"))
+    parser.close()
+    digest = companies.digest(companies.encode(entries))
+    require(digest == "31a579a5bdf209b4e6cb3790339eae6e5d0c183fb0c0709acf31325fe754ad42")
+    cases = [{"position": item["position"], "reason": spezia_reason(item["name"], item["form"])}
+             for _, _, item in entries]
+    counts = Counter(case["reason"] for case in cases)
+    require(len(cases) == 13 and counts["candidate"] == 6)
+    ledger = companies.encode(dict(projection=digest, cases=cases, approved=False))
+    return dict(reasons=dict(counts), audit_sha256=retain(store, "observations", ledger),
+                ministry_notice="https://www.interno.gov.it/it/note-legali" in links,
+                other_notice=any("note-legali" in link and link != "https://www.interno.gov.it/it/note-legali"
+                                 for link in links),
+                cc_by="https://creativecommons.org/licenses/by/4.0" in links)
+
+
 def replay(store, *, screening=None):
     from observation_history import retain
     result = {}
@@ -127,6 +180,8 @@ def replay(store, *, screening=None):
             if key == "la-spezia" and screening is not None:
                 stage = "field_screen"
                 screening.update(screen_la_spezia(entries))
+                stage = "reuse_audit"
+                screening.update(spezia_audit(entries, raw, store))
             stage = "retention"
             result[key] = dict(digest=retain(store,"observations",body),size=len(body),
                                rows=len(entries),names=sum(bool(e[2]["name"]) for e in entries))
