@@ -78,6 +78,81 @@ def compare(rows, baseline):
     return counts, decisions, held
 
 
+def compare_fiscal_fields(rows, baseline, other, evidence, held, decisions):
+    """Adjudicate complete token sets. Never join separate prior locations into a match."""
+    by_code, by_name, repeats = defaultdict(set), defaultdict(set), Counter()
+    provenance = {loc: d.get("review", d["category"]) for d in decisions for loc in d["locators"]}
+    for loc in held:
+        if loc in provenance:
+            raise ValueError("Overlapping prior decisions")
+        provenance[loc] = "held"
+    if set(provenance) != set(evidence) or len(provenance) != len(rows) or not baseline:
+        raise ValueError("Unbalanced fiscal evidence")
+    for row in rows:
+        loc = row["record_locator"]
+        codes = frozenset(tokens(row) | {v for v in evidence[loc]["values"].values() if v})
+        for code in codes:
+            by_code[code].add(name(row))
+        by_name[name(row)].add(codes)
+        repeats[name(row), codes] += 1
+    selected = [(r, tokens(r)) for r in baseline]
+    elsewhere = [(r, tokens(r)) for r in other]
+    counts = Counter()
+    for row in rows:
+        loc = row["record_locator"]
+        item = evidence[loc]
+        shape, label = item["shape"], name(row)
+        codes = frozenset(v for v in item["values"].values() if v)
+        same = [(r,t) for r,t in selected if codes & t]
+        different = [(r,t) for r,t in elsewhere if codes & t]
+        if not item["confirmed"]:
+            status = "reader_review"
+        elif shape in {"empty", "partial", "invalid", "untyped", "unbound"}:
+            status = "field_review"
+        elif (not label or len(by_name[label]) != 1 or any(len(by_code[c]) != 1 for c in codes)
+              or repeats[label, codes] != 1):
+            status = "candidate_conflict"
+        elif any(t != codes or name(r) != label for r,t in same + different):
+            status = "prior_conflict"
+        elif any(t != codes for r, t in selected + elsewhere if name(r) == label):
+            status = "name_conflict"
+        elif len(same) > 1 or len(different) > 1:
+            status = "repeated_prior"
+        elif same:
+            status = "same_series"
+        elif different:
+            status = "other_series"
+        else:
+            status = "absent_local"
+        item.update(outcome=status, previous=provenance[loc],
+                    same=[r["record_locator"] for r,t in same],
+                    other=[r["record_locator"] for r,t in different])
+        counts["reviewed"] += 1
+        counts["outcome_" + status] += 1
+        counts["shape_" + shape] += 1
+        if item["confirmed"]:
+            for kind, check in item["checks"].items():
+                counts[kind + "_" + check] += 1
+            counts["same_row_confirmed"] += 1
+        if provenance[loc] == "held":
+            counts["previous_held"] += 1
+            counts["held_" + shape] += 1
+            counts["held_outcome_" + status] += 1
+            if item["confirmed"]:
+                counts["held_confirmed_" + shape] += 1
+                for kind, check in item["checks"].items():
+                    counts["held_" + kind + "_" + check] += 1
+        elif provenance[loc] == "absent_from_selection":
+            counts["previous_absent"] += 1
+            counts["absent_outcome_" + status] += 1
+            counts["absent_confirmed"] += int(item["confirmed"])
+    if (counts["previous_held"] != len(held)
+            or sum(v for k,v in counts.items() if k.startswith("held_outcome_")) != len(held)
+            or sum(v for k,v in counts.items() if k.startswith("outcome_")) != len(rows)):
+        raise ValueError("Unbalanced fiscal comparison")
+    return counts
+
+
 def selected(path):
     raw = Path(path).read_bytes()
     current = json.loads(presences.exports(Path("data/publication"), raw)["presenze.json"])
