@@ -80,6 +80,9 @@ const loadingRows=(label='Caricamento…')=>`<div class="loading" role="status">
 const SECTIONS=['overview','registry','prefectures','statistics','history','robots','electoral','method','privacy'];
 const scrollMemory=new Map();
 let currentSection='';
+let currentRoute='';
+const historyDownloadRoutes=new Set(['history','archive','statistics']);
+let pendingDownloadConfirmation=null;
 function restoreScroll(){
   const y=scrollMemory.get(currentSection);
   if(y)window.scrollTo(0,y);
@@ -93,7 +96,31 @@ function updateBar(){
   document.body.classList.toggle('title-passed',passed||Boolean(compact));
 }
 
-async function activate(name,{replace=false}={}){
+async function activate(name,{replace=false,askArchive=false,confirmedArchive=false}={}){
+  // Every route which needs the nominative file shares the same preflight.
+  // An explicit Archive button still offers its existing confirmation even
+  // if the file is in memory; direct tabs / links need it before transfer.
+  if(historyDownloadRoutes.has(name)&&!confirmedArchive&&(askArchive||!loadingData.has('registry'))){
+    if(pendingDownloadConfirmation)return false;
+    const initial=!currentRoute;
+    if(initial)await activate('overview',{replace:true});
+    const from=currentRoute;
+    if(location.hash==='#'+name&&from!==name)history.replaceState(null,'','#'+from);
+    const copy={
+      archive:['Archivio storico','Il registro storico richiede un file di 113 MB. Vuoi aprirlo?','Apri archivio'],
+      history:['Confronto storico','La consultazione delle edizioni storiche richiede il file nominativo di 113 MB. Vuoi proseguire?','Apri confronto'],
+      statistics:['Statistiche','Le statistiche richiedono il file nominativo storico di 113 MB. Vuoi proseguire?','Apri statistiche']
+    }[name];
+    const request=new Promise(resolve=>{
+      registerNotice(copy[0],'<p>'+esc(copy[1])+'</p>',copy[2],()=>resolve(true),()=>resolve(false));
+    });
+    pendingDownloadConfirmation=request;
+    const accepted=await request;
+    if(pendingDownloadConfirmation===request)pendingDownloadConfirmation=null;
+    if(!accepted||currentRoute!==from)return false;
+    await activate(name,{replace:initial||replace,confirmedArchive:true});
+    return true;
+  }
   closeMore();
   $('.dossier[open]')?.close();
   $('#pos-picker[open]')?.close();
@@ -130,6 +157,7 @@ async function activate(name,{replace=false}={}){
   if(section!==currentSection)$('.content').dataset.move=
     SECTIONS.indexOf(sectionName)<SECTIONS.indexOf(previousTab)?'back':'next';
   currentSection=section;
+  currentRoute=route;
   const version=++navigationVersion;
   if(location.hash!==`#${route}`)history[replace||!location.hash?'replaceState':'pushState'](null,'',`#${route}`);
   closeDetail();
@@ -219,7 +247,8 @@ async function activate(name,{replace=false}={}){
     }
     if(name==='registry'&&PRESENCES&&showArchive){
       showArchive=false;
-      history.replaceState(null,'','#'+(positionRoute||'registry'));
+      currentRoute=positionRoute||'registry';
+      history.replaceState(null,'','#'+currentRoute);
       showPositions(positionRoute.startsWith('societa'));
       $('#open-archive').dataset.retry='archive';
       $('#open-archive').removeAttribute('aria-label');
@@ -350,7 +379,7 @@ let positionFilters=positionDefaults();
 let positionRoute='';
 
 // Shared, transient register notices. Closing or pressing Escape leaves the selection intact.
-function registerNotice(title,content,confirmLabel='',onConfirm=null){
+function registerNotice(title,content,confirmLabel='',onConfirm=null,onDismiss=null){
   const dialog=document.createElement('dialog');
   dialog.className='register-notice';
   dialog.setAttribute('aria-labelledby','notice-title');
@@ -361,6 +390,7 @@ function registerNotice(title,content,confirmLabel='',onConfirm=null){
   dialog.onclose=()=>{
     dialog.remove();
     if(dialog.returnValue==='confirm')onConfirm?.();
+    else onDismiss?.();
   };
   dialog.showModal();
 }
@@ -516,9 +546,9 @@ function showPositions(companiesOnly=false){
       <p>Archivio indipendente · consulta sempre la fonte ufficiale.</p>`,
       'Vai alle Prefetture',()=>activate('prefectures'));
   };
-  $('#open-archive').onclick=()=>registerNotice('Archivio storico',
-    '<p>Il registro storico richiede un file di 113 MB. Vuoi aprirlo?</p>',
-    'Apri archivio',()=>activate('archive').then(()=>$('#reg-q')?.focus()));
+  $('#open-archive').onclick=()=>activate('archive',{askArchive:true}).then(opened=>{
+    if(opened!==false)$('#reg-q')?.focus();
+  });
   openPositions(companiesOnly);
 }
 
@@ -808,9 +838,7 @@ function drawOverview(minimal){
         <p>Le domande sono distinte dalle iscrizioni. Per la situazione attuale consulta la <a href="#prefectures">fonte ufficiale</a>.</p>
       </section></div>`;
   $('#view-overview form').onsubmit=submitGlobal;
-  $('#overview-history').onclick=()=>registerNotice('Confronto storico',
-    '<p>La consultazione delle edizioni storiche richiede il file nominativo di 113 MB. Vuoi proseguire?</p>',
-    'Apri confronto',()=>activate('history'));
+  $('#overview-history').onclick=()=>activate('history',{askArchive:true});
 }
 function submitGlobal(event){
   event.preventDefault();
@@ -1416,6 +1444,15 @@ async function main(){
   $('#scrim').addEventListener('click',closeDetail);
   $('#detail-close').addEventListener('click',closeDetail);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMore();closeDetail()}});
+  document.addEventListener('click',e=>{
+    const link=e.target.closest('a[href^="#"]');
+    const route=link?.getAttribute('href')?.slice(1);
+    // Keep the current history entry and focus intact if an in-page link is
+    // cancelled; ordinary modified clicks and external links are unchanged.
+    if(!historyDownloadRoutes.has(route)||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||link.hasAttribute('download')||link.target)return;
+    e.preventDefault();
+    activate(route);
+  });
   window.addEventListener('hashchange',()=>{if(location.hash==='#main-content'){$('#main-content').focus();return}activate(location.hash.slice(1),{replace:true})});
   await activate(location.hash.slice(1)||'overview',{replace:true});
 }
