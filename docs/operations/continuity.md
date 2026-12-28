@@ -1,0 +1,37 @@
+# Operational continuity
+
+[Live iteration log · #808](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/808) · [Roadmap](national-pipeline-state-and-next-actions.md) · [Open PRs](https://github.com/colazeta/italian-anti-mafia-whitelist/pulls) · [Actions](https://github.com/colazeta/italian-anti-mafia-whitelist/actions)
+
+## Resume without chat history
+
+1. Read AGENTS.md and the latest #808 entry. Verify current main, open PRs, active runs and history/pending-* per #795. Match work by authority, source version and purpose before starting a branch. Reuse an existing PR when possible.
+2. Compare the last verified release with the intended change. Keep source capture, diagnostic comparison, reviewed data, merge and deployed release separate. An empty run list means unverified.
+3. At every iteration update the log below via #808, including blocked and no-change cycles. Edit the existing cycle comment for retries and post-merge results. Add one comment per substantive change. For identical no-op cycles update the last checked timestamp. Update this file in the same PR when durable decisions, recovery steps or ownership change. Keep history-only PRs single-file.
+4. Record only aggregate evidence and public links. Never paste source records, credentials or private logs. Follow AGENTS.md for exact-head checks, review, rollback and deployment verification.
+
+### Iteration entry
+
+- UTC time / cycle ID / owner / issue / objective
+- Base SHA / PR and head / checks and run links / skipped checks
+- Verified delta and exclusions / integrated SHA and main CI / deployed revision and smoke test
+- Blocker or decision / next reproducible check / rollback
+
+## Recovery snapshot · 28 December 2026 · main 10c2921
+
+Novara #960–961 is the latest comparison sequence, with #961 integrated. Check the protected follow-up and release evidence before reporting new coverage. No pending history branch returned at inspection. Recheck on resume.
+
+| PR | Recovery test |
+|---|---|
+| #962 Rovigo | Verify both new DOC roles, exact-head CI and independent review. After merge check the protected source-only job separately. |
+| #162 Milano, draft | Compare #955 with the September boundary. Verify the original bytes and registered-only sibling before revising counts. |
+| #219 Reggio Calabria, draft | Compare both exact source versions with current bindings and row, page, status and identifier tests. Retain any unmatched evidence. |
+| #495 Campobasso, draft | Confirm private database availability and workbook scope before retry. Respect the decision ledger. |
+| #220 MCP | Compare current public interface with #218 and verify deployment capacity and endpoint before resolving conflicts. No paid dependency assumed. |
+
+## Issue map at inspection
+
+- Operations and release control — #808 coordination, #795 history, #67 main protection, #225 end-to-end publication, #163 immutable versions, #761 lag.
+- Evidence — #380 authority coverage, #760 reconciliation, #762 parsers, #267 Catania and Perugia, #204 Taranto, #217 date anomalies.
+- Research and access — #723 ontology, #763 identity, #759 individual access, #218 public interface, #764 progress dashboard, #765 maturity.
+
+Reconcile this snapshot against live issues. Keep unresolved evidence when replacing a draft. Close only after documenting the equivalent integrated change or the remaining exclusion.

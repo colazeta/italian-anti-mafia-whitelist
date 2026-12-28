@@ -10,6 +10,8 @@ In an isolated Python 3.13 environment run `python -m pip install -e '.[dev,data
 
 ## Handover between development tools
 
+Read [operational continuity](docs/operations/continuity.md) before starting. Update its linked #808 log every iteration, including blocked or unchanged cycles. Record durable changes in the document as specified there.
+
 Start from current main. Read the issue and check open PRs for overlapping work before editing. If your tool does not discover this file, explicitly include it in the task. Keep durable decisions in the repository and link the relevant issue. A private conversation is not a prerequisite.
 
 Use this handover in the PR and update it when the head changes:
