@@ -78,7 +78,7 @@ def cells(value):
     return " | ".join(v for v in values if isinstance(v, str))
 
 
-AREAS = ("rieti", "novara", "la-spezia", "monza-e-della-brianza", "sondrio", "varese")
+AREAS = ("ragusa", "rieti", "novara", "la-spezia", "monza-e-della-brianza", "sondrio", "varese")
 
 
 def replay(store, area, series):
@@ -97,7 +97,28 @@ def replay(store, area, series):
                     and manifest["sha256"] == pin["sha256"] and manifest["byte_size"] == pin["byte_size"])
             docs.append(checked(store.read_verified(manifest), pin))
             evidence.append(manifest)
+        if area == "ragusa":
+            import depth_ragusa as rg
+            from depth_replay import bundle
+            listed, applicant = selected["listed"], selected["applicant"]
+            require(listed["digest_basis"] == "bundle" and listed["sha256"] == bundle(docs[:-1])
+                    and all(m["captured_at"][:10] == listed["reference_date"] for m in evidence)
+                    and applicant["digest_basis"] == "raw" and applicant["sha256"] == evidence[-1]["sha256"]
+                    and applicant["source_url"] == evidence[-1]["resource_url"]
+                    and applicant["reference_date"] == "2026-12-21")
+            rg.review(*docs)
+            grids = [rg._document(k, raw) for k, raw in zip(rg.census.COUNTS, docs, strict=True)]
+            applications = grids[-1][0]
+            accepted = set()
+            rg._counts([(rows, legacy or all(signals)) for rows, legacy, signals in grids[:-1]],
+                       applications, accepted)
+            require(all(geometry and rg._text(left[-4]) == rg._text(right[-4])
+                        for left, right, geometry, _, _ in applications))
+            groups = {"listed": [(r[0], r[2]) for r in sorted(accepted)],
+                      "applicant": [(row[0], row[-4]) for row, *_ in applications]}
         for role, item in selected.items():
+            if area == "ragusa":
+                continue
             proof = evidence[0 if role == "listed" else -1]
             require(item["digest_basis"] == "raw" and item["sha256"] == proof["sha256"]
                     and item["source_url"] == proof["resource_url"]
@@ -113,7 +134,7 @@ def replay(store, area, series):
             # The separate 13 applications remain on their existing receipt.
             require(set(selected) == {"listed", "applicant"})
             del selected["applicant"]
-        else:
+        elif area == "monza-e-della-brianza":
             import depth_monza as mb
             groups = {"listed": [], "applicant": []}
             mb.review_metrics(mb.diagnostics(*docs, fiscal=groups))
