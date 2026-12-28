@@ -60,3 +60,13 @@ def test_palermo_keeps_both_cells_and_checks_layout():
     assert list(reader.palermo_grid([(1, 1, table)])) == [([1, 1, 1], "Prima", table[0][5:7])]
     table[0].pop()
     assert not list(reader.palermo_grid([(1, 1, table)]))
+
+
+def test_possible_form_is_not_inferred_from_empty_rows():
+    text = "Il sottoscritto ____ dichiara di aver indicato il codice fiscale. " + "testo " * 34 + "firma"
+    assert reader.form_clues(text)
+    for extra in (" Sezione", " 01234567897", " elenco delle imprese", " RSSMRA85T10A562S"):
+        assert not reader.form_clues(text + extra)
+    assert not reader.form_clues(text.replace("firma", ""))
+    assert not reader.form_clues(text.replace("____", ""))
+    assert not reader.form_clues("")
