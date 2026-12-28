@@ -10,6 +10,7 @@ on:
     paths:
       - '.github/workflows/operational-queues.yml'
       - 'scripts/operational_queues.py'
+      - 'scripts/national_quality.py'
       - 'data/publication/reuse_requests/**'
 
 permissions:

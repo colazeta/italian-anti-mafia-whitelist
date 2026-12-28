@@ -15,6 +15,9 @@ on:
       - 'setup.py'
       - 'uv.lock'
       - '!scripts/operational_queues.py'
+      # Quality readback consumes evidence and never produces archive inputs.
+      - '!scripts/national_quality.py'
+      - '!scripts/verify_quality_snapshot.py'
       # These four inputs already trigger a fresh sweep and both reports.
       - '!data/source_registry/reviewed_capture_bindings.json'
       - '!data/source_registry/prefecture_robots.json'

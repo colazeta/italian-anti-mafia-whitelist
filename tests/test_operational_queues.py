@@ -717,3 +717,36 @@ def test_cohort_matches_only_raw_bytes_in_exact_scope(monkeypatch):
                          ("digest_basis", "semantic"), ("digest_basis", "bundle"),
                          ("population_scope", "listed"), ("sha256", "d"*64)):
         assert match([source, dict(applicant, **{field: value})]) == "partial"
+
+
+def test_quality_only_diff_preserves_archive_inputs(tmp_path, monkeypatch):
+    """Use a real two-commit diff, including a mixed push and a similar filename."""
+    import subprocess
+
+    monkeypatch.chdir(tmp_path)
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], text=True).strip()
+
+    git("init", "-q")
+    git("config", "user.email", "test@example.invalid")
+    git("config", "user.name", "Test")
+    folder = tmp_path / "scripts"
+    folder.mkdir()
+
+    def change(*names):
+        for name in names:
+            with (folder / name).open("a") as stream:
+                stream.write("# revision\n")
+        git("add", "scripts")
+        git("commit", "-qm", "test")
+
+    change("coverage_census.py")
+    run = {"head_sha": git("rev-parse", "HEAD")}
+    change("national_quality.py", "verify_quality_snapshot.py")
+    ops.require_compatible_inputs(run)
+    for name in ("national_quality_helper.py", "coverage_census.py"):
+        run = {"head_sha": git("rev-parse", "HEAD")}
+        change(name, "national_quality.py")
+        with pytest.raises(ops.SupersededInputs):
+            ops.require_compatible_inputs(run)

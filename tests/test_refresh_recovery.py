@@ -193,6 +193,13 @@ class Recovery(unittest.TestCase):
         self.assertTrue(triggered("src/white_list_archive/publishing/observations.py"))
         self.assertFalse(triggered("data/source_registry/reviewed_capture_bindings.json"))
         self.assertFalse(triggered("scripts/operational_queues.py"))
+        for path in ("scripts/national_quality.py", "scripts/verify_quality_snapshot.py"):
+            self.assertFalse(triggered(path))
+        self.assertIn("      - 'scripts/national_quality.py'", queue)
+        self.assertNotIn("scripts/verify_quality_snapshot.py", queue)
+        for path in ("scripts/coverage_census.py", "scripts/reviewed_successors.py",
+                     "scripts/national_quality_helper.py", "scripts/new.py"):
+            self.assertTrue(triggered(path))
         self.assertNotIn("pull_request", source)
         self.assertNotIn(": write", source + queue)
         self.assertNotIn("EVIDENCE_DATABASE_URL", source + queue)
