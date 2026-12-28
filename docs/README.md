@@ -6,6 +6,7 @@ This directory is the documentation entry point for the Open Italian Anti-Mafia 
 
 | Need | Read |
 |---|---|
+| Resume interrupted work and log each iteration | [Operational continuity](operations/continuity.md) |
 | Check national progress, remaining authorities, blockers and next acceptance tests | [Operational roadmap](operations/national-pipeline-state-and-next-actions.md) |
 | Fiscal audit of 85,088 positions, Matera comparisons and 18 outstanding authorities | [28 December follow-up](operations/audit-rimini-matera-2026-12-28.md) |
 | Fiscal audit, version checks and publication across 106 authorities | [28 December measurements](operations/qualita-2026-12-28.md) |
