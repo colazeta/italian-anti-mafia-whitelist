@@ -57,6 +57,17 @@ def measure(records):
         labels = [] if mixed else LABEL.findall(raw)
         cf = alpha | {v for label, v in labels if re.fullmatch(CF, label)}
         vat = {v for label, v in labels if re.fullmatch(VAT, label)}
+        # Exact, separately labelled PDF columns. Do not assign a type to
+        # mixed columns or count a number absent from the extracted cells.
+        for scheme, value in row.get("verified_fiscal_columns", ()):
+            if value not in (numbers & structured):
+                raise ValueError("Unbound fiscal column")
+            if scheme == "cf":
+                cf.add(value)
+            elif scheme == "vat":
+                vat.add(value)
+            else:
+                raise ValueError("Invalid fiscal column")
         conflict = bool(structured and observed and structured != observed)
         single = len(good) == 1 and structured == observed == good == parts and (
             raw in good or bool(labels and len(labels) == 1 and LABEL.fullmatch(raw))
@@ -186,7 +197,7 @@ def main(path, *, supplement=()):
     for group in ("selected", "historical"):
         print(group, json.dumps(result[group], sort_keys=True))
     with open(os.environ.get("GITHUB_STEP_SUMMARY", os.devnull), "a") as out:
-        print("## Audit fiscale nazionale" + (" con Brescia, Venezia, Potenza, Salerno, Reggio Emilia, Cagliari, Reggio Calabria, Taranto, Savona, Lucca e Brindisi" if supplement else " di base") + "\n", file=out)
+        print("## Audit fiscale nazionale" + (" con supplementi verificati in archivio" if supplement else " di base") + "\n", file=out)
         print("Serie correnti confrontabili con lo storico. Ricevute riservate separate dai conteggi di dettaglio. Pending indica le altre righe da verificare. "
               "CF e IVA richiedono evidenza specifica. I conteggi *_valid indicano posizioni con validità formale e possono sovrapporsi. Nessuna attribuzione di titolarità.\n", file=out)
         fields = ["presences", "pending", "receipt_rows", "receipt_numeric_pass", "rows", "names", "with_token", "cf", "vat", "both",

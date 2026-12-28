@@ -14,6 +14,12 @@ on:
       - 'src/white_list_archive/semantic/potenza_replay.py'
       - 'scripts/salerno_fiscal.py'
       - 'scripts/brindisi_fiscal.py'
+      - 'scripts/documentary_fiscal.py'
+      - 'scripts/matera_review.py'
+      - 'scripts/palermo_national.py'
+      - 'tests/test_matera_review.py'
+      - 'tests/test_documentary_fiscal.py'
+      - 'src/white_list_archive/semantic/fiscal_pairs.py'
       - 'src/white_list_archive/parsers/brindisi_december.py'
       - 'src/white_list_archive/parsers/brindisi_tables.py'
       - 'scripts/reggio_emilia_fiscal.py'
@@ -60,6 +66,12 @@ on:
       - 'src/white_list_archive/semantic/potenza_replay.py'
       - 'scripts/salerno_fiscal.py'
       - 'scripts/brindisi_fiscal.py'
+      - 'scripts/documentary_fiscal.py'
+      - 'scripts/matera_review.py'
+      - 'scripts/palermo_national.py'
+      - 'tests/test_matera_review.py'
+      - 'tests/test_documentary_fiscal.py'
+      - 'src/white_list_archive/semantic/fiscal_pairs.py'
       - 'src/white_list_archive/parsers/brindisi_december.py'
       - 'src/white_list_archive/parsers/brindisi_tables.py'
       - 'scripts/reggio_emilia_fiscal.py'
@@ -127,7 +139,7 @@ jobs:
       - run: |
           python -m pip install -e '.[publication,storage]' 'pdfplumber==0.11.9' 'PyMuPDF==1.26.6'
           python -m white_list_archive.publishing.public_snapshot restore --manifest data/publication/public_snapshot.json --data "$RUNNER_TEMP/selected"
-      - name: Verify and retain Brescia, Venezia, Potenza, Salerno, Reggio Emilia, Cagliari, Reggio Calabria, Taranto, Savona, Lucca and Brindisi in private storage and recompute national totals
+      - name: Verify and retain Brescia, Venezia, Potenza, Salerno, Reggio Emilia, Cagliari, Reggio Calabria, Taranto, Savona, Lucca, Brindisi and selected documentary PDFs in private storage and recompute national totals
         env:
           EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
           EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
