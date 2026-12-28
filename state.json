@@ -280376,25 +280376,22 @@
     },
     "vicenza": {
       "authority_key": "vicenza",
-      "checked_at": "2026-12-28T13:38:30.116364+00:00",
+      "checked_at": "2026-12-28T14:17:48.992334+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-28T13:38:30.116364+00:00",
+      "last_successful_check_at": "2026-12-28T14:17:48.992334+00:00",
       "requests": 16,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list",
         "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie"
       ],
-      "new_urls": [
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_4.xlsx",
-        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_6.xlsx"
-      ],
+      "new_urls": [],
       "captured_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list",
-        "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_4.xlsx",
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_6.xlsx",
+        "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/dicembre-2026-elenco-veicoli-sequestrati-fermati_0.xlsx",
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-11/novembre-2026-elenco-veicoli-sequestrati-fermati_5.xlsx",
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-10/ottobre-2026-elenco-veicoli-sequestrati-fermati_2.xlsx",
@@ -280427,52 +280424,52 @@
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-02/febbraio-2026-elenco-veicoli-sequestrati-fermati_5.xlsx": {
           "first_seen_at": "2026-11-13T23:01:10.792750+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
-          "last_seen_at": "2026-12-28T13:38:30.116364+00:00"
+          "last_seen_at": "2026-12-28T14:17:48.992334+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-02/gennaio-2026-elenco-veicoli-sequestrati-fermati_0.xlsx": {
           "first_seen_at": "2026-11-13T23:01:10.792750+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
-          "last_seen_at": "2026-12-28T13:38:30.116364+00:00"
+          "last_seen_at": "2026-12-28T14:17:48.992334+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-03/marzo-2026-elenco-veicoli-sequestrati-fermati_4.xlsx": {
           "first_seen_at": "2026-11-13T23:01:10.792750+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
-          "last_seen_at": "2026-12-28T13:38:30.116364+00:00"
+          "last_seen_at": "2026-12-28T14:17:48.992334+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-04/aprile-2026-elenco-veicoli-sequestrati-fermati_5.xlsx": {
           "first_seen_at": "2026-11-13T23:01:10.792750+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
-          "last_seen_at": "2026-12-28T13:38:30.116364+00:00"
+          "last_seen_at": "2026-12-28T14:17:48.992334+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-05/maggio-2026-elenco-veicoli-sequestrati-fermati_3.xlsx": {
           "first_seen_at": "2026-11-13T23:01:10.792750+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
-          "last_seen_at": "2026-12-28T13:38:30.116364+00:00"
+          "last_seen_at": "2026-12-28T14:17:48.992334+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-06/giugno-2026-elenco-veicoli-sequestrati-fermati_5.xlsx": {
           "first_seen_at": "2026-11-13T23:01:10.792750+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
-          "last_seen_at": "2026-12-28T13:38:30.116364+00:00"
+          "last_seen_at": "2026-12-28T14:17:48.992334+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-07/luglio-2026-elenco-veicoli-sequestrati-fermati_2.xlsx": {
           "first_seen_at": "2026-11-13T23:01:10.792750+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
-          "last_seen_at": "2026-12-28T13:38:30.116364+00:00"
+          "last_seen_at": "2026-12-28T14:17:48.992334+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-09/agosto-2026-elenco-veicoli-sequestrati-fermati_1.xlsx": {
           "first_seen_at": "2026-11-13T23:01:10.792750+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
-          "last_seen_at": "2026-12-28T13:38:30.116364+00:00"
+          "last_seen_at": "2026-12-28T14:17:48.992334+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-09/settembre-2026-elenco-veicoli-sequestrati-fermati_0.xlsx": {
           "first_seen_at": "2026-11-13T23:01:10.792750+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
-          "last_seen_at": "2026-12-28T13:38:30.116364+00:00"
+          "last_seen_at": "2026-12-28T14:17:48.992334+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-10/ottobre-2026-elenco-veicoli-sequestrati-fermati_2.xlsx": {
           "first_seen_at": "2026-11-13T23:01:10.792750+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
-          "last_seen_at": "2026-12-28T13:38:30.116364+00:00"
+          "last_seen_at": "2026-12-28T14:17:48.992334+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-11/novembre-2026-elenco-veicoli-sequestrati-fermati_1.xlsx": {
           "first_seen_at": "2026-11-13T23:01:10.792750+00:00",
@@ -280507,7 +280504,7 @@
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-11/novembre-2026-elenco-veicoli-sequestrati-fermati_5.xlsx": {
           "first_seen_at": "2026-11-27T14:15:07.924291+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
-          "last_seen_at": "2026-12-28T13:38:30.116364+00:00"
+          "last_seen_at": "2026-12-28T14:17:48.992334+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-11/antimafia-white-list-imprese-richiedenti_3.xlsx": {
           "first_seen_at": "2026-11-30T15:57:11.040729+00:00",
@@ -280537,7 +280534,7 @@
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/dicembre-2026-elenco-veicoli-sequestrati-fermati_0.xlsx": {
           "first_seen_at": "2026-12-07T15:55:50.773058+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
-          "last_seen_at": "2026-12-28T13:38:30.116364+00:00"
+          "last_seen_at": "2026-12-28T14:17:48.992334+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_1.xlsx": {
           "first_seen_at": "2026-12-09T18:13:52.927673+00:00",
@@ -280582,12 +280579,12 @@
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_6.xlsx": {
           "first_seen_at": "2026-12-28T13:38:30.116364+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list",
-          "last_seen_at": "2026-12-28T13:38:30.116364+00:00"
+          "last_seen_at": "2026-12-28T14:17:48.992334+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_4.xlsx": {
           "first_seen_at": "2026-12-28T13:38:30.116364+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list",
-          "last_seen_at": "2026-12-28T13:38:30.116364+00:00"
+          "last_seen_at": "2026-12-28T14:17:48.992334+00:00"
         }
       },
       "discovered_documents": [
@@ -280611,22 +280608,22 @@
       ],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-28T13:38:30.116364+00:00",
+      "cycle_started_at": "2026-12-28T14:17:48.992334+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list": {
-          "sha256": "6dfc93b399ade48e7bb546c54e18bb45e79d0b30dcc4ee96b6ffd33857e306aa",
+          "sha256": "332306ef87890abeb63db230a2c1c950a58fd7a38881596b323ba4fa9c95a8ca",
           "byte_size": 116717,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list",
-          "etag": "\"1798465110-gzip\"",
-          "last_modified": "Mon, 28 Dec 2026 13:38:30 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "etag": "\"1798467469-gzip\"",
+          "last_modified": "Mon, 28 Dec 2026 14:17:49 GMT",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "6dfc93b399ade48e7bb546c54e18bb45e79d0b30dcc4ee96b6ffd33857e306aa",
+          "archived_sha256": "332306ef87890abeb63db230a2c1c950a58fd7a38881596b323ba4fa9c95a8ca",
           "capture_ids": [
-            "4ee39f24-4892-44fb-9ed1-50c7ad60af69"
+            "0579713a-df3f-49dc-852e-9dd9b0abff19"
           ],
           "capture_history": [
             {
@@ -281658,6 +281655,16 @@
               "captured_at": "2026-12-28T13:38:32.206665+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "0579713a-df3f-49dc-852e-9dd9b0abff19",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "332306ef87890abeb63db230a2c1c950a58fd7a38881596b323ba4fa9c95a8ca",
+              "byte_size": 116717,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-28T14:17:50.883619+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -281734,18 +281741,18 @@
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie": {
-          "sha256": "ebc2442ad3dd680c420e36224933631835243bba573fd627e8b50d2b08a56fdd",
+          "sha256": "28e76cbc3a66d386954dd304af35aefe7e088281d8dbe57351c19fa1c9220a59",
           "byte_size": 96230,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/vicenza/elenco-dei-veicoli-sequestrati-giacenti-co-depositerie",
-          "etag": "\"1798465114-gzip\"",
-          "last_modified": "Mon, 28 Dec 2026 13:38:34 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "etag": "\"1798467479-gzip\"",
+          "last_modified": "Mon, 28 Dec 2026 14:17:59 GMT",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "ebc2442ad3dd680c420e36224933631835243bba573fd627e8b50d2b08a56fdd",
+          "archived_sha256": "28e76cbc3a66d386954dd304af35aefe7e088281d8dbe57351c19fa1c9220a59",
           "capture_ids": [
-            "5ffc7926-ce29-4b06-bc37-bc257c7f59c7"
+            "61f33818-7f08-4aa6-9546-cdee4d131a14"
           ],
           "capture_history": [
             {
@@ -282845,6 +282852,16 @@
               "byte_size": 96230,
               "content_type": "text/html; charset=UTF-8",
               "captured_at": "2026-12-28T13:38:35.731659+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "61f33818-7f08-4aa6-9546-cdee4d131a14",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "28e76cbc3a66d386954dd304af35aefe7e088281d8dbe57351c19fa1c9220a59",
+              "byte_size": 96230,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-28T14:18:00.641481+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -284148,12 +284165,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-02/febbraio-2026-elenco-veicoli-sequestrati-fermati_5.xlsx",
           "etag": "\"3369-64bcc07b49fbb\"",
           "last_modified": "Fri, 27 Feb 2026 10:52:14 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "bd89294eff9b2251a15aa92131a5766e62074057c9bff7c2966727fc1d2fcd3f",
           "capture_ids": [
-            "64c03cad-2392-4e8f-ba80-f3735d15a414"
+            "ec1268b0-291f-459e-be1d-ead2a1f22045"
           ],
           "capture_history": [
             {
@@ -285385,6 +285402,16 @@
               "captured_at": "2026-12-28T13:39:11.554382+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "ec1268b0-291f-459e-be1d-ead2a1f22045",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "bd89294eff9b2251a15aa92131a5766e62074057c9bff7c2966727fc1d2fcd3f",
+              "byte_size": 13161,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:18:24.613330+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -285395,12 +285422,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-02/gennaio-2026-elenco-veicoli-sequestrati-fermati_0.xlsx",
           "etag": "\"32de-64a0ef4273c6b\"",
           "last_modified": "Thu, 05 Feb 2026 07:52:26 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "1ff4a52166ad9b22d3feadd7c7d8d1f39802f604e041345f7d3df1d8f921c32a",
           "capture_ids": [
-            "4a9436fb-084a-4f2a-8572-1d725eb11f70"
+            "3d034478-5658-4b71-a067-cb97ba7feff9"
           ],
           "capture_history": [
             {
@@ -286632,6 +286659,16 @@
               "captured_at": "2026-12-28T13:39:09.044660+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "3d034478-5658-4b71-a067-cb97ba7feff9",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "1ff4a52166ad9b22d3feadd7c7d8d1f39802f604e041345f7d3df1d8f921c32a",
+              "byte_size": 13022,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:18:22.675325+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -286642,12 +286679,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-03/marzo-2026-elenco-veicoli-sequestrati-fermati_4.xlsx",
           "etag": "\"3254-64dd57d7141bc\"",
           "last_modified": "Wed, 25 Mar 2026 08:59:48 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "63123aae5fec84bd80c749a074c4abbd39bf1d112906322d1f77b6f41df4a2c5",
           "capture_ids": [
-            "d03b9415-a9cb-4fb6-92ab-7e5b442fc32b"
+            "1e78b521-1596-44bd-94db-668d8cebc529"
           ],
           "capture_history": [
             {
@@ -287879,6 +287916,16 @@
               "captured_at": "2026-12-28T13:39:06.357324+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "1e78b521-1596-44bd-94db-668d8cebc529",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "63123aae5fec84bd80c749a074c4abbd39bf1d112906322d1f77b6f41df4a2c5",
+              "byte_size": 12884,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:18:20.671479+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -287889,12 +287936,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-04/aprile-2026-elenco-veicoli-sequestrati-fermati_5.xlsx",
           "etag": "\"32c0-650ad6468a63d\"",
           "last_modified": "Thu, 30 Apr 2026 13:25:04 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "12196d5c966435150a32e975ec8dc82e2f88cfec9f58ea8ec0c9f01c47bac15a",
           "capture_ids": [
-            "a8405c18-8f91-4fd0-a5e2-b69423bde2a8"
+            "79d720a4-6a80-493d-bcce-d28b4c68e473"
           ],
           "capture_history": [
             {
@@ -289126,6 +289173,16 @@
               "captured_at": "2026-12-28T13:39:03.710433+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "79d720a4-6a80-493d-bcce-d28b4c68e473",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "12196d5c966435150a32e975ec8dc82e2f88cfec9f58ea8ec0c9f01c47bac15a",
+              "byte_size": 12992,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:18:18.779507+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -289136,12 +289193,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-05/maggio-2026-elenco-veicoli-sequestrati-fermati_3.xlsx",
           "etag": "\"3257-652f04a8a9104\"",
           "last_modified": "Fri, 29 May 2026 08:04:16 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "eced69297a9ca474b534494c25a169e4023ed52b33c895ba0a26ad33c57de5a8",
           "capture_ids": [
-            "0c3c7abc-fc1c-41a6-840b-3dd7b22a6605"
+            "dfac5f5b-5c37-4d7e-9eee-ca07d65050ba"
           ],
           "capture_history": [
             {
@@ -290373,6 +290430,16 @@
               "captured_at": "2026-12-28T13:39:01.283020+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "dfac5f5b-5c37-4d7e-9eee-ca07d65050ba",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "eced69297a9ca474b534494c25a169e4023ed52b33c895ba0a26ad33c57de5a8",
+              "byte_size": 12887,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:18:16.796018+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -290383,12 +290450,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-06/giugno-2026-elenco-veicoli-sequestrati-fermati_5.xlsx",
           "etag": "\"3274-65564159664c8\"",
           "last_modified": "Mon, 29 Jun 2026 13:03:27 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "95fbffa58a82bad60089ad5e5f85b31117d6af15fe181ca6d81155fb595b44e9",
           "capture_ids": [
-            "c0a38cb5-ed38-4040-ad1d-6519039e4b8e"
+            "a5899dfe-a33f-4cb0-b982-dab90ba2dae3"
           ],
           "capture_history": [
             {
@@ -291620,6 +291687,16 @@
               "captured_at": "2026-12-28T13:38:58.743840+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "a5899dfe-a33f-4cb0-b982-dab90ba2dae3",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "95fbffa58a82bad60089ad5e5f85b31117d6af15fe181ca6d81155fb595b44e9",
+              "byte_size": 12916,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:18:14.804001+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -291630,12 +291707,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-07/luglio-2026-elenco-veicoli-sequestrati-fermati_2.xlsx",
           "etag": "\"31f2-657e4ec2d3242\"",
           "last_modified": "Fri, 31 Jul 2026 09:36:26 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "2c497bace35f5ca7d8da5470a236f8b9e76672c46b5e3b77e4e2284980c839a9",
           "capture_ids": [
-            "ee274fcb-6274-46c7-bd0e-3e2f8599c529"
+            "6e47848a-2e17-4531-8aa7-0918334f9d82"
           ],
           "capture_history": [
             {
@@ -292867,6 +292944,16 @@
               "captured_at": "2026-12-28T13:38:56.273826+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "6e47848a-2e17-4531-8aa7-0918334f9d82",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "2c497bace35f5ca7d8da5470a236f8b9e76672c46b5e3b77e4e2284980c839a9",
+              "byte_size": 12786,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:18:12.864091+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -292877,12 +292964,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-09/agosto-2026-elenco-veicoli-sequestrati-fermati_1.xlsx",
           "etag": "\"3248-65b988f159fd4\"",
           "last_modified": "Wed, 16 Sep 2026 12:10:53 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "1069dfe319209449d990db82033c276f75d10c18a6c0c75fc5c55800b6910a3f",
           "capture_ids": [
-            "debd5679-a415-469f-a4a8-98a08d89f8ce"
+            "47ca66f8-ea1a-45ac-97e7-2b30390ca5e3"
           ],
           "capture_history": [
             {
@@ -294114,6 +294201,16 @@
               "captured_at": "2026-12-28T13:38:53.672654+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "47ca66f8-ea1a-45ac-97e7-2b30390ca5e3",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "1069dfe319209449d990db82033c276f75d10c18a6c0c75fc5c55800b6910a3f",
+              "byte_size": 12872,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:18:10.887459+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -294124,12 +294221,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-09/settembre-2026-elenco-veicoli-sequestrati-fermati_0.xlsx",
           "etag": "\"304f-65bfc49fe7c07\"",
           "last_modified": "Mon, 21 Sep 2026 11:09:51 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "9023f52a67560c103dd4506d3251fa59d333d6902d0847baf14a6ce971e94242",
           "capture_ids": [
-            "a27c08ed-5df2-4ca6-bb1f-cd3c4b120cab"
+            "7024353b-1a0c-49ea-94b1-3f06b8b01ac8"
           ],
           "capture_history": [
             {
@@ -295361,6 +295458,16 @@
               "captured_at": "2026-12-28T13:38:51.161837+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "7024353b-1a0c-49ea-94b1-3f06b8b01ac8",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "9023f52a67560c103dd4506d3251fa59d333d6902d0847baf14a6ce971e94242",
+              "byte_size": 12367,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:18:08.860644+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -296086,12 +296193,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-10/ottobre-2026-elenco-veicoli-sequestrati-fermati_2.xlsx",
           "etag": "\"3148-65e68bb6d78e4\"",
           "last_modified": "Thu, 22 Oct 2026 07:22:54 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "ca47b6ce369de2b09aefc4b6ee29b1a4744cc98934f7cd451a6f2244282f3fa0",
           "capture_ids": [
-            "6fddea43-7c03-4047-ac74-b9bbfcc9b160"
+            "8476422e-1b15-4e26-98c7-0d4f34016386"
           ],
           "capture_history": [
             {
@@ -297071,6 +297178,16 @@
               "byte_size": 12616,
               "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
               "captured_at": "2026-12-28T13:38:48.638898+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "8476422e-1b15-4e26-98c7-0d4f34016386",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "ca47b6ce369de2b09aefc4b6ee29b1a4744cc98934f7cd451a6f2244282f3fa0",
+              "byte_size": 12616,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:18:06.883208+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -298602,12 +298719,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-11/novembre-2026-elenco-veicoli-sequestrati-fermati_5.xlsx",
           "etag": "\"3188-66140bd693891\"",
           "last_modified": "Fri, 27 Nov 2026 11:55:43 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "5e97563778f2f59ac7d1e8d41e9ae84389780a9910af1339fc21828662edff81",
           "capture_ids": [
-            "8bf0bf28-7e33-4722-ad99-b5ae7faba70c"
+            "c925647f-401b-4b87-86f6-9b1c71c4d4bb"
           ],
           "capture_history": [
             {
@@ -299149,6 +299266,16 @@
               "captured_at": "2026-12-28T13:38:45.945796+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "c925647f-401b-4b87-86f6-9b1c71c4d4bb",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "5e97563778f2f59ac7d1e8d41e9ae84389780a9910af1339fc21828662edff81",
+              "byte_size": 12680,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:18:04.928010+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -299474,12 +299601,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/dicembre-2026-elenco-veicoli-sequestrati-fermati_0.xlsx",
           "etag": "\"3092-662080ac7547c\"",
           "last_modified": "Mon, 07 Dec 2026 09:42:20 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "6bc0242f061bc1c202383ed8627e3118771c4179181b88e15b976e0d78d7a906",
           "capture_ids": [
-            "30ff8f24-c719-4923-bc64-371c483c1290"
+            "b4b0a0b9-cb32-4973-920f-03b9a81d3337"
           ],
           "capture_history": [
             {
@@ -299909,6 +300036,16 @@
               "byte_size": 12434,
               "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
               "captured_at": "2026-12-28T13:38:43.442690+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "b4b0a0b9-cb32-4973-920f-03b9a81d3337",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "6bc0242f061bc1c202383ed8627e3118771c4179181b88e15b976e0d78d7a906",
+              "byte_size": 12434,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:18:02.893656+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -301517,12 +301654,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_4.xlsx",
           "etag": "\"107cf-663adef57b4aa\"",
           "last_modified": "Mon, 28 Dec 2026 09:02:36 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5",
           "capture_ids": [
-            "d7eb41ed-774a-42d0-9edc-a3b38f82dafc"
+            "57586933-b5f1-4121-9c24-196b5065be71"
           ],
           "capture_history": [
             {
@@ -301534,6 +301671,30 @@
               "captured_at": "2026-12-28T13:38:38.486342+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "57586933-b5f1-4121-9c24-196b5065be71",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5",
+              "byte_size": 67535,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:17:53.334010+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "1cb45b23-c224-4dc8-a35f-a111be542bb9",
+              "source_key": "vicenza-listed",
+              "sha256": "f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5",
+              "byte_size": 67535,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:17:54.528494+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-28T14:17:48.992334+00:00",
+              "population_scope": "listed"
             }
           ]
         },
@@ -301544,12 +301705,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_6.xlsx",
           "etag": "\"2c32-663adec76570c\"",
           "last_modified": "Mon, 28 Dec 2026 09:01:47 GMT",
-          "last_checked_at": "2026-12-28T13:38:30.116364+00:00",
+          "last_checked_at": "2026-12-28T14:17:48.992334+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "20fa6c78c683dc39d89005c944e99e60cb7b579500cbb485cd7538c714c68327",
           "capture_ids": [
-            "dad60b63-bcb8-49cc-bde9-2cc4db8f3f14"
+            "232e5b45-ba1a-4039-b915-b27d4fcf40db"
           ],
           "capture_history": [
             {
@@ -301561,13 +301722,37 @@
               "captured_at": "2026-12-28T13:38:41.014866+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "232e5b45-ba1a-4039-b915-b27d4fcf40db",
+              "source_key": "vicenza-robot-discovery",
+              "sha256": "20fa6c78c683dc39d89005c944e99e60cb7b579500cbb485cd7538c714c68327",
+              "byte_size": 11314,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:17:56.556855+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "ae5ea48e-8102-461c-833b-e6c9781d4532",
+              "source_key": "vicenza-applicants",
+              "sha256": "20fa6c78c683dc39d89005c944e99e60cb7b579500cbb485cd7538c714c68327",
+              "byte_size": 11314,
+              "content_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+              "captured_at": "2026-12-28T14:17:57.676650+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-28T14:17:48.992334+00:00",
+              "population_scope": "applicant"
             }
           ]
         }
       },
-      "population_mapping_reviewed": false,
+      "population_mapping_reviewed": true,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52302504466"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52313314383"
     },
     "benevento": {
       "authority_key": "benevento",
