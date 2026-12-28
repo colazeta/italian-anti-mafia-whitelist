@@ -35,16 +35,34 @@ def test_new_profile_keeps_unverified_while_counting_actual_synthetic_geometry(m
         assert private not in json.dumps(candidate)
 
 
-@pytest.mark.parametrize("change", [
-    {"footer": "Aggiornato al 25 dicembre 2026 Pagina 1 di 1"},
-    {"footer": "Aggiornato al 22 dicembre 2026 Pagina 1 di 1"},
-    {"footer": "Aggiornato al 23 dicembre 2026 Pagina 2 di 2"},
-    {"title": "Elenco imprese richiedenti"}, {"authority": "Prefettura di Torino"}, {"ordinal": "1"},
+@pytest.mark.parametrize("change,stage", [
+    ({"footer": "Aggiornato al 25 dicembre 2026 Pagina 1 di 1"}, "footer_date"),
+    ({"footer": "Aggiornato al 22 dicembre 2026 Pagina 1 di 1"}, "footer_date_disagreement"),
+    ({"footer": "Aggiornato al 23 dicembre 2026 Pagina 2 di 2"}, "footer_numbering"),
+    ({"title": "Elenco imprese richiedenti"}, "population_title"),
+    ({"authority": "Prefettura di Torino"}, "authority_readback"),
+    ({"ordinal": "1"}, "row_geometry"),
 ])
-def test_bad_structure_returns_no_candidate(monkeypatch, change):
+def test_bad_structure_reports_only_stage_and_never_admits(monkeypatch, change, stage):
     args = {"footer": "Aggiornato al 23 dicembre 2026 Pagina 1 di 1", **change}
     docs = pin(monkeypatch, listed=_pdf("listed", **args))
-    assert probe.candidate_profile(docs) is None
+    got = probe.candidate_profile(docs)
+    assert got["failure_stages"] == {"pair" if stage == "footer_date_disagreement" else "listed": stage}
+    assert set(got) == {"failure_stages", "distribution", "publication_approved", "integral_approved", "profile_approved"}
+    assert all(value is False for k, value in got.items() if k != "failure_stages")
+    physical = first_edition.inspect({"authority_key": "savona"}, {}, None, {}, docs)
+    assert physical == {"state": "unverified", "at": "originals", "successor_probe": got}
+
+
+def test_both_roles_are_checked_and_exception_text_is_not_emitted(monkeypatch):
+    docs = pin(monkeypatch)
+    def fail(raw, role, width, stage):
+        stage[0] = "authority_readback" if role == "listed" else "dual_reader"
+        raise ValueError("PRIVATE SOURCE VALUE")
+    monkeypatch.setattr(probe, "_discover", fail)
+    got = probe.candidate_profile(docs)
+    assert got["failure_stages"] == {"listed": "authority_readback", "applicant": "dual_reader"}
+    assert "PRIVATE SOURCE VALUE" not in repr(got)
 
 
 def test_unbound_bytes_never_reach_reader(monkeypatch):
@@ -56,9 +74,10 @@ def test_unbound_bytes_never_reach_reader(monkeypatch):
         assert probe.candidate_profile(bad) is None
 
 
-def test_successor_receipt_never_produces_a_trial_or_linked_edition(monkeypatch):
+@pytest.mark.parametrize("failed_profile", [False, True])
+def test_successor_receipt_never_produces_a_trial_or_linked_edition(monkeypatch, failed_profile):
     from white_list_archive.acquisition import first_delivery
-    docs = pin(monkeypatch)
+    docs = pin(monkeypatch, listed=_pdf("listed", authority="Prefettura di Torino") if failed_profile else None)
     physical = first_edition.inspect({"authority_key": "savona"}, {}, None, {}, docs)
     base = "https://prefettura.interno.gov.it"
     bindings = [

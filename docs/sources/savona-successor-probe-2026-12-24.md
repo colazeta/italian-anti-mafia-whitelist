@@ -10,3 +10,14 @@ The [protected preparation run 52235961423](https://github.com/colazeta/italian-
 Both were first captured on 24 December UTC. The response metadata indicates 23 December last modification but the actual document date and counts are not yet established. On 28 December direct official requests returned HTTP 403; no further direct requests were attempted. The archived bytes are the input to the existing protected preparation workflow, not a bypass of the official site.
 
 The new probe operates only on the exact pair and reports fixed aggregate counters for an independently checked candidate profile: footer date, ordinal geometry, wording, identifier shapes and reading agreement. It refuses incompatible role/authority/header, inconsistent dates, unsupported date or differing source bytes. It does not emit rows, identities or apply a selection. The enclosing physical state remains unverified, the old finite approved profiles and parser configurations are untouched, and all approval flags stay false. A subsequent protected receipt is needed before a new finite edition profile may be reviewed. The 18 December historical candidate and 135 selected company observations remain separate and unchanged.
+
+## Bounded failure diagnosis
+
+The first protected run on the new pair (52244018619, successors job
+161560010864) reported an unverified physical stage without a successor
+profile. The exact-pair probe now reports only a fixed failure stage per
+role, or a pair footer-date disagreement. Both roles are checked even
+when one fails. No exception messages, source cells, partial profiles,
+new approval, selected edition, or distribution result are emitted.
+Unmatched bytes still receive no diagnostic and cannot reach the reader.
+The existing physical and delivery gates remain unchanged.
