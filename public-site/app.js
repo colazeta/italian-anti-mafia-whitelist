@@ -375,6 +375,7 @@ function nationalHeader(){
 function documentaryNote(rows){
   const row=rows[0];
   if(!row||!rows.every(r=>r.coverage==='documentary_only'&&r.authority_key===row.authority_key))return '';
+  if(row.authority_key==='vibo-valentia'&&rows.length===2)return '116 posizioni datate e concordanti nell’elenco generale delle iscritte e 218 domande documentate in una fonte separata. Copertura parziale; non sono imprese distinte né iscrizioni o domande oggi valide.';
   const scope={
     'latina':'Iscrizioni e domande provengono da due elenchi distinti. Le iscrizioni ripetute in più settori contano una volta.',
     'monza-e-della-brianza':'Lo stesso PDF distingue iscrizioni riportate e prime domande con le celle di permanenza e iscrizione vuote. Sono escluse le righe ambigue; lo stato attuale non è verificato.',
@@ -400,7 +401,8 @@ function documentaryNote(rows){
     'vercelli-observed-20261226':'Per Vercelli contiamo 85 iscrizioni con date e identificativi concordanti. Sono escluse le righe in aggiornamento, scadute o dubbie. Le prime domande restano da verificare.',
     'isernia-observed-20261226':'Per Isernia contiamo solo le iscrizioni datate nelle tabelle con intestazione verificata. La fonte delle prime domande resta da individuare.',
     'la-spezia-observed-20261226':'Per La Spezia contiamo le 13 domande datate nella tabella della Prefettura.',
-    'vibo-valentia-observed-20261226':'Per Vibo Valentia contiamo solo le domande datate e concordanti tra le due letture. Le righe ripetute o dubbie e l’elenco delle iscritte restano fuori dal conteggio.',
+    'vibo-valentia-listed-observed-20261228':'Per Vibo Valentia contiamo 116 posizioni datate e concordanti dell’elenco generale delle iscritte. Le ripetizioni o righe dubbie restano escluse; non attesta iscrizioni oggi valide né imprese distinte. Copertura parziale.',
+    'vibo-valentia-observed-20261226':'Per Vibo Valentia questo gruppo conta 218 domande datate e concordanti tra le due letture. Le iscrizioni sono documentate in un elenco separato; nessun dato individuale è consultabile.',
   };
   if(['livorno','pavia'].includes(row.authority_key))return 'Per Livorno e Pavia contiamo le sole righe con stato «iscritta» e data di scadenza leggibile.';
   if(row.source_key==='reggio-emilia-observed-20261221'&&row.sha256==='38ed86dec9852fb1d70fd59a57a36da140515af894b4433f1ecb0cd075bb58a2')return 'Il documento di Reggio Emilia richiama la disciplina ordinaria e quella post-sisma. Le 1.000 iscrizioni documentate non sono ancora distinte per regime.';
@@ -431,7 +433,7 @@ function presencePanel(seriesKey='all',companies=null){
   const note=documentaryNote(rows);
   const html=rows.map(r=>{
     const observed=r.date_basis==='observation';
-    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?(['savona','oristano','venezia'].includes(r.authority_key)?'Posizioni nell’elenco iscritte':'Iscrizioni riportate'):roles[r.population_scope]||r.population_scope;
+    const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?(['savona','oristano','venezia','vibo-valentia'].includes(r.authority_key)?'Posizioni nell’elenco iscritte':'Iscrizioni riportate'):roles[r.population_scope]||r.population_scope;
     const url=prefecturePage({verified_primary_page:r.source_url});
     const corporate=companies?.get(r.source_key);
     const digest={raw:'File originale',bundle:'Insieme di file',semantic:'Contenuto normalizzato'}[r.digest_basis];

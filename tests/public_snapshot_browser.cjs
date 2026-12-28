@@ -7,9 +7,10 @@ const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'))
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
-assert.equal(documents.length,44);
+assert.equal(documents.length,45);
 assert.equal(new Set(documents.map(n=>n.authority_key)).size,32);
 const expanded=new Map([
+  ['vibo-valentia',{listed:[116,'2026-12-28'],applicant:[218,'2026-12-26']}],
   ['monza-e-della-brianza',{listed:[116,'2026-12-26'],applicant:[49,'2026-12-26']}],
   ['latina',{listed:[41,'2026-12-26'],applicant:[202,'2026-12-25']}],
   ['mantova',{listed:[222,'2026-12-26'],applicant:[44,'2026-12-26']}],
@@ -37,7 +38,6 @@ const recentDocuments=new Map([
   ['vercelli',['listed','2026-12-26',85,'33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43',/Per Vercelli contiamo 85 iscrizioni/]],
   ['isernia',['listed','2026-12-26',42,'5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b',/Per Isernia contiamo solo le iscrizioni/]],
   ['la-spezia',['applicant','2026-12-26',13,'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7',/Per La Spezia/]],
-  ['vibo-valentia',['applicant','2026-12-26',218,'b394df6b6bb28e6268cfa5678741605e3189b9b04010b1a9884fc2debfdb8361',/Per Vibo Valentia/]],
 ]);
 for(const [key,[role,day,count,digest]] of recentDocuments){
   const found=documents.filter(n=>n.authority_key===key);
@@ -724,6 +724,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         assert.equal(await page.locator('#company-series-filter').isVisible(),groups.length>1);
         assert.equal(await page.locator('#pos-query').isVisible(),false);
         assert.equal(await page.locator('.documentary-note').count(),1);
+        if(key==='vibo-valentia')assert.match(await page.locator('.documentary-note').textContent(),/116 posizioni datate.*218 domande/s);
         if(key==='rovigo')assert.match(await page.locator('.documentary-note').textContent(),/285 iscrizioni verificate e 42 domande documentate.*Copertura parziale/);
         for(const row of groups){
           const role=row.population_scope;

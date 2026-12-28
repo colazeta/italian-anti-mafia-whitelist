@@ -1,0 +1,20 @@
+{
+  "authority": "vibo-valentia",
+  "blank": 0,
+  "code_revision": "5694a75724474820ec4be1efa73edefb82f3ecc5",
+  "decision": "non_linkable_documentary_total_only",
+  "document_date_clue": "2026-12-14",
+  "exact_rows": 191,
+  "header_rows": 15,
+  "held": 81,
+  "landing_bytes": 90788,
+  "landing_sha256": "3e49f7f0ca09a7ea25d7deeb2088449a77f4b9ed30cb3a60ef757b2141ee578d",
+  "observations": 116,
+  "observed_on": "2026-12-28",
+  "physical_rows": 212,
+  "population_scope": "listed",
+  "schema_version": 1,
+  "source_bytes": 72166,
+  "source_sha256": "c67974a32b01912eec72d13b76e0cfa50f51ea6b9476848b91d105611f4017fc",
+  "verification_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52301584333/job/161749761531"
+}

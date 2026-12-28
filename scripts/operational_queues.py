@@ -686,6 +686,7 @@ def deployment_superseded(sha):
                              "data/publication/public_snapshot.json", "data/publication/multi_prefecture_pilot.json",
                              *trials, *decisions,
                              "data/publication/documentary/venezia-2026-12-18.json",
+                             "data/publication/documentary/vibo-listed-2026-12-28.json",
                              "src/white_list_archive/publishing/presences.py",
                              "src/white_list_archive/publishing/observations.py",
                              "src/white_list_archive/publishing/documentary_depth.py"])

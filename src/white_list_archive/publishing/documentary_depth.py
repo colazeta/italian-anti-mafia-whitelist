@@ -95,6 +95,16 @@ DECISIONS = {
             '887fc1b34da457f43db23409250e9e3c4e228e5e3065435eac119b572886a2b0',
             'https://prefettura.interno.gov.it/it/prefetture/varese/evidenza/white-list'),
     },
+    'vibo-valentia': {
+        'listed': (
+            'vibo-valentia-listed-observed-20261228', '2026-12-28', 116, 'raw',
+            'c67974a32b01912eec72d13b76e0cfa50f51ea6b9476848b91d105611f4017fc',
+            'https://prefettura.interno.gov.it/sites/default/files/17/2026-12/aziende_iscritte_2026-12-14.pdf'),
+        'applicant': (
+            'vibo-valentia-observed-20261226', '2026-12-26', 218, 'raw',
+            'b394df6b6bb28e6268cfa5678741605e3189b9b04010b1a9884fc2debfdb8361',
+            'https://prefettura.interno.gov.it/sites/default/files/17/2026-12/aziende_che_hanno_fatto_richiesta_di_iscrizione_2026-12-14.pdf'),
+    },
     'vicenza': {
         'listed': (
             'vicenza-listed-observed-20261221', '2026-12-21', 266, 'raw',
@@ -106,6 +116,31 @@ DECISIONS = {
             'https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_5.xlsx'),
     },
 }
+
+
+# Bind the newly released total to the exact protected replay; this is not an
+# approval to consult individual rows or to combine the three views.
+VIBO_LISTED_PROOF = "7d496e87465b3549048851216ff5eb1b806bba30e1bfd02fc14e249cb3cc0ea9"
+
+
+def vibo_proof_counts(proof):
+    import hashlib
+    import json
+    body = json.dumps(proof, ensure_ascii=False, sort_keys=True,
+                      separators=(',', ':'), allow_nan=False).encode()
+    if hashlib.sha256(body).hexdigest() != VIBO_LISTED_PROOF:
+        raise ValueError('Unbound Vibo documentary proof')
+    _, day, count, basis, digest, _ = DECISIONS['vibo-valentia']['listed']
+    if (proof['authority'] != 'vibo-valentia' or proof['population_scope'] != 'listed'
+            or proof['observed_on'] != day or proof['source_sha256'] != digest
+            or proof['observations'] != count or basis != 'raw'
+            or proof['decision'] != 'non_linkable_documentary_total_only'
+            or min(count, proof['held']) < 10
+            or count > proof['exact_rows']
+            or proof['exact_rows'] > proof['physical_rows'] - proof['header_rows']
+            or count + proof['held'] + proof['blank'] + proof['header_rows'] != proof['physical_rows']):
+        raise ValueError('Inconsistent Vibo documentary proof')
+    return count
 
 
 def groups(key):
