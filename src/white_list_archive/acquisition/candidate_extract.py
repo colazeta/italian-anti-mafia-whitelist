@@ -407,13 +407,18 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
                     try:
                         batch = registry._parse_source(path, cfg)
                     except (RuntimeError, ValueError):
-                        if (path.suffix != ".pdf" or cfg["authority_key"] != job["authority_key"]
+                        if (path.suffix not in {".pdf", ".xlsx"} or cfg["authority_key"] != job["authority_key"]
                                 or not candidate_pdf_tables.eligible_header_review(cfg)):
                             raise
                         # Preserve the predecessor hypothesis. The actual private
                         # parser and review-only scope are recorded separately.
-                        batch = candidate_pdf_tables.parse(path, cfg, by_header=True)
-                        candidate_parser = candidate_pdf_tables.NAME
+                        if path.suffix == ".xlsx":
+                            from white_list_archive.parsers import candidate_sheet_headers
+                            batch = candidate_sheet_headers.parse(path, cfg)
+                            candidate_parser = candidate_sheet_headers.NAME
+                        else:
+                            batch = candidate_pdf_tables.parse(path, cfg, by_header=True)
+                            candidate_parser = candidate_pdf_tables.NAME
         if not isinstance(batch.records, list) or not batch.records:
             raise ValueError("Candidate parser returned no rows")
         revision = _parser_revision(batch, candidate_parser)
@@ -470,7 +475,7 @@ def extract_one(job: dict, *, store, code_revision: str) -> dict:
     out = {"fiscal_audit": fiscal_counts(batch.records),
            "status": "extracted_candidate_for_review", "records": len(batch.records),
            "qa_flags": flags, "private_readback": True, "publication_approved": False}
-    if candidate_parser == candidate_pdf_tables.NAME:
+    if candidate_parser == candidate_pdf_tables.NAME or "explicit_sheet_review" in flags:
         out["grid_v2_layout"] = job["authority_key"] in {"lecce", "messina", "torino", "pisa"}
         out["held_grid_rows"] = len(batch.diagnostics["held_positions"])
     return out
@@ -487,7 +492,7 @@ def _public(report: dict) -> dict:
                   "current_check_files", "current_check_attempts",
                   "historical_files", "historical_attempts",
                   "reused_quarantines", "unverified_attempts", "new_grid_documents",
-                  "new_grid_candidates", "header_recoveries", "header_rows", "new_grid_v2_documents", "new_grid_v2_rows", "new_grid_held_rows", "new_grid_partial_documents"):
+                  "new_grid_candidates", "sheet_recoveries", "sheet_rows", "header_recoveries", "header_rows", "new_grid_v2_documents", "new_grid_v2_rows", "new_grid_held_rows", "new_grid_partial_documents"):
         if field in report:
             result[field] = report[field]
     return result
@@ -553,6 +558,8 @@ def main(argv: list[str] | None = None) -> int:
              and "held_grid_rows" in r]
     report = {
         "new_grid_documents": len(grids),
+        "sheet_recoveries": sum("explicit_sheet_review" in r["qa_flags"] for r in grids),
+        "sheet_rows": sum(r["records"] for r in grids if "explicit_sheet_review" in r["qa_flags"]),
         "header_recoveries": sum("explicit_header_review" in r["qa_flags"] for r in grids),
         "header_rows": sum(r["records"] for r in grids if "explicit_header_review" in r["qa_flags"]),
         "new_grid_v2_documents": sum(bool(r.get("grid_v2_layout")) for r in grids),
