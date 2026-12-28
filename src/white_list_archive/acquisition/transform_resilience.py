@@ -8,7 +8,8 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 _IO_STAGES = frozenset({"archive_integrity", "capture_persistence", "capture_readback",
-                        "snapshot_reuse", "snapshot_persistence", "snapshot_readback"})
+                        "snapshot_reuse", "snapshot_persistence", "snapshot_readback",
+                        "candidate_lookup", "candidate_persistence"})
 _SQLSTATES = frozenset({"40001", "40P01", "08000", "08003", "08006", "57P01", "57P02", "57P03"})
 
 
@@ -16,32 +17,39 @@ def transient_io_failure(exc: Exception, stage: str) -> bool:
     """Only typed transient errors at I/O boundaries qualify; messages are unused."""
     if stage not in _IO_STAGES:
         return False
-    import psycopg
     from botocore.exceptions import ClientError, ConnectTimeoutError, EndpointConnectionError, ReadTimeoutError
-    if isinstance(exc, psycopg.Error):
-        return exc.sqlstate in _SQLSTATES
     if isinstance(exc, (ConnectTimeoutError, EndpointConnectionError, ReadTimeoutError)):
         return True
     if isinstance(exc, ClientError):
         response = exc.response
         return (response.get("ResponseMetadata", {}).get("HTTPStatusCode") in {429, 500, 502, 503, 504}
                 or response.get("Error", {}).get("Code") in {"SlowDown", "RequestTimeout", "InternalError", "ServiceUnavailable"})
-    return False
+    try:
+        import psycopg
+    except ImportError:
+        # Archive-only installations do not require a database driver.
+        return False
+    return isinstance(exc, psycopg.Error) and exc.sqlstate in _SQLSTATES
 
 
-def with_bounded_retry(operation: Callable[[], dict], progress: dict,
-                       *, sleep: Callable[[float], None] = time.sleep) -> dict:
+def retry_io[T](operation: Callable[[], T], progress: dict,
+                *, sleep: Callable[[float], None] = time.sleep) -> T:
     """Replay the idempotent archived-input operation at most three times."""
     for attempt in range(1, 4):
         progress["attempts"] = attempt
         try:
-            result = operation()
-            result["attempts"] = attempt
-            return result
+            return operation()
         except Exception as exc:
             if attempt == 3 or not transient_io_failure(exc, progress["stage"]):
                 raise
             sleep(2 ** (attempt - 1))
+
+
+def with_bounded_retry(operation: Callable[[], dict], progress: dict,
+                       *, sleep: Callable[[float], None] = time.sleep) -> dict:
+    result = retry_io(operation, progress, sleep=sleep)
+    result["attempts"] = progress["attempts"]
+    return result
 
 
 def quarantine_age(store: Any, job: dict, outcome: dict, *, now: datetime | None = None) -> dict:

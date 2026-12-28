@@ -322,3 +322,25 @@ The standard scheduled queue and fresh-attempt cap apply. The
 `new_candidates` and `new_attachments` counters in the triage log use
 only public predecessor profiles and verified fresh receipts. A missing
 held count means the reader supplied no row-level holding metric.
+
+### Reproducing a queued transform (#225, #808)
+
+The trusted main commit is the Actions event SHA. A moving main checkout previously
+made a run appear to test a different revision. For example, run 52350983873
+reported head 1591d37 and executed 7a3876b. Check the freeze job's
+`Transform inputs` line for the attempt, trigger, main SHA and robot-state SHA.
+Robot-state is sampled at freeze time. It may have advanced since the triggering
+sweep. Compare both SHAs and the exact capture inputs before attributing a recovery.
+The existing schedule, archive permissions and four-shard concurrency are unchanged.
+
+For unbound candidates, retry a typed transient lookup, verified archive read,
+conditional write or independent readback at most twice after the initial call
+(1 and 2 seconds). Each retry repeats only that operation. After a lost write
+acknowledgment the conditional write may find the object already present.
+Exact payload equality on readback remains mandatory. Never retry a parser,
+integrity failure or access denial as transient I/O. Duplicate ordinals in one
+candidate would generate identical record locators and require a zero-row
+quarantine. A retained refusal still fails the worker. Compare new and reused
+quarantines and unverified attempts separately. The next normal robot-triggered
+run must be checked independently of push acceptance. No automatic release.
+Rollback by reviewed revert, retaining all prior private receipts.

@@ -92,3 +92,12 @@ def test_ageing_corruption_fails_closed():
     client.objects[key] = b'{"identity":{},"first_observed_at":"2020-01-01T00:00:00+00:00"}'
     with pytest.raises(ValueError, match="identity"):
         quarantine_age(store, job, outcome)
+
+
+def test_storage_only_install_keeps_original_errors_and_retries(monkeypatch):
+    import sys
+    monkeypatch.setitem(sys.modules, "psycopg", None)
+    assert transient_io_failure(EndpointConnectionError(endpoint_url="private"), "candidate_lookup")
+    assert not transient_io_failure(ValueError("digest mismatch"), "archive_integrity")
+    assert not transient_io_failure(ClientError({"Error": {"Code": "PreconditionFailed"}},
+                                                "PutObject"), "candidate_persistence")

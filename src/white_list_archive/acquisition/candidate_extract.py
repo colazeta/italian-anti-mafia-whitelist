@@ -24,6 +24,7 @@ import subprocess
 import tempfile
 from urllib.parse import unquote, urlsplit
 
+from .transform_resilience import retry_io
 from .auto_transform import (
     _HEX40, _HEX64, _capture_timestamp_utc, _parser_revision, _quality_flags,
     _verified_capture, persist_operational_report,
@@ -365,14 +366,19 @@ def _persist(store, key: str, payload: dict) -> dict:
                      allow_nan=False).encode("utf-8")
     if not raw or len(raw) > MAX_RECORD_BYTES:
         raise ValueError("Extracted candidate JSON exceeds private storage cap")
-    try:
+    def write_once():
         store.client.put_object(Bucket=store.config.bucket, Key=key, Body=raw,
                                 ContentType="application/json", IfNoneMatch="*")
+
+    # A timeout can follow a committed write. Replay only the conditional PUT.
+    try:
+        retry_io(write_once, {"stage": "candidate_persistence"})
     except Exception as exc:
         code = str(getattr(exc, "response", {}).get("Error", {}).get("Code", ""))
         if code not in {"PreconditionFailed", "412", "ObjectLockedByBucketPolicy", "10069"}:
             raise
-    verified = _read_existing(store, key, payload["identity"])
+    verified = retry_io(lambda: _read_existing(store, key, payload["identity"]),
+                        {"stage": "candidate_lookup"})
     if verified != payload:
         raise RuntimeError("Immutable candidate extraction failed exact readback")
     return verified
@@ -395,7 +401,7 @@ def extract_one(job: dict, *, store, code_revision: str, progress=None) -> dict:
     progress["stage"] = "candidate_lookup"
     identity = _identity(job, code_revision)
     key = _key(identity)
-    old = _read_existing(store, key, identity)
+    old = retry_io(lambda: _read_existing(store, key, identity), progress)
     if old is not None:
         if old["review_status"] == "manual_attachment_review":
             return dict(status="reused_attachment_review", records=0, qa_flags=old["qa_flags"],
@@ -410,7 +416,7 @@ def extract_one(job: dict, *, store, code_revision: str, progress=None) -> dict:
                 "private_readback": True, "publication_approved": False}
     progress["stage"] = "archive_integrity"
     capture = {"url": job["url"], "state": job["capture"]}
-    manifest, receipt, content = _verified_capture(store, capture)
+    manifest, receipt, content = retry_io(lambda: _verified_capture(store, capture), progress)
     if manifest["source_key"] != identity["capture_source_key"]:
         raise ValueError("Unbound discovery capture identity was changed")
     provenance = {
@@ -499,6 +505,7 @@ def extract_one(job: dict, *, store, code_revision: str, progress=None) -> dict:
         # A reviewed parser may emit its established series key by design. That is
         # a *hypothesis*, never authority to bind a new discovery document. Re-key
         # every provisional observation to the actual unbound archive capture.
+        ordinals = set()
         for record in batch.records:
             if (not isinstance(record, dict)
                     or record.get("source_key") != job["config"]["source_key"]
@@ -508,6 +515,9 @@ def extract_one(job: dict, *, store, code_revision: str, progress=None) -> dict:
             ordinal = record.get("source_row_ordinal")
             if type(ordinal) is not int or ordinal <= 0:
                 raise ValueError("Candidate observation lacks a positive row ordinal")
+            if ordinal in ordinals:
+                raise ValueError("Duplicate candidate record locator")
+            ordinals.add(ordinal)
             record["source_key"] = identity["capture_source_key"]
             record["record_locator"] = f"{identity['capture_source_key']}:{manifest['sha256']}:{ordinal}"
             record["resource_url"] = job["url"]

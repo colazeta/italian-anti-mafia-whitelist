@@ -582,3 +582,60 @@ def test_malformed_xlsx_is_quarantined_once_by_the_actual_reader(monkeypatch):
     assert first["status"] == "quarantined" and first["private_readback"]
     assert c.extract_one(job, store=store, code_revision=SHA_CODE)["status"] == "reused_candidate_quarantine"
     assert len(reads) == store.client.writes == 1
+
+
+def test_interrupted_candidate_write_reuses_receipt_without_reparsing(monkeypatch):
+    from botocore.exceptions import ReadTimeoutError
+    from white_list_archive.parsers import catania_candidate
+    from white_list_archive.acquisition import transform_resilience
+
+    job = next(j for j in c.select_candidate_jobs(*_fixture())[0] if j["url"] == NEW_LIST)
+    store = _store()
+    calls = Counter()
+    sleeps = []
+    put = store.client.put_object
+
+    def write(**kwargs):
+        calls["put"] += 1
+        put(**kwargs)
+        raise ReadTimeoutError(endpoint_url="private")
+
+    def verify(storage, entry):
+        calls["read"] += 1
+        if calls["read"] == 1:
+            raise ReadTimeoutError(endpoint_url="private")
+        return entry["state"], {}, b"synthetic"
+
+    def parse(path, cfg):
+        calls["parser"] += 1
+        row = dict(parser_name="catania_candidate_listed", parser_version="1",
+                   source_key="catania-listed", reference_date="", capture_sha256=HASH_NEW,
+                   source_row_ordinal=1)
+        return SimpleNamespace(records=[row, row.copy()], diagnostics={})
+
+    monkeypatch.setattr(c, "retry_io", lambda op, progress:
+                        transform_resilience.retry_io(op, progress, sleep=sleeps.append))
+    monkeypatch.setattr(c, "_verified_capture", verify)
+    monkeypatch.setattr(catania_candidate, "parse_candidate_xlsx", parse)
+    monkeypatch.setattr(store.client, "put_object", write)
+    first = c.extract_one(job, store=store, code_revision=SHA_CODE)
+    assert first["status"] == "quarantined" and first["stage"] == "record_contract"
+    assert first["private_readback"] and first["error_type"] == "ValueError"
+    assert c.extract_one(job, store=store, code_revision=SHA_CODE)["status"] == "reused_candidate_quarantine"
+    assert calls == {"put": 2, "read": 2, "parser": 1}
+    assert sleeps == [1, 1] and store.client.writes == 1
+    assert json.loads(next(iter(store.client.objects.values())))["records"] == []
+
+
+@pytest.mark.parametrize("stage", ["candidate_persistence", "candidate_lookup"])
+def test_candidate_io_exhaustion_and_permanent_refusal(stage):
+    from botocore.exceptions import ClientError
+    from white_list_archive.acquisition.transform_resilience import retry_io
+
+    for status, expected in ((503, [1, 2]), (403, [])):
+        delays = []
+        def fail():
+            raise ClientError({"ResponseMetadata": {"HTTPStatusCode": status}}, "request")
+        with pytest.raises(ClientError):
+            retry_io(fail, {"stage": stage}, sleep=delays.append)
+        assert delays == expected

@@ -371,7 +371,14 @@ def test_automatic_pipeline_is_private_and_has_independent_catchup_trigger():
     assert "workflow_run:" in workflow
     assert "schedule:" in workflow
     assert "  push:" in workflow
-    assert "ref: main" in workflow
+    freeze = workflow.split("  database-probe:", 1)[0]
+    assert "ref: ${{ github.sha }}" in freeze
+    assert "ref: main" not in freeze
+    assert 'test "$(git rev-parse HEAD)" = "$GITHUB_SHA"' in freeze
+    assert 'echo "code_revision=$GITHUB_SHA" >> "$GITHUB_OUTPUT"' in freeze
+    assert 'git cat-file -e "$robot:state.json"' in freeze
+    assert 'echo "robot_state_revision=$robot" >> "$GITHUB_OUTPUT"' in freeze
+    assert '"$GITHUB_EVENT_NAME" "$GITHUB_SHA" "$robot"' in freeze
     assert "needs: freeze-inputs" in workflow
     assert "ref: ${{ needs.freeze-inputs.outputs.code_revision }}" in workflow
     assert 'git show "$ROBOT_STATE_REVISION:state.json"' in workflow
