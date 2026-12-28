@@ -100,16 +100,23 @@ def margin_dates(raw):
     return dict(agreed_labelled_date_clues=sorted(left & right), labelled_dates_disagree=left != right)
 
 
-def run(loader):
+def run(loader, progress=None):
+    if progress is None:
+        progress = {}
+    progress["stage"] = "landing_receipt"
     landing, receipt = loader(LANDING)
     checked(landing, LANDING)
+    progress["stage"] = "role_links"
     roles = role_links(landing)
     require(roles == {"listed": True, "applicant": True})
     originals, receipts = {}, {}
     for role in PATHS:
         first_pin, current_pin = pins(role)
+        progress["stage"] = role + "_first_receipt"
         old, old_receipt = loader(first_pin)
+        progress["stage"] = role + "_current_receipt"
         new, new_receipt = loader(current_pin)
+        progress["stage"] = role + "_exact_bytes"
         checked(old,first_pin)
         checked(new,current_pin)
         require(old == new and first_pin[4] < current_pin[4])
@@ -124,6 +131,7 @@ def run(loader):
                   landing_catalogue_sha256=receipt, roles={})
     for role, raw in originals.items():
         pin = pins(role)[1]
+        progress["stage"] = role + "_physical_census"
         heading = document_clues(raw, PATHS[role][0], role, None)
         require(not heading["conflicting_heading_role"])
         entry = dict(receipts[role], heading=heading, physical=scan_pdf(raw, "teramo", role))
@@ -141,13 +149,15 @@ def run(loader):
 
 def main():
     logging.disable(logging.CRITICAL)
+    progress = {"stage": "store_setup"}
     try:
         with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
             cfg = StoreConfig.from_env()
             store = EvidenceStore(client_for(cfg), cfg)
-            result = run(lambda pin: load(store, pin))
+            result = run(lambda pin: load(store, pin), progress)
     except Exception:
-        print(json.dumps(dict(authority="teramo", status="blocked", diagnostic_only=True, publications=0)))
+        print(json.dumps(dict(authority="teramo", status="blocked", diagnostic_only=True,
+                              publications=0, **progress)))
         return 1
     print(json.dumps(result, sort_keys=True))
     return 0

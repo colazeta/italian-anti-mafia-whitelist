@@ -64,9 +64,11 @@ def test_all_receipts_before_reading_any_document(module, monkeypatch):
     assert out["roles"]["listed"]["independent_full_cell_screen"]["candidate_keys"]==12
     monkeypatch.setattr(module,"role_links",lambda _:{"listed":True,"applicant":False})
     seen.clear()
+    progress = {}
     with pytest.raises(ValueError):
-        module.run(load)
+        module.run(load, progress)
     assert seen==["hub"]
+    assert progress == {"stage": "role_links"}
 
 
 def test_larger_page_bound_only_for_exact_listed_pin(monkeypatch):
