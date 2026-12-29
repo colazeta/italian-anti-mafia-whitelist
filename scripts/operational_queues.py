@@ -56,6 +56,7 @@ INDEPENDENT_READBACKS = (
     "scripts/review_word_candidates.py",
     "scripts/recover_current_holds.py",
     "scripts/recover_five_cells.py",
+    "scripts/recover_campobasso_applicants.py",
     "scripts/review_current_holds.py",
     "scripts/paired_edition_alignment.py",
     "scripts/fiscal_display.py",
