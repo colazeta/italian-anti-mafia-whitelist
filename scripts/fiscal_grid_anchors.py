@@ -294,6 +294,10 @@ def _confirms(field, page, trace):
     return bool(field.glyphs)
 
 
+class DocumentGate(ReplayMismatch):
+    """A fixed code, never a parser message or private source text."""
+
+
 def confirm_pdf(body, expected_pages, candidates):
     import pymupdf as fitz
 
@@ -303,15 +307,45 @@ def confirm_pdf(body, expected_pages, candidates):
         for field in fields:
             by_page[field.page].append((locator, field))
     with fitz.open(stream=body, filetype="pdf") as doc:
-        if doc.page_count != expected_pages or doc.needs_pass or doc.is_repaired:
-            raise ReplayMismatch("Independent page check failed")
+        if doc.needs_pass:
+            raise DocumentGate("locked")
+        if doc.page_count != expected_pages:
+            raise DocumentGate("page_count")
+        if doc.is_repaired:
+            raise DocumentGate("repaired")
         for p, requests in by_page.items():
             page = doc[p - 1]
             trace = _trace(page)
             for locator, field in requests:
                 if not _confirms(field, page, trace):
                     rejected.add(locator)
+        if doc.is_repaired:
+            raise DocumentGate("repaired")
     return set(candidates) - rejected
+
+
+def inspect_structure(body, expected_pages):
+    """No glyphs from repaired files. Cross-check the veto on the original bytes."""
+    from contextlib import closing
+    import subprocess
+    import pypdfium2 as pdf
+
+    with closing(pdf.PdfDocument(body)) as document:
+        if (len(document) != expected_pages or pdf.raw.FPDF_GetSecurityHandlerRevision(document) != -1):
+            raise DocumentGate("pdfium_structure")
+        xref = pdf.raw.FPDF_DocumentHasValidCrossReferenceTable(document)
+        if xref not in (0, 1):
+            raise DocumentGate("pdfium_structure")
+    result = subprocess.run(
+        ["pdfinfo", "-"], input=body, timeout=30, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+    )
+    if (result.returncode or len(result.stdout) > 65536 or len(result.stderr) > 65536
+            or re.findall(rb"^Pages:\s*([0-9]+)\s*$", result.stdout, re.M) != [str(expected_pages).encode()]
+            or re.findall(rb"^Encrypted:\s*(\w+)", result.stdout, re.M) != [b"no"]):
+        raise DocumentGate("poppler_structure")
+    return {"pdfium_xref_valid": bool(xref), "poppler_warnings": bool(result.stderr),
+            "pages_confirmed": expected_pages}
 
 
 def _ascoli(pdf, cfg, evidence=None):

@@ -89,6 +89,36 @@ e la riduzione di `remaining_pages` rispetto a `FIRST`. A parità di conteggi
 l'impronta deve essere identica. Una diversa impronta iniziale richiede
 l'esame della discordanza prima di accettare nuove coordinate.
 
+## Rifiuto del controllo aggiuntivo ad Ascoli Piceno
+
+Il [primo tentativo](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52443589973/job/162232365535)
+ha verificato i 25 originali. La condizione di rifiuto del secondo lettore
+ha fermato il calcolo per le due serie di Ascoli Piceno. Quel messaggio
+non distingue richiesta di password, conteggio pagine e riparazione automatica.
+La misura nazionale resta quella della [prima mappa](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52435164117/job/162204300237)
+finché non si completa una nuova esecuzione.
+
+Il lettore ora comunica la causa esatta. Un documento bloccato o un
+disaccordo sul numero di pagine arresta ancora il calcolo. Se PyMuPDF
+ricostruisce una struttura, nessun campo della ricostruzione è utilizzabile.
+Per le due serie di Ascoli la prova aggiuntiva può documentare questo
+rifiuto con `supplement_veto` solo se tutte le condizioni seguenti sono vere.
+
+1. La prima mappa della serie coincide integralmente con l'impronta di
+   #1024. Restano 468 rettangoli e 76 sole pagine per le iscritte, 53 e 4
+   per le domande.
+2. PDFium e Poppler leggono separatamente gli stessi byte originali senza
+   password e confermano le 110 o le 9 pagine attese. Conservare il
+   riscontro strutturale di PDFium e la presenza di avvisi di Poppler.
+3. Si conservano solo i risultati di #1024 per quella serie. La mappa deve
+   restare identica e l'incremento dichiarato deve essere zero anche
+   nell'importazione indipendente del cruscotto.
+
+Un rifiuto documentato rimane un limite della precisione raggiungibile.
+La prova non riscrive il PDF, non estrae informazioni personali nei log
+e non amplia i diritti di accesso. Qualunque altro errore di lettura o
+riscontro incompleto lascia la serie sospesa e il job fallito.
+
 ## Riproduzione
 
 Richiedere `[row-precision]` sul messaggio del merge autorizzato nel
