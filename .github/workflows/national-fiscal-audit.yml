@@ -63,6 +63,8 @@ on:
       - 'tests/test_fiscal_udine_grid.py'
       - 'tests/test_fiscal_pdf_dates.py'
       - 'tests/test_fiscal_long_pdf_grids.py'
+      - 'tests/test_fiscal_access_candidates.py'
+      - 'tests/test_fiscal_activity_groups.py'
       - 'tests/test_fiscal_notice_links.py'
       - 'tests/test_fiscal_successor_trials.py'
       - 'tests/test_paired_edition_alignment.py'
@@ -143,6 +145,8 @@ on:
       - 'tests/test_fiscal_udine_grid.py'
       - 'tests/test_fiscal_pdf_dates.py'
       - 'tests/test_fiscal_long_pdf_grids.py'
+      - 'tests/test_fiscal_access_candidates.py'
+      - 'tests/test_fiscal_activity_groups.py'
       - 'tests/test_fiscal_notice_links.py'
       - 'tests/test_fiscal_successor_trials.py'
       - 'tests/test_paired_edition_alignment.py'
@@ -203,7 +207,7 @@ jobs:
           fi
           command -v pdftotext && command -v pdfinfo
       - name: Verify the three pinned public products once before the access comparisons
-        if: github.event_name == 'push' && (contains(github.event.head_commit.message, '[mixed-access]') || contains(github.event.head_commit.message, '[partial-sources]') || contains(github.event.head_commit.message, '[access-dossier]'))
+        if: github.event_name == 'push' && (contains(github.event.head_commit.message, '[mixed-access]') || contains(github.event.head_commit.message, '[partial-sources]') || contains(github.event.head_commit.message, '[access-dossier]') || contains(github.event.head_commit.message, '[access-candidates]'))
         run: PYTHONPATH=src:scripts python scripts/fiscal_mixed_access.py "$RUNNER_TEMP/selected/registry.json"
       - name: Pin the public archive size index for the requested offline position check
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[archive-locations]')

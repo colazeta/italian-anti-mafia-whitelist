@@ -302,7 +302,7 @@ def _summary(counts, categories, total):
     return {k: None if k in masked else counts[k] for k in categories}
 
 
-def run(store, path, current, supplement):
+def run(store, path, current, supplement, *, activity=None):
     """Check all denominators before returning any counts. Never export rows or exceptions."""
     fixed = dict(publication_approved=False, recoverable_cards=None, decision_only_cards=None,
                  writes=0, approvals=0, publications=0)
@@ -328,10 +328,17 @@ def run(store, path, current, supplement):
             for cohort in repeated:
                 reasons[_split([fields[_position(row)] for row in cohort])] += len(cohort)
             stage = "balance"
-            return dict(fixed, status="compared", series=6, selected=2518, cards=921,
-                        one_to_one=509, equal_multiplicity=412, minimal=1597, detailed=85088,
-                        single_pair=112, repeated=521, headings=_summary(headings, SINGLE, 112),
-                        reasons=_summary(reasons, REPEATED, 521))
+            report = dict(fixed, status="compared", series=6, selected=2518, cards=921,
+                          one_to_one=509, equal_multiplicity=412, minimal=1597, detailed=85088,
+                          single_pair=112, repeated=521, headings=_summary(headings, SINGLE, 112),
+                          reasons=_summary(reasons, REPEATED, 521))
+            if activity is not None:
+                import fiscal_activity_groups
+
+                stage = "activities"
+                _require(type(activity) is dict and not activity)
+                activity.update(fiscal_activity_groups.run(report, copies, targets, repeated, fields))
+            return report
     except (Exception, SystemExit) as exc:
         lines = [frame.lineno for frame in traceback.extract_tb(exc.__traceback__) if frame.filename == __file__]
         return dict(fixed, status="held_"+stage, local_lines=lines[-3:])
