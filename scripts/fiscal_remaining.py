@@ -1,18 +1,22 @@
 """Additional bounded replays for the protected national fiscal audit."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 from datetime import date, datetime
+from io import BytesIO
 from pathlib import Path
+import re
 from tempfile import TemporaryDirectory
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile
 
 from depth_workbooks import require, checked, PAIRS, pins, CaptureCatalogue, load_catalogued_capture
 
 
-def rieti(raw):
+def rieti(raw, *, trace=None):
     import depth_rieti as r
     grid = r._grid(raw, "applicant")
     keys, _, _ = r._applications(grid)
-    rows, shapes, hidden, formulas, errors, _ = grid
-    _, columns = r._header(rows, shapes, "applicant")
+    rows, shapes, hidden, formulas, errors, clean = grid
+    header, columns = r._header(rows, shapes, "applicant")
     cf, vat = columns["tax_code"], columns["vat_number"]
     groups = defaultdict(list)
     for i, row in enumerate(rows[15:], 15):
@@ -21,13 +25,17 @@ def rieti(raw):
         key = (r.prior.clean(row[0]), r.prior.clean(row[1]), row[7].date())
         if key in keys:
             require(i not in errors and all((i, j) not in hidden and (i, j) not in formulas for j in (cf, vat)))
-            groups[key].append((row[0], row[cf], row[vat]))
+            groups[key].append((i, (row[0], row[cf], row[vat])))
     require(set(groups) == keys and len(keys) == r._APPROVED)
     result = []
     for group in groups.values():
-        require(len(set(group)) == 1)
-        name, first, second = group[0]
+        require(len({fields for _, fields in group}) == 1)
+        name, first, second = group[0][1]
         result.append((name, (first, second)))
+    if trace is not None:
+        require(trace == {})
+        trace.update(groups=list(groups.values()), columns=columns, header=header,
+                     labels=rows[header], hidden=hidden, clean=clean)
     return {"applicant": result}
 
 
@@ -94,7 +102,8 @@ def capture_date_matches(item, manifest, receipt):
             and receipt["catalogue_record_sha256"] == "3ec33248ec2f986351daf8beffde737c4b8bf6b228b365c8323333aa21066115")
 
 
-def replay(store, area, series):
+def replay(store, area, series, *, trace=None):
+    require(trace is None or area == "rieti" and trace == {})
     selected = {s["population_scope"]: s for s in series if s["authority_key"] == area}
     if area in ("sondrio", "varese"):
         groups, digests = paired(area, store)
@@ -138,7 +147,7 @@ def replay(store, area, series):
                     and item["source_url"] == proof["resource_url"]
                     and capture_date_matches(item, proof, receipts[0 if role == "listed" else -1]))
         if area == "rieti":
-            groups = rieti(docs[-1])
+            groups = rieti(docs[-1], trace=trace)
         elif area == "novara":
             groups = novara(*docs)
         elif area == "la-spezia":
@@ -160,4 +169,115 @@ def replay(store, area, series):
         for name, value in entries:
             require(isinstance(name, str) and name.strip())
             output.append(dict(item, name=name, identifier_field_raw=cells(value)))
+    if trace is not None:
+        require(sum(1 for s in series if s["authority_key"] == area) == 1)
+        trace.update(item=selected["applicant"], manifest=evidence[-1], receipt=receipts[-1])
     return output
+
+
+# Rieti application series from the public 21 December selection. The old
+# national projection deliberately retains only strings and has no column roles.
+RIETI_SELECTION = "3d72c2694c7721f92fd10ee3d7459d22e1b10fee9c6d639ad53721a0e0dd1290"
+
+
+def _integer_literals(clean):
+    """Only direct integers in the already checked sheet, without any formatting repair."""
+    with ZipFile(BytesIO(clean)) as archive:
+        sheet = ET.fromstring(archive.read("xl/worksheets/sheet1.xml"))
+        styles = ET.fromstring(archive.read("xl/styles.xml"))
+    numbers = {x.get("numFmtId"): x.get("formatCode") for x in styles.findall("{*}numFmts/{*}numFmt")}
+    allowed = {str(i) for i, x in enumerate(styles.find("{*}cellXfs"))
+               if numbers.get(x.get("numFmtId", "0"), x.get("numFmtId", "0")) in
+               {"0", "1", "49", "General", "@", "00000000000"}}
+    return {c.get("r"): c.findtext("{*}v") for c in sheet.iterfind(".//{*}c")
+            if c.get("t", "n") == "n" and c.get("s", "0") in allowed
+            and c.find("{*}f") is None and len(c.findall("{*}v")) == 1
+            and re.fullmatch("[0-9]{11}", c.findtext("{*}v") or "")}
+
+
+def _literal(role, value, addresses, integers):
+    from white_list_archive.publishing import companies
+    from white_list_archive.semantic.fiscal_audit import valid_cf
+
+    if type(value) is int:
+        token = str(value)
+        if any(integers.get(cell) != token for cell in addresses):
+            return None
+    elif type(value) is str:
+        token = value.strip(" \t\r\n\u00a0")
+        if not token.isascii():
+            return None
+    else:
+        return None
+    if companies.valid_number(token) or role == "cf" and valid_cf(token.upper()):
+        return dict(role=role, cells=addresses, raw=value, literal=token)
+    return None
+
+
+def _rieti_fields(trace, rows):
+    """Keep the original row groups and all one-based locators, without secondary fields."""
+    from white_list_archive.semantic import fiscal_audit as fiscal
+
+    columns, header = trace["columns"], trace["header"]
+    require(columns["name"] == 0 and columns["registered_office"] == 1)
+    roles = {"cf": columns["tax_code"], "vat": columns["vat_number"]}
+    require(not any((header, j) in trace["hidden"] for j in columns.values()))
+    integers = _integer_literals(trace["clean"])
+    labels = {role: dict(cell=f"{chr(65+j)}{header+1}", text=trace["labels"][j])
+              for role, j in roles.items()}
+    fields, counts = [], Counter()
+    for group, row in zip(trace["groups"], rows, strict=True):
+        name, first, second = group[0][1]
+        require(row == dict(trace["item"], name=name, identifier_field_raw=cells((first, second))))
+        before = fiscal.measure([row])
+        retained = []
+        for n, (role, column) in enumerate(roles.items(), 1):
+            addresses = [f"{chr(65+column)}{i+1}" for i, _ in group]
+            values = [values[n] for _, values in group]
+            if any(type(value) is not type(values[0]) for value in values):
+                continue
+            field = _literal(role, values[0], addresses, integers)
+            if field:
+                retained.append(field)
+                counts[role] += not before[role+"_valid"]
+        if retained:
+            fields.append(dict(rows=[i+1 for i, _ in group], fields=retained))
+            counts["newly_valid"] += not before["valid_rows"]
+    return labels, fields, counts
+
+
+def retain_rieti(store, trace, supplement):
+    """Retain a disjoint, literal column projection. Never replace the frozen fiscal series."""
+    from recover_five_cells import _retain
+    from white_list_archive.publishing import companies
+    from white_list_archive.semantic import fiscal_audit as fiscal
+
+    item, receipt, manifest = trace["item"], trace["receipt"], trace["manifest"]
+    require(companies.digest(companies.encode(item)) == RIETI_SELECTION
+            and (receipt["source_key"], receipt["capture_id"]) == PAIRS["rieti"][-1]
+            and receipt["sha256"] == item["sha256"] == manifest["sha256"]
+            and receipt["byte_size"] == manifest["byte_size"]
+            and re.fullmatch("[0-9a-f]{64}", receipt["catalogue_record_sha256"]))
+    rows = [r for r in supplement if r["authority_key"] == "rieti"]
+    require(len(rows) == item["presences"])
+    labels, fields, counts = _rieti_fields(trace, rows)
+    require(fields)
+    payload = dict(schema_version=1, method="rieti_applicant_columns_v1",
+                   selection=item, original_bytes=manifest["byte_size"], captured_at=manifest["captured_at"],
+                   capture_source_key=receipt["source_key"], capture_id=receipt["capture_id"],
+                   catalogue_record_sha256=receipt["catalogue_record_sha256"],
+                   sheet="xl/worksheets/sheet1.xml", headers=labels, positions=fields,
+                   binding_approved=False, publication_approved=False)
+    snapshot, reused = _retain(store, payload)
+    # Do not expose a small increase or make a small remainder recoverable.
+    old = fiscal.measure(rows)
+
+    def gain(key, total):
+        delta = counts[key]
+        require(0 <= delta <= total)
+        return None if 0 < delta < 10 or 0 < total-delta < 10 else delta
+
+    return dict(presences=len(rows), snapshot=snapshot, reused=reused, publications=0,
+                added_cf=gain("cf", len(rows)-old["cf_valid"]),
+                added_vat=gain("vat", len(rows)-old["vat_valid"]),
+                newly_valid=gain("newly_valid", len(rows)-old["valid_rows"]))

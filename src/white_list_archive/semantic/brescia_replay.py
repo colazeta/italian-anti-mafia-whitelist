@@ -417,6 +417,16 @@ def _bound_markers(message, *markers):
         raise SystemExit("Unverified protected fiscal comparison")
 
 
+def _rieti_trace(message):
+    marker = "[rieti-columns]"
+    if marker not in message:
+        return None
+    _bound_markers(message, marker)
+    if message.count("[") != 1 or message.count("]") != 1:
+        raise SystemExit("Require the Rieti request on its own")
+    return {}
+
+
 def _brescia_inputs():
     if os.getenv("GITHUB_EVENT_NAME") == "push" and os.getenv("GITHUB_REF") == "refs/heads/main":
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
@@ -710,11 +720,16 @@ def run(path):
             continue
         supplement.extend(added)
         print("Workbook audited", area, len(added))
+    trusted = os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main"
+    commit = (json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}) if trusted else {}
+    message = commit.get("message", "")
+    rieti_trace = _rieti_trace(message) if trusted else None
     import fiscal_remaining
     for area in fiscal_remaining.AREAS:
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                added = fiscal_remaining.replay(field_source, area, current)
+                options = dict(trace=rieti_trace) if area == "rieti" and rieti_trace is not None else {}
+                added = fiscal_remaining.replay(field_source, area, current, **options)
         except Exception as exc:
             import traceback
             lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
@@ -723,9 +738,6 @@ def run(path):
             continue
         supplement.extend(added)
         print("Series audited", area, len(added))
-    trusted = os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main"
-    commit = (json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}) if trusted else {}
-    message = commit.get("message", "")
     html_inputs = {} if trusted and "[html-cells]" in _readback_markers(message) else None
     import fiscal_final
     for area in fiscal_final.AREAS:
@@ -750,6 +762,17 @@ def run(path):
     checks, held = _fiscal_reviews(store, current, path, supplement, strict=strict)
     blocked.extend(held)
     main(path, supplement=supplement, incomplete=bool(blocked), reviews=checks)
+    if rieti_trace is not None:
+        try:
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                retained = fiscal_remaining.retain_rieti(store, rieti_trace, supplement)
+        except Exception as exc:
+            print("Rieti columns held", type(exc).__name__)
+            blocked.append("rieti-columns")
+        else:
+            print("Rieti columns", json.dumps(retained, sort_keys=True))
+        finally:
+            rieti_trace.clear()
     blocked.extend(_field_checks(markers, field_source, store, path, current, supplement))
     if trusted:
         blocked.extend(_fiscal_diagnostics(message, store, path, current, supplement))
