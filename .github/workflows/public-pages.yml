@@ -18,6 +18,7 @@ on:
       - 'scripts/replay_companies.py'
       - 'tests/companies_browser.cjs'
       - 'tests/registry_index.cjs'
+      - 'tests/registry_network.cjs'
       - 'tests/portal_accessibility.cjs'
       - 'tests/test_company_index.py'
       - 'data/source_registry/prefecture_robots.json'
@@ -58,6 +59,7 @@ on:
       - 'scripts/replay_companies.py'
       - 'tests/companies_browser.cjs'
       - 'tests/registry_index.cjs'
+      - 'tests/registry_network.cjs'
       - 'tests/portal_accessibility.cjs'
       - 'tests/test_company_index.py'
       - 'data/source_registry/prefecture_robots.json'
@@ -244,6 +246,7 @@ jobs:
           node tests/public_snapshot_browser.cjs
           node tests/companies_browser.cjs
           node tests/registry_index.cjs
+          node tests/registry_network.cjs
           node tests/portal_accessibility.cjs
           node tests/live_screenshots.cjs
       - name: Save rendered acceptance evidence

@@ -263,3 +263,179 @@ coincide ancora integralmente. Verificare su Pages la revisione, le
 dimensioni, i due percorsi di consultazione, i filtri e i download.
 Per ritirare la modifica basta ripristinare lo script con una PR
 verificata. Nessun prodotto dati da rigenerare.
+
+## Primo accesso da un collegamento diretto
+
+Il controllo per [#764](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/764)
+parte da sei misure online già disponibili per ciascuna delle versioni
+[#1035](https://github.com/colazeta/italian-anti-mafia-whitelist/pull/1035)
+e [#1041](https://github.com/colazeta/italian-anti-mafia-whitelist/pull/1041).
+Il tempo mediano dall’avvio della navigazione alla verifica della prima riga
+è stato 2.450,5 ms per la prima e, in tre giri distinti, 3.577, 3.794,5 e
+3.118 ms per la seconda. Solo l’ultimo giro distingue le fasi. Il browser
+ha ricevuto 2.296.240 byte per i 22.238.078 byte di `companies.json`.
+
+| Fase dell’ultimo giro | Minimo in ms | Mediana in ms | Massimo in ms |
+|---|---:|---:|---:|
+| Avvio della richiesta dall’inizio della navigazione | 450 | 844 | 2.078 |
+| Dalla richiesta al primo byte | 51 | 86 | 245 |
+| Dal primo all’ultimo byte | 310 | 593 | 1.699 |
+| Dall’ultimo byte al riscontro del browser | 1.150 | 1.676 | 2.119 |
+
+Le mediane di fase sono indipendenti. L’ultima fase include anche
+l’attesa della verifica automatica. Mancano i tempi delle singole risorse
+per il confronto online precedente. Non si può attribuire la differenza
+all’indice, a uno script specifico o alla rete.
+
+### Percorso delle richieste
+
+La pagina dà precedenza ad `app.js`, già usato in ogni sezione. Lo esegue
+dopo i controlli dell’interfaccia, prima dei quattro script ausiliari.
+Solo un collegamento esplicito a `#registry`, `#societa` o ai rispettivi
+percorsi territoriali validi avvia anche la proiezione e `companies.js`
+durante il caricamento degli altri script. Il codice di avvio e quello di
+navigazione usano lo stesso riconoscimento del percorso e la stessa richiesta.
+La chiamata conserva `no-cache` e la verifica delle date resta affidata
+a `summary.js`. L’inizializzazione della vista rilegge l’indirizzo dopo
+l’esecuzione degli script. Un errore anticipato della proiezione rimane
+disponibile per mostrare «Riprova» senza una seconda richiesta automatica.
+
+Gli indirizzi senza frammento, con frammento sconosciuto o malformato
+e i collegamenti diretti a `#main-content` aprono la Panoramica. Prima
+i frammenti non riconosciuti aprivano il Registro. «Vai al contenuto»
+conserva la sezione e la voce di cronologia. Il collegamento installato
+`#registry` e i percorsi territoriali conservano la selezione. La vista
+Società resta consultabile senza il manifesto nazionale e non richiede
+`minime.json`. Le statistiche aggregate mantengono il proprio controllo
+di integrità. Per l’archivio storico resta necessaria la conferma.
+
+### Compatibilità della cache
+
+Il precaricamento e lo script usano entrambi `app.js?boot=2`. La chiave
+separa questo avvio da quello precedente, che richiedeva gli ausiliari
+già eseguiti. Il file sul disco resta `app.js`. La [verifica delle
+schermate](../../tests/live_screenshots.cjs) richiede una sola chiamata
+all’indirizzo aggiornato e confronta i byte con quel file.
+
+Su HTTP locale si è aperta prima la pagina di `22416a0` su `#privacy`,
+mantenendo lo script in cache per un’ora e ricaricando l’HTML a ogni
+apertura. Con gli ausiliari ritardati e la pagina nuova senza cambio
+di chiave, Chromium ha riusato il vecchio script in dieci casi su dieci.
+Taranto, elezioni, monitoraggio e statistiche non hanno aperto la vista
+richiesta. Il percorso malformato `#registry/prova/extra` ha tentato di
+richiedere la proiezione. Il server ha bloccato la richiesta.
+
+Con `?boot=2`, i dieci percorsi hanno superato la stessa prova con un
+solo trasferimento del nuovo script e nessun riuso di quello precedente.
+È riuscita anche la combinazione tra vecchia pagina e nuovo script.
+Oltre ai cinque casi indicati, il controllo copre Privacy, Registro,
+Società, Archivio e Storico. Le ultime due viste hanno chiesto conferma
+senza caricare i file nominativi. Le schede erano sintetiche. La prova
+riguarda la cache del browser e lascia da verificare la risposta su Pages.
+
+### Controlli ripetibili su HTTP locale
+
+Usare la build completa con la firma di integrità delle statistiche.
+La [prova di rete](../../tests/registry_network.cjs) trattiene lo script
+di riepilogo fino alla risposta della proiezione sintetica, quindi controlla
+l’ordine effettivo delle richieste senza soglie temporali. Verifica anche
+l’errore anticipato, la mancata disponibilità del manifesto o dello script,
+il cambio di sezione durante l’attesa, il ritorno e il collegamento per
+saltare la navigazione. Blocca destinazioni esterne e file storici.
+Poiché l’intercettazione delle richieste disattiva la cache di Chromium,
+la prova automatica simula la vecchia risposta solo all’indirizzo senza
+parametro. Il controllo negativo rileva un avvio prima degli ausiliari.
+La pagina corrente deve usare esclusivamente la nuova chiave, attendere
+gli ausiliari e mostrare il confronto di Taranto senza scaricare schede.
+
+```bash
+export PUBLIC_SITE_URL=http://127.0.0.1:8765/
+node tests/registry_network.cjs
+base=$(mktemp -d)
+git show b541d1f:public-site/app.js > "$base/app.js"
+git show b541d1f:public-site/index.html > "$base/index.html"
+BASELINE_REGISTRY_DIR="$base" REGISTRY_ROUNDS=2 node tests/registry_network.cjs
+```
+
+La modalità facoltativa appaiata usa la proiezione pubblica completa.
+Cambia solo i due file della pagina, intercettati in entrambe le versioni.
+Alterna l’ordine delle prove con contesti nuovi e cache disattivata,
+alle sei larghezze precedenti. Verifica per ogni coppia il contenuto della
+prima pagina, le righe visibili, la copertura e la richiesta unica dei tre
+prodotti del Registro. Confronta il profilo locale con uno in cui si aggiungono
+400 ms prima di inoltrare la richiesta di `summary.js` e 500 ms per
+`companies.json`. I ritardi servono a isolare la sovrapposizione delle
+richieste. Non sono una stima del traffico su Pages.
+
+### Risultati locali del 29 dicembre 2026
+
+Queste misure precedono la separazione delle chiavi di cache.
+Chromium Headless Shell 140.0.7339.16 e Playwright 1.55.0, due giri per
+profilo, carico concorrente variabile, nessuna esclusione. I due file per
+il confronto provengono da `b541d1f`, con i controlli di accessibilità.
+La proiezione conserva l’impronta indicata sopra. Il secondo passaggio
+serve su HTTP locale gli stessi dati con `Content-Encoding: gzip` a livello
+6, per un corpo di 2.266.148 byte. I due file sostituiti per il confronto
+restano senza compressione in entrambe le versioni.
+
+I valori prima e dopo sono mediana e massimo osservato in millisecondi.
+Con 12 coppie il massimo corrisponde al 95° percentile con arrotondamento
+del rango per eccesso. La variazione è la mediana delle singole differenze
+appaiate. La schermata usa il secondo frame dopo l’inserimento della prima
+scheda, come nella misura locale precedente.
+
+| Trasferimento | Ritardo aggiunto | Fase | Prima | Dopo | Variazione appaiata | Diminuzioni |
+|---|---|---|---:|---:|---:|---:|
+| Integrale | Nessuno | Avvio richiesta | 161 / 242 | 137 / 419 | −35 | 8/12 |
+| Integrale | Nessuno | Prima schermata | 1.750 / 2.405 | 1.787 / 3.145 | −58 | 6/12 |
+| Integrale | Sì | Avvio richiesta | 560 / 842 | 105 / 157 | −440 | 12/12 |
+| Integrale | Sì | Prima schermata | 2.646 / 3.362 | 2.147 / 2.774 | −433 | 10/12 |
+| Gzip | Nessuno | Avvio richiesta | 158 / 316 | 129 / 506 | −3 | 6/12 |
+| Gzip | Nessuno | Prima schermata | 1.819 / 2.134 | 1.640 / 2.532 | −46 | 6/12 |
+| Gzip | Sì | Avvio richiesta | 541 / 1.222 | 177 / 502 | −341 | 11/12 |
+| Gzip | Sì | Prima schermata | 2.791 / 3.916 | 2.364 / 2.905 | −517 | 11/12 |
+
+Con i ritardi controllati la richiesta parte prima della fine di
+`summary.js` in 24 casi su 24, contro zero in precedenza. Senza ritardi
+aggiunti la sovrapposizione si osserva in quattro casi su 24. In questi
+due profili la prima schermata migliora nella metà delle coppie e i massimi
+aumentano. L’effetto dimostrato riguarda quindi l’attesa di uno script
+lento. Resta da verificare la distribuzione effettiva su Pages.
+
+La verifica di accesso ha coperto anche le statistiche con riepilogo
+indisponibile, il cambio di rotta dopo un errore e il nuovo tentativo.
+Sono passate le 324 pagine della prova sintetica dell’indice, sette prove
+offline dello storico e 72 controlli mirati del portale, delle statistiche
+e dei riscontri documentali. Per il ritiro ripristinare insieme pagina
+e script in una PR verificata. Nessuna rigenerazione dei dati.
+
+### Misure di conferma con la chiave di cache definitiva
+
+Ripetizione del profilo gzip il 29 dicembre, stessa procedura, due
+giri appaiati per larghezza e per profilo, nessuna esclusione. I due
+file di confronto di `b541d1f` coincidono con quelli di `22416a0`.
+Le colonne dei tempi indicano mediana e 95° percentile in millisecondi.
+Con dodici coppie il 95° percentile è il massimo della serie.
+
+| Ritardo aggiunto | Fase | Prima | Dopo | Variazione appaiata | Diminuzioni |
+|---|---|---:|---:|---:|---:|
+| Nessuno | Avvio richiesta | 199 / 665 | 163 / 393 | −21 | 7/12 |
+| Nessuno | Prima schermata | 2.460 / 5.171 | 2.337 / 3.876 | −424 | 8/12 |
+| Sì | Avvio richiesta | 545 / 1.123 | 160 / 1.083 | −395 | 9/12 |
+| Sì | Prima schermata | 2.946 / 4.706 | 2.855 / 3.824 | −177 | 10/12 |
+
+La richiesta anticipa l’esecuzione di `summary.js` in 11/12 coppie con
+ritardo, in 1/12 senza ritardo, in nessun caso nella versione precedente.
+Il tempo di elaborazione successivo allo scaricamento resta variabile.
+Nel profilo con ritardo la sua mediana è salita da 1.227 a 1.588 ms.
+Per valutare Pages occorre una misura distinta dopo la distribuzione.
+
+Il primo giro di `portal_accessibility.cjs` sotto carico concorrente si è
+fermato in attesa dello scorrimento orizzontale da tastiera. Con i medesimi
+file, in esecuzione separata, sono passate tutte le sei larghezze in entrambi
+i temi. Una verifica aggiuntiva dello scorrimento con freccia destra ha
+superato 200/200 prove. Dieci ripetizioni per larghezza (768, 820, 980,
+1.280 e 1.440 px), velocità di CPU ordinaria e rallentamento di tre volte,
+pressione sul contenitore oppure focus esplicito seguito da due frame
+e pressione da tastiera. L’attesa iniziale rimane un episodio da osservare.
+I controlli e i tempi massimi esistenti sono invariati.
