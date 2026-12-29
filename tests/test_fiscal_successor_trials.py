@@ -343,9 +343,14 @@ def test_protected_brindisi_handoff_follows_public_checks_and_is_read_only():
     steps = review.split("\n      - name: ")
     pre, = [s for s in steps if "python scripts/fiscal_mixed_access.py" in s]
     step, = [s for s in steps if "python scripts/fiscal_successor_trials.py" in s]
-    for part in (step, pre):
-        assert f"\n        if: {when}\n" in part
-        assert "recover_five_cells" not in part
+    hold = "contains(github.event.head_commit.message, '[brindisi-holds]')"
+    assert f"\n        if: {when} || {hold}\n" in pre
+    assert f"\n        if: {when}\n" in step
+    assert "recover_five_cells" not in step + pre
+    install, = [s for s in steps if "PyMuPDF==1.26.6" in s]
+    assert hold in install and "AWS_ACCESS_KEY_ID" not in install
+    assert review.index("PyMuPDF==1.26.6") < review.index("public_snapshot restore")
+    assert review.index("scripts/fiscal_mixed_access.py") < review.index("scripts/fiscal_brindisi_holds.py")
     assert "AWS_ACCESS_KEY_ID" in step and "AWS_ACCESS_KEY_ID" not in pre
     assert pre.count("git merge-base --is-ancestor") == 2 and "origin/robot-state" in pre
     assert pre.index("public_snapshot restore") < pre.index("scripts/fiscal_mixed_access.py")
