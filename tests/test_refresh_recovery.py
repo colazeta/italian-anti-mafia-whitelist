@@ -1,10 +1,12 @@
 """Race between the source push and the national census on 26 December."""
+import ast
 from contextlib import redirect_stdout
 import importlib.util
 from io import StringIO
 import json
 import os
 from pathlib import Path
+import re
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -21,6 +23,68 @@ def producer(**overrides):
                 event="workflow_run", head_repository={"full_name": "owner/project"},
                 status="completed", conclusion="failure", id=21, run_attempt=1, head_sha="b"*40)
     return dict(data, **overrides)
+
+
+def preparation_modules():
+    """Follow static project imports, including local and relative imports."""
+    workflow = Path(".github/workflows/reviewed-successors.yml").read_text()
+    pending = {Path(p) for p in re.findall(r"python (scripts/\w+\.py)", workflow)}
+    for module in re.findall(r"python -m (white_list_archive[.\w]+)", workflow):
+        pending.add(Path("src", *module.split(".")).with_suffix(".py"))
+    pending.update(Path("src/white_list_archive").rglob("__init__.py"))
+    seen = set()
+    while pending:
+        path = pending.pop()
+        seen.add(path)
+        source = path.read_text()
+        yield path, source
+        package = ".".join(path.parts[1:-1])
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.Import):
+                names = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                base = importlib.util.resolve_name("." * node.level + (node.module or ""), package)
+                names = [base, *(base + "." + alias.name for alias in node.names)]
+            else:
+                continue
+            for name in names:
+                parts = name.split(".")
+                if parts[0] == "white_list_archive":
+                    target = Path("src", *parts).with_suffix(".py")
+                elif len(parts) == 1 or parts[0] == "scripts":
+                    target = Path("scripts", parts[-1] + ".py")
+                else:
+                    continue
+                if target not in seen and target.is_file():
+                    pending.add(target)
+
+
+def test_preparation_does_not_depend_on_the_excluded_readbacks():
+    modules = dict(preparation_modules())
+    assert {Path("scripts/coverage_census.py"), Path("scripts/reviewed_successors.py"),
+            Path("src/white_list_archive/acquisition/release_readiness.py")} <= modules.keys()
+    assert not set(map(Path, ops.INDEPENDENT_READBACKS)).intersection(modules)
+    for path, source in modules.items():
+        assert "source_population_evidence" not in source, path
+        if path.name == "stage_reviewed_national_candidate.py":
+            # Only proposals read the catalogue. The census enters through
+            # run_private_trials, which exits before creating a proposal.
+            functions = {f.name: f for f in ast.parse(source).body if isinstance(f, ast.FunctionDef)}
+            source = source.replace(ast.get_source_segment(source, functions["companion_files"]), "")
+            assert "stage(path, None, trial_only=True)" in ast.unparse(functions["run_private_trials"])
+            stage = functions["stage"]
+            guard, = [node for node in ast.walk(stage) if isinstance(node, ast.If)
+                      and ast.unparse(node.test) == "trial_only" and isinstance(node.body[-1], ast.Return)]
+            proposal, = [node for node in ast.walk(stage) if isinstance(node, ast.Call)
+                         and ast.unparse(node.func) == "propose_review_inputs"]
+            assert guard.end_lineno < proposal.lineno
+            assert source.count("companion_files(") == 1
+            assert "companion_files(" in ast.unparse(functions["propose_review_inputs"])
+        elif "stage_reviewed_national_candidate" in source:
+            assert path.name == "coverage_census.py"
+            assert source.count("stage_reviewed_national_candidate") == 1
+            assert "from stage_reviewed_national_candidate import run_private_trials\n" in source
+        assert "catalog.csv" not in source, path
 
 
 class Recovery(unittest.TestCase):
@@ -191,7 +255,31 @@ class Recovery(unittest.TestCase):
         self.assertTrue(triggered("data/publication/archive_trials/example.json"))
         self.assertTrue(triggered("data/publication/public_snapshot.json"))
         self.assertTrue(triggered("src/white_list_archive/publishing/observations.py"))
-        self.assertFalse(triggered("data/source_registry/reviewed_capture_bindings.json"))
+        binding = "data/source_registry/reviewed_capture_bindings.json"
+        robots = Path(".github/workflows/prefecture-robots.yml").read_text()
+        self.assertIn(f"      - '{binding}'", robots.split("  schedule:")[0])
+        # Exact set of preparation-relevant changes in #985 and #993.
+        changes = {binding, "data/catalog.csv", "data/monitoring/source_population_evidence.csv",
+                   "data/monitoring/source_population_evidence.json"}
+        self.assertFalse(any(map(triggered, changes)))
+        audits = [Path(f".github/workflows/national-{name}.yml").read_text().split("  push:")[1]
+                  for name in ("semantic-census", "fiscal-audit")]
+        audit_paths = [line.strip()[3:-1] for audit in audits for line in audit.split("permissions:")[0].splitlines()
+                       if line.strip().startswith("- '")]
+        for path in ops.INDEPENDENT_READBACKS:
+            self.assertIn("!" + path, patterns)
+            self.assertFalse(triggered(path), path)
+            if path.endswith(".py") and Path(path).is_file():
+                self.assertTrue(any(fnmatchcase(path, pattern) for pattern in audit_paths), path)
+        for path in ("data/monitoring/national_coverage.json",
+                     "data/monitoring/source_population_evidence_v2.json",
+                     "src/white_list_archive/semantic/locator_replay_v2.py",
+                     "src/white_list_archive/semantic/fiscal_audit.py",
+                     "src/white_list_archive/semantic/page_profiles.py",
+                     "src/white_list_archive/parsers/brescia_openxml.py",
+                     "scripts/stage_reviewed_national_candidate.py"):
+            self.assertTrue(any(map(triggered, changes | {path})), path)
+        self.assertIn('test "$(git rev-parse refs/remotes/origin/robot-state)" = "$ROBOT_STATE_REVISION"', source)
         self.assertFalse(triggered("scripts/operational_queues.py"))
         for path in ("scripts/national_quality.py", "scripts/verify_quality_snapshot.py"):
             self.assertFalse(triggered(path))

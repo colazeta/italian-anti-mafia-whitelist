@@ -18,6 +18,22 @@ on:
       # Quality readback consumes evidence and never produces archive inputs.
       - '!scripts/national_quality.py'
       - '!scripts/verify_quality_snapshot.py'
+      # A binding update also changes the catalogue and generated scope ledgers.
+      # These are checked separately. Do not race the fresh sweep on the old state.
+      - '!data/catalog.csv'
+      - '!data/monitoring/source_population_evidence.csv'
+      - '!data/monitoring/source_population_evidence.json'
+      # Independent historical and fiscal checks read the archive, not vice versa.
+      - '!scripts/replay_field_evidence.py'
+      - '!src/white_list_archive/semantic/locator_replay.py'
+      - '!src/white_list_archive/semantic/edition_positions.py'
+      - '!src/white_list_archive/semantic/office_positions.py'
+      - '!src/white_list_archive/semantic/table_positions.py'
+      - '!src/white_list_archive/semantic/position_contract.py'
+      - '!scripts/review_candidate_receipts.py'
+      - '!scripts/recover_candidate_cells.py'
+      - '!scripts/fiscal_name_evidence.py'
+      - '!src/white_list_archive/semantic/brescia_replay.py'
       # These four inputs already trigger a fresh sweep and both reports.
       - '!data/source_registry/reviewed_capture_bindings.json'
       - '!data/source_registry/prefecture_robots.json'
