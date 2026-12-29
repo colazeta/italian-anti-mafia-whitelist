@@ -94,3 +94,96 @@ L’aumento di 3.464 byte riguarda JS e CSS. Resta il costo iniziale dell’indi
 Con gli artefatti della build pubblica serviti da `public-site` eseguire `node tests/public_snapshot_browser.cjs` e
 `node tests/companies_browser.cjs`. Il primo riusa il registro caricato per verificare le sei larghezze senza ulteriori download.
 Ripetere la verifica sul dominio Pages dopo la distribuzione, confrontando i conteggi con gli artefatti di quella revisione.
+
+## Avvio e ricerca nel registro nazionale · 29 dicembre 2026
+
+Il profilo di avvio ha indicato due costi principali, la preparazione delle
+stringhe di ricerca e i confronti per l’ordinamento. Su 79.728 schede,
+52.767 ripetono esattamente il nome nella grafia originale. Il browser
+ora indicizza la stringa una sola volta e mantiene intatti i due valori
+per la scheda e il CSV. Le cifre si cercano solo nei campi originali.
+Se l’ultima parola numerica acquisisce una lettera, il registro riparte
+dall’insieme completo dei risultati ammessi dai filtri. Per esempio,
+`12` esclude una denominazione sintetica come «X A 1 2 B», mentre
+`12b` può trovarla anche quando la lettera viene aggiunta digitando.
+Le sezioni usano i numeri romani effettivamente presenti nella scheda.
+Le presenze minimizzate mantengono lo stesso peso nei conteggi. La mappa
+per spostarsi tra le schede serve solo negli ordinamenti in cui gruppi e
+schede possono essere intercalati.
+
+Le iniziali ASCII dividono le schede in gruppi di lavoro. Lo stesso
+confronto italiano con numeri, autorità e identificativo ordina ciascun
+gruppo, controlla i confini e inserisce gli altri nomi. In caso di
+sovrapposizione o parità tra gruppi si riparte dall’ordine originale con
+l’ordinamento stabile completo. La suite verifica parità con accenti,
+alias, cifre separate dalla punteggiatura e passaggio tra schede e
+presenze minimizzate in entrambi i versi.
+
+### Prova appaiata riproducibile
+
+Usare una build locale completa di *Public retro portal* sulla stessa
+selezione, incluso il catalogo territoriale generato. Servirla su HTTP
+locale con `public-site` come radice. Dalla radice del repository, con
+Playwright e Chromium della suite già disponibili, eseguire in Bash
+
+```bash
+base=$(mktemp)
+git show 04fa147:public-site/companies.js > "$base"
+BASELINE_COMPANIES_JS="$base" PUBLIC_SITE_URL=http://127.0.0.1:8765/ node tests/registry_performance.cjs
+```
+
+Il test usa solo il server locale e sostituisce in memoria il singolo
+script per entrambe le versioni. Tre ripetizioni per ciascuna larghezza,
+ordine alternato, nuovo contesto e cache disattivata a ogni apertura.
+Ogni coppia confronta i risultati iniziali e quelli di 15 eventi di
+ricerca con testo progressivo, punteggiatura, sezioni, esito vuoto e
+azzeramento. Una coppia confronta anche l’intero CSV ordinato fuori
+dalla finestra di misura. I file temporanei scaricati vengono eliminati.
+Il rapporto contiene solo aggregati e impronte degli ingressi.
+
+La prima scheda è l’inserimento di `#pos-list details` nel DOM.
+Due chiamate consecutive a `requestAnimationFrame` stimano quando la
+pagina ha avuto occasione di mostrare l’aggiornamento. La memoria è
+l’heap JavaScript dopo la sequenza e il recupero forzato della memoria
+inutilizzata. Il rallentamento CPU di Chromium non simula né la rete
+mobile né le caratteristiche di un dispositivo specifico. La prova
+richiede equivalenza dei risultati e dei download. I tempi dipendono
+dalla macchina e dal carico concorrente.
+
+### Risultato locale con 85.088 presenze
+
+Confronto con `04fa147` su Chromium Headless Shell 140.0.7339.16 e
+Playwright 1.55. L’indice ha 22.238.078 byte e impronta SHA-256
+`9979542168bc86255434b5813adc9afc1db81d6de8840666e505d1a68847f8fc`.
+Le misure sono indipendenti dalla prova di accessibilità precedente,
+che aveva una sequenza di ricerca diversa. Le colonne prima e dopo
+riportano mediana e 95° percentile. La variazione è la mediana delle
+differenze appaiate. L’ultima colonna conta le coppie migliorate sul totale.
+
+| CPU | Misura | Prima | Dopo | Variazione appaiata | Migliorate |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Normale | Prima scheda, ms | 1.486 / 2.022 | 1.147 / 1.538 | −288 | 16/18 |
+| Normale | Prima scheda dopo due frame, ms | 1.492,5 / 2.029 | 1.152 / 1.544 | −288 | 16/18 |
+| Normale | Ricerca sincrona, ms | 21 / 77 | 6,5 / 42 | −9 | 239/270 |
+| Normale | Ricerca dopo due frame, ms | 33 / 90 | 33 / 52 | −4 | 180/270 |
+| Normale | Heap JavaScript, KiB | 40.053 / 40.420 | 35.713 / 36.079 | −4.338 | 18/18 |
+| Rallentata 4× | Prima scheda, ms | 7.603 / 9.069 | 5.983 / 7.915 | −1.661 | 16/18 |
+| Rallentata 4× | Prima scheda dopo due frame, ms | 7.638 / 9.106 | 6.019,5 / 7.953 | −1.654,5 | 16/18 |
+| Rallentata 4× | Ricerca sincrona, ms | 111 / 588 | 40 / 231 | −43 | 237/270 |
+| Rallentata 4× | Ricerca dopo due frame, ms | 172 / 646 | 105,5 / 309 | −39 | 206/270 |
+| Rallentata 4× | Heap JavaScript, KiB | 40.052,5 / 40.422 | 35.716,5 / 36.116 | −4.336 | 18/18 |
+
+Le 36 coppie di aperture e i 540 confronti dopo input hanno conservato
+lo stesso contenuto visibile e gli stessi conteggi. Il CSV integrale ha
+le stesse 79.728 schede nello stesso ordine. Restano 5.360 presenze
+minimizzate. Le righe completamente visibili all’apertura sono 6, 9, 9,
+15, 11 e 14 rispettivamente a 320, 360, 390, 768, 1.280 e 1.440 px.
+Nessuno scorrimento orizzontale della pagina nei casi misurati.
+
+Il costo aggiuntivo è di 3.651 byte di JavaScript. Le risorse HTML, JS,
+CSS e JSON decodificate passano da 22.714.880 a 22.718.531 byte fino a
+768 px e da 22.813.316 a 22.816.967 byte sui due schermi più grandi.
+Il peso del download dei dati resta invariato. A CPU normale la mediana
+della ricerca dopo due frame resta 33 ms. Per la verifica di rilascio
+confrontare gli stessi percorsi su Pages e l’impronta dello script
+`ea37504d6470ad12b9d00788020a4eb0bfe1926cabde452dd2fbd27bf3b92e32`.

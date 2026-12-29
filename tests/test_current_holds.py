@@ -420,3 +420,9 @@ def test_requested_archives_run_without_changing_other_reviews():
     assert calls(replay, {"recover-52385071265"}) == (0, ["scripts/recover_candidate_cells.py"])
     assert calls(replay, {"images-52385071265"}) == (0, ["scripts/image_candidate_evidence.py"])
     assert calls(replay, {"replay-916"}) == (0, ["scripts/replay_structural_candidates.py"])
+    five = "scripts/review_five_candidates.py"
+    links = "scripts/fiscal_notice_links.py"
+    assert calls(review, {"five-52393971951"}) == (0, [five])
+    assert calls(review, {"notice-links-52385071265"}) == (0, [links])
+    for fail in (five, links):
+        assert calls(review, {"five-52393971951", "notice-links-52385071265"}, fail) == (1, [five, links])
