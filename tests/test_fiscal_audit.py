@@ -313,3 +313,60 @@ class AccessBalanceTest(unittest.TestCase):
                 terni_capture(dict(manifest, **delta), receipt, pin)
         with self.assertRaises(ValueError):
             terni_capture(manifest, dict(catalogue_record_sha256="other"), pin)
+
+
+def test_private_selected_literals_do_not_touch_history():
+    from white_list_archive.semantic.fiscal_audit import key
+    base = dict(authority_key="a", source_key="a-listed", register_key="a", population_scope="listed",
+                reference_date="today", presences=1)
+    other = dict(base, source_key="b-listed", authority_key="b", register_key="b")
+    first = dict(base, identifier_field_raw="RSSMRA85 T10A562S", identifiers=[])
+    second = dict(other, identifier_field_raw="P.IVA 12345 678903", identifiers=[])
+    old = dict(first, reference_date="old")
+    original = json.dumps([first, second, old])
+
+    def cf(group):
+        assert list(group) == [key(first)]
+        group[key(first)][0]["identifiers"].append("RSSMRA85T10A562S")
+        return group
+
+    def vat(group):
+        assert list(group) == [key(second)]
+        group[key(second)][0].update(identifiers=["12345678903"], verified_fiscal_columns=[["vat", "12345678903"]])
+        return group
+
+    before = reconcile("ab", [base, other], [first, second, old])
+    result = reconcile("ab", [base, other], [first, second, old],
+                       reviews=[({"a-listed"}, cf, 1), ({"b-listed"}, vat, 1)])
+    assert original == json.dumps([first, second, old])
+    assert result["historical"] == before["historical"]
+    assert before["selected"]["unresolved"] == result["selected"]["valid_rows"] == 2
+    assert result["selected"]["unresolved"] == result["selected"]["confirmed_single"] == 0
+    assert result["authorities"]["a"]["cf_valid"] == result["authorities"]["b"]["vat_valid"] == 1
+    assert "RSSMRA" not in json.dumps(result) and "123456" not in json.dumps(result)
+
+
+def test_review_rejects_repeated_or_mismatched_literals():
+    import pytest
+    from white_list_archive.semantic.fiscal_audit import key
+
+    item = dict(authority_key="a", source_key="a-listed", register_key="a", population_scope="listed",
+                reference_date="today", presences=1)
+    row = dict(item, identifier_field_raw="RSSMRA85 T10A562S", identifiers=[], name="Synthetic")
+    sources = {"a-listed"}
+
+    def altered(**values):
+        return lambda group: {key(row): [dict(row, **values)]}
+
+    cf = altered(identifiers=["RSSMRA85T10A562S"])
+    for checks in (
+        [(sources, cf, 1)]*2, [(sources, cf, 2)], [(sources, cf, True)], [(sources, lambda g: g, 1)],
+        [(sources, lambda g: {}, 1)], [(sources, lambda g: {key(row): []}, 1)],
+        [({"other"}, cf, 1)], [(sources, altered(identifiers=["12345678903"]), 1)],
+        [(sources, altered(identifiers=["RSSMRA85T10A562S"], name="Changed"), 1)],
+        [(sources, altered(identifiers=["RSSMRA85T10A562S"], identifier_field_raw="different"), 1)]):
+        with pytest.raises(ValueError):
+            reconcile("a", [item], [row], reviews=checks)
+    with pytest.raises(ValueError):
+        reconcile("a", [item], [dict(row, identifier_field_raw="12345 678903")],
+                  reviews=[(sources, altered(identifiers=["12345678903"]), 1)])

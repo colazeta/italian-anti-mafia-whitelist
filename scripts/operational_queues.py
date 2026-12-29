@@ -45,6 +45,7 @@ INDEPENDENT_READBACKS = (
     "scripts/review_current_holds.py",
     "scripts/paired_edition_alignment.py",
     "scripts/fiscal_display.py",
+    "scripts/fiscal_pdf_literals.py",
     "scripts/fiscal_residual.py",
     "scripts/fiscal_residual_names.py",
     "scripts/fiscal_parma_population.py",
