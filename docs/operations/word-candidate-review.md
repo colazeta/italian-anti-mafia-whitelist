@@ -123,3 +123,39 @@ Contare le coppie riusate a parte. Esigere esito positivo per entrambe
 le letture, conservazione privata v2 delle sole coppie verificate di
 Chieti, nessuna promozione, restituzione delle cause di ogni sospensione.
 Il percorso originale resta riproducibile con il solo primo marcatore.
+
+### Verifica delle celle DOC
+
+La [rilettura per settori](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52431194181/job/162190828881)
+ha confermato il riuso delle 36 coppie di Campobasso. Su Chieti ha
+riscontrato 22 tabelle DocBook e 1.387 righe fisiche, di cui 10
+intestazioni, una vuota e 1.376 da verificare. Delle 691 sotto una
+intestazione, 682 sono state fermate dal controllo del nome e 9 da quello
+di struttura. Altre 685 non avevano intestazione locale. Nessuna coppia di
+Chieti è stata conservata. Il job è fallito come previsto per il saldo zero.
+
+La conversione antiword 0.37 in DocBook aggiunge un ritorno a capo e
+indentazione ai margini di ogni elemento `entry`. La prova riproducibile
+`test_docbook_margin_is_not_part_of_name_control_check` verifica il caso
+reale del formato mediante una cella sintetica. Il percorso v3 conserva
+il testo letterale e ne distingue il contenuto privo dei soli margini
+ASCII di impaginazione. Tabulazioni e interruzioni interne, caratteri
+illeggibili e più identificativi restano esclusi.
+
+Usare insieme `[word-52393971951] [word-sectors] [word-cells]` nel
+messaggio di integrazione. Servono lo stesso profilo completo di Chieti
+e l'impronta esatta dell'oggetto già riletto per Campobasso. Il secondo
+lettore usa i delimitatori nativi e i terminatori di riga DOC con il
+medesimo limite di caratteri di Rovigo. La sola eccezione di dimensione è
+circoscritta all'originale verificato di 2.600.448 byte. Il lettore richiede
+anche la medesima larghezza di sei celle e la medesima popolazione fisica.
+
+Un segmento senza intestazione DocBook può ricevere una coppia solo quando
+il documento binario mostra un'intestazione esplicita nella stessa sequenza
+contigua di righe Word e concordano tutte e sei le celle. Un paragrafo
+intermedio, una riga vuota o discorde interrompono la sequenza. Nella
+prova privata rimangono i due riferimenti, compresa la riga nativa
+dell'intestazione. Il riscontro nativo non è disponibile se il lettore si
+ferma. In tal caso si misurano solo le righe con intestazione DocBook
+locale verificata. Distinguere le coppie per tipo di intestazione,
+quelle corroborate da entrambi i lettori e le cause dei residui.
