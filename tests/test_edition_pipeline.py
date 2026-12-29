@@ -33,6 +33,26 @@ def test_registers_and_branches_are_independent():
         pipeline.edition_key('a','reg2',{'listed_and_applicant':'d'*64}))
 
 
+def test_pinned_sheet_route_never_opens_attachment_review_or_credits_an_edition():
+    pair = [s for s in json.loads(Path('data/publication/multi_prefecture_pilot.json').read_bytes())['sources']
+            if s['authority_key'] == 'lodi']
+    checks = [dict(source=s['source_key'], check='review_pinned_csv_redirect') for s in pair]
+    census = dict(report_verified=True, selector='s', revision='rev', roster=1, gaps=0,
+                  selected_refresh=dict(series_checks=checks),
+                  replacements=dict(results={'lodi': dict(state='review_replacement_pair')}))
+    result, packets = pipeline.plan(census, 'rev', dict(release_tag='s'), dict(sources=pair),
+                                    dict(robots={'lodi': {}}), dict(robots=[dict(authority_key='lodi')]), [], review)
+    item, = result['work']
+    assert item['action'] == 'review_pinned_csv_redirect' and not packets
+    assert item['reconciliation']['distribution'] is False
+    assert all(f not in item for f in ('version', 'originals', 'verified', 'binding_sha256'))
+    states = {r['source']:r['check'] for r in checks}
+    for wrong in ('authority_key', 'register_key', 'resources'):
+        assert pipeline.selected_route([dict(s, **{wrong: 'other'}) for s in pair], states) == 'recover_original_check'
+    states['lodi-listed'] = 'check_redirect'
+    assert pipeline.selected_route(pair, states) == 'recover_original_check'
+
+
 def fixture():
     sources = json.loads(Path('data/publication/multi_prefecture_pilot.json').read_bytes())['sources']
     robots = json.loads(Path('data/source_registry/prefecture_robots.json').read_bytes())['robots']

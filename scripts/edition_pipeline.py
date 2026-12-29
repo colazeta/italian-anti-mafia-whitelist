@@ -153,6 +153,13 @@ def selected_route(group, checks):
     if len(roles) != len(group) or roles not in ({'listed', 'applicant'}, {'listed_and_applicant'}):
         return 'review_population_scope'
     states = {checks.get(s['source_key']) for s in group}
+    if (states == {'review_pinned_csv_redirect'}
+            and {(s['source_key'], s['population_scope']) for s in group}
+            == {('lodi-listed', 'listed'), ('lodi-applicants', 'applicant')}
+            and all(s.get('authority_key') == 'lodi' and s.get('register_key') == 'lodi-ordinary'
+                    and not s.get('resources') for s in group)):
+        # A reviewed download route does not establish a new edition.
+        return 'review_pinned_csv_redirect'
     if ('inspect_possible_reversion' in states and
             states <= {'same_bytes_at_selected_url','inspect_possible_reversion'}):
         return 'recheck_current_links'

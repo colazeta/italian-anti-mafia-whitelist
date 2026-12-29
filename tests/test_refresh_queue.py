@@ -1,5 +1,6 @@
 from hashlib import sha256
 from copy import deepcopy
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import pytest
@@ -198,6 +199,148 @@ def test_resource_check_time_is_never_imputed(bad):
     assert row['resource_last_checked_at'] is None
     assert row['selected_date'] == BEFORE
     assert URL not in str(row)
+
+
+def lodi_pair():
+    from white_list_archive.parsers.reviewed_mutable import PINS
+    sources = [s for s in q.json.loads(q.Path('data/publication/multi_prefecture_pilot.json').read_bytes())['sources']
+               if s['authority_key'] == 'lodi']
+    ledger = dict(prefectures=[dict(authority_key='lodi', selected_public_sources=[
+        {f: s[f] for f in ('source_key', 'reference_date', 'sha256')} for s in sources])])
+    robot = dict(authority_key='lodi', mode='capture', population_mapping_reviewed=True,
+                 status='changed', checked_at=WHEN, last_successful_check_at=WHEN, resources={},
+                 captured_urls=[], errors=[], pending_urls=[], pending_queue=[])
+    for i, s in enumerate(sources):
+        key, _, size, sha = PINS[s['parser']]
+        url = s['resource_url']
+        requested = urlsplit(url)
+        destination = ('https://doc-aa-42-sheets.googleusercontent.com/pub/test/token/123/456/*/e@'
+                       + requested.path.split('/')[-2] + '?' + requested.query)
+        item = dict(source_key=key, sha256=sha, byte_size=size, capture_id=str(UUID(int=i+1)),
+                    captured_at=WHEN, http_status=200, reference_date=None, content_type='text/csv; charset=utf-8')
+        older = dict(item, capture_id=str(UUID(int=i+8)), captured_at='2026-12-01T04:30:45Z')
+        robot['captured_urls'].append(url)
+        robot['resources'][url] = dict(role='source', source_keys=[key], resolved_url=destination, sha256=sha,
+            archived_sha256=sha, byte_size=size, content_type='text/csv', last_checked_at=WHEN,
+            capture_ids=[item['capture_id']], capture_history=[item, older])
+    return ledger, sources, {'lodi': robot}, {}
+
+
+def test_pinned_lodi_exports_only_attribute_checks_without_disclosing_urls_or_receipts():
+    args = lodi_pair()
+    before = deepcopy(args)
+    result = q.plan(*args)
+    assert args == before
+    assert result['checks'] == {'review_pinned_csv_redirect': 2}
+    assert result['other_checks'] == {'review_pinned_csv_redirect': ['lodi-applicants', 'lodi-listed']}
+    assert not result['inspect'] and result['updates_verified'] == 0
+    for row in result['series_checks']:
+        s = next(s for s in args[1] if s['source_key'] == row['source'])
+        assert row['selected_date'] == s['reference_date'] and row['resource_last_checked_at'] == WHEN
+        assert q.classify(s, args[2]['lodi'], None) == row['check']
+    result_text = str(result)
+    assert not any(token in result_text for token in ('https://', 'capture_id', 'sha256', 'charset'))
+    for r in args[2]['lodi']['resources'].values():
+        assert r['sha256'] not in result_text and r['capture_ids'][0] not in result_text
+    private, out = q.replacements(args[1], result, {'robots': []}, {}, None, None)
+    assert not private and out['checked_pairs'] == out['approvals'] == out['publications'] == 0
+
+
+def require_redirect_review(args):
+    result = q.plan(*args)
+    assert result['checks'] == {'check_redirect': len(args[1])}
+    assert not result['inspect'] and not result['updates_verified']
+    assert all(r['resource_last_checked_at'] is None for r in result['series_checks'])
+
+
+@pytest.mark.parametrize('target,change', [
+    ('robot', dict(population_mapping_reviewed=False)), ('robot', dict(mode='review')),
+    ('robot', dict(errors=[{}])), ('robot', dict(pending_queue=[{}])), ('robot', dict(captured_urls=[])),
+    ('source', dict(population_scope='wrong')), ('source', dict(register_key='wrong')),
+    ('source', dict(parser='wrong')), ('source', dict(source_page_url='https://example.org/other')),
+    ('entry', dict(source_keys=['lodi-listed', 'lodi-applicants'])), ('entry', dict(resolved_url=None)),
+    ('entry', dict(archived_sha256='f' * 64)), ('entry', dict(content_type='text/html')),
+    ('receipt', dict(http_status=307)), ('receipt', dict(content_type='text/html')),
+    ('receipt', dict(captured_at='2026-12-13T04:33:16Z')), ('receipt', dict(captured_at=WHEN[:19])),
+    ('receipt', dict(source_key='other')), ('receipt', dict(capture_id='malformed')),
+    ('older', dict(captured_at=WHEN)),
+])
+def test_an_unproven_export_never_qualifies_either_redirect(target, change):
+    args = lodi_pair()
+    source, robot = args[1][0], args[2]['lodi']
+    entry = robot['resources'][source['resource_url']]
+    receipt, older = entry['capture_history']
+    dict(source=source, robot=robot, entry=entry, receipt=receipt, older=older)[target].update(change)
+    require_redirect_review(args)
+
+
+@pytest.mark.parametrize('old,new', [
+    ('.com/', '.com.invalid/'), ('.com/', '.com:8080/'), ('https:', 'http:'), ('://', '://user@'),
+    ('/pub/', '/pub/../'), ('/e@', '/e@other'), ('?', '?extra=1&'), ('?', '#fragment?'),
+])
+def test_pinned_csv_requires_the_reviewed_hop_sheet_and_exact_query(old, new):
+    args = lodi_pair()
+    entry = args[2]['lodi']['resources'][args[1][1]['resource_url']]
+    entry['resolved_url'] = entry['resolved_url'].replace(old, new)
+    require_redirect_review(args)
+
+
+@pytest.mark.parametrize('bad', ['one_role', 'decision', 'wrong_request', 'other_sheet', 'wrong_pin',
+                                 'size', 'reference_date', 'old_id', 'reused_id', 'duplicate'])
+def test_unrelated_or_ambiguous_sheet_receipts_cannot_be_substituted(bad):
+    args = lodi_pair()
+    source, peer = args[1]
+    robot = args[2]['lodi']
+    url = source['resource_url']
+    entry, other = (robot['resources'][s['resource_url']] for s in args[1])
+    item, older = entry['capture_history']
+    if bad == 'one_role':
+        args[1].pop()
+        args[0]['prefectures'][0]['selected_public_sources'].pop()
+    elif bad == 'decision':
+        args[3][peer['source_key']] = ('2026-12-01', other['sha256'])
+    elif bad == 'wrong_request':
+        source['resource_url'] = url + '&extra=1'
+        robot['resources'][source['resource_url']] = robot['resources'].pop(url)
+        robot['captured_urls'][0] = source['resource_url']
+        entry['resolved_url'] += '&extra=1'
+    elif bad == 'other_sheet':
+        entry['resolved_url'] = other['resolved_url']
+    elif bad == 'wrong_pin':
+        entry['archived_sha256'] = entry['sha256'] = item['sha256'] = 'f' * 64
+    elif bad == 'size':
+        entry['byte_size'] = item['byte_size'] = 1
+    elif bad == 'reference_date':
+        item['reference_date'] = source['reference_date']
+    elif bad == 'old_id':
+        entry['capture_ids'] = [older['capture_id']]
+    elif bad == 'reused_id':
+        item['capture_id'] = entry['capture_ids'][0] = other['capture_ids'][0]
+    elif bad == 'duplicate':
+        older['capture_id'] = item['capture_id']
+    require_redirect_review(args)
+
+
+@pytest.mark.parametrize('bad', ['missing', 'duplicate', 'mapping', 'hosts', 'selected_digest', 'part'])
+def test_pinned_csv_requires_reviewed_catalog_bindings(tmp_path, monkeypatch, bad):
+    from white_list_archive.acquisition import prefecture_robots
+    args = lodi_pair()
+    catalog = q.json.loads(prefecture_robots.CATALOG.read_bytes())
+    authority, = [r for r in catalog['robots'] if r['authority_key'] == 'lodi']
+    if bad == 'duplicate':
+        catalog['robots'].append(authority)
+    elif bad == 'mapping':
+        authority['population_mapping_reviewed'] = False
+    elif bad == 'hosts':
+        authority['allowed_hosts'] = []
+    elif bad == 'selected_digest':
+        authority['sources'][1]['approved_sha256'] = 'f' * 64
+    elif bad == 'part':
+        authority['sources'][1]['part'] = 'other'
+    monkeypatch.setattr(prefecture_robots, 'CATALOG', tmp_path / 'catalog.json')
+    if bad != 'missing':
+        prefecture_robots.CATALOG.write_text(q.json.dumps(catalog))
+    require_redirect_review(args)
 
 
 def test_protected_refresh_summary_exposes_queue_without_originals(monkeypatch):
