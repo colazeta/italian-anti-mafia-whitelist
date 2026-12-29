@@ -290,6 +290,75 @@ def _field_checks(markers, source, store, path, current, supplement):
     return blocked
 
 
+def _fiscal_reviews(store, current, path, supplement, *, strict=False):
+    """Treat the log-safe checks separately from the private callbacks."""
+    import fiscal_residual
+    import fiscal_spacing
+
+    checks, held = [], []
+    apply, report = fiscal_spacing.review(store, current)
+    print("Fiscal spacing", json.dumps(report, sort_keys=True))
+    if (report.get("status") != "checked" or report["publication_approved"] is not False
+            or report["rows"] != 484 or report["candidates"] != 93
+            or not 0 <= report["verified"] <= 93 or bool(report["verified"]) != callable(apply)):
+        if strict or report.get("status") != "held_selection":
+            held.append("spacing")
+    elif apply is not None:
+        checks.append(({fiscal_spacing.SOURCE}, apply, report["verified"]))
+
+    apply, report = fiscal_residual.review(store, current, path=path, supplement=supplement)
+    print("Fiscal residual", json.dumps(report, sort_keys=True))
+    series = report["series"]
+    # A missing original or a failed reader is distinct from a change of edition.
+    # A certified edition may still be reviewed after another one is superseded.
+    unavailable = [s for s in series.values() if s.get("unverified")]
+    complete = {k: v for k, v in series.items() if not v.get("unverified")}
+    if (series.keys() != fiscal_residual.PINS.keys() or report["publication_approved"] is not False
+            or report["unverified_series"] != len(unavailable)
+            or sum(v["verified"] for v in complete.values()) != report["verified"]
+            or not 0 <= report["verified"] <= 32 or bool(report["verified"]) != callable(apply)):
+        held.append("residual-balance")
+    else:
+        if ((strict and unavailable) or any(v.get("gate") != "selection" for v in unavailable)
+                or (not unavailable and (sum(v["rows"] for v in complete.values()) != 2521
+                                         or sum(v["unresolved_before"] for v in complete.values()) != 104))):
+            held.append("residual-series")
+        elif apply is not None:
+            checks.append((set(complete), apply, report["verified"]))
+    focus = report["focus"]
+    if strict and (focus.keys() != fiscal_residual.FOCUS.keys()
+                   or sum(s.get("rows", 0) for s in focus.values()) != 7140
+                   or sum(s.get("unresolved", 0) for s in focus.values()) != 821):
+        held.append("residual-focus")
+    return checks, held
+
+
+def _fiscal_diagnostics(message, store, path, current, supplement):
+    """Never use numeric display formats or similar glyphs to fill in digits."""
+    held = []
+    if "[fiscal-display]" in message:
+        import fiscal_display
+
+        report = fiscal_display.review(store, current, path=path)
+        print("Fiscal display", json.dumps(report, sort_keys=True))
+        if (report["unverified"] or report["expected"] != 137 or report["reviewed"] != 137
+                or len(report["series"]) != 9 or report["corrections"] or report["display_verified"]
+                or report["publication_approved"] is not False):
+            held.append("display")
+    if "[pdf-literals]" in message:
+        import fiscal_pdf_literals
+
+        report = fiscal_pdf_literals.run(store, path, current, supplement)
+        print("Fiscal PDF literals", json.dumps(report, sort_keys=True))
+        if (report["unverified_cases"] or report["unverified_series"] or len(report["series"]) != 6
+                or report["unresolved"] != 821 or report["observations"] != 7140
+                or report["occurrences"] != 870 or report["documents"] != 15 or report["pages"] != 507
+                or report["same_glyphs"] + report["review"] != 821
+                or report["publication_approved"] is not False or report["census_changed"] is not False):
+            held.append("pdf-literals")
+    return held
+
+
 def run(path):
     from white_list_archive.semantic.fiscal_audit import main
     try:
@@ -460,10 +529,15 @@ def run(path):
     supplement.extend(details)
     print("Receipt details", json.dumps(checked, sort_keys=True))
     blocked.extend(area for area, result in checked["outcomes"].items() if result.startswith("held_"))
-    main(path, supplement=supplement, incomplete=bool(blocked))
+    trusted = os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main"
+    commit = (json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}) if trusted else {}
+    message = commit.get("message", "")
+    checks, held = _fiscal_reviews(store, current, path, supplement, strict="[fiscal-display]" in message)
+    blocked.extend(held)
+    main(path, supplement=supplement, incomplete=bool(blocked), reviews=checks)
     blocked.extend(_field_checks(markers, field_source, store, path, current, supplement))
-    if os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
-        commit = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}
+    if trusted:
+        blocked.extend(_fiscal_diagnostics(message, store, path, current, supplement))
         blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
                                              current, supplement, cagliari))
         if "[archive-locations]" in commit.get("message", ""):

@@ -53,6 +53,7 @@ INDEPENDENT_READBACKS = (
     "scripts/review_current_holds.py",
     "scripts/paired_edition_alignment.py",
     "scripts/fiscal_display.py",
+    "scripts/fiscal_pdf_literals.py",
     "scripts/fiscal_udine_grid.py",
     "scripts/fiscal_pdf_dates.py",
     "scripts/fiscal_long_pdf_grids.py",
