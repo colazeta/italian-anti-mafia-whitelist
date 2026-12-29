@@ -258,7 +258,7 @@ def _shape(page, peer):
     return words
 
 
-def _scan(owner, role, data, page_count):
+def _scan(owner, role, data, page_count, *, inspect_page=None):
     from white_list_archive.acquisition.roma_december_archive_qa import _same_footer_slot
 
     listed = role == "listed"
@@ -294,6 +294,8 @@ def _scan(owner, role, data, page_count):
             _match(a, b, flags)
             if not _page_tokens(owner, listed, a, words) or not _page_tokens(owner, listed, b, peer.words):
                 flags.add("token_census")
+            if inspect_page is not None:
+                inspect_page(page, words, peer, tuple(a), tuple(b))
             positions.extend(a)
             independent.extend(b)
             page.close()
@@ -305,12 +307,12 @@ def _scan(owner, role, data, page_count):
     return positions, flags, day
 
 
-def compare(owner, role, meta, html, raw, expected, baseline):
+def compare(owner, role, meta, html, raw, expected, baseline, *, inspect_page=None):
     """Read the exact candidate once per engine. No access to the selected PDF is needed."""
     urls = [row[0] for row in meta]
     label = _link(html, urls, owner, role)
     syntax, anchor = _label_day(label, owner, role)
-    rows, flags, footer_day = _scan(owner, role, raw, expected)
+    rows, flags, footer_day = _scan(owner, role, raw, expected, inspect_page=inspect_page)
     if owner == "benevento":
         day = anchor if syntax == "al_giorno" else None
     else:
