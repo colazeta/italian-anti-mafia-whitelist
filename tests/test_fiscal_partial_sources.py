@@ -301,3 +301,23 @@ def test_preserve_status_and_check_order_before_recording_a_residual_index(monke
     monkeypatch.setattr(mixed.national, "_pair_outcomes", lambda g, c: reversed(list(compare(g, c))))
     with pytest.raises(ValueError):
         mixed._classify(private, groups, positions={})
+
+
+def test_followup_receives_only_existing_copies_and_is_called_once(monkeypatch, reviewed):
+    import fiscal_activity_groups
+    store, current, supplement, cards, projected, rows, calls = reviewed
+    captured = []
+
+    def reread(report, copies, targets, repeated, fields):
+        captured.append((report, copies, targets, repeated, fields))
+        return {"status": "held_baseline"}
+
+    monkeypatch.setattr(fiscal_activity_groups, "run", reread)
+    activity = {}
+    first = proof.run(store, "fixture", current, supplement, activity=activity)
+    assert first["status"] == "compared" and activity == {"status": "held_baseline"}
+    (report, copies, targets, repeated, fields), = captured
+    assert first == report and copies is store and len(targets) == 6 and len(fields) == 629
+    assert calls == [(rows[0]["capture_sha256"], "listed", 629)]
+    assert proof.run(store, "fixture", current, supplement, activity=activity)["status"] == "held_activities"
+    assert len(captured) == 1

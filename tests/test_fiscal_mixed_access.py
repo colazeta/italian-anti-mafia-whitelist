@@ -360,13 +360,13 @@ def test_only_trusted_main_prepares_the_three_products_before_the_archive():
     job = workflow.split("\n  protected-pairs:", 1)[1].split("\n  review-914:", 1)[0]
     assert "github.event_name != 'pull_request' && github.ref == 'refs/heads/main'" in job
     requested = " || ".join(f"contains(github.event.head_commit.message, '[{tag}]')"
-                            for tag in ("mixed-access", "partial-sources", "access-dossier"))
+                            for tag in ("mixed-access", "partial-sources", "access-dossier", "access-candidates"))
     assert f"if: github.event_name == 'push' && ({requested})" in job
     assert job.count("python scripts/fiscal_mixed_access.py") == 1
     assert job.index("public_snapshot restore") < job.index("python scripts/fiscal_mixed_access.py") < job.index("AWS_ACCESS_KEY_ID")
     for filename in (".github/workflows/reviewed-successors.yml", "scripts/operational_queues.py"):
         text = Path(filename).read_text()
-        for name in ("mixed_access", "access_residue", "partial_sources", "access_dossier"):
+        for name in ("mixed_access", "access_residue", "partial_sources", "access_dossier", "access_candidates", "activity_groups"):
             assert f"scripts/fiscal_{name}.py" in text
 
 

@@ -192,6 +192,8 @@ def _selected_diagnostics(message, store, path, current, supplement, cagliari):
         if (report.get("publication_approved") is not False or not expected.items() <= report.items()):
             blocked.append("access-residue")
     markers = message.split()
+    if "[activity-groups]" in markers and "[partial-sources]" not in markers:
+        raise SystemExit("Unverified access comparison")
     if "[mixed-access]" in markers and "[partial-sources]" not in markers:
         import fiscal_mixed_access
 
@@ -217,7 +219,10 @@ def _access_groups(markers, store, path, current, supplement):
             or os.getenv("GITHUB_REF") != "refs/heads/main" or head["ref"] != "refs/heads/main"
             or not head["after"] or head["after"] != os.getenv("GITHUB_SHA")
             or head["head_commit"]["id"] != head["after"] or head["head_commit"]["message"].split() != markers
-            or any(markers.count(key) > 1 for key in ("[access-dossier]", "[partial-sources]"))):
+            or any(markers.count(key) > 1 for key in ("[access-dossier]", "[partial-sources]", "[activity-groups]"))
+            or ("[activity-groups]" in markers
+                and any(head["head_commit"]["message"].count(key) != 1
+                        for key in ("[partial-sources]", "[activity-groups]")))):
         raise SystemExit("Unverified access comparison")
     blocked = []
     common = dict(status="compared", detailed=85088, writes=0,
@@ -235,7 +240,21 @@ def _access_groups(markers, store, path, current, supplement):
     if "[partial-sources]" in markers:
         import fiscal_partial_sources
 
-        report = fiscal_partial_sources.run(store, path, current, supplement)
+        if "[activity-groups]" in markers:
+            import fiscal_activity_groups
+
+            activity = {}
+            report = fiscal_partial_sources.run(store, path, current, supplement, activity=activity)
+            if fiscal_activity_groups.complete(activity):
+                print("Activity groups", json.dumps(activity, sort_keys=True))
+            else:
+                stage = activity.get("status")
+                if stage not in ("held_baseline", "held_selection", "held_cells", "held_attributes", "held_summary"):
+                    stage = "unverified"
+                print("Activity groups", json.dumps({"status": stage}))
+                blocked.append("activity-groups")
+        else:
+            report = fiscal_partial_sources.run(store, path, current, supplement)
         print("Partial sources", json.dumps(report, sort_keys=True))
         expected = dict(common, series=6, selected=2518, cards=921, one_to_one=509, approvals=0,
                         equal_multiplicity=412, minimal=1597, single_pair=112, repeated=521, publications=0)
@@ -250,8 +269,15 @@ def _field_source(store):
     """Observe three ordinary read paths only on the requested protected main push."""
     if os.getenv("GITHUB_EVENT_NAME") != "push" or os.getenv("GITHUB_REF") != "refs/heads/main":
         return store, []
-    head = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+    head = event.get("head_commit") or {}
     markers = head.get("message", "").split()
+    if "[access-candidates]" in markers:
+        if (event.get("ref") != "refs/heads/main" or event.get("after") != head.get("id")
+                or event.get("repository", {}).get("full_name") != os.getenv("GITHUB_REPOSITORY")
+                or any(head["message"].count(key) != 1 or markers.count(key) != 1
+                       for key in ("[access-sources]", "[access-candidates]"))):
+            raise SystemExit("Unverified access comparison")
     if "[access-sources]" not in markers and "[name-boundaries]" not in markers:
         return store, []
     if (os.getenv("GITHUB_REPOSITORY") != "colazeta/italian-anti-mafia-whitelist"
@@ -268,8 +294,22 @@ def _field_checks(markers, source, store, path, current, supplement):
     """An incomplete result never qualifies the other measurement or any publication."""
     blocked = []
     if "[access-sources]" in markers:
-        import fiscal_access_sources
-        report = fiscal_access_sources.run(source, path, current, supplement)
+        if "[access-candidates]" in markers:
+            import fiscal_access_candidates
+
+            report, candidates = fiscal_access_candidates.run(source, path, current, supplement)
+            if fiscal_access_candidates.complete(candidates):
+                print("Access candidates", json.dumps(candidates, sort_keys=True))
+            else:
+                stage = candidates.get("status") if isinstance(candidates, dict) else None
+                if stage not in ("held_sources", "held_products", "held_national", "held_review", "held_suppression"):
+                    stage = "unverified"
+                print("Access candidates", json.dumps({"status": stage}))
+                blocked.append("access-candidates")
+        else:
+            import fiscal_access_sources
+
+            report = fiscal_access_sources.run(source, path, current, supplement)
         print("Access sources", json.dumps(report, sort_keys=True))
         expected = dict(status="compared", rows=1362, isolated=1178, verified_series=11,
                         inputs=38, recoverable_cards=None)

@@ -43,6 +43,8 @@ INDEPENDENT_READBACKS = (
     "scripts/fiscal_mixed_access.py",
     "scripts/fiscal_partial_sources.py",
     "scripts/fiscal_access_dossier.py",
+    "scripts/fiscal_access_candidates.py",
+    "scripts/fiscal_activity_groups.py",
     "scripts/fiscal_access_residue.py",
     "scripts/fiscal_minimal_review.py",
     "scripts/fiscal_spacing.py",
