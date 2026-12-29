@@ -350,6 +350,9 @@ def layout(source, raw):
     import io
     import pdfplumber
     from white_list_archive.parsers.multi_prefecture_tables import _clean
+    import seven_readers
+    if seven_readers.matches(source):
+        return seven_readers.measure(source, raw)
     if source.get('authority_key') in ('bergamo', 'padova'):
         from paired_pdf_review import measure
         return measure(source, raw)

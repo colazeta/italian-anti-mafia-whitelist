@@ -177,6 +177,11 @@ Le impronte delle due proposte corrispondono alla [coda](https://github.com/cola
 La modifica riguarda solo l’acquisizione. Verificare due nuove ricevute di serie per territorio
 prima del confronto fisico. Conservare le selezioni pubbliche e sospendere la coppia se cambia un originale.
 
+Per le [altre sette coppie verificate in archivio](seven-readers.md),
+leggere le misure di pagina, griglia e foglio soltanto se corrispondono le
+impronte dei quattordici allegati. Confrontare separatamente i due ruoli
+e mantenere sospesa la pubblicazione durante la revisione del tracciato.
+
 **Lettura protetta delle tre coppie.** Dopo #985 la
 [misura privata](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886)
 su `49baf598c1d10170594a22b1ae75ba4ef6533f33` ha raggiunto i lettori per i quattro PDF.
