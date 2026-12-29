@@ -36,7 +36,7 @@ python research/white_list_performance_pilot/scripts/run_completion.py --output-
 
 Run it from the pinned repository after installing the existing publication dependencies and acquisition utilities. `run_completion.py` reuses `run_followup.py`, `run_source_pilot.py` and production parser implementations rather than changing them. Source changes fail closed against existing approvals. Cosenza historical parsing is explicitly exploratory and requires separate row-level review before canonical promotion.
 
-The research workflow `.github/workflows/research-performance-pilot.yml` runs only on the research branch, has read-only repository permissions and checks that tracked inputs remain unchanged. It has no recurring schedule. Its aggregate artefact includes the executed code, dependency freeze, source URLs and hashes, tests and full non-identifying diagnostic output.
+The current [pilot workflow](../../.github/workflows/research-performance-pilot.yml) accepts manual dispatches, runs its research-only job on `main`, uses read-only repository permissions and checks that tracked inputs remain unchanged. It has no recurring schedule. Its aggregate artefact includes the executed code, dependency freeze, source URLs and hashes, tests and full non-identifying diagnostic output.
 
 The delivered offline bundle additionally contains an Italian six-page report, an eight-sheet workbook, CSVs, an executed notebook, a base-R reader and numerical validation. Aggregate tables can be rebuilt from the frozen diagnostic JSON. Recomputing medians independently from original company rows still requires reacquisition of the original bytes; raw documents are not retained in this checkpoint.
 
