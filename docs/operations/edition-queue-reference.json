@@ -1,0 +1,134 @@
+{
+  "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52419509270/job/162151557056",
+  "revision": "2c4fe9b0f3f92e2a49f594d33f7b9dbbf066bd7a",
+  "release_tag": "public-data-51875676598-1",
+  "as_of": "2026-12-29T00:46:25.635627+00:00",
+  "pairs": [
+    {
+      "authority": "asti",
+      "register": "asti-ordinary",
+      "version": "f6cb11719e0ff0ce223d24b884398b00ccd3cdb0c2e40e42417ffa52494a2ff5",
+      "acquired_pair_at": "2026-12-16T15:36:44.821502+00:00"
+    },
+    {
+      "authority": "barletta-andria-trani",
+      "register": "barletta-andria-trani-ordinary",
+      "version": "b43900a2d4d45156babe82c65a08ead71db94e96b6091a1376c6b32e80ca370b",
+      "acquired_pair_at": "2026-12-24T11:50:34.656702+00:00"
+    },
+    {
+      "authority": "benevento",
+      "register": "benevento-ordinary",
+      "version": "a07e77182b4c1930c31748127c72df716513890a6ffb447982ab7be431818936",
+      "acquired_pair_at": "2026-12-19T10:24:38.975187+00:00"
+    },
+    {
+      "authority": "bergamo",
+      "register": "bergamo-ordinary",
+      "version": "de8749bda6437b2852b37d094338e073e356249a4e6fc6c7156d3645c22488a4",
+      "acquired_pair_at": "2026-12-11T21:01:45.519059+00:00"
+    },
+    {
+      "authority": "brescia",
+      "register": "brescia-ordinary",
+      "version": "a9bb012e3c683be4edf72dd10e2a2a996a457859d455029f4d83bf1c1b389d1d",
+      "acquired_pair_at": "2026-12-22T15:56:19.939630+00:00"
+    },
+    {
+      "authority": "brindisi",
+      "register": "brindisi-ordinary",
+      "version": "ea2280596ac13065939f25762276f6e12b005190ff35ea00436ada7e16479857",
+      "acquired_pair_at": "2026-12-28T13:25:18.182222+00:00"
+    },
+    {
+      "authority": "catanzaro",
+      "register": "catanzaro-ordinary",
+      "version": "4accb2bf415c62f71eae7e67e971aeb2e44167461b365fb34bfaaeadb7edf3a4",
+      "acquired_pair_at": "2026-12-28T13:34:19.734787+00:00"
+    },
+    {
+      "authority": "cuneo",
+      "register": "cuneo-ordinary",
+      "version": "be60e8dbe173dee5d327bb794371201f97257c55b2f086d1d4fdd85bec71c8e4",
+      "acquired_pair_at": "2026-12-23T11:44:58.209765+00:00"
+    },
+    {
+      "authority": "foggia",
+      "register": "foggia-ordinary",
+      "version": "2dec28701c09ff77d0adf3af313c875df872df6643154a0eb6724cb64f434eb1",
+      "acquired_pair_at": "2026-12-22T11:58:30.146963+00:00"
+    },
+    {
+      "authority": "genova",
+      "register": "genova-ordinary",
+      "version": "80d9efbe464f0d39aa97c75a4cbf0d9e4216345f4662203b7e102a4d63b0b351",
+      "acquired_pair_at": "2026-12-24T11:41:05.866432+00:00"
+    },
+    {
+      "authority": "grosseto",
+      "register": "grosseto-ordinary",
+      "version": "dc3e21dcc1b99c6f87be9c165e8052c2f31fe2c51fc0a08591e03fbc37c9498e",
+      "acquired_pair_at": "2026-12-05T08:29:49.532445+00:00"
+    },
+    {
+      "authority": "laquila",
+      "register": "laquila-ordinary",
+      "version": "081bd52ea9b2c54d3d9ba1d5b8f2f3915b73edb43f1a24baf580b1ea34413038",
+      "acquired_pair_at": "2026-12-15T17:28:13.049727+00:00"
+    },
+    {
+      "authority": "lucca",
+      "register": "lucca-ordinary",
+      "version": "41da67f8151a96629fb1be0cb58eb0951556e3de5c6ad55997c0f410dca4c3f6",
+      "acquired_pair_at": "2026-12-15T17:20:36.697776+00:00"
+    },
+    {
+      "authority": "matera",
+      "register": "matera-ordinary",
+      "version": "50c173c0477ce090ff90ad4508025fc9162ef4a20ff178f5397c9dbe74f475a8",
+      "acquired_pair_at": "2026-10-16T09:13:25.297563+00:00"
+    },
+    {
+      "authority": "messina",
+      "register": "messina-ordinary",
+      "version": "fbf8e01c24bebd6d8bfc2d3dec6daab07df82c9420e2139375d3689199f0adef",
+      "acquired_pair_at": "2026-12-18T10:47:01.884689+00:00"
+    },
+    {
+      "authority": "padova",
+      "register": "padova-ordinary",
+      "version": "b105327a4bc10c5f4bc3161ffa9d99ee312a2f64315bd55ea6f643d723592fe9",
+      "acquired_pair_at": "2026-12-11T21:05:25.956493+00:00"
+    },
+    {
+      "authority": "perugia",
+      "register": "perugia-ordinary",
+      "version": "efafc52875696dcabb8e50d4d3a09d9bc22b4a8396e25d2f9550d37e64af83c1",
+      "acquired_pair_at": "2026-12-21T21:56:28.844052+00:00"
+    },
+    {
+      "authority": "prato",
+      "register": "prato-ordinary",
+      "version": "96a10629924e3b94ff1f1949bf0b867cf18af56fb3d8e58c5016fdf6100866e7",
+      "acquired_pair_at": "2026-12-22T11:50:06.429450+00:00"
+    },
+    {
+      "authority": "roma",
+      "register": "roma-ordinary",
+      "version": "c244b861b7ed17119a5a6bc33f4388eecd0af2a5382eae212f420f65e8c7a559",
+      "acquired_pair_at": "2026-12-24T11:53:02.598789+00:00"
+    },
+    {
+      "authority": "siracusa",
+      "register": "siracusa-ordinary",
+      "version": "6e918abcc65d8745092d149680600e86508e325b98c74c302692ab7c1b152e4d",
+      "acquired_pair_at": "2026-12-24T11:45:46.930067+00:00"
+    },
+    {
+      "authority": "viterbo",
+      "register": "viterbo-ordinary",
+      "version": "682f7232c56ecafb43bc0fe2fc2a0b5dc3741461c198175e0ce2e8f54e2c3b53",
+      "acquired_pair_at": "2026-12-19T10:23:40.198317+00:00"
+    }
+  ]
+}

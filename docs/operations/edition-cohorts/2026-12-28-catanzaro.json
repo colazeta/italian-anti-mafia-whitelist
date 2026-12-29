@@ -1,0 +1,16 @@
+{
+  "editions": [
+    {
+      "authority": "catanzaro",
+      "originals": {
+        "applicant": "05c1789717781e97117c47d96530328af66d16bf3276b84a26c67f0e6f76cc49",
+        "listed": "a2292f3292c1aa332f9daa53266a4da68e9abe194ea5372213f5514c59f7b4d5"
+      },
+      "register": "catanzaro-ordinary",
+      "verified": false
+    }
+  ],
+  "release_tag": "public-data-51875676598-1",
+  "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52418353699/job/162147787218",
+  "revision": "2c4fe9b0f3f92e2a49f594d33f7b9dbbf066bd7a"
+}
