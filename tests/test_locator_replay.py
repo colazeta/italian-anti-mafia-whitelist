@@ -447,7 +447,11 @@ def test_gorizia_applicant_anchor_pages_only(tmp_path, monkeypatch):
 
     sources = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
     local = [cfg for cfg in sources if cfg["authority_key"] == "gorizia"]
-    assert [cfg["source_key"] for cfg in local if replay_module(cfg)] == ["gorizia-applicants"]
+    assert {cfg["source_key"]: replay_module(cfg) for cfg in local} == {
+        "gorizia-applicants": "gorizia_tables", "gorizia-listed": "edition_positions",
+    }
+    word = next(c for c in local if c["source_key"] == "gorizia-listed")
+    assert replay_module(dict(word, sha256="0" * 64)) is None
     cfg = next(cfg for cfg in local if cfg["source_key"] == "gorizia-applicants")
     assert cfg["sha256"] == parser._APPLICANT_SHA256 and cfg["expected_source_rows"] == 10
     for change in (dict(population_scope="listed"), dict(register_key="other"), dict(parser="other")):
@@ -510,7 +514,10 @@ def test_page_profile_routing_and_reconciliation(tmp_path, monkeypatch):
     sources = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
     eligible = [c for c in sources if c["source_key"] in PAGE_PROFILES]
     assert len(eligible) == 7 and sum(c["expected_source_rows"] for c in eligible) == 2277
-    assert replay_module(next(c for c in sources if c["source_key"] == "asti-listed")) is None
+    listed = next(c for c in sources if c["source_key"] == "asti-listed")
+    assert "asti-listed" not in PAGE_PROFILES
+    assert replay_module(listed) == "edition_positions"
+    assert replay_module(dict(listed, parser="asti_applicants")) is None
     path = tmp_path / "synthetic.pdf"
     path.write_bytes(b"fixture")
     for c in eligible:

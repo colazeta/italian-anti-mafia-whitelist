@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from white_list_archive.publishing import public_contract, public_snapshot
+from white_list_archive.semantic import edition_positions
 from white_list_archive.semantic.field_repair import review
 from white_list_archive.semantic.locator_replay import (
     replay_module,
@@ -56,9 +57,7 @@ def run(cfg, rows, directory):
         return key, {"already_covered": len(rows)}
     url = cfg["resource_url"]
     target = urlparse(url)
-    suffix = ".xlsx" if cfg["authority_key"] == "brescia" else ".pdf"
-    if cfg["source_key"] in {"bolzano-bozen-listed", "bolzano-bozen-applicants"}:
-        suffix = ".docx"
+    suffix = ".xlsx" if cfg["authority_key"] == "brescia" else edition_positions.suffix(key)
     if (
         target.scheme != "https"
         or target.netloc != "prefettura.interno.gov.it"

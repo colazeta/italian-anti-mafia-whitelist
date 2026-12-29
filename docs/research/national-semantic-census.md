@@ -368,3 +368,32 @@ Una risorsa cambiata, non raggiungibile o non verificata resta sospesa.
   nessuna promozione di identificativi e nessun confronto tra imprese.
   La copertura riguarda la selezione del censimento semantico, distinta dal
   registro corrente e dalla verifica di ogni singolo campo.
+
+### Righe Office e pagine di appartenenza nelle serie settoriali
+
+La prova [#994](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52392943284)
+ha riscontrato 6.628 osservazioni in più alla riga e 3.195 alla pagina
+su 74.505. Restavano 9.231 osservazioni prive di localizzazione. La seconda
+estensione esamina un sottoinsieme distinto di 5.673 osservazioni su 24
+edizioni. I conteggi candidati si ricavano dai due dizionari `EDITIONS`
+e non sono un credito automatico.
+
+* `office_positions` comprende 10 edizioni di Arezzo, Campobasso, Fermo,
+  Firenze, Gorizia e Grosseto. Si ricontrollano i 3.770 riferimenti di
+  foglio o tabella per 2.029 osservazioni, inclusi i gruppi multisettoriali,
+  le intestazioni ripetute e la posizione delle celle vuote. I numeri di
+  riga sono fisici, comprensivi delle intestazioni.
+* `table_positions` comprende 14 edizioni di Ascoli Piceno, Asti, Barletta
+  Andria Trani, Belluno, Brindisi, Cremona, Crotone, Firenze e Trapani.
+  Delle 3.644 osservazioni candidate, 1.543 richiedono la griglia completa
+  e 2.101 il riscontro della pagina. Un gruppo può iniziare su più pagine
+  in settori diversi soltanto nelle serie iscritte di Asti, Barletta
+  Andria Trani e Brindisi. Si conservano tutte le pagine distinte,
+  contabilizzando una sola osservazione. L'appartenenza a un gruppo del
+  lettore originario non attribuisce identità fra pubblicazioni.
+
+La classe condivisa `position_contract.Edition` respinge scambi fra registri,
+ruoli, date, lettori e byte. Il comando di riproduzione rimane quello della
+sezione precedente. Controllare le voci `Source replay` e il saldo finale
+dello stesso tentativo. Per un arretramento confrontare le serie a parità di
+disponibilità delle fonti. I rifiuti di accesso non sono errori del lettore.
