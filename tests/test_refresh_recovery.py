@@ -262,19 +262,24 @@ class Recovery(unittest.TestCase):
         changes = {binding, "data/catalog.csv", "data/monitoring/source_population_evidence.csv",
                    "data/monitoring/source_population_evidence.json"}
         self.assertFalse(any(map(triggered, changes)))
-        audits = [Path(f".github/workflows/national-{name}.yml").read_text().split("  push:")[1]
+        audits = [Path(f".github/workflows/national-{name}.yml").read_text().split("permissions:")[0]
                   for name in ("semantic-census", "fiscal-audit")]
-        audit_paths = [line.strip()[3:-1] for audit in audits for line in audit.split("permissions:")[0].splitlines()
-                       if line.strip().startswith("- '")]
+        def audited(source, event, path):
+            part = re.split(r"^  [a-z_]+:", source.split(f"  {event}:")[1], maxsplit=1, flags=re.M)[0]
+            return any(fnmatchcase(path, line.strip()[3:-1]) for line in part.splitlines()
+                       if line.strip().startswith("- '"))
         for path in ops.INDEPENDENT_READBACKS:
             self.assertIn("!" + path, patterns)
             self.assertFalse(triggered(path), path)
             if path.endswith(".py") and Path(path).is_file():
-                self.assertTrue(any(fnmatchcase(path, pattern) for pattern in audit_paths), path)
+                self.assertTrue(any(all(audited(audit, event, path) for event in ("pull_request", "push"))
+                                    for audit in audits), path)
         for path in ("data/monitoring/national_coverage.json",
                      "data/monitoring/source_population_evidence_v2.json",
                      "src/white_list_archive/semantic/locator_replay_v2.py",
                      "src/white_list_archive/semantic/fiscal_audit.py",
+                     "scripts/fiscal_final_v2.py", "scripts/fiscal_future_reader.py",
+                     "src/white_list_archive/semantic/archived_positions_v2.py",
                      "src/white_list_archive/semantic/page_profiles.py",
                      "src/white_list_archive/parsers/brescia_openxml.py",
                      "scripts/stage_reviewed_national_candidate.py"):
