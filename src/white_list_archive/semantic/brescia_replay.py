@@ -323,6 +323,25 @@ def run(path):
             import fiscal_name_evidence
             result = fiscal_name_evidence.run(store, path, cagliari)
             print("Selected name evidence", json.dumps(result, sort_keys=True))
+        if "[archive-locations]" in commit.get("message", ""):
+            import fiscal_archived_positions
+            try:
+                report = fiscal_archived_positions.run(store, path)
+            except Exception as exc:
+                raise SystemExit(f"Archive position check failed ({type(exc).__name__})") from None
+            print("Archive locations", json.dumps(report, sort_keys=True))
+            if report["failed"]:
+                blocked.append("archive-locations")
+            try:
+                index = Path(os.environ["RUNNER_TEMP"]) / "position-index.json"
+                profile, combined, scopes = fiscal_archived_positions.offline(store, path, index.read_bytes())
+            except Exception as exc:
+                raise SystemExit(f"Offline position census failed ({type(exc).__name__})") from None
+            print("Offline originals", json.dumps(profile, sort_keys=True))
+            print("Combined position coverage", json.dumps(combined, sort_keys=True))
+            print("Position backlog by scope", json.dumps(scopes, sort_keys=True))
+            if profile["objects_requested"] != profile["objects_verified"]:
+                blocked.append("offline-originals")
         if "[palermo-933]" in commit.get("message", ""):
             import palermo_national
             try:

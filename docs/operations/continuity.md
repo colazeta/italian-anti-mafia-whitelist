@@ -38,6 +38,11 @@ coorti. Iniziare dall'ultimo commento verificato in #808.
   consultare i [criteri di attivazione](schedule-health.md) prima di
   attribuire una mancata preparazione a un errore. Verificare sempre
   separatamente gli audit e le esecuzioni già accodate.
+- Per #723 verificare prima lo stato degli accessi indicato dal
+  [censimento](../research/national-semantic-census.md). Per le risorse
+  non più accessibili eseguire il [riscontro sulle copie conservate](../research/archived-table-positions.md)
+  su una sola selezione storica. Mantenere separati esito dell'accesso alla
+  fonte, esistenza dei byte, ricevuta di cattura e localizzazione fisica.
 
 ## Terni group isolation
 
