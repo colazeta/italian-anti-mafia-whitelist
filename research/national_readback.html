@@ -162,7 +162,10 @@ function show(a,btn){
     if(a.storico_denominator){
       fact(facts,"Osservazioni storiche localizzate",num(a.storico_denominator-a.storico_unavailable)+" su "+num(a.storico_denominator));
       fact(facts,"Riferimenti di origine",num(a.storico_observed)+" osservati · "+num(a.storico_derived)+" derivati");
-      fact(facts,"Riscontri per rilettura",num(a.storico_replayed_row+a.storico_archive_row)+" a livello di riga · "+num(a.storico_replayed_page)+" di pagina");
+      fact(facts,"Riscontri per rilettura",num(a.storico_replayed_row+a.storico_archive_row)+" a livello di riga · "+num(a.storico_replayed_page)+" con la sola pagina");
+      if(m.prove?.refinement){
+        fact(facts,"Precisazioni sulla pagina",num(a.storico_refined_row)+" righe di tabella · "+num(a.storico_refined_geometry)+" con coordinate misurate");
+      }
     }else fact(facts,"Censimento storico","Fuori dalla selezione");
   }
   if(m.prove?.fiscal){
