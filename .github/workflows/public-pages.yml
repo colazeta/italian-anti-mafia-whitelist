@@ -17,6 +17,8 @@ on:
       - 'scripts/company_index.py'
       - 'scripts/replay_companies.py'
       - 'tests/companies_browser.cjs'
+      - 'tests/registry_index.cjs'
+      - 'tests/portal_accessibility.cjs'
       - 'tests/test_company_index.py'
       - 'data/source_registry/prefecture_robots.json'
       - 'data/source_registry/verified_primary_pages.csv'
@@ -55,6 +57,8 @@ on:
       - 'scripts/company_index.py'
       - 'scripts/replay_companies.py'
       - 'tests/companies_browser.cjs'
+      - 'tests/registry_index.cjs'
+      - 'tests/portal_accessibility.cjs'
       - 'tests/test_company_index.py'
       - 'data/source_registry/prefecture_robots.json'
       - 'data/source_registry/verified_primary_pages.csv'
@@ -239,6 +243,8 @@ jobs:
           python -m http.server 8765 --directory public-site > /tmp/public-preview-server.log 2>&1 &
           node tests/public_snapshot_browser.cjs
           node tests/companies_browser.cjs
+          node tests/registry_index.cjs
+          node tests/portal_accessibility.cjs
           node tests/live_screenshots.cjs
       - name: Save rendered acceptance evidence
         if: always()

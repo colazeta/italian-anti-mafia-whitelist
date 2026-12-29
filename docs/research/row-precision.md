@@ -40,6 +40,85 @@ coordinate di una copia in memoria. I campi `parser` e `version` indicano
 il lettore della selezione iniziale. La versione della regola aggiuntiva
 e lo SHA del codice eseguito identificano la rilettura.
 
+## Conservazione e seconda verifica
+
+Il [riscontro di #1024](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52435164117/job/162204300237)
+sul commit `5107257b96fd6b6e6483c93422a16bd67a1837a5` ha verificato
+25 serie su 25. Delle 13.274 osservazioni inizialmente a pagina, 8.465
+hanno una riga di griglia e 4.575 un riferimento geometrico. Le altre
+234 hanno ancora la sola pagina. Le 104 righe pregresse di Genova si
+contano separatamente.
+
+Il worker ripete quella lettura e confronta, serie per serie, i due
+conteggi e l'impronta di tutta la mappa con `FIRST`. Anche uno scambio di
+due coordinate a saldi invariati blocca la serie. Solo dopo tale confronto
+esamina le ancore supplementari raccolte nello stesso passaggio pdfplumber.
+La mappa di partenza resta immutata. Sulla copia possono passare da pagina
+a geometria solo le osservazioni residue che soddisfano i criteri seguenti.
+
+| Serie | Sole pagine di #1024 | Prova aggiuntiva |
+|---|---:|---|
+| Barletta Andria Trani e Brindisi, iscritte | 108 + 17 | Campo identificativo esplicito e due date in celle distinte, allineate nella stessa riga base di ogni sezione |
+| Ascoli Piceno, iscritte e domande | 76 + 4 | Marcatore, denominazione, etichetta fiscale, identificativo univoco e, per le domande, sede nella pagina iniziale. Si confronta l'intero blocco anche se prosegue altrove |
+| Asti, iscritte | 15 | Identificativo e data stampata nella stessa riga fisica. Per la domanda in istruttoria si richiede lo stato esplicito |
+| Ancona, combinata | 10 | Campo identificativo univoco e date rimasti intatti nella griglia antecedente alla correzione di denominazione o sede |
+| Avellino, iscritte | 3 | Firma ripetuta tre volte, resta a pagina |
+| Gorizia, domande | 1 | Isolamento e misura della parola non dimostrati, resta a pagina |
+
+Le sei serie sottoposte al nuovo controllo contengono 230 delle 234
+osservazioni residue. Questo è il perimetro di esame. Le quantità
+recuperate risultano esclusivamente dalla nuova esecuzione protetta.
+Per Ancona, tre delle dieci correzioni coinvolgono anche il campo fiscale
+e rimangono escluse dalla prova. Per le sezioni, ripetizioni, chiavi
+ambigue o mancanza di una sola appartenenza impediscono l'avanzamento.
+A Barletta Andria Trani nessuna continuazione può fornire identificativi,
+date o uno stato diverso. Eventuali varianti di nome o sede rimangono tali.
+
+PyMuPDF confronta sullo stesso contenuto riverificato il codice e l'origine
+di ogni glifo non bianco richiesto, con scarto massimo di 0,1 punti per
+asse e corrispondenza uno a uno. Glifi assenti, non visibili o duplicati
+fanno conservare la pagina. Le due letture devono concordare per tutte le
+occorrenze. Il nuovo rettangolo indica soltanto il campo identificativo
+stampato. Per Ascoli individua il valore stesso sulla pagina già provata.
+Nessun credito per una riga intera, per altre pagine o per una validazione
+fiscale. Nessuna assegnazione dipende dall'ordine delle osservazioni.
+
+Il formato del riscontro resta invariato. Per ciascuna serie la somma
+delle regole `*-v2` in `rules` deve coincidere con l'aumento di `geometry`
+e la riduzione di `remaining_pages` rispetto a `FIRST`. A parità di conteggi
+l'impronta deve essere identica. Una diversa impronta iniziale richiede
+l'esame della discordanza prima di accettare nuove coordinate.
+
+## Rifiuto del controllo aggiuntivo ad Ascoli Piceno
+
+Il [primo tentativo](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52443589973/job/162232365535)
+ha verificato i 25 originali. La condizione di rifiuto del secondo lettore
+ha fermato il calcolo per le due serie di Ascoli Piceno. Quel messaggio
+non distingue richiesta di password, conteggio pagine e riparazione automatica.
+La misura nazionale resta quella della [prima mappa](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52435164117/job/162204300237)
+finché non si completa una nuova esecuzione.
+
+Il lettore ora comunica la causa esatta. Un documento bloccato o un
+disaccordo sul numero di pagine arresta ancora il calcolo. Se PyMuPDF
+ricostruisce una struttura, nessun campo della ricostruzione è utilizzabile.
+Per le due serie di Ascoli la prova aggiuntiva può documentare questo
+rifiuto con `supplement_veto` solo se tutte le condizioni seguenti sono vere.
+
+1. La prima mappa della serie coincide integralmente con l'impronta di
+   #1024. Restano 468 rettangoli e 76 sole pagine per le iscritte, 53 e 4
+   per le domande.
+2. PDFium e Poppler leggono separatamente gli stessi byte originali senza
+   password e confermano le 110 o le 9 pagine attese. Conservare il
+   riscontro strutturale di PDFium e la presenza di avvisi di Poppler.
+3. Si conservano solo i risultati di #1024 per quella serie. La mappa deve
+   restare identica e l'incremento dichiarato deve essere zero anche
+   nell'importazione indipendente del cruscotto.
+
+Un rifiuto documentato rimane un limite della precisione raggiungibile.
+La prova non riscrive il PDF, non estrae informazioni personali nei log
+e non amplia i diritti di accesso. Qualunque altro errore di lettura o
+riscontro incompleto lascia la serie sospesa e il job fallito.
+
 ## Riproduzione
 
 Richiedere `[row-precision]` sul messaggio del merge autorizzato nel
@@ -53,7 +132,8 @@ indispensabili agli eseguibili. Sono attivi al massimo due lettori e un
 limite di dieci minuti. Nessun file privato è caricato come artefatto.
 
 Su una copia privata locale con i PDF già nominati secondo SHA-256,
-lo stesso Python 3.13, pdfplumber 0.11.9 e Poppler si esegue dalla radice
+lo stesso Python 3.13, pdfplumber 0.11.9, PyMuPDF 1.26.6 e Poppler,
+eseguire dalla radice
 
 ```sh
 PYTHONPATH=src:scripts python scripts/fiscal_row_precision.py /private/registry.json /private/originals
@@ -75,3 +155,70 @@ accetta la prova facoltativa `kind=refinement` solo insieme alla misura
 `archive` con `result` ricavato da `Row precision` del job verificato.
 Nessuna variazione al numero delle presenze, al registro o alla pubblicabilità.
 Un revert mediante PR rimuove il controllo senza modificare gli originali.
+
+## Nuova misura delle sole pagine di #1038
+
+Il [riscontro del 29 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52446782109/job/162242835016)
+ha completato le 25 serie su `a6e949ead71160668614440a198deac5f0089809`.
+Le righe rimangono 8.465, i riferimenti geometrici sono saliti da 4.575
+a 4.678 e le sole pagine sono scese da 234 a 131 su 13.274. Restano
+separate le 104 righe già disponibili. Per Ascoli Piceno entrambe le
+mappe di #1024 sono rimaste identiche. PDFium ha segnalato un indice
+non valido in entrambi i documenti e Poppler ha confermato il numero
+di pagine senza avvisi. Il veto di PyMuPDF resta vincolante.
+
+Il [controllo facoltativo](../../scripts/fiscal_row_residue.py) opera
+nella medesima lettura protetta. Esige la riproduzione integrale del
+riscontro precedente. L’impronta di `series` è
+`3ca305ac055d9b4fc95b58bafca6dfe200023c4ed395c5b0b1f80fe358034dcf`,
+calcolata sul JSON UTF-8 compatto a chiavi ordinate. Comprende le 25
+impronte di mappa, le regole e i due veti. Ogni mappa residua viene
+verificata anche localmente prima di controllare nuove coordinate.
+
+| Serie | Sole pagine di #1038 | Controllo aggiuntivo |
+|---|---:|---|
+| Barletta-Andria-Trani e Brindisi, iscritte | 27 + 2 | Per ogni sezione un solo identificativo e due date letterali sulla stessa linea, nelle rispettive celle. Rimangono esclusi i gruppi ripetuti o ambigui e le continuazioni che alterano i campi |
+| Asti, iscritte | 14 | Verifica della stessa terna di glifi per tutte le appartenenze, nella tabella con sezione e attività corrispondenti e dentro le tre colonne documentate |
+| Ancona, combinata | 4 | Identificativo univoco nella sua colonna e data intatta. Per i campi fiscali interessati da una correzione pregressa servono anche una combinazione procedurale univoca nell’intero elenco, le date, le sezioni, lo stato e le celle vuote inalterate nella fascia della riga |
+| Gorizia, domande | 1 | Unica occorrenza del codice su due pagine, separabile dalla punteggiatura usando i glifi effettivi |
+| Avellino, iscritte | 3 | Verifica della firma identica ripetuta tre volte. Nessuna assegnazione |
+| Ascoli Piceno, iscritte e domande | 76 + 4 | Diagnosi dell’indice sul PDF originale. Nessuna nuova coordinata |
+
+Le sei serie fuori Ascoli comprendono 51 osservazioni. La nuova
+geometria riguarda solo la prima data verificata o il codice a Gorizia.
+Il riscontro dei glifi usa le stesse condizioni di visibilità, univocità
+e scarto massimo di 0,1 punti del controllo precedente. PDFium deve
+confermare anche l’indice e Poppler deve confermare la struttura senza
+avvisi. Restano escluse le proposte già respinte al secondo controllo.
+Nessun rettangolo può invadere un altro riferimento geometrico o riusare
+una riga già localizzata. L’elenco completo delle pagine resta identico.
+Ogni gruppo riceve al massimo un credito, solo dopo tutti i riscontri.
+
+Per le altre 80 osservazioni il controllo aggiuntivo legge direttamente
+`startxref` e la tabella classica dichiarata, senza ricostruzione né
+estrazione di testo. Confronta le voci letterali, la tabella letta da
+pdfminer e le intestazioni agli indirizzi dichiarati. `object_at_xref`
+segnala un oggetto da verificare separatamente. `offsets_match` riguarda
+solo gli indirizzi controllati. Anche in questo caso il veto rimane
+integrale. Per riesaminare Ascoli serve una struttura verificata con
+lettori indipendenti sugli originali, mantenendo distinte versioni diverse.
+
+Sul push autorizzato usare insieme i due marcatori isolati
+`[row-precision] [row-residue]`, una sola volta, nel job
+`protected-pairs` del workflow esistente. Resta invariato il comando
+
+```sh
+PYTHONPATH=src:scripts python scripts/fiscal_row_precision.py --archive "$RUNNER_TEMP/selected/registry.json"
+```
+
+Il processo senza credenziali usa la stessa cartella temporanea, due
+worker e il limite di 600 secondi. Il solo marcatore `[row-precision]`
+riproduce il metodo precedente. Il riepilogo aggiuntivo `residue` riporta
+l’impronta della prova precedente, gli esiti tecnici raggruppati sulle
+sei serie e la diagnosi strutturale per Ascoli. Richiedere
+`added + sum(held.values()) = 51`, `unchanged_veto = 80`,
+`geometry = 4678 + added` e `remaining_pages = 131 - added`.
+La verifica della nuova misura richiede l’esito protetto sul commit
+integrato. I test sintetici non attestano un aumento sulle copie reali.
+Per il ripristino omettere il secondo marcatore e mantenere le prove di
+#1038. Nessuna nuova acquisizione, modifica del registro o pubblicazione.

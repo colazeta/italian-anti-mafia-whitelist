@@ -9,6 +9,49 @@ const metadataURL=new URL('data/presenze.json',baseURL).href;
 const displayDate=iso=>iso.split('-').reverse().join('/');
 let stage='launch',width;
 
+async function checkSearchFields(page){
+  // Synthetic rows isolate tokens that could be present elsewhere in the live population.
+  const rows=[
+    {name:'ALFA 10',sections:['II']},
+    {name:'ALFA 2',sections:['I','II'],source_name:'ALFA 2',annotation:'TESTANNOTAZIONE'},
+    {name:'alfa 2',sections:['III'],previous_name:'Vecchio alias',abbreviation:'Z.E.T.A.'},
+    {name:'ÈSEMPIO 12.34',sections:['X'],source_name:'ÈSEMPIO 12.34'},
+    {name:'ÁLFA 2',sections:[]},
+    {name:'X A 1 2 B',sections:[],identifier:'89898989898'}
+  ].map(row=>({identifier:'09090909090',form:'SRL',status:'listed',listed:'',expiry:'',application:'',...row}));
+  // Force more than one batch and a tie between ASCII and accented initials.
+  rows.push(...Array(2500).fill({...rows[0],name:'SUPPORTO',identifier:'77777777777',sections:[]}));
+  const series={key:'test-listed',authority:'test',label:'Prefettura di Test',population:'listed',
+    register:'test-ordinary',url:'https://prefettura.interno.gov.it/',date:'2026-01-01',rows,total:rows.length};
+  await page.route(projectionURL,route=>route.fulfill({json:{schema_version:1,series:[series]}}));
+  await page.goto(baseURL+'?local-search#societa');
+  await page.locator('#company-title:focus').waitFor();
+  for(const [text,indices] of [
+    ['alfa',[1,2,4,0]],['esempio1234',[3]],['1234',[]],['12.34',[3]],['ÈSEMPIO',[3]],
+    ['vecchioalias',[2]],['zeta',[2]],['test-annotazione',[]],['testannotazione',[1]],
+    ['sezione i',[1]],['sezione ii',[1,0]],['sezione iii',[2]],['alfa sezione ii',[1,0]],
+    ['sezione x',[3]],['09090909090',[1,2,4,0,3]]
+  ]){
+    await page.locator('#pos-query').fill(text);
+    assert.deepEqual(await page.locator('#pos-list .pos-name').allTextContents(),indices.map(i=>rows[i].name));
+  }
+  const query=page.locator('#pos-query'),names=page.locator('#pos-list .pos-name');
+  for(const [prefix,suffix] of [['12','b'],['x 12','b'],['12','-b'],['x 12','.b']]){
+    await query.fill('');
+    await query.pressSequentially(prefix);
+    assert.ok(!(await names.allTextContents()).includes(rows[5].name));
+    await query.pressSequentially(suffix);
+    const typed=await names.allTextContents();
+    await query.fill('');
+    await query.fill(prefix+suffix);
+    assert.deepEqual(await names.allTextContents(),[rows[5].name]);
+    assert.deepEqual(typed,[rows[5].name]);
+    await query.fill(prefix);
+    await query.fill(prefix+suffix);
+    assert.deepEqual(await names.allTextContents(),typed);
+  }
+}
+
 async function checkCsv(page,series){
   const controls=page.locator('#pos-tools');
   if(await controls.isVisible()&&await controls.getAttribute('aria-expanded')==='false')await controls.click();
@@ -226,6 +269,10 @@ async function checkCsv(page,series){
       assert.ok(await page.locator('#company-series').isHidden());
       assert.equal(requests,loaded);
       assert.deepEqual([...background].sort(),[projectionURL,metadataURL].sort());
+      if(width===1440){
+        stage='literal, compact, numeric and section searches';
+        await checkSearchFields(page);
+      }
       if(width===390){
         stage='company-only fallback when source metadata is unavailable';
         await page.route('**/data/presenze.json',route=>route.abort());

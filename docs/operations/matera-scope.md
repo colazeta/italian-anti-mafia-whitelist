@@ -1,0 +1,153 @@
+# Matera, collegamenti storici e campi delle istanze · #765
+
+La [coppia di Matera](edition-queue-reference.json) rimane in
+`review_population_scope` per `mixed_attachment`. Il [controllo del
+28 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52349888779/job/161914527451)
+e il [riesame storico](audit-rimini-matera-2026-12-28.md) hanno già
+confrontato denominazioni, codici e stati con luglio, le versioni intermedie
+e il registro nazionale. Il [nuovo controllo](../../scripts/fiscal_matera_scope.py)
+riguarda le pagine vicine alla prima acquisizione dei due file e la presenza
+di campi procedurali confrontabili nelle righe delle due versioni correnti.
+
+| Foglio nella prova del 28 dicembre | Righe fisiche con dati | Iscritte | Richieste | Aggiornamenti |
+|---|---:|---:|---:|---:|
+| Primo, indicato come `listed` nella ricevuta | 287 | 254 | 33 | 0 |
+| Secondo, indicato come `applicant` | 100 | 0 | 33 | 67 |
+| Totale | 387 | 254 | 66 | 67 |
+
+Fra le 54 corrispondenze per denominazione e codice, 33 hanno stato di
+richiesta in entrambi i fogli. Altre 21 riguardano un’iscrizione nel primo
+e un aggiornamento nel secondo. Le 387 posizioni di origine rimangono
+distinte. Il confronto non calcola un nuovo totale di pratiche o imprese.
+La [selezione di luglio](../sources/matera-operational-check-2026-09-20.md)
+resta di 248 iscritte e 90 richieste o aggiornamenti.
+
+## Quali collegamenti erano osservabili
+
+L’[indice congelato del 29 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/blob/506e681e4b7ac85ac57ede4c2845612c982216d1/state.json)
+contiene per ciascuno dei due XLSX cento riferimenti con dimensione e
+impronta invariate dal 16 ottobre. L’indice consente di scegliere le
+ricevute. Per accertare il contenuto occorre rileggerle nel deposito.
+
+| Pagina istituzionale archiviata, UTC | Uso della pagina |
+|---|---|
+| 15 ottobre 2026, 09:22:08 | Verificare i collegamenti alla precedente coppia di ottobre |
+| 16 ottobre 2026, 09:13:14 | Verificare i collegamenti nel giro delle prime due catture correnti |
+| 17 ottobre 2026, 08:46:41 | Controllare i due collegamenti nel giro successivo |
+| 29 dicembre 2026, 00:45:54 | Verificare la stessa coppia sull’ultima pagina dell’indice congelato |
+
+I primi due XLSX correnti sono stati acquisiti il 16 ottobre alle 09:13:22 e
+09:13:25 UTC. Il tracciamento sistematico dei collegamenti inizia il 13
+novembre. La rilettura diretta delle quattro pagine HTML verifica gli URL
+effettivi anche prima di quella data. Per ciascuna pagina servono catalogo,
+manifesto immutabile e byte corrispondenti all’indice. Due lettori devono
+concordare sul testo visibile dell’unico collegamento alla risorsa esatta.
+`previous_pair_only` e `current_pair_only` confrontano esclusivamente i
+quattro URL dei due gruppi. Un collegamento mancante riguarda la singola
+pagina osservata.
+
+Le voci `edition_clue` e `publication_clue` distinguono rispettivamente
+le espressioni di aggiornamento dell’elenco e quelle di pubblicazione.
+`anchor` indica testo del collegamento e `context` un blocco vicino
+contenente soltanto quel collegamento. I testi di altri link, i blocchi
+nascosti, i nomi dei file e l’ultimo aggiornamento generico della pagina
+restano esclusi. Una data impossibile o contraddittoria dà `ambiguous`,
+una data successiva alla cattura dà `after_capture`. Il valore nullo
+indica che manca un’espressione qualificata tra quelle riconosciute.
+
+Il primo controllo non trovava date nelle etichette del 28 dicembre.
+I riferimenti al 5 e al 15 ottobre nei nomi dei fogli restano indizi
+interni separati. Anche se cambia la coppia visibile tra due catture,
+l’ora di acquisizione resta un riferimento di osservazione. L’eventuale
+data istituzionale esplicita richiede un riscontro dedicato per ciascun
+allegato e per la sua popolazione effettiva.
+
+## Quali campi si possono confrontare
+
+Rileggere la [ricevuta originale](../../scripts/matera_timeline.py) con
+impronta `3364fad525dce5d74e787cef948ec27dd74676b1a794f1e973a75daae2e6d2b5`
+e verificare revisione, profilo, tre acquisizioni e assenza di approvazione.
+I due XLSX della prima osservazione hanno ricevute distinte da quelle del
+28 dicembre e gli stessi contenuti vincolati. Riscontrare tutte le 387
+posizioni, usando le intestazioni effettive e le letture XML e openpyxl
+sulla stessa cella. Restano esclusi campi nascosti o uniti, formule
+calcolate e numeri privi di formato data. Le costanti testuali esatte e
+le date Excel esplicite richiedono riscontro nel file XML.
+
+- `files` distingue colonne riconosciute e misure per stato, comprese
+  le date di inizio e scadenza, il loro ordine, la data di presentazione,
+  il protocollo e i settori. Una colonna di iscrizione non sostituisce
+  quella di presentazione. Nessuna data di riga qualifica l’edizione.
+- `overlap.requests` distingue campi confrontabili, discordanti e verificati
+  sulle stesse 33 richieste. `all_fields` esige codice, denominazione e
+  stato letterali concordi, uguale data di presentazione, protocollo
+  testuale coincidente e unico in ciascun foglio e stessi settori espliciti.
+  Anche un esito pieno è un riscontro documentale. Non unire le righe.
+- `overlap.distinct_statuses` misura su 21 riferimenti quanti presentano
+  sia la coppia ordinata di date dell’iscrizione nel primo documento sia
+  la data dell’istanza nel secondo. Conservare separatamente i due stati.
+- `partial` sostituisce ogni copertura intermedia. Le uniche cifre
+  ammesse sono zero e il totale del gruppo già noto. Questa precauzione
+  protegge i gruppi piccoli ricavabili combinando le misure dei due
+  fogli e delle loro intersezioni. Nessun campo individuale, data di
+  riga o protocollo compare nel riepilogo.
+
+## Esecuzione e decisione successiva
+
+La funzione `run(store)` opera in sola lettura. Il comando
+`PYTHONPATH=src:scripts python scripts/fiscal_matera_scope.py` richiede il
+job `review-914` in `evidence-archive`, cronologia completa e dipendenze
+ordinarie. Sul push del repository ufficiale a `main` occorre il marcatore
+isolato `[matera-scope]` una volta, con commit dell’evento, `GITHUB_SHA`,
+`HEAD` e `origin/main` coincidenti. Nessun accesso alle amministrazioni,
+nuovo deposito, SQL o aggiornamento delle selezioni.
+
+Nel riepilogo `matera_scope_161914527451` richiedere quattro pagine
+verificate, ricevuta riletta, due file misurati e i due confronti completi.
+`complete` indica il completamento tecnico. `edition_verified` e
+`publication_approved` rimangono falsi, `bindings = promotions = writes = 0`.
+Una lettura mancante conserva le misure indipendenti e restituisce
+stato 1. Riprendere dalle ricevute fissate. Registrare in #765 e #808
+solo revisione, job ed esiti aggregati.
+
+Se mancano campi che distinguano le pratiche o un riferimento esplicito
+di edizione, occorre una fonte istituzionale che chiarisca separatamente
+questi due punti. Un eventuale lettore per popolazione dovrà conservare
+la provenienza delle richieste presenti in entrambi i fogli e le
+osservazioni con stati differenti. Rimane in vigore il [blocco degli
+allegati misti](../../src/white_list_archive/acquisition/population_scope.py).
+Per il ripristino rimuovere soltanto il controllo aggiuntivo con PR
+verificata.
+
+```sh
+PYTHONPATH=src:scripts python -m pytest -q tests/test_fiscal_matera_scope.py \
+  tests/test_matera_review.py tests/test_matera_timeline.py tests/test_matera_parser_semantics.py \
+  tests/test_edition_pipeline.py tests/test_novara_dec08_local_context.py tests/test_dec03_landing_review.py
+```
+
+## Ripresa di una misura interrotta
+
+La [prima esecuzione](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52456138917/job/162273700320)
+ha confermato i quattro controlli dei collegamenti e riletto la ricevuta.
+I due file hanno restituito `fields_unverified`. Quel segnale non permetteva
+di distinguere un problema di indirizzo da uno di contenuto o di visibilità.
+Il job è fallito e non ha certificato alcun campo.
+
+La ripresa rilegge una sola volta ciascuno dei due originali nel deposito e
+ripete anche la lettura di #765 in memoria. Esige la corrispondenza delle
+387 posizioni, colonna e stato inclusi, con la ricevuta già congelata.
+Se un file fallisce, `previous_reader` riporta l'esito di questa ripetizione
+e `check` identifica il controllo interrotto. Nessuno dei due attribuisce
+una causa certa. Il riepilogo esclude riferimenti di cella, valori delle
+righe, indirizzi di memoria ed eccezioni. Con una verifica incompleta
+rimangono obbligatori l'uscita in errore e il blocco degli incroci tra file.
+
+Una seconda serializzazione della fixture sintetica di 287 righe conserva
+l'area dichiarata A1:J288 e le celle valorizzate, ma lascia solo sette
+colonne fisiche. Il confronto della larghezza fisica con quella dichiarata
+respingeva anche questa copia. Ora restano obbligatorie le dimensioni
+dichiarate di entrambe le versioni e l'esatta concordanza degli estremi
+fisici XML e openpyxl. Soltanto nel primo file possono mancare le celle
+finali mai scritte delle tre colonne accessorie delle note. Nessun campo
+viene creato per riempire il margine. La causa sui due originali va
+accertata separatamente nella prova protetta.

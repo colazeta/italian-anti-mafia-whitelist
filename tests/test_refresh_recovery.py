@@ -31,6 +31,10 @@ def preparation_modules():
     pending = {Path(p) for p in re.findall(r"python (scripts/\w+\.py)", workflow)}
     for module in re.findall(r"python -m (white_list_archive[.\w]+)", workflow):
         pending.add(Path("src", *module.split(".")).with_suffix(".py"))
+    return _project_modules(pending)
+
+
+def _project_modules(pending):
     pending.update(Path("src/white_list_archive").rglob("__init__.py"))
     seen = set()
     while pending:
@@ -57,6 +61,94 @@ def preparation_modules():
                     continue
                 if target not in seen and target.is_file():
                     pending.add(target)
+
+
+def _paths(workflow, event):
+    block = workflow.split("\n  " + event + ":\n", 1)[1]
+    block = re.split(r"^\S|^  \S", block, maxsplit=1, flags=re.MULTILINE)[0]
+    return re.findall(r"^      - '([^']+)'", block.split("    paths:\n", 1)[1], flags=re.MULTILINE)
+
+
+_PILOT_EXCEPTIONS = {
+    "archived_positions": "national-fiscal-audit",
+    "brescia_replay": "national-fiscal-audit",
+    "identity_panel": "identity-history",
+    "legacy_positions": "national-semantic-census",
+}
+_PILOT = Path(".github/workflows/cosenza-content-capture.yml")
+
+
+def test_only_independent_pilot_inputs_are_excluded_and_have_both_other_checks():
+    from fnmatch import fnmatchcase
+
+    workflow = _PILOT.read_text()
+    rules = _paths(workflow, "push")
+    excluded = {"src/white_list_archive/semantic/" + name + ".py" for name in _PILOT_EXCEPTIONS}
+    assert sorted(p[1:] for p in rules if p.startswith("!")) == sorted(excluded)
+
+    def triggers(paths):
+        for path in paths:
+            enabled = False
+            for pattern in rules:
+                if fnmatchcase(path, pattern.lstrip("!")):
+                    enabled = not pattern.startswith("!")
+            if enabled:
+                return True
+        return False
+
+    assert not triggers(excluded)
+    for path in excluded:
+        assert Path(path).is_file()
+        other = _PILOT.with_name(_PILOT_EXCEPTIONS[Path(path).stem] + ".yml").read_text()
+        for event in ("pull_request", "push"):
+            assert path in _paths(other, event)
+            assert "!" + path not in _paths(other, event)
+        assert not triggers({path})
+    assert not triggers(excluded | {"docs/README.md", "scripts/fiscal_freeze.py"})
+    for related in (
+        "semantic/new_check.py", "semantic/nested/brescia_replay.py", "semantic/pipeline.py",
+        "semantic/pipeline_current.py", "semantic/combined_whitelist_v1.py", "semantic/internal_census.py",
+        "semantic/edition_census.py", "parsers/registry.py", "persistence/capture_manifest.py",
+        "publishing/actions_verification.py", "acquisition/cosenza_capture.py",
+    ):
+        assert triggers(excluded | {"src/white_list_archive/" + related})
+    for other in (str(_PILOT), "data/source_registry/semantic_profiles.csv",
+                  "data/captures/cosenza/combined_2026-06-28.json", "db/apply.sql", "pyproject.toml"):
+        assert triggers(excluded | {other})
+    assert str(_PILOT) in _paths(workflow, "pull_request")
+    assert "\n  workflow_dispatch:" in workflow
+
+
+def test_independent_readbacks_are_outside_cosenza_console_and_projector_dependencies():
+    import csv
+    import tomllib
+
+    workflow = _PILOT.read_text()
+    commands = set(re.findall(r"^\s+(white-list-[a-z0-9-]+)\s", workflow, re.M))
+    assert len(commands) >= 13 and "white-list-semantic-pipeline" in commands
+    scripts = tomllib.loads(Path("pyproject.toml").read_text())["project"]["scripts"]
+    names = {scripts[command].split(":")[0] for command in commands}
+    names.update(re.findall(r"(?:python -m|from|import) (white_list_archive[.\w]+)", workflow))
+    with Path("data/source_registry/semantic_profiles.csv").open(newline="") as stream:
+        names.update(row["projector_module"] for row in csv.DictReader(stream))
+    assert {"white_list_archive.semantic." + name for name in
+            ("internal_census", "edition_census", "pipeline_current", "combined_whitelist_v1")} <= names
+    roots = {Path("src", *name.split(".")).with_suffix(".py") for name in names}
+    modules = dict(_project_modules(roots))
+    assert Path("src/white_list_archive/publishing/actions_verification.py") in modules
+    for name in _PILOT_EXCEPTIONS:
+        assert Path("src/white_list_archive/semantic", name + ".py") not in modules
+        assert name not in workflow.split('jobs:', 1)[1]
+        assert not any(name in source for source in modules.values())
+    dynamic = []
+    for path, source in modules.items():
+        for node in ast.walk(ast.parse(source)):
+            if isinstance(node, ast.Call) and ast.unparse(node.func).split(".")[-1] in {
+                "import_module", "__import__", "spec_from_file_location", "run_module", "run_path", "exec"
+            }:
+                dynamic.append((path.name, ast.unparse(node)))
+    assert sorted(dynamic) == [(name, "importlib.import_module(profile.projector_module)")
+                               for name in ("pipeline.py", "pipeline_current.py")]
 
 
 def test_preparation_does_not_depend_on_the_excluded_readbacks():

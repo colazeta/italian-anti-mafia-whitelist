@@ -34,9 +34,9 @@ con ID distinti e medesima impronta per ciascun allegato nello stato congelato.
 | Autorità | Prima osservazione dei due file | Iscritte | Domande | Formati iscritte / domande |
 |---|---|---:|---:|---|
 | Messina | 18 dicembre | 26 | 26 | PDF / PDF |
-| Prato | 22 dicembre | 17 | 17 | XLSX / DOC |
+| [Prato](prato-roles.md) | 22 dicembre | 17 | 17 | XLSX / DOC |
 | Foggia | 22 dicembre | 17 | 17 | PDF / PDF |
-| Cuneo | 23 dicembre | 14 | 14 | PDF / PDF |
+| [Cuneo](cuneo-roles.md) | 23 dicembre | 14 | 14 | PDF / PDF |
 | Genova | 24 dicembre | 14 | 14 | PDF / PDF |
 | Siracusa | 24 dicembre | 13 | 13 | PDF / PDF |
 | Catanzaro | 28 dicembre | 1 | 1 | PDF / PDF |

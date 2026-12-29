@@ -18,9 +18,9 @@
   <noscript><style>#view-privacy{display:block}#view-registry{display:none}</style></noscript>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Vai al contenuto</a>
   <div class="desktop">
     <main class="window" aria-labelledby="app-title">
+      <a class="skip-link" href="#main-content">Vai al contenuto</a>
       <header class="titlebar">
         <svg class="pixel" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#142035" d="M1 2h14v14H1z"/><path fill="#afb9cc" d="M2 3h12v5H2zm0 6h12v6H2z"/><path fill="#fff" d="M2 3h12v1H2zm0 6h12v1H2z"/><path fill="#192953" d="M5 5h6v2H5zm0 6h6v2H5z"/><path fill="#ffd75e" d="M3 4V1h4V0h5v4z"/></svg>
         <span id="app-title"><span>Archivio delle </span>White List antimafia</span>
@@ -44,7 +44,7 @@
         </div>
       </nav>
 
-      <div class="content" id="main-content" tabindex="-1">
+      <div class="content" id="main-content" tabindex="-1" role="region" aria-label="Contenuto">
         <noscript><div class="note bad">Questo portale richiede JavaScript per caricare il dataset pubblico.</div></noscript>
         <section class="view" id="view-overview"></section>
         <section class="view active" id="view-registry"><div class="loading" role="status"><span>Caricamento…</span></div></section>
@@ -117,7 +117,7 @@
     <p>La nuova ricerca sostituisce i filtri del registro.</p>
   </dialog>
   <div class="scrim" id="scrim"></div>
-  <aside class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="detail-title" aria-hidden="true">
+  <aside class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="detail-title" aria-hidden="true" inert>
     <div class="detail-title"><span id="detail-title">Dettaglio osservazione</span><button class="btn" id="detail-close" aria-label="Chiudi scheda" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
     <div class="detail-body" id="detail-body"></div>
   </aside>

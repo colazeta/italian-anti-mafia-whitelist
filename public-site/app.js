@@ -22,7 +22,7 @@ let statisticsPeriod=null;
 const registryState={query:'',status:'listed',authority:'all',register:'all',page:1,size:50,latestOnly:false};
 const prefectureState={region:'',query:'',status:'all',mapping:'all',page:1,size:0}; // 0 = all authorities, not a row limit
 let SITE=null;
-let REGISTRY=null, PRESENCES=null;
+let REGISTRY=null, PRESENCES=null, STATISTICS=null;
 let PREFECTURES=null;
 let sourceDirectory=new Map();
 let HISTORY=null;
@@ -33,9 +33,10 @@ let navigationVersion=0;
 let companyIndex=null;
 
 function loadData(key){
-  if(!loadingData.has(key))loadingData.set(key,fetchJson(`./data/${key}.json`).then(data=>{
+  if(!loadingData.has(key))loadingData.set(key,(key==='statistics'?fetchStatistics():fetchJson(`./data/${key}.json`)).then(data=>{
     if(key==='site')SITE=data;
     if(key==='registry')REGISTRY=data;
+    if(key==='statistics')STATISTICS=data;
     if(key==='presenze')PRESENCES=data;
     if(key==='prefectures')PREFECTURES=data;
     if(key==='history')HISTORY=data;
@@ -83,6 +84,7 @@ let currentSection='';
 let currentRoute='';
 const historyDownloadRoutes=new Set(['history','archive','statistics']);
 let pendingDownloadConfirmation=null;
+let routeIntent=0;
 function restoreScroll(){
   const y=scrollMemory.get(currentSection);
   if(y)window.scrollTo(0,y);
@@ -95,12 +97,29 @@ function updateBar(){
   if(title&&(passed||compact)&&$('#bar-title').textContent!==title.textContent)$('#bar-title').textContent=title.textContent;
   document.body.classList.toggle('title-passed',passed||Boolean(compact));
 }
+function setPageName(name){
+  document.title=name+' · '+$('#app-title').textContent;
+  $('#main-content').setAttribute('aria-label',name);
+}
 
-async function activate(name,{replace=false,askArchive=false,confirmedArchive=false}={}){
+async function activate(name,{replace=false,askArchive=false,confirmedArchive=false,statistic=null}={}){
+  // Defer the heavy-download prompt until we know the small aggregate is unavailable.
+  // A slow response must not reopen an abandoned view.
+  const intent=++routeIntent;
+  const origin=document.activeElement;
+  const summary=name==='statistics'&&!askArchive&&!confirmedArchive&&!loadingData.has('registry');
+  if(summary){
+    if(pendingDownloadConfirmation)return false;
+    if(!STATISTICS&&typeof fetchStatistics==='function'){
+      try{await loadData('statistics')}catch{/* Older releases still have the explicit archive path. */}
+      if(intent!==routeIntent)return false;
+    }
+  }
+  const compact=summary&&STATISTICS&&!loadingData.has('registry');
   // Every route which needs the nominative file shares the same preflight.
   // An explicit Archive button still offers its existing confirmation even
   // if the file is in memory; direct tabs / links need it before transfer.
-  if(historyDownloadRoutes.has(name)&&!confirmedArchive&&(askArchive||!loadingData.has('registry'))){
+  if(historyDownloadRoutes.has(name)&&!compact&&!confirmedArchive&&(askArchive||!loadingData.has('registry'))){
     if(pendingDownloadConfirmation)return false;
     const request={};
     pendingDownloadConfirmation=request;
@@ -117,16 +136,20 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
     const copy={
       archive:['Archivio storico','Il registro storico richiede un file di 113 MB. Vuoi aprirlo?','Apri archivio'],
       history:['Confronto storico','La consultazione delle edizioni storiche richiede il file nominativo di 113 MB. Vuoi proseguire?','Apri confronto'],
-      statistics:['Statistiche','Le statistiche richiedono il file nominativo storico di 113 MB. Vuoi proseguire?','Apri statistiche']
+      statistics:['Statistiche','Riepilogo non disponibile. Per calcolare le statistiche serve il file nominativo storico di 113 MB. Vuoi proseguire?','Apri statistiche']
     }[name];
     const accepted=await new Promise(resolve=>{
       registerNotice(copy[0],'<p>'+esc(copy[1])+'</p>',copy[2],()=>resolve(true),()=>resolve(false));
     });
     if(pendingDownloadConfirmation===request)pendingDownloadConfirmation=null;
     if(!accepted||currentRoute!==from)return false;
-    await activate(name,{replace:initial||replace,confirmedArchive:true});
+    await activate(name,{replace:initial||replace,confirmedArchive:true,statistic});
     return true;
   }
+  // Keep the focus on an unconfirmed action. Once navigation is accepted,
+  // keyboard users can continue straight into the new view, even on phones
+  // where its heading is visually hidden. A late response must not steal focus.
+  const keyboard=origin===document.activeElement&&origin.matches(':focus-visible');
   closeMore();
   $('.dossier[open]')?.close();
   $('#pos-picker[open]')?.close();
@@ -169,7 +192,7 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
   closeDetail();
   const tabName=$$('.tab').find(t=>t.dataset.view===sectionName)?.textContent.trim()||'Registro';
   const pageName=companiesOnly?'Società':showArchive?'Archivio storico':name==='taranto'?'Taranto':tabName;
-  document.title=pageName+' · '+$('#app-title').textContent;
+  setPageName(pageName);
   window.scrollTo(0,0);
   $$('.tab').forEach(x=>x.classList.toggle('active',x.dataset.view===sectionName));
   $$('.tab').forEach(x=>x.setAttribute('aria-current',x.dataset.view===sectionName?'page':'false'));
@@ -178,6 +201,7 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
   $('#status').textContent='Caricamento della sezione…';
   const view=$(`#view-${name}`);
   updateBar();
+  if(keyboard&&!openQuality&&!companiesOnly&&name!=='privacy'&&name!=='taranto')$('#main-content').focus({preventScroll:true});
   if(name==='taranto'){
     const panel=robotDocumentaryPanel(DOCUMENTARY_CHECKS);
     view.innerHTML=(panel||'<p class="note bad">Confronto non disponibile.</p>')+
@@ -205,7 +229,7 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
     restoreScroll();
     return;
   }
-  const dependencies={overview:['presenze','prefectures','minime'],prefectures:['prefectures','presenze'],registry:showArchive?['site','registry','prefectures']:['presenze'],statistics:['registry'],history:['site','registry','history'],method:['site','presenze','prefectures']}[name]||[];
+  const dependencies={overview:['presenze','prefectures','minime'],prefectures:['prefectures','presenze'],registry:showArchive?['site','registry','prefectures']:['presenze'],statistics:[compact?'statistics':'registry'],history:['site','registry','history'],method:['site','presenze','prefectures']}[name]||[];
   const drawn=view.querySelector('h1')&&name!=='registry'&&dependencies.every(key=>loadedData.has(key));
   if(!drawn)view.innerHTML=loadingRows();
   try{
@@ -228,6 +252,18 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
       if(name==='prefectures'||name==='overview')requests.push(loadData('robots').catch(()=>{sourceDirectory=new Map()}));
       const results=await Promise.all(requests);
       if(version!==navigationVersion)return;
+      if(statistic&&showArchive){
+        const previous={...registryState};
+        Object.assign(registryState,statistic.filters);
+        if(statistic.compact&&(!sameStatisticsEditions(REGISTRY,STATISTICS)||archiveSelection().all.length!==statistic.count)){
+          Object.assign(registryState,previous);
+          statisticsAuthority='all';
+          statisticsPeriod=null;
+          await activate('statistics',{replace:true});
+          if(currentRoute==='statistics')registerNotice('Archivio aggiornato','<p>Le edizioni o i conteggi sono cambiati. Seleziona una barra nel riepilogo aggiornato.</p>');
+          return false;
+        }
+      }
       ({overview:()=>drawOverview(results[2]),registry:drawRegistry,prefectures:drawPrefectures,statistics:renderStatistics,history:()=>renderHistory(SITE),method:()=>renderMethod(SITE)})[name]();
       if(openQuality){
         $('#method-quality').open=true;
@@ -238,10 +274,12 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
     if(version!==navigationVersion)return;
     if(!openQuality)restoreScroll();
     $('#status').textContent=name==='registry'?'Registro caricato':'Sezione caricata';
-    $('#asof').textContent=REGISTRY&&(showArchive||['history','statistics'].includes(name))?`${fmt(REGISTRY.meta.authority_count)} Prefetture · ${fmt(REGISTRY.meta.register_count)} registri`:'';
+    const archive=compact?STATISTICS:REGISTRY;
+    $('#asof').textContent=archive&&(showArchive||['history','statistics'].includes(name))?`${fmt(archive.meta.authority_count)} Prefetture · ${fmt(archive.meta.register_count)} registri`:'';
   }catch(error){
     if(version!==navigationVersion)return;
     $('#status').textContent='Sezione non disponibile';
+    $('#asof').textContent='';
     if(name==='overview'){
       view.innerHTML=`<h1 id="overview-title">Panoramica</h1>
         <p role="alert">Riepilogo non disponibile. I dati non sono stati verificati.</p>
@@ -251,19 +289,33 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
       view.querySelector('button').onclick=()=>activate('overview');
       return;
     }
+    if(statistic&&showArchive){
+      // The visitor requested a historical bar. Do not fetch national rows
+      // merely because an earlier overview left its counts in memory.
+      await activate('statistics',{replace:true});
+      if(currentRoute==='statistics')registerNotice('Archivio non disponibile','<p>Le righe storiche non sono disponibili. Riprova dalla barra del grafico.</p>');
+      return false;
+    }
     if(name==='registry'&&PRESENCES&&showArchive){
       showArchive=false;
+      currentSection='registry';
       currentRoute=positionRoute||'registry';
       history.replaceState(null,'','#'+currentRoute);
-      showPositions(positionRoute.startsWith('societa'));
+      const previousCompanies=currentRoute.startsWith('societa');
+      setPageName(previousCompanies?'Società':'Registro');
+      showPositions(previousCompanies);
       $('#open-archive').dataset.retry='archive';
       $('#open-archive').removeAttribute('aria-label');
       $('#open-archive').textContent='Archivio storico non disponibile · Riprova';
-      $('#status').textContent='Registro nazionale disponibile';
+      $('#status').textContent=previousCompanies?'Indice delle società':'Registro nazionale disponibile';
+      updateBar();
+      if(keyboard&&document.activeElement===$('#main-content'))$('#open-archive').focus();
       return;
     }
     const scope=presenceAuthority==='all'?'':'/'+esc(presenceAuthority);
-    view.innerHTML=`<div class="note bad" role="alert">Sezione non disponibile: ${esc(error instanceof TypeError?'la connessione non risponde':error.message)}. Le altre sezioni restano accessibili. <button class="btn" data-retry>Riprova</button>${name==='registry'&&!companiesOnly?` <a href="#societa${scope}">Consulta solo le società</a>`:''}</div>`;
+    view.innerHTML=`<h1>${esc(pageName)}</h1>
+      <div class="note bad" role="alert">Sezione non disponibile: ${esc(error instanceof TypeError?'la connessione non risponde':error.message)}. Le altre sezioni restano accessibili. <button class="btn" data-retry>Riprova</button>${name==='registry'&&!companiesOnly?` <a href="#societa${scope}">Consulta solo le società</a>`:''}</div>`;
+    updateBar();
     view.querySelector('[data-retry]').addEventListener('click',()=>activate(route));
   }
 }
@@ -575,7 +627,7 @@ function drawRegistry(){
   const start=(registryState.page-1)*registryState.size;
   const shown=all.slice(start,start+registryState.size);
   $('#rowstatus').textContent=`${fmt(all.length)} righe filtrate`;
-  const rows=shown.map(r=>`<tr class="clickrow" data-record="${esc(r.record_locator)}" tabindex="0">
+  const rows=shown.map(r=>`<tr class="clickrow" data-record="${esc(r.record_locator)}" tabindex="0" aria-haspopup="dialog" aria-controls="detail">
     <td><b>${esc(r.name||'Denominazione non disponibile')}</b></td>
     <td class="mono">${esc(listText(r.identifiers)||r.identifier_field_raw)}</td>
     <td>${badge(r.source_status)}</td>
@@ -635,8 +687,9 @@ function openDetail(locator){
     <div class="kv"><div>Stato</div><div>${badge(r.source_status)}</div><div>Prefettura</div><div>${esc(r.authority_name)}</div><div>Registro</div><div>${esc(r.register_name)}</div><div>Edizione / riferimento</div><div>${esc(displayDate(r.reference_date))}</div><div>Riferimento della scheda</div><div class="mono">${esc(r.record_locator)}</div><div>Riga nell’elenco</div><div class="mono">${esc(r.source_row_ordinal)}</div><div>Sede pubblicata</div><div>${esc(r.registered_office||'—')}</div><div>Sede secondaria</div><div>${esc(r.secondary_office||'—')}</div><div>CF / P.IVA</div><div class="mono">${esc(id)}</div><div>Attività / settori</div><div>${esc(acts)}</div>${dateDetail('Data presentazione istanza',r.application_date)}${dateDetail('Data inserimento osservata',r.observed_listing_date)}${dateDetail('Data provvedimento',r.decision_date)}${dateDetail('Data registrazione',r.registration_date)}${dateDetail('Scadenza osservata',r.observed_expiry_date)}</div>
     ${section('ESITO / ANNOTAZIONE COME PUBBLICATA',`<div class="raw">${esc(r.outcome_raw||'—')}</div>`)}
     ${r.source_fields&&Object.keys(r.source_fields).length?section('CAMPI SPECIFICI DELLA FONTE',`<div class="raw">${esc(JSON.stringify(r.source_fields,null,2))}</div>`):''}
-    ${section('FONTE E RIFERIMENTI',`<table class="summary"><tr><th>Pagina ufficiale</th><td><a href="${esc(r.source_page_url)}" target="_blank" rel="noopener">Consulta la pagina ufficiale</a></td></tr><tr><th>Risorsa ufficiale</th><td><a href="${esc(r.resource_url)}" target="_blank" rel="noopener">Consulta l’elenco ufficiale</a></td></tr><tr><th>Impronta del documento (SHA-256)</th><td class="mono">${esc(r.capture_sha256)}</td></tr><tr><th>Parser</th><td class="mono">${esc(r.parser_name)} ${esc(r.parser_version||'')}</td></tr><tr><th>Audit tecnico</th><td><a href="${esc(SITE.audit.repository_url)}" target="_blank" rel="noopener">Repository</a> · <a href="${esc(SITE.audit.parser_url)}" target="_blank" rel="noopener">Parser</a></td></tr></table>`)}`;
+    ${section('FONTE E RIFERIMENTI',`<table class="summary" aria-label="Fonte e riferimenti"><tr><th>Pagina ufficiale</th><td><a href="${esc(r.source_page_url)}" target="_blank" rel="noopener">Consulta la pagina ufficiale</a></td></tr><tr><th>Risorsa ufficiale</th><td><a href="${esc(r.resource_url)}" target="_blank" rel="noopener">Consulta l’elenco ufficiale</a></td></tr><tr><th>Impronta del documento (SHA-256)</th><td class="mono">${esc(r.capture_sha256)}</td></tr><tr><th>Parser</th><td class="mono">${esc(r.parser_name)} ${esc(r.parser_version||'')}</td></tr><tr><th>Audit tecnico</th><td><a href="${esc(SITE.audit.repository_url)}" target="_blank" rel="noopener">Repository</a> · <a href="${esc(SITE.audit.parser_url)}" target="_blank" rel="noopener">Parser</a></td></tr></table>`)}`;
   $('#detail').classList.add('open');
+  $('#detail').inert=false;
   watchClose(closeDetail);
   $('#detail-body').scrollTop=0;
   $('#detail').setAttribute('aria-hidden','false');
@@ -687,10 +740,23 @@ function closeDetail(){
   $('#detail').classList.remove('open');
   $('#detail').style.transform='';
   unwatchClose();
-  $('#detail').setAttribute('aria-hidden','true');
   $('.window').inert=false;
   detailPreviousFocus?.focus();
+  $('#detail').inert=true;
+  $('#detail').setAttribute('aria-hidden','true');
   detailPreviousFocus=null;
+}
+
+function cycleDetail(event){
+  if(event.key!=='Tab')return;
+  const title=$('#detail-title');
+  // A long title scrolls independently on narrow phones.
+  title.tabIndex=title.scrollHeight>title.clientHeight?0:-1;
+  const first=title.tabIndex===0?title:$('#detail-close');
+  const last=$$('#detail-body a[href]').at(-1);
+  if(event.target!==(event.shiftKey?first:last))return;
+  event.preventDefault();
+  (event.shiftKey?last:first).focus();
 }
 
 function scopeComplete(s){return Boolean(s.listed.length&&s.applicant.length)}
@@ -1011,7 +1077,7 @@ function potenzaHistory(){
     ...POTENZA_HISTORY.map(row=>[row.day,...columns.map(([,key])=>row[key]),row.proof].join(','))];
   return `<section id="potenza-history"><h3>Potenza · confronto tra rilevazioni</h3>
     <p>Le date indicano quando abbiamo osservato l’elenco. La variazione del totale è un saldo tra presenze documentali. Non indica quante imprese siano entrate o uscite.</p>
-    <div style="overflow-x:auto"><table style="width:100%;min-width:36rem"><thead><tr><th scope="col">Stato</th>
+    <div class="table-scroll"><table style="width:100%;min-width:36rem"><thead><tr><th scope="col">Stato</th>
     ${POTENZA_HISTORY.map(r=>`<th scope="col"><a href="${esc(r.proof)}" target="_blank" rel="noopener noreferrer">${esc(displayDate(r.day))}</a></th>`).join('')}
     <th scope="col">Saldo tra prima e ultima</th></tr></thead><tbody>${columns.map(([label,key])=>{
       const delta=b[key]-a[key];
@@ -1395,6 +1461,7 @@ function bindNavigation(){
     if(route==='prefectures'&&prefectureState.region)route=regionLink(prefectureState.region).slice(1);
     if(route==='registry'&&positionRoute.startsWith('registry'))route=positionRoute;
     if(location.hash==='#'+route&&tab.classList.contains('active')){
+      routeIntent++;
       closeMore();
       window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
       $('#main-content').focus({preventScroll:true});
@@ -1432,6 +1499,10 @@ async function main(){
   history.scrollRestoration='manual';
   let frame=0;
   window.addEventListener('scroll',()=>{frame||=requestAnimationFrame(()=>{frame=0;updateBar()})},{passive:true});
+  if(!tableSizes){
+    window.addEventListener('resize',enhanceTables);
+    document.addEventListener('toggle',enhanceTables,true);
+  }
   new MutationObserver(()=>enhanceTables()).observe($('.content'),{childList:true,subtree:true});
   bindNavigation();
   const globalDialog=$('#global-dialog');
@@ -1451,21 +1522,65 @@ async function main(){
   bindDetailDrag();
   $('#scrim').addEventListener('click',closeDetail);
   $('#detail-close').addEventListener('click',closeDetail);
+  $('#detail').addEventListener('keydown',cycleDetail);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMore();closeDetail()}});
   document.addEventListener('click',e=>{
     const link=e.target.closest('a[href^="#"]');
     const route=link?.getAttribute('href')?.slice(1);
     // Keep the current history entry and focus intact if an in-page link is
     // cancelled; ordinary modified clicks and external links are unchanged.
-    if(!historyDownloadRoutes.has(route)||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||link.hasAttribute('download')||link.target)return;
+    if(!link||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||link.hasAttribute('download')||link.target)return;
+    if(route==='main-content'){
+      // The URL fragment identifies the current section, including on reload.
+      e.preventDefault();
+      window.scrollTo(0,0);
+      $('#main-content').focus({preventScroll:true});
+      return;
+    }
+    if(!historyDownloadRoutes.has(route))return;
     e.preventDefault();
     activate(route);
   });
   window.addEventListener('hashchange',()=>{if(location.hash==='#main-content'){$('#main-content').focus();return}activate(location.hash.slice(1),{replace:true})});
   await activate(location.hash.slice(1)||'overview',{replace:true});
 }
+// Keep an extra keyboard stop only for tables that can actually be scrolled.
+// Both the viewport and the table can resize after opening a disclosure.
+function tableRegion(wrap){
+  const table=wrap.querySelector(':scope > table');
+  if(!table)return;
+  if(wrap.scrollWidth>wrap.clientWidth||wrap.scrollHeight>wrap.clientHeight){
+    const name=table.caption?.textContent||table.getAttribute('aria-label');
+    wrap.tabIndex=0;
+    wrap.setAttribute('role','region');
+    wrap.setAttribute('aria-label',`${name||'Tabella'} · scorri per vedere tutte le colonne`);
+  }else{
+    for(const key of ['tabindex','role','aria-label'])wrap.removeAttribute(key);
+  }
+}
+const tableSizes=typeof ResizeObserver==='undefined'?null:new ResizeObserver((entries,observer)=>{
+  const wrappers=new Set();
+  for(const {target} of entries){
+    if(!target.isConnected){observer.unobserve(target);continue}
+    wrappers.add(target.matches('table')?target.parentElement:target);
+  }
+  wrappers.forEach(tableRegion);
+});
 function enhanceTables(){
-  $$('.gridwrap').forEach(wrap=>{wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Tabella consultabile: scorri per vedere tutte le colonne')});
+  $$('.view.active table').forEach(table=>{
+    if(!table.caption&&!table.hasAttribute('aria-label')&&!table.hasAttribute('aria-labelledby')){
+      const heading=table.closest('section,.section')?.querySelector(':scope > :is(.section-title,h1,h2,h3)');
+      if(heading)table.setAttribute('aria-label',heading.textContent.trim());
+    }
+    const wrap=table.parentElement;
+    if(!wrap.matches('.gridwrap,.table-scroll'))return;
+    if(!tableSizes)return tableRegion(wrap);
+    // patch() can reset attributes without changing width. Request a fresh
+    // observation instead of forcing synchronous layout on every keystroke.
+    tableSizes.unobserve(wrap);
+    tableSizes.observe(wrap);
+    tableSizes.observe(table);
+  });
   $$('.view.active .gridwrap .grid:not(.prefecture-grid)').forEach(table=>{
     const labels=[...table.querySelectorAll('thead th')].map(th=>th.textContent.trim());
     table.querySelectorAll('tbody tr').forEach(row=> {
@@ -1559,11 +1674,22 @@ function renderDateDistributions(selected,period=statisticsPeriod){
     $('#stats-period-error').textContent=error.message;
   }
 }
+function sameStatisticsEditions(registry,data){
+  const editions=new Map();
+  for(const s of registry.meta.sources){
+    const key=JSON.stringify([s.authority_key,s.register_key,s.source_key]);
+    if(!editions.has(key)||s.reference_date>editions.get(key).reference_date)editions.set(key,s);
+  }
+  const identity=(row,sha)=>JSON.stringify([row.authority_key,row.source_key,row.reference_date,sha]);
+  const published=new Set([...editions.values()].map(s=>identity(s,s.sha256)));
+  return published.size===data.editions.length&&data.editions.every(e=>published.has(identity(e,e.capture_sha256)));
+}
 function renderStatistics(){
-  if(!REGISTRY)return;
+  if(!REGISTRY&&!STATISTICS)return;
   const view=$('#view-statistics');
   try {
-    const s=publicStatistics(REGISTRY.records,statisticsAuthority);
+    const compact=!REGISTRY;
+    const s=compact?compactStatistics(STATISTICS,statisticsAuthority):publicStatistics(REGISTRY.records,statisticsAuthority);
     if(!statisticsPeriod)statisticsPeriod=defaultStatisticsPeriod(s.latest);
     const authorityOptions=uniqueOptions(s.latest,'authority_key','authority_name');
     const statuses=[...s.statuses].sort((a,b)=>Object.keys(STATUS).indexOf(a.status)-Object.keys(STATUS).indexOf(b.status));
@@ -1594,8 +1720,11 @@ function renderStatistics(){
       redrawFilter(renderStatistics,$('#stats-period-reset'));
     };
     view.querySelectorAll('[data-stat-status]').forEach(button=>button.onclick=()=>{
-      Object.assign(registryState,{authority:button.dataset.statAuthority,status:button.dataset.statStatus,register:'all',query:'',page:1,latestOnly:true});
-      activate('archive').then(()=>$('#reg-q')?.focus());
+      const filters={authority:button.dataset.statAuthority,status:button.dataset.statStatus,register:'all',query:'',page:1,latestOnly:true};
+      const count=compact?compactStatistics(STATISTICS,filters.authority).statuses.find(r=>r.status===filters.status)?.count||0:null;
+      activate('archive',{statistic:{filters,count,compact}}).then(opened=>{
+        if(opened!==false&&currentRoute==='archive')$('#reg-q')?.focus();
+      });
     });
   } catch(error) {view.innerHTML=`<div class="note bad">Statistiche non disponibili: ${esc(error.message)}. Il registro resta consultabile.</div>`;}
 }

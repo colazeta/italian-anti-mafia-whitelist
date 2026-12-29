@@ -271,7 +271,17 @@ def compare(folder, delivery=None):
     return baseline, current
 
 
-def build(folder, delivery=None, proofs=()):
+def job_receipts(path):
+    """Review structured job metadata only. Never copy logs to the public bundle."""
+    if path is None:
+        return ()
+    return [json.loads(row, object_pairs_hook=_unique)
+            for row in path.read_text(encoding="utf-8").splitlines() if row.strip()]
+
+
+def build(folder, delivery=None, proofs=(), *, clocks=False, jobs=None, deployment=None):
+    if deployment is not None and not delivery:
+        raise ValueError("A deploy receipt requires the matching Pages readback")
     old, current = compare(folder, delivery)
     robots = read(folder / "state.json")["robots"]
     national = json.loads(presences.exports(Path("data/publication"))["presenze.json"])
@@ -297,7 +307,12 @@ def build(folder, delivery=None, proofs=()):
             if proof["kind"] in reviews:
                 raise ValueError("Duplicate evidence type")
             reviews[proof["kind"]] = proof
-        attach(metrics, owners, read(Path("data/publication/multi_prefecture_pilot.json"))["sources"], reviews)
+        attach(metrics, owners, read(Path("data/publication/multi_prefecture_pilot.json"))["sources"], reviews, series)
+    if clocks or jobs is not None or deployment is not None:
+        from series_freshness import attach as attach_freshness
+
+        attach_freshness(metrics, owners, series, robots, jobs=job_receipts(jobs),
+                         deployment=read(deployment) if deployment is not None else None)
     return metrics, owners, series, history(folder)
 
 
@@ -364,8 +379,14 @@ def main():
                         help="After independently verifying a deployment, read the nine Pages files now")
     parser.add_argument("--proof", type=Path, action="append", default=[],
                         help="Separately reviewed aggregate job evidence. Repeat once per type.")
+    parser.add_argument("--clocks", action="store_true",
+                        help="Distinguish source dates, observed documents and timed processing evidence")
+    parser.add_argument("--jobs", type=Path, help="Reviewed GitHub job metadata, one JSON object per line. Implies --clocks.")
+    parser.add_argument("--deployment", type=Path,
+                        help="Reviewed deploy job and exact product hashes. Requires --delivery, implies --clocks.")
     args = parser.parse_args()
-    render(args.output, *build(args.snapshot, args.delivery, args.proof))
+    render(args.output, *build(args.snapshot, args.delivery, args.proof, clocks=args.clocks,
+                               jobs=args.jobs, deployment=args.deployment))
 
 
 if __name__ == "__main__":
