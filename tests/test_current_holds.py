@@ -446,6 +446,7 @@ def test_requested_archives_run_without_changing_other_reviews():
         "parma-columns": "scripts/fiscal_parma_columns.py",
         "cuneo-roles": "scripts/fiscal_cuneo_roles.py",
         "prato-roles": "scripts/fiscal_prato_roles.py",
+        "milano-recovery": "scripts/fiscal_milano_recovery.py",
     }
     for tag, script in probes.items():
         assert calls(review, {tag}) == (0, [script])
