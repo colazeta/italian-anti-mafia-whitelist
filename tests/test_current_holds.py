@@ -436,6 +436,7 @@ def test_requested_archives_run_without_changing_other_reviews():
         assert calls(review, {"retain-52421045221", "population-links"}, fail) == (1, [population, recovery])
     probes = {
         "campobasso-applicant-history": "scripts/recover_campobasso_applicants.py",
+        "campobasso-headers": "scripts/recover_campobasso_headers.py",
         "udine-grid": "scripts/fiscal_udine_grid.py",
         "pdf-dates": "scripts/fiscal_pdf_dates.py",
         "long-pdf-grids": "scripts/fiscal_long_pdf_grids.py",
