@@ -247,10 +247,23 @@ def _supplement(path, cfg, records, result, evidence):
     body = Path(path).read_bytes()
     _check(sha256(body).hexdigest() == cfg["sha256"])
     improved = dict(result)
-    for locator in grid.confirm_pdf(body, pages, candidates):
+    try:
+        accepted = grid.confirm_pdf(body, pages, candidates)
+    except grid.DocumentGate as exc:
+        if str(exc) != "repaired" or not key.startswith("ascoli-piceno-"):
+            raise
+        # A veto applies to the new cross-page fields, never to the separately
+        # pinned first map. Keep *every* new field at page precision.
+        proof = grid.inspect_structure(body, pages)
+        raise _DeclinedFields(proof) from None
+    for locator in accepted:
         improved[locator] = dict(result[locator], precision="geometry", rule=SUPPLEMENT[key],
                                  positions=[f.position for f in candidates[locator]])
     return improved
+
+
+class _DeclinedFields(Exception):
+    """No v2 position accepted from a reconstructed document."""
 
 
 def _conserve(key, report):
@@ -271,7 +284,11 @@ def _after_first(path, cfg, records, previous, result, evidence):
     _check((first["rows"], first["geometry"], first["mapping_sha256"]) == FIRST[key])
     if not evidence:
         return first
-    upgraded = _supplement(path, cfg, records, deepcopy(result), evidence)
+    try:
+        upgraded = _supplement(path, cfg, records, deepcopy(result), evidence)
+    except _DeclinedFields as exc:
+        _conserve(key, first)
+        return dict(first, supplement_veto=dict(exc.args[0], reason="pymupdf_repair", added=0))
     for loc, old in result.items():
         new = upgraded[loc]
         _check(old == new or (old["precision"] == "page" and new["precision"] == "geometry"
@@ -297,6 +314,8 @@ def _verify_one(task):
             result = _route(key)(path, cfg, records, deepcopy(previous), **options)
             step = "balance"
             return key, _after_first(path, cfg, records, previous, result, evidence)
+    except grid.DocumentGate as exc:
+        return key, dict(status="held", stage=str(exc), lines=[])
     except Exception as exc:
         # Fixed stage and code locations only. Never print library exceptions
         # or any fragment of the source, paths or private store responses.
@@ -313,14 +332,25 @@ def validate(results):
         value = results[key]
         if value["status"] == "held":
             _check(value.keys() == {"status", "stage", "lines"}
-                   and value["stage"] in {"input", "baseline", "refine", "balance"}
+                   and value["stage"] in {"input", "baseline", "refine", "balance", "locked", "page_count",
+                                          "repaired", "pdfium_structure", "poppler_structure"}
                    and type(value["lines"]) is list and len(value["lines"]) <= 5
                    and all(type(i) is int and 0 < i < 10000 for i in value["lines"]))
             total["held_series"] += 1
             total["unverified"] += previous
             continue
-        _check(value["status"] == "checked" and value.keys() == {
-            "status", "previous", "prior_rows", "rows", "geometry", "remaining_pages", "mapping_sha256", "rules"})
+        allowed = {"status", "previous", "prior_rows", "rows", "geometry", "remaining_pages", "mapping_sha256", "rules"}
+        if "supplement_veto" in value:
+            allowed.add("supplement_veto")
+            veto = value["supplement_veto"]
+            _check(key in ("ascoli-piceno-listed", "ascoli-piceno-applicants")
+                   and (value["rows"], value["geometry"], value["mapping_sha256"]) == FIRST[key]
+                   and veto.keys() == {"pdfium_xref_valid", "poppler_warnings", "pages_confirmed", "reason", "added"}
+                   and type(veto["pdfium_xref_valid"]) is type(veto["poppler_warnings"]) is bool
+                   and type(veto["pages_confirmed"]) is int and veto["pages_confirmed"] == grid.SOURCES[key].pages
+                   and veto["reason"] == "pymupdf_repair"
+                   and type(veto["added"]) is int and veto["added"] == 0)
+        _check(value["status"] == "checked" and value.keys() == allowed)
         _check(value["previous"] == previous and value["prior_rows"] == n - previous
                and re.fullmatch("[a-f0-9]{64}", value["mapping_sha256"]))
         _check(all(type(value[s]) is int and value[s] >= 0

@@ -2,15 +2,19 @@
 from __future__ import annotations
 
 import argparse
+import base64
+from collections import Counter
+import hashlib
 import json
 import math
 import re
 import unicodedata
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
 
-from white_list_archive.publishing.public_history import validate_history_registry
+from white_list_archive.publishing.public_history import STATUSES, validate_history_registry
 from white_list_archive.publishing.public_robots import validate_public_robots
 from white_list_archive.publishing.public_contract import validate_registry
 
@@ -110,9 +114,128 @@ def validate_electoral(data: dict) -> None:
                 raise ValueError("Overall score mismatch")
 
 
+_DATES = {"pending": "application_date", "renewal_update_in_progress": "observed_expiry_date"}
+_EDITION = ("authority_key", "authority_name", "register_name", "source_key", "reference_date",
+            "capture_sha256", "population_scope", "resource_url")
+_SUMMARY_MARKER = b"const STATISTICS_INTEGRITY='';"
+_SUMMARY_SHA256 = "b3f0d5b2192dd4cd68e459bda750433ded338512543508a4ae6ebc8b7ca7bbbf"
+
+
+def _calendar(value):
+    """Same calendar as summary.js. None is missing, '' is uninterpretable."""
+    if value is None or value == "":
+        return None
+    try:
+        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+            return date.fromisoformat(value).isoformat()
+        if re.fullmatch(r"[0-9]{1,2}/[0-9]{1,2}/[0-9]{4}", value):
+            d, m, y = map(int, value.split("/"))
+            return date(y, m, d).isoformat()
+    except ValueError:
+        pass
+    return ""
+
+
+def _statistics(records):
+    """Only existing chart marginals by authority. No row, day or edition cross-tabs."""
+    def series(row):
+        return row["authority_key"], row["register_key"], row["source_key"]
+
+    latest = {}
+    for row in records:
+        day = row["reference_date"]
+        if not day or day != _calendar(day):
+            raise ValueError("Invalid statistics reference date")
+        key = series(row)
+        latest[key] = max(day, latest.get(key, ""))
+    counts, authorities, editions = Counter(), {}, {}
+    for row in records:
+        key = series(row)
+        if row["reference_date"] != latest[key]:
+            continue
+        authority = key[0]
+        status = row["source_status"]
+        if key not in editions:
+            edition = {k: row[k] for k in _EDITION}
+            url = urlsplit(edition["resource_url"])
+            if (url.scheme != "https" or not url.hostname or url.username is not None
+                    or re.search(r"[\\\s]", edition["resource_url"])
+                    or not re.fullmatch(r"(?:bundle:)?[a-f0-9]{64}", edition["capture_sha256"])):
+                raise ValueError("Invalid statistics source")
+            editions[key] = edition
+        elif any(editions[key][k] != row[k] for k in _EDITION):
+            raise ValueError("Conflicting statistics edition")
+        if status not in STATUSES:
+            raise ValueError("Invalid statistics status")
+        if authority not in authorities:
+            authorities[authority] = dict(key=authority, name=row["authority_name"], counts=Counter(), dates={})
+        group = authorities[authority]
+        if group["name"] != row["authority_name"]:
+            raise ValueError("Conflicting statistics authority")
+        counts[status] += 1
+        group["counts"][status] += 1
+        if status not in _DATES:
+            continue
+        if status not in group["dates"]:
+            group["dates"][status] = dict(months=Counter(), missing=0, uninterpretable=0,
+                                          min=None, max=None, afterReference=0)
+        distribution = group["dates"][status]
+        day = _calendar(row.get(_DATES[status]))
+        if not day:
+            distribution["missing" if day is None else "uninterpretable"] += 1
+            continue
+        distribution["months"][day[:7]] += 1
+        distribution["min"] = min(day, distribution["min"] or day)
+        distribution["max"] = max(day, distribution["max"] or day)
+        if status == "pending" and day > row["reference_date"]:
+            distribution["afterReference"] += 1
+    for group in authorities.values():
+        for status, d in group["dates"].items():
+            if sum(d["months"].values()) + d["missing"] + d["uninterpretable"] != group["counts"][status]:
+                raise ValueError("Statistics distribution imbalance")
+        group["counts"] = list(group["counts"].items())
+    return dict(counts=list(counts.items()), authorities=list(authorities.values()), editions=list(editions.values()))
+
+
+def _statistics_body(registry, fingerprint):
+    meta = {k: registry["meta"][k] for k in ("authority_count", "register_count")}
+    document = dict(version=1, registry_sha256=fingerprint, meta=meta, **_statistics(registry["records"]))
+    return json.dumps(document, sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
+
+
+def _statistics_artifact(root, registry, fingerprint, *, build=False):
+    """Bind the exact reviewed script and the exact aggregate. Only the build copy receives SRI."""
+    data, script = root/"data/statistics.json", root/"summary.js"
+    if root.is_symlink() or (root/"data").is_symlink() or data.is_symlink() or script.is_symlink():
+        raise ValueError("Invalid statistics paths")
+    body = _statistics_body(registry, fingerprint)
+    integrity = b"sha256-" + base64.b64encode(hashlib.sha256(body).digest())
+    marker = _SUMMARY_MARKER.replace(b"''", b"'" + integrity + b"'")
+    program = script.read_bytes()
+    template = program.replace(marker, _SUMMARY_MARKER)
+    if template.count(_SUMMARY_MARKER) != 1 or hashlib.sha256(template).hexdigest() != _SUMMARY_SHA256:
+        raise ValueError("Unreviewed statistics reader or stale integrity marker")
+    expected = template.replace(_SUMMARY_MARKER, marker)
+    if build and not data.exists():
+        with data.open("xb") as target:
+            target.write(body)
+    if not data.is_file() or data.read_bytes() != body:
+        raise ValueError("Statistics aggregate mismatch")
+    if build and program == template:
+        # Replace only the staged reader, even if the build was made by hard linking a clean checkout.
+        with TemporaryDirectory(dir=root) as work:
+            replacement = Path(work)/script.name
+            replacement.write_bytes(expected)
+            replacement.chmod(script.stat().st_mode & 0o777)
+            replacement.replace(script)
+    if script.read_bytes() != expected:
+        raise ValueError("Invalid statistics integrity marker")
+
+
 def validate_artifact(root: Path, *, companies: bool = False, national: bool = False) -> None:
     expected_files = PUBLIC_FILES | ({"data/companies.json"} if companies else set())
     if national:
+        expected_files.add("data/statistics.json")
         for name, body in presence_files(root, companies).items():
             expected_files.add('data/'+name)
             if (root/'data'/name).read_bytes() != body:
@@ -134,8 +257,12 @@ def validate_artifact(root: Path, *, companies: bool = False, national: bool = F
     for row in site["history"]:
         if set(row) != {"date", "page_url", "origin"}:
             raise ValueError("Unapproved history fields")
-    registry = json.loads((root / "data/registry.json").read_text())
+    raw = (root / "data/registry.json").read_bytes()
+    registry = json.loads(raw)
     validate_registry(registry)
+    if national:
+        _statistics_artifact(root, registry, hashlib.sha256(raw).hexdigest())
+    del raw
     history = json.loads((root / "data/history.json").read_text(encoding="utf-8"))
     validate_history_registry(history, registry)
     validate_electoral(json.loads((root / "data/electoral.json").read_text(encoding="utf-8")))
@@ -397,6 +524,11 @@ def main() -> None:
     parser.add_argument("root", type=Path)
     parser.add_argument("--companies", action="store_true")
     args = parser.parse_args()
+    raw = (args.root/"data/registry.json").read_bytes()
+    registry = json.loads(raw)
+    validate_registry(registry)
+    _statistics_artifact(args.root, registry, hashlib.sha256(raw).hexdigest(), build=True)
+    del raw, registry
     for name, body in presence_files(args.root, args.companies).items():
         target = args.root/'data'/name
         if target.is_symlink() or (target.exists() and target.read_bytes() != body):

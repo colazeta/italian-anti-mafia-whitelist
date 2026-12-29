@@ -108,6 +108,25 @@ def attach_archive(configs, groups, item, result):
     require(all(count(v) == sums[k] for k, v in result["totals"].items()))
 
 
+def check_supplement_veto(name, row):
+    """Reproduce the two independent prior commitments before accepting zero new fields."""
+    first = {
+        "ascoli-piceno-listed": (110, 468, 76, "018584fbec6b61243843b712b0464a13d26439c7ac3fbe3f255aae39da53693c"),
+        "ascoli-piceno-applicants": (9, 53, 4, "5c511072736b1d282ac66b34dac48b2a7d372011e3606f446ca0193edc6ab76e"),
+    }
+    require(name in first)
+    pages, boxes, kept, digest = first[name]
+    veto = row["supplement_veto"]
+    require(isinstance(veto, dict) and veto.keys() == {
+        "pdfium_xref_valid", "poppler_warnings", "reason", "pages_confirmed", "added"})
+    require(veto["reason"] == "pymupdf_repair" and count(veto["added"]) == 0
+            and count(veto["pages_confirmed"]) == pages
+            and type(veto["pdfium_xref_valid"]) is type(veto["poppler_warnings"]) is bool)
+    require(count(row["rows"]) == count(row["prior_rows"]) == 0 and count(row["geometry"]) == boxes
+            and count(row["remaining_pages"]) == kept and row["mapping_sha256"] == digest
+            and row["rules"] == {"grid-label-anchor-v1": boxes})
+
+
 def attach_refinement(configs, groups, item, result):
     """Split only the proven page-only stratum of a single-series scope."""
     expected = {scope(row) for row in item["scopes"] if row["replayed_page"]}
@@ -121,6 +140,8 @@ def attach_refinement(configs, groups, item, result):
     done = set()
     total = Counter()
     for name, row in series.items():
+        if "supplement_veto" in row:
+            check_supplement_veto(name, row)
         key = scope(configs[name])
         require(key in expected and key not in done)
         done.add(key)
