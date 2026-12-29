@@ -39,6 +39,18 @@ e [riuso](../../scripts/operational_queues.py) con
 `pytest -q tests/test_refresh_recovery.py tests/test_queue_turnaround.py`.
 Se un modulo diventa condiviso, toglierlo da entrambi gli elenchi.
 
+Il controllo segue gli import anche dentro le funzioni. Per ogni modulo
+Python presente fra le esclusioni puntuali verifica che lo stesso audit
+nazionale copra sia la PR sia il push su main. Questo vale anche per le
+riletture private delle ricevute, dei moduli Word, dei documenti immagine,
+delle coordinate e dei campi fiscali. I relativi marcatori continuano a
+limitare i confronti protetti. Un modulo diverso, anche con un nome simile,
+mantiene la preparazione. Anche `semantic/fiscal_audit.py` resta un ingresso
+perché è importato dalla catena del censimento. Le prove su main di
+[#995](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52417008283)
+e [#999](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52416560852)
+mostrano i due audit dedicati a parità di stato del robot.
+
 Esempio di recupero per #993, revisione `493953d`. La raccolta ha aggiornato
 `robot-state` tra il congelamento e il nuovo checkout. Il controllo della
 revisione ha fermato la [preparazione su push](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52393321583)
