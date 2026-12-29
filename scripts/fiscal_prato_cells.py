@@ -1,4 +1,4 @@
-"""Private, transient Prato cell comparisons. Only closed states leave compare()."""
+"""Private Prato cell comparisons. Return closed states and optionally observe the views in memory."""
 from collections import defaultdict
 from contextlib import closing
 from dataclasses import dataclass, field
@@ -393,7 +393,7 @@ def _summary(role, a, b, label, observed):
     return result, day, {token for values in inventory.values() for token in values}
 
 
-def compare(meta, chunks, observed):
+def compare(meta, chunks, observed, *, observer=None):
     result = dict(role_separation="review", edition_alignment="review")
     days, populations = [], []
     for role in ("listed", "applicant"):
@@ -413,6 +413,9 @@ def compare(meta, chunks, observed):
         except Exception:
             # One conversion failure must not discard the other source's proof.
             result[role] = "reader_hold"
+        else:
+            if observer is not None:
+                observer(role, *pair)
     if len(days) == 2:
         result["edition_alignment"] = "same_explicit" if days[0] == days[1] else "different_explicit"
     if len(populations) == 2:

@@ -110,3 +110,86 @@ le decisioni distinte per ciascun prodotto. Il comando mantiene a zero
 assegnazioni, approvazioni, scritture, variazioni di quarantena e pubblicazioni.
 Per sospenderlo omettere il marcatore. Un eventuale ripristino del codice
 si esegue con una PR di revisione.
+
+## Continuazioni fra pagine
+
+La [prova della PR #1051](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52467907917/job/162312285455),
+sul commit `4a87231c871f8f7a1d6b9767b3d7a2109727c343`, ha confermato
+in entrambe le serie le intestazioni e il censimento degli identificativi.
+La ripartizione è rimasta parziale, con primo residuo `continuation`.
+Anche i marcatori di settore e il censimento delle date sono in esame.
+Le righe fisiche della tabella iniziale restano quindi un controllo della
+versione. Il titolo delle iscritte risulta assente. Per entrambi gli allegati
+il giorno di stampa precede l'osservazione e segue il 15 settembre.
+
+[Il confronto aggiuntivo](../../scripts/fiscal_cuneo_continuations.py) usa
+nel medesimo job un unico marcatore `[cuneo-continuations]` separato da
+spazi, senza `[cuneo-roles]`. Sono compatibili i controlli di altri originali,
+per esempio Parma e Prato. Valgono lo stesso evento, le stesse dipendenze
+e gli stessi permessi della riproduzione precedente.
+
+```sh
+PYTHONPATH=src:scripts python scripts/fiscal_cuneo_continuations.py
+```
+
+Dopo un solo prelievo per originale si esegue il confronto precedente nel
+processo isolato, conservando temporaneamente gli stessi due flussi di parole.
+Si verifica `digest(cuneo_roles_review)` sul rapporto intero del job
+`162312285455`, compresi i valori nulli e le azioni a zero. Il valore
+atteso è `0b73b8dcb4d7f93d7fe841041a40923b21aeb69e8fc59cd3472f9dd1bf5eed11`.
+Una differenza, una griglia difforme, un lettore indisponibile o una risposta
+incompleta interrompono il comando senza diffondere risultati parziali.
+Il rapporto `cuneo_continuations_review` conserva la prova in `previous`
+e i nuovi riscontri in `results`, separati per ruolo.
+
+### Localizzare la causa
+
+Ogni stadio indica il primo controllo incompleto sulla propria popolazione.
+`complete` vale solo per quel controllo.
+
+| Indicatore | Verifica e possibili interruzioni |
+| --- | --- |
+| `date_stage` | Tutte le occorrenze rilevate, anche senza titolare. Si distinguono segmentazione delle parole, assenza, disaccordo sul testo o sul rettangolo, calendario, fasce e abbinamento per riga. Negli elenchi delle iscritte la seconda data è facoltativa. |
+| `date_line` | Solo dopo il censimento fisico delle date, cercare il prefisso nelle parole a sinistra di ogni giorno primario. Segnalare assenza di testo, intrusione da altra fascia, glifo irrisolto, prefisso mancante, ripetuto, spostato o discordante. `unread` sospende il controllo se manca il censimento. |
+| `marker_stage` | Partendo invece dalle attività individuate da #1051, distinguere assenza in entrambi i lettori o in uno, diversa distribuzione per pagina, prefisso, notazione, corrispondenza biunivoca con le righe datate e lettura della riga intera. Con `description` concordano i due ancoraggi, resta da verificare la riga completa. |
+| `opening_stage` | Sull'unione degli inizi di pagina segnalati da almeno un lettore, verificare gli stessi segnali, la geometria, i glifi, il testo e i rettangoli delle parole. Nessun segnaposto di glifo viene eliminato. |
+| `kind` | Distinguere testo iniziale, settori datati, testo seguito da settori, intestazione o altro. Serie eterogenee ammettono `mixed` solo se tutte le classi sono accertate e ciascuna raggiunge dieci aperture. |
+
+### Limiti del collegamento
+
+* `lead_readback` richiede la stessa apertura in entrambi i lettori. Righe
+  e singole parole devono corrispondere in modo reciproco e univoco entro
+  tre punti. `edge_anchors` richiede pagine consecutive dello stesso formato,
+  codici singoli distinti nei due blocchi e confini fisici in entrambi i
+  lettori. L'ultima riga del settore deve chiudere il corpo nel 32% inferiore.
+  L'apertura deve rientrare nel 32% superiore, senza sovrapposizioni e prima
+  della prima intestazione. Queste fasce restringono la prova locale.
+* `isolated_sectors` richiede righe datate integre, marcatori distinti e
+  parole confinate nelle rispettive fasce. `date_context` confronta giorni
+  e omissioni con quelli uniformi del blocco precedente, escludendo marcatori
+  ripetuti. Anche con date uguali il settore autonomo rimane senza titolare.
+* Per una coda testuale senza date, `tail_template` richiede il riscontro
+  della descrizione completa in almeno altri due blocchi dello stesso
+  originale, chiusi sulla propria pagina da un'intestazione successiva.
+  Servono codici formalmente validi, singoli e univoci, riscontro di tutti i
+  campi locali, identiche parole, righe e coordinate orizzontali entro tre
+  punti. A parità di dicitura iniziale, una chiusura più breve, più lunga
+  o diversa blocca la prova. Un blocco difettoso può costituire un veto.
+* `text_link` ripete i controlli locali su copie temporanee dei due blocchi
+  di lettura estesi della sola coda. Devono restare invariati identità, stato,
+  intestazioni, settori e giorni. Un settore datato successivo rimane escluso.
+  Questo esito riguarda esclusivamente il completamento letterale della
+  descrizione. `ownership` e `verified_position` restano sempre in esame.
+
+Tutti e sei gli indicatori usano lo stesso insieme di aperture per ruolo.
+`checked` richiede l'intero insieme non vuoto. `partial` richiede almeno
+dieci aperture favorevoli e almeno dieci nel complemento, altrimenti
+l'esito è `review`. Non si emettono nuovi conteggi, differenze, localizzatori
+o impronte di singoli casi. Nessun aggiornamento di date, posizioni, archivio
+o pubblicazione. Conservare SHA, tentativo e rapporto aggregato del job
+protetto. Le prove sintetiche non anticipano gli esiti sugli originali.
+Per sospendere il confronto omettere il marcatore aggiuntivo.
+
+```sh
+PYTHONPATH=src python -m pytest -q tests/test_fiscal_cuneo_continuations.py tests/test_fiscal_cuneo_roles.py tests/test_fiscal_pdf_dates.py tests/test_cuneo_parser_semantics.py
+```

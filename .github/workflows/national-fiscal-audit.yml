@@ -74,6 +74,10 @@ on:
       - 'tests/test_fiscal_parma_columns.py'
       - 'tests/test_fiscal_cuneo_roles.py'
       - 'tests/test_fiscal_prato_roles.py'
+      - 'tests/test_fiscal_prato_reconciliation.py'
+      - 'tests/test_fiscal_parma_headings.py'
+      - 'tests/test_fiscal_cuneo_continuations.py'
+      - 'tests/test_fiscal_grosseto_notes.py'
       - 'tests/test_fiscal_long_pdf_grids.py'
       - 'tests/test_fiscal_brindisi_holds.py'
       - 'tests/test_fiscal_matera_scope.py'
@@ -176,6 +180,10 @@ on:
       - 'tests/test_fiscal_parma_columns.py'
       - 'tests/test_fiscal_cuneo_roles.py'
       - 'tests/test_fiscal_prato_roles.py'
+      - 'tests/test_fiscal_prato_reconciliation.py'
+      - 'tests/test_fiscal_parma_headings.py'
+      - 'tests/test_fiscal_cuneo_continuations.py'
+      - 'tests/test_fiscal_grosseto_notes.py'
       - 'tests/test_fiscal_long_pdf_grids.py'
       - 'tests/test_fiscal_brindisi_holds.py'
       - 'tests/test_fiscal_matera_scope.py'
@@ -281,7 +289,7 @@ jobs:
             PYTHONPATH=src:scripts python scripts/fiscal_row_precision.py --archive "$RUNNER_TEMP/selected/registry.json"
           fi
   review-914:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[review-914]') || contains(github.event.head_commit.message, '[review-52385071265]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[five-52393971951]') || contains(github.event.head_commit.message, '[notice-links-52385071265]') || contains(github.event.head_commit.message, '[retain-52421045221]') || contains(github.event.head_commit.message, '[population-links]') || contains(github.event.head_commit.message, '[retain-five-52393971951]') || contains(github.event.head_commit.message, '[brindisi-successor]') || contains(github.event.head_commit.message, '[udine-grid]') || contains(github.event.head_commit.message, '[pdf-dates]') || contains(github.event.head_commit.message, '[long-pdf-grids]') || contains(github.event.head_commit.message, '[brindisi-holds]') || contains(github.event.head_commit.message, '[matera-scope]') || contains(github.event.head_commit.message, '[seven-positions]') || contains(github.event.head_commit.message, '[original-evidence]') || contains(github.event.head_commit.message, '[grosseto-grid]') || contains(github.event.head_commit.message, '[dated-candidates]') || contains(github.event.head_commit.message, '[udine-terms]') || contains(github.event.head_commit.message, '[parma-columns]') || contains(github.event.head_commit.message, '[cuneo-roles]') || contains(github.event.head_commit.message, '[prato-roles]') || contains(github.event.head_commit.message, '[milano-recovery]') || contains(github.event.head_commit.message, '[seven-cells]') || contains(github.event.head_commit.message, '[quarantine-balance]') || contains(github.event.head_commit.message, '[udine-overlap]') || contains(github.event.head_commit.message, '[roma-positions]'))
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[review-914]') || contains(github.event.head_commit.message, '[review-52385071265]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[five-52393971951]') || contains(github.event.head_commit.message, '[notice-links-52385071265]') || contains(github.event.head_commit.message, '[retain-52421045221]') || contains(github.event.head_commit.message, '[population-links]') || contains(github.event.head_commit.message, '[retain-five-52393971951]') || contains(github.event.head_commit.message, '[brindisi-successor]') || contains(github.event.head_commit.message, '[udine-grid]') || contains(github.event.head_commit.message, '[pdf-dates]') || contains(github.event.head_commit.message, '[long-pdf-grids]') || contains(github.event.head_commit.message, '[brindisi-holds]') || contains(github.event.head_commit.message, '[matera-scope]') || contains(github.event.head_commit.message, '[seven-positions]') || contains(github.event.head_commit.message, '[original-evidence]') || contains(github.event.head_commit.message, '[grosseto-grid]') || contains(github.event.head_commit.message, '[dated-candidates]') || contains(github.event.head_commit.message, '[udine-terms]') || contains(github.event.head_commit.message, '[parma-columns]') || contains(github.event.head_commit.message, '[cuneo-roles]') || contains(github.event.head_commit.message, '[prato-roles]') || contains(github.event.head_commit.message, '[milano-recovery]') || contains(github.event.head_commit.message, '[seven-cells]') || contains(github.event.head_commit.message, '[quarantine-balance]') || contains(github.event.head_commit.message, '[udine-overlap]') || contains(github.event.head_commit.message, '[roma-positions]') || contains(github.event.head_commit.message, '[prato-reconciliation]') || contains(github.event.head_commit.message, '[parma-headings]') || contains(github.event.head_commit.message, '[cuneo-continuations]') || contains(github.event.head_commit.message, '[grosseto-notes]'))
     runs-on: ubuntu-latest
     environment: evidence-archive
     timeout-minutes: 20
@@ -295,17 +303,17 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install -e '.[publication,storage,database]'
       - name: Install the pinned second PDF reader for the requested document checks
-        if: contains(github.event.head_commit.message, '[population-links]') || contains(github.event.head_commit.message, '[retain-five-52393971951]') || contains(github.event.head_commit.message, '[brindisi-holds]') || contains(github.event.head_commit.message, '[original-evidence]') || contains(github.event.head_commit.message, '[udine-terms]') || contains(github.event.head_commit.message, '[parma-columns]') || contains(github.event.head_commit.message, '[seven-cells]') || contains(github.event.head_commit.message, '[quarantine-balance]') || contains(github.event.head_commit.message, '[udine-overlap]') || contains(github.event.head_commit.message, '[roma-positions]')
+        if: contains(github.event.head_commit.message, '[population-links]') || contains(github.event.head_commit.message, '[retain-five-52393971951]') || contains(github.event.head_commit.message, '[brindisi-holds]') || contains(github.event.head_commit.message, '[original-evidence]') || contains(github.event.head_commit.message, '[udine-terms]') || contains(github.event.head_commit.message, '[parma-columns]') || contains(github.event.head_commit.message, '[seven-cells]') || contains(github.event.head_commit.message, '[quarantine-balance]') || contains(github.event.head_commit.message, '[udine-overlap]') || contains(github.event.head_commit.message, '[roma-positions]') || contains(github.event.head_commit.message, '[parma-headings]') || contains(github.event.head_commit.message, '[cuneo-continuations]')
         run: python -m pip install 'PyMuPDF==1.26.6'
       - name: Verify the independent text reader before opening the archive
-        if: contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[retain-52421045221]') || contains(github.event.head_commit.message, '[udine-grid]') || contains(github.event.head_commit.message, '[pdf-dates]') || contains(github.event.head_commit.message, '[long-pdf-grids]') || contains(github.event.head_commit.message, '[seven-positions]') || contains(github.event.head_commit.message, '[udine-terms]') || contains(github.event.head_commit.message, '[dated-candidates]') || contains(github.event.head_commit.message, '[cuneo-roles]') || contains(github.event.head_commit.message, '[seven-cells]') || contains(github.event.head_commit.message, '[udine-overlap]') || contains(github.event.head_commit.message, '[roma-positions]')
+        if: contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[retain-52421045221]') || contains(github.event.head_commit.message, '[udine-grid]') || contains(github.event.head_commit.message, '[pdf-dates]') || contains(github.event.head_commit.message, '[long-pdf-grids]') || contains(github.event.head_commit.message, '[seven-positions]') || contains(github.event.head_commit.message, '[udine-terms]') || contains(github.event.head_commit.message, '[dated-candidates]') || contains(github.event.head_commit.message, '[cuneo-roles]') || contains(github.event.head_commit.message, '[seven-cells]') || contains(github.event.head_commit.message, '[udine-overlap]') || contains(github.event.head_commit.message, '[roma-positions]') || contains(github.event.head_commit.message, '[parma-headings]') || contains(github.event.head_commit.message, '[cuneo-continuations]')
         run: |
           if ! command -v pdftotext || ! command -v pdftoppm; then
             bash scripts/install_ci_ubuntu_packages.sh poppler-utils
           fi
           command -v pdftotext && command -v pdftoppm
       - name: Require antiword for the frozen Prato worksheet
-        if: contains(github.event.head_commit.message, '[prato-roles]')
+        if: contains(github.event.head_commit.message, '[prato-roles]') || contains(github.event.head_commit.message, '[prato-reconciliation]')
         run: command -v antiword || bash scripts/install_ci_ubuntu_packages.sh antiword
       - name: Restore the previously verified public comparison before opening the Milano archive
         if: contains(github.event.head_commit.message, '[milano-recovery]') && !contains(github.event.head_commit.message, '[brindisi-holds]') && !contains(github.event.head_commit.message, '[brindisi-successor]')
@@ -418,6 +426,18 @@ jobs:
           fi
           if [[ "${{ contains(github.event.head_commit.message, '[prato-roles]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/fiscal_prato_roles.py || status=1
+          fi
+          if [[ "${{ contains(github.event.head_commit.message, '[prato-reconciliation]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/fiscal_prato_reconciliation.py || status=1
+          fi
+          if [[ "${{ contains(github.event.head_commit.message, '[parma-headings]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/fiscal_parma_headings.py || status=1
+          fi
+          if [[ "${{ contains(github.event.head_commit.message, '[cuneo-continuations]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/fiscal_cuneo_continuations.py || status=1
+          fi
+          if [[ "${{ contains(github.event.head_commit.message, '[grosseto-notes]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/fiscal_grosseto_notes.py || status=1
           fi
           if [[ "${{ contains(github.event.head_commit.message, '[milano-recovery]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/fiscal_milano_recovery.py || status=1
