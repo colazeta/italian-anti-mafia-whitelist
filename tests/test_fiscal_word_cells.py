@@ -257,6 +257,64 @@ def _header(check, row):
     return tuple(result)
 
 
+@pytest.mark.parametrize("source,pos", [
+    ("chieti-listed", "t1:r2"), ("pescara-listed", "p1:t1:r2"),
+])
+@pytest.mark.parametrize("case", [
+    "split", "name", "outside", "duplicate", "indirect", "nested", "merged", "different_label",
+])
+def test_native_first_paragraph_recovery_is_heading_only(check, monkeypatch, source, pos, case):
+    row = _row(source)
+    header = list(_header(check, row))
+    values, column = check._expected(row)
+    header[0] = "Outside\rRagione\rSociale"
+    if case == "different_label":
+        header[column] = "Other"
+    # All text preceding the final CR disappears in the generic reader.
+    # A split company name must stay held even if the remaining suffix matches.
+    lines = [header, ("Other\r" + values[0], *values[1:]) if case == "name" else values]
+    story = "".join("\x07".join(cells) + "\x07\x07" for cells in lines)
+    inside = pack("<HB", 0x2416, 1)
+    flag = {"outside": pack("<HB", 0x2416, 0), "duplicate": inside * 2,
+            "indirect": pack("<HI", 0x6645, 0), "nested": inside + pack("<HI", 0x6649, 2)}.get(case, inside)
+    data = pack("<H", len(inside)) + inside
+    word = bytearray(512)
+    pack_into("<HH", word, 0, 0xA5EC, 0xC1)
+    pack_into("<H", word, 32, 14)
+    pack_into("<H", word, 62, 22)
+    pack_into("<I", word, 76, len(story))
+    pack_into("<H", word, 152, 93)
+    # Logical order differs from file order and the CR crosses a CLX boundary.
+    split = story.index("Sociale")
+    pieces = [(3000, 1, story[:split]), (1000, 2, story[split:])]
+    runs = []
+    ends = {len("\x07".join(header)) + 1, len(story) - 1}
+    position = 0
+    for start, stride, text in pieces:
+        for i, char in enumerate(text):
+            props = b"\0\0"
+            if char == "\r" and not text[:i].endswith("Outside"):
+                props += flag
+            if position + i in ends:
+                props = _grid(len(values), flags=int(case == "merged" and i != len(text)-1))
+            fc = start + stride*i
+            runs.append((fc, fc + stride, props))
+        position += len(text)
+    monkeypatch.setattr(check.doc, "_streams", lambda raw: (word, b"", data))
+    monkeypatch.setattr(check.doc, "_pieces", lambda *args: iter(pieces))
+    monkeypatch.setattr(check.doc, "_paragraphs", lambda *args: sorted(runs))
+    monkeypatch.setitem(check.PINS, source, (1, "pinned"))
+    assert check.doc._read_streams(word, b"", data)[0][0][0] == "Sociale"
+    physical = check._doc_rows(b"synthetic")
+    if case in {"outside", "duplicate", "indirect", "nested"}:
+        with pytest.raises(ValueError):
+            check._doc_checks({"source_key": source}, physical, [row], {pos: 0})
+    else:
+        assert physical[0][0][0] == "Ragione\rSociale"
+        checks = check._doc_checks({"source_key": source}, physical, [row], {pos: 0})
+        assert checks[0][1][0] == ("same_text" if case == "split" else "layout_review")
+
+
 @pytest.mark.parametrize("source,prefix", [
     ("chieti-listed", "t1:r"), ("chieti-applicants", "para1:bel"), ("pescara-listed", "p1:t1:r")
 ])

@@ -463,6 +463,13 @@ _FIELD_READERS = ("[word-cells]", "[html-cells]", "[pdf-fields]")
 
 def _readback_markers(message):
     markers = tuple(m for m in _FIELD_READERS if m in message.split())
+    # replay-916 predates the national Word reader and uses the same last
+    # token. Only a complete, unambiguous candidate request belongs to it.
+    if "[word-cells]" in markers and ("[word-52393971951]" in message or "[word-sectors]" in message):
+        _bound_markers(message, "[word-52393971951]", "[word-sectors]", "[word-cells]")
+        if "[residue-map]" in message or len(markers) != 1:
+            raise SystemExit("Ambiguous Word comparison")
+        return ()
     if markers:
         _bound_markers(message, "[residue-map]", *markers)
     return markers

@@ -159,3 +159,44 @@ dell'intestazione. Il riscontro nativo non è disponibile se il lettore si
 ferma. In tal caso si misurano solo le righe con intestazione DocBook
 locale verificata. Distinguere le coppie per tipo di intestazione,
 quelle corroborate da entrambi i lettori e le cause dei residui.
+
+### Versioni DOCX delle domande di Campobasso
+
+Il [recupero storico](../../scripts/recover_campobasso_applicants.py) usa
+le stesse revisioni di stato e configurazione del 28 dicembre. Le 48
+impronte distinte coprono l'intera cronologia DOCX candidata di Campobasso
+in quello stato. L'originale già selezionato dell'11 agosto è escluso.
+Prima di scrivere si riproduce la ricevuta nota e si rilegge l'oggetto
+delle 36 coppie originarie. Le altre 47 versioni (1.385.147 byte) sono
+candidate. La selezione da sola non dimostra l'esistenza di altre
+quarantene né il numero di edizioni amministrative.
+
+Per attivare il recupero usare una volta il marcatore isolato
+`[campobasso-applicant-history]` nel messaggio del merge autorizzato su
+`main`, separatamente da `[word-52393971951]`. Il job `review-914` usa
+l'ambiente `evidence-archive` e la cronologia completa. Per ogni versione
+si verificano catalogo, manifesto, istante di acquisizione e byte
+originali. Il lettore XML applica i controlli DOCX sopra descritti.
+`python-docx` deve confermare intestazioni nelle stesse posizioni e
+coppie letterali sulle medesime righe. Le date delle domande servono
+solo a verificare la struttura. La data di edizione resta sconosciuta.
+Una discordanza di ruolo sospende la coppia. Un numero senza etichetta
+in una colonna mista conserva il tipo indeterminato.
+
+Nel riepilogo `campobasso_applicant_history` richiedere `prior_pairs=36`,
+`verified=47`, assenza di errori e conferma della rilettura dell'indice
+privato. Le 47 versioni si ripartiscono fra `snapshots`, `layout_holds`
+e `without_pairs`. Solo `new_versions` e `new_pairs` misurano il nuovo
+deposito dopo rilettura integrale. I riusi sono separati, anche dopo
+una scrittura concorrente. `cf`, `vat` e `untyped` suddividono le coppie
+conservate sulle 47 versioni, inclusi i riusi. I piccoli saldi e i loro
+complementi sono oscurati. Le ripetizioni fra versioni restano distinte.
+Nessun incremento di imprese, presenze pubbliche o edizioni approvate
+può essere dedotto da queste misure.
+
+Un errore di provenienza o conservazione lascia intatte le altre prove
+e impedisce di attestare un indice completo. Riprendere con lo stesso
+marcatore dopo la risoluzione. L'indice e le prove a indirizzo di
+contenuto restano privati anche dopo un revert. Il percorso `audit`
+è in sola lettura per impostazione predefinita. Il test locale è
+`pytest -q tests/test_recover_campobasso_applicants.py`.
