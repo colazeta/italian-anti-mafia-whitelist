@@ -280,6 +280,10 @@ def _field_source(store):
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     head = event.get("head_commit") or {}
     markers = head.get("message", "").split()
+    if "[documentary-columns]" in head.get("message", ""):
+        _bound_markers(head["message"], "[access-sources]", "[documentary-columns]")
+        if head["message"].count("[") != 2 or head["message"].count("]") != 2:
+            raise SystemExit("Require the documentary columns request on its own")
     if "[access-projection]" in markers:
         _bound_markers(head["message"], "[access-sources]", "[access-candidates]",
                        "[access-eligibility]", "[access-projection]")
@@ -369,6 +373,21 @@ def _field_checks(markers, source, store, path, current, supplement):
                                                                    reused=reused, publications=0), sort_keys=True))
                     finally:
                         transfer.clear()
+        elif "[documentary-columns]" in markers:
+            import fiscal_access_columns
+            import fiscal_access_sources
+
+            def save(report, evidence):
+                transfer.append(fiscal_access_columns.retain(source, report, evidence, supplement))
+
+            transfer = []
+            report = fiscal_access_sources.run(source, path, current, supplement, on_columns=save)
+            if (report.get("status") == "compared" and len(transfer) == 1
+                    and fiscal_access_columns.complete(transfer[0])):
+                print("Documentary columns", json.dumps(transfer[0], sort_keys=True))
+            else:
+                print("Documentary columns held")
+                blocked.append("documentary-columns")
         else:
             import fiscal_access_sources
 
