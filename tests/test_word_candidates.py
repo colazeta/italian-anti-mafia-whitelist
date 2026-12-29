@@ -399,3 +399,89 @@ def test_only_the_original_campobasso_snapshot_counts_as_reuse(word, monkeypatch
         assert result["retained_pairs"] == 1
         assert result["failed"] == [{"hypothesis": CAMP, "stage": "retention"}]
     assert all(value not in repr(result) for value in ("Synthetic", "12345678903", "sealed"))
+
+
+def _antiword(value):
+    return "\n" + value + "\n       "
+
+
+def _story(rows, breaks):
+    return "".join(("\r" if i in breaks else "") + "\x07".join(row) + "\x07\x07"
+                   for i, row in enumerate(rows)) + "\r"
+
+
+def test_docbook_margin_is_not_part_of_name_control_check(word, monkeypatch):
+    padded = list(map(_antiword, ROW))
+    raw = docbook([list(map(_antiword, LISTED_HEADER)), padded, ["First\nSecond", *padded[1:]],
+                   ["First\tSecond", *padded[1:]], ["First\ufffd", *padded[1:]]])
+    monkeypatch.setattr(word, "chieti_tables", word.docbook_tables)
+    monkeypatch.setattr(word, "DOC_PROFILE", word._cell_profile(word.docbook_tables(raw)))
+    assert not word.extract(LISTED, raw, partition=True).rows
+    native = {}
+    evidence = word.extract(LISTED, raw, partition=True, layout={}, cells=native)
+    assert native == {"state": "unavailable"}
+    assert len(evidence.rows) == 1 and len(evidence.held) == 3
+    assert evidence.rows[0]["name_cell"] == _antiword(ROW[0])
+    assert evidence.rows[0]["name_content"] == ROW[0]
+    assert evidence.rows[0]["fiscal_cell"] == _antiword(ROW[2])
+    assert evidence.rows[0]["identifier_literal"] == "12345678903"
+    assert evidence.counts["local_heading"] == 1 and not evidence.counts["native_heading"]
+
+
+@pytest.mark.parametrize("drift", ["none", "separate", "no_header", "changed_data", "changed_last",
+                                   "missing_mark", "different_name", "scrambled", "width", "disagree"])
+def test_split_docbook_requires_independent_contiguous_native_header(word, monkeypatch, drift):
+    other = ["Synthetic B", *ROW[1:]]
+    tables = [[LISTED_HEADER, ROW], [other]]
+    raw = docbook(*tables)
+    monkeypatch.setattr(word, "chieti_tables", word.docbook_tables)
+    monkeypatch.setattr(word, "DOC_PROFILE", word._cell_profile(word.docbook_tables(raw)))
+    rows = list(map(tuple, [LISTED_HEADER, ROW, other]))
+    breaks = {0, 2} if drift == "separate" else {0}
+    if drift == "no_header":
+        rows[0] = tuple(APPLICANT_HEADER)
+    if drift in {"changed_data", "changed_last"}:
+        i = 1 if drift == "changed_data" else 2
+        rows[i] = (*rows[i][:-1], "Different")
+    if drift == "scrambled":
+        rows[1], rows[2] = rows[2], rows[1]
+    story = _story(rows, breaks)
+    if drift == "missing_mark":
+        story = story.replace("\x07", "", 1)
+    if drift == "different_name":
+        story = story.replace("Synthetic", "Other", 1)
+
+    def convert(data):
+        assert data == raw
+        result = word._boundaries(rows, story)
+        if drift == "width":
+            result[-1] = (False, rows[2][:-1])
+        if drift == "disagree":
+            result.pop()
+        return result
+
+    monkeypatch.setattr(word, "_native_cells", convert)
+    native = {}
+    result = word.extract(LISTED, raw, partition=True, layout={}, cells=native)
+    if drift == "none":
+        assert len(result.rows) == 2 and not result.held
+        assert result.rows[1]["native_header_and_row"] == (1, 3)
+        assert result.counts["corroborated"] == 2 and result.counts["native_heading"] == 1
+        assert native == dict(headers=1, supported=2, rows=3, state="compared")
+    else:
+        assert len(result.rows) == 1 and result.held == [((2, 1), "no_local_header")]
+        assert not result.counts["native_heading"]
+
+
+def test_native_exception_cannot_change_reader_bounds(word, monkeypatch):
+    from white_list_archive.acquisition import rovigo_intake
+    for raw in (b"", word.legacy.OLE + b"x" * 2_600_440):
+        with pytest.raises(word.LayoutError, match="native_pin"):
+            word._native_cells(raw)
+        if raw:
+            assert not rovigo_intake._doc_size_allowed(raw)
+    monkeypatch.setattr(word, "chieti_tables", word.docbook_tables)
+    with pytest.raises(word.LayoutError, match="different_chieti_layout"):
+        word.extract(LISTED, docbook([LISTED_HEADER, ROW]), partition=True, layout={}, cells={})
+    with pytest.raises(ValueError, match="partitioned"):
+        word.run(object(), "a" * 40, cells=True)

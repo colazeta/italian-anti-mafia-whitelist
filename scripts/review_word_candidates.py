@@ -250,7 +250,82 @@ def _cell_profile(tables):
     return dict(counts)
 
 
-def extract(key, raw, *, partition=False, layout=None):
+CAMP_SNAPSHOT = "22435462a66e65626e68daa9b4cec330ce32feb04c97de915676e4f9cdef2035"
+DOC_PROFILE = dict(tables=22, headers=10, blank=1, without_header=685,
+                   below_header=691, ordered_dates=1354)
+
+
+def _native_cells(raw):
+    """The larger compound file is allowed solely on this exact document."""
+    from struct import unpack_from
+    from xlrd.compdoc import CompDoc
+    from white_list_archive.acquisition import rovigo_intake as native
+
+    if (len(raw) != 2_600_448 or not raw.startswith(legacy.OLE)
+            or sha256(raw).hexdigest() != CHIETI_DOCUMENT):
+        raise LayoutError("native_pin")
+    doc = CompDoc(raw, logfile=StringIO())
+    word = doc.get_named_stream("WordDocument")
+    table = doc.get_named_stream("1Table" if native._word(word, 10) & 0x200 else "0Table")
+    data = doc.get_named_stream("Data") or b""
+    rows, _ = native._read_streams(word, table, data)
+    if len(rows) != 1387 or any(len(row) != 6 for row in rows):
+        raise LayoutError("native_population")
+    offset = 34 + 2 * native._word(word, 32)
+    count = native._long(word, offset + 14)
+    fib = offset + 2 + 4 * native._word(word, offset)
+    clx = unpack_from("<II", word, fib + 2 + 8 * 33)
+    story = "".join(text for _, _, text in native._pieces(word, table, *clx, count))
+    return _boundaries(rows, story)
+
+
+def _boundaries(rows, story):
+    """Explicit row terminators and paragraph breaks, independent of DocBook."""
+    parts = story.split("\x07")
+    if len(parts) != 7 * len(rows) + 1:
+        raise LayoutError("native_markers")
+    bound = []
+    for i, row in enumerate(rows):
+        first, *cells, last = parts[7 * i:7 * i + 7]
+        _, boundary, name = first.rpartition("\r")
+        if last or (name, *cells) != row:
+            raise LayoutError("native_row")
+        bound.append((bool(boundary), row))
+    return bound
+
+
+def _native_anchors(tables, native, profile):
+    """Use a native header only for the very same six cells in both readings."""
+    primary = [(t, r, row) for t, table in enumerate(tables, 1)
+               for r, row in enumerate(table, 1)]
+    if len(primary) != len(native):
+        raise LayoutError("native_population")
+    active = None
+    headers, indexes = 0, {}
+    for i, ((t, r, row), (boundary, other)) in enumerate(zip(primary, native, strict=True), 1):
+        if len(other) != 6 or len(row) != 6:
+            raise LayoutError("native_width")
+        if boundary:
+            active = None
+        same = tuple(map(_clean, row)) == tuple(map(_clean, other))
+        if _header(other, False) and _header(row, False) and same:
+            active, headers = i, headers + 1
+            continue
+        if not any(map(_clean, other)):
+            active = None
+            continue
+        if (not same or any("\ufffd" in c for c in other)
+                or _label(other[0]).startswith("ragionesociale") or columns(other) is not None
+                or any("iscrizione" in _label(x) or "scadenz" in _label(x) for x in other[3:5])):
+            active = None
+            continue
+        if active and not any(ord(c) < 32 for cell in other[:5] for c in cell):
+            indexes[t, r] = (active, i)
+    profile.update(headers=headers, supported=len(indexes), rows=len(native))
+    return indexes
+
+
+def extract(key, raw, *, partition=False, layout=None, cells=None):
     if key not in TARGETS.values():
         raise ValueError("No frozen refusal")
     applicant = key == "campobasso-applicants"
@@ -260,6 +335,17 @@ def extract(key, raw, *, partition=False, layout=None):
             raise ValueError("No DOCX partition")
         if layout is not None:
             layout.update(_cell_profile(tables))
+    native = {}
+    if cells is not None:
+        if not partition or layout != DOC_PROFILE:
+            raise LayoutError("different_chieti_layout")
+        try:
+            native = _native_anchors(tables, _native_cells(raw), cells)
+            cells["state"] = "compared"
+        except Exception:
+            # The primary reader still has local headers. Never relax the
+            # rules for segments that lack one when the second reader fails.
+            cells["state"] = "unavailable"
     result = Evidence()
     for t, table in enumerate(tables, 1):
         active = None
@@ -282,7 +368,8 @@ def extract(key, raw, *, partition=False, layout=None):
                 result.counts["headers"] += 1
                 active = len(row)
                 continue
-            if len(row) != active:
+            native_only = len(row) != active
+            if native_only and (t, n) not in native:
                 if partition:
                     result.add((t, n), None, None, "no_local_header")
                     continue
@@ -293,14 +380,23 @@ def extract(key, raw, *, partition=False, layout=None):
             token = re.fullmatch(rf"(?:(?:{CF}|{VAT})\s*[:=-]?\s*)?([0-9]{{11}}|[A-Z0-9]{{16}})",
                                  code.strip(), re.I | re.ASCII) if code.isascii() else None
             reason = None
+            # antiword -x db places indentation around each <entry>. Keep the
+            # original literal and inspect controls inside the content only.
+            content = name.strip(" \r\n\t") if cells is not None else name
             if not _clean(row[1]) or not _dates(row, applicant):
                 reason = "structure"
-            elif any(char in name for char in "\ufffd\t\n\r"):
+            elif any(char in content for char in "\ufffd\t\n\r"):
                 reason = "name"
             before = len(result.rows)
             result.add((t, n), name, token[1] if token else None, reason)
             if len(result.rows) > before:
                 result.rows[-1].update(fiscal_cell=code, identifier_literal=token[1])
+                if cells is not None:
+                    result.rows[-1]["name_content"] = content
+                    if (t, n) in native:
+                        result.rows[-1]["native_header_and_row"] = native[t, n]
+                        result.counts["corroborated"] += 1
+                    result.counts["native_heading" if native_only else "local_heading"] += 1
     counts = result.counts
     counts.update(tables=len(tables), data_rows=len(result.rows) + len(result.held))
     if (not counts["data_rows"] or not counts["headers"]
@@ -326,8 +422,10 @@ def _reuse_campobasso(store, snapshot):
     return digest
 
 
-def run(store, revision=None, *, partition=False):
+def run(store, revision=None, *, partition=False, cells=False):
     """Read-only by default. An explicit trusted SHA enables private proof retention."""
+    if cells and not partition:
+        raise ValueError("Cell review requires the partitioned reader")
     if revision is not None and not re.fullmatch("[a-f0-9]{40}", revision):
         raise ValueError("Missing revision")
     profile, cases = cohort()
@@ -348,7 +446,10 @@ def run(store, revision=None, *, partition=False):
                     if sha256(raw).hexdigest() != CHIETI_DOCUMENT:
                         raise LayoutError("different_chieti_document")
                     outcome["layout"] = {}
-                    evidence = extract(key, raw, partition=True, layout=outcome["layout"])
+                    if cells:
+                        outcome["native"] = {}
+                    evidence = extract(key, raw, partition=True, layout=outcome["layout"],
+                                       cells=outcome.get("native"))
                 else:
                     evidence = extract(key, raw)
                 report["inspected"] += 1
@@ -369,11 +470,14 @@ def run(store, revision=None, *, partition=False):
                                     counts=dict(evidence.counts), cells=evidence.rows, held=evidence.held,
                                     publication_approved=False, edition_verified=False, binding_approved=False)
                     if partition and key == "campobasso-applicants":
-                        outcome["snapshot"] = _reuse_campobasso(store, snapshot)
-                        outcome["reused"] = True
+                        digest = _reuse_campobasso(store, snapshot)
+                        if cells and digest != CAMP_SNAPSHOT:
+                            raise ValueError("Different Campobasso proof")
+                        outcome.update(snapshot=digest, reused=True)
                     else:
                         if chieti_retry:
-                            snapshot.update(method="word_cells_52393971951_v2")
+                            snapshot.update(method=("word_cells_52393971951_v3" if cells
+                                                    else "word_cells_52393971951_v2"))
                         if save_snapshot(store, snapshot) != queue._digest(snapshot):
                             raise ValueError("Readback identity")
                         outcome["snapshot"] = queue._digest(snapshot)
@@ -400,13 +504,14 @@ def main():
     try:
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
         head = event["head_commit"]
-        if head["id"] != revision or "[word-52393971951]" not in head["message"]:
+        if (head["id"] != revision or "[word-52393971951]" not in head["message"]
+                or ("[word-cells]" in head["message"] and "[word-sectors]" not in head["message"])):
             return 1
         with open(os.devnull, "w") as stream, redirect_stdout(stream), redirect_stderr(stream):
             config = prior.StoreConfig.from_env()
             store = prior.EvidenceStore(prior.client_for(config), config)
             if "[word-sectors]" in head["message"]:
-                result = run(store, revision, partition=True)
+                result = run(store, revision, partition=True, cells="[word-cells]" in head["message"])
                 retained = [v for v in result["outcomes"] if v.get("reused")]
                 if (len(retained) != 1 or retained[0]["hypothesis"] != "campobasso-applicants"
                         or retained[0].get("retained_pairs") != 36):
