@@ -412,6 +412,9 @@ def test_one_buffer_only_for_the_exact_requested_push(check, monkeypatch, tmp_pa
     from white_list_archive.semantic import brescia_replay as runner
 
     path = tmp_path / "request.json"
+    # CI itself may be running on the opted-in push, outside protected-pairs.
+    # Do not read its event when exercising the local, no-event branch.
+    monkeypatch.delenv("GITHUB_EVENT_NAME", raising=False)
     assert runner._brescia_inputs() is None
     ref = "refs/heads/main"
     repo = "colazeta/italian-anti-mafia-whitelist"
@@ -431,6 +434,38 @@ def test_one_buffer_only_for_the_exact_requested_push(check, monkeypatch, tmp_pa
         invoke("[brescia-cells] [brescia-cells]")
     with pytest.raises(SystemExit):
         invoke("[brescia-cells]", "d" * 40)
+
+
+@pytest.mark.parametrize("event,ref,job,owner,outcome", [
+    ("pull_request", "main", "protected-pairs", "colazeta", "ignore"),
+    ("push", "another", "protected-pairs", "colazeta", "ignore"),
+    ("push", "main", "static-and-db", "colazeta", "reject"),
+    ("push", "main", "protected-pairs", "other", "reject"),
+    ("push", "main", "protected-pairs", "colazeta", "accept"),
+])
+def test_joint_opt_in_is_bound_to_the_protected_job(
+        check, monkeypatch, tmp_path, event, ref, job, owner, outcome):
+    from white_list_archive.semantic import brescia_replay as runner
+
+    path = tmp_path / "push.json"
+    rev = "e" * 40
+    repo = f"{owner}/italian-anti-mafia-whitelist"
+    branch = f"refs/heads/{ref}"
+    message = "Merge\n\n[fiscal-display] [fiscal-inheritance] [brescia-cells] [residue-map]"
+    for k, v in dict(REPOSITORY=repo, JOB=job, EVENT_NAME=event, REF=branch,
+                     SHA=rev, EVENT_PATH=str(path)).items():
+        monkeypatch.setenv("GITHUB_" + k, v)
+    if outcome == "ignore":
+        # No attempt to read any payload for a non-main or non-push event.
+        assert runner._brescia_inputs() is None
+        return
+    path.write_text(json.dumps(dict(after=rev, repository=dict(full_name=repo), ref=branch,
+                                   head_commit=dict(id=rev, message=message))))
+    if outcome == "reject":
+        with pytest.raises(SystemExit, match="Unverified protected fiscal comparison"):
+            runner._brescia_inputs()
+    else:
+        assert runner._brescia_inputs() == {}
 
 
 @pytest.mark.parametrize("reason", ["pass", "fail", "private", "raise", "not_requested"])
