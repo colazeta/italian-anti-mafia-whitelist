@@ -16,6 +16,58 @@ Per campi numerici corti di nove o dieci cifre significative si cercano riscontr
 
 Per riprodurre le sole misure aggregate da una copia completa del repository eseguire `PYTHONPATH=src python scripts/verify_identity_history.py`. Il job verifica dimensione, impronta, contratto e perimetro. Usa una chiave temporanea per ciascun conteggio e non conserva il grafo di riga. I conteggi piccoli sono oscurati insieme a una classe complementare. La misura delle chiavi ripetute richiede almeno due date della stessa serie. I codici candidati non certificano la titolarità fiscale.
 
+### Copertura temporale e fra autorità · [#763](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/763)
+
+Le due misure usano solo le decisioni `candidate_link` rimaste ammissibili
+nell’intero perimetro esaminato. Le chiavi contano una volta per perimetro.
+Le righe conservano la molteplicità dopo la deduplicazione delle versioni.
+
+| Numeratore | Denominatore | Evidenza minima |
+|---|---|---|
+| `multi_authority_keys` | `distinct_keys` | Stessa chiave presso almeno due autorità, anche alla stessa data. Due registri o due ruoli della stessa autorità non bastano. |
+| `multi_authority_rows` | `linked_rows` | Tutte le righe ammesse per quelle chiavi. |
+| `repeated_same_series` | `distinct_keys` | Stessa chiave e stessa serie in almeno due date di riferimento distinte. |
+| `repeated_same_series_rows` | `linked_rows` | Sole righe ammesse nelle coppie chiave e serie ripetute nel tempo. Una comparsa isolata della stessa chiave in un’altra serie resta esclusa. |
+
+Una chiave può contribuire a entrambe le misure. Non sommarle. La ricorrenza
+documentale non prova continuità amministrativa, identità giuridica o un
+passaggio fra domanda e iscrizione. Il conteggio delle chiavi può anche
+diminuire aggiungendo edizioni se emergono conflitti. Per la precisione del
+collegamento resta necessario un campione verificato in ambiente riservato.
+
+Il controllo nasconde insieme chiavi e righe quando una delle due misure,
+un complemento o un residuo ricavabile dalla molteplicità è fra 1 e 9.
+Ogni chiave richiede almeno una riga. La seconda autorità e la seconda data
+nella medesima serie richiedono ciascuna un’ulteriore riga distinta.
+Se il residuo congiunto è piccolo viene oscurata la coppia fra autorità.
+Per più registri nazionali il comando passa ad `audit` il riepilogo già
+protetto del primo registro mediante `selected`. Valgono le stesse cautele
+per scarti assoluti fra le due uscite, anche in diminuzione. Senza confronto
+disponibile resta `null` la coppia interessata. Un valore oscurato non è zero.
+
+#### Prove e integrazione
+
+- Eseguire `pytest -q tests/test_identity_panel.py tests/test_company_panel.py`.
+  La verifica locale del 29 dicembre 2026 sulla selezione storica
+  `public-data-51875676598-1` di `a17fc14` ha contato 301/41.538 chiavi
+  e 687/46.610 righe su più autorità. La singola selezione ha una data
+  per serie e quindi zero ripetizioni temporali. Il perimetro di 74.505
+  osservazioni resta distinto dal registro delle presenze correnti.
+- Il [precedente controllo su main](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51952018799/job/160625816768)
+  misurava 3.653/41.411 chiavi ripetute nella medesima serie sulle otto
+  selezioni distinte. Non misurava le righe ripetute né le due misure fra
+  autorità. Per il nuovo saldo attendere il job `identity` di
+  [Historical identity audit](../../.github/workflows/identity-history.yml)
+  sulla PR e poi su main. Richiede cronologia completa, lettura dei derivati
+  pubblici e selettore corrente come primo input. Confrontare le due uscite
+  nazionali, i denominatori e gli oscuramenti sullo SHA esatto. Annotare
+  in #763 revisione, tentativo e prova su main.
+- Il job usa permesso di lettura e nessuna chiave persistente. Le prove
+  protette sugli originali, i supplementi e la continuità con lo studio
+  privato restano verifiche separate. Nessuna modifica al sito o ai dati
+  canonici. Per tornare alla versione precedente usare una PR verificata
+  preservando i risultati già acquisiti.
+
 ## Come leggere i risultati
 
 1. Per esplorare i conteggi aprire `White_List_longitudinale.html` in un browser anche offline. Aprire `manifest.json` per i conteggi della versione e le impronte SHA-256. I CSV sono UTF-8 con virgole, intestazioni e date ISO. `panel.sqlite` contiene le stesse tabelle. Aprirlo in sola lettura con SQLite 3.37 o successivo. Le tabelle prive di righe non vengono materializzate.
