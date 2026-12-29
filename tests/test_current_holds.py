@@ -432,6 +432,14 @@ def test_requested_archives_run_without_changing_other_reviews():
     assert calls(review, {"population-links"}) == (0, [population])
     for fail in (population, recovery):
         assert calls(review, {"retain-52421045221", "population-links"}, fail) == (1, [population, recovery])
+    probes = {
+        "udine-grid": "scripts/fiscal_udine_grid.py",
+        "pdf-dates": "scripts/fiscal_pdf_dates.py",
+        "long-pdf-grids": "scripts/fiscal_long_pdf_grids.py",
+    }
+    for tag, script in probes.items():
+        assert calls(review, {tag}) == (0, [script])
+        assert calls(review, set(probes), script) == (1, list(probes.values()))
     assert review.index("PyMuPDF==1.26.6") < review.index("AWS_ACCESS_KEY_ID")
     assert workflow.count("- 'scripts/recover_current_holds.py'") == 2
     for filename in (".github/workflows/reviewed-successors.yml", "scripts/operational_queues.py"):
