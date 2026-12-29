@@ -48,11 +48,15 @@ on:
       - 'tests/test_taranto_successors.py'
       - 'scripts/review_quarantines_914.py'
       - 'scripts/review_candidate_receipts.py'
+      - 'scripts/review_word_continuations.py'
+      - 'tests/test_word_continuations.py'
       - 'scripts/review_word_candidates.py'
       - 'scripts/review_current_holds.py'
       - 'scripts/recover_current_holds.py'
+      - 'scripts/recover_campobasso_applicants.py'
       - 'scripts/recover_five_cells.py'
       - 'tests/test_recover_current_holds.py'
+      - 'tests/test_recover_campobasso_applicants.py'
       - 'tests/test_recover_five_cells.py'
       - 'tests/test_fiscal_inheritance.py'
       - 'tests/test_fiscal_residue_map.py'
@@ -155,11 +159,15 @@ on:
       - 'tests/test_taranto_successors.py'
       - 'scripts/review_quarantines_914.py'
       - 'scripts/review_candidate_receipts.py'
+      - 'scripts/review_word_continuations.py'
+      - 'tests/test_word_continuations.py'
       - 'scripts/review_word_candidates.py'
       - 'scripts/review_current_holds.py'
       - 'scripts/recover_current_holds.py'
+      - 'scripts/recover_campobasso_applicants.py'
       - 'scripts/recover_five_cells.py'
       - 'tests/test_recover_current_holds.py'
+      - 'tests/test_recover_campobasso_applicants.py'
       - 'tests/test_recover_five_cells.py'
       - 'tests/test_fiscal_inheritance.py'
       - 'tests/test_fiscal_residue_map.py'
@@ -291,7 +299,7 @@ jobs:
             PYTHONPATH=src:scripts python scripts/fiscal_row_precision.py --archive "$RUNNER_TEMP/selected/registry.json"
           fi
   review-914:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[review-914]') || contains(github.event.head_commit.message, '[review-52385071265]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[five-52393971951]') || contains(github.event.head_commit.message, '[notice-links-52385071265]') || contains(github.event.head_commit.message, '[retain-52421045221]') || contains(github.event.head_commit.message, '[population-links]') || contains(github.event.head_commit.message, '[retain-five-52393971951]') || contains(github.event.head_commit.message, '[brindisi-successor]') || contains(github.event.head_commit.message, '[udine-grid]') || contains(github.event.head_commit.message, '[pdf-dates]') || contains(github.event.head_commit.message, '[long-pdf-grids]') || contains(github.event.head_commit.message, '[brindisi-holds]') || contains(github.event.head_commit.message, '[matera-scope]') || contains(github.event.head_commit.message, '[seven-positions]') || contains(github.event.head_commit.message, '[original-evidence]') || contains(github.event.head_commit.message, '[grosseto-grid]') || contains(github.event.head_commit.message, '[dated-candidates]') || contains(github.event.head_commit.message, '[udine-terms]') || contains(github.event.head_commit.message, '[parma-columns]') || contains(github.event.head_commit.message, '[cuneo-roles]') || contains(github.event.head_commit.message, '[prato-roles]') || contains(github.event.head_commit.message, '[milano-recovery]') || contains(github.event.head_commit.message, '[seven-cells]') || contains(github.event.head_commit.message, '[quarantine-balance]') || contains(github.event.head_commit.message, '[udine-overlap]') || contains(github.event.head_commit.message, '[roma-positions]'))
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[review-914]') || contains(github.event.head_commit.message, '[review-52385071265]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[five-52393971951]') || contains(github.event.head_commit.message, '[notice-links-52385071265]') || contains(github.event.head_commit.message, '[retain-52421045221]') || contains(github.event.head_commit.message, '[population-links]') || contains(github.event.head_commit.message, '[retain-five-52393971951]') || contains(github.event.head_commit.message, '[brindisi-successor]') || contains(github.event.head_commit.message, '[udine-grid]') || contains(github.event.head_commit.message, '[pdf-dates]') || contains(github.event.head_commit.message, '[long-pdf-grids]') || contains(github.event.head_commit.message, '[brindisi-holds]') || contains(github.event.head_commit.message, '[matera-scope]') || contains(github.event.head_commit.message, '[seven-positions]') || contains(github.event.head_commit.message, '[original-evidence]') || contains(github.event.head_commit.message, '[grosseto-grid]') || contains(github.event.head_commit.message, '[dated-candidates]') || contains(github.event.head_commit.message, '[udine-terms]') || contains(github.event.head_commit.message, '[parma-columns]') || contains(github.event.head_commit.message, '[cuneo-roles]') || contains(github.event.head_commit.message, '[prato-roles]') || contains(github.event.head_commit.message, '[milano-recovery]') || contains(github.event.head_commit.message, '[seven-cells]') || contains(github.event.head_commit.message, '[quarantine-balance]') || contains(github.event.head_commit.message, '[udine-overlap]') || contains(github.event.head_commit.message, '[roma-positions]') || contains(github.event.head_commit.message, '[campobasso-applicant-history]'))
     runs-on: ubuntu-latest
     environment: evidence-archive
     timeout-minutes: 20
@@ -390,6 +398,9 @@ jobs:
           if [[ "${{ contains(github.event.head_commit.message, '[retain-52421045221]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/recover_current_holds.py || status=1
           fi
+          if [[ "${{ contains(github.event.head_commit.message, '[campobasso-applicant-history]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/recover_campobasso_applicants.py || status=1
+          fi
           if [[ "${{ contains(github.event.head_commit.message, '[udine-grid]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/fiscal_udine_grid.py || status=1
           fi
@@ -447,7 +458,7 @@ jobs:
           exit "$status"
 
   replay-916:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[replay-916]') || contains(github.event.head_commit.message, '[recover-52385071265]') || contains(github.event.head_commit.message, '[recover-grids-52385071265]') || contains(github.event.head_commit.message, '[images-52385071265]') || contains(github.event.head_commit.message, '[word-52393971951]'))
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[replay-916]') || contains(github.event.head_commit.message, '[recover-52385071265]') || contains(github.event.head_commit.message, '[recover-grids-52385071265]') || contains(github.event.head_commit.message, '[images-52385071265]') || contains(github.event.head_commit.message, '[word-52393971951]') || contains(github.event.head_commit.message, '[word-continuations]'))
     runs-on: ubuntu-latest
     environment: evidence-archive
     timeout-minutes: 20
@@ -480,6 +491,8 @@ jobs:
         run: |
           if [[ "${{ contains(github.event.head_commit.message, '[images-52385071265]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/image_candidate_evidence.py
+          elif [[ "${{ contains(github.event.head_commit.message, '[word-continuations]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/review_word_continuations.py
           elif [[ "${{ contains(github.event.head_commit.message, '[recover-grids-52385071265]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/recover_candidate_grids.py
           elif [[ "${{ contains(github.event.head_commit.message, '[word-52393971951]') }}" == true ]]; then
