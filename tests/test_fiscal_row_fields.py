@@ -209,6 +209,119 @@ def test_cross_page_ascoli_identity_must_be_wholly_on_initial_page(worker, role,
     assert bool(points[0][1]) is (split == "same_page")
 
 
+@pytest.mark.parametrize("defect", ["locked", "page_count", "repaired"])
+def test_document_level_veto_is_exact_even_without_fields(worker, monkeypatch, defect):
+    doc = _Doc([])
+    doc.is_repaired = defect == "repaired"
+    doc.needs_pass = defect == "locked"
+    doc.page_count = 1 if defect == "page_count" else 2
+    monkeypatch.setitem(sys.modules, "pymupdf", Obj(open=lambda **kwargs: nullcontext(doc)))
+    with pytest.raises(worker.grid.DocumentGate, match=f"^{defect}$"):
+        worker.grid.confirm_pdf(b"source", 2, {})
+
+
+@pytest.mark.parametrize("key", ["ascoli-piceno-listed", "ascoli-piceno-applicants"])
+def test_aggregate_import_requires_the_exact_prior_commitment(worker, monkeypatch, key):
+    monkeypatch.syspath_prepend(str(Path("research").resolve()))
+    from national_evidence import check_supplement_veto
+
+    n = worker.PINS[key][1]
+    pages = worker.grid.SOURCES[key].pages
+    _, boxes, digest = worker.FIRST[key]
+    veto = dict(reason="pymupdf_repair", added=0, pdfium_xref_valid=False,
+                poppler_warnings=False, pages_confirmed=pages)
+    row = dict(mapping_sha256=digest, prior_rows=0, rows=0, geometry=boxes, remaining_pages=n-boxes,
+               rules={"grid-label-anchor-v1": boxes}, supplement_veto=veto)
+    check_supplement_veto(key, row)
+    for changed in (dict(mapping_sha256="0"*64), dict(geometry=boxes+1), dict(rules={"other": boxes}),
+                    dict(supplement_veto=dict(veto, added=1)), dict(supplement_veto=dict(veto, added=False)),
+                    dict(supplement_veto=dict(veto, pages_confirmed=pages-1))):
+        with pytest.raises(ValueError):
+            check_supplement_veto(key, {**row, **changed})
+    with pytest.raises(ValueError):
+        check_supplement_veto("asti-listed", row)
+
+
+@pytest.mark.parametrize("defect", ["none", "broken", "missing", "locked", "different", "other_reader"])
+def test_pdfium_and_poppler_measure_the_original_structure(worker, monkeypatch, defect):
+    import re
+    import subprocess
+    body = _pdf(dates=("", ""))
+    if defect == "broken":
+        body = re.sub(rb"startxref\s+[0-9]+.*", b"startxref\n0\n%%EOF", body, flags=re.S)
+    def poppler(args, **kw):
+        assert args == ["pdfinfo", "-"] and kw["input"] == body
+        assert set(kw["env"]) == {"PATH", "LC_ALL"}
+        pages = 3 if defect == "different" else 2
+        encrypted = "yes" if defect == "locked" else "no"
+        return Obj(returncode=int(defect == "missing"), stderr=b"sensitive" if defect == "broken" else b"",
+                   stdout=f"Pages: {pages}\nEncrypted: {encrypted}\n".encode())
+    monkeypatch.setattr(subprocess, "run", poppler)
+    if defect in ("none", "broken"):
+        assert worker.grid.inspect_structure(body, 2) == dict(
+            pdfium_xref_valid=defect == "none", poppler_warnings=defect == "broken", pages_confirmed=2)
+    else:
+        with pytest.raises(worker.grid.DocumentGate):
+            worker.grid.inspect_structure(body, 1 if defect == "other_reader" else 2)
+
+
+@pytest.mark.parametrize("defect", ["none", "document", "digest", "positions", "copied", "unexpected",
+                                    "false_zero", "changed_count", "new_credit", "leak"])
+def test_repair_veto_cannot_promote_a_coordinate_or_hide_a_baseline_error(
+        worker, monkeypatch, tmp_path, defect):
+    key = "ascoli-piceno-listed"
+    body = _pdf(dates=("", ""))
+    path = tmp_path / "source.pdf"
+    path.write_bytes(body)
+    digest = sha256(body).hexdigest()
+    cfg = dict(source_key=key, sha256=digest)
+    record = dict(record_locator="A", capture_sha256=digest, parser_name="reader",
+                  parser_version="1", identifier_field_raw="00000000000")
+    before = {"A": dict(rule="source-replay-v1", precision="page", positions=["p1"],
+                        capture_sha256=digest, parser="reader", version="1")}
+    evidence = {"signature": [worker.grid.Field(1, 840, 580, "p1:x100-200:y300-400", ())]}
+    monkeypatch.setattr(worker, "PINS", {key: (1, 1, len(body))})
+    monkeypatch.setitem(worker.grid.SOURCES, key, worker.grid.SOURCES[key]._replace(pages=2))
+    monkeypatch.setattr(worker.grid, "_signature", lambda *args: "signature")
+    first = worker.balance(cfg, [record], before, before)
+    monkeypatch.setattr(worker, "FIRST", {key: (0, 0, first["mapping_sha256"])})
+    _second_reader(monkeypatch, "repaired")
+    def inspect(raw, n):
+        assert raw == body and n == 2
+        if defect == "document":
+            raise worker.grid.DocumentGate("pdfium_structure")
+        return dict(pdfium_xref_valid=False, poppler_warnings=True, pages_confirmed=2)
+    monkeypatch.setattr(worker.grid, "inspect_structure", inspect)
+    if defect == "digest":
+        path.write_bytes(body + b" ")
+    if defect == "positions":
+        before["A"]["positions"] = ["p2"]
+    if defect in ("document", "digest", "positions"):
+        with pytest.raises(ValueError):
+            worker._after_first(path, cfg, [record], before, before, evidence)
+        return
+    report = worker._after_first(path, cfg, [record], before, before, evidence)
+    assert report["supplement_veto"]["reason"] == "pymupdf_repair"
+    assert {k: v for k, v in report.items() if k != "supplement_veto"} == first
+    assert worker.validate({key: report})["summary"]["remaining_pages"] == 1
+    if defect == "none":
+        return
+    if defect == "copied":
+        report["mapping_sha256"] = "b" * 64
+    elif defect == "unexpected":
+        report["supplement_veto"]["reason"] = "other"
+    elif defect == "false_zero":
+        report["supplement_veto"]["added"] = False
+    elif defect == "changed_count":
+        report["supplement_veto"]["pages_confirmed"] = 3
+    elif defect == "new_credit":
+        report["supplement_veto"]["added"] = 1
+    else:
+        report["supplement_veto"]["label"] = "sensitive"
+    with pytest.raises(ValueError):
+        worker.validate({key: report})
+
+
 @pytest.mark.parametrize("defect", ["none", "different_id", "changed_date", "unqualified", "columns"])
 def test_ancona_never_borrows_a_repaired_identifier(worker, defect):
     with pdfplumber.open(BytesIO(_pdf(rows=[FIRST], header=HEADER))) as pdf:

@@ -191,7 +191,11 @@ jobs:
           python -m white_list_archive.publishing.public_snapshot restore --manifest data/publication/public_snapshot.json --data "$RUNNER_TEMP/selected"
       - name: Require Poppler before the independent row precision check
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[row-precision]')
-        run: command -v pdftotext || bash scripts/install_ci_ubuntu_packages.sh poppler-utils
+        run: |
+          if ! command -v pdftotext || ! command -v pdfinfo; then
+            bash scripts/install_ci_ubuntu_packages.sh poppler-utils
+          fi
+          command -v pdftotext && command -v pdfinfo
       - name: Verify the three pinned public products before the mixed cohort comparison
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[mixed-access]')
         run: PYTHONPATH=src:scripts python scripts/fiscal_mixed_access.py "$RUNNER_TEMP/selected/registry.json"
