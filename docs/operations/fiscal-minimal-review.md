@@ -94,3 +94,8 @@ minimizzate di undici serie con il dettaglio delle 188. Il job verifica
 le due popolazioni separatamente e non convalida i rapporti incompleti.
 Conservare il saldo di ciascuna prova senza attribuire la riuscita di una
 all'altra. Riesaminare su una nuova selezione prima di riusare i vincoli.
+
+Dopo il primo saldo verificare le
+[coppie isolate sugli stessi documenti](fiscal-access-sources.md).
+Le prove delle [serie miste](mixed-access-review.md) e delle
+[altre 18 serie](access-residue.md) hanno popolazioni separate.
