@@ -18,7 +18,7 @@ STEM = "brescia-2026-12-15"
 SIZES = {"brescia-listed": 298430, "brescia-applicants": 107571}
 
 
-def replay(store, folder=Path("data/publication")):
+def replay(store, folder=Path("data/publication"), *, originals=None):
     from white_list_archive.publishing import public_national_registry as registry
     trial = json.loads((folder / "archive_trials" / (STEM + ".json")).read_bytes())
     if presences.fingerprint(trial) != presences.SELECTION[STEM]:
@@ -26,6 +26,9 @@ def replay(store, folder=Path("data/publication")):
     current = json.loads(presences.exports(folder)["presenze.json"])
     selected = {s["source_key"]: s for s in current["series"] if s["authority_key"] == "brescia"}
     records, reports = [], {}
+    verified = {}
+    if originals is not None and (type(originals) is not dict or originals):
+        raise ValueError("An empty in-memory buffer is required")
     for cfg in trial["config"]["sources"]:
         key = cfg["source_key"]
         series = selected[key]
@@ -46,12 +49,17 @@ def replay(store, folder=Path("data/publication")):
         if len(rows) != change["count"] or records_digest(rows) != change["records_sha256"]:
             raise ValueError("Reviewed rows changed")
         reports[key] = measure(rows)
+        if originals is not None:
+            verified[key] = body
         records.extend(rows)
     if set(reports) != set(SIZES) or len(records) != 3187:
         raise ValueError("Incomplete Brescia pair")
     digest = save_snapshot(store, dict(schema_version=1, trial=presences.SELECTION[STEM],
                                         records=records, publication_approved=False))
-    return records, dict(series=reports, combined=measure(records), verified_sha256=digest)
+    result = dict(series=reports, combined=measure(records), verified_sha256=digest)
+    if originals is not None:
+        originals.update(verified)
+    return records, result
 
 
 def cagliari_pair(store, folder=Path("data/publication")):
@@ -373,13 +381,105 @@ def _fiscal_reviews(store, current, path, supplement, *, strict=False):
     return checks, held
 
 
+def _bound_markers(message, *markers):
+    """Match the exact push revision and single, isolated opt-ins before callbacks."""
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+    repo = "colazeta/italian-anti-mafia-whitelist"
+    if (os.getenv("GITHUB_REPOSITORY") != repo or event["repository"]["full_name"] != repo
+            or os.getenv("GITHUB_JOB") != "protected-pairs" or os.getenv("GITHUB_EVENT_NAME") != "push"
+            or os.getenv("GITHUB_REF") != "refs/heads/main" or event["ref"] != "refs/heads/main"
+            or not event["after"] or event["after"] != os.getenv("GITHUB_SHA")
+            or event["head_commit"]["id"] != event["after"] or event["head_commit"]["message"] != message
+            or any(message.split().count(k) != 1 or message.count(k) != 1 for k in markers)):
+        raise SystemExit("Unverified protected fiscal comparison")
+
+
+def _brescia_inputs():
+    if os.getenv("GITHUB_EVENT_NAME") == "push" and os.getenv("GITHUB_REF") == "refs/heads/main":
+        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+        message = (event.get("head_commit") or {}).get("message", "")
+        if "[brescia-cells]" in message.split():
+            _bound_markers(message, "[brescia-cells]")
+            return {}
+    return None
+
+
+def _brescia_cells(originals, records):
+    if originals is None:
+        return []
+    import fiscal_brescia_cells
+
+    try:
+        report = fiscal_brescia_cells.run(originals, records)
+        if fiscal_brescia_cells.complete(report):
+            print("Brescia cells", json.dumps(report, sort_keys=True))
+            return []
+        stage = report.get("status") if isinstance(report, dict) else None
+    except (Exception, SystemExit):
+        stage = None
+    finally:
+        originals.clear()
+    if stage not in ("held_selection", "held_records", "held_positions", "held_cells", "held_summary"):
+        stage = "unverified"
+    print("Brescia cells", json.dumps({"status": stage}))
+    return ["brescia-cells"]
+
+
+def _residue_map(message, path, current, supplement, checks, blocked):
+    """Reuse the two verified overlays and the national proof, only on main."""
+    marker = "[residue-map]"
+    if marker not in message.split():
+        return []
+    _bound_markers(message, marker)
+    if blocked:
+        print("Fiscal residue map", json.dumps({"status": "held_prior"}))
+        return ["residue-map"]
+    import fiscal_residue_map
+
+    report = fiscal_residue_map.review(path, current, supplement, checks)
+    if fiscal_residue_map.complete(report):
+        print("Fiscal residue map", json.dumps(report, sort_keys=True))
+        return []
+    stage = report.get("status") if isinstance(report, dict) else None
+    if stage not in ("held_selection", "held_evidence", "held_national", "held_partition", "held_privacy"):
+        stage = "unverified"
+    print("Fiscal residue map", json.dumps({"status": stage}))
+    return ["residue-map"]
+
+
 def _fiscal_diagnostics(message, store, path, current, supplement):
     """Never use numeric display formats or similar glyphs to fill in digits."""
     held = []
+    markers = message.split()
+    hierarchy = "[fiscal-inheritance]" in markers
+    if hierarchy:
+        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+        repo = "colazeta/italian-anti-mafia-whitelist"
+        if (os.getenv("GITHUB_REPOSITORY") != repo or event["repository"]["full_name"] != repo
+                or os.getenv("GITHUB_JOB") != "protected-pairs" or os.getenv("GITHUB_EVENT_NAME") != "push"
+                or os.getenv("GITHUB_REF") != "refs/heads/main" or event["ref"] != "refs/heads/main"
+                or not event["after"] or event["after"] != os.getenv("GITHUB_SHA")
+                or event["head_commit"]["id"] != event["after"] or event["head_commit"]["message"] != message
+                or any(markers.count(key) != 1 or message.count(key) != 1
+                       for key in ("[fiscal-display]", "[fiscal-inheritance]"))):
+            raise SystemExit("Unverified style comparison")
     if "[fiscal-display]" in message:
-        import fiscal_display
+        if hierarchy:
+            import fiscal_inheritance
 
-        report = fiscal_display.review(store, current, path=path)
+            report, inheritance = fiscal_inheritance.review(store, current, path=path)
+            if fiscal_inheritance.complete(inheritance):
+                print("Fiscal inheritance", json.dumps(inheritance, sort_keys=True))
+            else:
+                stage = inheritance.get("status") if isinstance(inheritance, dict) else None
+                if stage not in ("held_baseline", "held_hierarchy", "held_balance"):
+                    stage = "unverified"
+                print("Fiscal inheritance", json.dumps({"status": stage}))
+                held.append("inheritance")
+        else:
+            import fiscal_display
+
+            report = fiscal_display.review(store, current, path=path)
         print("Fiscal display", json.dumps(report, sort_keys=True))
         if (report["unverified"] or report["expected"] != 137 or report["reviewed"] != 137
                 or len(report["series"]) != 9 or report["corrections"] or report["display_verified"]
@@ -401,17 +501,19 @@ def _fiscal_diagnostics(message, store, path, current, supplement):
 
 def run(path):
     from white_list_archive.semantic.fiscal_audit import main
+    originals = _brescia_inputs()
     try:
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             cfg = StoreConfig.from_env()
             store = EvidenceStore(client_for(cfg), cfg)
-            records, report = replay(store)
+            records, report = replay(store, originals=originals) if originals is not None else replay(store)
     except Exception as exc:
         # Keep exception messages and workbook values out of the runner log.
         import traceback
         frame = [f.lineno for f in traceback.extract_tb(exc.__traceback__) if f.filename == __file__]
         raise SystemExit(f"Brescia verification failed ({type(exc).__name__}, lines {frame})") from None
     print("Brescia verified", json.dumps(report, sort_keys=True))
+    brescia_holds = _brescia_cells(originals, records)
     from white_list_archive.semantic import venezia_replay
     try:
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
@@ -510,7 +612,7 @@ def run(path):
                   + calabria + taranto + savona + lucca + brindisi)
     import documentary_fiscal
     current = json.loads(presences.exports(Path("data/publication"))["presenze.json"])["series"]
-    blocked = []
+    blocked = brescia_holds
     for area in documentary_fiscal.PINS:
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
@@ -572,12 +674,14 @@ def run(path):
     trusted = os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main"
     commit = (json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}) if trusted else {}
     message = commit.get("message", "")
-    checks, held = _fiscal_reviews(store, current, path, supplement, strict="[fiscal-display]" in message)
+    strict = "[fiscal-display]" in message or "[residue-map]" in message.split()
+    checks, held = _fiscal_reviews(store, current, path, supplement, strict=strict)
     blocked.extend(held)
     main(path, supplement=supplement, incomplete=bool(blocked), reviews=checks)
     blocked.extend(_field_checks(markers, field_source, store, path, current, supplement))
     if trusted:
         blocked.extend(_fiscal_diagnostics(message, store, path, current, supplement))
+        blocked.extend(_residue_map(message, path, current, supplement, checks, blocked))
         blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
                                              current, supplement, cagliari))
         if "[archive-locations]" in commit.get("message", ""):
