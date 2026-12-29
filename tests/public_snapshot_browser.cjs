@@ -171,6 +171,31 @@ async function checkRegisterNavigation(page,width){
   }
 }
 
+async function checkCorporateBoundary(page){
+  // Expanded groups have no dossier. They occupy the tail in A–Z and the
+  // start in Z–A, including when a page straddles the boundary.
+  const size=Number(await page.locator('#pos-size').inputValue());
+  const file=page.locator('dialog.dossier[open]');
+  for(const [sort,index,ordinal,step] of [
+    ['reverse',residualCount,1,1],['name',corporateCount-1,corporateCount,-1]
+  ]){
+    await page.locator('#pos-sort').selectOption(sort);
+    await page.locator('#pos-page').fill(String(Math.floor(index/size)+1));
+    await page.locator('#pos-go').click();
+    const row=page.locator('#pos-list details').nth(index%size);
+    assert.equal(await row.evaluate(el=>el.classList.contains('minimal-card')),false);
+    await row.locator('summary').click();
+    const read=async()=>(await file.locator('.file-footer small').innerText()).split(' di ').map(dateNumber);
+    assert.deepEqual(await read(),[ordinal,corporateCount]);
+    assert.ok(await file.locator(step>0?'[data-prev]':'[data-next]').isDisabled());
+    await page.keyboard.press(step>0?'ArrowRight':'ArrowLeft');
+    assert.deepEqual(await read(),[ordinal+step,corporateCount]);
+    assert.equal(Number(await page.locator('#pos-page').inputValue()),Math.floor((index+step)/size)+1);
+    await page.keyboard.press('Escape');
+    await file.waitFor({state:'hidden'});
+  }
+}
+
 (async()=>{
   fs.mkdirSync('test-results',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||undefined});
@@ -635,6 +660,7 @@ async function checkRegisterNavigation(page,width){
       await page.locator('#pos-kind').selectOption('all');
       await page.locator('#pos-extra summary').click();
       assert.equal(await page.locator('#pos-kind').isVisible(),false);
+      if(width===1440||width===390)await checkCorporateBoundary(page);
       await page.locator('#pos-sort').selectOption('date');
       const latest=[...nationalData.series].filter(s=>s.presences).map(s=>s.reference_date).sort().at(-1);
       assert.ok((await page.locator('.pos-date').first().innerText()).includes(latest.split('-').reverse().join('/')));
