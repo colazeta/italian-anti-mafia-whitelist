@@ -419,7 +419,7 @@ def _bound_markers(message, *markers):
 
 def _rieti_trace(message):
     marker = "[rieti-columns]"
-    if marker not in message:
+    if marker not in message.split():
         return None
     _bound_markers(message, marker)
     if message.count("[") != 1 or message.count("]") != 1:

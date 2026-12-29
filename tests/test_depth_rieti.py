@@ -432,8 +432,11 @@ def test_rieti_columns_only_on_single_verified_push(check, monkeypatch, tmp_path
         return runner._rieti_trace(msg)
 
     assert invoke("normal") is None
+    assert invoke("Document `[rieti-columns]` with the legacy fields") is None
+    assert invoke("a[rieti-columns]") is None
     assert invoke("Read\n\n[rieti-columns]") == {}
-    for msg in ("[rieti-columns] [word-cells]", "[rieti-columns] [rieti-columns]", "a[rieti-columns]"):
+    for msg in ("[rieti-columns] [word-cells]", "[rieti-columns] [rieti-columns]",
+                "[rieti-columns] a[rieti-columns]"):
         with pytest.raises(SystemExit):
             invoke(msg)
     monkeypatch.setenv("GITHUB_SHA", "b"*40)
