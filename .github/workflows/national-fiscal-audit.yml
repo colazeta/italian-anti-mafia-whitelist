@@ -49,9 +49,12 @@ on:
       - 'scripts/review_candidate_receipts.py'
       - 'scripts/review_word_candidates.py'
       - 'scripts/review_current_holds.py'
+      - 'scripts/review_five_candidates.py'
       - 'scripts/paired_edition_alignment.py'
       - 'tests/test_word_candidates.py'
       - 'tests/test_current_holds.py'
+      - 'tests/test_review_five_candidates.py'
+      - 'tests/test_fiscal_notice_links.py'
       - 'tests/test_paired_edition_alignment.py'
       - 'tests/test_reggio_calabria_fiscal.py'
       - 'scripts/depth_reggio.py'
@@ -116,9 +119,12 @@ on:
       - 'scripts/review_candidate_receipts.py'
       - 'scripts/review_word_candidates.py'
       - 'scripts/review_current_holds.py'
+      - 'scripts/review_five_candidates.py'
       - 'scripts/paired_edition_alignment.py'
       - 'tests/test_word_candidates.py'
       - 'tests/test_current_holds.py'
+      - 'tests/test_review_five_candidates.py'
+      - 'tests/test_fiscal_notice_links.py'
       - 'tests/test_paired_edition_alignment.py'
       - 'tests/test_reggio_calabria_fiscal.py'
       - 'scripts/depth_reggio.py'
@@ -197,7 +203,7 @@ jobs:
           AWS_EC2_METADATA_DISABLED: 'true'
         run: PYTHONPATH=src:scripts python -m white_list_archive.semantic.brescia_replay "$RUNNER_TEMP/selected/registry.json"
   review-914:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[review-914]') || contains(github.event.head_commit.message, '[review-52385071265]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[compare-52418353699]'))
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[review-914]') || contains(github.event.head_commit.message, '[review-52385071265]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[five-52393971951]') || contains(github.event.head_commit.message, '[notice-links-52385071265]'))
     runs-on: ubuntu-latest
     environment: evidence-archive
     timeout-minutes: 20
@@ -235,6 +241,12 @@ jobs:
           fi
           if [[ "${{ contains(github.event.head_commit.message, '[review-52421045221]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/review_current_holds.py || status=1
+          fi
+          if [[ "${{ contains(github.event.head_commit.message, '[five-52393971951]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/review_five_candidates.py || status=1
+          fi
+          if [[ "${{ contains(github.event.head_commit.message, '[notice-links-52385071265]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/fiscal_notice_links.py || status=1
           fi
           exit "$status"
 
