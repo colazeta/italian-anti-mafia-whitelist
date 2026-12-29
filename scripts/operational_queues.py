@@ -30,6 +30,7 @@ INDEPENDENT_READBACKS = (
     "src/white_list_archive/semantic/position_contract.py",
     "scripts/review_candidate_receipts.py",
     "scripts/recover_candidate_cells.py",
+    "scripts/recover_candidate_grids.py",
     "scripts/fiscal_name_boundaries.py",
     "scripts/fiscal_access_sources.py",
     "scripts/fiscal_name_evidence.py",
