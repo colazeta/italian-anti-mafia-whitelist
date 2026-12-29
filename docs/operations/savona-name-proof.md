@@ -33,6 +33,44 @@ Il derivato storico rimane invariato. Prima di un eventuale rilascio
 servono un riesame delle esclusioni nazionali, una decisione sulla proiezione
 esatta e la verifica separata del saldo e della consultazione su Pages.
 
+## Esclusioni nazionali e limiti della decisione
+
+La [rilettura protetta di #986](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385516415/job/162039992886)
+ha ricostruito 51 su 51 denominazioni mancanti. La lista ordinata delle
+proposte misura 14.418 byte con SHA-256
+`f47c988cb190656253b25ec10d0ceb2836e409cd01eff0b7e3cfe0b638ac9dc9`.
+La decisione del 23 dicembre riguarda esclusivamente il derivato originario
+di 19.759 byte. La proposta ha zero autorizzazioni e zero pubblicazioni.
+
+Nel medesimo passaggio protetto cercare anche `savona_national_review`.
+Il [controllo](../../scripts/savona_national_review.py) riusa la copia di
+`companies.json` appena verificata dal censimento, legge `presenze.json`
+e `minime.json` da Pages e confronta dimensioni e impronte con quelle
+fissate. La selezione locale deve coincidere con quella online. Il confronto
+richiede che le due serie di Savona riproducano insieme il derivato
+originario. Ogni codice interessato deve comparire esclusivamente sulla
+scheda prevista, anche considerando i codici multipli delle altre schede.
+Questa esclusione riguarda l'indice pubblicato, senza collegare presenze
+minime o attribuire identità alle imprese.
+
+Il risultato atteso sulla selezione esaminata è di 79.708 denominazioni
+contro 79.657, su 79.728 schede. Le 85.088 presenze delle 188 serie,
+comprese 5.360 minime, devono restare invariate per serie e ruolo.
+Il confronto in memoria restituisce soltanto aggregati e impronte.
+Se manca il risultato, cambia un input o emerge una sovrapposizione,
+sospendere la proposta e riesaminare le evidenze prima di aggiornare
+i vincoli. Conservare il precedente rilascio.
+
+Per il passaggio successivo registrare in #808 commit, run, tentativo,
+dimensioni e impronte di `savona_candidate` e `national_candidate`.
+Prima di distribuire serve una decisione distinta del titolare sulla
+proiezione esatta, inclusi campi, finalità, copie, durata, segnalazioni e
+[condizioni di riuso](../publication/criteri-riuso.md). Solo dopo tale
+decisione predisporre in PR separata la riproduzione protetta vincolata
+alle impronte, preservare la selezione storica e usare *Public retro portal*.
+Confrontare il risultato su Pages, la ricerca, le schede e i download
+con la decisione. Una nuova selezione richiede un nuovo confronto.
+
 ## Pordenone · controllo del denominatore nazionale
 
 Il censimento confronta 401 righe storiche con 399 posizioni selezionate

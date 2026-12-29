@@ -22,3 +22,32 @@ dall'inizio del ciclo e la coda alla prima scansione interamente nuova. Questi l
 documenti né cambiano le regole del lettore di Campobasso in #495.
 
 Pistoia ha riletto i due PDF selezionati. Le due pagine HTML hanno restituito 403 e il controllo resta parziale.
+
+## Copie disponibili durante un controllo parziale · 28 dicembre
+
+Nel [ciclo congelato](https://github.com/colazeta/italian-anti-mafia-whitelist/tree/49baf598c1d10170594a22b1ae75ba4ef6533f33)
+le due autorità hanno problemi distinti. Consultare in White List operational queues
+la tabella “Recupero dei controlli parziali” e il campo `partial_diagnostic.recovery`.
+I conteggi riguardano il tentativo registrato per ciascun territorio.
+L’analisi usa solo lo stato archiviato. Non effettua richieste esterne.
+
+- Aosta presenta quattro URLError in acquisizione sulle tre pagine e sull’allegato
+  delle domande. Le iscritte restano in coda. Nessuna delle due fonti ha una nuova
+  acquisizione nel controllo. Il log non distingue timeout, DNS e TLS.
+  Le due varianti conservate hanno byte diversi dai pin del robot e dal confronto
+  di metà dicembre in `aosta_refresh`. Riesaminare insieme le ricevute del 25–27
+  dicembre nell’archivio privato e verificare separatamente il ripristino delle
+  pagine al controllo ordinario. Non datare i PDF con il giorno di acquisizione.
+- Pistoia mantiene due dinieghi HTTP 403. Non riprovare né aggirare il diniego.
+  Due PDF su due coincidono con le impronte approvate. La pagina principale già
+  acquisita documenta anche due DOCX distinti da esaminare in archivio. Verificare
+  ruoli, date e struttura prima di considerarli per un confronto. Le tabelle HTML
+  rimangono nel perimetro di controllo.
+
+Una variante precedente richiede la stessa serie configurata, un tentativo fallito
+o pendente e un’impronta diversa da quella approvata. Un candidato richiede un
+collegamento osservato sulla pagina acquisita nello stesso controllo e un’impronta
+esterna all’insieme approvato. In entrambi i casi servono due ricevute HTTP 200
+con stesso URL, impronta, dimensione e chiave, ID e tempi distinti. Si contano le
+fonti configurate e gli URL candidati separatamente. Le ricevute richiedono ancora
+la verifica privata dei byte. Nessun conteggio modifica lo stato parziale.

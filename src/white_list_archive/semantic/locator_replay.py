@@ -5,6 +5,8 @@ import importlib
 import re
 from collections import Counter
 
+from . import edition_positions
+
 MODULES = {
     "roma": "roma_positioned",
     "caserta": "caserta_tables",
@@ -53,6 +55,8 @@ def _page_evidence(cfg, batch):
 
 def replay_module(cfg):
     """Only enable approved roles for readers with mixed layouts."""
+    if cfg["source_key"] in edition_positions.EDITIONS:
+        return "edition_positions" if edition_positions.reviewed(cfg) else None
     if cfg["source_key"] in PAGE_PROFILES:
         area, kind = cfg["source_key"].rsplit("-", 1)
         if (cfg["authority_key"] == area and cfg["register_key"] == area + "-ordinary"
@@ -235,6 +239,10 @@ def _attach_positions(rows, anchors):
 def replay(path, cfg, selected):
     if hashlib.sha256(path.read_bytes()).hexdigest() != cfg["sha256"]:
         raise ReplayMismatch("Different capture")
+    if cfg["source_key"] in edition_positions.EDITIONS:
+        if not edition_positions.reviewed(cfg):
+            raise ReplayMismatch("Unexpected edition")
+        return edition_positions.positions(path, cfg, selected)
     authority = cfg["authority_key"]
     kind = {"listed": "listed", "applicant": "applicants"}[cfg["population_scope"]]
     if cfg["source_key"] != authority + "-" + kind:

@@ -42,6 +42,12 @@ def verify(path):
         raise ValueError('Untrusted company decision')
     verify_decision(path.stem, result, edition.with_suffix('.md').read_bytes(),
                     json.loads(edition.read_bytes()))
+    if path.stem == "savona-2026-12-23":
+        from company_index import reviews, savona_supplement
+        from company_review import at_revision
+        supplement = savona_supplement(reviews())
+        if supplement:
+            at_revision(Path("scripts/savona_national_review.py"), supplement.revision)
 
 
 def affected_receipts(previous_revision):
@@ -51,11 +57,12 @@ def affected_receipts(previous_revision):
     subprocess.run(['git', 'cat-file', '-e', previous_revision+'^{commit}'], check=True)
     raw = subprocess.check_output(['git', 'diff', '--name-only', '--no-renames', '-z',
                                    previous_revision, 'HEAD', '--',
-                                   str(ROOT/'review_receipts'), str(ROOT/'editions')])
+                                   str(ROOT/'review_receipts'), str(ROOT/'editions'), str(ROOT/'supplements')])
     changed = {Path(p) for p in raw.decode().split('\0') if p}
     stems = set()
     for path in changed:
-        if (path.parent not in (ROOT/'editions', ROOT/'review_receipts')
+        if (path.parent not in (ROOT/'editions', ROOT/'review_receipts', ROOT/'supplements')
+                or (path.parent == ROOT/'supplements' and path.stem != "savona-2026-12-23")
                 or path.suffix not in ('.md', '.json')
                 or (path.parent == ROOT/'review_receipts' and path.suffix != '.json')
                 or not re.fullmatch('[a-z0-9][a-z0-9_-]{0,100}', path.stem)):

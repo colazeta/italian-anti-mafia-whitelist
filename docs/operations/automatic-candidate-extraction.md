@@ -377,3 +377,87 @@ Eseguire `pytest -q tests/test_candidate_balance.py` per verificare anche
 rifiuto di tentativi misti, riepiloghi incompleti e conteggi incoerenti.
 Nessuna nuova pianificazione o scrittura. Per rimuovere il controllo basta
 una PR di revert revisionata.
+
+## Verifica delle 14 quarantene del 28 dicembre 2026
+
+Il [tentativo 1 di 52385071265](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52385071265)
+ha registrato 14 nuove quarantene su 24 tentativi, oltre a 24 riusi.
+Sette rifiuti riguardano il controllo delle intestazioni PDF, due le griglie
+PDF, quattro i lettori registrati e uno il contratto di uscita.
+Il totale riguarda documenti candidati. Le righe trattenute nei documenti
+letti appartengono a un conteggio separato.
+
+[La verifica mirata](../../scripts/review_candidate_receipts.py) ricostruisce
+la sequenza compatibile per ciascuna partizione usando il codice di selezione,
+la configurazione a `69d99b9`, lo stato dei robot a `49baf59` e la rotazione
+UTC. Il riscontro dei profili e delle quote indica sei riusi seguiti da sei
+nuovi tentativi per partizione. L’impronta delle 48 chiavi in ordine vincola
+la ricostruzione. Si leggono dal deposito soltanto le 14 ricevute ipotizzate
+e gli originali con relativa prova di acquisizione.
+
+Le ricevute non contengono l’ID del job. Prima di mostrare un profilo si
+richiedono la finestra UTC del passo 62 del job corrispondente, la stessa
+revisione, l’identità e l’integrità della ricevuta, lo stadio e l’errore
+attesi, la quarantena senza righe, lo stesso manifest e i byte verificati.
+Un disallineamento temporale o un metadato mancante sospende il confronto.
+Il ruolo del profilo resta un’ipotesi anche dopo queste verifiche.
+
+Per la prima prova protetta il messaggio del commit di integrazione su
+`main` include `[review-52385071265]`. Si usa il job esistente `review-914`
+di National fiscal audit, con accesso in lettura a `evidence-archive`.
+Usare un solo marcatore di revisione per commit. Nessun nuovo calendario.
+Controllare `candidate_review_52385071265` e richiedere 14 ricevute
+verificate e 14 diagnosi. Un caso bloccato non impedisce gli altri e fa
+fallire il job. Se i conti non quadrano, riesaminare le prove prima di
+qualunque nuovo tentativo.
+
+Per i PDF la controprova conta intestazioni esplicite distinte per ruolo
+e applica i controlli stretti di griglia solo con ruolo univoco. I conteggi
+`strict_grid_candidates` e `strict_grid_held` misurano il risultato in memoria.
+Servono a scegliere i casi per una verifica indipendente del layout. Non
+rimuovono la quarantena e non approvano un nuovo lettore. Nessuno scritto
+nel deposito, nel database o nel registro. Ripristino tramite revert revisionato.
+Verifica locale con `pytest -q tests/test_candidate_receipts.py`.
+
+### Estrazione privata di campi dalle 14 ricevute
+
+Il [riscontro del job 162057742269](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52391733839/job/162057742269)
+ha confermato 14 ricevute su 14 e zero promozioni. Tre PDF eccedevano
+il limite di pagine, sette richiedevano una lettura diversa della griglia
+o delle etichette, due documenti Office si fermavano sulla configurazione
+o sulle attività. Parma e Pordenone avevano ciascuna tre pagine senza
+tabelle. Restano da esaminare visivamente e sono esclusi dall’estrazione.
+
+Per la seconda prova includere solo `[recover-52385071265]` nel messaggio
+di integrazione su `main` con lo script nel diff. Il job esistente
+`replay-916` ricontrolla le 14 ricevute e le acquisizioni congelate.
+Il ramo `review-914` resta in sola lettura. Nessuna nuova richiesta alle
+prefetture. Per Roma, Viterbo e Perugia il limite locale è 400 pagine.
+Gli altri PDF richiedono il numero di pagine già misurato e, per le
+griglie, gli stessi totali di righe e celle. Nessuna modifica ai limiti
+o alle chiavi dei lettori ordinari.
+
+Si conservano separatamente solo coppie denominazione e campo fiscale
+con posizione fisica univoca, lettura nella stessa riga, blocco o fascia
+e controllo formale del singolo identificativo. Le coordinate partono
+da uno e indicano pagina, tabella e riga per le griglie, pagina e ordine
+del blocco per Ascoli e Roma, pagina per Viterbo, tabella o foglio e riga
+per Office. I valori sono quelli letti, con ricomposizione spaziale per
+il testo posizionato. Non si completano frammenti, non si interpreta
+il tipo fiscale, non si assegnano stati o date. Le attività sconosciute
+di Arezzo restano da classificare. I campi possono essere incompleti.
+
+Per ogni documento con almeno una coppia lo script conserva una prova
+`physical_cell_review_52385071265_v1` nel deposito privato delle
+osservazioni con impronte di ricevuta, acquisizione, originale e revisione.
+La chiave deriva dal contenuto. A parità di revisione e risultato il
+riavvio ritrova la stessa chiave. Scrittura condizionale e rilettura
+integrale obbligatorie anche in caso di collisione. I messaggi
+`candidate_cells` riportano soltanto indicatori tecnici e conteggi.
+Verificare 14 tentativi, zero errori e zero promozioni. Un errore
+blocca quel documento e rende negativo il job anche se altri documenti
+hanno già prodotto prove. Zero coppie indica assenza di recupero.
+Le coppie non certificano la completezza, l’identità dell’impresa o
+l’edizione. Ogni quarantena resta in vigore. Un eventuale revert
+revisionato rimuove il percorso e preserva le prove private immutabili.
+Test locale con `PYTHONPATH=src pytest -q tests/test_candidate_receipts.py tests/test_recover_candidate_cells.py`.

@@ -21,11 +21,21 @@ def open_archive(page):
     notice.get_by_role('button', name='Apri archivio', exact=True).click()
 
 
-def load_page(page, missing_history=False, repeated_check=False):
+def load_page(page, missing_history=False, repeated_check=False, extra_series=False):
     root=ROOT/'public-site'
     before=fixture_registry()
     current=fixture_registry('2026-07-01','b'*64,('listed','listed','pending'))
     history=compare_releases(before,current)
+    if extra_series:
+        sample = history['editions'][0]
+        for index in range(6):
+            edition = dict(sample, id=f'extra-{index}', register_key=f'register-{index}',
+                           register_name=f'Registro {index}', source_key=f'series-{index}')
+            if index == 2:
+                edition.update(reference_date=None, reference_date_raw=None)
+            history['editions'].append(edition)
+        history['editions'].append(dict(sample, id='other', authority_key='other',
+                                        authority_name='Altra prefettura'))
     if repeated_check:
         # A new byte identity, unchanged approved rows and source date.
         earlier=next(e for e in history['editions'] if e['reference_date']=='2026-06-01')
@@ -107,4 +117,31 @@ def test_unavailable_history_does_not_disable_current_registry():
         open_archive(page)
         page.wait_for_selector('#reg-authority')
         assert page.locator('#reg-authority').is_visible()
+        browser.close()
+
+
+@pytest.mark.parametrize('width', [320, 390, 1440])
+def test_history_keyboard_reaches_detail_without_a_comparison_table(width):
+    with playwright.sync_playwright() as p:
+        binary = os.environ.get('PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH') or shutil.which('chromium')
+        browser = p.chromium.launch(executable_path=binary, headless=True, args=['--no-sandbox'])
+        page = browser.new_page(viewport={'width': width, 'height': 640}, locale='it-IT')
+        load_page(page, extra_series=True)
+        page.locator('[data-view="history"]').click()
+        selector = page.locator('#h-authority')
+        selector.focus()
+        for key in ('other', 'fixture'):
+            selector.select_option(key)
+            playwright.expect(selector).to_be_focused()
+        for index, message in [(1, 'una sola edizione'), (2, 'Non sono disponibili edizioni')]:
+            button = page.get_by_role('button', name=re.compile(f'^Apri · Registro {index} ·'))
+            button.press('Enter')
+            heading = page.locator('#h-detail')
+            playwright.expect(heading).to_be_focused()
+            assert f'Registro {index}' in heading.inner_text()
+            assert message in page.locator('#h-detail + .section-body').inner_text()
+            current = page.locator('[data-h-series][aria-current=true]')
+            assert current.count() == 1 and current.get_attribute('aria-controls') == 'h-detail'
+            assert 0 <= heading.bounding_box()['y'] < 500
+            assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1')
         browser.close()

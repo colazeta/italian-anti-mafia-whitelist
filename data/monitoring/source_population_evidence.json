@@ -2998,9 +2998,15 @@
         "catanzaro-applicants",
         "catanzaro-listed"
       ],
-      "reviewed_capture_pair_complete": false,
-      "reviewed_capture_populations": [],
-      "reviewed_capture_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "catanzaro-applicants",
+        "catanzaro-listed"
+      ],
       "documented_populations": [
         "listed",
         "applicant"
@@ -3200,9 +3206,15 @@
         "cuneo-applicants",
         "cuneo-listed"
       ],
-      "reviewed_capture_pair_complete": false,
-      "reviewed_capture_populations": [],
-      "reviewed_capture_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "cuneo-applicants",
+        "cuneo-listed"
+      ],
       "documented_populations": [
         "listed",
         "applicant"
@@ -3400,9 +3412,15 @@
         "foggia-applicants",
         "foggia-listed"
       ],
-      "reviewed_capture_pair_complete": false,
-      "reviewed_capture_populations": [],
-      "reviewed_capture_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "foggia-applicants",
+        "foggia-listed"
+      ],
       "documented_populations": [
         "listed",
         "applicant"
@@ -3501,9 +3519,15 @@
         "genova-applicants",
         "genova-listed"
       ],
-      "reviewed_capture_pair_complete": false,
-      "reviewed_capture_populations": [],
-      "reviewed_capture_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "genova-applicants",
+        "genova-listed"
+      ],
       "documented_populations": [
         "listed",
         "applicant"
@@ -4024,9 +4048,15 @@
         "messina-applicants",
         "messina-listed"
       ],
-      "reviewed_capture_pair_complete": false,
-      "reviewed_capture_populations": [],
-      "reviewed_capture_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "messina-applicants",
+        "messina-listed"
+      ],
       "documented_populations": [
         "listed",
         "applicant"
@@ -4684,9 +4714,15 @@
         "prato-applicants",
         "prato-listed"
       ],
-      "reviewed_capture_pair_complete": false,
-      "reviewed_capture_populations": [],
-      "reviewed_capture_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "prato-applicants",
+        "prato-listed"
+      ],
       "documented_populations": [
         "listed",
         "applicant"
@@ -5070,9 +5106,15 @@
         "siracusa-applicants",
         "siracusa-listed"
       ],
-      "reviewed_capture_pair_complete": false,
-      "reviewed_capture_populations": [],
-      "reviewed_capture_source_keys": [],
+      "reviewed_capture_pair_complete": true,
+      "reviewed_capture_populations": [
+        "listed",
+        "applicant"
+      ],
+      "reviewed_capture_source_keys": [
+        "siracusa-applicants",
+        "siracusa-listed"
+      ],
       "documented_populations": [
         "listed",
         "applicant"

@@ -12,7 +12,11 @@ from test_reviewed_publication_isolation import script
 
 
 def git(*args):
-    return subprocess.check_output(['git', '-c', 'user.name=Test', '-c', 'user.email=test@example.test',
+    # A background maintenance.lock can appear after the fixture's commits
+    # and invalidate the whole-tree comparison. Keep the assertion inclusive
+    # of .git and scope this setting to the synthetic repository commands.
+    return subprocess.check_output(['git', '-c', 'maintenance.auto=false',
+                                    '-c', 'user.name=Test', '-c', 'user.email=test@example.test',
                                     *args], text=True, stderr=subprocess.DEVNULL).strip()
 
 

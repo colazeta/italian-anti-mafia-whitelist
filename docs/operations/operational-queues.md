@@ -706,3 +706,8 @@ A Rimini le righe di aggiornamento prive delle date restano fuori dal
 denominatore selezionato. Il confronto con le righe datate conserva tutti
 i riferimenti compatibili, anche quando il nome e il codice conducono a
 posizioni diverse. Non aggiorna la selezione e non deduce eventi.
+
+### Denominazioni sospese fuori Savona
+
+Per le venti omissioni dell'indice e la verifica riservata di nove schede
+seguire il [riscontro di Macerata e Cagliari](selected-name-evidence.md).
