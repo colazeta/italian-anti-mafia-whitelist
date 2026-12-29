@@ -1,0 +1,137 @@
+{
+  "access_balance": {
+    "areas": {
+      "isernia": {
+        "receipt": 42
+      },
+      "la-spezia": {
+        "detail": 65,
+        "receipt": 13
+      },
+      "latina": {
+        "detail": 243
+      },
+      "mantova": {
+        "detail": 266
+      },
+      "monza-e-della-brianza": {
+        "detail": 165
+      },
+      "novara": {
+        "detail": 254
+      },
+      "oristano": {
+        "detail": 177
+      },
+      "ragusa": {
+        "detail": 251
+      },
+      "rieti": {
+        "detail": 277
+      },
+      "rovigo": {
+        "detail": 327
+      },
+      "savona": {
+        "detail": 332
+      },
+      "siena": {
+        "receipt": 14
+      },
+      "sondrio": {
+        "detail": 159
+      },
+      "terni": {
+        "detail": 383
+      },
+      "trieste": {
+        "receipt": 39
+      },
+      "varese": {
+        "detail": 199
+      },
+      "venezia": {
+        "detail": 1088
+      },
+      "verbano-cusio-ossola": {
+        "receipt": 73
+      },
+      "vercelli": {
+        "receipt": 85
+      },
+      "verona": {
+        "detail": 214
+      },
+      "vibo-valentia": {
+        "detail": 334
+      },
+      "vicenza": {
+        "detail": 360
+      }
+    },
+    "total": {
+      "cards_detail": 79728,
+      "cards_receipt": 0,
+      "detail": 5094,
+      "receipt": 266
+    }
+  },
+  "aggregates_sha256": "5f5456b9bb26a2be1741e5aa9b194b1401ce599575271e966cc7430a0a35dc7b",
+  "audited_batches": {
+    "biella": 248,
+    "como": 413,
+    "la-spezia": 65,
+    "latina": 243,
+    "mantova": 266,
+    "monza-e-della-brianza": 165,
+    "novara": 254,
+    "oristano": 302,
+    "ragusa": 251,
+    "rieti": 277,
+    "rovigo": 327,
+    "sondrio": 159,
+    "teramo": 282,
+    "terni": 383,
+    "varese": 199,
+    "verona": 214,
+    "vibo-valentia": 334,
+    "vicenza": 360
+  },
+  "fiscal_queue": {
+    "audited": 85088,
+    "detailed": 84822,
+    "needed_over_95": 0,
+    "presences": 85088,
+    "queue": [],
+    "receipt_only": 266,
+    "remaining": 0,
+    "target_over_95": 80834
+  },
+  "job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52395802387/job/162071534411",
+  "literal_review": [
+    "la-spezia",
+    "latina",
+    "mantova",
+    "monza-e-della-brianza",
+    "sondrio",
+    "varese",
+    "vicenza"
+  ],
+  "minime_sha256": "5e9b130d4217fb3b1bb024380bf5588ecec9128428ad8062babaf876c4da6c6a",
+  "no_cards_totals": {
+    "confirmed_single": 0,
+    "held": 21,
+    "multiple": 89,
+    "no_field": 129,
+    "presences": 3763,
+    "raw_only": 3347,
+    "receipt_rows": 266,
+    "recoverable": 3115,
+    "rows": 3497,
+    "unresolved": 221,
+    "valid_rows": 3115,
+    "with_token": 3126
+  },
+  "presenze_sha256": "3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09",
+  "revision": "493953deba81b05bedb43168b60266f1772e3974"
+}
