@@ -152,6 +152,38 @@ def taranto_pair(store, folder=Path("data/publication")):
     return records, dict(series=reports, combined=measure(records), verified_sha256=digest)
 
 
+def _selected_diagnostics(message, store, path, current, supplement, cagliari):
+    """Keep independent measurements and withhold success for incomplete execution."""
+    blocked = []
+    if "[name-residue]" in message:
+        import fiscal_name_evidence
+        import fiscal_residual_names
+
+        result = fiscal_name_evidence.run(store, path, cagliari)
+        print("Selected name evidence", json.dumps(result, sort_keys=True))
+        if (result["approvals"] or result["publications"]
+                or any(result[k].get("unverified") or result[k].get("cards") != n
+                       or result[k].get("occurrences") != count
+                       or sum(result[k].get("outcomes", {}).values()) != n
+                       for k, n, count in (("macerata", 8, 13), ("cagliari", 1, 1)))):
+            blocked.append("selected-names")
+        report = fiscal_residual_names.run(store, path, current, supplement)
+        print("Residual name evidence", json.dumps(report, sort_keys=True))
+        if (report["expected"] != 11 or report["reviewed"] != 11 or report["unverified"]
+                or sum(report["outcomes"].values()) != 11 or report["approvals"] or report["publications"]):
+            blocked.append("residual-names")
+    if "[minimal-review]" in message:
+        import fiscal_minimal_review
+
+        report = fiscal_minimal_review.review(path, current, supplement)
+        print("Minimal review", json.dumps(report, sort_keys=True))
+        if (report["status"] != "compared" or report["detailed"] != 85088 or report["series"] != 188
+                or report["rows"] != 1362 or report["publication_approved"] is not False
+                or report["recoverable_cards"] is not None):
+            blocked.append("minimal-review")
+    return blocked
+
+
 def run(path):
     from white_list_archive.semantic.fiscal_audit import main
     try:
@@ -324,10 +356,8 @@ def run(path):
     main(path, supplement=supplement, incomplete=bool(blocked))
     if os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
         commit = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}
-        if "[name-residue]" in commit.get("message", ""):
-            import fiscal_name_evidence
-            result = fiscal_name_evidence.run(store, path, cagliari)
-            print("Selected name evidence", json.dumps(result, sort_keys=True))
+        blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
+                                             current, supplement, cagliari))
         if "[archive-locations]" in commit.get("message", ""):
             import fiscal_archived_positions
             try:
