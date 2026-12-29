@@ -18,6 +18,8 @@ on:
       - 'src/white_list_archive/semantic/position_contract.py'
       - 'src/white_list_archive/semantic/table_positions.py'
       - 'src/white_list_archive/semantic/office_positions.py'
+      - 'src/white_list_archive/semantic/legacy_positions.py'
+      - 'tests/test_legacy_positions.py'
       - 'tests/test_table_positions.py'
       - 'tests/test_office_positions.py'
       - 'scripts/replay_field_evidence.py'
@@ -41,6 +43,8 @@ on:
       - 'src/white_list_archive/semantic/position_contract.py'
       - 'src/white_list_archive/semantic/table_positions.py'
       - 'src/white_list_archive/semantic/office_positions.py'
+      - 'src/white_list_archive/semantic/legacy_positions.py'
+      - 'tests/test_legacy_positions.py'
       - 'tests/test_table_positions.py'
       - 'tests/test_office_positions.py'
       - 'scripts/replay_field_evidence.py'
@@ -112,6 +116,7 @@ jobs:
           PY
       - name: Replay approved source PDFs and pinned workbooks when the selected bytes are still available
         run: |
+          command -v antiword || bash scripts/install_ci_ubuntu_packages.sh antiword
           command -v pdftotext || bash scripts/install_ci_ubuntu_packages.sh poppler-utils
           python -m pip install 'xlrd>=2.0,<3' 'pdfplumber>=0.11,<0.12' 'openpyxl>=3.1,<4' 'python-docx>=1.1,<2'
           python scripts/replay_field_evidence.py "$RUNNER_TEMP/selected/registry.json"

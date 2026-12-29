@@ -29,13 +29,13 @@ def test_pins_match_exact_catalogue_editions():
                 assert ep.reviewed(source)
             else:
                 assert replay_module(source) is None
-    assert len(ep.EDITIONS) == 42
+    assert len(ep.EDITIONS) == 49
     assert set(ep.office_positions.EDITIONS).isdisjoint(ep.table_positions.EDITIONS)
     for key in ep.office_positions.EDITIONS:
         assert ep.suffix(key) in {".docx", ".xlsx"}
     assert all(ep.suffix(k) == ".pdf" for k in ep.table_positions.EDITIONS)
-    assert len({p.sha for p in ep.EDITIONS.values()}) == 42
-    assert sum(p.count for p in ep.EDITIONS.values()) == 15496
+    assert len({p.sha for p in ep.EDITIONS.values()}) == 49
+    assert sum(p.count for p in ep.EDITIONS.values()) == 17227
 
 
 @pytest.mark.parametrize("key", list(ep.EDITIONS))
@@ -181,7 +181,7 @@ def test_reject_cross_format_or_ambiguous_evidence(tmp_path, monkeypatch, key, i
         replay(*synthetic(monkeypatch, tmp_path, key, [invalid, ["p2"]]))
 
 
-def test_all_42_selected_formats_have_an_explicit_path():
+def test_all_49_selected_formats_have_an_explicit_path():
     from urllib.parse import urlparse
     selected = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
     for row in selected:
@@ -191,12 +191,14 @@ def test_all_42_selected_formats_have_an_explicit_path():
             assert replay_module(row) == "edition_positions"
     assert sum(ep.suffix(key) == ".xlsx" for key in ep.EDITIONS) == 7
     assert sum(ep.suffix(key) == ".docx" for key in ep.EDITIONS) == 5
-    assert sum(ep.suffix(key) == ".pdf" for key in ep.EDITIONS) == 30
+    assert sum(ep.suffix(key) == ".pdf" for key in ep.EDITIONS) == 34
+    assert sum(ep.suffix(key) == ".doc" for key in ep.EDITIONS) == 3
 
 
 @pytest.mark.parametrize("source,key_file", [
     ("brindisi-listed", "table_positions"), ("gorizia-listed", "office_positions"),
-    ("fermo-applicants", "office_positions"), ("campobasso-applicants", "office_positions")
+    ("fermo-applicants", "office_positions"), ("campobasso-applicants", "office_positions"),
+    ("chieti-listed", "legacy_positions"), ("prato-applicants", "legacy_positions")
 ])
 def test_archive_replay_keeps_expected_suffix_and_checks_bytes(source, key_file, tmp_path, monkeypatch):
     from test_reviewed_publication_isolation import script
@@ -209,7 +211,8 @@ def test_archive_replay_keeps_expected_suffix_and_checks_bytes(source, key_file,
     monkeypatch.setitem(ep.EDITIONS, source, pin)
     seen = []
 
-    def observe(path, row):
+    def observe(path, row, *inputs):
+        assert inputs == ((ep._tables,) if key_file == "legacy_positions" else ())
         seen.append((path.suffix, path.read_bytes()))
         raise ValueError("private message")
     monkeypatch.setattr(getattr(ep, key_file), "evidence", observe)

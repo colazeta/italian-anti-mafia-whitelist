@@ -76,7 +76,7 @@ def run(cfg, rows, directory):
             original = directory / cfg["sha256"]
             if not original.is_file():
                 return key, {"missing_original": len(pending)}
-            if suffix in {".xlsx", ".docx"}:
+            if suffix in {".xlsx", ".docx", ".doc"}:
                 # Content-addressed names have no extension. The Office reader
                 # requires a typed path; copy in the private temporary directory.
                 path.write_bytes(original.read_bytes())

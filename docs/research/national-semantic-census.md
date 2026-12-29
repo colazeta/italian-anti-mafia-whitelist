@@ -397,3 +397,36 @@ ruoli, date, lettori e byte. Il comando di riproduzione rimane quello della
 sezione precedente. Controllare le voci `Source replay` e il saldo finale
 dello stesso tentativo. Per un arretramento confrontare le serie a parità di
 disponibilità delle fonti. I rifiuti di accesso non sono errori del lettore.
+
+### Griglie di Alessandria e Pistoia, documenti Word di Chieti e Prato
+
+`legacy_positions` descrive sette edizioni a impronta fissa. Le 1.731
+osservazioni di questi tracciati sono un denominatore potenziale. Per
+attribuire copertura servono la rilettura degli stessi byte, la riproduzione
+del lettore registrato e il confronto con le osservazioni selezionate.
+La procedura è quella di `scripts/replay_field_evidence.py`. Per i tre
+DOC richiede Antiword. Un originale cambiato, mancante o inaccessibile
+non produce coordinate. Nessuna richiesta a pagine di ricerca o ad altri
+siti, nessuna promozione di una nuova edizione.
+
+- Alessandria e Pistoia, rispettivamente 455 e 317 osservazioni. La griglia
+  identifica pagina, tabella e riga con tutte le occorrenze settoriali e
+  le varianti di sede. Conservare separati gli esiti e le date in conflitto.
+  Ad Alessandria le date malformate sono accettate solo se già registrate
+  dal lettore nella loro unica osservazione. A Pistoia, se il nome viene
+  da testo esterno alla griglia, il riferimento di riga localizza la domanda.
+  Non certifica la posizione della cella del nome.
+- Chieti, 759 osservazioni da 1.352 righe settoriali. Confrontare sei
+  colonne e gruppi completi usando le tabelle fisiche restituite da Antiword.
+  Per 177 domande, `paraN:belM` identifica il paragrafo con separatori BEL
+  e la prima cella del blocco a otto campi, contando anche l'intestazione.
+- Prato, 23 domande. `pipeN` indica la prima cella del blocco nel flusso di
+  193 campi delimitati a partire dall'intestazione, compresi i vuoti.
+  In entrambi i formati delimitati la precisione di riga riguarda il gruppo
+  fisico di campi nel testo DocBook estratto, senza inferire impaginazione
+  o coordinate grafiche del documento Word.
+
+Gli indici partono da uno. Ogni prova resta legata alla revisione e allo
+strumento di lettura. Eseguire `pytest -q tests/test_legacy_positions.py
+tests/test_edition_positions.py tests/test_locator_replay.py` e verificare
+gli esiti per serie e l'intero saldo nel job nazionale.
