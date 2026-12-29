@@ -41,7 +41,7 @@ def test_frozen_candidate_markers_do_not_open_the_national_fields(request_event,
 
 
 def test_separate_candidate_continuation_does_not_change_fiscal_scope(request_event):
-    message = request_event("[word-continuations] [residue-map] [word-cells]")
+    message = request_event("[word-continuations] [campobasso-applicant-history] [residue-map] [word-cells]")
     assert runner._readback_markers(message) == ("[word-cells]",)
 
 

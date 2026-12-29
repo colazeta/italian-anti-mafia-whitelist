@@ -64,12 +64,18 @@ zeri o recuperare valori da altre celle.
 Eseguire localmente le [prove sintetiche](../../tests/test_word_continuations.py)
 con `python -m pytest -q tests/test_word_continuations.py tests/test_word_candidates.py`.
 Il job protetto `replay-916` richiede la cronologia necessaria alle selezioni,
-antiword e l'ambiente di archivio già esistente. Per questo percorso usare il
+antiword e l'ambiente di archivio già esistente. Per `replay-916` usare il
 solo marcatore `[word-continuations]` sul push approvato di `main`, con SHA
 uguale alla revisione dell'evento. Comando del job
 `PYTHONPATH=src:scripts python scripts/review_word_continuations.py`.
 Non richiede Writer, nuove acquisizioni, accesso SQL o modifiche ai lettori
 di produzione.
+
+Nello stesso push, `[campobasso-applicant-history]` richiede a `review-914`
+le sole domande DOCX e `[residue-map] [word-cells]` richiede a
+`protected-pairs` i campi delle sei serie selezionate. I tre job hanno
+originali, ricevute e saldi distinti. Eseguire ogni richiesta una sola volta.
+Per la ripresa escludere quelle già riuscite e preservare le prove pregresse.
 
 * Con `run(store)` nessun deposito. Con revisione fidata, conservare solo
   il nuovo insieme distinto nella stessa area privata delle osservazioni.
