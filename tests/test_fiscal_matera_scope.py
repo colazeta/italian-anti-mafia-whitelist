@@ -419,3 +419,90 @@ def test_suppress_every_partial_coverage_even_for_well_separated_counts(scope, t
 def test_unknown_denominator_or_invalid_measurement_must_fail(scope, total, n):
     with pytest.raises(ValueError):
         scope._counts(total, value=n)
+
+
+@pytest.mark.parametrize("drift,check", [
+    ("hidden", "row_visibility"), ("status", "status_literal"), ("modified", "journal_literals"),
+    ("full", "xml_addresses"), ("legacy", "previous_reader"), ("duplicates", "previous_reader"),
+    ("failure", "previous_reader"), ("date", "calendar")])
+def test_failure_phase_does_not_disclose_a_position_or_relax_a_gate(scope, workbooks, monkeypatch, drift, check):
+    raw, journal = deepcopy(workbooks)
+    original = scope.mt.inspect
+    count = []
+
+    def inspect(data, role, cfg):
+        count.append(role)
+        rows, proof = original(data, role, cfg)
+        if role == "listed":
+            if drift == "legacy":
+                proof["held"] = 1
+            if drift == "duplicates":
+                rows[-1] = rows[0]
+            if drift == "failure":
+                raise ValueError("sensitive")
+        return rows, proof
+
+    if drift in {"hidden", "status", "modified"}:
+        book = openpyxl.load_workbook(BytesIO(raw["listed"]))
+        if drift == "hidden":
+            book.active.row_dimensions[5].hidden = True
+        elif drift == "status":
+            book.active["D2"] = "ISCRITTA 2"
+        else:
+            book.active["C3"] = "sensitive"
+        raw["listed"] = _save(book)
+    if drift == "full":
+        original_xml = scope.mt.xml_sheets
+        def xml(data):
+            if data == raw["listed"]:
+                raise ValueError("sensitive")
+            return original_xml(data)
+        monkeypatch.setattr(scope.mt, "xml_sheets", xml)
+    if drift == "date":
+        previous_calendar = scope._calendar
+        def calendar(cell, grid, epoch):
+            if cell.coordinate == "E2":
+                raise ValueError("sensitive")
+            return previous_calendar(cell, grid, epoch)
+        monkeypatch.setattr(scope, "_calendar", calendar)
+
+    monkeypatch.setattr(scope.mt, "inspect", inspect)
+    monkeypatch.setattr(scope, "_journal", lambda *_: journal)
+    monkeypatch.setattr(scope.paired_discovery, "_verify", lambda store, role: (raw[role], {}))
+    report = scope._procedures(None, {k: k for k in raw}, {})
+    assert count == ["listed", "applicant"]
+    assert report["files"]["applicant"]["state"] == "measured"
+    assert report["files"]["listed"] == {
+        "state": "fields_unverified", "check": check,
+        "previous_reader": "confirmed" if drift in {"hidden", "status", "date"} else "unverified",
+    }
+    assert report["overlap"] is None
+    assert "sensitive" not in json.dumps(report)
+
+
+def test_declared_empty_tail_does_not_trim_the_actual_observations(scope, workbooks):
+    raw, journal = workbooks
+    original = raw["listed"]
+    data = _save(openpyxl.load_workbook(BytesIO(original)))
+    book = openpyxl.load_workbook(BytesIO(data))
+    assert book.active.max_column == 7
+    expected = scope._workbook(original, "listed", journal["listed"])
+    assert scope._workbook(data, "listed", journal["listed"]) == expected
+    # A second serialization changes the declared extent too.
+    with pytest.raises(ValueError):
+        scope._workbook(_save(book), "listed", journal["listed"])
+
+
+@pytest.mark.parametrize("role,wrong", [("listed", "K1"), ("applicant", "G1"), ("listed", "A289"),
+                                        ("applicant", "B102"), ("listed", "XFD3")])
+def test_xml_and_full_reader_must_agree_within_the_declared_bound(scope, workbooks, role, wrong):
+    raw, _ = workbooks
+    book = openpyxl.load_workbook(BytesIO(raw[role]))
+    (index, grid), = scope.mt.xml_sheets(raw[role])
+    assert index == 1
+    try:
+        scope._extent(raw[role], role, book.active, grid)
+        with pytest.raises(ValueError):
+            scope._extent(raw[role], role, book.active, {**grid, wrong: ""})
+    finally:
+        book.close()
