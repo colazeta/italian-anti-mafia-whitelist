@@ -204,6 +204,50 @@ def _selected_diagnostics(message, store, path, current, supplement, cagliari):
     return blocked
 
 
+def _field_source(store):
+    """Observe three ordinary read paths only on the requested protected main push."""
+    if os.getenv("GITHUB_EVENT_NAME") != "push" or os.getenv("GITHUB_REF") != "refs/heads/main":
+        return store, []
+    head = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}
+    markers = head.get("message", "").split()
+    if "[access-sources]" not in markers and "[name-boundaries]" not in markers:
+        return store, []
+    if (os.getenv("GITHUB_REPOSITORY") != "colazeta/italian-anti-mafia-whitelist"
+            or os.getenv("GITHUB_JOB") != "protected-pairs"
+            or not head.get("id") or head["id"] != os.getenv("GITHUB_SHA")):
+        raise SystemExit("Unverified field check request")
+    if "[access-sources]" in markers:
+        import fiscal_access_sources
+        return fiscal_access_sources.Inputs(store), markers
+    return store, markers
+
+
+def _field_checks(markers, source, store, path, current, supplement):
+    """An incomplete result never qualifies the other measurement or any publication."""
+    blocked = []
+    if "[access-sources]" in markers:
+        import fiscal_access_sources
+        report = fiscal_access_sources.run(source, path, current, supplement)
+        print("Access sources", json.dumps(report, sort_keys=True))
+        expected = dict(status="compared", rows=1362, isolated=1178, verified_series=11,
+                        inputs=38, recoverable_cards=None)
+        if (report.get("publication_approved") is not False or not expected.items() <= report.items()):
+            blocked.append("access-sources")
+    if "[name-boundaries]" in markers:
+        import fiscal_name_boundaries
+        try:
+            report = fiscal_name_boundaries.run(store, path, current, supplement)
+        except (Exception, SystemExit) as exc:
+            raise SystemExit(f"Name boundary verification failed ({type(exc).__name__})") from None
+        print("Name boundaries", json.dumps(report, sort_keys=True))
+        expected = dict(expected=16, reviewed=16, unverified=0, approvals=0, publications=0)
+        totals = dict(boundary_cards=9, boundary_occurrences=14, anchors=7, disagreements=2)
+        if (not expected.items() <= report.items() or report.get("blocked")
+                or any(sum(report.get(key, {}).values()) != value for key, value in totals.items())):
+            blocked.append("name-boundaries")
+    return blocked
+
+
 def run(path):
     from white_list_archive.semantic.fiscal_audit import main
     try:
@@ -329,11 +373,12 @@ def run(path):
             continue
         supplement.extend(added)
         print("Documentary verified", area, json.dumps(result, sort_keys=True))
+    field_source, markers = _field_source(store)
     import fiscal_workbooks
     for area in fiscal_workbooks.READERS:
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                added = fiscal_workbooks.replay(store, area, current)
+                added = fiscal_workbooks.replay(field_source, area, current)
         except Exception as exc:
             import traceback
             lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
@@ -346,7 +391,7 @@ def run(path):
     for area in fiscal_remaining.AREAS:
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                added = fiscal_remaining.replay(store, area, current)
+                added = fiscal_remaining.replay(field_source, area, current)
         except Exception as exc:
             import traceback
             lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
@@ -359,7 +404,7 @@ def run(path):
     for area in fiscal_final.AREAS:
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                added = fiscal_final.replay(store, area, current)
+                added = fiscal_final.replay(field_source, area, current)
         except Exception as exc:
             import traceback
             lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
@@ -374,6 +419,7 @@ def run(path):
     print("Receipt details", json.dumps(checked, sort_keys=True))
     blocked.extend(area for area, result in checked["outcomes"].items() if result.startswith("held_"))
     main(path, supplement=supplement, incomplete=bool(blocked))
+    blocked.extend(_field_checks(markers, field_source, store, path, current, supplement))
     if os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
         commit = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}
         blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
