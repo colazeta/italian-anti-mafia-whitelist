@@ -316,6 +316,11 @@ def run(path):
             continue
         supplement.extend(added)
         print("Selected cohort audited", area, len(added))
+    import fiscal_receipt_details
+    details, checked = fiscal_receipt_details.replay(store, current, supplement)
+    supplement.extend(details)
+    print("Receipt details", json.dumps(checked, sort_keys=True))
+    blocked.extend(area for area, result in checked["outcomes"].items() if result.startswith("held_"))
     main(path, supplement=supplement, incomplete=bool(blocked))
     if os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
         commit = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}
