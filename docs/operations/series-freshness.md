@@ -8,6 +8,9 @@ Le nuove colonne di `autorita.csv` e `serie.csv` e i nuovi indicatori hanno
 prefisso `ciclo_`. La procedura è locale. Non richiede accesso a servizi,
 database, documenti sorgente o righe individuali.
 
+Per collegare un metodo di lettura e una prossima azione ad ogni ambito
+vedere [lettori e coda](series-readers.md).
+
 ## Come leggere le date
 
 - `data_fonte` rimane il riferimento della selezione. `data_osservazione`
