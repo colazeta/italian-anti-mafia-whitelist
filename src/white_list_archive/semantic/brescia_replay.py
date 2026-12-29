@@ -181,6 +181,26 @@ def _selected_diagnostics(message, store, path, current, supplement, cagliari):
                 or report["rows"] != 1362 or report["publication_approved"] is not False
                 or report["recoverable_cards"] is not None):
             blocked.append("minimal-review")
+    if "[access-residue]" in message:
+        import fiscal_access_residue
+
+        report = fiscal_access_residue.review(path, current, supplement)
+        print("Access residue", json.dumps(report, sort_keys=True))
+        expected = dict(status="compared", rows=2401, series=18, authorities=14, listed=1183,
+                        applicant=1218, receipt_rows=266, detailed=85088, national_series=188,
+                        decision_only_cards=None, writes=0, recoverable_cards=None)
+        if (report.get("publication_approved") is not False or not expected.items() <= report.items()):
+            blocked.append("access-residue")
+    if "[mixed-access]" in message:
+        import fiscal_mixed_access
+
+        report = fiscal_mixed_access.run(store, path, current, supplement)
+        print("Mixed access", json.dumps(report, sort_keys=True))
+        expected = dict(status="compared", series=6, selected=2518, cards=921, one_to_one=509,
+                        equal_multiplicity=412, minimal=1597, detailed=85088, writes=0,
+                        recoverable_cards=None)
+        if (report.get("publication_approved") is not False or not expected.items() <= report.items()):
+            blocked.append("mixed-access")
     return blocked
 
 

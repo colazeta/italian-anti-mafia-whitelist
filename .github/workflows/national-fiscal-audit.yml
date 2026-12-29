@@ -178,6 +178,9 @@ jobs:
       - name: Require Poppler before the independent row precision check
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[row-precision]')
         run: command -v pdftotext || bash scripts/install_ci_ubuntu_packages.sh poppler-utils
+      - name: Verify the three pinned public products before the mixed cohort comparison
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[mixed-access]')
+        run: PYTHONPATH=src:scripts python scripts/fiscal_mixed_access.py "$RUNNER_TEMP/selected/registry.json"
       - name: Pin the public archive size index for the requested offline position check
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[archive-locations]')
         run: |
