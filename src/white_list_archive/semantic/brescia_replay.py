@@ -448,9 +448,35 @@ def _brescia_cells(originals, records):
     return ["brescia-cells"]
 
 
-def _residue_map(message, path, current, supplement, checks, blocked):
+_FIELD_READERS = ("[word-cells]", "[html-cells]", "[pdf-fields]")
+
+
+def _readback_markers(message):
+    markers = tuple(m for m in _FIELD_READERS if m in message.split())
+    if markers:
+        _bound_markers(message, "[residue-map]", *markers)
+    return markers
+
+
+def _field_results(markers, store, html_inputs):
+    """Make each opt-in independent, even when another proof is unavailable."""
+    jobs = []
+    if "[word-cells]" in markers:
+        import fiscal_word_cells
+        jobs.append(("Word cells", fiscal_word_cells, store))
+    if "[html-cells]" in markers:
+        import fiscal_html_cells
+        jobs.append(("HTML cells", fiscal_html_cells, html_inputs))
+    if "[pdf-fields]" in markers:
+        import fiscal_pdf_fields
+        jobs.append(("PDF fields", fiscal_pdf_fields, store))
+    return jobs
+
+
+def _residue_map(message, path, current, supplement, checks, blocked, *, store=None, html_inputs=None):
     """Reuse the two verified overlays and the national proof, only on main."""
     marker = "[residue-map]"
+    requested = _readback_markers(message)
     if marker not in message.split():
         return []
     _bound_markers(message, marker)
@@ -459,10 +485,31 @@ def _residue_map(message, path, current, supplement, checks, blocked):
         return ["residue-map"]
     import fiscal_residue_map
 
-    report = fiscal_residue_map.review(path, current, supplement, checks)
+    jobs = _field_results(requested, store, html_inputs)
+    outcomes = {}
+
+    def observe(selected, groups, prior):
+        for label, reader, source in jobs:
+            try:
+                # The comparison must not alter either the national groups
+                # or the frozen map. Only return a closed, aggregated summary.
+                result = reader.run(source, selected, groups, prior)
+                if getattr(reader, "valid", reader.complete)(result):
+                    outcomes[label] = result, reader.complete(result)
+            except (Exception, SystemExit):
+                continue
+
+    options = dict(inspect_groups=observe) if jobs else {}
+    report = fiscal_residue_map.review(path, current, supplement, checks, **options)
     if fiscal_residue_map.complete(report):
         print("Fiscal residue map", json.dumps(report, sort_keys=True))
-        return []
+        errors = []
+        for label, reader, _ in jobs:
+            result, complete = outcomes.get(label, ({"status": "unverified"}, False))
+            print(label, json.dumps(result, sort_keys=True, allow_nan=False))
+            if not complete:
+                errors.append(reader.MARKER[1:-1])
+        return errors
     stage = report.get("status") if isinstance(report, dict) else None
     if stage not in ("held_selection", "held_evidence", "held_national", "held_partition", "held_privacy"):
         stage = "unverified"
@@ -676,11 +723,16 @@ def run(path):
             continue
         supplement.extend(added)
         print("Series audited", area, len(added))
+    trusted = os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main"
+    commit = (json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}) if trusted else {}
+    message = commit.get("message", "")
+    html_inputs = {} if trusted and "[html-cells]" in _readback_markers(message) else None
     import fiscal_final
     for area in fiscal_final.AREAS:
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                added = fiscal_final.replay(field_source, area, current)
+                options = dict(html_inputs=html_inputs) if html_inputs is not None and area in {"como", "biella"} else {}
+                added = fiscal_final.replay(field_source, area, current, **options)
         except Exception as exc:
             import traceback
             lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
@@ -694,9 +746,6 @@ def run(path):
     supplement.extend(details)
     print("Receipt details", json.dumps(checked, sort_keys=True))
     blocked.extend(area for area, result in checked["outcomes"].items() if result.startswith("held_"))
-    trusted = os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main"
-    commit = (json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}) if trusted else {}
-    message = commit.get("message", "")
     strict = "[fiscal-display]" in message or "[residue-map]" in message.split()
     checks, held = _fiscal_reviews(store, current, path, supplement, strict=strict)
     blocked.extend(held)
@@ -704,7 +753,12 @@ def run(path):
     blocked.extend(_field_checks(markers, field_source, store, path, current, supplement))
     if trusted:
         blocked.extend(_fiscal_diagnostics(message, store, path, current, supplement))
-        blocked.extend(_residue_map(message, path, current, supplement, checks, blocked))
+        try:
+            blocked.extend(_residue_map(message, path, current, supplement, checks, blocked,
+                                        store=store, html_inputs=html_inputs))
+        finally:
+            if html_inputs is not None:
+                html_inputs.clear()
         blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
                                              current, supplement, cagliari))
         if "[archive-locations]" in commit.get("message", ""):

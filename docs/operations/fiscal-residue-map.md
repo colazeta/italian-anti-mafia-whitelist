@@ -10,6 +10,25 @@ anche le [sei ricevute](fiscal-receipt-details.md). La graduatoria
 `fiscal_queue` misura la copertura di quel controllo. Qui si esamina il
 contenuto dei campi rimasti irrisolti in 76 autorità.
 
+Il [riscontro di #1050](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52471007896/job/162322410518)
+ha confermato 1.019 osservazioni nei gruppi già esaminati e 833 al di
+fuori, su 1.852. La CI distinta è stata ripristinata da #1056.
+L'osservatore facoltativo consente di ripetere la mappa una sola volta
+per tre approfondimenti sui gruppi selezionati in memoria.
+
+| Controllo | Gruppo della mappa | Marcatore con `[residue-map]` |
+|---|---:|---|
+| [DOC e DOCX](fiscal-word-cells.md) | 98 Word | `[word-cells]` |
+| [Due lettori HTML](fiscal-html-cells.md) | Tetto di 55 nella famiglia tabelle, solo quattro serie esaminate | `[html-cells]` |
+| [Glifi PDF](fiscal-pdf-fields.md) | 31 delle 538 presenze PDF fuori dalle prove precedenti | `[pdf-fields]` |
+
+Confrontare ogni risultato col proprio denominatore. Il mancato riscontro
+in un gruppo lascia disponibili le prove indipendenti e impedisce di
+considerare riuscito l'intero job. I tre lettori possono essere eseguiti
+insieme. Separare le prove dei glifi dalla ripetizione delle geometrie
+per non richiedere due volte le stesse copie. Non trasferire queste
+conclusioni a selezioni successive.
+
 ## Perimetro e prove pregresse
 
 Un'osservazione è irrisolta se il campo fiscale o i suoi valori strutturati
