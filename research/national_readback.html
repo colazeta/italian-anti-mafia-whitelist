@@ -158,6 +158,9 @@ function show(a,btn){
   fact(facts,"Ultimo esito completo UTC",stamp(a.ultimo_successo));
   fact(facts,"Ultima acquisizione selezionata UTC",stamp(a.ultima_acquisizione_selezionata));
   fact(facts,"Storico selezionato",num(a.edizioni_storiche)+" edizioni");
+  if(m.prove?.originals){
+    fact(facts,"Rilettura in archivio",num(a.serie_rilette)+" su "+num(a.serie)+" serie");
+  }
   if(m.prove?.semantic){
     if(a.storico_denominator){
       fact(facts,"Osservazioni storiche localizzate",num(a.storico_denominator-a.storico_unavailable)+" su "+num(a.storico_denominator));
@@ -182,6 +185,9 @@ function show(a,btn){
     fact(dl,"Registro",s.registro);
     fact(dl,"Accesso",num(s.schede)+" schede · "+num(s.minimizzate)+" minimizzate");
     fact(dl,"Senza denominazione",num(s.senza_denominazione));
+    if(m.prove?.originals){
+      fact(dl,"Deposito primario",({byte:"Byte verificati",contenuto:"Contenuto riprodotto",insieme:"Insieme verificato"})[s.originale_verificato]);
+    }
     fact(dl,"Prova del robot",({capture:"Impronta dei byte corrispondente",other_basis:"Impronta su base diversa",unmatched:"Impronta non riscontrata"})[s.riscontro]);
     fact(dl,"Acquisizione UTC",stamp(s.ultima_acquisizione));
     card.append(dl,link(s.fonte,"Fonte istituzionale"));

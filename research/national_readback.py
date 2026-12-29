@@ -297,7 +297,7 @@ def build(folder, delivery=None, proofs=()):
             if proof["kind"] in reviews:
                 raise ValueError("Duplicate evidence type")
             reviews[proof["kind"]] = proof
-        attach(metrics, owners, read(Path("data/publication/multi_prefecture_pilot.json"))["sources"], reviews)
+        attach(metrics, owners, read(Path("data/publication/multi_prefecture_pilot.json"))["sources"], reviews, series)
     return metrics, owners, series, history(folder)
 
 
