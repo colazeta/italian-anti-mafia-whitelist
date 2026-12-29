@@ -282,7 +282,8 @@ def test_the_job_must_never_log_partial_or_enriched_results(key, bad):
     assert not proof.complete(None)
 
 
-def test_one_pass_original_receipts_and_reports_are_preserved(staged, monkeypatch, capsys):
+@pytest.mark.parametrize("mode", ["audit", "measure", "deliver", "failure"])
+def test_one_pass_original_receipts_and_reports_are_preserved(staged, monkeypatch, capsys, mode):
     inputs, current, supplement, seen = staged
     chosen = _choose(supplement)
     positive = {r["identifier_field_raw"] for r in [r for r in supplement[184:] if r["source_key"] == chosen][:43]}
@@ -300,18 +301,71 @@ def test_one_pass_original_receipts_and_reports_are_preserved(staged, monkeypatc
                                             also_explicit_status=43))
     monkeypatch.setattr(audit, "ANCHOR", audit._digest(base))
     monkeypatch.setattr(proof, "ANCHOR", audit._digest(report))
-    extra = {}
+    rows = [dict(name=r["name"], authority=r["authority_name"], role=r["population_scope"],
+                 observed_on=r["reference_date"], source_url=r["source_url"])
+            for r in supplement if r["identifier_field_raw"] in positive]
+    expected = proof.companies.encode(dict(schema_version=1, observations=sorted(rows, key=proof.companies.encode)))
+    receipt = dict(count=43, bytes=len(expected), sha256=proof.companies.digest(expected))
+    extra, projection, calls = {}, {}, []
+
+    def accept(body, summary):
+        assert type(body) is bytes and body == expected and summary == receipt
+        calls.append(True)
+        summary["extra"] = "not for reporting"
+        if mode == "failure":
+            print("PRIVATE")
+            logging.error("PRIVATE")
+            raise SystemExit("PRIVATE")
+
+    options = {} if mode == "audit" else {"projection": projection}
+    if mode in {"deliver", "failure"}:
+        options["on_projection"] = accept
     before = deepcopy(supplement)
     with patch.object(audit.dossier, "_products", wraps=audit.dossier._products) as products:
-        prior, actual = audit.run(inputs, "synthetic", current, supplement, eligibility=extra)
+        prior, actual = audit.run(inputs, "synthetic", current, supplement, eligibility=extra, **options)
     assert prior == base and actual == report
     assert proof.complete(extra) and extra == WHOLE
+    assert calls == ([True] if mode in {"deliver", "failure"} else [])
+    assert projection == {"audit": {}, "failure": {"status": "held"}}.get(mode, receipt)
+    assert proof.complete_projection(projection) is (mode in {"measure", "deliver"})
     assert products.call_count == 1 and Counter(seen) == Counter({k: 1 for k in audit.sources.READERS})
     assert not inputs._plan and not inputs._copies
     assert before == supplement and capsys.readouterr() == ("", "")
 
 
-@pytest.mark.parametrize("kind", ["old_source", "old_candidates", "failure", "unsafe", "disabled"])
+def test_projection_requires_unambiguous_origin_for_all_eleven_inputs(case, population):
+    current, *_ = population
+    checked = proof.assess(**case)
+    included = case["included"]
+    body, receipt = proof._project(checked, current, case["targets"], included)
+    assert proof.complete_projection(receipt)
+    assert (body, receipt) == proof._project(checked, current, case["targets"], included[::-1])
+    unused = next(s for k, s in case["targets"].items() if k != included[0].source)
+    i = next(i for i, src in enumerate(current) if src["source_key"] not in case["targets"])
+    current[i] = dict(unused, source_key=current[i]["source_key"])
+    with pytest.raises(ValueError):
+        proof._project(checked, current, case["targets"], included)
+
+
+@pytest.mark.parametrize("change", [dict(count=42), dict(count=43.0), dict(bytes=True), dict(bytes=0),
+                                     dict(sha256="0"*63), dict(sha256="x"*64), dict(detail={}),
+                                     dict(publication_approved=True)])
+def test_only_the_whole_payload_receipt_can_be_reported(change):
+    assert not proof.complete_projection({**dict(count=43, bytes=12345, sha256="a"*64), **change})
+
+
+@pytest.mark.parametrize("invalid", ["alias", "missing_eligibility", "missing_projection", "stale"])
+def test_handoff_requires_separate_empty_outputs(monkeypatch, invalid, capsys):
+    source = audit.sources.Inputs(None)
+    eligibility = None if invalid == "missing_eligibility" else {}
+    projection = {"alias": eligibility, "missing_projection": None, "stale": {"status": "held"}}.get(invalid, {})
+    monkeypatch.setattr(audit, "_read", lambda *_: pytest.fail("unexpected private input"))
+    _, report = audit.run(source, None, None, None, eligibility=eligibility, projection=projection,
+                          on_projection=lambda *_: pytest.fail("unexpected handoff"))
+    assert not audit.complete(report) and not source._plan and capsys.readouterr() == ("", "")
+
+
+@pytest.mark.parametrize("kind", ["old_source", "old_candidates", "failure", "unsafe", "masked", "disabled"])
 def test_failure_never_exports_an_observation_or_replaces_either_previous_audit(case, monkeypatch, capsys, kind):
     inputs = audit.sources.Inputs(None)
     extra = {}
@@ -334,17 +388,24 @@ def test_failure_never_exports_an_observation_or_replaces_either_previous_audit(
         monkeypatch.setattr(proof, "assess", fail)
     elif kind == "unsafe":
         monkeypatch.setattr(proof, "assess", lambda *a: dict(WHOLE, detail=number(300)))
+    elif kind == "masked":
+        monkeypatch.setattr(proof, "assess", lambda *a: dict(WHOLE, technical_scope=None))
     else:
         monkeypatch.setattr(proof, "assess", lambda *a: pytest.fail("unexpected additional audit"))
-    args = {} if kind == "disabled" else {"eligibility": extra}
+    projection = {}
+    args = {} if kind == "disabled" else dict(eligibility=extra, projection=projection,
+                                              on_projection=lambda *_: pytest.fail("unexpected handoff"))
     base, result = audit.run(inputs, "synthetic", [], case["supplement"], **args)
     assert base == SOURCES
     if kind == "old_source":
         assert result["status"] == "held_sources"
     else:
         assert result == case["report"]
-    assert extra == ({} if kind == "disabled" else {"status": "held"})
-    assert not proof.complete(extra) and not inputs._plan and capsys.readouterr() == ("", "")
+    held = {} if kind == "disabled" else {"status": "held"}
+    assert extra == (dict(WHOLE, technical_scope=None) if kind == "masked" else held)
+    assert proof.complete(extra) is (kind == "masked")
+    assert projection == held and not proof.complete_projection(projection)
+    assert not inputs._plan and capsys.readouterr() == ("", "")
 
 
 @pytest.mark.parametrize("scope", ["whole", "masked", "partial", "stale", "malformed"])
