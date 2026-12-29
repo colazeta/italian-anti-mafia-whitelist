@@ -9,6 +9,8 @@ on:
     paths:
       - '.github/workflows/national-fiscal-audit.yml'
       - 'src/white_list_archive/semantic/fiscal_audit.py'
+      - 'src/white_list_archive/semantic/archived_positions.py'
+      - 'tests/test_archived_positions.py'
       - 'src/white_list_archive/semantic/brescia_replay.py'
       - 'src/white_list_archive/semantic/venezia_replay.py'
       - 'src/white_list_archive/semantic/potenza_replay.py'
@@ -66,6 +68,8 @@ on:
     paths:
       - '.github/workflows/national-fiscal-audit.yml'
       - 'src/white_list_archive/semantic/fiscal_audit.py'
+      - 'src/white_list_archive/semantic/archived_positions.py'
+      - 'tests/test_archived_positions.py'
       - 'src/white_list_archive/semantic/brescia_replay.py'
       - 'src/white_list_archive/semantic/venezia_replay.py'
       - 'src/white_list_archive/semantic/potenza_replay.py'
