@@ -161,3 +161,56 @@ Verificare il riepilogo `chieti_word_history` separatamente per serie.
 * Nessun aggiornamento di associazioni, quarantene, schede pubbliche o
   date di fonte. `audit` è in sola lettura salvo richiesta esplicita di
   conservazione. Test locale con `pytest -q tests/test_recover_chieti_history.py`.
+
+## Ripresa sulle posizioni sospese di Chieti
+
+Il [job 162395585966](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52492995583/job/162395585966)
+ha verificato i 39 DOC. Sulle iscritte ha riletto l'indice privato
+`f9a07141a401706be51ab94e5e08cfc78a6e8028f6bda49dcb6d8874d4338035`.
+Il job è rimasto in errore per l'assenza dell'indice delle domande.
+
+| Serie candidata | DOC verificati | Nuove coppie private | CF | IVA | Tipo incerto | Sospensioni di struttura | Sospensioni di campo |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Iscritte | 22 | 8.596 | 22 | 7.636 | 938 | 15.223 | 6.248 |
+| Domande | 17 | 0 | 0 | 0 | 0 | 3.147 | 0 |
+
+Sommandovi le 518 precedenti, le iscritte hanno 9.114 coppie conservate
+in privato. Nessuna nuova edizione pubblicata o quarantena chiusa.
+
+Nelle domande ogni DOC ha una sola testata confermata. La prova in
+sequenza sospende tutte le righe successive a una discordanza fino alla
+prossima testata. Il saldo aggregato non individua la prima causa.
+Per la ripresa usare `[chieti-bel]` come unico marcatore di `replay-916`
+su `main`. Il job esegue
+`PYTHONPATH=src:scripts python scripts/recover_chieti_history.py --bel`.
+
+* Riprodurre prima sulle stesse letture le sospensioni delle 17 domande.
+  Le posizioni devono chiudere a 3.147. Per le iscritte verificare invece
+  l'indice per impronta, selezione, acquisizioni e saldi. Riaprire soltanto
+  i DOC con `reader_disagreement`. Verificare la copia privata collegata,
+  il censimento delle righe, le coordinate e i letterali di tutte le
+  coppie pregresse. Limitare le nuove coppie alle posizioni così sospese.
+  Se mancano tali posizioni, riusare l'indice senza rileggere i DOC.
+* Per ciascuna posizione occorre una prova diretta nella stessa tabella
+  DocBook o nello stesso paragrafo BEL della testata. Verificare in
+  entrambi i lettori l'intera riga, compresi attività ed esito, e
+  l'univocità di denominazione, sede, campo fiscale e data o date nel
+  blocco. Restano obbligatori i controlli sui valori letterali già descritti.
+* Al terminatore di riga della storia principale Word, controllare
+  `sprmTDefTable`, tutte le celle e l'assenza di unioni e divisioni,
+  come per il [confronto fiscale](fiscal-word-cells.md). Per ogni colonna
+  il centro dell'intervallo in testata deve ricadere strettamente
+  nell'intervallo della riga e viceversa. Conservare entrambi i profili
+  nella prova privata. Una riga discordante o con nome su più paragrafi
+  resta sospesa. Per quella successiva serve una prova propria. Una
+  separazione esterna, una riga vuota o un'etichetta incerta interrompono
+  l'intero blocco anche quando riguardano posizioni fuori dal riesame.
+* Nel riepilogo `chieti_bel`, verificare `requested` uguale a `verified`,
+  17 originali delle domande e 22 riferimenti indicizzati delle iscritte.
+  Richiedere indici riletti e zero errori. Un riesame senza coppie
+  conservate non supera il controllo. Le copie già presenti non si
+  sommano al nuovo deposito. `boundaries` e `fields` ripartiscono le righe
+  sospese. `differences` e `difference_types` contano le celle discordi,
+  anche più di una per riga. I confronti su codifica e a capo servono
+  solo a distinguere le cause. Nessuna sostituzione di caratteri.
+  `pooled` raggruppa le classi piccole e i loro complementi.

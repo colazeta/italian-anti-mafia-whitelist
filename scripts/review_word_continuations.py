@@ -150,6 +150,12 @@ def _native(raw):
 
 def _native_positions(raw, expected, width):
     """Only for a byte-pinned Chieti input with a bounded DocBook census."""
+    rows, pieces, runs, _ = _native_streams(raw, expected, width)
+    return _first_cells(rows, pieces, runs, width=width)
+
+
+def _native_streams(raw, expected, width):
+    """Keep the original PAPX and Data operands for independent grid checks."""
     from xlrd.compdoc import CompDoc
 
     _check(width in (6, 7) and 0 < expected <= previous.legacy.MAX_ROWS
@@ -157,15 +163,15 @@ def _native_positions(raw, expected, width):
     compound = CompDoc(raw, logfile=StringIO())
     word = compound.get_named_stream("WordDocument")
     table = compound.get_named_stream("1Table" if doc._word(word, 10) & 0x200 else "0Table")
-    rows, _ = doc._read_streams(word, table, compound.get_named_stream("Data") or b"")
+    data = compound.get_named_stream("Data") or b""
+    rows, _ = doc._read_streams(word, table, data)
     _check(len(rows) == expected and all(len(row) == width for row in rows))
     offset = 34 + 2 * doc._word(word, 32)
     count = doc._long(word, offset + 14)
     fib = offset + 2 + 4 * doc._word(word, offset)
     clx = unpack_from("<II", word, fib + 2 + 8 * 33)
     papx = unpack_from("<II", word, fib + 2 + 8 * 13)
-    return _first_cells(rows, list(doc._pieces(word, table, *clx, count)),
-                        doc._paragraphs(word, table, *papx), width=width)
+    return rows, list(doc._pieces(word, table, *clx, count)), doc._paragraphs(word, table, *papx), data
 
 
 def _readable(row):

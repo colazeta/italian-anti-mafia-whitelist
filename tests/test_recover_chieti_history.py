@@ -162,6 +162,16 @@ def test_only_isolated_replay_marker_may_open_storage(history, tmp_path, monkeyp
     monkeypatch.setattr(h.subprocess, "check_output", lambda *a, **kw: ((sha + "\n") * 2).encode())
     monkeypatch.setattr(h.shutil, "which", lambda binary: binary == "antiword")
     assert h._revision() == sha
+    with pytest.raises(ValueError):
+        h._revision(direct=True)
+    event["head_commit"]["message"] = h.BEL_MARKER
+    path.write_text(json.dumps(event))
+    assert h._revision(direct=True) == sha
+    event["head_commit"]["message"] += " " + h.MARKER
+    path.write_text(json.dumps(event))
+    for mode in (False, True):
+        with pytest.raises(ValueError):
+            h._revision(direct=mode)
     check = Mock(side_effect=AssertionError)
     monkeypatch.setattr(h, "cohort", check)
     for message in (h.MARKER * 2, h.MARKER + " [word-continuations]", "x" + h.MARKER):
@@ -170,3 +180,149 @@ def test_only_isolated_replay_marker_may_open_storage(history, tmp_path, monkeyp
         assert h.main() == 1
     check.assert_not_called()
     assert capsys.readouterr().out == "chieti_word_history unavailable authorization\n" * 3
+
+
+def test_direct_row_needs_two_unique_readings_and_its_own_unmerged_grid(history):
+    from test_fiscal_word_cells import _grid
+
+    h = history
+    rows = [FORM, APPLICATION, *((f"Synthetic {n}", *APPLICATION[1:]) for n in range(7))]
+    rows[5] = rows[4]
+    positions = h._positions(_bel(rows), True)
+    native = [(False, r) for r in rows]
+    native[1] = (False, (*APPLICATION[:-1], "Different"))
+    native[6] = (False, (*rows[6][:3], "12345 678903", *rows[6][4:]))
+    native[7] = (True, rows[7])
+    original = h._screen(positions, native, applicant=True)
+    assert not original.rows and len(original.held) == 8
+    # Mixed compressed/uncompressed pieces, deliberately different FC order.
+    pieces, runs = [], []
+    for i, row in enumerate(rows):
+        offset, stride = 10000 - 1000 * i, i % 2 + 1
+        pieces.append((offset, stride, _story([row])[:-1]))
+        runs.append((offset, offset + 1000, _grid(7, flags=int(i == 3))))
+    grids = h._grids(pieces, sorted(runs), b"", 7)
+    assert grids[3] is None and not h._registered(grids[0], tuple(range(1, 9)))
+    checked = h._screen(positions, native, applicant=True, targets=dict(original.held), grids=grids)
+    assert [r["position"] for r in checked.rows] == [(2, 17)]
+    assert checked.rows[0]["prior_hold"] == "reader_disagreement"
+    assert checked.rows[0]["scheme"] == "untyped" and checked.rows[0]["native_header_and_row"] == (1, 3)
+    assert [why for _, why in checked.held] == ["reader_disagreement", "row_grid", "repeated_anchor",
+                                               "repeated_anchor", "reader_disagreement",
+                                               "paragraph_boundary", "paragraph_boundary"]
+    assert checked.counts["column_7"] == checked.counts["column_4"] == 1
+    grids[0] = None
+    assert not h._screen(positions, native, applicant=True, targets=dict(original.held), grids=grids).rows
+
+
+def _direct_copies(h, monkeypatch, *, listed):
+    from test_fiscal_word_cells import _grid
+
+    store, cases = _copies(h, monkeypatch)
+    app = [FORM, APPLICATION, ("Synthetic B", *APPLICATION[1:])]
+    kept = [HEADER, ROW, ("Synthetic C", *ROW[1:]), ("Synthetic D", *ROW[1:])]
+
+    def rows(raw, native=False):
+        if b"applicants" in raw:
+            result = app.copy()
+        elif listed and raw.endswith(b"-0.doc"):
+            result = kept.copy()
+        else:
+            return kept[:2]
+        if native:
+            result[-2] = (*result[-2][:-1], "Different")
+        return result
+
+    def streams(raw, n, width):
+        data = rows(raw, True)
+        assert len(data) == n
+        text = _story(data)
+        return data, [(100, 1, text)], [(100, 100 + len(text), _grid(width))], b""
+
+    monkeypatch.setattr(h.word, "_chieti_xml", lambda raw: _bel(rows(raw)) if b"applicants" in raw
+                        else docbook(rows(raw)))
+    monkeypatch.setattr(h.doc, "_native_positions", lambda raw, n, w: (None, [(False, x) for x in rows(raw, True)]))
+    monkeypatch.setattr(h.doc, "_native_streams", streams)
+    monkeypatch.setattr(h, "_prior", lambda *_: dict(document_sha256=h.word.CHIETI_DOCUMENT,
+                                                    snapshots=[h.doc.V3_DIGEST, h.DELTA], pairs=518))
+    prior = h._population(store, h.LISTED, cases[1][h.LISTED], retain=True, previous=cases[0])
+    monkeypatch.setattr(h, "LISTED_INDEX", prior["index"])
+    monkeypatch.setattr(h, "LISTED_TOTALS", (22, 2 if listed else 0, 0))
+    monkeypatch.setattr(h, "BEL_ROWS", 34)
+    reader = Mock(wraps=h._original)
+    monkeypatch.setattr(h, "_original", reader)
+    return store, cases, reader
+
+
+@pytest.mark.parametrize("listed", [False, True])
+def test_direct_mode_reopens_only_relevant_holds_without_counting_previous_cells(history, monkeypatch, listed):
+    h = history
+    store, cases, reader = _direct_copies(h, monkeypatch, listed=listed)
+    before = len(store.creations)
+    assert before == 23
+    result = h.audit(store, cases, direct=True, retain=True)
+    assert all(not r["failures"] and r["index"] for r in result.values())
+    assert result[h.APPLICANTS]["new_pairs"] == 17 and result[h.APPLICANTS]["held_rows"] == 17
+    assert result[h.APPLICANTS]["differences"] == dict(column_7=17, pooled=0)
+    assert result[h.LISTED]["prior_pairs"] == 22 and result[h.LISTED]["older_pairs"] == 518
+    assert result[h.LISTED]["verified"] == int(listed)
+    assert [call.args[1] for call in reader.call_args_list] == (
+        cases[1][h.APPLICANTS] + cases[1][h.LISTED][:int(listed)])
+    assert all(value not in json.dumps(result) for value in (APPLICATION[0], APPLICATION[3], "Office", "Different"))
+    if listed:
+        index = json.loads(h._read(store, result[h.LISTED]["index"]))
+        version, = index["versions"]
+        old = json.loads(h._read(store, version["prior_snapshot"]))
+        new = json.loads(h._read(store, version["snapshot"]))
+        assert old["cells"][0]["position"] == [1, 2] and len(old["cells"]) == 1
+        assert new["cells"][0]["position"] == [1, 4] and len(new["cells"]) == 1
+        assert new["prior_index"] == h.LISTED_INDEX and all(new[k] is False for k in h.doc.FLAGS)
+    else:
+        assert result[h.LISTED]["index"] == h.LISTED_INDEX
+    after = h.audit(store, cases, direct=True, retain=True)
+    assert after[h.APPLICANTS]["reused_pairs"] == 17 and after[h.APPLICANTS]["new_pairs"] == 0
+    assert all(after[k]["index"] == result[k]["index"] for k in result)
+    assert len(store.creations) == before + 18 + 2 * int(listed)
+
+
+def test_wrong_prior_or_incomplete_census_cannot_credit_an_index(history, monkeypatch):
+    h = history
+    store, cases, reader = _direct_copies(h, monkeypatch, listed=True)
+    monkeypatch.setattr(h, "BEL_ROWS", h.BEL_ROWS + 1)
+    store.bodies[store.creations[-1]] = gzip.compress(b"{}")
+    result = h.audit(store, cases, direct=True, retain=True)
+    assert result[h.LISTED]["failures"] == dict(prior_index=1) and not result[h.LISTED]["index"]
+    assert result[h.APPLICANTS]["failures"] == dict(census=1) and not result[h.APPLICANTS]["index"]
+    assert len(reader.call_args_list) == 17
+
+
+def test_unreadable_or_recoded_text_is_diagnostic_only(history, monkeypatch, capsys):
+    from white_list_archive.storage import evidence
+
+    h = history
+    assert h._difference_type("È", "Ãˆ") == "encoding"
+    assert h._differences(("È",), ("Ãˆ",)) == [1]
+    assert h._partition(h.Counter(few=2, many=30)) == dict(pooled=32)
+    store, cases, _ = _direct_copies(h, monkeypatch, listed=False)
+    monkeypatch.setattr(h, "_grids", lambda *args: [None] * 3)
+    monkeypatch.setattr(h, "_revision", lambda **kwargs: "a" * 40)
+    monkeypatch.setattr(h, "cohort", lambda: cases)
+    monkeypatch.setattr(evidence.StoreConfig, "from_env", lambda: None)
+    monkeypatch.setattr(evidence, "client_for", lambda cfg: None)
+    monkeypatch.setattr(evidence, "EvidenceStore", lambda *args: store)
+    assert h.main(direct=True) == 1
+    summary = json.loads(capsys.readouterr().out.removeprefix("chieti_bel "))["results"]
+    assert summary[h.APPLICANTS]["boundaries"] == dict(reader_disagreement=17, header_grid=17, pooled=0)
+    assert not summary[h.APPLICANTS]["index"] and summary[h.LISTED]["index"] == h.LISTED_INDEX
+    assert len(store.creations) == 23
+
+
+def test_moved_prior_cell_blocks_listed_delta_only(history, monkeypatch):
+    h = history
+    store, cases, _ = _direct_copies(h, monkeypatch, listed=True)
+    render = h.word._chieti_xml
+    monkeypatch.setattr(h.word, "_chieti_xml", lambda raw: render(raw) if b"applicants" in raw
+                        else render(raw).replace(b"Synthetic", b"Changed", 1))
+    result = h.audit(store, cases, direct=True, retain=True)
+    assert result[h.LISTED]["failures"] == dict(reader=1) and not result[h.LISTED]["index"]
+    assert result[h.APPLICANTS]["new_pairs"] == 17 and result[h.APPLICANTS]["index"]
