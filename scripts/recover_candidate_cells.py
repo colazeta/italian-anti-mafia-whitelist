@@ -1,12 +1,13 @@
 """Private field evidence only, from the frozen 52385071265-1 candidate cohort."""
 from collections import Counter
-from contextlib import closing, redirect_stderr, redirect_stdout
+from contextlib import ExitStack, closing, redirect_stderr, redirect_stdout
 from hashlib import sha256
 import gzip
 import io
 import json
 import logging
 import os
+from pathlib import Path
 import re
 import traceback
 from zipfile import ZipFile
@@ -15,6 +16,7 @@ import pdfplumber
 
 import review_candidate_receipts as prior
 from white_list_archive.parsers.multi_prefecture_tables import _clean
+from white_list_archive.publishing import companies, official_names, source_positions
 from white_list_archive.publishing.companies import valid_number
 from white_list_archive.semantic.fiscal_audit import valid_cf
 from white_list_archive.storage.private_observations import save_snapshot
@@ -36,7 +38,14 @@ LONG = {"viterbo-listed", "roma-listed", "perugia-applicants"}
 # Private snapshot digests from run 52411527115 / job 162124489362.
 # A replay must read these immutable objects, never create new copies for them.
 FIRST_REVISION = "39daee3ecd640c0b4fe31a53e10f4b855bac4a84"
+# Additional private digests from run 52423436679 / job 162164909847.
+SECOND_REVISION = "2f36555eeb6a5a239881a1d5bed852e5b877f544"
+SECOND = {
+    "sassari-combined": ("9f9a6330ee7318e475fd4723c0110893cda4abed74c8588b40c3448b5a2bd72e", 512, 9),
+    "ascoli-piceno-listed": ("6d728c273ddfad549953e845dbc38f6b9ee2dbb91ca9094218020d099a72ca6e", 256, 7),
+}
 RETAINED = {
+    **SECOND,
     "viterbo-listed": ("a0306c1beb3f7f70f62c2fa46265b441075155999b6fcb1fc8cd9b42956f133f", 255, 2),
     "arezzo-applicants": ("ae37c0bb5dc9d620f80292d6b7c4133190f4cdc02ae85e7a6eef0c8ee199941b", 16, 5),
     "laquila-listed": ("a77e600a0fdf550347d7f17519332a86abee0b09aea11bdef988495348c8c864", 408, 11),
@@ -46,7 +55,7 @@ RETAINED = {
     "udine-listed": ("5cbcc71755065cdc1f2a711014ab2be9612ab1834af4dbcbf941559587dcb9ad", 17, 20),
     "siracusa-listed": ("995d0ec6b840421f4167b429f7a1fb5e309c4db556c71449cfad494384120e96", 356, 3),
 }
-RETRY = {"ascoli-piceno-listed", "gorizia-applicants", "sassari-combined", "foggia-listed"}
+RETRY = {"gorizia-applicants", "foggia-listed"}
 
 
 def retained(store, source, identity, receipt, job):
@@ -59,12 +68,13 @@ def retained(store, source, identity, receipt, job):
     if len(raw) > 10_000_000 or sha256(raw).hexdigest() != digest:
         raise ValueError("Invalid private object")
     obj = json.loads(raw)
-    expected = dict(schema_version=1, method="physical_cell_review_52385071265_v1",
-                    revision=FIRST_REVISION, prior_revision=prior.CODE, job=job,
+    version, revision = (2, SECOND_REVISION) if source in SECOND else (1, FIRST_REVISION)
+    expected = dict(schema_version=1, method=f"physical_cell_review_52385071265_v{version}",
+                    revision=revision, prior_revision=prior.CODE, job=job,
                     hypothesis=source, refusal=receipt["payload_sha256"],
                     capture_manifest_sha256=receipt["capture_manifest_sha256"],
                     capture_id=receipt["capture_id"], document_sha256=identity["document_sha256"])
-    if (any(obj[k] != v for k, v in expected.items())
+    if (any(type(obj[k]) is not type(v) or obj[k] != v for k, v in expected.items())
             or any(obj[k] is not False for k in ("publication_approved", "edition_verified", "binding_approved"))
             or type(obj["cells"]) is not list or type(obj["held"]) is not list
             or len(obj["cells"]) != pairs or len(obj["held"]) != holds):
@@ -144,36 +154,247 @@ def vertical_labels(evidence, page, table_no, rows):
             evidence.add((page, table_no, i+1, 2, j+1, 2), rows[i][1], rows[j][1])
 
 
-def split_header(evidence, rows):
-    """A two-row explicit header at the top only. Never guess column offsets."""
-    for row in rows:
-        if len(row) > 24:
-            raise ValueError("Unexpected width")
-        evidence.counts[f"width_{len(row)}"] += 1
-        for index, value in enumerate(row, 1):
-            token = label(value)
-            if token in {"ragionesociale", "denominazione", "ditta", "impresa"}:
-                evidence.counts[f"name_label_{index}"] += 1
-            if token in {"codicefiscale", "cf", "codicefiscalepartitaiva", "cfpiva"}:
-                evidence.counts[f"fiscal_label_{index}"] += 1
-            if isinstance(value, str) and valid_number(value.strip()):
-                evidence.counts[f"valid_number_{index}"] += 1
-    limit = min(5, len(rows))
-    for j in range(limit):
-        if not any(_clean(c) for c in rows[j]):
+# Only in the two frozen grids. A full fiscal token must be read as such,
+# not composed from spaces, separate cells, name matches or previous editions.
+_FISCAL_LABEL = r"(?:codicefiscale|codfiscale|codfisc|cf|partitaiva|piva|pi)"
+_FISCAL_HEADER = re.compile(_FISCAL_LABEL + r"(?:(?:o|e|eo|oppure|&)?" + _FISCAL_LABEL + r")?")
+_NAME_HEADER = re.compile(r"ragionesociale(?:dellimpresa)?|denominazione(?:sociale|impresa|dellimpresa|ditta|aziendale)?|ditta|impresa")
+_TOKEN = re.compile(r"[0-9]{11}|" + source_positions.PERSONAL.pattern, re.I | re.ASCII)
+_FORMS = re.compile(r"\b(?:" + "|".join((companies.FORMS | official_names.PARTNERS).values()) + r")\b")
+_STATUS = re.compile(
+    r"\b(?:I?IN *CORSO|ISCRIZIONE|ISCRITT[IAOE]|DOMAND[AE]|ISTANZ[AE]|RINNOV[OA]|RINNOVAT[AO]|"
+    r"AGGIORNAMENTO|ISTRUTTORIA|IN ATTESA|IN VERIFICA|SOSPENSIONE|SOSPES[AO]|REVOC[AO]|CANCELLAT[AO]|"
+    r"SCADUT[AO]|CESSAT[AO]|LIQUIDAZIONE|FALLIMENTO|CONCORDATO|RICHIEDENTE|SEZIONE|PAGINA|STATO|"
+    r"SEDE|NOTE|PREFETTURA|NOMINATIVO|ATTIVITA|DENOMINAZIONE|RAGIONE SOCIALE)\b")
+
+
+def _name_check(raw, other):
+    name = _clean(raw)
+    if name != _clean(other):
+        return "readers"
+    if not name:
+        return "absent"
+    folded = companies._fold(name)
+    if (_STATUS.search(folded) or source_positions.OUTCOME.fullmatch(name)
+            or _NAME_HEADER.fullmatch(label(name)) or _FISCAL_HEADER.fullmatch(label(name))):
+        return "label_or_status"
+    if "/" in name or len(_FORMS.findall(folded)) > 1:
+        return "multiple"
+    form = source_positions.literal(name, companies)
+    if (source_positions.MIXED.search(folded) or official_names.MIXED.search(folded)
+            or form is None or (_FORMS.search(folded) and not form)):
+        return "mixed_or_unreadable"
+    return "literal"
+
+
+def _fiscal_check(raw, other):
+    value = _clean(raw)
+    if value != _clean(other):
+        return "readers", None
+    if not value:
+        return "absent", None
+    tokens = _TOKEN.findall(value)
+    if len(tokens) > 1:
+        return "multiple", None
+    if not tokens:
+        return ("interrupted" if _TOKEN.fullmatch(value.replace(" ", "")) else "shape"), None
+    token, = tokens
+    prefix = value.removesuffix(token)
+    if prefix and (prefix[-1] not in " .:" or not _FISCAL_HEADER.fullmatch(label(prefix))):
+        return "mixed", None
+    if not (valid_number(token) or valid_cf(token.upper())):
+        return "checksum", None
+    return ("labelled" if value != token else "literal"), token
+
+
+def _header(cells, listed):
+    if listed:
+        return prior.pdf.explicit_header(cells, "listed")
+    # Two field labels are enough for a private pair. Never infer the
+    # administrative date, or borrow the heading of a different table.
+    labels = [re.sub(r"[()]", "", label(c)) for c in cells]
+    names = [i for i, t in enumerate(labels) if _NAME_HEADER.fullmatch(t)]
+    ids = [i for i, t in enumerate(labels) if _FISCAL_HEADER.fullmatch(t)]
+    if (len(names) == len(ids) == 1 and not any(
+            "scadenz" in t or re.match(r"data(?:di|d)?(?:prima)?iscriz", t) for t in labels)):
+        return len(cells), names[0], ids[0]
+
+
+def _headers(rows, listed):
+    for i, row in enumerate(rows):
+        if not any(map(_clean, row)):
             continue
-        for height in (1, 2):
-            block = rows[j:j+height]
-            if len(block) != height or any(len(row) != len(block[0]) for row in block):
-                continue
-            joined = [" ".join(_clean(c) for c in col) for col in zip(*block, strict=True)]
-            header = prior.pdf.explicit_header(joined, "applicant")
-            if header:
-                evidence.counts["headers"] += height
-                evidence.counts["blank"] += j
-                return j+height, header[:3]
-        break
-    return 0, None
+        direct = _header([_clean(c) for c in row], listed)
+        if direct:
+            yield i, 1, direct
+        elif not listed and i < 5 and i + 1 < len(rows):
+            joined = [_clean(_clean(a) + " " + _clean(b)) for a, b in zip(row, rows[i+1], strict=True)]
+            combined = _header(joined, False)
+            if combined and any(_clean(row[j]) and _clean(rows[i+1][j]) for j in combined[1:]):
+                yield i, 2, combined
+
+
+def _same_columns(boxes, header, height, index, slots):
+    """Both cells must match the labelled spans and occupy just one physical row."""
+    name, code = (boxes[index][j] for j in slots)
+    if not name or not code or name[1::2] != code[1::2] or min(name[2], code[2]) > max(name[0], code[0]):
+        return False
+    if index+1 < len(boxes) and any(b and b[1] < name[3] for b in boxes[index+1]):
+        return False
+    for j in slots:
+        for h in range(header, header+height):
+            anchor = boxes[h][j]
+            if not anchor or anchor[::2] != boxes[index][j][::2] or anchor[3] > name[1]:
+                return False
+    return True
+
+
+def _intersection(boxes, start, i, layout, row, second, reread):
+    """Foggia only. A snapped grid can report the same physical field at two indexes.
+
+    Check the entire horizontal partition, both labelled dates and a fresh
+    reading strictly inside the common width. Never select by token content.
+    """
+    top, body = ([(j, box) for j, box in enumerate(boxes[k]) if box] for k in (start, i))
+    if not reread or len(top) != len(body) or not top or not all(
+            b[1::2] == line[0][1][1::2] and (k == 0 or line[k-1][1][2] == b[0])
+            for line in (top, body) for k, (_, b) in enumerate(line)):
+        return "geometry", None
+    if top[0][1][3] > body[0][1][1] or (
+            i+1 < len(boxes) and any(b and b[1] < body[0][1][3] for b in boxes[i+1])):
+        return "geometry", None
+    mapped, common = {}, {}
+    for (j, a), (k, b) in zip(top, body, strict=True):
+        left, right = max(a[0], b[0]), min(a[2], b[2])
+        if (max(abs(a[0]-b[0]), abs(a[2]-b[2])) > 6
+                or right-left < .9 * max(a[2]-a[0], b[2]-b[0])
+                or (j != k and (boxes[i][j] or boxes[start][k]))):
+            return "geometry", None
+        mapped[j], common[j] = k, (left, b[1], right, b[3])
+    if not all(j in mapped for j in layout[1:]):
+        return "geometry", None
+    n, f, begin, end = (mapped[j] for j in layout[1:])
+    dates = [prior.pdf._calendar(_clean(row[j]), "foggia") for j in (begin, end)]
+    if (not all(dates) or dates[1] < dates[0]
+            or any(_clean(row[j]) != _clean(second[j]) for j in (begin, end))):
+        return "geometry_dates", None
+    bounds = [common[j] for j in layout[1:3]]
+    for rect, col in zip(bounds, (n, f), strict=True):
+        readings = reread(rect)
+        if (len(readings) != 2 or not _clean(row[col])
+                or any(_clean(v) != _clean(row[col]) for v in readings)):
+            return "geometry_intersection", None
+    return None, (n, f, bounds)
+
+
+def checked_grid(evidence, key, page, table_no, rows, other, boxes, reread=None):
+    """Count all rows and independently check each rectangle before retaining text."""
+    counts = evidence.counts
+    listed = key == "foggia-listed"
+    if (not rows or len({len(r) for r in rows}) != 1 or not 1 <= len(rows[0]) <= 24
+            or [len(r) for r in rows] != [len(r) for r in other]
+            or [len(r) for r in rows] != [len(r) for r in boxes]):
+        raise ValueError("Unexpected grid shape")
+    candidates = list(_headers(rows, listed))
+    if listed and (len(candidates) != 1 or len(rows[0]) != 9):
+        raise ValueError("Foggia header")
+    start, height, layout = candidates[0] if len(candidates) == 1 else (0, 0, None)
+    if listed:
+        if getattr(evidence, "foggia_columns", layout) != layout:
+            raise ValueError("Foggia header")
+        evidence.foggia_columns = layout
+        counts["prefix_rows"] += start
+    counts["headers"] += height
+    blocked = None
+    if not layout:
+        blocked = "ambiguous_header" if candidates else "missing_header"
+    elif (list(_headers(other, listed)) != candidates or any(
+            "".join(_clean(rows[h][j]).split()) != "".join(_clean(other[h][j]).split())
+            for h in range(start, start + height) for j in layout[1:] if j is not None)):
+        blocked = "header_readers"
+    else:
+        counts["confirmed_headers"] += 1
+        counts[f"name_column_{layout[1]+1}"] += 1
+        counts[f"fiscal_column_{layout[2]+1}"] += 1
+    for i, (row, second) in enumerate(zip(rows, other, strict=True)):
+        counts[f"width_{len(row)}"] += 1
+        counts["primary_blank"] += int(not any(map(_clean, row)))
+        for j, cell in enumerate(row, 1):
+            if _NAME_HEADER.fullmatch(label(cell)):
+                counts[f"name_label_{j}"] += 1
+            if _FISCAL_HEADER.fullmatch(label(cell)):
+                counts[f"fiscal_label_{j}"] += 1
+            elif re.search("codicefisc|partitaiva|piva|cfpi", label(cell)):
+                counts[f"partial_fiscal_label_{j}"] += 1
+            if valid_number(_clean(cell)):
+                counts[f"valid_number_{j}"] += 1
+                counts["valid_number_confirmed"] += int(_clean(cell) == _clean(second[j-1]))
+            elif _clean(cell).isascii() and valid_cf(_clean(cell).upper()):
+                counts[f"valid_alpha_{j}"] += 1
+            elif _TOKEN.search(_clean(cell)):
+                counts[f"other_token_{j}"] += 1
+        if start <= i < start + height:
+            continue
+        if not any(map(_clean, row)) and not any(map(_clean, second)):
+            counts["blank"] += 1
+            continue
+        loc = page, table_no, i+1
+        if i < start or blocked:
+            evidence.add(loc, None, None, "prefix" if i < start else blocked)
+            continue
+        n, f = layout[1:3]
+        geometry = bounds = None
+        if not _same_columns(boxes, start, height, i, (n, f)):
+            geometry = "geometry"
+            if listed:
+                geometry, result = _intersection(boxes, start, i, layout, row, second, reread)
+                if result:
+                    n, f, bounds = result
+                    counts["confirmed_intersections"] += 1
+        name_state = _name_check(row[n], second[n])
+        fiscal_state, token = _fiscal_check(row[f], second[f])
+        counts["name_" + name_state] += 1
+        counts["fiscal_" + fiscal_state] += 1
+        if any(_NAME_HEADER.fullmatch(label(source[j])) or _FISCAL_HEADER.fullmatch(label(source[j]))
+               for source in (row, second) for j in (n, f)):
+            blocked = "unexpected_heading"
+        if blocked:
+            reason = blocked
+        elif geometry:
+            reason = geometry
+        elif any(_TOKEN.search(_clean(c)) for source in (row, second) for j, c in enumerate(source) if j != f):
+            reason = "additional_identifier"
+        elif name_state != "literal":
+            reason = "name_" + name_state
+        elif token is None:
+            reason = "fiscal_" + fiscal_state
+        else:
+            reason = None
+        evidence.add(loc, row[n], token, reason)
+        if evidence.rows and evidence.rows[-1]["position"] == loc:
+            evidence.rows[-1].update(header=[start+1, height], columns=[n+1, f+1],
+                                     rectangles=[boxes[i][n], boxes[i][f]], fiscal_cell_raw=row[f])
+            if bounds:
+                evidence.rows[-1].update(header_columns=[j+1 for j in layout[1:3]], intersections=bounds)
+                counts["retained_intersections"] += 1
+
+
+def _countercheck(table, text, width, height):
+    def bounded(box):
+        left, top, right, bottom = box
+        if not (0 <= left < right <= width and 0 <= top < bottom <= height):
+            raise ValueError("Rectangle bounds")
+        value = text.get_text_bounded(left, height-bottom, right, height-top, errors="strict")
+        if len(value) > 10_000:
+            raise ValueError("Text bounds")
+        return value
+
+    def reread(box):
+        return table.page.crop(box).extract_text(), bounded(box)
+
+    boxes = [row.cells for row in table.rows]
+    other = [[bounded(b) if b else None for b in row] for row in boxes]
+    return other, boxes, reread
 
 
 def grid(evidence, key, page, table, table_no=1):
@@ -200,15 +421,14 @@ def grid(evidence, key, page, table, table_no=1):
     if key == "ascoli-piceno-listed":
         vertical_labels(evidence, page, table_no, table)
         return
-    if key == "gorizia-applicants":
-        skip, active = split_header(evidence, table)
-    foggia_header = False
+    if key in RETRY:
+        raise ValueError("Independent grid required")
     for number, row in enumerate(table[skip:], skip + 1):
         if not any(_clean(c) for c in row):
             evidence.counts["blank"] += 1
             continue
         header = columns(row)
-        if key in {"laquila-listed", "foggia-listed"}:
+        if key == "laquila-listed":
             full = prior.pdf.explicit_header([_clean(c) for c in row], "listed")
             if full:
                 header = full[:3]
@@ -219,13 +439,6 @@ def grid(evidence, key, page, table, table_no=1):
                 raise ValueError("Perugia header")
             if key == "laquila-listed" and (page != 1 or number != 1 or header != (8, 0, 3)):
                 raise ValueError("L'Aquila header")
-            if key == "foggia-listed":
-                if len(row) != 9 or foggia_header or getattr(evidence, "foggia_columns", full) != full:
-                    raise ValueError("Foggia header")
-                # No credit before an explicit complete header on this page.
-                evidence.foggia_columns = full
-                foggia_header = True
-                evidence.counts["prefix_rows"] += number-1
             if key in {"cremona-combined", "siracusa-listed"}:
                 raise ValueError("Additional header")
             active = header
@@ -274,14 +487,56 @@ def text_page(evidence, key, page, p, pages):
             evidence.add((p, i+1), name, code, None if valid else "anchor")
 
 
+def _grids(evidence, key, page, p, reference):
+    with ExitStack() as stack:
+        if reference is not None:
+            rendered = stack.enter_context(closing(reference[p-1]))
+            text = stack.enter_context(closing(rendered.get_textpage()))
+            width, height = rendered.get_size()
+            if (page.rotation != 0 or rendered.get_rotation() != 0
+                    or tuple(page.bbox) != (0, 0, page.width, page.height)
+                    or abs(width-page.width) > .25 or abs(height-page.height) > .25
+                    or not 0 <= text.count_chars() <= 250_000):
+                raise ValueError("Independent page bounds")
+        tables = page.find_tables()
+        if len(tables) != 1 and not (key in {"gorizia-applicants", "udine-listed", "ascoli-piceno-listed"} and 1 < len(tables) <= 32):
+            if key == "perugia-applicants" and not tables:
+                evidence.counts["tableless"] += 1
+            else:
+                raise ValueError("Table count")
+        for table_no, table in enumerate(tables, 1):
+            rows = table.extract()
+            evidence.counts["physical"] += len(rows)
+            evidence.counts["cells"] += sum(map(len, rows))
+            if evidence.counts["physical"] > 12000 or evidence.counts["cells"] > 120000:
+                raise ValueError("Grid bounds")
+            if reference is None:
+                grid(evidence, key, p, rows, table_no)
+                continue
+            if (evidence.counts["physical"] > GRIDS[key][1] or evidence.counts["cells"] > GRIDS[key][2]
+                    or any(len(c or "") > 10_000 for row in rows for c in row)):
+                raise ValueError("Independent grid bounds")
+            checked_grid(evidence, key, p, table_no, rows, *_countercheck(table, text, width, height))
+
+
 def pdf_evidence(key, content, evidence):
-    with pdfplumber.open(io.BytesIO(content)) as doc:
+    if key in RETRY and len(content) > prior.pdf.MAX_BYTES:
+        raise ValueError("Byte bounds")
+    with ExitStack() as stack, pdfplumber.open(io.BytesIO(content)) as doc:
         pages = len(doc.pages)
         if key in LONG:
             if not 150 < pages <= 400:
                 raise ValueError("Large PDF bounds")
         elif key not in GRIDS or pages != GRIDS[key][0]:
             raise ValueError("PDF bounds")
+        reference = None
+        if key in RETRY:
+            import pypdfium2
+            from white_list_archive.acquisition.first_edition import _PDFIUM
+            stack.enter_context(_PDFIUM)
+            reference = stack.enter_context(closing(pypdfium2.PdfDocument(content)))
+            if len(reference) != pages:
+                raise ValueError("Page count")
         evidence.counts["pages"] = pages
         for p, page in enumerate(doc.pages, 1):
             if not (0 < page.width <= 5000 and 0 < page.height <= 5000):
@@ -289,24 +544,21 @@ def pdf_evidence(key, content, evidence):
             if key in {"viterbo-listed", "roma-listed"}:
                 text_page(evidence, key, page, p, pages)
             else:
-                tables = page.extract_tables()
-                if len(tables) != 1 and not (key in {"gorizia-applicants", "udine-listed", "ascoli-piceno-listed"} and 1 < len(tables) <= 32):
-                    if key == "perugia-applicants" and not tables:
-                        evidence.counts["tableless"] += 1
-                    else:
-                        raise ValueError("Table count")
-                for table_no, table in enumerate(tables, 1):
-                    evidence.counts["physical"] += len(table)
-                    evidence.counts["cells"] += sum(map(len, table))
-                    if evidence.counts["physical"] > 12000 or evidence.counts["cells"] > 120000:
-                        raise ValueError("Grid bounds")
-                    grid(evidence, key, p, table, table_no)
+                _grids(evidence, key, page, p, reference)
             page.close()
         if key == "foggia-listed" and evidence.counts["headers"] != pages:
             raise ValueError("Foggia header denominator")
         if key in GRIDS:
             if (pages, evidence.counts["physical"], evidence.counts["cells"]) != GRIDS[key]:
                 raise ValueError("Frozen grid changed")
+        if key in RETRY:
+            c = evidence.counts
+            if (len(evidence.rows) + len(evidence.held) + c["headers"] + c["blank"] != c["physical"]
+                    or (key == "foggia-listed" and (c["prefix_rows"], c["primary_blank"]) != (120, 0))
+                    or (key == "gorizia-applicants" and
+                        (c["width_6"], c["width_7"], c["primary_blank"]) != (26, 46, 17))):
+                raise ValueError("Frozen row balance")
+            c.update("held_" + reason for _, reason in evidence.held)
 
 
 def bounded_sheet(sheet):
@@ -437,7 +689,7 @@ def recover(store, case, revision):
     result = dict(hypothesis=source, counts=dict(evidence.counts),
                   held_fields=len(evidence.held), retained_pairs=0)
     if evidence.rows:
-        snapshot = dict(schema_version=1, method="physical_cell_review_52385071265_v2",
+        snapshot = dict(schema_version=1, method="physical_cell_review_52385071265_v3",
                         revision=revision, prior_revision=prior.CODE, job=prior.WINDOWS[shard][0],
                         hypothesis=source, refusal=receipt["payload_sha256"],
                         capture_manifest_sha256=receipt["capture_manifest_sha256"],
@@ -452,12 +704,24 @@ def recover(store, case, revision):
 
 
 def main():
+    previous = logging.root.manager.disable
     logging.disable(logging.CRITICAL)
+    try:
+        return _approved_replay()
+    finally:
+        logging.disable(previous)
+
+
+def _approved_replay():
     try:
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
             revision = os.environ["GITHUB_SHA"]
-            if not re.fullmatch("[a-f0-9]{40}", revision):
-                raise ValueError("Missing revision")
+            if (not re.fullmatch("[a-f0-9]{40}", revision) or os.getenv("GITHUB_JOB") != "replay-916"
+                    or os.getenv("GITHUB_REF") != "refs/heads/main" or os.getenv("GITHUB_EVENT_NAME") != "push"):
+                raise ValueError("Untrusted revision")
+            head = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())["head_commit"]
+            if head["id"] != revision or "[recover-52385071265]" not in head["message"]:
+                raise ValueError("Not requested")
             cfg = prior.StoreConfig.from_env()
             store = prior.EvidenceStore(prior.client_for(cfg), cfg)
             cases = prior.cohort()
@@ -486,7 +750,7 @@ def main():
         print("candidate_cells", json.dumps(result, sort_keys=True), flush=True)
     print("candidate_cells_summary", json.dumps(dict(attempted=len(cases), failures=failures, promotions=0,
                                                      reused_pairs=reused, new_pairs=added)))
-    return int(bool(failures) or reused != 4096)
+    return int(bool(failures) or reused != 4864)
 
 
 if __name__ == "__main__":
