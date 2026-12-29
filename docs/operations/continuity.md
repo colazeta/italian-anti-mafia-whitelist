@@ -30,6 +30,10 @@ Riprendere solo una parte fallita e soltanto con nuove evidenze o correzioni.
 Per le 43 osservazioni di #1054 usare la [consegna protetta](access-eligibility.md#conservazione-della-proiezione-esatta).
 Tenere distinta la ricevuta della copia privata dalla decisione sul prodotto e dalla verifica sul sito.
 
+Per le domande di Rieti del 21 dicembre usare il [recupero per colonna](access-residue.md#rieti--due-colonne-fiscali).
+Mantenere la proiezione storica e computare separatamente il tipo confermato
+e le presenze prima prive di un codice formalmente valido.
+
 Usare la [matrice del mandato](codex-mandate.md#matrice-di-accettazione)
 per valutare gli interventi residui. La durata del ciclo esterno non è un
 limite della sessione attiva. Verificare i contributi di altre sessioni anche

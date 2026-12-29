@@ -35,6 +35,7 @@ INDEPENDENT_READBACKS = (
     "scripts/fiscal_access_sources.py",
     "scripts/fiscal_name_evidence.py",
     "scripts/fiscal_final.py",
+    "scripts/fiscal_remaining.py",
     "scripts/fiscal_receipt_details.py",
     "scripts/fiscal_row_anchors.py",
     "scripts/fiscal_row_precision.py",
