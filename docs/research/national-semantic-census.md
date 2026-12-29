@@ -345,7 +345,7 @@ Il modulo `semantic.edition_positions` limita il riscontro a 18 edizioni
 puntuali di 10 autorità. Le 9.823 osservazioni costituiscono il perimetro
 candidato. Solo le righe riscontrate su byte identici e assenti nella base
 di partenza aumentano la copertura. Ricalcolare il saldo con
-`PYTHONPATH=src python scripts/replay_field_evidence.py "$DATA/registry.json"`
+`PYTHONPATH=src python scripts/replay_field_evidence.py "$DATA/registry.json" --robot-state "$STATE"`
 nel job esistente o con `--originals "$ARCHIVE"` su una copia locale
 autorizzata. Servono le dipendenze publication e pdftotext per Cosenza.
 Una risorsa cambiata, non raggiungibile o non verificata resta sospesa.
@@ -430,3 +430,20 @@ Gli indici partono da uno. Ogni prova resta legata alla revisione e allo
 strumento di lettura. Eseguire `pytest -q tests/test_legacy_positions.py
 tests/test_edition_positions.py tests/test_locator_replay.py` e verificare
 gli esiti per serie e l'intero saldo nel job nazionale.
+
+### Controllo degli accessi durante la rilettura
+
+Usare come STATE il file `state.json` del ramo pubblico `robot-state`. Il job
+registra la revisione e legge soltanto quel file. Un indice mancante o
+incoerente impedisce di avviare la rilettura in rete. URL, lettori e impronte
+provengono sempre dalla selezione storica. L'indice può solo sospendere
+una verifica. Richiedere ultimo controllo riuscito, stessa risorsa senza
+reindirizzamento, impronta invariata e controllo nella medesima rilevazione.
+
+Un rifiuto 401, 403, 407 o 451 sospende l'autorità e lo stesso URL presso
+altre autorità. Un 429 sospende il dominio per tutto il controllo. Conservare
+il motivo tra le osservazioni senza localizzazione, anche se il censimento
+termina regolarmente. Riprendere dopo un esito ordinario favorevole dei robot
+oppure con `--originals` su originali conservati per SHA-256. Questa seconda
+modalità esclude la rete anche se manca un oggetto e non attesta l'accesso
+attuale al sito. Mai sommare le due rilevazioni della medesima popolazione.
