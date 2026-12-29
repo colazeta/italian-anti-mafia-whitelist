@@ -447,6 +447,10 @@ def test_requested_archives_run_without_changing_other_reviews():
         "cuneo-roles": "scripts/fiscal_cuneo_roles.py",
         "prato-roles": "scripts/fiscal_prato_roles.py",
         "milano-recovery": "scripts/fiscal_milano_recovery.py",
+        "seven-cells": "scripts/fiscal_seven_positions.py --cells",
+        "quarantine-balance": "scripts/fiscal_quarantine_balance.py",
+        "udine-overlap": "scripts/fiscal_udine_overlap.py",
+        "roma-positions": "scripts/fiscal_roma_positions.py",
     }
     for tag, script in probes.items():
         assert calls(review, {tag}) == (0, [script])
