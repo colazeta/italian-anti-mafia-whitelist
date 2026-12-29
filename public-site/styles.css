@@ -74,7 +74,7 @@ button,a,input,select,summary{-webkit-tap-highlight-color:transparent}
 a{color:var(--accent);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 a:hover{text-decoration-thickness:2px}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-:is(h1,.section-title,.content):focus-visible{outline:none}
+:is(h1,.section-title,.content):focus-visible{outline-offset:-3px}
 ::selection{background:var(--accent);color:var(--on-accent)}
 p{margin:8px 0 12px}
 h1,h2,h3,h4{font:inherit;font-weight:700;margin:0}
@@ -84,7 +84,7 @@ code,.mono,.raw{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace
 .icon .fill{fill:currentColor;fill-opacity:0;transition:fill-opacity .2s}
 .active>.icon .fill,[aria-expanded=true]>.icon .fill{fill-opacity:.28}
 .skip-link{position:fixed;top:-100px;left:10px;z-index:60;background:var(--surface);padding:12px 16px;border-radius:var(--round)}
-.skip-link:focus{top:8px}
+.skip-link:focus{top:8px;outline-offset:-3px}
 
 /* Frame */
 .window{min-height:100dvh;display:flex;flex-direction:column}
@@ -104,7 +104,6 @@ code,.mono,.raw{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace
 #install-app[hidden]{display:none}
 @media(min-width:761px){#more-toggle,#install-app{display:none}}
 .content{flex:1;min-height:100dvh;min-width:0;width:100%;max-width:calc(1240px + 2*var(--gutter));margin:auto;padding:0 var(--gutter) 40px;overflow-x:clip}
-.content:focus{outline:none}
 .view{display:none;min-width:0}
 .view.active{display:block;animation:arrive-next .24s var(--ease)}
 .content[data-move=back] .view.active{animation-name:arrive-back}
@@ -259,7 +258,8 @@ details[open]>summary::after,.fold .open .row-toggle::before{rotate:225deg;margi
 
 /* Tables on a white sheet */
 .gridwrap{max-width:100%;overflow:auto;background:var(--surface);border-radius:var(--round);box-shadow:var(--lift);overscroll-behavior-x:contain}
-.gridwrap:focus-visible{outline-offset:-3px}
+.table-scroll{overflow-x:auto}
+.gridwrap:focus-visible,.table-scroll:focus-visible{outline-offset:-3px}
 .grid,.summary,.documentary-table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
 .grid{min-width:760px}
 .archive-grid{min-width:1540px}
@@ -536,9 +536,8 @@ html:has(.detail.open){overflow:hidden}
   .pos-pager{margin:8px 0;flex-wrap:nowrap;gap:10px}
   .pos-pager b{font-size:13px;line-height:1.35}
   .pos-page-actions{gap:6px;flex:none}
-  .pos-page-actions label{display:none}
   .pos-page-actions .btn[aria-label]{width:44px;padding:0}
-  .pos-page-actions .btn[aria-label] span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .pos-page-actions label,.pos-page-actions .btn[aria-label] span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
   .pos-page-actions .btn[aria-label]::before{content:"";width:9px;height:9px;border:solid;border-width:0 0 2px 2px;rotate:45deg;margin-left:4px}
   .pos-page-actions .btn[aria-label=Successiva]::before{rotate:225deg;margin:0 4px 0 0}
   #pos-page{width:7ch;min-height:44px}
