@@ -288,6 +288,41 @@ a civic, a separated postal code or a matching plate. The matcher checks
 The derived street key strips explicit number markers, preserves road type
 and retains civic exponents. A town-only candidate has no street key.
 
+### Private access to the four partial series
+
+The research view of the [Oristano pair](../publication/societa/editions/oristano-2026-12-09.md)
+and [Venezia pair](../publication/societa/editions/venezia-2026-12-18.md) uses
+the exact national company index bound to the [active supplement](../operations/savona-supplement.md).
+The supplement identifies the national file and selection. Its Savona rows
+remain outside this research route. No quarantined series or historical file
+can substitute for a missing decision, changed selector or failed download.
+
+On 29 December 2026 the obsolete limit of 7,704,566 bytes prevented all four
+reads against the approved 22,238,078-byte file. The reader now uses the size
+and SHA-256 from the verified decision. It checks both population roles against
+their documentary sources, including URL, date, status, physical total and
+the exact approved number of cards. On a separate copy it reverses only
+same-edition name completions and checks the original pair against its
+approved bytes and trial. Both roles must pass even when requesting only one.
+
+| Edition and role | Documentary observations | Cards available to this reader |
+|---|---:|---:|
+| Oristano, listed | 283 | 117 |
+| Oristano, applicants | 19 | 8 |
+| Venezia, listed | 1,499 | 496 |
+| Venezia, applicants | 251 | 166 |
+
+The private view preserves current approved names and row multiplicity,
+returning only the original eight corporate fields and series metadata.
+These 787 cards carry no registered office. They add no geocoding candidates.
+For a new national decision, recheck both independent pair digests before
+reusing this path. A reviewed revert changes only the private reader.
+Use the synthetic regression tests offline.
+
+```sh
+python -m pytest -q tests/test_national_research.py tests/test_replay_companies.py tests/test_municipality_candidates.py
+```
+
 ### Read-only comparison on 26 December 2026
 
 On `public-data-51869584251-1` with Istat 21 February 2026, the prefix
