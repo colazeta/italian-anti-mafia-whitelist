@@ -86,3 +86,41 @@ copertura reale prima di valutare un recupero. Mai rilanciare in base al solo
 conteggio. Con più ID verificare tentativi e sovrapposizioni. La misura
 usa il calendario del checkout anche per il passato. Cron non supportati
 restituiscono null. Con --stdin usare una risposta Actions recente.
+
+## Acquisizioni del pilota storico di Cosenza
+
+Il [pilota](../../.github/workflows/cosenza-content-capture.yml) acquisisce
+le medesime edizioni del 28 giugno e del 3 agosto 2026 anche quando cambia
+soltanto un lettore diagnostico nazionale. Tra il 28 dicembre alle
+23:43:59 UTC e [#1054](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52477773593)
+ci sono stati 15 push a main con esito positivo di questo workflow.
+
+Il confronto fra primo genitore e commit di ciascun push individua
+dieci esecuzioni su quindici avviate esclusivamente per le riletture
+indipendenti. Il tempo fra `run_started_at` e `updated_at` ammonta a
+1.140 secondi su dieci esecuzioni, mediana 121,5 secondi, 95° percentile
+132 secondi a rango superiore. È un confronto retrospettivo. Il tempo
+comprende le attese e non misura minuti fatturati o risparmi effettivi.
+
+Il filtro del solo push esclude i percorsi esatti dei quattro moduli
+`archived_positions`, `brescia_replay`, `identity_panel` e `legacy_positions`
+sotto `src/white_list_archive/semantic`. Gli altri cinque push della
+prova mantengono almeno un ingresso del pilota. Rimangono attivi gli
+audit dedicati, la CI, i controlli previsti sulle PR e il comando manuale.
+La modifica stessa al workflow richiede il pilota sia sulla PR sia su main.
+
+Ripetere il confronto sui push del periodo con la cronologia Actions
+di `cosenza-content-capture.yml`, evento `push`, ramo `main`, primo
+tentativo. Per ogni SHA usare `git diff --name-only SHA^ SHA`. Applicare
+le regole `paths` nell'ordine del workflow originale di `3f548fc`
+e di quello corrente. Conservare il trigger se anche un solo percorso
+rimane incluso. Controllare i limiti di GitHub sul numero di file
+modificati e le eventuali modifiche del workflow nel periodo.
+
+La [prova sugli ingressi](../../tests/test_refresh_recovery.py) segue
+gli import locali dei comandi installati, i programmi Python incorporati,
+i moduli dei profili semantici e i due caricamenti dinamici conosciuti.
+Un nuovo caricamento dinamico va esaminato prima del merge. Se un lettore
+diventa necessario al pilota rimuovere l'esclusione corrispondente e
+aggiornare il controllo. Per il ripristino completo ripristinare insieme
+il filtro originario e i controlli coerenti con una PR verificata.
