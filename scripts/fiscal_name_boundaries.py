@@ -286,7 +286,21 @@ def _compare(other, third, fields):
     return next(iter(diagnoses), "three_exact")
 
 
-def _avellino_probe(layout, words, other, third, codes, dates, day, bounds, row):
+def _terminal_edge(other, third, span, start, end, page_width):
+    """Only exterior whitespace may extend past the applicants' last column."""
+    _frame(other, third)
+    x0, _, x1, _ = third.get_bbox()
+    widths = (other.rect.width, x1 - x0, page_width)
+    _require(all(math.isfinite(width) and width > start for width in widths)
+             and max(widths) - min(widths) <= 0.5)
+    physical = min(end, *widths)
+    # A date touching or crossing the end is not a complete anchor.
+    if not start <= span["x0"] < span["x1"] < physical:
+        return None
+    return physical
+
+
+def _avellino_probe(layout, words, other, third, codes, dates, day, bounds, row, page_width=None, geometry=None):
     index = prior.aligned_index(codes, dates, day)
     if index is None:
         return "alignment_ambiguous"
@@ -303,11 +317,23 @@ def _avellino_probe(layout, words, other, third, codes, dates, day, bounds, row)
         literal = prior.avellino._text_in_band(words, start, end, low, high)
         if literal != expected:
             return "full_band_differs"
+        if layout is prior.avellino._APPLICANTS and column == -1:
+            # First read the *whole configured band* above. Do not lose a
+            # second token by intersecting the nominal box with the page.
+            width = other.rect.width if page_width is None else page_width
+            nominal = end
+            end = _terminal_edge(other, third, span, start, end, width)
+            if end is None:
+                return "band_edge"
+            if prior.avellino._text_in_band(words, start, end, low, high) != literal:
+                return "full_band_differs"
+            if geometry is not None and nominal > other.rect.width:
+                geometry.add("outside_page")
         fields.append((literal, (start, low, end, high)))
     return _compare(other, third, fields)
 
 
-def _avellino(raw, source, rows, targets, pdfium):
+def _avellino(raw, source, rows, targets, pdfium, geometry):
     import fitz
     import pdfplumber
     av = prior.avellino
@@ -338,7 +364,8 @@ def _avellino(raw, source, rows, targets, pdfium):
                              for x, y, u, v, t, *_ in other.get_text("words", sort=True)]
                 baseline = prior._avellino_line(row, layout, words, alternate, codes, dates, day, bounds)
                 with closing(pdfium[p]) as third:
-                    control = _avellino_probe(layout, words, other, third, codes, dates, day, bounds, row)
+                    control = _avellino_probe(layout, words, other, third, codes, dates, day,
+                                              bounds, row, page.width, geometry)
                 result[row["record_locator"]] = (baseline, control)
             page.close()
     _require(ordinal == len(rows))
@@ -400,7 +427,7 @@ def _replay(raw, cfg, rows):
         _require([public_record(r) for r in batch.records] == rows)
 
 
-def _review(source, raw, rows, targets):
+def _review(source, raw, rows, targets, geometry=None):
     import pypdfium2 as pdfium
     with closing(pdfium.PdfDocument(raw)) as doc:
         if source == MC:
@@ -409,7 +436,7 @@ def _review(source, raw, rows, targets):
             checks = _bari(raw, targets, doc)
         else:
             anchors = (_reggio(raw, targets, doc) if source == RE
-                       else _avellino(raw, source, rows, targets, doc))
+                       else _avellino(raw, source, rows, targets, doc, geometry))
             _require(len(anchors) == PINS[source][1] and Counter(v[0] for v in anchors.values()) == BASELINE[source])
             return dict(anchors=Counter(c for _, c in anchors.values()),
                         disagreements=Counter(c for b, c in anchors.values() if b == "anchor_disagreement"))
@@ -433,7 +460,7 @@ def _audit(store, path, current, supplement):
     except (Exception, SystemExit):
         groups = {}
     totals = defaultdict(Counter)
-    unverified = {}
+    unverified, geometry = {}, set()
     for source, (size, _, digest) in PINS.items():
         gate = "selection"
         try:
@@ -454,7 +481,7 @@ def _audit(store, path, current, supplement):
                 gate = "replay"
                 _replay(raw, cfg, rows)
             gate = "physical"
-            report = _review(source, raw, rows, targets)
+            report = _review(source, raw, rows, targets, geometry)
             for k, values in report.items():
                 totals[k].update(values)
         except (Exception, SystemExit):
@@ -473,7 +500,8 @@ def _audit(store, path, current, supplement):
     return dict(expected=expected, reviewed=reviewed, unverified=missing, blocked=unverified,
                 boundary_cards=dict(totals["boundary_cards"]), boundary_occurrences=dict(totals["boundary_occurrences"]),
                 sides=dict(totals["sides"]), anchors=dict(totals["anchors"]),
-                disagreements=dict(totals["disagreements"]), approvals=0, publications=0)
+                disagreements=dict(totals["disagreements"]), approvals=0, publications=0,
+                terminal_margin_outside_page="outside_page" in geometry if totals["anchors"] else None)
 
 
 def run(store, path, current, supplement):
