@@ -1,6 +1,8 @@
 """Two frozen Word refusals of 52393971951-1. No source binding or publication."""
 from collections import Counter
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import closing, redirect_stderr, redirect_stdout
+import gzip
+import json
 from datetime import date, datetime, timezone
 from hashlib import sha256
 from io import BytesIO, StringIO
@@ -23,6 +25,8 @@ from white_list_archive.parsers.multi_prefecture_tables import _clean
 from white_list_archive.semantic.fiscal_audit import CF, VAT
 from white_list_archive.storage.private_observations import save_snapshot
 
+CAMP_PROOF_REVISION = "55369265981b874faf080d2dd2cc0f81174daf95"
+CHIETI_DOCUMENT = "80a0f2bbfeab09a6ce7c42082fab47dc67302d9b850302b512732a70425ba86b"
 CODE = "493953deba81b05bedb43168b60266f1772e3974"
 STATE = "2c4fe9b0f3f92e2a49f594d33f7b9dbbf066bd7a"
 DAY = date(2026, 12, 28)
@@ -216,11 +220,46 @@ def _dates(row, applicant):
     return bool(start and end and start <= end)
 
 
-def extract(key, raw):
+def _cell_profile(tables):
+    """Fixed aggregate bins only. A matching cell is never a substitute header."""
+    counts = Counter()
+    for table in tables:
+        has_header = False
+        for row in table:
+            if len(row) != 6:
+                counts["width_errors"] += 1
+                continue
+            if not any(map(_clean, row)):
+                counts["blank"] += 1
+            elif _header(row, False):
+                counts["headers"] += 1
+                has_header = True
+            elif (_label(row[0]).startswith("ragionesociale") or columns(row) is not None
+                  or any("iscrizione" in _label(x) or "scadenz" in _label(x) for x in row[3:5])):
+                counts["unresolved_labels"] += 1
+                counts["matched_name_label"] += _label(row[0]) in ("ragionesociale", "denominazione")
+                counts["matched_fiscal_label"] += columns(row) == (6, 0, 2)
+                counts["matched_seat_label"] += _label(row[1]).startswith("sede")
+                counts["matched_date_labels"] += ("iscrizione" in _label(row[3])
+                                                  and "scadenz" in _label(row[4]))
+                has_header = False
+            else:
+                counts["below_header" if has_header else "without_header"] += 1
+                counts["ordered_dates"] += _dates(row, False)
+        counts["tables"] += 1
+    return dict(counts)
+
+
+def extract(key, raw, *, partition=False, layout=None):
     if key not in TARGETS.values():
         raise ValueError("No frozen refusal")
     applicant = key == "campobasso-applicants"
     tables = campobasso_table(raw) if applicant else chieti_tables(raw)
+    if partition:
+        if applicant:
+            raise ValueError("No DOCX partition")
+        if layout is not None:
+            layout.update(_cell_profile(tables))
     result = Evidence()
     for t, table in enumerate(tables, 1):
         active = None
@@ -231,13 +270,22 @@ def extract(key, raw):
             if not any(map(_clean, row)):
                 result.counts["blank"] += 1
                 continue
-            if _label(row[0]).startswith("ragionesociale") or columns(row) is not None:
+            if (_label(row[0]).startswith("ragionesociale") or columns(row) is not None
+                    or (partition and any("iscrizione" in _label(x) or "scadenz" in _label(x)
+                                          for x in row[3:5]))):
                 if not _header(row, applicant):
+                    if partition:
+                        active = None
+                        result.add((t, n), None, None, "unresolved_label")
+                        continue
                     raise LayoutError("header")
                 result.counts["headers"] += 1
                 active = len(row)
                 continue
             if len(row) != active:
+                if partition:
+                    result.add((t, n), None, None, "no_local_header")
+                    continue
                 raise LayoutError("missing_header")
             name, code = row[0], row[3 if applicant else 2]
             # Permit just one contiguous, labelled or bare identifier. Preserve
@@ -261,7 +309,24 @@ def extract(key, raw):
     return result
 
 
-def run(store, revision=None):
+def _reuse_campobasso(store, snapshot):
+    """Prove byte equality with the 36 retained pairs, including prior revision."""
+    if (len(snapshot["cells"]) != 36 or snapshot["held"]
+            or snapshot["hypothesis"] != "campobasso-applicants"
+            or snapshot["counts"] != dict(tables=1, physical_rows=40, data_rows=36, headers=4)):
+        raise ValueError("Different Campobasso cohort")
+    previous = dict(snapshot, revision=CAMP_PROOF_REVISION)
+    digest = queue._digest(previous)
+    obj = store.client.get_object(Bucket=store.config.bucket,
+                                  Key=f"history/v1/observations/{digest}.json.gz")
+    with closing(obj["Body"]) as stream, gzip.GzipFile(fileobj=stream) as f:
+        content = f.read(1_000_001)
+    if len(content) > 1_000_000 or sha256(content).hexdigest() != digest:
+        raise ValueError("Previous snapshot mismatch")
+    return digest
+
+
+def run(store, revision=None, *, partition=False):
     """Read-only by default. An explicit trusted SHA enables private proof retention."""
     if revision is not None and not re.fullmatch("[a-f0-9]{40}", revision):
         raise ValueError("Missing revision")
@@ -278,7 +343,14 @@ def run(store, revision=None):
                 report["verified_receipts"] += 1
                 outcome.update(previous_rows=len(proof["records"]))
                 stage = "layout"
-                evidence = extract(key, raw)
+                chieti_retry = partition and key == "chieti-listed"
+                if chieti_retry:
+                    if sha256(raw).hexdigest() != CHIETI_DOCUMENT:
+                        raise LayoutError("different_chieti_document")
+                    outcome["layout"] = {}
+                    evidence = extract(key, raw, partition=True, layout=outcome["layout"])
+                else:
+                    evidence = extract(key, raw)
                 report["inspected"] += 1
                 outcome.update(counts=dict(evidence.counts), eligible_pairs=len(evidence.rows),
                                held=Counter(reason for _, reason in evidence.held))
@@ -296,8 +368,15 @@ def run(store, revision=None):
                                     columns={"name": 1, "fiscal": 4 if key == "campobasso-applicants" else 3},
                                     counts=dict(evidence.counts), cells=evidence.rows, held=evidence.held,
                                     publication_approved=False, edition_verified=False, binding_approved=False)
-                    if save_snapshot(store, snapshot) != queue._digest(snapshot):
-                        raise ValueError("Readback identity")
+                    if partition and key == "campobasso-applicants":
+                        outcome["snapshot"] = _reuse_campobasso(store, snapshot)
+                        outcome["reused"] = True
+                    else:
+                        if chieti_retry:
+                            snapshot.update(method="word_cells_52393971951_v2")
+                        if save_snapshot(store, snapshot) != queue._digest(snapshot):
+                            raise ValueError("Readback identity")
+                        outcome["snapshot"] = queue._digest(snapshot)
                     report["retained_pairs"] += len(evidence.rows)
                     outcome["retained_pairs"] = len(evidence.rows)
         except LayoutError as exc:
@@ -309,7 +388,6 @@ def run(store, revision=None):
 
 def main():
     """Only an explicit push on protected main can retain this aggregate proof."""
-    import json
     import logging
     import os
     import review_candidate_receipts as prior
@@ -326,7 +404,15 @@ def main():
             return 1
         with open(os.devnull, "w") as stream, redirect_stdout(stream), redirect_stderr(stream):
             config = prior.StoreConfig.from_env()
-            result = run(prior.EvidenceStore(prior.client_for(config), config), revision)
+            store = prior.EvidenceStore(prior.client_for(config), config)
+            if "[word-sectors]" in head["message"]:
+                result = run(store, revision, partition=True)
+                retained = [v for v in result["outcomes"] if v.get("reused")]
+                if (len(retained) != 1 or retained[0]["hypothesis"] != "campobasso-applicants"
+                        or retained[0].get("retained_pairs") != 36):
+                    result["failed"].append(dict(hypothesis="campobasso-applicants", stage="reuse"))
+            else:
+                result = run(store, revision)
             message = json.dumps(result, sort_keys=True)
             if len(message) > 6000:
                 raise ValueError("Aggregate limit")

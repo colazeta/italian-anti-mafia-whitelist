@@ -94,3 +94,32 @@ il riepilogo `candidate_word_evidence` con due risultati, due ricevute e un
 saldo positivo per ciascun documento. Se il lettore si arresta, conservare
 la causa e gli esiti già verificati. Non usare il marcatore in un commit
 che richieda anche la prova sulle immagini o il recupero dei fogli.
+
+### Rilettura per settori di Chieti
+
+Il [primo riscontro](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52429719113/job/162185863610)
+su `55369265981b874faf080d2dd2cc0f81174daf95` ha verificato entrambe le
+ricevute. Per Campobasso ha conservato 36 coppie su 36 righe e riscontrato
+4 intestazioni su 40 righe fisiche. Per Chieti il primo blocco di dati
+senza intestazione locale è stato sufficiente a interrompere l'intera
+lettura. Il job è fallito. Non risulta accertato che quel blocco sia la
+continuazione di una tabella precedente.
+
+Per isolare il problema esigere **entrambi** i marcatori
+`[word-52393971951] [word-sectors]` sullo stesso push autorizzato.
+In questo percorso il controllo riproduce l'oggetto di Campobasso con la
+revisione originale, ne legge i byte dal deposito e ne esige la medesima
+impronta senza richiedere una seconda scrittura. Su Chieti si applica
+esclusivamente all'impronta `80a0f2bbfeab09a6ce7c42082fab47dc67302d9b850302b512732a70425ba86b`.
+Ogni tabella DocBook riparte senza associazioni. Le righe precedenti
+all'intestazione verificata restano sospese. Anche un'etichetta non
+risolta interrompe l'associazione sino alla prossima intestazione
+verificata. Nessun recupero per semplice posizione o somiglianza tra righe.
+
+La quadratura conserva anche i segmenti trattenuti. `physical_rows`
+è la somma di intestazioni accertate, vuoti e `data_rows`. Quest'ultimo
+conteggio include le righe non risolte, anche eventuali etichette.
+Contare le coppie riusate a parte. Esigere esito positivo per entrambe
+le letture, conservazione privata v2 delle sole coppie verificate di
+Chieti, nessuna promozione, restituzione delle cause di ogni sospensione.
+Il percorso originale resta riproducibile con il solo primo marcatore.
