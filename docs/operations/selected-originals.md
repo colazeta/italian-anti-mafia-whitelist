@@ -108,3 +108,74 @@ riscontro da parte del robot rimane tale anche dopo una rilettura riuscita.
 In caso di errore conservare la diagnosi separatamente e non usare la prova
 per classificare le serie. Il cruscotto senza questa prova mantiene
 invariato lo schema precedente.
+
+## Milano. Quale copia è stata effettivamente ritrovata
+
+La [rilettura del 29 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52459156371/job/162283577192)
+sul merge di #1046 è fallita. Ha verificato 203 dei 204 oggetti diretti
+(139.633.792 byte), le 166 ricevute delle tre autorità con tabelle
+ripartite per settore e 187 delle 188 serie. Per `milano-combined`
+l'esito era `bytes_unverified`. Quel messaggio copriva anche errori
+temporanei, autorizzazioni e difformità del contenuto.
+
+Il [controllo mirato](../../scripts/fiscal_milano_recovery.py) distingue
+le copie con cinque richieste ai rispettivi oggetti nel deposito privato.
+Il piano delle impronte e delle dimensioni è vincolato a
+`6be8877294c830206b5449e8e1cfaf18f92c87b928ff351b7e5a8811643f8a38`.
+Non si consulta la pagina mutabile e non si elenca il contenuto del deposito.
+
+| Chiave nella prova | Byte richiesti | Significato |
+|---|---:|---|
+| `selected` | 968.796 | [21 settembre](../sources/milano-source-transition-2026-09-21-fe508.md), osservazione selezionata, 2.611 presenze e 4.205 righe settoriali |
+| `registered` | 561.865 | Riscontro coevo sulle sole 1.464 posizioni diverse dalle istanze pendenti |
+| `sep22` | 971.247 | [Versione successiva](../../src/white_list_archive/acquisition/historical_object_audit.py), separata dalla selezione |
+| `sep27` | 972.493 | Prima acquisizione visibile nell'indice fissato per questa prova |
+| `current` | 992.522 | Ultima acquisizione dell'indice, 29 dicembre alle 00:49:05 UTC |
+
+Per le ultime due si rilegge anche la ricevuta con manifesto immutabile.
+Verificare origine, URL richiesto e risolto, risposta, identità della
+cattura, impronta, dimensione e tutti i campi disponibili nell'indice.
+I campi nulli del riferimento di settembre rimangono tali. Mai sostituire
+un'acquisizione o la data con un riscontro vicino. La ricevuta può
+essere valida anche quando il contenuto non viene recuperato. In quel
+caso la combinazione rimane incompleta.
+
+### Accettazione della diagnosi e azione successiva
+
+- `verified` riguarda il singolo oggetto vincolato o la singola ricevuta.
+- `key_not_found` richiede la risposta esatta `NoSuchKey` e HTTP 404
+  su `GetObject`. Vale per quella chiave e quella lettura. Non esclude
+  che una copia si trovi in un altro archivio.
+- Per `access_denied` verificare i permessi di lettura già previsti.
+  Per `transport` o `unavailable` controllare il servizio e attendere
+  evidenze di un ripristino prima di riprovare. Per `integrity_hold`
+  fermare il riuso e confrontare indice, ricevuta e oggetto nel deposito.
+  Non sovrascrivere l'originale e non aggiornare le impronte per superare
+  il controllo.
+- Una diagnosi riuscita richiede un esito determinato anche sui tre
+  ingressi anteriori al primo riferimento dell'indice, e la verifica
+  positiva di oggetti e ricevute per entrambi i riferimenti nell'indice.
+  Il [confronto in ambiente separato](milano-changes.md) deve riprodurre
+  la selezione pubblica e controllare tutti gli ingressi ritrovati. Se
+  manca `selected`, il confronto con le edizioni successive riguarda
+  il registro esportato. Rimane aperto il recupero dei byte di settembre.
+- Questa diagnosi non alimenta il numeratore della rilettura nazionale.
+  Per passare da 187 a 188 occorrono la copia esatta, la nuova prova
+  nazionale completa e la verifica indipendente del suo riepilogo.
+
+### Esecuzione controllata
+
+Usare un unico push attendibile su `main` con `[milano-recovery]`,
+senza `[original-evidence]`. Il job `review-914` già esistente ripristina
+prima il registro pubblico su manifest verificato e usa le sole credenziali
+di lettura previste per `evidence-archive`. L'indice è quello della prova
+nazionale. Il programma rifiuta commit, repository, rami o marcatori
+diversi, passa al lettore soltanto byte con impronta e dimensione esatte,
+senza credenziali d'ambiente, e rimuove i temporanei. Cercare
+`Milano original` nel job e controllare entrambi i livelli del riepilogo.
+Nessuna rettifica, promozione, pubblicazione o scrittura nel deposito.
+Per il ritiro usare una PR che rimuova la chiamata e la sua preparazione.
+
+```bash
+PYTHONPATH=src:scripts pytest -q tests/test_fiscal_milano_recovery.py tests/test_fiscal_milano_changes.py tests/test_fiscal_originals.py tests/test_current_holds.py
+```

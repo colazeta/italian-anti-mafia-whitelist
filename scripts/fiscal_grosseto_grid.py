@@ -22,6 +22,7 @@ from white_list_archive.acquisition.dec03_landing_review import (
     HOST, MAX_HTML, _Anchors, _population_label, _read,
 )
 from white_list_archive.acquisition.replacement_evidence import labelled
+from white_list_archive.acquisition.worksheet_titles import _settings
 from white_list_archive.parsers import grosseto_openxml as original
 from white_list_archive.semantic import office_positions
 
@@ -117,13 +118,165 @@ def _anchors(raw):
     return result
 
 
+_PKG = "http://schemas.openxmlformats.org/package/2006/"
+_OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+_SHEET = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+_PRINT_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.printerSettings"
+_STAGES = {
+    "original", "zip_open", "zip_limits", "members", "workbook_links", "sheet_xml",
+    "content_types", "relationships", "print_binding", "shared_strings", "cell_coordinates",
+    "column_visibility", "styles", "workbook_open", "sheet_shape", "row_reader", "cell_address",
+    "cell_value", "grid_balance", "section_scan", "selected_parser", "measured",
+}
+
+
+@dataclass
+class _Trace:
+    stage: str = "original"
+    package: str = "unverified"
+    styled_blanks: str = "unverified"
+    empty_shared: str = "unverified"
+    coverage: str = "unverified"
+
+    def report(self):
+        _require(self.stage in _STAGES and self.package in {"unverified", "xml", "print_settings"}
+                 and {self.styled_blanks, self.empty_shared} <= {"unverified", "present", "absent"}
+                 and self.coverage in {"unverified", "held", "covered"})
+        return dict(stage=self.stage, package=self.package, styled_blanks=self.styled_blanks,
+                    empty_shared=self.empty_shared, coverage=self.coverage)
+
+
+def _members(archive):
+    """Match the restricted worksheet print path. Never open a binary member."""
+    files = archive.infolist()
+    _require(len({m.filename.casefold() for m in files}) == len(files))
+    settings = []
+    for m in files:
+        name = m.filename
+        _require(m.orig_filename == name and not re.search(r"[\\:?#%]", name)
+                 and not {"", ".", ".."}.intersection(name.removesuffix("/").split("/")))
+        if m.is_dir():
+            _require(m.file_size == 0)
+        elif _settings(m):
+            _require(m.file_size > 0)
+            settings.append(name)
+        else:
+            _require(name.endswith((".xml", ".rels")))
+    _require(len(settings) <= 1)
+    return settings[0] if settings else None
+
+
+def _types(archive, settings):
+    from fiscal_display import _xml
+
+    types = _xml(archive, "[Content_Types].xml")
+    ns = "{" + _PKG + "content-types}"
+    _require(types.tag == ns + "Types")
+    defaults, overrides = {}, {}
+    for item in types:
+        value = item.get("ContentType", "")
+        if item.tag == ns + "Default":
+            ext = item.get("Extension", "").casefold()
+            _require(ext and ext not in defaults)
+            defaults[ext] = value
+            printer = ext == "bin"
+        else:
+            _require(item.tag == ns + "Override")
+            path = item.get("PartName", "")
+            _require(path.startswith("/") and path[1:] in archive.namelist()
+                     and path[1:].casefold() not in overrides)
+            overrides[path[1:].casefold()] = value
+            printer = path[1:] == settings
+        if printer:
+            _require(settings and value == _PRINT_TYPE)
+        else:
+            _require((value == "application/xml" or value.endswith("+xml"))
+                     and "macroenabled" not in value.casefold() and "printersettings" not in value.casefold())
+    if settings:
+        _require(("bin" in defaults) != (settings.casefold() in overrides))
+
+
+def _target(source, target):
+    _require(target and not re.search(r"[\\:?#%]", target) and not target.startswith("//"))
+    parts = [] if target.startswith("/") else source.split("/")[:-1]
+    for part in target.removeprefix("/").split("/"):
+        if part == "..":
+            _require(parts)
+            parts.pop()
+        else:
+            _require(part not in ("", "."))
+            parts.append(part)
+    return "/".join(parts)
+
+
+def _relationships(archive, path, settings):
+    from fiscal_display import _xml
+
+    names = set(archive.namelist())
+    ns = "{" + _PKG + "relationships}"
+    links = []
+    for name in sorted(n for n in names if n.endswith(".rels")):
+        source = ""
+        if name != "_rels/.rels":
+            prefix, sep, suffix = name.rpartition("/_rels/")
+            _require(sep and "/" not in suffix)
+            source = prefix + "/" + suffix.removesuffix(".rels")
+            _require(source in names and source.endswith(".xml"))
+        root = _xml(archive, name)
+        _require(root.tag == ns + "Relationships")
+        ids = set()
+        for rel in root:
+            link, kind, target = (rel.get(k, "") for k in ("Id", "Type", "Target"))
+            _require(rel.tag == ns + "Relationship" and link and link not in ids and kind
+                     and rel.get("TargetMode", "Internal") == "Internal")
+            ids.add(link)
+            resolved = _target(source, target)
+            _require(resolved in names)
+            if resolved == settings or kind.casefold().endswith("/printersettings"):
+                _require(settings and source == path and kind == _OFFICE + "/printerSettings"
+                         and target in ("../" + settings.removeprefix("xl/"), "/" + settings)
+                         and resolved == settings)
+                links.append(link)
+    return links
+
+
+def _print_binding(doc, settings, links):
+    attr = "{" + _OFFICE + "}id"
+    setups = doc.findall("{*}pageSetup")
+    _require(len(setups) <= 1)
+    bound = [v for setup in setups for k, v in setup.attrib.items() if k == "id" or k.endswith("}id")]
+    if not settings:
+        _require(not links and not bound)
+        return
+    _require(len(links) == 1 and bound == links and setups[0].tag == "{" + _SHEET + "}pageSetup"
+             and setups[0].get(attr) == links[0]
+             and [node for node in doc.iter() if node.get(attr) == links[0]] == setups)
+
+
+def _styled_blank(node, cell, styles):
+    # A missing pointer is blank only with a real, explicit style and no payload.
+    # An index of zero is a reference to the first shared string, never a blank.
+    style = node.get("s", "")
+    return (style.isascii() and style.isdigit() and int(style) < styles and cell.value is None
+            and node.get("t", "n") in {"n", "s", "str", "inlineStr", "d"}
+            and set(node.attrib) <= {"s", "t", "r"} and not (node.text or "").strip()
+            and (not len(node) or (len(node) == 1 and node[0].tag == "{" + _SHEET + "}v"
+                                     and node[0].text is None and not len(node[0]) and not node[0].attrib
+                                     and not (node[0].tail or "").strip())))
+
+
 def _agrees(node, cell, shared):
     """Check each literal directly in its OOXML cell. Do not execute or trust formula caches."""
     from fiscal_display import _value
     if node.find("{*}f") is not None or cell.data_type in ("f", "e", "b"):
         return False
     kind = node.get("t", "n")
-    if kind == "inlineStr" and node.find("{*}is") is None:
+    expected = "is" if kind == "inlineStr" else "v"
+    if (kind not in {"n", "s", "str", "inlineStr", "d"} or len(node) > 1
+            or (len(node) and node[0].tag != "{" + _SHEET + "}" + expected)
+            or (node.text or "").strip()):
+        return False
+    if kind == "inlineStr" and not len(node):
         return cell.value is None
     raw = _value(node, shared)
     if raw is None:
@@ -141,43 +294,97 @@ def _agrees(node, cell, shared):
     return type(cell.value) in (int, float) and Decimal(raw) == Decimal(str(cell.value))
 
 
-def _sheet(raw):
+def _sheet(raw, trace=None):
     from fiscal_display import _xml, _paths
+
+    trace = trace or _Trace()
+    trace.stage = "zip_open"
     with ZipFile(BytesIO(raw)) as archive:
+        trace.stage = "zip_limits"
         files = archive.infolist()
-        _require(len(set(archive.namelist())) == len(files) <= 64
+        _require(0 < len(set(archive.namelist())) == len(files) <= 64
                  and sum(m.file_size for m in files) <= 8_000_000
-                 and all(not m.flag_bits & 1 and not m.filename.endswith(".bin") for m in files))
+                 and all(not m.flag_bits & 1 for m in files))
+        trace.stage = "members"
+        settings = _members(archive)
+        trace.stage = "workbook_links"
         path, = _paths(archive, ["Foglio1"])
-        shared = list(_xml(archive, "xl/sharedStrings.xml")) if "xl/sharedStrings.xml" in archive.namelist() else []
+        trace.stage = "sheet_xml"
         doc = _xml(archive, path)
-        cells, hidden = {}, set()
+        _require(doc.tag == "{" + _SHEET + "}worksheet" and len(doc.findall("{*}sheetData")) == 1)
+        trace.stage = "content_types"
+        _types(archive, settings)
+        trace.stage = "relationships"
+        links = _relationships(archive, path, settings)
+        trace.stage = "print_binding"
+        _print_binding(doc, settings, links)
+        trace.package = "print_settings" if settings else "xml"
+        trace.stage = "shared_strings"
+        shared = []
+        if "xl/sharedStrings.xml" in archive.namelist():
+            strings = _xml(archive, "xl/sharedStrings.xml")
+            _require(strings.tag == "{" + _SHEET + "}sst")
+            shared = strings.findall("{" + _SHEET + "}si")
+        trace.stage = "styles"
+        styles = 0
+        if "xl/styles.xml" in archive.namelist():
+            definitions = _xml(archive, "xl/styles.xml").findall("{*}cellXfs")
+            _require(len(definitions) <= 1)
+            if definitions:
+                styles = len(definitions[0].findall("{" + _SHEET + "}xf"))
+        trace.stage = "cell_coordinates"
+        cells, hidden, last = {}, set(), 0
         for row in doc.findall("{*}sheetData/{*}row"):
             n = int(row.get("r"))
-            _require(1 <= n <= 2000)
+            _require(str(n) == row.get("r") and last < n <= 2000)
+            last = n
             if row.get("hidden") in ("true", "1"):
                 hidden.add(n)
             for node in row.findall("{*}c"):
                 ref = node.get("r")
                 _require(re.fullmatch(r"[A-Z]" + str(n), ref) and ref not in cells)
                 cells[ref] = node
+        _require(len(cells) == len(doc.findall(".//{*}c")))
+        trace.stage = "column_visibility"
+        for column in doc.findall("{*}cols/{*}col"):
+            _require(column.get("hidden") not in ("true", "1") or int(column.get("min")) > 7)
+    trace.stage = "workbook_open"
     with closing(openpyxl.load_workbook(BytesIO(raw), read_only=True, keep_links=False)) as book:
+        trace.stage = "sheet_shape"
         sheet, = book.worksheets
         _require(sheet.title == "Foglio1" and sheet.sheet_state == "visible"
-                 and book.epoch.year == 1899 and 1 <= sheet.max_row <= 2000 and 1 <= sheet.max_column <= 26)
+                 and book.epoch.year == 1899 and 1 <= last <= sheet.max_row <= 2000
+                 and 1 <= sheet.max_column <= 26)
         mismatches, values, addressed = Counter(), {}, set()
+        styled = empty_shared = False
+        trace.stage = "row_reader"
         for n, line in enumerate(sheet.iter_rows(), 1):
             values[n] = tuple(cell.value for cell in line)
-            for cell in line:
+            _require(len(line) == sheet.max_column)
+            for i, cell in enumerate(line):
+                trace.stage = "cell_address"
                 address = getattr(cell, "coordinate", None)
-                if address is not None:
-                    _require(address in cells and address not in addressed)
-                    addressed.add(address)
-                    if not _agrees(cells[address], cell, shared):
-                        mismatches[n] += 1
+                expected = f"{chr(65 + i)}{n}"
+                if address is None:
+                    _require(expected not in cells and cell.value is None)
+                    continue
+                _require(address == expected and address in cells and address not in addressed)
+                addressed.add(address)
+                trace.stage = "cell_value"
+                node = cells[address]
+                if "s" in node.attrib:
+                    style = node.get("s")
+                    _require(style.isascii() and style.isdigit() and int(style) < styles)
+                if _styled_blank(node, cell, styles):
+                    styled = True
+                    empty_shared |= node.get("t") == "s"
+                elif not _agrees(node, cell, shared):
+                    mismatches[n] += 1
+            trace.stage = "row_reader"
+        trace.stage = "grid_balance"
         _require(len(values) == sheet.max_row and addressed == set(cells))
-    for column in doc.findall("{*}cols/{*}col"):
-        _require(column.get("hidden") not in ("true", "1") or int(column.get("min")) > 7)
+    trace.styled_blanks = "present" if styled else "absent"
+    trace.empty_shared = "present" if empty_shared else "absent"
     return values, mismatches, hidden
 
 
@@ -343,17 +550,45 @@ def _covered(scan):
             and not facts["repeated_group_sections"] and facts["sector_rows"] > 0)
 
 
-def _compare(left, right, replay):
+def _compare(left, right, replay, *, links=True):
     result = dict(selected=left.summary(), candidate=right.summary(), prior_parser_matches=replay,
-                  complete_comparison=bool(replay and _covered(left) and _covered(right)))
+                  complete_comparison=bool(links and replay is True and _covered(left) and _covered(right)))
     if result["complete_comparison"]:
         result.update(typed_sector_rows=_overlap(left.sectors, right.sectors),
                       groups_with_sections=_overlap(left.grouped(), right.grouped()))
     return result
 
 
+def _version(store, role, cfg, version, digest, size):
+    """Check one pinned workbook in isolation, even when its counterpart failed."""
+    trace, scan, replay = _Trace(), None, None
+    failure = version + "_original"
+    try:
+        raw = _read(store, digest, size, 100000)
+        failure = version + "_grid"
+        rows = _sheet(raw, trace)
+        trace.stage = "section_scan"
+        scan = _scan(role, *rows)
+        trace.coverage = "covered" if _covered(scan) else "held"
+        if version == "selected":
+            failure = trace.stage = "selected_parser"
+            replay = trace.coverage == "covered" and _selected(raw, cfg, scan)
+        trace.stage = "measured"
+        failure = None
+    except (Exception, SystemExit):
+        pass
+    return scan, replay, failure, trace.report()
+
+
+def _linked(report):
+    return (report["landing_verified"] is True and report.get("links", {}).keys() == FILES.keys()
+            and all(type(link.get("anchors")) is int and link["anchors"] == 1
+                    and link.get("explicit_role") is True and type(link.get("labelled_date")) is bool
+                    for link in report["links"].values()))
+
+
 def run(store):
-    report = dict(revision=REVISION, pair=PAIR, series={}, landing_verified=False,
+    report = dict(revision=REVISION, pair=PAIR, series={}, diagnostics={}, landing_verified=False,
                   approvals=0, bindings=0, publications=0, writes=0, reference_day=None)
     config = _config()
     try:
@@ -363,30 +598,66 @@ def run(store):
         pass
     for role, (_, size, _, digest, length) in FILES.items():
         cfg = config[role]
-        stage = "selected_original"
-        try:
-            raw = _read(store, cfg["sha256"], size, 100000)
-            stage = "selected_grid"
-            left = _scan(role, *_sheet(raw))
-            stage = "selected_parser"
-            replay = _selected(raw, cfg, left) if _covered(left) else False
-            stage = "candidate_original"
-            new = _read(store, digest, length, 100000)
-            stage = "candidate_grid"
-            right = _scan(role, *_sheet(new))
-            report["series"][role] = _compare(left, right, replay)
-        except (Exception, SystemExit):
-            report["series"][role] = {"unverified": stage}
+        left, replay, first, before = _version(store, role, cfg, "selected", cfg["sha256"], size)
+        right, _, second, after = _version(store, role, cfg, "candidate", digest, length)
+        report["diagnostics"][role] = dict(selected=before, candidate=after)
+        if first or second:
+            # Preserve the original first failure label. Keep positive evidence
+            # from either independent scan without manufacturing a difference.
+            result = dict(unverified=first or second)
+            if left is not None:
+                result["selected"] = left.summary()
+            if replay is not None:
+                result["prior_parser_matches"] = replay
+            if right is not None:
+                result["candidate"] = right.summary()
+        else:
+            result = _compare(left, right, replay, links=_linked(report))
+        report["series"][role] = result
     return report
 
 
 def _complete(report):
-    # Evidence of a measurement, never an exemption from date, content or admission rules.
-    return (report["landing_verified"] and set(report["series"]) == set(FILES)
-            and all("unverified" not in v and v["selected"]["sheet_rows"] and v["candidate"]["sheet_rows"]
-                    for v in report["series"].values())
-            and report["reference_day"] is None
-            and all(report[key] == 0 for key in ("approvals", "bindings", "publications", "writes")))
+    """Require positive measurements on all four grids and both prior replays."""
+    try:
+        if (report["revision"] != REVISION or report["pair"] != PAIR or not _linked(report)
+                or type(report["indexed_captures"]) is not int or report["indexed_captures"] != 5
+                or report["series"].keys() != report["diagnostics"].keys() or report["series"].keys() != FILES.keys()
+                or report["reference_day"] is not None
+                or any(type(report[k]) is not int or report[k] for k in ("approvals", "bindings", "publications", "writes"))):
+            return False
+        for role, pair in report["series"].items():
+            trace = report["diagnostics"][role]
+            if ("unverified" in pair or pair["prior_parser_matches"] is not True
+                    or pair["complete_comparison"] is not True or trace.keys() != {"selected", "candidate"}):
+                return False
+            for version, info in trace.items():
+                readings = pair[version]
+                if (info["stage"] != "measured" or info["coverage"] != "covered"
+                        or info["package"] not in {"xml", "print_settings"}
+                        or not {info["styled_blanks"], info["empty_shared"]} <= {"present", "absent"}
+                        or (info["empty_shared"] == "present" and info["styled_blanks"] != "present")
+                        or any(type(v) is not int or v < 0 for v in readings.values())
+                        or readings["ordered_ten"] != 1 or readings["headers"] != 10 or readings["titles"] != 10
+                        or any(readings[k] for k in ("unknown", "held", "repeated_group_sections",
+                                                     "cell_disagreements", "affected_rows", "hidden_content"))
+                        or not 0 < readings["grouped_tuples"] <= readings["sector_rows"]
+                        or sum(readings[k] for k in ("blank", "markers", "titles", "headers", "preamble",
+                                                     "sector_rows")) != readings["sheet_rows"]):
+                    return False
+            prefix = "_EXPECTED_" + role.upper()
+            if (pair["selected"]["sector_rows"] != getattr(original, prefix + "_SOURCE_ROWS")
+                    or pair["selected"]["grouped_tuples"] != getattr(original, prefix + "_RECORDS")):
+                return False
+            for key, field in (("typed_sector_rows", "sector_rows"), ("groups_with_sections", "grouped_tuples")):
+                counts = pair[key]
+                if (counts.keys() != {"selected_only", "candidate_only", "shared"}
+                        or any(type(v) is not int or v < 0 for v in counts.values())
+                        or any(counts[v + "_only"] + counts["shared"] != pair[v][field] for v in trace)):
+                    return False
+        return True
+    except (KeyError, AttributeError, TypeError):
+        return False
 
 
 def _index():
