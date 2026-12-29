@@ -31,6 +31,15 @@ INDEPENDENT_READBACKS = (
     "scripts/review_candidate_receipts.py",
     "scripts/recover_candidate_cells.py",
     "scripts/fiscal_name_evidence.py",
+    "scripts/fiscal_final.py",
+    "scripts/fiscal_receipt_details.py",
+    "scripts/fiscal_archived_positions.py",
+    "scripts/fiscal_minimal_review.py",
+    "scripts/fiscal_spacing.py",
+    "scripts/image_candidate_evidence.py",
+    "scripts/review_word_candidates.py",
+    "src/white_list_archive/semantic/legacy_positions.py",
+    "src/white_list_archive/semantic/archived_positions.py",
     "src/white_list_archive/semantic/brescia_replay.py",
 )
 

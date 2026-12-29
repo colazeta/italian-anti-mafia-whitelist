@@ -319,6 +319,10 @@ def run(path):
     main(path, supplement=supplement, incomplete=bool(blocked))
     if os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
         commit = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}
+        if "[name-residue]" in commit.get("message", ""):
+            import fiscal_name_evidence
+            result = fiscal_name_evidence.run(store, path, cagliari)
+            print("Selected name evidence", json.dumps(result, sort_keys=True))
         if "[palermo-933]" in commit.get("message", ""):
             import palermo_national
             try:

@@ -56,6 +56,75 @@ Ripetere su una coppia coerente senza sovrascrivere matrici o modificare pin.
 Nessun nuovo scheduler, segreto, accesso SQL o rilascio. Per annullare la
 modifica usare una PR di revert revisionata.
 
+## Cruscotto riproducibile per #764
+
+Dopo la verifica locale dei quattro file, con lo stesso checkout e le
+dipendenze del progetto, generare un prospetto aggregato in una **nuova**
+directory privata, senza modificare il ciclo. Il primo comando non richiede
+rete. Il secondo legge i nove file pubblici ed è riservato al caso in cui
+sia già stata verificata separatamente una successiva distribuzione di
+Pages, con identificativo, tentativo e revisione effettiva del deploy.
+
+```bash
+python research/national_readback.py "$folder" "$folder/ciclo"
+python research/national_readback.py "$folder" "$folder/riscontro" --delivery "$run-$attempt" "$deployed_sha"
+pytest -q tests/test_national_readback.py tests/test_national_quality.py tests/test_verify_quality_snapshot.py
+```
+
+Usare la directory prodotta come insieme. Aprire `cruscotto.html` in locale.
+Ordine, filtri e dettaglio per autorità funzionano senza rete. Le prove esterne
+restano collegamenti. Per uso senza JavaScript ci sono `riepilogo.md`,
+`autorita.csv`, `serie.csv`, `storico.csv` e `indicatori.json`.
+Non trasferire al sito né i quattro ingressi né gli originali o i log.
+
+Il controllo ripete i saldi di ogni serie e la ricerca delle ricevute per
+autorità e impronta. Collega un lettore solo a parità di serie, ruolo, registro,
+data e impronta grezza. Un URL configurato non prova il formato del corpo.
+La differenza a selezione invariata richiede le stesse impronte di presenze
+e minime. Altrimenti riportare solo la variazione di volume. Un diverso
+manifest o uno stato incoerente richiedono un nuovo ciclo compatibile.
+I tempi derivano dalle sole serie attribuibili. Il limite superiore fino al
+primo riscontro pubblico non stima la durata dalla validabilità. I campi
+non provati rimangono nulli.
+
+### Ingressi facoltativi da audit indipendenti
+
+Aggiungere un argomento `--proof file.json` per ogni tipo di evidenza
+disponibile. Da GitHub controllare il job riuscito su main, la sua revisione,
+l’ora di conclusione UTC e il tentativo. Verificare che il manifest di quella
+revisione abbia la stessa impronta del registro. Per l’audit fiscale verificare
+anche l’impronta delle presenze rigenerata a quella revisione. Estrarre solo
+le seguenti righe aggregate ufficiali, senza archiviare log o segreti. Gli
+ingressi seguenti sono documenti di lavoro. La verifica locale di coerenza
+non autentica l’origine del job.
+
+Chiavi comuni per ogni file JSON
+
+- `kind`, `run`, `attempt`, `job`, `revision`, `checked_at`, `conclusion`,
+  `files`. Gli ID e il tentativo sono interi positivi, la revisione è lo SHA
+  completo, il tempo è ISO 8601 con fuso, l’esito ammesso è `success`.
+  La mappa `files` contiene `registry.json` e, solo per il tipo fiscale,
+  `presenze.json`, associati alle rispettive impronte SHA-256.
+- `semantic`. Dal job `census` di National semantic census, usare
+  `Position backlog by scope` come `scopes` e `Combined position coverage`
+  come `combined`. La partizione segue il registro storico. Una serie mista
+  conserva un solo ruolo. L’assenza di un’autorità da quel registro rimane
+  distinta da zero localizzazioni.
+- `archive`. Solo in aggiunta a `semantic`, dal job `protected-pairs` di
+  National fiscal audit usare `Archive locations` come `result`. Ogni serie
+  deve essere l’unica del suo ambito ed essere interamente senza riscontro
+  per causa `not_routed`. Non sommare prove parziali o sovrapposte.
+- `fiscal`. Dallo stesso tipo di job fiscale, utilizzare `selected` e la
+  mappa `areas` costituita da tutte le righe `fiscal_area` con chiave
+  territoriale, esclusa Italia. Confrontare Italia con `selected`.
+  I conteggi per ruolo fiscale si possono sovrapporre. Non esportare valori.
+
+Il [controllo di coerenza](../../research/national_evidence.py) accetta
+soltanto selezioni compatibili e ripartizioni quadrate. In assenza di prove
+adatte omettere il relativo argomento e segnalare l’assenza in #808.
+Per il ritiro basta una PR sui generatori. Non cambiano frequenze,
+autorizzazioni, copie storiche o pubblicazioni.
+
 ## Controlli ricorrenti per #764 e #761
 
 A ogni rilettura riuscita, il produttore esistente scrive in qualita.json
