@@ -47,6 +47,8 @@ on:
       - 'tests/test_taranto_successors.py'
       - 'scripts/review_quarantines_914.py'
       - 'scripts/review_candidate_receipts.py'
+      - 'scripts/review_word_continuations.py'
+      - 'tests/test_word_continuations.py'
       - 'scripts/review_word_candidates.py'
       - 'scripts/review_current_holds.py'
       - 'scripts/paired_edition_alignment.py'
@@ -114,6 +116,8 @@ on:
       - 'tests/test_taranto_successors.py'
       - 'scripts/review_quarantines_914.py'
       - 'scripts/review_candidate_receipts.py'
+      - 'scripts/review_word_continuations.py'
+      - 'tests/test_word_continuations.py'
       - 'scripts/review_word_candidates.py'
       - 'scripts/review_current_holds.py'
       - 'scripts/paired_edition_alignment.py'
@@ -246,7 +250,7 @@ jobs:
           exit "$status"
 
   replay-916:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[replay-916]') || contains(github.event.head_commit.message, '[recover-52385071265]') || contains(github.event.head_commit.message, '[images-52385071265]') || contains(github.event.head_commit.message, '[word-52393971951]'))
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[replay-916]') || contains(github.event.head_commit.message, '[recover-52385071265]') || contains(github.event.head_commit.message, '[images-52385071265]') || contains(github.event.head_commit.message, '[word-52393971951]') || contains(github.event.head_commit.message, '[word-continuations]'))
     runs-on: ubuntu-latest
     environment: evidence-archive
     timeout-minutes: 20
@@ -279,6 +283,8 @@ jobs:
         run: |
           if [[ "${{ contains(github.event.head_commit.message, '[images-52385071265]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/image_candidate_evidence.py
+          elif [[ "${{ contains(github.event.head_commit.message, '[word-continuations]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/review_word_continuations.py
           elif [[ "${{ contains(github.event.head_commit.message, '[word-52393971951]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/review_word_candidates.py
           elif [[ "${{ contains(github.event.head_commit.message, '[recover-52385071265]') }}" == true ]]; then

@@ -41,6 +41,7 @@ INDEPENDENT_READBACKS = (
     "scripts/fiscal_minimal_review.py",
     "scripts/fiscal_spacing.py",
     "scripts/image_candidate_evidence.py",
+    "scripts/review_word_continuations.py",
     "scripts/review_word_candidates.py",
     "scripts/review_current_holds.py",
     "scripts/paired_edition_alignment.py",
