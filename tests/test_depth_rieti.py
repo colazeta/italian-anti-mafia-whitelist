@@ -292,3 +292,150 @@ def test_comparison_respects_direct_dates_and_prior_veto(check, pair, latest):
                    "listed_collision", "layout_issues", "formula_excluded_rows", "numeric_code",
                    "applicant_formulas", "text_listing_rows"):
         assert stats[reason] == 1
+
+
+def _physical(check, docs, monkeypatch):
+    from test_recover_five_cells import Store
+    from white_list_archive.publishing import companies
+    import fiscal_remaining as f
+    store = Store()
+    items = {}
+    for raw, (source, cid) in zip(docs, f.PAIRS["rieti"], strict=True):
+        url = f"https://example.org/{cid}.xlsx"
+        pin = dict(sha256=sha256(raw).hexdigest(), byte_size=len(raw), url=url)
+        proof = dict(pin, resource_url=url, resolved_url=url, captured_at="2026-12-21T11:00:00Z")
+        receipt = dict(pin, capture_id=cid, source_key=source, catalogue_record_sha256="b"*64)
+        items[cid] = (pin, proof, receipt, raw)
+    monkeypatch.setattr(f, "pins", lambda area: [x[0] for x in items.values()])
+    monkeypatch.setattr(f, "load_catalogued_capture", lambda cat, source_key, capture_id: items[capture_id][1:3])
+    store.read_verified = lambda manifest: next(x[3] for x in items.values() if manifest == x[1])
+    item = dict(authority_key="rieti", reference_date="2026-12-21", coverage="documentary_only",
+                sha256=pin["sha256"], source_url=pin["url"], digest_basis="raw",
+                presences=check._APPROVED, population_scope="applicant", source_key="rieti-observed-20261221")
+    monkeypatch.setattr(f, "RIETI_SELECTION", companies.digest(companies.encode(item)))
+    trace = {}
+    baseline = f.replay(store, "rieti", [item])
+    rows = f.replay(store, "rieti", [item], trace=trace)
+    assert rows == baseline and not store.creations
+    return f, store, trace, rows
+
+
+def test_separate_fields_have_exact_physical_evidence_and_readback(check, pair, monkeypatch, capsys):
+    import gzip
+    import json
+
+    def change(tab):
+        tab["C15"], tab["D15"] = "Partita IVA", "Codice fiscale"
+        for i in range(16, 31):
+            tab[f"C{i}"] = _code(400+i)
+            tab[f"D{i}"] = 12345678903
+
+    f, store, trace, rows = _physical(check, pair(applicant=change), monkeypatch)
+    assert rows[0]["identifier_field_raw"] == _code(416)
+    first = f.retain_rieti(store, trace, rows)
+    assert not first["reused"] and first["added_cf"] == first["added_vat"] == 15
+    assert first["newly_valid"] == first["publications"] == 0
+    key, = store.creations
+    saved = json.loads(gzip.decompress(store.bodies[key]))
+    assert saved["headers"]["cf"] == dict(cell="D15", text="Codice fiscale")
+    assert saved["headers"]["vat"] == dict(cell="C15", text="Partita IVA")
+    assert saved["positions"][0] == dict(rows=[16], fields=[
+        dict(role="cf", cells=["D16"], literal="12345678903", raw=12345678903),
+        dict(role="vat", cells=["C16"], literal=_code(416), raw=_code(416))])
+    assert "Request" not in repr(saved) and not saved["publication_approved"]
+    assert f.retain_rieti(store, trace, rows) == dict(first, reused=True)
+    assert store.creations == [key] and "12345678903" not in repr(first) + repr(capsys.readouterr())
+    store.bodies[key] = gzip.compress(b"other")
+    with pytest.raises(ValueError):
+        f.retain_rieti(store, trace, rows)
+
+
+def test_roles_and_missing_values_are_never_transferred_between_cells(check, pair, monkeypatch):
+    def change(tab):
+        tab["C16"], tab["D16"] = "RSSMRA85T10A562S", "RSSMRA85T10A562S"
+        tab["C17"], tab["D17"] = 1234567890, _code(101)
+        tab["C18"], tab["D18"] = 12345678903, "12345678903 extra"
+        tab["C18"].number_format = "0.00"
+        tab["C19"], tab["D19"] = 12345678903, None
+        tab["C20"], tab["D20"] = _code(111)+" "+_code(110), "12345678901"
+
+    f, store, trace, rows = _physical(check, pair(applicant=change), monkeypatch)
+    labels, positions, counts = f._rieti_fields(trace, rows)
+    by_row = {p["rows"][0]: [v["role"] for v in p["fields"]] for p in positions}
+    assert by_row[16] == ["cf"] and by_row[17] == ["vat"]
+    assert 18 not in by_row and 20 not in by_row
+    assert by_row[19] == ["cf"] and by_row[21] == ["cf", "vat"]
+    assert counts["newly_valid"] == 1
+    assert f.retain_rieti(store, trace, rows)["newly_valid"] is None
+    assert f._literal("cf", 12345678903, ["C1", "C4"], {"C1": "12345678903"}) is None
+    assert f._literal("vat", 12345678903, ["C1"], {"C1": "12345678903.0"}) is None
+    assert f._literal("vat", 12345678903.0, ["C1"], {"C1": "12345678903"}) is None
+
+
+def test_repeated_application_retains_both_locators_once(check, pair, monkeypatch):
+    monkeypatch.setitem(check._SHAPE, "applicant", (31, 1, 13, 17, 13, 16))
+
+    def repeat(tab):
+        tab.append([c.value for c in tab[16]])
+
+    f, store, trace, rows = _physical(check, pair(applicant=repeat), monkeypatch)
+    _, positions, counts = f._rieti_fields(trace, rows)
+    assert len(positions) == counts["cf"] == counts["vat"] == 15
+    assert positions[0]["rows"] == [16, 31]
+    assert [v["cells"] for v in positions[0]["fields"]] == [["C16", "C31"], ["D16", "D31"]]
+
+    def disagree(tab):
+        repeat(tab)
+        tab["D31"] = _code(420)
+
+    with pytest.raises(ValueError):
+        _physical(check, pair(applicant=disagree), monkeypatch)
+
+
+@pytest.mark.parametrize("defect", ["scope", "projection", "receipt", "label", "cell", "formula", "order"])
+def test_changed_projection_or_lineage_cannot_retain_columns(check, pair, monkeypatch, defect):
+    def change(tab):
+        if defect == "cell":
+            tab.row_dimensions[16].hidden = True
+        if defect == "formula":
+            tab["D16"] = "=1+1"
+
+    with pytest.raises(ValueError):
+        f, store, trace, rows = _physical(check, pair(applicant=change), monkeypatch)
+        if defect == "scope":
+            trace["item"]["source_key"] = "other"
+        if defect == "projection":
+            rows[1]["identifier_field_raw"] += " "
+        if defect == "receipt":
+            trace["receipt"]["capture_id"] = "other"
+        if defect == "label":
+            trace["hidden"].add((trace["header"], trace["columns"]["tax_code"]))
+        if defect == "order":
+            rows.reverse()
+        f.retain_rieti(store, trace, rows)
+    if defect not in {"cell", "formula"}:
+        assert not store.creations
+
+
+def test_rieti_columns_only_on_single_verified_push(check, monkeypatch, tmp_path):
+    import json
+    from white_list_archive.semantic import brescia_replay as runner
+    path = tmp_path / "push.json"
+    repo, ref, sha = "colazeta/italian-anti-mafia-whitelist", "refs/heads/main", "a" * 40
+    for key, value in dict(REPOSITORY=repo, JOB="protected-pairs", EVENT_NAME="push", REF=ref,
+                           SHA=sha, EVENT_PATH=str(path)).items():
+        monkeypatch.setenv("GITHUB_" + key, value)
+
+    def invoke(msg):
+        path.write_text(json.dumps(dict(after=sha, ref=ref, repository=dict(full_name=repo),
+                                        head_commit=dict(id=sha, message=msg))))
+        return runner._rieti_trace(msg)
+
+    assert invoke("normal") is None
+    assert invoke("Read\n\n[rieti-columns]") == {}
+    for msg in ("[rieti-columns] [word-cells]", "[rieti-columns] [rieti-columns]", "a[rieti-columns]"):
+        with pytest.raises(SystemExit):
+            invoke(msg)
+    monkeypatch.setenv("GITHUB_SHA", "b"*40)
+    with pytest.raises(SystemExit):
+        invoke("[rieti-columns]")

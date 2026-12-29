@@ -186,9 +186,12 @@ def _integer_literals(clean):
         sheet = ET.fromstring(archive.read("xl/worksheets/sheet1.xml"))
         styles = ET.fromstring(archive.read("xl/styles.xml"))
     numbers = {x.get("numFmtId"): x.get("formatCode") for x in styles.findall("{*}numFmts/{*}numFmt")}
-    allowed = {str(i) for i, x in enumerate(styles.find("{*}cellXfs"))
-               if numbers.get(x.get("numFmtId", "0"), x.get("numFmtId", "0")) in
-               {"0", "1", "49", "General", "@", "00000000000"}}
+    allowed = set()
+    for i, style in enumerate(styles.find("{*}cellXfs")):
+        fmt = style.get("numFmtId", "0")
+        if ((fmt not in numbers and fmt in {"0", "1", "49"})
+                or numbers.get(fmt) in {"0", "General", "@", "00000000000"}):
+            allowed.add(str(i))
     return {c.get("r"): c.findtext("{*}v") for c in sheet.iterfind(".//{*}c")
             if c.get("t", "n") == "n" and c.get("s", "0") in allowed
             and c.find("{*}f") is None and len(c.findall("{*}v")) == 1
@@ -221,7 +224,7 @@ def _rieti_fields(trace, rows):
     columns, header = trace["columns"], trace["header"]
     require(columns["name"] == 0 and columns["registered_office"] == 1)
     roles = {"cf": columns["tax_code"], "vat": columns["vat_number"]}
-    require(not any((header, j) in trace["hidden"] for j in columns.values()))
+    require(not any((header, j) in trace["hidden"] for j in (0, 1, *roles.values())))
     integers = _integer_literals(trace["clean"])
     labels = {role: dict(cell=f"{chr(65+j)}{header+1}", text=trace["labels"][j])
               for role, j in roles.items()}
@@ -233,13 +236,13 @@ def _rieti_fields(trace, rows):
         retained = []
         for n, (role, column) in enumerate(roles.items(), 1):
             addresses = [f"{chr(65+column)}{i+1}" for i, _ in group]
-            values = [values[n] for _, values in group]
+            values = [physical[n] for _, physical in group]
             if any(type(value) is not type(values[0]) for value in values):
                 continue
             field = _literal(role, values[0], addresses, integers)
             if field:
                 retained.append(field)
-                counts[role] += not before[role+"_valid"]
+                counts[role] += not before[role + "_valid"]
         if retained:
             fields.append(dict(rows=[i+1 for i, _ in group], fields=retained))
             counts["newly_valid"] += not before["valid_rows"]
@@ -268,7 +271,6 @@ def retain_rieti(store, trace, supplement):
                    catalogue_record_sha256=receipt["catalogue_record_sha256"],
                    sheet="xl/worksheets/sheet1.xml", headers=labels, positions=fields,
                    binding_approved=False, publication_approved=False)
-    snapshot, reused = _retain(store, payload)
     # Do not expose a small increase or make a small remainder recoverable.
     old = fiscal.measure(rows)
 
@@ -277,7 +279,9 @@ def retain_rieti(store, trace, supplement):
         require(0 <= delta <= total)
         return None if 0 < delta < 10 or 0 < total-delta < 10 else delta
 
-    return dict(presences=len(rows), snapshot=snapshot, reused=reused, publications=0,
-                added_cf=gain("cf", len(rows)-old["cf_valid"]),
-                added_vat=gain("vat", len(rows)-old["vat_valid"]),
-                newly_valid=gain("newly_valid", len(rows)-old["valid_rows"]))
+    report = dict(presences=len(rows), publications=0,
+                  added_cf=gain("cf", len(rows) - old["cf_valid"]),
+                  added_vat=gain("vat", len(rows) - old["vat_valid"]),
+                  newly_valid=gain("newly_valid", len(rows) - old["valid_rows"]))
+    snapshot, reused = _retain(store, payload)
+    return dict(report, snapshot=snapshot, reused=reused)
