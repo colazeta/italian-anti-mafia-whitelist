@@ -109,3 +109,94 @@ riservare il margine ai percorsi necessari. Il limite di 64 MB giornalieri
 riguarda le sole riletture #501. Preservare i cursori storici, le autorizzazioni
 originarie di Cosenza e i controlli di Lodi e Milano. Non duplicare comandi o
 ripristinare privilegi temporanei. Un ripristino primario non prova indipendenza.
+
+## Mandato Persistent del 28 dicembre 2026
+
+Il [repository ufficiale](https://github.com/colazeta/italian-anti-mafia-whitelist)
+è la memoria condivisa. La verifica di produzione riguarda il
+[dominio pubblico](https://colazeta.github.io/italian-anti-mafia-whitelist/).
+Il titolare assegna anche la scelta delle prossime azioni, l'analisi dei rischi,
+la misurazione dei risultati e la verifica indipendente. Il limite del singolo
+ciclo periodico indicato sopra riguarda lo scheduler. In una sessione Persistent
+attiva proseguire finché resta un intervento autorizzato, concretamente
+realizzabile e significativo. Usare l'attesa della CI per i fronti indipendenti.
+Lasciare il monitoraggio ricorrente ai servizi esistenti, verificandone gli
+esiti senza duplicarli.
+
+### Metodo di lavoro e passaggio di consegne
+
+Prima di modificare file leggere le istruzioni anche annidate, [README](../../README.md),
+[contributi](../../CONTRIBUTING.md), [indice](../README.md), [regole](../project-rules.md),
+i riferimenti operativi sopra indicati e le decisioni metodologiche collegate.
+Esaminare branch remoti e worktree, modifiche non registrate, PR aperte e recenti,
+issue, commenti, esecuzioni per evento e tentativo, artefatti, protezioni, storico e
+Pages. Iniziare da #808, #795, #765, #764, #759, #760, #723, #721, #704, #701,
+#501, #380, #225, #163 e #16. Seguire i collegamenti e i nuovi tracker. Confrontare
+lavori e responsabili per autorità, ruolo, versione, prodotto e file. L'assenza
+di una PR non libera automaticamente il perimetro.
+
+Per ogni ostacolo isolare la causa, contare autorità, documenti e osservazioni
+esposte, valutare alternative, correggere la classe di errore e aggiungere un
+test di regressione anche negativo. Confrontare gli stessi ingressi prima e dopo,
+poi aggiornare documenti, #808 e tracker interessati. Riprendere dal prossimo
+intervento a maggiore impatto, anche dopo un merge o una pubblicazione.
+Un diniego, una quota esaurita o un'istruttoria ferma bloccano solo il relativo
+percorso. Riusare prove ancora valide. Non aggirare rifiuti HTTP o restrizioni
+delle fonti. Mai cancellare o sovrascrivere lavoro altrui. Per costi, azioni
+distruttive, privilegi e nuove esposizioni riservare la decisione al titolare.
+
+Coordinare in parallelo acquisizioni, lettori, qualità, identità, provenienza,
+frontend, infrastruttura e verifica indipendente su file distinti. Un solo
+integratore ricontrolla subito prima del merge `main`, `robot-state`, coda
+storica, branch, PR, conflitti, revisioni testate, controlli per evento,
+esecuzioni correnti e in attesa. Una nuova esecuzione può sostituirne una
+pendente anche con cancellazione del lavoro attivo disabilitata. Preservare
+ogni lavoro in coda e fare il merge delle PR di competenza sullo SHA atteso
+quando tutti i controlli applicabili sono passati. Niente approvazioni
+ripetute per il medesimo perimetro. Niente force push, controlli disattivati
+o esiti positivi dedotti da prove mancanti.
+
+### Matrice di accettazione
+
+Per lo stato corrente usare il [riscontro nazionale](codex-transition.md), le
+[code](operational-queues.md) e l'ultima iterazione verificata in #808.
+Per ogni riga riportare copertura, prova, residuo, difficoltà e azione successiva.
+Rivalutare l'ordine in base al rischio e al numero di casi risolvibili.
+
+| Priorità e obiettivo | Condizione da dimostrare | Evidenza e gestione dei residui |
+|---|---|---|
+| P0 · integrità e continuità | Ogni prodotto corrisponde al manifest, ogni aggiornamento è recuperabile e riproducibile | Confrontare selettore, impronte, dimensioni, conteggi e registro storico. Preservare l'ultima versione valida e riprendere i delta verificati |
+| P1 · perimetro e acquisizione | Ciascuna delle 106 autorità è verificata nel proprio regime. Ogni fonte accessibile ha un percorso automatico documentato | Inventario per serie con ID, territorio, URL, formato, lettore, frequenza, ultimo tentativo, ultimo successo e versione ufficiale. Distinguere fonte invariata, mancato aggiornamento documentato, variazione, indisponibilità, rifiuto ed errore del robot |
+| P1 · tempestività | Ogni edizione lavorabile è trattata dalla più vecchia, con obiettivo ordinario di consegna entro 48 ore dalla validabilità | Misurare separatamente rilevazione, acquisizione, estrazione, validazione, decisione, distribuzione e verifica online. Segnalare le fasi senza data o prova |
+| P2 · consultabilità | Ogni presenza verificata e autorizzata ha la propria scheda, ogni altra presenza ha un motivo e una prossima azione | Separare dato leggibile, estratto da riconciliare, riconciliato da validare, privo di decisione, autorizzato da distribuire, assente, illeggibile e non pubblicabile. Verificare anche le autorità con schede parziali |
+| P3 · denominazioni | Nessuna omissione recuperabile e autorizzata nell'edizione ammessa | Riscontrare celle e sezioni, grafia della fonte e normalizzazione. Nessun riporto da altra edizione. Applicare la [decisione Savona](../publication/societa/supplements/savona-2026-12-23.md) soltanto ai derivati esatti autorizzati |
+| P3 · fiscalità | Ogni caso lavorabile è verificato sul campo originario | Separare codice fiscale, partita IVA, campo non qualificato, esiti formali, valori multipli, ambigui, assenti, non estraibili o non pubblicabili. Conservare zeri iniziali. Un controllo formale non prova l'identità |
+| P4 · estrazione e quarantene | Per ogni coorte ogni scarto è classificato e ogni recupero verificato sui medesimi byte | Provare tabelle, formati Office, HTML, pagine, immagini e OCR con casi positivi e negativi. Misurare confidenza e disaccordi. Conservare rifiuti, valori grezzi e versioni dei lettori. Non promuovere risultati incerti |
+| P5 · provenienza | Ogni osservazione è localizzata al livello realmente dimostrabile | [Censimento](../research/national-semantic-census.md) con ricevuta, impronta, versione, pagina, foglio, tabella, sezione, riga, cella, regola e trasformazioni dei campi dove disponibili. Escludere coordinate dedotte dal solo ordine |
+| P6 · archivio e riconciliazione | Ogni edizione recuperabile è conservata e versionata. Ogni collegamento ha evidenza, regola e livello di confidenza | Distinguere byte, contenuto, osservazioni, rettifiche, cambio di nome, cambio di identità e provvedimenti. Mai inferire cessazioni, irregolarità, interdittive o infiltrazioni dall'assenza |
+| P7 · frontend | Registro, ricerca autorizzata, filtri, ordinamento, schede, territori, fonti, variazioni, copertura e download sono consultabili e coerenti | Confrontare prima e dopo a 320, 360, 390, 768, 1280 e 1440 px. Provare tastiera, focus, contrasto, dati assenti, tempi, byte, scorrimento e WCAG 2.2 AA per i criteri misurati. Registrare limiti e riscontro online |
+| P8 · automazioni e sostenibilità | Tutte le funzioni essenziali sono coperte, riprendibili e utilizzabili senza servizi a pagamento | Verificare evento, orario e fuso, permessi, dipendenze, costi, durata, concorrenza, tentativi, recupero, finestre attese e mancate. Preferire aggiornamenti incrementali, idempotenti e cache verificabili. Misurare separatamente l'indipendenza da Neon |
+| Continuità | Una nuova sessione può riprendere dal repository e dalle prove condivise | Registrare revisione verificata, ultimo esito, blocco e condizioni di ripresa, responsabilità concorrenti, comando e criterio di accettazione successivi |
+
+### Rendiconto al titolare
+
+Comunicare in italiano risultati significativi, regressioni, fasi concluse
+e decisioni riservate. Usare una tabella prima, dopo, variazione, obiettivo
+o residuo. Mantenere visibili autorità con schede, presenze consultabili,
+denominazioni mancanti, minimizzate, identificativi irrisolti, provenienze
+mancanti, aggiornamenti arretrati e quarantene. Per ogni indicatore conservare
+definizione, popolazione, numeratore, denominatore, revisione, data, procedura
+e limiti. Per ogni tempo dare numerosità, mediana, 95° percentile e casi esclusi.
+Nessuna percentuale globale di completamento. Isolare i cambi di popolazione
+dall'effetto delle correzioni. Un esito tecnico privato non incrementa la
+copertura online. Registrare in ordine progetto, implementazione, prove locali,
+CI, merge, elaborazione, distribuzione e verifica effettiva.
+
+Per decisioni omogenee preparare un solo dossier con motivo, regola, numero di
+posizioni, informazioni coinvolte, beneficio, rischi, canali, misura proposta,
+rettifica e perimetro esatto. Nel frattempo continuare sugli altri fronti.
+A conclusione produrre sintesi, inventario individuale, confronto e limiti
+per tutti gli obiettivi, collegamenti a PR, commit, test ed esecuzioni,
+criticità residue, decisioni, manutenzione e valutazione di autonomia.
+Preferire JSON e CSV riproducibili, report e cruscotto aggregati. Una
+limitazione esterna va documentata con le prove e condizioni di riesame.
