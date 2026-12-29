@@ -36,3 +36,34 @@ prima di riprovare. Non avviare altre acquisizioni per produrre questa prova.
 Riprodurre le prove sintetiche con `pytest -q tests/test_archived_positions.py`. Nell'esecuzione protetta verificare la revisione del codice, il tentativo e il manifest. Una serie respinta compare in `failed` e resta in `held` per la parte non localizzata. Ispezionare separatamente selezione, disponibilità dell'originale e confronto fisico. Per ogni serie la somma di `already_covered`, `delegated`, `held`, `replayed_row` e `replayed_page` deve uguagliare `records`. Le serie assegnate al lettore ordinario rimangono a suo carico anche in assenza del suo risultato.
 
 L'eventuale incremento sullo stesso registro è limitato a `replayed_row` e `replayed_page`. I contatori `source_rows`, `pdf_rows`, `name_cells` e `identifier_cells` descrivono appartenenze o dettagli già compresi. Non sommarli alle osservazioni. I valori individuali e le coordinate restano nel processo protetto. Nessuna autorizzazione, promozione o modifica al sito. Per il ripristino rimuovere l'invocazione con una PR verificata, conservando i precedenti esiti.
+
+## Censimento indipendente degli originali già acquisiti
+
+Lo stesso marcatore chiede anche una rilettura completa delle serie affidate
+al censimento ordinario. La loro popolazione rimane distinta dalle dieci in
+tabella. L'indice di dimensioni [506e681e](https://github.com/colazeta/italian-anti-mafia-whitelist/tree/506e681e4b7ac85ac57ede4c2845612c982216d1)
+è vincolato sia al commit sia all'impronta di `state.json`. Si legge come
+dato, senza checkout. Non far dipendere la disponibilità dello storico
+dalla possibilità di scaricare oggi la stessa risorsa.
+
+Prima di interrogare il deposito verificare il manifest del registro, la
+selezione storica e il collegamento di ciascuna impronta al documento
+conservato. Per la parte ordinaria il limite della prova è di 90 oggetti
+e 80.000.000 byte complessivi, con un massimo di 8.000.000 byte per oggetto.
+Qualsiasi cambio di indice, insieme dei lettori o superamento dei limiti
+richiede un nuovo riscontro prima di cambiare i vincoli. Ogni oggetto è
+richiesto una volta per impronta con dimensione esatta. La lettura non
+stabilisce da sola chi abbia operato la prima acquisizione.
+
+Il processo figlio rilegge soltanto le copie temporanee con la normale
+opzione `--originals`, senza credenziali e senza fallback HTTP. Il risultato
+deve quadrare per autorità, registro, popolazione e numero di serie. Si
+conservano in log i soli saldi e gli stessi ambiti pubblici del censimento.
+Controllare `Offline originals`, `Combined position coverage` e
+`Position backlog by scope`. Una copia mancante lascia la posizione sospesa
+e invalida il successo del job. In un job interamente riuscito si può usare
+questa rilevazione in alternativa a quella pubblica per lo stesso registro,
+mai in somma. Solo per i dieci ambiti interamente privi di lettore si può
+aggiungere il saldo `Archive locations` dopo i controlli in
+[transizione Codex](../operations/codex-transition.md). L'esito riguarda le
+edizioni storiche, indipendentemente dallo stato odierno delle fonti.

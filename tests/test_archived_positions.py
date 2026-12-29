@@ -224,3 +224,101 @@ def test_lodi_checks_each_physical_membership(tmp_path, monkeypatch):
     members[1]["source_row"] = 3
     with pytest.raises(ValueError, match="membership"):
         ap._lodi(path, False, batch)
+
+
+def test_offline_archive_pins_are_bounded_by_exact_registry_and_index(audit, monkeypatch):
+    cfg = dict(source_key="test-a", sha256="d"*64, parser="p", reference_date="2026-10-10",
+               authority_key="test", population_scope="listed", register_key="test",
+               resource_url="https://example.test/t")
+    entry = dict(byte_size=40, resolved_url=cfg["resource_url"], sha256=cfg["sha256"],
+                 archived_sha256=cfg["sha256"])
+
+    def raw(**changes):
+        robot = dict(authority_key="test", resources={cfg["resource_url"]: dict(entry, **changes)})
+        index = json.dumps(dict(robots=dict(test=robot))).encode()
+        monkeypatch.setattr(audit, "INDEX_SHA", sha256(index).hexdigest())
+        return index
+
+    monkeypatch.setattr(audit, "replay_module", lambda c: "reader")
+    meta = dict(cfg)
+    assert audit._originals([cfg], [meta], raw()) == {cfg["sha256"]: 40}
+    second = dict(cfg, source_key="test-b")
+    assert audit._originals([cfg, second], [meta, second], raw()) == {cfg["sha256"]: 40}
+    for key, v in (("authority_key", "z"), ("parser", "t"), ("reference_date", "stale"),
+                   ("population_scope", "other"), ("sha256", "e"*64)):
+        with pytest.raises(ValueError):
+            audit._originals([cfg], [dict(meta, **{key: v})], raw())
+    for bad in (dict(byte_size=True), dict(byte_size=8_000_001), dict(byte_size=0),
+                dict(archived_sha256="b"*64), dict(resolved_url="https://elsewhere.test/")):
+        with pytest.raises(ValueError):
+            audit._originals([cfg], [meta], raw(**bad))
+    with pytest.raises(ValueError):
+        audit._originals([cfg], [meta], raw()+b" ")
+    with pytest.raises(ValueError):
+        audit._originals([cfg], [meta, meta], raw())
+    monkeypatch.setattr(audit, "replay_module", lambda c: None)
+    with pytest.raises(ValueError):
+        audit._originals([cfg], [meta], raw())
+
+
+def test_stage_verifies_bytes_without_retries_or_unverified_files(tmp_path, audit):
+    store = Mock()
+    store.read_verified.side_effect = [OSError("private"), b"no", b"y", b"ok"]
+    sizes = dict.fromkeys(["a"*64, "b"*64, "c"*64, sha256(b"ok").hexdigest()], 2)
+    profile = audit._stage(store, sizes, tmp_path)
+    assert profile == dict(objects_requested=4, objects_verified=1, bytes_verified=2)
+    assert store.read_verified.call_count == len(sizes)
+    file, = tmp_path.iterdir()
+    assert file.read_bytes() == b"ok"
+    assert file.name == sha256(b"ok").hexdigest()
+    store.client.list_objects.assert_not_called()
+
+
+def test_offline_replay_isolated_cli_and_no_protected_output(audit, tmp_path, monkeypatch, capsys):
+    import subprocess
+
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "synthetic-private")
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", "synthetic-path")
+    result = SimpleNamespace(returncode=0, stdout=(
+        b"synthetic-private\nCombined position coverage {\"observed\": 4}\n"
+        b"Position backlog by scope []\n"))
+    child = Mock(return_value=result)
+    monkeypatch.setattr(subprocess, "run", child)
+    assert audit._offline_report("registry.json", tmp_path) == ({"observed": 4}, [])
+    args, kwargs = child.call_args
+    assert args[0][-2:] == ["--originals", str(tmp_path)]
+    assert set(kwargs["env"]) == {"PATH", "PYTHONPATH", "TMPDIR", "HOME", "LANG"}
+    assert kwargs["capture_output"]
+    for result.returncode, result.stdout in ((1, b"synthetic-private"), (0, b""), (0, result.stdout*2)):
+        with pytest.raises(ValueError):
+            audit._offline_report("registry.json", tmp_path)
+    assert not any(capsys.readouterr())
+
+
+def test_offline_summary_checks_every_scope_and_temporary_cleanup(audit, monkeypatch, tmp_path):
+    monkeypatch.syspath_prepend(str(Path(".").resolve()))
+    cfg = dict(authority_key="test", register_key="test", population_scope="listed")
+    entry = dict(**cfg, source_key="test-listed", expected_source_rows=2)
+    monkeypatch.setattr(audit, "_selection", lambda _: ([entry], [entry], {}))
+    monkeypatch.setattr(audit, "_originals", lambda *_: {"a"*64: 20})
+    folders = []
+
+    def stage(store, sizes, folder):
+        folders.append(folder)
+        (folder/"proof").write_text("private")
+        return {"objects_verified": 1}
+
+    monkeypatch.setattr(audit, "_stage", stage)
+    combined = dict(observed=0, derived=0, replayed_row=2, replayed_page=0, unavailable=0)
+    scope = dict(**cfg, **combined, series=1, denominator=2, unavailable_by_reason={})
+    monkeypatch.setattr(audit, "_offline_report", lambda *args: (combined, [scope]))
+    _, verified, rows = audit.offline(None, "local", b"")
+    assert verified == combined and rows == [scope]
+    scope["unreviewed"] = 1
+    with pytest.raises(ValueError):
+        audit.offline(None, "local", b"")
+    del scope["unreviewed"]
+    scope["replayed_row"] = 1
+    with pytest.raises(ValueError):
+        audit.offline(None, "local", b"")
+    assert all(not d.exists() for d in folders)

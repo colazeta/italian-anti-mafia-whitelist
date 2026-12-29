@@ -110,6 +110,11 @@ Chiavi comuni per ogni file JSON
   come `combined`. La partizione segue il registro storico. Una serie mista
   conserva un solo ruolo. L’assenza di un’autorità da quel registro rimane
   distinta da zero localizzazioni.
+  In alternativa usare gli stessi due saldi prodotti dal job
+  `protected-pairs` su main con il marcatore [di rilettura in archivio](../research/archived-table-positions.md).
+  Esigere tutti gli originali verificati nel riepilogo `Offline originals`,
+  il medesimo registro e l'esito positivo dell'intero job. Scegliere una
+  sola prova semantica per confronto, senza cumulare cicli o ambiti.
 - `archive`. Solo in aggiunta a `semantic`, dal job `protected-pairs` di
   National fiscal audit usare `Archive locations` come `result`. Ogni serie
   deve essere l’unica del suo ambito ed essere interamente senza riscontro
