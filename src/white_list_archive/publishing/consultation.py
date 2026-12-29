@@ -1,12 +1,13 @@
 """One reviewed, all-or-nothing documentary view outside the national name index."""
 from collections import defaultdict
 from datetime import date
+from hashlib import sha256
 from html import escape, unescape
 import json
 from pathlib import Path
 import re
 
-from . import companies, presences
+from . import presences
 
 # The signed-off scope is a canonical *whole* projection. No per-name fingerprints.
 REVIEW = Path("docs/publication/consultazione/2026-12-29.md")
@@ -33,7 +34,7 @@ def authorised():
     if ACTIVE:
         _require(REVIEW.is_file() and not REVIEW.is_symlink())
         decision = REVIEW.read_bytes()
-        _require(companies.digest(decision) == REVIEW_SHA and 0 < SIZE <= LIMIT
+        _require(sha256(decision).hexdigest() == REVIEW_SHA and 0 < SIZE <= LIMIT
                  and all(re.fullmatch("[a-f0-9]{64}", digest) and decision.count(digest.encode()) == 1
                          for digest in (RECEIPT, NATIONAL, INDEX, BASE)))
     return ACTIVE
@@ -101,9 +102,9 @@ Un’assenza non dimostra l’esclusione dall’elenco.</p>
 """.encode()
 
 
-def project(raw, national):
+def project(raw, national, corporate_name):
     """Apply the exact receipt before parsing. No administrative status may leave this view."""
-    _require(type(raw) is bytes and len(raw) == SIZE and companies.digest(raw) == RECEIPT)
+    _require(type(raw) is bytes and len(raw) == SIZE and sha256(raw).hexdigest() == RECEIPT)
     sources = _sources(national)
     origins = defaultdict(list)
     for key, source in sources.items():
@@ -115,7 +116,7 @@ def project(raw, national):
     groups = defaultdict(list)
     for row in rows:
         name = row["name"]
-        form = companies.corporate_name(name)
+        form = corporate_name(name)
         _require(form and form[1] == name)
         origin = {k: v for k, v in row.items() if k != "name"}
         key, = origins[presences.encode(origin)]
@@ -128,7 +129,7 @@ def project(raw, national):
     return pages
 
 
-def _readback(national, pages):
+def _readback(national, pages, corporate_name):
     """Recover the five permitted fields and prove every rendered byte, including links."""
     sources = _sources(national)
     _require(0 < len(pages) <= COUNT // 10 and pages.keys() <= sources.keys())
@@ -139,7 +140,7 @@ def _readback(national, pages):
         counts[key] = len(names)
         rows.extend(dict(_origin(sources[key]), name=name) for name in names)
     raw = presences.encode(dict(schema_version=1, observations=sorted(rows, key=presences.encode)))
-    _require(pages == project(raw, national))
+    _require(pages == project(raw, national, corporate_name))
     return counts
 
 
@@ -171,20 +172,20 @@ def validated_partition(national, index, minimal):
     return _baseline(national, minimal, presences.fingerprint(index))
 
 
-def local(root, national, base, index_sha, *, required=False):
+def local(root, national, base, index_sha, corporate_name, *, required=False):
     """Rebuild the public counts only from pages present in the validated site."""
     directory = Path(root) / "data" / FOLDER
     _require(not directory.is_symlink())
     if not directory.exists():
         _require(not required)
         return base
-    _require(directory.is_dir() and companies.digest(base) == BASE)
+    _require(directory.is_dir() and sha256(base).hexdigest() == BASE)
     pages = {}
     for path in directory.iterdir():
         _require(path.is_file() and not path.is_symlink() and path.suffix == ".html"
                  and path.stat().st_size <= LIMIT)
         pages[path.stem] = path.read_bytes()
-    counts = _readback(national, pages)
+    counts = _readback(national, pages, corporate_name)
     result = json.loads(base)
     result.update(corporate=result["corporate"] + COUNT, minimal=result["minimal"] - COUNT,
                   consultation=dict(sha256=RECEIPT, counts=counts))
@@ -200,11 +201,11 @@ def paths(minimal):
     return [f"data/{FOLDER}/{key}.html" for key in sorted(minimal.get("consultation", {}).get("counts", {}))]
 
 
-def online(national, minimal, index_sha, read):
+def online(national, minimal, index_sha, corporate_name, read):
     """Validate all linked publisher-hosted documents and return the original ledger."""
     if "consultation" not in minimal:
         return presences.encode(minimal)
     base, counts = _baseline(national, minimal, index_sha)
     pages = {Path(path).stem: read(path, LIMIT) for path in paths(minimal)}
-    _require(_readback(national, pages) == counts)
+    _require(_readback(national, pages, corporate_name) == counts)
     return presences.encode(base)

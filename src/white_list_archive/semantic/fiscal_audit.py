@@ -345,7 +345,7 @@ def access_snapshot(raw, coverage):
         updated = json.loads(data)
         if presences.encode(updated) != data or "consultation" not in updated:
             return None
-        original = consultation.online(json.loads(raw), updated, consultation.INDEX,
+        original = consultation.online(json.loads(raw), updated, consultation.INDEX, companies.corporate_name,
                                        lambda path, limit: download(PAGES_URL + path, limit))
         if sha256(original).hexdigest() != consultation.BASE:
             return None

@@ -49,13 +49,13 @@ def prepared(tmp_path, monkeypatch):
     monkeypatch.setattr(view, "RECEIPT", companies.digest(raw))
     monkeypatch.setattr(view, "SIZE", len(raw))
     sign_fixture(tmp_path, monkeypatch)
-    pages = view.project(raw, national)
+    pages = view.project(raw, national, companies.corporate_name)
     target = tmp_path / "data" / "consultazione"
     target.mkdir(parents=True)
     for k, body in pages.items():
         (target / (k+".html")).write_bytes(body)
     prior = presences.encode(base)
-    updated = json.loads(view.local(tmp_path, national, prior, view.INDEX, required=True))
+    updated = json.loads(view.local(tmp_path, national, prior, view.INDEX, companies.corporate_name, required=True))
     return raw, national, index, prior, updated, pages
 
 
@@ -71,12 +71,12 @@ def test_reversible_delivery_and_complete_readback(prepared, tmp_path, monkeypat
     counts, records = access_audit.partition(national, index, minimal)
     assert counts["corporate"] == 43 and sorted(r[-2] for r in records) == [21, 22]
     assert access_audit.partition(national, index, json.loads(base))[0]["corporate"] == 0
-    assert view.online(national, minimal, view.INDEX, lambda name, size: (tmp_path/name).read_bytes()) == base
+    assert view.online(national, minimal, view.INDEX, companies.corporate_name, lambda name, size: (tmp_path/name).read_bytes()) == base
     with pytest.raises(ValueError):
-        view.online(national, minimal, view.INDEX, lambda name, size: b'<h2>fake</h2>')
+        view.online(national, minimal, view.INDEX, companies.corporate_name, lambda name, size: b'<h2>fake</h2>')
     monkeypatch.setattr(view, "ACTIVE", False)
     with pytest.raises(ValueError):
-        view.local(tmp_path, national, base, view.INDEX)
+        view.local(tmp_path, national, base, view.INDEX, companies.corporate_name)
 
 
 @pytest.mark.parametrize("drift", ["field", "role", "day", "url", "extra", "name", "unknown", "omitted", "small",
@@ -109,13 +109,13 @@ def test_hold_every_page_on_any_drift(prepared, tmp_path, monkeypatch, drift):
         proposal["observations"].sort(key=presences.encode)
         modified = presences.encode(proposal)
         with pytest.raises(ValueError):
-            view.project(modified, national)
+            view.project(modified, national, companies.corporate_name)
         # Even with a new receipt the ordinary structural checks must still hold.
         monkeypatch.setattr(view, "RECEIPT", companies.digest(modified))
         monkeypatch.setattr(view, "SIZE", len(modified))
         sign_fixture(tmp_path, monkeypatch)
         with pytest.raises(ValueError):
-            view.project(modified, national)
+            view.project(modified, national, companies.corporate_name)
         return
     if drift == "missing":
         path.unlink()
@@ -140,14 +140,14 @@ def test_hold_every_page_on_any_drift(prepared, tmp_path, monkeypatch, drift):
     elif drift == "baseline":
         base += b" "
     with pytest.raises(ValueError):
-        view.local(tmp_path, national, base, presences.fingerprint(index), required=True)
+        view.local(tmp_path, national, base, presences.fingerprint(index), companies.corporate_name, required=True)
 
 
 def test_separated_handoff_preserves_ordinary_previews(tmp_path):
     base = b"original"
-    assert view.local(tmp_path, {}, base, "") == base
+    assert view.local(tmp_path, {}, base, "", companies.corporate_name) == base
     with pytest.raises(ValueError):
-        view.local(tmp_path, {}, base, "", required=True)
+        view.local(tmp_path, {}, base, "", companies.corporate_name, required=True)
     with pytest.raises(ValueError):
         ci.prepare_consultation(tmp_path / "out")
 

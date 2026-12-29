@@ -304,9 +304,10 @@ def presence_files(root, companies):
     from .minimal_positions import render
     files = exports('data/publication', registry)
     from .consultation import local
+    from .companies import corporate_name
     index = (root/'data/companies.json').read_bytes()
     base = render('data/publication', registry, json.loads(index))
-    files['minime.json'] = local(root, json.loads(files['presenze.json']), base, hashlib.sha256(index).hexdigest())
+    files['minime.json'] = local(root, json.loads(files['presenze.json']), base, hashlib.sha256(index).hexdigest(), corporate_name)
     return files
 
 

@@ -372,9 +372,10 @@ def checked_payload(state, output, revision, run):
     companies = json.loads(live("companies.json", 200_000_000))
     validate_index(companies)
     minimal = live("minime.json", 2_000_000)
+    from white_list_archive.publishing.companies import corporate_name
     from white_list_archive.publishing import consultation
     published = json.loads(minimal)
-    original = consultation.online(national, published, hashes["companies.json"],
+    original = consultation.online(national, published, hashes["companies.json"], corporate_name,
         lambda route, limit: snapshot.download(f"{snapshot.PAGES_URL}{route}?audit={run}", limit))
     if (minimal != presences.encode(published) or render(folder, registry, companies) != original):
         raise ValueError("Minimal register mismatch")

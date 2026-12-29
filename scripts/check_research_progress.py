@@ -21,8 +21,9 @@ def main():
     companies = json.loads(download(PAGES_URL+"data/companies.json", 100000000))
     series = national["series"]
     hidden = sum(sum(g["cells"].values()) for g in minimal["series"].values())
+    from white_list_archive.publishing.companies import corporate_name
     from white_list_archive.publishing import consultation, access_audit
-    consultation.online(national, minimal, presences.fingerprint(companies),
+    consultation.online(national, minimal, presences.fingerprint(companies), corporate_name,
                         lambda path, limit: download(PAGES_URL + path, limit))
     counts, records = access_audit.partition(national, companies, minimal)
     rows = counts["corporate"]

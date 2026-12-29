@@ -12,7 +12,7 @@ import time
 from urllib.error import HTTPError, URLError
 
 from white_list_archive.publishing import public_snapshot as snapshot
-from white_list_archive.publishing.companies import digest, encode, project, summary, validate
+from white_list_archive.publishing.companies import corporate_name, digest, encode, project, summary, validate
 
 ROOT = Path('docs/publication/societa')
 TRIALS = Path('data/publication/archive_trials')
@@ -563,8 +563,8 @@ def prepare_consultation(directory):
             packed = read_private(store, key, consultation.SIZE + 65536)
             with gzip.GzipFile(fileobj=BytesIO(packed)) as f:
                 raw = f.read(consultation.SIZE + 1)
-            pages = consultation.project(raw, national)
-            consultation._readback(national, pages)
+            pages = consultation.project(raw, national, corporate_name)
+            consultation._readback(national, pages, corporate_name)
     except (Exception, SystemExit):
         raise ValueError("Documentary handoff unavailable") from None
     finally:
@@ -1475,7 +1475,8 @@ def build(preview=False, site=SITE):
     active = consultation.authorised()
     if preview and (site/'data'/consultation.FOLDER).exists():
         raise ValueError("Protected handoff not allowed in a preview")
-    minimal = consultation.local(site, national, minimal, result["sha256"], required=active and not preview)
+    minimal = consultation.local(site, national, minimal, result["sha256"], corporate_name,
+                                 required=active and not preview)
     dest = site/'data/companies.json'
     if dest.is_symlink():
         raise ValueError('Unexpected index path')
@@ -1559,7 +1560,7 @@ def confirm(expected, attempts=6):
                 from white_list_archive.publishing import consultation
                 if consultation.authorised() != ("consultation" in report_min):
                     raise ValueError("Missing or withdrawn documentary release")
-                consultation.online(json.loads(national), report_min, expected["sha256"], read)
+                consultation.online(json.loads(national), report_min, expected["sha256"], corporate_name, read)
                 from white_list_archive.publishing.access_audit import dashboard
                 table = dashboard(json.loads(national), json.loads(body), report_min)
                 print(encode(dict(minimal_verified=minimal_file, corporate=report_min['corporate'],
