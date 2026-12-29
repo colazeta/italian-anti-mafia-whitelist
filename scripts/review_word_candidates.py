@@ -95,7 +95,7 @@ def cohort():
     return profile, cases
 
 
-def verified_input(store, job):
+def _verified_receipt(store, job):
     identity = queue._identity(job, CODE)
     key = queue._key(identity)
     when = store.client.head_object(Bucket=store.config.bucket, Key=key)["LastModified"]
@@ -110,6 +110,11 @@ def verified_input(store, job):
             or proof["publication_approved"] is not False or proof["error_type"] != "RuntimeError"
             or proof["diagnostics"] != {"stage": "registered_reader"}):
         raise ValueError("Different refusal")
+    return identity, proof
+
+
+def verified_input(store, job):
+    identity, proof = _verified_receipt(store, job)
     manifest, _, raw = queue._verified_capture(store, dict(url=job["url"], state=job["capture"]))
     if (proof["capture_id"] != manifest["capture_id"]
             or proof["capture_manifest_sha256"] != queue._digest(manifest)
@@ -161,7 +166,7 @@ def campobasso_table(raw):
     return [table]
 
 
-def chieti_tables(raw):
+def _chieti_xml(raw):
     """Keep the original DocBook table and row boundaries across repeated sectors."""
     if not raw.startswith(legacy.OLE) or len(raw) > legacy.MAX_BYTES:
         raise LayoutError("doc_type")
@@ -174,7 +179,11 @@ def chieti_tables(raw):
         if proc.returncode or not 0 < output.tell() <= legacy.MAX_XML:
             raise LayoutError("doc_conversion")
         output.seek(0)
-        return docbook_tables(output.read(legacy.MAX_XML + 1))
+        return output.read(legacy.MAX_XML + 1)
+
+
+def chieti_tables(raw):
+    return docbook_tables(_chieti_xml(raw))
 
 
 def docbook_tables(xml):
@@ -284,14 +293,15 @@ def _native_cells(raw):
     return _boundaries(rows, story)
 
 
-def _boundaries(rows, story):
+def _boundaries(rows, story, *, width=6):
     """Explicit row terminators and paragraph breaks, independent of DocBook."""
     parts = story.split("\x07")
-    if len(parts) != 7 * len(rows) + 1:
+    stride = width + 1
+    if width not in (6, 7) or len(parts) != stride * len(rows) + 1:
         raise LayoutError("native_markers")
     bound = []
     for i, row in enumerate(rows):
-        first, *cells, last = parts[7 * i:7 * i + 7]
+        first, *cells, last = parts[stride * i:stride * (i + 1)]
         _, boundary, name = first.rpartition("\r")
         if last or (name, *cells) != row:
             raise LayoutError("native_row")

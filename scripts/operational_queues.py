@@ -54,6 +54,7 @@ INDEPENDENT_READBACKS = (
     "scripts/fiscal_spacing.py",
     "scripts/image_candidate_evidence.py",
     "scripts/review_word_continuations.py",
+    "scripts/recover_chieti_history.py",
     "scripts/review_word_candidates.py",
     "scripts/recover_current_holds.py",
     "scripts/recover_five_cells.py",

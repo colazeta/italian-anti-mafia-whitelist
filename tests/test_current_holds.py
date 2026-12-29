@@ -417,6 +417,7 @@ def test_requested_archives_run_without_changing_other_reviews():
     assert calls(review, {"review-52421045221"}) == (0, [holds])
     assert calls(review, {"compare-52418353699", "review-52421045221"}, "--alignment") == (1, [pair, holds])
     assert calls(replay, {"word-52393971951"}) == (0, ["scripts/review_word_candidates.py"])
+    assert calls(replay, {"chieti-word-history"}) == (0, ["scripts/recover_chieti_history.py"])
     assert calls(replay, {"recover-52385071265"}) == (0, ["scripts/recover_candidate_cells.py"])
     assert calls(replay, {"recover-grids-52385071265"}) == (0, ["scripts/recover_candidate_grids.py"])
     assert calls(replay, {"images-52385071265"}) == (0, ["scripts/image_candidate_evidence.py"])

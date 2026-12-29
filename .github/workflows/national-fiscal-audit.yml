@@ -49,7 +49,9 @@ on:
       - 'scripts/review_quarantines_914.py'
       - 'scripts/review_candidate_receipts.py'
       - 'scripts/review_word_continuations.py'
+      - 'scripts/recover_chieti_history.py'
       - 'tests/test_word_continuations.py'
+      - 'tests/test_recover_chieti_history.py'
       - 'scripts/review_word_candidates.py'
       - 'scripts/review_current_holds.py'
       - 'scripts/recover_current_holds.py'
@@ -160,7 +162,9 @@ on:
       - 'scripts/review_quarantines_914.py'
       - 'scripts/review_candidate_receipts.py'
       - 'scripts/review_word_continuations.py'
+      - 'scripts/recover_chieti_history.py'
       - 'tests/test_word_continuations.py'
+      - 'tests/test_recover_chieti_history.py'
       - 'scripts/review_word_candidates.py'
       - 'scripts/review_current_holds.py'
       - 'scripts/recover_current_holds.py'
@@ -458,7 +462,7 @@ jobs:
           exit "$status"
 
   replay-916:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[replay-916]') || contains(github.event.head_commit.message, '[recover-52385071265]') || contains(github.event.head_commit.message, '[recover-grids-52385071265]') || contains(github.event.head_commit.message, '[images-52385071265]') || contains(github.event.head_commit.message, '[word-52393971951]') || contains(github.event.head_commit.message, '[word-continuations]'))
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[replay-916]') || contains(github.event.head_commit.message, '[recover-52385071265]') || contains(github.event.head_commit.message, '[recover-grids-52385071265]') || contains(github.event.head_commit.message, '[images-52385071265]') || contains(github.event.head_commit.message, '[word-52393971951]') || contains(github.event.head_commit.message, '[word-continuations]') || contains(github.event.head_commit.message, '[chieti-word-history]'))
     runs-on: ubuntu-latest
     environment: evidence-archive
     timeout-minutes: 20
@@ -489,7 +493,9 @@ jobs:
           AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
           AWS_EC2_METADATA_DISABLED: 'true'
         run: |
-          if [[ "${{ contains(github.event.head_commit.message, '[images-52385071265]') }}" == true ]]; then
+          if [[ "${{ contains(github.event.head_commit.message, '[chieti-word-history]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/recover_chieti_history.py
+          elif [[ "${{ contains(github.event.head_commit.message, '[images-52385071265]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/image_candidate_evidence.py
           elif [[ "${{ contains(github.event.head_commit.message, '[word-continuations]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/review_word_continuations.py
