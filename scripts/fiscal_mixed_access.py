@@ -203,11 +203,11 @@ def _partition(private, public):
     return singles, repeated, residual
 
 
-def _classify(residual, groups):
+def _classify(residual, groups, *, positions=None):
     """One reason per occurrence. Broad national signals only veto a candidate."""
     result = Counter()
-    candidates = []
-    for row in residual:
+    candidates, indices = [], []
+    for index, row in enumerate(residual):
         name, code = row["name"], row["identifier_field_raw"]
         if row.get("reader_review"):
             result["reader_review"] += 1
@@ -219,10 +219,18 @@ def _classify(residual, groups):
             result["name_review"] += 1
         else:
             candidates.append((row["source_status"], name, code))
+            indices.append(index)
 
-    for status, _, _, outcome in national._pair_outcomes(groups, candidates):
+    outcomes = national._pair_outcomes(groups, candidates)
+    for index, candidate, match in zip(indices, candidates, outcomes, strict=True):
+        _require(candidate == match[:3])
+        status, _, _, outcome = match
         if outcome == "single_pair" and status == "other_or_unknown":
             outcome = "source_hold"
+        # In-process indices into this residual only. Never return rows, keys or locations.
+        if positions is not None and outcome in {"single_pair", "repeated"}:
+            _require(index not in positions)
+            positions[index] = outcome
         result[outcome] += 1
     _require(result.total() == len(residual) and result.keys() <= set(OUTCOMES))
     return result

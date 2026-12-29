@@ -44,6 +44,15 @@ coorti. Iniziare dall'ultimo commento verificato in #808.
   su una sola selezione storica. Mantenere separati esito dell'accesso alla
   fonte, esistenza dei byte, ricevuta di cattura e localizzazione fisica.
 
+- Per #759 ripartire dalla [prova delle due coorti](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52439244077/job/162217903079).
+  Per la stessa selezione, i marcatori `[access-dossier]` e `[partial-sources]`
+  sul merge riesaminato richiedono rispettivamente il [riesame delle due code](access-dossier.md)
+  e il [riscontro delle serie ad accesso parziale](partial-sources.md).
+  Il job `protected-pairs` prepara i prodotti pubblici una sola volta.
+  Il secondo controllo comprende già quello di `[mixed-access]`.
+  Un valore oscurato resta indeterminato. Anche con esito positivo,
+  verificare separatamente il perimetro di riuso prima di ogni diffusione.
+
 ## Terni group isolation
 
 [Capture evidence from #735](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51959544116/job/160649426035) verifies the byte-identical workbook captured on 26 December for the selection observed on 21 December. Keep both timestamps. Bind the catalogue receipt and exact digest before the group audit. Check #808 for the integrated result.
