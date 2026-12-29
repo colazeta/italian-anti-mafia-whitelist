@@ -74,6 +74,32 @@ Per interrompere il percorso omettere il marcatore e preservare la prova.
 Il trattino indica un ruolo esterno a questo riesame. La data di osservazione
 non stabilisce né la data di edizione né la situazione amministrativa attuale.
 
+## Letterali strutturati di Sondrio e Varese
+
+Il marcatore `[structured-literals]`, presente una sola volta nel push approvato
+di `main`, attiva una proiezione privata aggiuntiva per le sole serie di Sondrio
+e Varese già riconciliate da `fiscal_remaining.paired`. Una duplicazione del
+marcatore interrompe il controllo. Le altre autorità non cambiano.
+
+Una riga viene arricchita soltanto se il valore restituito dal reader è una
+stringa di undici cifre, coincide integralmente con `identifier_field_raw` e
+supera `companies.valid_number`. Il testo originale resta invariato e il campo
+`identifiers` contiene il solo letterale, senza assegnare un tipo CF o IVA.
+Valori numerici nativi, spazi, checksum non validi o forme diverse bloccano il
+job invece di essere corretti o ignorati.
+
+Sul saldo di riferimento, il criterio di accettazione per tutte le 358 righe è:
+`structured` e `confirmed_single` +358, `raw_only` e `recoverable` −358, con
+`valid_rows`, `cf_valid` e `vat_valid` invariati. Sono criteri da verificare nel
+job protetto, non un incremento già misurato. Non cambiano presenze, schede,
+autorizzazioni o prodotti pubblici.
+
+```bash
+PYTHONPATH=src:scripts python -m pytest -q \
+  tests/test_fiscal_structured_literals.py tests/test_fiscal_audit.py \
+  tests/test_depth_sondrio.py tests/test_depth_varese.py tests/test_review_varese.py
+```
+
 ## Riproduzione nel job fiscale
 
 Nel passaggio esistente `protected-pairs` richiamare

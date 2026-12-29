@@ -87,6 +87,22 @@ def cells(value):
 
 
 AREAS = ("ragusa", "rieti", "novara", "la-spezia", "monza-e-della-brianza", "sondrio", "varese")
+STRUCTURED_LITERAL_AREAS = frozenset(("sondrio", "varese"))
+
+
+def literal_structuring_requested(message):
+    count = message.split().count("[structured-literals]")
+    require(count <= 1)
+    return count == 1
+
+
+def _structured_literal(area, value, raw, enabled):
+    if not enabled or area not in STRUCTURED_LITERAL_AREAS:
+        return None
+    require(type(value) is str and raw == value and re.fullmatch(r"[0-9]{11}", value))
+    from white_list_archive.publishing import companies
+    require(companies.valid_number(value))
+    return value
 
 
 def capture_date_matches(item, manifest, receipt):
@@ -102,7 +118,8 @@ def capture_date_matches(item, manifest, receipt):
             and receipt["catalogue_record_sha256"] == "3ec33248ec2f986351daf8beffde737c4b8bf6b228b365c8323333aa21066115")
 
 
-def replay(store, area, series, *, trace=None):
+def replay(store, area, series, *, trace=None, structured_literals=False):
+    require(type(structured_literals) is bool)
     require(trace is None or area == "rieti" and trace == {})
     selected = {s["population_scope"]: s for s in series if s["authority_key"] == area}
     if area in ("sondrio", "varese"):
@@ -168,7 +185,12 @@ def replay(store, area, series, *, trace=None):
         require(item["coverage"] == "documentary_only" and len(entries) == item["presences"])
         for name, value in entries:
             require(isinstance(name, str) and name.strip())
-            output.append(dict(item, name=name, identifier_field_raw=cells(value)))
+            raw = cells(value)
+            row = dict(item, name=name, identifier_field_raw=raw)
+            literal = _structured_literal(area, value, raw, structured_literals)
+            if literal is not None:
+                row["identifiers"] = [literal]
+            output.append(row)
     if trace is not None:
         require(sum(1 for s in series if s["authority_key"] == area) == 1)
         trace.update(item=selected["applicant"], manifest=evidence[-1], receipt=receipts[-1])

@@ -783,16 +783,21 @@ def run(path):
     message = commit.get("message", "")
     rieti_trace = _rieti_trace(message) if trusted else None
     import fiscal_remaining
+    structured_literals = trusted and fiscal_remaining.literal_structuring_requested(message)
     for area in fiscal_remaining.AREAS:
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                options = dict(trace=rieti_trace) if area == "rieti" and rieti_trace is not None else {}
+                options = dict(structured_literals=structured_literals)
+                if area == "rieti" and rieti_trace is not None:
+                    options["trace"] = rieti_trace
                 added = fiscal_remaining.replay(field_source, area, current, **options)
         except Exception as exc:
             import traceback
             lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
                      if f.filename == fiscal_remaining.__file__]
             print("Series held", area, type(exc).__name__, lines)
+            if structured_literals and area in fiscal_remaining.STRUCTURED_LITERAL_AREAS:
+                blocked.append("structured-literals-" + area)
             continue
         supplement.extend(added)
         print("Series audited", area, len(added))
