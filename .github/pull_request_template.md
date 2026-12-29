@@ -20,7 +20,7 @@
 - [ ] Raw source values and immutable content identity are preserved.
 - [ ] Temporal and provenance semantics remain explicit.
 - [ ] Tests cover the new behaviour or data invariant.
-- [ ] Relevant documentation was updated.
+- [ ] Relevant documentation was updated, or an eligible infrastructure-only change links its required follow-up documentation PR.
 - [ ] Every new persistent CSV/JSON under `data/` is listed in `data/catalog.csv`.
 - [ ] Row-level/personal-data dissemination implications were considered where relevant.
 - [ ] Frozen release semantics are not silently reinterpreted.

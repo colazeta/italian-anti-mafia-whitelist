@@ -13,6 +13,12 @@ The project treats code, data and documentation as one reproducible research sys
 7. Merge only after CI is green.
 8. Verify the post-merge `main` run.
 
+## Proportionate documentation and validation
+
+Editorial-only corrections that change no rule or meaning may use the documentation governance tests as their focused local suite; required CI still applies. Infrastructure-only changes that do not affect data, source meaning, parser behaviour, geography, privacy, storage, workflow semantics, public interfaces, or releases may link a follow-up documentation PR instead of including that update in the original PR. The original PR must describe the required follow-up, and the change is not complete until it lands.
+
+Changes to persistent data, source meaning, parser routing or contracts, semantic mapping, geography, storage, workflow semantics, privacy, public interfaces, or releases always update the relevant documentation in the same PR. Persistent data also updates `data/catalog.csv` in that PR.
+
 ## Data changes
 
 A PR adding or changing persistent data must state:
