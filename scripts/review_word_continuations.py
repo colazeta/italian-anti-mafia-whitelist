@@ -343,10 +343,14 @@ def main():
     try:
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
         head = event["head_commit"]
+        message = head["message"]
         if (event["ref"] != "refs/heads/main" or event["after"] != revision or head["id"] != revision
-                or "[word-continuations]" not in head["message"]
-                or any(tag in head["message"] for tag in (
-                    "[word-52393971951]", "[images-52385071265]", "[recover-52385071265]", "[replay-916]"))):
+                or event["repository"]["full_name"] != os.environ["GITHUB_REPOSITORY"]
+                or message.split().count("[word-continuations]") != 1
+                or message.count("[word-continuations]") != 1
+                or any(tag in message for tag in (
+                    "[word-52393971951]", "[images-52385071265]", "[recover-52385071265]",
+                    "[recover-grids-52385071265]", "[replay-916]"))):
             return 1
         with open(os.devnull, "w") as stream, redirect_stdout(stream), redirect_stderr(stream):
             config = prior.StoreConfig.from_env()

@@ -231,6 +231,7 @@ def test_unknown_snapshot_revision_or_document_never_accepted(review):
 @pytest.mark.parametrize("defect", [
     "none", "ref", "event", "repository", "job", "revision", "after", "head", "event_ref",
     "marker", "conflict", "empty", "wrong_receipt", "promoted", "failed", "error",
+    "grids", "duplicate", "embedded", "event_repository",
 ])
 def test_only_separate_protected_marker_can_open_the_store(review, monkeypatch, tmp_path, capsys, defect):
     import review_candidate_receipts as prior
@@ -246,7 +247,14 @@ def test_only_separate_protected_marker_can_open_the_store(review, monkeypatch, 
     message = "" if defect == "marker" else "[word-continuations]"
     if defect == "conflict":
         message += " [word-52393971951]"
+    if defect == "grids":
+        message += " [recover-grids-52385071265]"
+    if defect == "duplicate":
+        message += " [word-continuations]"
+    if defect == "embedded":
+        message += "suffix"
     event = dict(ref="other" if defect == "event_ref" else "refs/heads/main",
+                 repository=dict(full_name="other" if defect == "event_repository" else values["REPOSITORY"]),
                  after="a" * 40 if defect == "after" else REVISION,
                  head_commit=dict(id="a" * 40 if defect == "head" else REVISION, message=message))
     path.write_text(json.dumps(event))
@@ -266,7 +274,8 @@ def test_only_separate_protected_marker_can_open_the_store(review, monkeypatch, 
     monkeypatch.setattr(prior, "client_for", Mock())
     monkeypatch.setattr(review, "run", run)
     assert review.main() == int(defect != "none")
-    if defect in bad or defect in {"after", "head", "event_ref", "marker", "conflict"}:
+    if defect in bad or defect in {"after", "head", "event_ref", "marker", "conflict",
+                                   "grids", "duplicate", "embedded", "event_repository"}:
         config.from_env.assert_not_called()
     assert "private" not in repr(capsys.readouterr())
 
