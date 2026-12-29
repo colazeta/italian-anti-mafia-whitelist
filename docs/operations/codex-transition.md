@@ -71,6 +71,12 @@ python research/national_readback.py "$folder" "$folder/riscontro" --delivery "$
 pytest -q tests/test_national_readback.py tests/test_national_quality.py tests/test_verify_quality_snapshot.py
 ```
 
+Per distinguere le date del documento, delle ricevute e delle verifiche
+per ruolo aggiungere `--clocks` allo stesso comando. La [guida alle
+date per serie](series-freshness.md) indica come collegare i metadati
+dei job e la prova di distribuzione senza attribuire una data di
+pubblicazione a partire da un semplice controllo.
+
 Usare la directory prodotta come insieme. Aprire `cruscotto.html` in locale.
 Ordine, filtri e dettaglio per autorità funzionano senza rete. Le prove esterne
 restano collegamenti. Per uso senza JavaScript ci sono `riepilogo.md`,
