@@ -359,8 +359,56 @@ def test_only_trusted_main_prepares_the_three_products_before_the_archive():
     workflow = Path(".github/workflows/national-fiscal-audit.yml").read_text()
     job = workflow.split("\n  protected-pairs:", 1)[1].split("\n  review-914:", 1)[0]
     assert "github.event_name != 'pull_request' && github.ref == 'refs/heads/main'" in job
-    assert "if: github.event_name == 'push' && contains(github.event.head_commit.message, '[mixed-access]')" in job
+    requested = " || ".join(f"contains(github.event.head_commit.message, '[{tag}]')"
+                            for tag in ("mixed-access", "partial-sources", "access-dossier"))
+    assert f"if: github.event_name == 'push' && ({requested})" in job
+    assert job.count("python scripts/fiscal_mixed_access.py") == 1
     assert job.index("public_snapshot restore") < job.index("python scripts/fiscal_mixed_access.py") < job.index("AWS_ACCESS_KEY_ID")
     for filename in (".github/workflows/reviewed-successors.yml", "scripts/operational_queues.py"):
         text = Path(filename).read_text()
-        assert "scripts/fiscal_mixed_access.py" in text and "scripts/fiscal_access_residue.py" in text
+        for name in ("mixed_access", "access_residue", "partial_sources", "access_dossier"):
+            assert f"scripts/fiscal_{name}.py" in text
+
+
+@pytest.mark.parametrize("drift,blocked", [
+    ("", []), ("count", ["partial-sources"]), ("receipt", ["access-dossier"]),
+    ("decision", ["access-dossier", "partial-sources"]),
+    ("missing", ["access-dossier", "partial-sources"]),
+])
+def test_independent_protected_access_partitions(tmp_path, monkeypatch, capsys, drift, blocked):
+    import fiscal_access_dossier as dossier
+    import fiscal_partial_sources as partial
+    from white_list_archive.semantic.brescia_replay import _selected_diagnostics
+
+    text = "[mixed-access] [partial-sources] [access-dossier]"
+    ref, repo, revision = "refs/heads/main", "colazeta/italian-anti-mafia-whitelist", "1" * 40
+    event = tmp_path / "push.json"
+    event.write_text(json.dumps(dict(ref=ref, repository=dict(full_name=repo), after=revision,
+                                     head_commit=dict(id=revision, message=text))))
+    for k, v in dict(REPOSITORY=repo, JOB="protected-pairs", EVENT_NAME="push", REF=ref,
+                     SHA=revision, EVENT_PATH=str(event)).items():
+        monkeypatch.setenv("GITHUB_" + k, v)
+    common = dict(status="compared", detailed=85088, writes=0, recoverable_cards=None, decision_only_cards=None,
+                  publication_approved=drift == "decision")
+    one = dict(common, rows=268, dossier_review=70, source_review=198, selected=2401,
+               series=18, receipt_rows=266-(drift == "receipt"), national_series=188,
+               outcomes=dict.fromkeys(dossier.OUTCOMES))
+    two = dict(common, series=6, selected=2518, cards=921, one_to_one=509, approvals=0,
+               equal_multiplicity=412, minimal=1597, single_pair=112, repeated=521-(drift == "count"),
+               publications=0, headings=dict.fromkeys(partial.SINGLE), reasons=dict.fromkeys(partial.REPEATED))
+    if drift == "missing":
+        one.pop("outcomes")
+        two.pop("reasons")
+    monkeypatch.setattr(audit, "run", lambda *args: pytest.fail("duplicate mixed review"))
+    monkeypatch.setattr(dossier, "run", lambda *args: one)
+    monkeypatch.setattr(partial, "run", lambda *args: two)
+    assert _selected_diagnostics(text, None, None, [], [], []) == blocked
+    out = capsys.readouterr().out
+    assert out.count("Access dossier") == out.count("Partial sources") == 1
+    for env in ("EVENT_NAME", "REF", "SHA", "REPOSITORY", "JOB"):
+        with monkeypatch.context() as m:
+            m.setenv("GITHUB_" + env, "unexpected")
+            with pytest.raises(SystemExit, match="Unverified"):
+                _selected_diagnostics(text, None, None, [], [], [])
+    with pytest.raises(SystemExit, match="Unverified"):
+        _selected_diagnostics(text+" [partial-sources]", None, None, [], [], [])

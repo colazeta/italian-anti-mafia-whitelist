@@ -202,8 +202,8 @@ jobs:
             bash scripts/install_ci_ubuntu_packages.sh poppler-utils
           fi
           command -v pdftotext && command -v pdfinfo
-      - name: Verify the three pinned public products before the mixed cohort comparison
-        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[mixed-access]')
+      - name: Verify the three pinned public products once before the access comparisons
+        if: github.event_name == 'push' && (contains(github.event.head_commit.message, '[mixed-access]') || contains(github.event.head_commit.message, '[partial-sources]') || contains(github.event.head_commit.message, '[access-dossier]'))
         run: PYTHONPATH=src:scripts python scripts/fiscal_mixed_access.py "$RUNNER_TEMP/selected/registry.json"
       - name: Pin the public archive size index for the requested offline position check
         if: github.event_name == 'push' && contains(github.event.head_commit.message, '[archive-locations]')

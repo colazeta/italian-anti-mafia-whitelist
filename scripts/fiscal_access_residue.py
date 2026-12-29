@@ -166,7 +166,7 @@ def _screen(row):
     return None
 
 
-def _classify(targets, groups):
+def _classify(targets, groups, *, reviews=None):
     results = {k: Counter() for k in targets}
     candidates = []
     for source, item in targets.items():
@@ -192,6 +192,8 @@ def _classify(targets, groups):
                 outcome = "dossier_review"
             else:
                 outcome = "source_review"
+        if reviews is not None and outcome in ("source_review", "dossier_review"):
+            reviews.append((source, name, code, outcome))
         results[source][outcome] += 1
     _require(all(c.total() == targets[k]["presences"] and c.keys() <= set(OUTCOMES) for k, c in results.items()))
     return sum(results.values(), Counter())

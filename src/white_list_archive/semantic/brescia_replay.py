@@ -191,7 +191,8 @@ def _selected_diagnostics(message, store, path, current, supplement, cagliari):
                         decision_only_cards=None, writes=0, recoverable_cards=None)
         if (report.get("publication_approved") is not False or not expected.items() <= report.items()):
             blocked.append("access-residue")
-    if "[mixed-access]" in message:
+    markers = message.split()
+    if "[mixed-access]" in markers and "[partial-sources]" not in markers:
         import fiscal_mixed_access
 
         report = fiscal_mixed_access.run(store, path, current, supplement)
@@ -201,6 +202,47 @@ def _selected_diagnostics(message, store, path, current, supplement, cagliari):
                         recoverable_cards=None)
         if (report.get("publication_approved") is not False or not expected.items() <= report.items()):
             blocked.append("mixed-access")
+    if "[partial-sources]" in markers or "[access-dossier]" in markers:
+        # The two reviews use different cohorts, share the staged products and
+        # publish no card count. A failed gate does not suppress its sibling.
+        blocked.extend(_access_groups(markers, store, path, current, supplement))
+    return blocked
+
+
+def _access_groups(markers, store, path, current, supplement):
+    head = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+    repo = "colazeta/italian-anti-mafia-whitelist"
+    if (os.getenv("GITHUB_REPOSITORY") != repo or head["repository"]["full_name"] != repo
+            or os.getenv("GITHUB_JOB") != "protected-pairs" or os.getenv("GITHUB_EVENT_NAME") != "push"
+            or os.getenv("GITHUB_REF") != "refs/heads/main" or head["ref"] != "refs/heads/main"
+            or not head["after"] or head["after"] != os.getenv("GITHUB_SHA")
+            or head["head_commit"]["id"] != head["after"] or head["head_commit"]["message"].split() != markers
+            or any(markers.count(key) > 1 for key in ("[access-dossier]", "[partial-sources]"))):
+        raise SystemExit("Unverified access comparison")
+    blocked = []
+    common = dict(status="compared", detailed=85088, writes=0,
+                  decision_only_cards=None, recoverable_cards=None)
+    if "[access-dossier]" in markers:
+        import fiscal_access_dossier
+
+        report = fiscal_access_dossier.run(store, path, current, supplement)
+        print("Access dossier", json.dumps(report, sort_keys=True))
+        expected = dict(common, rows=268, dossier_review=70, source_review=198, selected=2401,
+                        series=18, receipt_rows=266, national_series=188)
+        if (report.get("publication_approved") is not False or not expected.items() <= report.items()
+                or set(report.get("outcomes", {})) != set(fiscal_access_dossier.OUTCOMES)):
+            blocked.append("access-dossier")
+    if "[partial-sources]" in markers:
+        import fiscal_partial_sources
+
+        report = fiscal_partial_sources.run(store, path, current, supplement)
+        print("Partial sources", json.dumps(report, sort_keys=True))
+        expected = dict(common, series=6, selected=2518, cards=921, one_to_one=509, approvals=0,
+                        equal_multiplicity=412, minimal=1597, single_pair=112, repeated=521, publications=0)
+        if (report.get("publication_approved") is not False or not expected.items() <= report.items()
+                or set(report.get("headings", {})) != set(fiscal_partial_sources.SINGLE)
+                or set(report.get("reasons", {})) != set(fiscal_partial_sources.REPEATED)):
+            blocked.append("partial-sources")
     return blocked
 
 
