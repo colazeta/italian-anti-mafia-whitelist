@@ -461,3 +461,33 @@ Le coppie non certificano la completezza, l’identità dell’impresa o
 l’edizione. Ogni quarantena resta in vigore. Un eventuale revert
 revisionato rimuove il percorso e preserva le prove private immutabili.
 Test locale con `PYTHONPATH=src pytest -q tests/test_candidate_receipts.py tests/test_recover_candidate_cells.py`.
+
+### Ripresa senza riscrivere le prove già conservate
+
+Il [primo passaggio](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52411527115/job/162124489362)
+ha conservato 4.096 coppie in otto documenti ed è fallito su due controlli
+di struttura. Due PDF hanno dato zero coppie e altri due attendono la
+verifica delle immagini. Le quattordici quarantene restano attive.
+
+Per riprendere usare il medesimo marcatore di recupero su un aggiornamento
+verificato dello script. Il job verifica da capo ricevute, originali e
+impronte di tutti i documenti. Le otto copie immutabili v1 devono esistere,
+essere rileggibili e corrispondere a contenuto, revisione, acquisizione e
+ricevuta. Non vengono ricalcolate né riscritte. Le eventuali nuove coppie
+vanno in copie separate v2, esclusivamente nel deposito privato.
+
+- Sassari legge prima le celle fisiche di tutti i fogli. Formattazioni vuote
+  fuori dal rettangolo non sono dati. Celle non vuote oltre i limiti bloccano
+  il documento, come un tracciato non univoco. Formule e valori numerici
+  nei tre campi iniziali restano sospesi.
+- Foggia conserva le posizioni fisiche reali, esige la stessa intestazione
+  esplicita una volta per pagina ed esclude il prefisso. Ascoli Piceno
+  richiede etichette adiacenti nello stesso modulo a due colonne, con il
+  solo eventuale indirizzo intermedio. Gorizia verifica anche intestazioni
+  spezzate su due righe contigue della stessa griglia.
+
+Richiedere `failures=0`, `reused_pairs=4096`, `promotions=0`. Distinguere
+`new_pairs` dalle copie rilette e controllare i residui documento per
+documento. Nessuna autorizzazione di rilascio, correzione dei lettori
+ordinari o sostituzione delle ricevute di rifiuto. Il ripristino del codice
+tramite PR lascia sia le copie v1 sia le eventuali v2 recuperabili.
