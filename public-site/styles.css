@@ -74,7 +74,7 @@ button,a,input,select,summary{-webkit-tap-highlight-color:transparent}
 a{color:var(--accent);text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 a:hover{text-decoration-thickness:2px}
 :focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-:is(h1,.section-title,#pos-results-title,.content):focus-visible{outline:none}
+:is(h1,.section-title,.content):focus-visible{outline:none}
 ::selection{background:var(--accent);color:var(--on-accent)}
 p{margin:8px 0 12px}
 h1,h2,h3,h4{font:inherit;font-weight:700;margin:0}
@@ -220,6 +220,10 @@ details[open]>summary::after,.fold .open .row-toggle::before{rotate:225deg;margi
 
 /* National register: results */
 #pos-results-title{scroll-margin-top:0}
+#national-panel #pos-results-title:focus-visible{outline:3px solid var(--tab);outline-offset:-3px}
+.pos-balance{min-width:0;color:white;font-size:14px;line-height:1.15;font-variant-numeric:tabular-nums}
+.pos-unit{white-space:nowrap}
+.pos-presences:not(:empty)::before{content:' · '}
 .pos-pager{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 16px;margin:12px 0}
 .pos-pager[hidden]{display:none}
 .pos-pager b{font-size:14px;color:var(--title);font-variant-numeric:tabular-nums}
@@ -943,9 +947,14 @@ body:has(.dossier:modal){overflow:hidden}
 #pos-picker>div:first-child{display:flex;align-items:center;justify-content:space-between;padding:3px 4px 3px 10px;background:var(--caption);color:white}
 #pos-picker #pos-close-picker{min-width:42px;min-height:40px;font-size:21px}
 #pos-lookup{min-height:46px;font-size:16px;box-shadow:var(--pressed);background:var(--surface);color:var(--text);border-radius:0}
+#pos-choice-count:not(:empty){font-size:14px;padding:2px 6px}
+#pos-choice-count:empty,#pos-date-error:empty{position:absolute}
+#pos-choices:empty{display:none}
 #pos-choices{overflow:auto;overscroll-behavior:contain;min-height:0;background:var(--surface);box-shadow:var(--pressed);padding:3px}
 #pos-choices button{display:block;width:100%;text-align:left;padding:8px 12px;min-height:44px;color:var(--text);background:transparent;border:0;border-bottom:1px solid var(--line);font-size:16px}
 #pos-choices button:is(:hover,[aria-pressed=true],:focus-visible){color:white;background:#0a246a;outline-offset:-3px}
+#national-panel #pos-choices button:focus-visible{outline-color:var(--tab)}
+#national-panel :is(#pos-close-picker,.file-title button):focus-visible{outline-color:var(--tab);outline-offset:0}
 body:has(#pos-picker[open]){overflow:hidden}
 #national-panel .pos-more{align-items:center;gap:0 12px}
 #pos-density{display:inline-flex;align-items:center;gap:6px;min-height:44px;border:0;background:none;color:var(--accent);font-size:14px;font-weight:600;padding:0}
@@ -963,6 +972,8 @@ body:has(#pos-picker[open]){overflow:hidden}
 #national-panel #pos-states input{position:static;width:19px;height:19px;padding:0;flex:none;accent-color:#143c82}
 #national-panel #pos-done{width:100%;background:#0a246a;color:white;margin:4px 0 8px;min-height:44px}
 #national-panel #pos-extra input[type=date]{font:14px Arial,sans-serif;min-width:0;padding-inline:6px}
+#pos-date-error{grid-column:1/-1;margin:0;font-size:14px;font-weight:600;color:var(--bad)}
+#pos-extra label:has([aria-invalid=true]){outline:2px solid var(--bad);outline-offset:-2px}
 #national-panel #pos-extra[open]{flex:1 0 100%}
 #national-panel .pos-options label{min-width:0}
 #national-panel .pos-options{flex-wrap:wrap}
@@ -1157,6 +1168,9 @@ body:has(#view-registry.active #national-panel[data-ready]) .statusbar{display:n
   #national-panel[data-ready]:has(.public-banner) :is(.public-banner,#open-archive){display:none}
   .mobile-source-tools{display:flex;gap:5px;flex-wrap:wrap}
   #national-panel .pos-pager{padding-block:0}
+  .pos-balance,#national-panel .pos-balance b{font-size:12px;line-height:1.06}
+  .pos-presences:not(:empty){display:block}
+  .pos-presences:not(:empty)::before{content:none}
   #national-panel #pos-page{width:5ch;min-height:38px;text-align:center;padding:0}
   .menubar>.tab,#more-toggle{font-size:clamp(11px,3.35vw,13px);padding:0;letter-spacing:-.025em}
   .menubar>.tab .pixel,#more-toggle .icon{width:27px;height:27px}
