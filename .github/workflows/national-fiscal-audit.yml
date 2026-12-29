@@ -36,6 +36,8 @@ on:
       - 'data/publication/archive_trials/brindisi-2026-12-18.json'
       - 'scripts/replay_structural_candidates.py'
       - 'scripts/recover_candidate_cells.py'
+      - 'scripts/image_candidate_evidence.py'
+      - 'tests/test_image_candidate_evidence.py'
       - 'src/white_list_archive/parsers/successor_candidates.py'
       - 'src/white_list_archive/parsers/taranto_html.py'
       - 'src/white_list_archive/acquisition/taranto_field_review.py'
@@ -93,6 +95,8 @@ on:
       - 'data/publication/archive_trials/brindisi-2026-12-18.json'
       - 'scripts/replay_structural_candidates.py'
       - 'scripts/recover_candidate_cells.py'
+      - 'scripts/image_candidate_evidence.py'
+      - 'tests/test_image_candidate_evidence.py'
       - 'src/white_list_archive/parsers/successor_candidates.py'
       - 'src/white_list_archive/parsers/taranto_html.py'
       - 'src/white_list_archive/acquisition/taranto_field_review.py'
@@ -200,7 +204,7 @@ jobs:
           fi
 
   replay-916:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[replay-916]') || contains(github.event.head_commit.message, '[recover-52385071265]'))
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[replay-916]') || contains(github.event.head_commit.message, '[recover-52385071265]') || contains(github.event.head_commit.message, '[images-52385071265]'))
     runs-on: ubuntu-latest
     environment: evidence-archive
     timeout-minutes: 20
@@ -214,6 +218,12 @@ jobs:
           python-version: '3.13'
       - run: command -v antiword || (sudo apt-get update && sudo apt-get install -y antiword)
       - run: python -m pip install -e '.[publication,storage,database]'
+      - name: Install local OCR only for the two frozen images
+        if: contains(github.event.head_commit.message, '[images-52385071265]')
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update -qq
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-ita tesseract-ocr-eng
+          dpkg-query -W tesseract-ocr tesseract-ocr-ita tesseract-ocr-eng
       - name: Verify private recovery on the selected frozen refusals
         env:
           EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
@@ -225,7 +235,9 @@ jobs:
           AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
           AWS_EC2_METADATA_DISABLED: 'true'
         run: |
-          if [[ "${{ contains(github.event.head_commit.message, '[recover-52385071265]') }}" == true ]]; then
+          if [[ "${{ contains(github.event.head_commit.message, '[images-52385071265]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/image_candidate_evidence.py
+          elif [[ "${{ contains(github.event.head_commit.message, '[recover-52385071265]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/recover_candidate_cells.py
           else
             PYTHONPATH=src:scripts python scripts/replay_structural_candidates.py
