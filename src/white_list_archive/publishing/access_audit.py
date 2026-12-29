@@ -4,6 +4,8 @@ from collections import Counter
 
 def partition(national, companies, minimal):
     """Return one line per selected series, including zero-count series."""
+    from .consultation import validated_partition
+    prior, separate = validated_partition(national, companies, minimal)
     index = {s['key']: s for s in companies['series']}
     keys = {s['source_key'] for s in national['series']}
     if (len(index) != len(companies['series']) or len(keys) != len(national['series'])
@@ -23,9 +25,11 @@ def partition(national, companies, minimal):
         if kind == 'documentary_only':
             from .documentary_depth import source_cells
             group = index.get(key)
-            if cells != source_cells(source, group):
+            if prior["series"][key]["cells"] != source_cells(source, group):
                 raise ValueError("Invalid documentary partition")
-            count = len(group["rows"]) if group else 0
+            if key in separate and group is not None:
+                raise ValueError("Overlapping consultation channels")
+            count = len(group["rows"]) if group else separate.get(key, 0)
         else:
             company = index.get(key)
             if (kind not in ('national', 'corporate_only') or not company
@@ -58,7 +62,7 @@ def dashboard(national, companies, minimal):
     counts, rows = partition(national, companies, minimal)
     lines = [
         '### Consultabilità per elenco',
-        f"{counts['total']} presenze · {counts['corporate']} schede societarie · "
+        f"{counts['total']} presenze · {counts['corporate']} schede consultabili · "
         f"{counts['minimal']} minimizzate ({counts['documentary_only']} solo documentali, "
         f"{counts['national']} residue nelle serie nazionali).",
         '',

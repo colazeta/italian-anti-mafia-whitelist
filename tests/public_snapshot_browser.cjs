@@ -6,6 +6,17 @@ const {checkOverview}=require('./public_overview.cjs');
 const nationalData=JSON.parse(fs.readFileSync('public-site/data/presenze.json'));
 const corporateSeries=JSON.parse(fs.readFileSync('public-site/data/companies.json')).series;
 const minimalData=JSON.parse(fs.readFileSync('public-site/data/minime.json'));
+const consultation=minimalData.consultation?.counts||{};
+const linkedPages=Object.keys(consultation).length;
+const linkedCards=Object.values(consultation).reduce((a,b)=>a+b,0);
+const pageLink=key=>'data/consultazione/'+key+'.html';
+if(minimalData.consultation){
+  assert.equal(minimalData.consultation.sha256,'cc6f40a5cd091041fe9f52425078abced913cb02a58272ed5b3c304372c7ffa7');
+  assert.equal(linkedCards,43);
+  assert.ok(Object.entries(consultation).every(([key,count])=>Number.isSafeInteger(count)&&count>=10&&
+    nationalData.series.some(s=>s.source_key===key&&s.coverage==='documentary_only'&&s.date_basis==='observation')&&
+    !corporateSeries.some(s=>s.key===key)));
+}
 const documents=nationalData.series.filter(n=>n.coverage==='documentary_only');
 assert.equal(documents.length,46);
 assert.equal(new Set(documents.map(n=>n.authority_key)).size,32);
@@ -108,7 +119,9 @@ for(const n of documents){
     assert.deepEqual(minimalData.series[n.source_key].cells,{});
     continue;
   }
-  assert.deepEqual(minimalData.series[n.source_key].cells,{[n.population_scope==='listed'?'documented_listing':'documented_request']:n.presences});
+  const remaining=n.presences-(consultation[n.source_key]||0);
+  assert.ok(remaining===0||remaining>=10);
+  assert.deepEqual(minimalData.series[n.source_key].cells,remaining?{[n.population_scope==='listed'?'documented_listing':'documented_request']:remaining}:{});
 }
 const selectedSeries=nationalData.series.filter(n=>!documents.includes(n)||corporateSeries.some(s=>s.key===n.source_key)).map(n=>{
   const s=corporateSeries.find(item=>item.key===n.source_key);
@@ -120,8 +133,9 @@ const selectedSeries=nationalData.series.filter(n=>!documents.includes(n)||corpo
   return s;
 });
 const corporateCount=selectedSeries.reduce((sum,s)=>sum+s.rows.length,0);
-const residualCount=nationalData.total-corporateCount;
-assert.equal(minimalData.corporate,corporateCount);
+const residualCount=nationalData.total-corporateCount-linkedCards;
+const expandedRows=corporateCount+residualCount+linkedPages;
+assert.equal(minimalData.corporate,corporateCount+linkedCards);
 assert.equal(minimalData.minimal,residualCount);
 const electoral=JSON.parse(fs.readFileSync('public-site/data/electoral.json'));
 const registry=JSON.parse(fs.readFileSync('public-site/data/registry.json'));
@@ -137,7 +151,7 @@ function visibleFocus(el){
 }
 
 async function checkRegisterNavigation(page,width){
-  const rows=corporateCount+Object.values(minimalData.series).reduce((n,s)=>n+Object.keys(s.cells).length,0);
+  const rows=corporateCount+linkedPages+Object.values(minimalData.series).reduce((n,s)=>n+Object.keys(s.cells).length,0);
   const results=page.getByRole('region',{name:'Risultati della ricerca'});
   const find=page.getByRole('button',{name:'Cerca Prefettura',exact:true});
   const picker=page.locator('#pos-picker'),lookup=picker.getByRole('searchbox');
@@ -177,12 +191,12 @@ async function checkCorporateBoundary(page){
   const size=Number(await page.locator('#pos-size').inputValue());
   const file=page.locator('dialog.dossier[open]');
   for(const [sort,index,ordinal,step] of [
-    ['reverse',residualCount,1,1],['name',corporateCount-1,corporateCount,-1]
+    ['reverse',residualCount+linkedPages,1,1],['name',corporateCount-1,corporateCount,-1]
   ]){
     await page.locator('#pos-sort').selectOption(sort);
     await page.locator('#pos-page').fill(String(Math.floor(index/size)+1));
     await page.locator('#pos-go').click();
-    const row=page.locator('#pos-list details').nth(index%size);
+    const row=page.locator('#pos-list > *').nth(index%size);
     assert.equal(await row.evaluate(el=>el.classList.contains('minimal-card')),false);
     await row.locator('summary').click();
     const read=async()=>(await file.locator('.file-footer small').innerText()).split(' di ').map(dateNumber);
@@ -279,6 +293,16 @@ async function checkCorporateBoundary(page){
       assert.equal(await page.locator('#method-quality').count(),1);
       await page.locator('#q-status').waitFor();
       assert.equal(await page.locator('#q-results details').count(),nationalData.authorities);
+      assert.deepEqual(await page.locator('#q-results .consultation-link').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')).sort()),
+        Object.keys(consultation).map(pageLink).sort());
+      if(linkedPages){
+        await page.locator('#q-consultation').evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+        await page.locator('#q-consultation').check();
+        const places=new Set(documents.filter(s=>consultation[s.source_key]).map(s=>s.authority_key));
+        assert.equal(await page.locator('#q-results details').count(),places.size);
+        assert.equal(await page.locator('#q-results .consultation-link:visible').count(),linkedPages);
+        await page.locator('#q-consultation').uncheck();
+      }
       await page.locator('#q-residual').check();
       const residualPlaces=new Set(nationalData.series.filter(s=>Object.keys(minimalData.series[s.source_key].cells).length).map(s=>s.authority_key));
       assert.equal(await page.locator('#q-results details').count(),residualPlaces.size);
@@ -305,9 +329,11 @@ async function checkCorporateBoundary(page){
       await page.locator('#method-query').clear();
       assert.equal(await page.locator('#method-sources li:visible').count(),await page.locator('#method-sources li').count());
       assert.equal(registryRequests,0,'The method and source index must not fetch the historical file');
-      assert.deepEqual(await page.locator('#method-sources a').evaluateAll(links=>links.map(a=>a.getAttribute('href')).sort()),
+      assert.deepEqual(await page.locator('#method-sources a:not(.consultation-link)').evaluateAll(links=>links.map(a=>a.getAttribute('href')).sort()),
         [...new Set(nationalData.series.map(s=>s.source_url))].sort());
-      const sourceLabels=await page.locator('#method-sources a').allTextContents();
+      assert.deepEqual(await page.locator('#method-sources .consultation-link').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href')).sort()),
+        Object.keys(consultation).map(pageLink).sort());
+      const sourceLabels=await page.locator('#method-sources a:not(.consultation-link)').allTextContents();
       assert.equal(new Set(sourceLabels).size,sourceLabels.length,'Distinct source links require distinct accessible names');
       assert.ok(sourceLabels.some(s=>s.includes('Bologna')&&s.includes('post-sisma')));
       assert.ok(sourceLabels.some(s=>s.includes('Ferrara')&&s.includes('ricostruzione')));
@@ -477,7 +503,7 @@ async function checkCorporateBoundary(page){
         await page.locator('#national-sources '+mobile).click();
       }
       await registryTool('#national-coverage','[data-coverage]');
-      assert.deepEqual((await page.locator('.register-notice div p').first().innerText()).match(/[\d.]+(?= )/g).slice(0,3).map(dateNumber),[corporateCount,residualCount,nationalData.total]);
+      assert.deepEqual((await page.locator('.register-notice div p').first().innerText()).match(/[\d.]+(?= )/g).slice(0,3).map(dateNumber),[corporateCount+linkedCards,residualCount,nationalData.total]);
       await page.keyboard.press('Escape');
       await registryTool('#open-archive','[data-archive]');
       await page.locator('.register-notice button').first().click();
@@ -623,13 +649,16 @@ async function checkCorporateBoundary(page){
       assert.equal(await page.locator('#view-registry .national-sources').count(),1);
       const positions=page.locator('#pos-list details');
       await page.locator('#national-authority').selectOption('latina');
-      assert.equal(await positions.count(),2);
-      assert.match(await page.locator('#pos-count').innerText(),/243 presenze · 2 righe/);
+      const latina=documents.filter(s=>s.authority_key==='latina');
+      const remaining=latina.filter(s=>s.presences!==consultation[s.source_key]).length;
+      const compact=remaining+latina.filter(s=>consultation[s.source_key]).length;
+      assert.equal(await positions.count(),remaining);
+      assert.equal(await page.locator('#pos-count').innerText(),`243 presenze · ${compact} righe compatte`);
       assert.equal(await page.locator('.pos-unit:not(:empty),.pos-presences:not(:empty)').count(),0);
       assert.equal(await positions.first().locator('summary').getAttribute('aria-haspopup'),null);
       await positions.first().locator('summary').click();
       await positions.first().locator('[data-expand-group]').click();
-      assert.equal(await positions.count(),25);
+      assert.equal(await page.locator('#pos-list > *').count(),25);
       assert.ok(await positions.first().locator('summary').evaluate(e=>e===document.activeElement));
       assert.equal(await page.locator('#pos-query').isVisible(),false);
       // A filter entered nationally remains visible when changing territory.
@@ -640,7 +669,7 @@ async function checkCorporateBoundary(page){
       await page.locator('#pos-recover').click();
       assert.ok(await page.locator('#national-authority').evaluate(el=>el===document.activeElement));
       assert.equal(await page.locator('#national-authority').inputValue(),'latina');
-      assert.equal(await positions.count(),2);
+      assert.equal(await positions.count(),remaining);
       await page.locator('#pos-clear').click();
       await page.locator('#pos-extra summary').click();
       await page.locator('#pos-form').selectOption('SRL');
@@ -672,10 +701,10 @@ async function checkCorporateBoundary(page){
       assert.match(await page.locator('#pos-count').innerText(),/^101–200 di /);
       await page.locator('#pos-prev-bottom').click();
       assert.match(await page.locator('#pos-count').innerText(),/^1–100 di /);
-      const lastPositionPage=Math.ceil(nationalData.total/100);
+      const lastPositionPage=Math.ceil(expandedRows/100);
       await page.locator('#pos-page').fill(String(lastPositionPage));
       await page.locator('#pos-go').click();
-      assert.equal(await page.locator('#pos-list summary').count(),nationalData.total-(lastPositionPage-1)*100);
+      assert.equal(await page.locator('#pos-list > *').count(),expandedRows-(lastPositionPage-1)*100);
       assert.equal(await page.locator('#pos-next-bottom').isDisabled(),true);
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
       await page.locator('#pos-clear').click();
@@ -784,7 +813,8 @@ async function checkCorporateBoundary(page){
       assert.ok(banner.includes(nationalData.authorities+' Prefetture'));
       assert.ok((await page.locator('#pos-coverage').innerText()).includes(nationalData.total.toLocaleString('it-IT')+' presenze'));
       assert.ok((await page.locator('#national-sources').textContent()).includes(nationalData.latest.split('-').reverse().join('/')));
-      assert.equal(await page.locator('.national-series li a').count(),nationalData.series.length);
+      assert.equal(await page.locator('.national-series li a:not(.consultation-link)').count(),nationalData.series.length);
+      assert.equal(await page.locator('.national-series li .consultation-link').count(),linkedPages);
       assert.equal(await page.locator('.national-series code').count(),nationalData.series.length);
       await page.locator('#national-sources summary').click();
       assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
@@ -820,7 +850,8 @@ async function checkCorporateBoundary(page){
         const sum=Object.values(expected).reduce((a,[n])=>a+n,0);
         const countLabel=async()=>dateNumber((await page.locator('#national-count').innerText()).split(' ')[0]);
         assert.equal(await countLabel(),sum);
-        assert.equal(await page.locator('#pos-list summary').count(),groups.length);
+        assert.equal(await page.locator('#pos-list summary').count(),groups.filter(g=>consultation[g.source_key]!==g.presences).length);
+        assert.equal(await page.locator('#pos-list .consultation-card').count(),groups.filter(g=>consultation[g.source_key]).length);
         assert.equal(await page.locator('#company-series-filter').isVisible(),groups.length>1);
         assert.equal(await page.locator('#pos-query').isVisible(),false);
         assert.equal(await page.locator('.documentary-note').count(),1);
@@ -836,10 +867,17 @@ async function checkCorporateBoundary(page){
           if(groups.length>1)await page.locator('#company-series').selectOption(row.source_key);
           assert.equal(await countLabel(),count);
           assert.equal(await page.locator('.national-series code').textContent(),row.sha256);
-          assert.equal(await page.locator('.national-series li a').getAttribute('href'),row.source_url);
-          assert.equal(await page.locator('#pos-list summary').count(),1);
-          const summary=await page.locator('#pos-list summary').textContent();
-          assert.ok(summary.includes(role==='listed'?'Iscrizione':'Domanda'));
+          assert.equal(await page.locator('.national-series li a:not(.consultation-link)').getAttribute('href'),row.source_url);
+          const linked=consultation[row.source_key]||0;
+          if(linked){
+            for(const selector of ['#pos-coverage .consultation-link','.national-series .consultation-link','#pos-list .consultation-card']){
+              assert.equal(await page.locator(selector).getAttribute('href'),pageLink(row.source_key));
+              assert.ok((await page.locator(selector).textContent()).includes(linked+' schede'));
+            }
+          }
+          assert.equal(await page.locator('#pos-list summary').count(),Number(count>linked));
+          const summary=await page.locator(count>linked?'#pos-list summary':'#pos-list .consultation-card').textContent();
+          assert.ok(summary.includes(count>linked?(role==='listed'?'Iscrizione':'Domanda'):(role==='listed'?'Elenco iscritte':'Domande')));
           assert.ok(summary.includes(day.split('-').reverse().join('/')));
           assert.ok(await page.locator('#company-csv').isDisabled());
           assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);

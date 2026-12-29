@@ -238,6 +238,9 @@ def validate_artifact(root: Path, *, companies: bool = False, national: bool = F
         expected_files.add("data/statistics.json")
         for name, body in presence_files(root, companies).items():
             expected_files.add('data/'+name)
+            if name == 'minime.json':
+                from .consultation import paths
+                expected_files.update(paths(json.loads(body)))
             if (root/'data'/name).read_bytes() != body:
                 raise ValueError('National presence export mismatch')
     files = {str(p.relative_to(root)) for p in root.rglob("*") if p.is_file()}
@@ -300,7 +303,11 @@ def presence_files(root, companies):
         return preview(registry)
     from .minimal_positions import render
     files = exports('data/publication', registry)
-    files['minime.json'] = render('data/publication', registry, json.loads((root/'data/companies.json').read_bytes()))
+    from .consultation import local
+    from .companies import corporate_name
+    index = (root/'data/companies.json').read_bytes()
+    base = render('data/publication', registry, json.loads(index))
+    files['minime.json'] = local(root, json.loads(files['presenze.json']), base, hashlib.sha256(index).hexdigest(), corporate_name)
     return files
 
 

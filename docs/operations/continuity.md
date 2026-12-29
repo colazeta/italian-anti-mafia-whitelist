@@ -27,8 +27,13 @@ le 36 già conservate. Tenere separati i risultati per documento da quelli
 dei [campi fiscali delle edizioni selezionate](fiscal-word-cells.md).
 Riprendere solo una parte fallita e soltanto con nuove evidenze o correzioni.
 
-Per le 43 osservazioni di #1054 usare la [consegna protetta](access-eligibility.md#conservazione-della-proiezione-esatta).
-Tenere distinta la ricevuta della copia privata dalla decisione sul prodotto e dalla verifica sul sito.
+Per le 43 osservazioni di #1054 e #1066, distinguere la
+[consegna protetta](access-eligibility.md#conservazione-della-proiezione-esatta) dalla
+[decisione per la consultazione puntuale](../publication/consultazione/2026-12-29.md).
+`Public retro portal` può mostrare queste schede solo sul prodotto esatto.
+Verificare le pagine di ogni serie oltre al saldo di `minime.json`.
+Per sospendere seguire la procedura nella decisione. L'indice scaricabile
+e il registro dei confronti storici restano separati.
 
 Per le domande di Rieti del 21 dicembre usare il [recupero per colonna](access-residue.md#rieti--due-colonne-fiscali).
 Mantenere la proiezione storica e computare separatamente il tipo confermato
