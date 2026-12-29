@@ -33,6 +33,13 @@ class Profile(NamedTuple):
 _LABEL = "grid-label-anchor-v1"
 _DATE = "grid-date-anchor-v1"
 _ROW = "grid-table-row-v1"
+_CROSS = "grid-cross-page-field-v2"
+_SECTOR = "grid-sector-field-v2"
+SUPPLEMENT = {
+    "ascoli-piceno-listed": _CROSS, "ascoli-piceno-applicants": _CROSS,
+    "barletta-andria-trani-listed": _SECTOR, "brindisi-listed": _SECTOR,
+    "asti-listed": "grid-positioned-field-v2",
+}
 
 # The approved Edition pins the source bytes and scope. Pin the full projection
 # separately, including source-specific fields excluded from a literal match.
@@ -135,7 +142,213 @@ def _box(page, prefix, anchor):
     return f"{prefix}:x{a}-{b}:y{c}-{d}"
 
 
-def _ascoli(pdf, cfg):
+class Field(NamedTuple):
+    """Only glyphs for this private check. No row text or new record."""
+    page: int
+    width: float
+    height: float
+    position: str
+    glyphs: tuple
+    physical_row: str | None = None
+
+
+def _literal(page, chars, expected, tokens):
+    """Exact printed non-space glyphs, with each token on a single baseline."""
+    lines = defaultdict(list)
+    for c in chars:
+        value = c["text"]
+        if value.isspace():
+            continue
+        a, b, _, d, x, y = c["matrix"]
+        width = c["x1"] - c["x0"]
+        if (len(value) != 1 or a <= 0 or d <= 0 or abs(b) > .001 or width <= 0
+                or not (0 <= c["x0"] < c["x1"] <= page.width and 0 <= c["top"] < c["bottom"] <= page.height)):
+            return None
+        lines[round(page.height - y, 1)].append((value, x, page.height - y, width))
+    glyphs, physical = [], []
+    for _, line in sorted(lines.items()):
+        line.sort(key=lambda c: c[1])
+        for a, b in zip(line, line[1:]):
+            if b[1] - a[1] < .6 * a[3]:
+                return None
+        physical.append(("".join(c[0] for c in line), line))
+        glyphs.extend(line)
+    if not glyphs or "".join(text for text, _ in physical) != "".join(expected.split()):
+        return None
+    for token in tokens:
+        spans = [line[m.start():m.end()] for text, line in physical for m in re.finditer(re.escape(token), text)]
+        if len(spans) != 1 or any(b[1] - a[1] > a[3] + 1.5 for a, b in zip(spans[0], spans[0][1:])):
+            return None
+    return tuple(glyphs)
+
+
+def _label_field(page, p, textmap, start, listed):
+    # Re-read the complete identity on the starting page. Never assume
+    # continuation text or neighbouring records can supply a missing field.
+    opening = (r"Ragione Sociale:\s*(?P<name>.*?)\s+" if listed
+               else r"Azienda:\s*(?P<name>.*?)\s+Sede legale:\s*(?P<office>.*?)\s+")
+    pattern = opening + r"(?P<label>Codice fiscale:)\s*(?P<value>[A-Za-z0-9]{11,16})(?=\s|$)"
+    match = re.compile(pattern, re.S | re.I).match(textmap.as_string, start.start())
+    if not match or not bat._STRICT_IDENTIFIER.fullmatch(match["value"]):
+        return None
+    confirmed = []
+    for target, group in ((start, 0), (match, "label"), (match, "value")):
+        i, j = target.span(group)
+        chars = [c for _, c in textmap.tuples[i:j] if c is not None]
+        value = target[group]
+        glyphs = _literal(page, chars, value, [value] if group == "value" else [])
+        if not glyphs:
+            return None
+        confirmed.extend(glyphs)
+    box = textmap.match_to_dict(match, main_group="value", return_chars=False, return_groups=False)
+    position = _box(page, f"p{p}", box)
+    if position:
+        field = Field(p, page.width, page.height, position, tuple(confirmed))
+        return match["value"], _clean(match["name"]), _clean(match.groupdict().get("office")), field
+
+
+def _sector_field(page, p, t, cells, row, reader):
+    # No date repair, concatenation of neighbouring cells or continuation.
+    id_columns = [i for i in range(2, len(row)) if reader._strict_identifiers(row[i])]
+    date_columns = [i for i in range(3, len(row)) if reader._VALID_DATE.fullmatch(row[i])]
+    if len(id_columns) != 1 or len(date_columns) != 2 or id_columns[0] >= date_columns[0]:
+        return None
+    indices = id_columns + date_columns
+    if reader is brindisi and indices != [3, 4, 5]:
+        return None
+    return measured_field(page, p, t, cells, row, indices)
+
+
+def measured_field(page, p, t, cells, row, indices):
+    """Verify one literal identifier cell with its adjacent dates or status."""
+    rects = [cells[i] for i in indices]
+    if not all(rects):
+        return None
+    left, top, right, bottom = rects[0]
+    if (any(y0 != top or y1 != bottom or not (0 <= x0 < x1 <= page.width and 0 <= y0 < y1 <= page.height)
+            for x0, y0, x1, y1 in rects)
+            or any(a[2] > b[0] for a, b in zip(rects, rects[1:]))):
+        return None
+    confirmed = []
+    for (x0, _, x1, _), i in zip(rects, indices, strict=True):
+        chars = [c for c in page.chars if x0 <= (c["x0"] + c["x1"]) / 2 < x1
+                 and top <= (c["top"] + c["bottom"]) / 2 < bottom]
+        if any(c["x0"] < x0 or c["x1"] > x1 or c["top"] < top or c["bottom"] > bottom
+               for c in chars if not c["text"].isspace()):
+            return None
+        tokens = ([m[0] for m in bat._STRICT_IDENTIFIER.finditer(row[i])] if i == indices[0]
+                  else row[i].split())
+        if not tokens:
+            return None
+        glyphs = _literal(page, chars, row[i], tokens)
+        if not glyphs:
+            return None
+        confirmed.extend(glyphs)
+    position = _box(page, f"p{p}:t{t}", dict(x0=left, x1=right, top=top, bottom=bottom))
+    if position:
+        return Field(p, page.width, page.height, position, tuple(confirmed))
+
+
+def _same_field(row, reader, raw, start, end, status):
+    if not row.get("field") or not row["position"]:
+        return False
+    if reader is brindisi:
+        return True
+    base = row["base"]
+    text = " ".join(base).casefold()
+    renewal = "aggiornamento" in text or "aggiornament o" in text
+    return (bat._identifier_raw([base]) == raw and raw in base[2:] and bat._date_fields(base) == [start, end]
+            and renewal == (status == "renewal_update_in_progress")
+            and all(not bat._identifier_raw([["", "", *c]]) and not bat._date_fields(["", "", "", *c])
+                    and not re.search(r"\d{1,2}[./-]\d{1,2}[./-]\d{2,4}", " ".join(c))
+                    for c in row["continuations"]))
+
+
+def _trace(page):
+    # Independent character codes and PDF text origins. Ignore spaces, never
+    # hidden/shadow text competing for the same coordinates.
+    import pymupdf as fitz
+
+    trace = defaultdict(list)
+    matrix = page.rotation_matrix
+    for span in page.get_texttrace():
+        dx, dy = span["dir"]
+        visible = (span["type"] in (0, 1) and span["opacity"] > 0 and not span["wmode"]
+                   and abs(matrix.a * dx + matrix.c * dy - 1) < .001)
+        for code, glyph, origin, _ in span["chars"]:
+            if 0 <= code <= 0x10ffff and chr(code).isspace():
+                continue
+            x, y = fitz.Point(origin) * matrix if page.rotation else origin
+            trace[round(y)].append((code if visible and glyph > 0 else None, x, y))
+    return trace
+
+
+def _confirms(field, page, trace):
+    if abs(field.width - page.rect.width) > .1 or abs(field.height - page.rect.height) > .1:
+        return False
+    for value, x, y, _ in field.glyphs:
+        matches = [code for k in range(round(y) - 1, round(y) + 2)
+                   for code, x2, y2 in trace.get(k, ()) if abs(x - x2) <= .1 and abs(y - y2) <= .1]
+        if matches != [ord(value)]:
+            return False
+    return bool(field.glyphs)
+
+
+class DocumentGate(ReplayMismatch):
+    """A fixed code, never a parser message or private source text."""
+
+
+def confirm_pdf(body, expected_pages, candidates):
+    import pymupdf as fitz
+
+    by_page = defaultdict(list)
+    rejected = set()
+    for locator, fields in candidates.items():
+        for field in fields:
+            by_page[field.page].append((locator, field))
+    with fitz.open(stream=body, filetype="pdf") as doc:
+        if doc.needs_pass:
+            raise DocumentGate("locked")
+        if doc.page_count != expected_pages:
+            raise DocumentGate("page_count")
+        if doc.is_repaired:
+            raise DocumentGate("repaired")
+        for p, requests in by_page.items():
+            page = doc[p - 1]
+            trace = _trace(page)
+            for locator, field in requests:
+                if not _confirms(field, page, trace):
+                    rejected.add(locator)
+        if doc.is_repaired:
+            raise DocumentGate("repaired")
+    return set(candidates) - rejected
+
+
+def inspect_structure(body, expected_pages):
+    """No glyphs from repaired files. Cross-check the veto on the original bytes."""
+    from contextlib import closing
+    import subprocess
+    import pypdfium2 as pdf
+
+    with closing(pdf.PdfDocument(body)) as document:
+        if (len(document) != expected_pages or pdf.raw.FPDF_GetSecurityHandlerRevision(document) != -1):
+            raise DocumentGate("pdfium_structure")
+        xref = pdf.raw.FPDF_DocumentHasValidCrossReferenceTable(document)
+        if xref not in (0, 1):
+            raise DocumentGate("pdfium_structure")
+    result = subprocess.run(
+        ["pdfinfo", "-"], input=body, timeout=30, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
+    )
+    if (result.returncode or len(result.stdout) > 65536 or len(result.stderr) > 65536
+            or re.findall(rb"^Pages:\s*([0-9]+)\s*$", result.stdout, re.M) != [str(expected_pages).encode()]
+            or re.findall(rb"^Encrypted:\s*(\w+)", result.stdout, re.M) != [b"no"]):
+        raise DocumentGate("poppler_structure")
+    return {"pdfium_xref_valid": bool(xref), "poppler_warnings": bool(result.stderr),
+            "pages_confirmed": expected_pages}
+
+
+def _ascoli(pdf, cfg, evidence=None):
     listed = cfg["population_scope"] == "listed"
     marker = "Ragione Sociale:" if listed else "Azienda:"
     parse = ascoli._parse_listed_block if listed else ascoli._parse_applicant_block
@@ -144,24 +357,32 @@ def _ascoli(pdf, cfg):
     for p, page in enumerate(pdf.pages, 1):
         textmap = page.get_textmap(x_tolerance=2, y_tolerance=3)
         text = textmap.as_string
-        for match in re.finditer(re.escape(marker), text):
+        matches = list(re.finditer(re.escape(marker), text))
+        for match in matches:
             box = textmap.match_to_dict(match, return_chars=False, return_groups=False)
             coordinate = _box(page, f"p{p}", box)
-            starts.append((offset + match.start(), offset + len(text), p, coordinate))
+            field = None
+            if evidence is not None and match is matches[-1]:
+                field = _label_field(page, p, textmap, match, listed)
+            starts.append((offset + match.start(), offset + len(text), p, coordinate, field))
         pages.append(text)
         offset += len(text) + 1
         page.close()
     document = "\n".join(pages)
     if document.count("Aggiornato al " + ascoli._REFERENCE_DATE) != 1:
         raise ReplayMismatch("Ascoli publication marker mismatch")
-    for i, (start, page_end, p, coordinate) in enumerate(starts):
+    for i, (start, page_end, p, coordinate, field) in enumerate(starts):
         end = starts[i + 1][0] if i + 1 < len(starts) else len(document)
         # Reconstruct the approved literal block, including cross-page text.
         # The parser requires a diagnostic ordinal. Discard its locator entirely.
         row = parse(document[start:end], cfg, ordinal=0)
+        signature = _signature(cfg["source_key"], row)
         if document[page_end:end].strip():
+            if (coordinate and field and field[0] == row["identifier_field_raw"]
+                    and field[1] == row["name"] and (listed or field[2] == row["registered_office"])):
+                evidence[signature] = [field[3]]
             coordinate = None
-        yield _signature(cfg["source_key"], row), [(p, coordinate)]
+        yield signature, [(p, coordinate)]
 
 
 def _firenze(page, p):
@@ -229,7 +450,40 @@ def _brindisi_applicants(page, p):
             yield content, [(p, f"p{p}:t{t}:r{r}" if aligned else None)]
 
 
-def _asti_page(page, p):
+def _asti_field(page, p, t, table, extracted, cells, anchor):
+    """Recheck a separate physical grid, never the interpolated band."""
+    identifier = cells["identifier"]
+    dated = cells["source_status"] == "listed"
+    other = cells["listing_date"] if dated else cells["update"]
+    if not bat._STRICT_IDENTIFIER.fullmatch(identifier) or (not dated and other.casefold() != "in istruttoria"):
+        return None
+    bounds = (510, 610) if dated else (685, 825)
+    seen = 0
+    matched = None
+    for r, (physical, raw) in enumerate(zip(table.rows, extracted, strict=True), 1):
+        row = [_clean(x) for x in raw]
+        if identifier not in row or other not in row:
+            continue
+        seen += 1
+        if seen > 1 or row.count(identifier) != 1 or row.count(other) != 1:
+            return None
+        i, j = row.index(identifier), row.index(other)
+        left, right = physical.cells[i], physical.cells[j]
+        if (not left or not right or i >= j or not 380 <= (left[0] + left[2]) / 2 < 510
+                or not bounds[0] <= (right[0] + right[2]) / 2 < bounds[1]):
+            continue
+        if dated and not (right[0] <= anchor["x0"] < anchor["x1"] <= right[2]
+                          and right[1] <= anchor["top"] < anchor["bottom"] <= right[3]):
+            continue
+        if not dated and (right[1], right[3]) != (anchor["top"], anchor["bottom"]):
+            continue
+        field = measured_field(page, p, t, physical.cells, row, [i, j])
+        if field:
+            matched = field._replace(physical_row=f"p{p}:t{t}:r{r}")
+    return matched
+
+
+def _asti_page(page, p, *, fields=None):
     words = page.extract_words(use_text_flow=False, keep_blank_chars=False, x_tolerance=1, y_tolerance=2)
     primary = [a for a in asti._date_spans(words) if 510 <= a["x0"] < 610]
     matched, tables = set(), 0
@@ -252,6 +506,7 @@ def _asti_page(page, p):
         if any(b["top"] - a["top"] < 4 for a, b in zip(anchors, anchors[1:])):
             raise ReplayMismatch("Overlapping Asti anchors")
         bands = asti._row_bounds(anchors, asti._header_bottom(table), bottom)
+        extracted = table.extract() if fields is not None else None
         for anchor, (lo, hi) in zip(anchors, bands, strict=True):
             cells = {name: asti._text_in_band(words, x0, x1, lo, hi)
                      for name, x0, x1 in asti._LISTED_COLUMNS}
@@ -264,22 +519,29 @@ def _asti_page(page, p):
             cells.update(listing_date=anchor["value"] if dated else "",
                          source_status="listed" if dated else "pending",
                          section=info[0], activity=info[1], source_page=str(p))
+            if fields is not None:
+                field = _asti_field(page, p, t, table, extracted, cells, anchor)
+                fields[asti._identity_key(cells)].append(field)
             yield cells, position
     if not tables or len(matched) != len(primary):
         raise ReplayMismatch("Unaccounted Asti date")
 
 
-def _asti(pdf):
+def _asti(pdf, evidence=None):
     rows, groups = [], defaultdict(list)
+    fields = defaultdict(list)
     for p, page in enumerate(pdf.pages, 1):
-        for cells, position in _asti_page(page, p):
+        options = {"fields": fields} if evidence is not None else {}
+        for cells, position in _asti_page(page, p, **options):
             rows.append(cells)
             groups[asti._identity_key(cells)].append((p, position))
         page.close()
     if len(rows) != 521:
         raise ReplayMismatch("Asti sector denominator mismatch")
     asti._validate_listed_sector_rows(rows)
-    for item in asti._group_listed(rows):
+    grouped = asti._group_listed(rows)
+    counts = Counter((item["identifier"].upper(), _iso_date(item["listing_date"])) for item in grouped)
+    for item in grouped:
         members = groups[asti._identity_key(item)]
         end = _clean(item["expiry"])
         content = (item["name"], item["office"], item["identifier"], item["secondary"],
@@ -288,18 +550,24 @@ def _asti(pdf):
                    _iso_date(item["listing_date"]), _iso_date(end), tuple(item["activities"]))
         if len(item["sections"]) != len(members):
             members = [(p, None) for p, _ in members]
+        elif (evidence is not None and any(not pos for _, pos in members)
+              and counts[item["identifier"].upper(), content[8]] == 1):
+            found = fields[asti._identity_key(item)]
+            if len(found) == len(members) and all(found):
+                evidence[content] = found
         yield content, members
 
 
-def _sector_rows(pdf, reader):
+def _sector_rows(pdf, reader, evidence=None):
     """Keep the original table/row before any filtering or BAT continuation join."""
     logical, markers, section = [], [], None
     for p, page in enumerate(pdf.pages, 1):
         text = page.extract_text() or ""
         match = reader._SECTION_RE.search(_clean(text) if reader is bat else text)
         new = match.group(1).upper() if match else None
+        tables = page.find_tables()
         grid = [(t, r, [_clean(x) for x in raw])
-                for t, table in enumerate(page.find_tables(), 1)
+                for t, table in enumerate(tables, 1)
                 for r, raw in enumerate(table.extract(), 1)]
         target = None
         if (reader is bat and logical and new in (None, section)
@@ -322,6 +590,10 @@ def _sector_rows(pdf, reader):
             admin = reader is bat and (bat._is_admin(row) or bat._is_repeated_artifact(row))
             target = dict(base=row, continuations=[], page=p, row=r, section=section,
                           position=None if admin else f"p{p}:t{t}:r{r}")
+            if evidence is not None and not admin:
+                field = _sector_field(page, p, t, tables[t - 1].rows[r - 1].cells, row, reader)
+                if field:
+                    target["field"] = field._replace(physical_row=target["position"])
             logical.append(target)
         page.close()
     if (tuple(markers) != reader._EXPECTED_SECTION_MARKERS
@@ -331,10 +603,10 @@ def _sector_rows(pdf, reader):
     return logical
 
 
-def _sectors(pdf, key):
+def _sectors(pdf, key, evidence=None):
     reader = bat if key == "barletta-andria-trani-listed" else brindisi
     groups, statuses = defaultdict(list), Counter()
-    for item in _sector_rows(pdf, reader):
+    for item in _sector_rows(pdf, reader, evidence):
         if reader is bat:
             parts = [item["base"], *item["continuations"]]
             dates = list(dict.fromkeys(d for row in parts for d in bat._date_fields(row)))
@@ -360,7 +632,8 @@ def _sectors(pdf, key):
             (name, office, raw, secondary, start, end, note, item))
     if statuses != reader._EXPECTED_SECTOR_STATUS_COUNTS:
         raise ReplayMismatch("Sector status mismatch")
-    for (identity, _, status, _), group in groups.items():
+    keys = Counter(k[:2] for k in groups)
+    for (identity, dates, status, _), group in groups.items():
         names, offices, raws, secondaries, starts, ends, notes, rows = zip(*group, strict=True)
         sections = tuple(dict.fromkeys(row["section"] for row in rows))
         labels = tuple(f"Sezione {reader._ROMAN_TO_NUMBER[s]}" for s in sections)
@@ -372,20 +645,27 @@ def _sectors(pdf, key):
         ambiguous = (len(sections) != len(group) or any(row["continuations"] for row in rows)
                      or (identity[0] == "name" and (len(group) > 1 or not offices[0]))
                      or any(len({s.casefold() for s in values}) > 1 for values in (names, offices)))
+        # A complete key printed independently in every base row can locate
+        # that field only. Keep the whole-row rejection above unchanged.
+        if (evidence is not None and ambiguous and identity[0] == "id" and all(d.startswith("ISO:") for d in dates)
+                and len(sections) == len(rows) and keys[identity, dates] == 1
+                and all(_same_field(row, reader, raw, start, end, status)
+                        for row, raw, start, end in zip(rows, raws, starts, ends, strict=True))):
+            evidence[content] = [row["field"] for row in rows]
         yield content, [(row["page"], None if ambiguous else row["position"]) for row in rows]
 
 
-def _read(body, cfg, profile):
+def _read(body, cfg, profile, evidence=None):
     key = cfg["source_key"]
     with pdfplumber.open(BytesIO(body)) as pdf:
         if len(pdf.pages) != profile.pages:
             raise ReplayMismatch("Grid page count mismatch")
         if key.startswith("ascoli-piceno-"):
-            yield from _ascoli(pdf, cfg)
+            yield from _ascoli(pdf, cfg, evidence)
         elif key == "asti-listed":
-            yield from _asti(pdf)
+            yield from _asti(pdf, evidence)
         elif key in ("barletta-andria-trani-listed", "brindisi-listed"):
-            yield from _sectors(pdf, key)
+            yield from _sectors(pdf, key, evidence)
         else:
             read = {"firenze-applicants": _firenze, "brindisi-applicants": _brindisi_applicants,
                     "cremona-combined": _cremona}[key]
@@ -426,7 +706,7 @@ def _join(lookup, evidence, existing, rule):
     return result
 
 
-def refine(path, cfg, selected, existing):
+def refine(path, cfg, selected, existing, *, evidence=None):
     """Use only the bytes and complete page replay of a reviewed historical edition."""
     with redirect_stdout(StringIO()), redirect_stderr(StringIO()):
         try:
@@ -434,7 +714,9 @@ def refine(path, cfg, selected, existing):
             body = Path(path).read_bytes()
             if sha256(body).hexdigest() != cfg["sha256"]:
                 raise ReplayMismatch("Grid capture mismatch")
-            return _join(lookup, _read(body, cfg, profile), existing, profile.rule)
+            if evidence is not None and (evidence or cfg["source_key"] not in SUPPLEMENT):
+                raise ReplayMismatch("Unexpected supplementary evidence")
+            return _join(lookup, _read(body, cfg, profile, evidence), existing, profile.rule)
         except ReplayMismatch:
             raise
         except Exception:

@@ -202,7 +202,7 @@ async function checkCorporateBoundary(page){
   try{
     // This workflow builds all approved aggregate and individual projections.
     // Run before the snapshot tests open the historical register.
-    await checkOverview(browser,baseURL);
+    await checkOverview(browser,baseURL,registry);
     for(const width of [1440,768,390,320]){
       const page=await browser.newPage({viewport:{width,height:900}});
       const more=page.locator('#more-toggle');

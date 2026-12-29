@@ -30,6 +30,8 @@ def fake(precision, monkeypatch, pages=("p1", "p2")):
     refined["first"].update(positions=[f"{pages[0]}:t2:r1"], precision="row", rule="grid-table-row-v1")
     refined["second"].update(positions=[f"{pages[1]}:x1-10:y100-200"],
                              precision="geometry", rule="grid-date-anchor-v1")
+    first = precision.balance(cfg, records, baseline, {**refined, "first": baseline["first"]})
+    monkeypatch.setattr(precision, "FIRST", {source: (0, 1, first["mapping_sha256"])})
     return cfg, records, baseline, refined
 
 
@@ -164,6 +166,8 @@ def test_credential_free_child_only_receives_verified_bytes(precision, monkeypat
     good = b"x" * 101
     digest = sha256(good).hexdigest()
     stats = {cfg["source_key"]: precision.balance(cfg, records, before, after)}
+    key = cfg["source_key"]
+    monkeypatch.setattr(precision, "FIRST", {key: (1, 1, stats[key]["mapping_sha256"])})
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "do-not-inherit")
     monkeypatch.setattr(precision, "selection", lambda _: ({digest: 101}, None))
     requests = []
