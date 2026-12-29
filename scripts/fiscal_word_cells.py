@@ -205,13 +205,26 @@ def _properties(block, data, trail=()):
             pos += 1
         value = doc._span(block, pos, size)
         pos += size
+        # Keep the link visible as well as its validated operands. A referenced
+        # sprmPFInTable cannot establish a direct paragraph boundary.
+        yield opcode, value
         if opcode in (0x6645, 0x6646, 0x646B):
             offset = doc._long(value, 0)
             _require(offset not in trail and len(trail) < 4)
             nested = doc._span(data, offset + 2, doc._word(data, offset))
             yield from _properties(b"\0\0" + nested, data, (*trail, offset))
-        else:
-            yield opcode, value
+
+
+def _first_break(properties, data):
+    """Classify a first-cell CR as inside, outside, or ambiguous."""
+    ops = list(_properties(properties, data))
+    flags = [value for op, value in ops if op == 0x2416]
+    if any(op in (0x6645, 0x6646, 0x646B, 0x244B, 0x244C, 0x2417)
+           or (op == 0x6649 and doc._long(value, 0) != 1) for op, value in ops):
+        return None
+    if not flags or flags == [b"\0"]:
+        return False
+    return True if flags == [b"\1"] else None
 
 
 def _plain_grid(properties, data, width):
@@ -255,8 +268,11 @@ def _doc_rows(raw):
     runs = doc._paragraphs(word, table, *unpack_from("<II", word, index + 2 + 8 * 13))
     starts = [run[0] for run in runs]
     result = []
-    first, safe = True, True
-    for start, stride, text in doc._pieces(word, table, *unpack_from("<II", word, index + 2 + 8 * 33), count):
+    pieces = list(doc._pieces(word, table, *unpack_from("<II", word, index + 2 + 8 * 33), count))
+    story = "".join(text for _, _, text in pieces)
+    position = left = 0
+    first, safe, split = True, True, False
+    for start, stride, text in pieces:
         for mark in re.finditer(r"[\r\x07]", text):
             if mark[0] == "\r" and not first:
                 continue
@@ -265,14 +281,30 @@ def _doc_rows(raw):
             _require(n >= 0 and offset < runs[n][1])
             properties = runs[n][2]
             if mark[0] == "\r":
-                if any(op == 0x2416 and value != b"\0" for op, value in _properties(properties, data)):
-                    safe = False
+                inside = _first_break(properties, data)
+                if not inside:
+                    safe = safe and inside is False and not split
+                    left = position + mark.end()
+                split = inside is True
             elif doc._row_flag(properties, data):
                 row = rows[len(result)]
+                if split:
+                    # _read_streams keeps just the suffix after the last CR.
+                    # Recover the complete heading only. A multiline name is
+                    # still withheld, even when its suffix matches antiword.
+                    label = story[left:right]
+                    _require(label.rpartition("\r")[2] == row[0])
+                    if safe and _clean(label).casefold().startswith("ragione sociale"):
+                        row = (label, *row[1:])
+                    else:
+                        safe = False
                 result.append((row, safe and _plain_grid(properties, data, len(row))))
-                first, safe = True, True
-            else:
+                first, safe, split = True, True, False
+                left = position + mark.end()
+            elif first:
+                right = position + mark.start()
                 first = False
+        position += len(text)
     _require(len(result) == len(rows) and first)
     return result
 

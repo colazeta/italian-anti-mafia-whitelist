@@ -27,6 +27,34 @@ def request_event(monkeypatch, tmp_path):
 
 
 ALL = "[residue-map] [word-cells] [html-cells] [pdf-fields]"
+LEGACY_WORD = "[word-52393971951] [word-sectors] [word-cells]"
+
+
+def test_frozen_candidate_markers_do_not_open_the_national_fields(request_event, monkeypatch):
+    def unexpected(*args, **kwargs):
+        pytest.fail("A candidate-only request cannot use the national partition")
+
+    monkeypatch.setattr(runner, "_field_results", unexpected)
+    message = request_event(LEGACY_WORD)
+    assert runner._readback_markers(message) == ()
+    assert runner._residue_map(message, None, None, None, None, []) == []
+
+
+def test_separate_candidate_continuation_does_not_change_fiscal_scope(request_event):
+    message = request_event("[word-continuations] [residue-map] [word-cells]")
+    assert runner._readback_markers(message) == ("[word-cells]",)
+
+
+@pytest.mark.parametrize("message", [
+    "[word-52393971951] [word-cells]", "[word-sectors] [word-cells]",
+    LEGACY_WORD + " [word-cells]", LEGACY_WORD + " [word-sectors]",
+    LEGACY_WORD + " [word-52393971951]", LEGACY_WORD + " [residue-map]",
+    LEGACY_WORD + " [html-cells]", LEGACY_WORD + " [pdf-fields]",
+    "[residue-map] [word-sectors] [word-cells]", "[residue-map] skip[word-52393971951] [word-cells]",
+])
+def test_incomplete_duplicate_or_ambiguous_word_opt_in_is_held(request_event, message):
+    with pytest.raises(SystemExit):
+        runner._readback_markers(request_event(message))
 
 
 @pytest.mark.parametrize("event", ["missing", "duplicate", "other", "static", "branch", "outside",

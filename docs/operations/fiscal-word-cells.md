@@ -28,6 +28,18 @@ Nel job `protected-pairs` richiedere insieme `[residue-map]` e
 l'osservatore solo per il marcatore richiesto e dopo i controlli previsti
 per la mappa. Riutilizzare i gruppi già trattati, in sola lettura.
 
+Il [job 162359760688](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52482337529/job/162359760688)
+ha restituito `partial` sulle 98 osservazioni, con 12 in `native_review`
+e 86 in `pooled`. Il secondo gruppo contiene intere categorie oscurate
+e non indica quante letture siano riuscite. La prova sintetica riproduce
+la perdita di un'intestazione DOC con un paragrafo interno alla prima
+cella. Il riscontro sugli originali di settembre resta da verificare.
+
+Per riprendere la prova richiedere soltanto `[residue-map] [word-cells]`.
+Tenere separata la [richiesta sulle candidate](word-candidate-review.md)
+`[word-52393971951] [word-sectors] [word-cells]`, riservata a `replay-916`.
+La combinazione dei due comandi blocca la lettura fiscale.
+
 ```python
 word = {}
 
@@ -77,7 +89,11 @@ persistente, modifica SQL, approvazione o distribuzione.
   MS-DOC. Si verificano gli estremi di riga, le proprietà di paragrafo,
   i confini di colonna e gli indicatori di unione. La terza cella di
   Chieti iscritte e la quarta delle altre serie devono corrispondere
-  all'intestazione fiscale. Le domande di Pescara includono la continuazione
+  all'intestazione fiscale. Solo per l'intestazione «Ragione Sociale» si
+  conservano i paragrafi interni della prima cella documentati da un
+  singolo `sprmPFInTable` diretto e affermativo per ciascun ritorno.
+  Restano sospesi nomi su più paragrafi, proprietà indirette o discordanti
+  e tabelle annidate. Le domande di Pescara includono la continuazione
   fisica già documentata. Si verifica che il campo fiscale sia vuoto
   e si sospende la riga precedente senza prendere testo dalla continuazione.
 - Nei DOCX si confrontano coordinate e celle fisiche di python-docx con
