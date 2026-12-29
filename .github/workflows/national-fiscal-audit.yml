@@ -50,7 +50,9 @@ on:
       - 'scripts/review_word_candidates.py'
       - 'scripts/review_current_holds.py'
       - 'scripts/recover_current_holds.py'
+      - 'scripts/recover_five_cells.py'
       - 'tests/test_recover_current_holds.py'
+      - 'tests/test_recover_five_cells.py'
       - 'tests/test_fiscal_parma_population.py'
       - 'tests/test_fiscal_pending_roles.py'
       - 'scripts/review_five_candidates.py'
@@ -59,6 +61,7 @@ on:
       - 'tests/test_current_holds.py'
       - 'tests/test_review_five_candidates.py'
       - 'tests/test_fiscal_notice_links.py'
+      - 'tests/test_fiscal_successor_trials.py'
       - 'tests/test_paired_edition_alignment.py'
       - 'tests/test_reggio_calabria_fiscal.py'
       - 'scripts/depth_reggio.py'
@@ -124,7 +127,9 @@ on:
       - 'scripts/review_word_candidates.py'
       - 'scripts/review_current_holds.py'
       - 'scripts/recover_current_holds.py'
+      - 'scripts/recover_five_cells.py'
       - 'tests/test_recover_current_holds.py'
+      - 'tests/test_recover_five_cells.py'
       - 'tests/test_fiscal_parma_population.py'
       - 'tests/test_fiscal_pending_roles.py'
       - 'scripts/review_five_candidates.py'
@@ -133,6 +138,7 @@ on:
       - 'tests/test_current_holds.py'
       - 'tests/test_review_five_candidates.py'
       - 'tests/test_fiscal_notice_links.py'
+      - 'tests/test_fiscal_successor_trials.py'
       - 'tests/test_paired_edition_alignment.py'
       - 'tests/test_reggio_calabria_fiscal.py'
       - 'scripts/depth_reggio.py'
@@ -221,7 +227,7 @@ jobs:
             PYTHONPATH=src:scripts python scripts/fiscal_row_precision.py --archive "$RUNNER_TEMP/selected/registry.json"
           fi
   review-914:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[review-914]') || contains(github.event.head_commit.message, '[review-52385071265]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[five-52393971951]') || contains(github.event.head_commit.message, '[notice-links-52385071265]') || contains(github.event.head_commit.message, '[retain-52421045221]') || contains(github.event.head_commit.message, '[population-links]'))
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[review-914]') || contains(github.event.head_commit.message, '[review-52385071265]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[five-52393971951]') || contains(github.event.head_commit.message, '[notice-links-52385071265]') || contains(github.event.head_commit.message, '[retain-52421045221]') || contains(github.event.head_commit.message, '[population-links]') || contains(github.event.head_commit.message, '[retain-five-52393971951]') || contains(github.event.head_commit.message, '[brindisi-successor]'))
     runs-on: ubuntu-latest
     environment: evidence-archive
     timeout-minutes: 20
@@ -234,12 +240,44 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install -e '.[publication,storage,database]'
-      - name: Install the pinned second PDF reader for the role comparison only
-        if: contains(github.event.head_commit.message, '[population-links]')
+      - name: Install the pinned second PDF reader for the requested document checks
+        if: contains(github.event.head_commit.message, '[population-links]') || contains(github.event.head_commit.message, '[retain-five-52393971951]')
         run: python -m pip install 'PyMuPDF==1.26.6'
       - name: Verify the independent text reader before opening the archive
         if: contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[retain-52421045221]')
         run: command -v pdftotext || bash scripts/install_ci_ubuntu_packages.sh poppler-utils
+      - name: Verify the exact Brindisi trial and restore the eight pinned public products
+        if: contains(github.event.head_commit.message, '[brindisi-successor]')
+        run: |
+          git merge-base --is-ancestor 9308846a85348474da45446aeff765d0373b1fb7 HEAD
+          git merge-base --is-ancestor 7e1e65672697d4ff6f20585d880abe6c689f4689 refs/remotes/origin/robot-state
+          git cat-file -e 7e1e65672697d4ff6f20585d880abe6c689f4689:state.json
+          PYTHONPATH=src python -m white_list_archive.publishing.public_snapshot restore --manifest data/publication/public_snapshot.json --data "$RUNNER_TEMP/selected"
+          PYTHONPATH=src:scripts python scripts/fiscal_mixed_access.py "$RUNNER_TEMP/selected/registry.json"
+      - name: Compare the two frozen Brindisi roles privately without writing
+        if: contains(github.event.head_commit.message, '[brindisi-successor]')
+        env:
+          EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+          EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
+          EVIDENCE_REGION: ${{ vars.EVIDENCE_REGION }}
+          EVIDENCE_POLICY_EVIDENCE: ${{ vars.EVIDENCE_POLICY_EVIDENCE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.EVIDENCE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: PYTHONPATH=src:scripts python scripts/fiscal_successor_trials.py
+      - name: Retain independent private agreements only for four inputs from 52393971951
+        if: contains(github.event.head_commit.message, '[retain-five-52393971951]')
+        env:
+          EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
+          EVIDENCE_ENDPOINT: ${{ vars.EVIDENCE_ENDPOINT }}
+          EVIDENCE_REGION: ${{ vars.EVIDENCE_REGION }}
+          EVIDENCE_POLICY_EVIDENCE: ${{ vars.EVIDENCE_POLICY_EVIDENCE }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.EVIDENCE_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
+          AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
+          AWS_EC2_METADATA_DISABLED: 'true'
+        run: PYTHONPATH=src:scripts python scripts/recover_five_cells.py
       - name: Check frozen evidence and retain only explicitly requested private cell agreements
         env:
           EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
