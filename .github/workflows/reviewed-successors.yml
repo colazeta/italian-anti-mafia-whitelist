@@ -40,6 +40,8 @@ on:
       - '!scripts/fiscal_page_profiles.py'
       - '!scripts/fiscal_grid_anchors.py'
       - '!scripts/fiscal_archived_positions.py'
+      - '!scripts/fiscal_mixed_access.py'
+      - '!scripts/fiscal_access_residue.py'
       - '!scripts/fiscal_minimal_review.py'
       - '!scripts/fiscal_spacing.py'
       - '!scripts/image_candidate_evidence.py'
