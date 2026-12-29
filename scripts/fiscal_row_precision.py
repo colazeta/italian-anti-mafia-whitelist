@@ -55,16 +55,46 @@ PINS = {
     "napoli-listed": (2259, 2259, 3081398),
     "pesaro-urbino-combined": (484, 484, 685269),
 }
+# First protected proof #1024 (52435164117 / 162204300237). For each
+# series pin its recovered rows, recovered geometries and COMPLETE map.
+FIRST = {
+    "agrigento-listed": (855, 0, "329177cff50c4135dc7d89c7675b3537fc9465ca27c600588ab1c15bd5ab532d"),
+    "ancona-combined": (567, 0, "14bc5835ba6f3b78e6783cbecd23306e6520c417d8498de0585169a1e876e1ee"),
+    "ascoli-piceno-applicants": (0, 53, "5c511072736b1d282ac66b34dac48b2a7d372011e3606f446ca0193edc6ab76e"),
+    "ascoli-piceno-listed": (0, 468, "018584fbec6b61243843b712b0464a13d26439c7ac3fbe3f255aae39da53693c"),
+    "asti-applicants": (17, 0, "3ed5ec9f37b53f62592d7f1f25f59d845794b5e40b8d79fe300017b0f5e92dc9"),
+    "asti-listed": (0, 269, "646ec0c4397de81b79a9d82b06c3a83efc98989b3280c5a74d71d078bcd8edea"),
+    "avellino-applicants": (0, 244, "37a1e3987776e0afa0d47a9ade38ace0a70221e7c139179428af6f2cb4e3e087"),
+    "avellino-listed": (0, 380, "27bd076f9eef9bebc85dd982423297adbccce810e2163e0a07e78e7183f829d5"),
+    "barletta-andria-trani-listed": (385, 0, "6bcb11f8ce09f8f121dc6a634c7f1e1cede3f85d0c19f8e508f87a4804485e83"),
+    "benevento-applicants": (0, 204, "8791d87f1c22893b5494e884fe57552c5fdebca75e8d6a47b2264c3f51e078be"),
+    "benevento-listed": (0, 734, "48650cc6b26ee5da8fa4de8e23bc848f33e4cda4dbc0a1df7cd858c8a4652a5d"),
+    "brindisi-applicants": (26, 0, "6b11d4b7eadfec3b10f6bf7a0315938b1301d8e486ad361be0eb750d5ded5e39"),
+    "brindisi-listed": (368, 0, "1943ae1f6a5abc4af8bb2e178d228832b37986770f27f2769640edbc2fcdaa87"),
+    "cagliari-applicants": (51, 0, "65cc37827641005d6e14ab394c3372fb298d6abdef45e96c07ab3a89c8a889dd"),
+    "cosenza-combined": (0, 1334, "a0640d115ceaa6dcd813f151bbb426953434a6e76974aadd599f2e45ba902704"),
+    "cremona-combined": (187, 0, "cdfb5b796aef0202b17699ce99eb141be0f9ee542bb4c810efe2ef73e2fefe35"),
+    "firenze-applicants": (0, 125, "e771bf3fad962c189a29988815bd183911ebb1cbdb40b76248bcdf96f2ce710e"),
+    "forli-cesena-combined": (0, 749, "0847c4cad2c78278d1364d629eca4cd15a5d31a310c4f5b3f9dab84b3967ee66"),
+    "genova-applicants": (0, 6, "6c1d6e9fb52f09000d0cdb0647142dda352ed0fb0962cb0bc382775bb0d9c9d1"),
+    "gorizia-applicants": (0, 9, "cb2cea0a8b12ea83abfd06eea09582b0e0a16f5ea2132da7c35fc3cabcf02f14"),
+    "laquila-applicants": (276, 0, "142775a80e54e91a034070974e528b98b2a829e4e273c072bd385852ab278dd6"),
+    "laquila-listed": (419, 0, "c15c12600db5965a79b59e3e5f9046a127da0b36495b47a0d40e6475d5844d38"),
+    "napoli-applicants": (2571, 0, "9dd78580e09959c3f5be0e6020b51aed1b4403c07a504f273d8c27c0b1234c9c"),
+    "napoli-listed": (2259, 0, "8cbaa99c52a53cbf01d0d7e7ac21fb3f7aefb3e71d4467131b8f417caad33e58"),
+    "pesaro-urbino-combined": (484, 0, "542c72298112ead32f85050a8413f53c4ccd31650f019e384316a1c4beee196b"),
+}
 PAGE = re.compile(r"p[1-9][0-9]*")
 ROW = re.compile(r"p[1-9][0-9]*:t[1-9][0-9]*:r[1-9][0-9]*")
 BOX = re.compile(r"p[1-9][0-9]*(?::t[1-9][0-9]*)?:x([0-9]+)-([0-9]+):y([0-9]+)-([0-9]+)")
+SUPPLEMENT = {**grid.SUPPLEMENT, "ancona-combined": "combined-unaltered-field-v2"}
 RULES = {
     "row": {"grid-table-row-v1", "profile-table-row-v1", "napoli-printed-and-reviewed-v1",
             "napoli-printed-row-v1", "combined-grid-v1", "cagliari-application-grid-v1",
             "agrigento-grid-v1"},
     "geometry": {"grid-date-anchor-v1", "grid-label-anchor-v1", "profile-date-anchor-v1",
                  "genova-split-grids-v1", "gorizia-fiscal-glyph-v1", "cosenza-name-start-v1",
-                 "forli-record-start-v1"},
+                 "forli-record-start-v1", *SUPPLEMENT.values()},
 }
 COMMON = ("source_key", "authority_key", "register_key", "population_scope", "reference_date")
 
@@ -100,6 +130,7 @@ def selection(path):
     metadata = {v["source_key"]: v for v in registry["meta"]["sources"]}
     _check(len(cfg) == len(sources) and len(metadata) == len(registry["meta"]["sources"]))
     _check(groups.keys() == PINS.keys() == fields.SOURCES | set(profiles.PROFILES) | set(grid.SOURCES))
+    _check(FIRST.keys() == PINS.keys() and SUPPLEMENT.keys() <= PINS.keys())
     sizes = {}
     tasks = []
     for key, (n, _, size) in PINS.items():
@@ -125,6 +156,8 @@ def _validate_positions(key, before, after):
     _check(len(set(new)) == len(new))
     level = after["precision"]
     _check(after["rule"] in RULES[level])
+    if after["rule"] in SUPPLEMENT.values():
+        _check(SUPPLEMENT.get(key) == after["rule"])
     if level == "row":
         _check(all(ROW.fullmatch(p) for p in new))
         return
@@ -176,6 +209,78 @@ def balance(cfg, records, before, after):
                 mapping_sha256=sha256(raw).hexdigest(), rules=dict(rules))
 
 
+def _supplement(path, cfg, records, result, evidence):
+    """Only after reproducing the frozen first map. One credit per record."""
+    key = cfg["source_key"]
+    if key == "ancona-combined":
+        from white_list_archive.parsers.ancona_combined import _EXPECTED_PAGES as pages
+        signatures = {row["record_locator"]: fields._identity(row, fields.ENTRY) for row in records}
+    else:
+        pages = grid.SOURCES[key].pages
+        signatures = {row["record_locator"]: grid._signature(key, row) for row in records}
+    repeated = Counter(signatures.values())
+    identifiers = Counter(r["identifier_field_raw"].upper() for r in records)
+    occupied = {pos for item in result.values() if item["precision"] != "page" for pos in item["positions"]}
+    rectangles = set()
+    candidates = {}
+    for record in records:
+        locator = record["record_locator"]
+        sig, old = signatures[locator], result[locator]
+        if old["precision"] != "page" or sig not in evidence or repeated[sig] != 1:
+            continue
+        if key == "ancona-combined" or key.startswith("ascoli-piceno-"):
+            if identifiers[record["identifier_field_raw"].upper()] != 1:
+                continue
+        anchors = evidence[sig]
+        if not anchors or list(dict.fromkeys(f"p{f.page}" for f in anchors)) != old["positions"]:
+            raise ValueError("Incomplete field coverage")
+        for field in anchors:
+            rect = (field.page, field.position.split(":x")[-1])
+            _check(rect not in rectangles)
+            rectangles.add(rect)
+            if field.physical_row:
+                _check(field.physical_row not in occupied)
+                occupied.add(field.physical_row)
+        candidates[locator] = anchors
+    if not candidates:
+        return result
+    body = Path(path).read_bytes()
+    _check(sha256(body).hexdigest() == cfg["sha256"])
+    improved = dict(result)
+    for locator in grid.confirm_pdf(body, pages, candidates):
+        improved[locator] = dict(result[locator], precision="geometry", rule=SUPPLEMENT[key],
+                                 positions=[f.position for f in candidates[locator]])
+    return improved
+
+
+def _conserve(key, report):
+    rows, geometry, digest = FIRST[key]
+    extra = report["geometry"] - geometry
+    rules = set(SUPPLEMENT.values()) & report["rules"].keys()
+    _check(report["rows"] == rows and extra >= 0)
+    if extra:
+        _check(rules == {SUPPLEMENT.get(key)} and report["mapping_sha256"] != digest
+               and report["rules"][SUPPLEMENT[key]] == extra)
+    else:
+        _check(not rules and report["mapping_sha256"] == digest)
+
+
+def _after_first(path, cfg, records, previous, result, evidence):
+    key = cfg["source_key"]
+    first = balance(cfg, records, previous, result)
+    _check((first["rows"], first["geometry"], first["mapping_sha256"]) == FIRST[key])
+    if not evidence:
+        return first
+    upgraded = _supplement(path, cfg, records, deepcopy(result), evidence)
+    for loc, old in result.items():
+        new = upgraded[loc]
+        _check(old == new or (old["precision"] == "page" and new["precision"] == "geometry"
+                              and SUPPLEMENT[key] == new["rule"]))
+    report = balance(cfg, records, previous, upgraded)
+    _conserve(key, report)
+    return report
+
+
 def _verify_one(task):
     directory, cfg, records = task
     key = cfg["source_key"]
@@ -187,9 +292,11 @@ def _verify_one(task):
             step = "baseline"
             previous = replay(path, cfg, records)
             step = "refine"
-            result = _route(key)(path, cfg, records, deepcopy(previous))
+            evidence = {}
+            options = {"evidence": evidence} if key in SUPPLEMENT else {}
+            result = _route(key)(path, cfg, records, deepcopy(previous), **options)
             step = "balance"
-            return key, balance(cfg, records, previous, result)
+            return key, _after_first(path, cfg, records, previous, result, evidence)
     except Exception as exc:
         # Fixed stage and code locations only. Never print library exceptions
         # or any fragment of the source, paths or private store responses.
@@ -224,6 +331,7 @@ def validate(results):
                and all(type(x) is int and x > 0 for x in counts.values()))
         for level in ("row", "geometry"):
             _check(sum(counts.get(k, 0) for k in RULES[level]) == value["rows" if level == "row" else level])
+        _conserve(key, value)
         total["checked"] += 1
         total.update({k: value[k] for k in ("rows", "geometry", "remaining_pages", "prior_rows")})
     _check(total["unverified"] + total["remaining_pages"] + total["rows"] + total["geometry"] ==
