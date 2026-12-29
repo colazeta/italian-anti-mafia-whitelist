@@ -54,6 +54,8 @@ on:
       - 'tests/test_recover_current_holds.py'
       - 'tests/test_recover_five_cells.py'
       - 'tests/test_fiscal_parma_population.py'
+      - 'tests/test_fiscal_originals.py'
+      - 'tests/test_fiscal_grosseto_grid.py'
       - 'tests/test_fiscal_pending_roles.py'
       - 'scripts/review_five_candidates.py'
       - 'scripts/paired_edition_alignment.py'
@@ -139,6 +141,8 @@ on:
       - 'tests/test_recover_current_holds.py'
       - 'tests/test_recover_five_cells.py'
       - 'tests/test_fiscal_parma_population.py'
+      - 'tests/test_fiscal_originals.py'
+      - 'tests/test_fiscal_grosseto_grid.py'
       - 'tests/test_fiscal_pending_roles.py'
       - 'scripts/review_five_candidates.py'
       - 'scripts/paired_edition_alignment.py'
@@ -247,7 +251,7 @@ jobs:
             PYTHONPATH=src:scripts python scripts/fiscal_row_precision.py --archive "$RUNNER_TEMP/selected/registry.json"
           fi
   review-914:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[review-914]') || contains(github.event.head_commit.message, '[review-52385071265]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[five-52393971951]') || contains(github.event.head_commit.message, '[notice-links-52385071265]') || contains(github.event.head_commit.message, '[retain-52421045221]') || contains(github.event.head_commit.message, '[population-links]') || contains(github.event.head_commit.message, '[retain-five-52393971951]') || contains(github.event.head_commit.message, '[brindisi-successor]') || contains(github.event.head_commit.message, '[udine-grid]') || contains(github.event.head_commit.message, '[pdf-dates]') || contains(github.event.head_commit.message, '[long-pdf-grids]') || contains(github.event.head_commit.message, '[brindisi-holds]') || contains(github.event.head_commit.message, '[matera-scope]') || contains(github.event.head_commit.message, '[seven-positions]'))
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[review-914]') || contains(github.event.head_commit.message, '[review-52385071265]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[five-52393971951]') || contains(github.event.head_commit.message, '[notice-links-52385071265]') || contains(github.event.head_commit.message, '[retain-52421045221]') || contains(github.event.head_commit.message, '[population-links]') || contains(github.event.head_commit.message, '[retain-five-52393971951]') || contains(github.event.head_commit.message, '[brindisi-successor]') || contains(github.event.head_commit.message, '[udine-grid]') || contains(github.event.head_commit.message, '[pdf-dates]') || contains(github.event.head_commit.message, '[long-pdf-grids]') || contains(github.event.head_commit.message, '[brindisi-holds]') || contains(github.event.head_commit.message, '[matera-scope]') || contains(github.event.head_commit.message, '[seven-positions]') || contains(github.event.head_commit.message, '[original-evidence]') || contains(github.event.head_commit.message, '[grosseto-grid]'))
     runs-on: ubuntu-latest
     environment: evidence-archive
     timeout-minutes: 20
@@ -261,7 +265,7 @@ jobs:
           python-version: '3.13'
       - run: python -m pip install -e '.[publication,storage,database]'
       - name: Install the pinned second PDF reader for the requested document checks
-        if: contains(github.event.head_commit.message, '[population-links]') || contains(github.event.head_commit.message, '[retain-five-52393971951]') || contains(github.event.head_commit.message, '[brindisi-holds]')
+        if: contains(github.event.head_commit.message, '[population-links]') || contains(github.event.head_commit.message, '[retain-five-52393971951]') || contains(github.event.head_commit.message, '[brindisi-holds]') || contains(github.event.head_commit.message, '[original-evidence]')
         run: python -m pip install 'PyMuPDF==1.26.6'
       - name: Verify the independent text reader before opening the archive
         if: contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[retain-52421045221]') || contains(github.event.head_commit.message, '[udine-grid]') || contains(github.event.head_commit.message, '[pdf-dates]') || contains(github.event.head_commit.message, '[long-pdf-grids]') || contains(github.event.head_commit.message, '[seven-positions]')
@@ -354,6 +358,12 @@ jobs:
           fi
           if [[ "${{ contains(github.event.head_commit.message, '[seven-positions]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/fiscal_seven_positions.py || status=1
+          fi
+          if [[ "${{ contains(github.event.head_commit.message, '[original-evidence]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/fiscal_originals.py || status=1
+          fi
+          if [[ "${{ contains(github.event.head_commit.message, '[grosseto-grid]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/fiscal_grosseto_grid.py || status=1
           fi
           exit "$status"
 

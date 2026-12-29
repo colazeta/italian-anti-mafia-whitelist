@@ -439,6 +439,8 @@ def test_requested_archives_run_without_changing_other_reviews():
         "brindisi-holds": "scripts/fiscal_brindisi_holds.py",
         "matera-scope": "scripts/fiscal_matera_scope.py",
         "seven-positions": "scripts/fiscal_seven_positions.py",
+        "original-evidence": "scripts/fiscal_originals.py",
+        "grosseto-grid": "scripts/fiscal_grosseto_grid.py",
     }
     for tag, script in probes.items():
         assert calls(review, {tag}) == (0, [script])

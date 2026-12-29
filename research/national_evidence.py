@@ -11,7 +11,7 @@ FISCAL = ("rows", "receipt_rows", "receipt_numeric_pass", "pending", "no_field",
           "confirmed_single", "cf", "cf_valid", "vat", "vat_valid", "mixed_number", "mixed_number_valid",
           "multiple", "failed_rows", "held_conflict", "held_documentary", "held_formula", "with_token")
 TITLES = {"semantic": "Censimento storico", "archive": "Riscontro in archivio", "fiscal": "Verifica fiscale",
-          "refinement": "Precisione delle pagine"}
+          "refinement": "Precisione delle pagine", "originals": "Originali della selezione"}
 
 
 def require(condition):
@@ -32,7 +32,7 @@ def reference(item, files, kind):
     require(re.fullmatch(r"[a-f0-9]{40}", item["revision"]))
     stamp = datetime.fromisoformat(item["checked_at"])
     require(stamp.tzinfo is not None)
-    pins = {"registry.json"} | ({"presenze.json"} if kind == "fiscal" else set())
+    pins = {"registry.json"} | ({"presenze.json"} if kind in ("fiscal", "originals") else set())
     require(set(item["files"]) == pins and all(item["files"][p] == files[p] for p in pins))
     return dict(titolo=TITLES[kind], esito="success", revisione=item["revision"], verifica=stamp.isoformat(),
                 run=item["run"], tentativo=item["attempt"], job=item["job"], file=item["files"])
@@ -173,7 +173,36 @@ def fiscal(owners, item):
     return areas
 
 
-def attach(metrics, owners, sources, reviews):
+def originals(owners, series, item):
+    """Credit recoverability per selected series, independently of robot evidence."""
+    import fiscal_originals as reader
+
+    require(reader.complete(item["summary"]) and item["files"]["presenze.json"] == reader.SELECTION)
+    selected = reader.selection()
+    require(series is not None and len(selected) == len(series) == 188)
+    require(set(selected) == {s["serie"] for s in series})
+    methods = {"raw": "byte", "semantic": "contenuto", "bundle": "insieme"}
+    totals = Counter()
+    volumes = Counter()
+    for row in series:
+        src = selected[row["serie"]]
+        for field, column in (("id", "authority_key"), ("registro", "register_key"),
+                              ("ruolo", "population_scope"), ("impronta", "sha256"),
+                              ("base_impronta", "digest_basis")):
+            require(row[field] == src[column])
+        require(count(row["presenze"]) == src["presences"])
+        totals[row["id"]] += 1
+        volumes[row["id"]] += row["presenze"]
+    require(len(owners) == len(totals) == 106 and {a["id"] for a in owners} == set(totals))
+    for owner in owners:
+        require(count(owner["serie"]) == totals[owner["id"]] and count(owner["presenze"]) == volumes[owner["id"]])
+    for row in series:
+        row["originale_verificato"] = methods[row["base_impronta"]]
+    for owner in owners:
+        owner["serie_rilette"] = totals[owner["id"]]
+
+
+def attach(metrics, owners, sources, reviews, series=None):
     """Only the fixed list of numeric fields is carried into any exported authority row."""
     require(reviews and reviews.keys() <= TITLES.keys())
     require(not (reviews.keys() & {"archive", "refinement"}) or "semantic" in reviews)
@@ -185,6 +214,17 @@ def attach(metrics, owners, sources, reviews):
         require(key not in facts and 0 <= n <= base)
         facts[key] = dict(definizione=description, numeratore=n if base else None, denominatore=base or None)
 
+    if "originals" in reviews:
+        originals(owners, series, reviews["originals"])
+        data = reviews["originals"]["summary"]
+        add("serie_rilette", "Serie riprodotte dal deposito primario", data["verified"], data["series"])
+        add("oggetti_diretti", "Oggetti distinti verificati fuori dai cataloghi",
+            data["verified_direct"], data["direct_objects"])
+        add("autorita_rilette", "Autorità con riscontro per tutte le serie selezionate",
+            sum(a["serie_rilette"] == a["serie"] for a in owners), len(owners))
+        metrics["limiti"].append("La rilettura nel deposito primario verifica i byte, il contenuto o l’insieme "
+                                 "dei documenti. Non sostituisce le ricevute del robot, un backup indipendente "
+                                 "o la verifica di completezza dei campi.")
     if "semantic" in reviews:
         by_owner = positions(sources, reviews["semantic"], reviews.get("archive"), reviews.get("refinement"))
         require(set(by_owner) <= {a["id"] for a in owners})

@@ -63,6 +63,8 @@ INDEPENDENT_READBACKS = (
     "scripts/fiscal_matera_scope.py",
     "scripts/fiscal_seven_positions.py",
     "scripts/fiscal_seven_rows.py",
+    "scripts/fiscal_originals.py",
+    "scripts/fiscal_grosseto_grid.py",
     "scripts/fiscal_notice_links.py",
     "scripts/fiscal_successor_trials.py",
     "scripts/fiscal_residual.py",
