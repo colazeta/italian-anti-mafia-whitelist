@@ -241,23 +241,58 @@ def _journal(store, receipts):
     return by_address
 
 
-def _workbook(raw, role, journal):
+def _extent(raw, role, sheet, grid):
+    """Distinguish a declared, empty right margin from a change of physical cells."""
     n, width = SHAPES[role]
+    # The last three columns of the July listing can contain repeated notes.
+    # A missing physical column is never assumed to exist, even if it is in
+    # dimension.ref. All six columns of the other file are mandatory.
+    minimum = len(july._LISTED_HEADER) if role == "listed" else width
+    _require(sheet.sheet_state == "visible" and sheet.max_row == n
+             and minimum <= sheet.max_column <= width and grid)
+    cells = [openpyxl.utils.cell.coordinate_to_tuple(address) for address in grid]
+    _require(all(1 <= i <= n and 1 <= j <= sheet.max_column for i, j in cells)
+             and max(i for i, _ in cells) == n and max(j for _, j in cells) == sheet.max_column)
+    reference = openpyxl.load_workbook(BytesIO(raw), read_only=True, data_only=False, keep_links=False)
+    try:
+        frozen, = reference.worksheets
+        _require(frozen.sheet_state == "visible" and (frozen.max_row, frozen.max_column) == (n, width)
+                 and frozen.title == sheet.title)
+    finally:
+        reference.close()
+
+
+def _workbook(raw, role, journal, *, phase=None):
+    """Report only the type of check in progress, never a row, value or exception."""
+    if phase is None:
+        phase = {}
+    phase["check"] = "journal_positions"
+    n = SHAPES[role][0]
     _require(set(journal) == {(1, i) for i in range(2, n+1)})
+    phase["check"] = "zip_bounds"
     with ZipFile(BytesIO(raw)) as archive:
         members = archive.infolist()
         _require(len({m.filename for m in members}) == len(members) <= 500
                  and sum(m.file_size for m in members) <= 40_000_000
                  and not any(m.flag_bits & 1 or m.filename.startswith("xl/externalLinks/") for m in members))
+    phase["check"] = "xml_addresses"
     (index, grid), = mt.xml_sheets(raw)
+    phase["check"] = "workbook_reader"
     book = openpyxl.load_workbook(BytesIO(raw), read_only=False, data_only=False, keep_links=False)
     records, unique = {}, set()
     try:
+        phase["check"] = "sheet_count"
         sheet, = book.worksheets
-        _require(index == 1 and sheet.sheet_state == "visible" and (sheet.max_row, sheet.max_column) == (n, width))
+        phase["check"] = "sheet_extent"
+        _require(index == 1)
+        _extent(raw, role, sheet, grid)
+        phase["check"] = "heading_literals"
         labels = [re.sub(r"[\s_'’.-]", "", _literal(c, grid).casefold()) for c in sheet[1]]
+        phase["check"] = "layout"
         authority, fiscal, company = mt.prior.reader.matera_layout(labels)
+        phase["check"] = "status_column"
         status, = [j for j, v in enumerate(labels) if v in {"statoiscrizione", "stato", "statoistanza"}]
+        phase["check"] = "scheme"
         _require(labels[fiscal] in {"codicefiscale", "cf"})
         columns = [authority, fiscal, company, status]
         head = [openpyxl.utils.get_column_letter(i+1) for i in columns]
@@ -267,27 +302,37 @@ def _workbook(raw, role, journal):
             if len(hits) == 1:
                 fields[key] = hits[0]
         used = {j+1 for j in (*columns, *fields.values())}
+        phase["check"] = "visibility"
         _require(not any(d.hidden and any(d.min <= j <= d.max for j in used)
-                         for d in sheet.column_dimensions.values())
-                 and not any(r.hidden for r in sheet.row_dimensions.values())
-                 and not any(any(r.min_col <= j <= r.max_col for j in used) for r in sheet.merged_cells.ranges))
+                         for d in sheet.column_dimensions.values()))
+        phase["check"] = "row_visibility"
+        _require(not any(r.hidden for r in sheet.row_dimensions.values()))
+        phase["check"] = "cell_merges"
+        _require(not any(any(r.min_col <= j <= r.max_col for j in used) for r in sheet.merged_cells.ranges))
         for i, line in enumerate(sheet.iter_rows(min_row=2), 2):
             row = journal[1, i]
             facts = row["source_fields"]["confirmed"]
+            phase["check"] = "anchor_literals"
             owner, code, name, state = [_literal(line[j], grid) for j in columns]
-            _require(owner.casefold() in {"mt", "matera", "prefettura di matera"}
-                     and name == facts["name"] and code == facts["fiscal"]
-                     and facts["columns"] == head and re.fullmatch(r"[A-Za-z_ ]+", state)
-                     and mt.STATUSES.get(mt.normal(state)) == facts["status"])
+            phase["check"] = "authority"
+            _require(owner.casefold() in {"mt", "matera", "prefettura di matera"})
+            phase["check"] = "journal_literals"
+            _require(name == facts["name"] and code == facts["fiscal"] and facts["columns"] == head)
+            phase["check"] = "status_literal"
+            _require(re.fullmatch(r"[A-Za-z_ ]+", state) and mt.STATUSES.get(mt.normal(state)) == facts["status"])
+            phase["check"] = "identity"
             identity = history.identity(row)
+            phase["check"] = "uniqueness"
             _require(identity not in records and identity[0] not in unique)
             unique.add(identity[0])
             values = {}
             for key, j in fields.items():
                 cell = line[j]
                 if key in {"application", "start", "expiry"}:
+                    phase["check"] = "calendar"
                     values[key] = _calendar(cell, grid, book.epoch)
                 else:
+                    phase["check"] = "procedure_literal"
                     value = _literal(cell, grid)
                     if key == "sectors":
                         try:
@@ -296,6 +341,7 @@ def _workbook(raw, role, journal):
                             values[key] = ()
                     elif re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._/-]{2,99}", value) and re.search(r"[1-9]", value):
                         values[key] = value
+            phase["check"] = "date_order"
             start, end = values.get("start"), values.get("expiry")
             values["listing_pair"] = bool(start and end and start <= FIRST and start <= end)
             if start and start > FIRST:
@@ -305,6 +351,7 @@ def _workbook(raw, role, journal):
             records[identity] = dict(values, status=facts["status"], literal=(code, name, state))
     finally:
         book.close()
+    phase["check"] = "status_counts"
     _require(Counter(r["status"] for r in records.values()) == STATUSES[role])
     return records, sorted(fields)
 
@@ -358,6 +405,25 @@ def _overlap(first, second):
                     bool(first[k]["listing_pair"] and second[k].get("application")) for k in updates)))
 
 
+def _replay(raw, role, journal):
+    """An independent reproduction of the pinned result, never a field-check fallback."""
+    try:
+        config = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
+        cfg, = [s for s in config if s["sha256"] == mt.BASE[role]]
+        rows, proof = mt.inspect(raw, role, cfg)
+        evidence = {}
+        for row in rows:
+            address = tuple(row["source_fields"]["physical_position"])
+            _require(address not in evidence)
+            evidence[address] = row["source_fields"]["confirmed"]
+        expected = {key: row["source_fields"]["confirmed"] for key, row in journal.items()}
+        _require(proof["held"] == 0 and len(rows) == SHAPES[role][0] - 1
+                 and evidence == expected and proof["cf_valid"] == len(rows))
+        return "confirmed"
+    except (Exception, SystemExit):
+        return "unverified"
+
+
 def _procedures(store, originals, receipts):
     try:
         journal = _journal(store, receipts)
@@ -365,15 +431,21 @@ def _procedures(store, originals, receipts):
         return dict(previous_verified=False, files={}, overlap=None)
     records, reports = {}, {}
     for role, entry in originals.items():
-        stage = "original_unverified"
+        stage, phase, replay = "original_unverified", {}, "unverified"
         try:
             raw, _ = paired_discovery._verify(store, entry)
             stage = "fields_unverified"
-            group, headings = _workbook(raw, role, journal[role])
+            replay = _replay(raw, role, journal[role])
+            group, headings = _workbook(raw, role, journal[role], phase=phase)
+            phase["check"] = "previous_reader"
+            _require(replay == "confirmed")
+            phase["check"] = "coverage"
             reports[role] = dict(state="measured", fields=headings, by_status=_coverage(group))
             records[role] = group
         except Exception:
             reports[role] = dict(state=stage)
+            if stage == "fields_unverified":
+                reports[role].update(previous_reader=replay, check=phase.get("check", "unverified"))
     overlap = None
     if records.keys() == SHAPES.keys():
         try:

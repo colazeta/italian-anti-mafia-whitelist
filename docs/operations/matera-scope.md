@@ -124,3 +124,30 @@ PYTHONPATH=src:scripts python -m pytest -q tests/test_fiscal_matera_scope.py \
   tests/test_matera_review.py tests/test_matera_timeline.py tests/test_matera_parser_semantics.py \
   tests/test_edition_pipeline.py tests/test_novara_dec08_local_context.py tests/test_dec03_landing_review.py
 ```
+
+## Ripresa di una misura interrotta
+
+La [prima esecuzione](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52456138917/job/162273700320)
+ha confermato i quattro controlli dei collegamenti e riletto la ricevuta.
+I due file hanno restituito `fields_unverified`. Quel segnale non permetteva
+di distinguere un problema di indirizzo da uno di contenuto o di visibilità.
+Il job è fallito e non ha certificato alcun campo.
+
+La ripresa rilegge una sola volta ciascuno dei due originali nel deposito e
+ripete anche la lettura di #765 in memoria. Esige la corrispondenza delle
+387 posizioni, colonna e stato inclusi, con la ricevuta già congelata.
+Se un file fallisce, `previous_reader` riporta l'esito di questa ripetizione
+e `check` identifica il controllo interrotto. Nessuno dei due attribuisce
+una causa certa. Il riepilogo esclude riferimenti di cella, valori delle
+righe, indirizzi di memoria ed eccezioni. Con una verifica incompleta
+rimangono obbligatori l'uscita in errore e il blocco degli incroci tra file.
+
+Una seconda serializzazione della fixture sintetica di 287 righe conserva
+l'area dichiarata A1:J288 e le celle valorizzate, ma lascia solo sette
+colonne fisiche. Il confronto della larghezza fisica con quella dichiarata
+respingeva anche questa copia. Ora restano obbligatorie le dimensioni
+dichiarate di entrambe le versioni e l'esatta concordanza degli estremi
+fisici XML e openpyxl. Soltanto nel primo file possono mancare le celle
+finali mai scritte delle tre colonne accessorie delle note. Nessun campo
+viene creato per riempire il margine. La causa sui due originali va
+accertata separatamente nella prova protetta.
