@@ -1,4 +1,21 @@
 /* Every displayed aggregate is computed from the published observations. */
+// public_artifact binds the reviewed copy to its exact, non-nominative build.
+const STATISTICS_INTEGRITY='';
+
+async function fetchStatistics(){
+  if(!STATISTICS_INTEGRITY||!globalThis.crypto?.subtle)throw Error('Riepilogo non verificabile');
+  const response=await fetch('./data/statistics.json',{cache:'no-store',integrity:STATISTICS_INTEGRITY});
+  if(!response.ok)throw Error('Riepilogo non disponibile');
+  const bytes=await response.arrayBuffer();
+  // Verify again before decoding, including where fetch ignores integrity.
+  const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+  if('sha256-'+btoa(String.fromCharCode(...digest))!==STATISTICS_INTEGRITY)
+    throw Error('Riepilogo di un’altra versione');
+  const data=JSON.parse(new TextDecoder().decode(bytes));
+  if(data.version!==1)throw Error('Versione del riepilogo non riconosciuta');
+  return data;
+}
+
 function archiveSummary(registry, prefectures) {
   const records=registry.records;
   const dates=records.map(r=>r.reference_date).filter(Boolean).sort();
@@ -94,7 +111,18 @@ function publicStatistics(records,authority='all') {
     statuses:[...counts].map(([status,count])=>({status,count,percentage:selected.length?100*count/selected.length:0})),
     prefectures:[...prefectures.values()].sort((a,b)=>a.name.localeCompare(b.name,'it'))};
 }
-if(typeof module!=='undefined')Object.assign(module.exports,{latestPublishedRows,publicStatistics});
+function compactStatistics(data,authority='all'){
+  const groups=data.authorities.filter(g=>authority==='all'||g.key===authority);
+  const counts=authority==='all'?data.counts:groups[0]?.counts||[];
+  const total=counts.reduce((sum,[,n])=>sum+n,0);
+  const prefectures=data.authorities.map(({key,name,counts})=>{
+    const {listed=0,pending=0}=Object.fromEntries(counts);
+    return {key,name,listed,pending};
+  }).sort((a,b)=>a.name.localeCompare(b.name,'it'));
+  return {latest:data.editions,selected:{groups},total,prefectures,
+    statuses:counts.map(([status,count])=>({status,count,percentage:total?100*count/total:0}))};
+}
+if(typeof module!=='undefined')Object.assign(module.exports,{latestPublishedRows,publicStatistics,compactStatistics});
 
 function defaultStatisticsPeriod(latest) {
   // A stable initial window anchored to the publication, not the visitor's clock.
@@ -118,9 +146,33 @@ function publicDateDistributions(selected,{fromYear,toYear,interval}) {
     });
     const result={key,field,total:0,inPeriod:0,missing:0,uninterpretable:0,before:0,after:0,min:null,max:null,afterReference:0,bins,outsideYears:[]};
     const outside=new Map();
+    function add(year,month,count){
+      if(year<fromYear||year>toYear){
+        result[year<fromYear?'before':'after']+=count;
+        outside.set(year,(outside.get(year)||0)+count);
+      }else{
+        result.inPeriod+=count;
+        bins[(year-fromYear)*(interval==='month'?12:1)+(interval==='month'?month-1:0)].count+=count;
+      }
+    }
     // Caller supplies the same latest-edition/authority selection as the other
     // statistics. Never select a newer row per company or borrow another date.
-    for(const row of selected) {
+    if(!Array.isArray(selected)){
+      for(const group of selected.groups){
+        const d=group.dates[key];
+        if(!d)continue;
+        result.total+=d.missing+d.uninterpretable;
+        result.missing+=d.missing;
+        result.uninterpretable+=d.uninterpretable;
+        result.afterReference+=d.afterReference;
+        if(d.min&&(!result.min||d.min<result.min))result.min=d.min;
+        if(d.max&&(!result.max||d.max>result.max))result.max=d.max;
+        for(const [period,n] of Object.entries(d.months)){
+          result.total+=n;
+          add(Number(period.slice(0,4)),Number(period.slice(5)),n);
+        }
+      }
+    }else for(const row of selected) {
       if(row.source_status!==key)continue;
       result.total++;
       const date=calendarDate(row[field]);
@@ -129,13 +181,7 @@ function publicDateDistributions(selected,{fromYear,toYear,interval}) {
       result.min=result.min===null||date.iso<result.min?date.iso:result.min;
       result.max=result.max===null||date.iso>result.max?date.iso:result.max;
       if(key==='pending'&&date.iso>row.reference_date)result.afterReference++;
-      if(date.year<fromYear||date.year>toYear){
-        result[date.year<fromYear?'before':'after']++;
-        outside.set(date.year,(outside.get(date.year)||0)+1);
-      } else {
-        result.inPeriod++;
-        bins[(date.year-fromYear)*(interval==='month'?12:1)+(interval==='month'?date.month-1:0)].count++;
-      }
+      add(date.year,date.month,1);
     }
     result.outsideYears=[...outside].sort((a,b)=>a[0]-b[0]).map(([year,count])=>({year,count}));
     return result;
