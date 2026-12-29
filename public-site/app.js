@@ -22,7 +22,7 @@ let statisticsPeriod=null;
 const registryState={query:'',status:'listed',authority:'all',register:'all',page:1,size:50,latestOnly:false};
 const prefectureState={region:'',query:'',status:'all',mapping:'all',page:1,size:0}; // 0 = all authorities, not a row limit
 let SITE=null;
-let REGISTRY=null, PRESENCES=null;
+let REGISTRY=null, PRESENCES=null, STATISTICS=null;
 let PREFECTURES=null;
 let sourceDirectory=new Map();
 let HISTORY=null;
@@ -33,9 +33,10 @@ let navigationVersion=0;
 let companyIndex=null;
 
 function loadData(key){
-  if(!loadingData.has(key))loadingData.set(key,fetchJson(`./data/${key}.json`).then(data=>{
+  if(!loadingData.has(key))loadingData.set(key,(key==='statistics'?fetchStatistics():fetchJson(`./data/${key}.json`)).then(data=>{
     if(key==='site')SITE=data;
     if(key==='registry')REGISTRY=data;
+    if(key==='statistics')STATISTICS=data;
     if(key==='presenze')PRESENCES=data;
     if(key==='prefectures')PREFECTURES=data;
     if(key==='history')HISTORY=data;
@@ -83,6 +84,7 @@ let currentSection='';
 let currentRoute='';
 const historyDownloadRoutes=new Set(['history','archive','statistics']);
 let pendingDownloadConfirmation=null;
+let routeIntent=0;
 function restoreScroll(){
   const y=scrollMemory.get(currentSection);
   if(y)window.scrollTo(0,y);
@@ -96,11 +98,23 @@ function updateBar(){
   document.body.classList.toggle('title-passed',passed||Boolean(compact));
 }
 
-async function activate(name,{replace=false,askArchive=false,confirmedArchive=false}={}){
+async function activate(name,{replace=false,askArchive=false,confirmedArchive=false,statistic=null}={}){
+  // Defer the heavy-download prompt until we know the small aggregate is unavailable.
+  // A slow response must not reopen an abandoned view.
+  const intent=++routeIntent;
+  const summary=name==='statistics'&&!askArchive&&!confirmedArchive&&!loadingData.has('registry');
+  if(summary){
+    if(pendingDownloadConfirmation)return false;
+    if(!STATISTICS&&typeof fetchStatistics==='function'){
+      try{await loadData('statistics')}catch{/* Older releases still have the explicit archive path. */}
+      if(intent!==routeIntent)return false;
+    }
+  }
+  const compact=summary&&STATISTICS&&!loadingData.has('registry');
   // Every route which needs the nominative file shares the same preflight.
   // An explicit Archive button still offers its existing confirmation even
   // if the file is in memory; direct tabs / links need it before transfer.
-  if(historyDownloadRoutes.has(name)&&!confirmedArchive&&(askArchive||!loadingData.has('registry'))){
+  if(historyDownloadRoutes.has(name)&&!compact&&!confirmedArchive&&(askArchive||!loadingData.has('registry'))){
     if(pendingDownloadConfirmation)return false;
     const request={};
     pendingDownloadConfirmation=request;
@@ -117,14 +131,14 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
     const copy={
       archive:['Archivio storico','Il registro storico richiede un file di 113 MB. Vuoi aprirlo?','Apri archivio'],
       history:['Confronto storico','La consultazione delle edizioni storiche richiede il file nominativo di 113 MB. Vuoi proseguire?','Apri confronto'],
-      statistics:['Statistiche','Le statistiche richiedono il file nominativo storico di 113 MB. Vuoi proseguire?','Apri statistiche']
+      statistics:['Statistiche','Riepilogo non disponibile. Per calcolare le statistiche serve il file nominativo storico di 113 MB. Vuoi proseguire?','Apri statistiche']
     }[name];
     const accepted=await new Promise(resolve=>{
       registerNotice(copy[0],'<p>'+esc(copy[1])+'</p>',copy[2],()=>resolve(true),()=>resolve(false));
     });
     if(pendingDownloadConfirmation===request)pendingDownloadConfirmation=null;
     if(!accepted||currentRoute!==from)return false;
-    await activate(name,{replace:initial||replace,confirmedArchive:true});
+    await activate(name,{replace:initial||replace,confirmedArchive:true,statistic});
     return true;
   }
   closeMore();
@@ -205,7 +219,7 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
     restoreScroll();
     return;
   }
-  const dependencies={overview:['presenze','prefectures','minime'],prefectures:['prefectures','presenze'],registry:showArchive?['site','registry','prefectures']:['presenze'],statistics:['registry'],history:['site','registry','history'],method:['site','presenze','prefectures']}[name]||[];
+  const dependencies={overview:['presenze','prefectures','minime'],prefectures:['prefectures','presenze'],registry:showArchive?['site','registry','prefectures']:['presenze'],statistics:[compact?'statistics':'registry'],history:['site','registry','history'],method:['site','presenze','prefectures']}[name]||[];
   const drawn=view.querySelector('h1')&&name!=='registry'&&dependencies.every(key=>loadedData.has(key));
   if(!drawn)view.innerHTML=loadingRows();
   try{
@@ -228,6 +242,18 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
       if(name==='prefectures'||name==='overview')requests.push(loadData('robots').catch(()=>{sourceDirectory=new Map()}));
       const results=await Promise.all(requests);
       if(version!==navigationVersion)return;
+      if(statistic&&showArchive){
+        const previous={...registryState};
+        Object.assign(registryState,statistic.filters);
+        if(statistic.compact&&(!sameStatisticsEditions(REGISTRY,STATISTICS)||archiveSelection().all.length!==statistic.count)){
+          Object.assign(registryState,previous);
+          statisticsAuthority='all';
+          statisticsPeriod=null;
+          await activate('statistics',{replace:true});
+          if(currentRoute==='statistics')registerNotice('Archivio aggiornato','<p>Le edizioni o i conteggi sono cambiati. Seleziona una barra nel riepilogo aggiornato.</p>');
+          return false;
+        }
+      }
       ({overview:()=>drawOverview(results[2]),registry:drawRegistry,prefectures:drawPrefectures,statistics:renderStatistics,history:()=>renderHistory(SITE),method:()=>renderMethod(SITE)})[name]();
       if(openQuality){
         $('#method-quality').open=true;
@@ -238,7 +264,8 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
     if(version!==navigationVersion)return;
     if(!openQuality)restoreScroll();
     $('#status').textContent=name==='registry'?'Registro caricato':'Sezione caricata';
-    $('#asof').textContent=REGISTRY&&(showArchive||['history','statistics'].includes(name))?`${fmt(REGISTRY.meta.authority_count)} Prefetture · ${fmt(REGISTRY.meta.register_count)} registri`:'';
+    const archive=compact?STATISTICS:REGISTRY;
+    $('#asof').textContent=archive&&(showArchive||['history','statistics'].includes(name))?`${fmt(archive.meta.authority_count)} Prefetture · ${fmt(archive.meta.register_count)} registri`:'';
   }catch(error){
     if(version!==navigationVersion)return;
     $('#status').textContent='Sezione non disponibile';
@@ -250,6 +277,13 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
       for(const key of dependencies){loadingData.delete(key);loadedData.delete(key)}
       view.querySelector('button').onclick=()=>activate('overview');
       return;
+    }
+    if(statistic&&showArchive){
+      // The visitor requested a historical bar. Do not fetch national rows
+      // merely because an earlier overview left its counts in memory.
+      await activate('statistics',{replace:true});
+      if(currentRoute==='statistics')registerNotice('Archivio non disponibile','<p>Le righe storiche non sono disponibili. Riprova dalla barra del grafico.</p>');
+      return false;
     }
     if(name==='registry'&&PRESENCES&&showArchive){
       showArchive=false;
@@ -1395,6 +1429,7 @@ function bindNavigation(){
     if(route==='prefectures'&&prefectureState.region)route=regionLink(prefectureState.region).slice(1);
     if(route==='registry'&&positionRoute.startsWith('registry'))route=positionRoute;
     if(location.hash==='#'+route&&tab.classList.contains('active')){
+      routeIntent++;
       closeMore();
       window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
       $('#main-content').focus({preventScroll:true});
@@ -1559,11 +1594,22 @@ function renderDateDistributions(selected,period=statisticsPeriod){
     $('#stats-period-error').textContent=error.message;
   }
 }
+function sameStatisticsEditions(registry,data){
+  const editions=new Map();
+  for(const s of registry.meta.sources){
+    const key=JSON.stringify([s.authority_key,s.register_key,s.source_key]);
+    if(!editions.has(key)||s.reference_date>editions.get(key).reference_date)editions.set(key,s);
+  }
+  const identity=(row,sha)=>JSON.stringify([row.authority_key,row.source_key,row.reference_date,sha]);
+  const published=new Set([...editions.values()].map(s=>identity(s,s.sha256)));
+  return published.size===data.editions.length&&data.editions.every(e=>published.has(identity(e,e.capture_sha256)));
+}
 function renderStatistics(){
-  if(!REGISTRY)return;
+  if(!REGISTRY&&!STATISTICS)return;
   const view=$('#view-statistics');
   try {
-    const s=publicStatistics(REGISTRY.records,statisticsAuthority);
+    const compact=!REGISTRY;
+    const s=compact?compactStatistics(STATISTICS,statisticsAuthority):publicStatistics(REGISTRY.records,statisticsAuthority);
     if(!statisticsPeriod)statisticsPeriod=defaultStatisticsPeriod(s.latest);
     const authorityOptions=uniqueOptions(s.latest,'authority_key','authority_name');
     const statuses=[...s.statuses].sort((a,b)=>Object.keys(STATUS).indexOf(a.status)-Object.keys(STATUS).indexOf(b.status));
@@ -1594,8 +1640,11 @@ function renderStatistics(){
       redrawFilter(renderStatistics,$('#stats-period-reset'));
     };
     view.querySelectorAll('[data-stat-status]').forEach(button=>button.onclick=()=>{
-      Object.assign(registryState,{authority:button.dataset.statAuthority,status:button.dataset.statStatus,register:'all',query:'',page:1,latestOnly:true});
-      activate('archive').then(()=>$('#reg-q')?.focus());
+      const filters={authority:button.dataset.statAuthority,status:button.dataset.statStatus,register:'all',query:'',page:1,latestOnly:true};
+      const count=compact?compactStatistics(STATISTICS,filters.authority).statuses.find(r=>r.status===filters.status)?.count||0:null;
+      activate('archive',{statistic:{filters,count,compact}}).then(opened=>{
+        if(opened!==false&&currentRoute==='archive')$('#reg-q')?.focus();
+      });
     });
   } catch(error) {view.innerHTML=`<div class="note bad">Statistiche non disponibili: ${esc(error.message)}. Il registro resta consultabile.</div>`;}
 }

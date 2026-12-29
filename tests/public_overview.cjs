@@ -6,7 +6,8 @@ const defaultBase='http://127.0.0.1:8765/';
 const read=name=>JSON.parse(fs.readFileSync('public-site/data/'+name+'.json'));
 const national=read('presenze'),minimal=read('minime'),directory=read('robots').robots;
 const number=text=>Number(text.replace(/\D/g,''));
-async function checkOverview(browser,base=defaultBase){
+async function checkOverview(browser,base=defaultBase,registry=read('registry')){
+    await require('./public_statistics.cjs').checkStatistics(browser,base,registry);
     for(const width of [320,390,768,1024,1280,1440,2560]){
       const page=await browser.newPage({viewport:{width,height:840}});
       const heavy=[];
@@ -81,6 +82,9 @@ async function checkOverview(browser,base=defaultBase){
       const cold=entry===route;
       const p=await browser.newPage({viewport:{width:390,height:840}});
       let attempts=0;
+      // Preserve the full confirmation matrix for missing and corrupt aggregates.
+      if(route==='statistics')await p.route('**/data/statistics.json',r=>r.fulfill(cold?
+        {status:503,body:'Unavailable in this test'}:{json:{version:0}}));
       await p.route('**/data/registry.json',r=>{attempts++;return r.fulfill({status:503,body:'Unavailable in this test'})});
       const show=async()=>{
         if(cold)await p.goto(base+'#'+route);
@@ -138,8 +142,8 @@ async function checkOverview(browser,base=defaultBase){
     await pending.locator('button').first().click();
     await racing.locator('dialog.register-notice').waitFor({state:'detached'});
     await racing.locator('[data-view=statistics]').click();
-    await pending.waitFor();
-    assert.match(await pending.innerText(),/Apri statistiche/);
+    await racing.locator('#stats-authority').waitFor();
+    assert.equal(await pending.count(),0);
     assert.equal(registryAttempts,0);
     await racing.close();
     const wrong=await browser.newPage();
