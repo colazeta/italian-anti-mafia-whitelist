@@ -441,6 +441,8 @@ def test_requested_archives_run_without_changing_other_reviews():
         "seven-positions": "scripts/fiscal_seven_positions.py",
         "original-evidence": "scripts/fiscal_originals.py",
         "grosseto-grid": "scripts/fiscal_grosseto_grid.py",
+        "dated-candidates": "scripts/fiscal_dated_candidates.py",
+        "udine-terms": "scripts/fiscal_udine_terms.py",
     }
     for tag, script in probes.items():
         assert calls(review, {tag}) == (0, [script])
