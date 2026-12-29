@@ -1,0 +1,2 @@
+# Same second reader as the protected fiscal comparison. Test environment only.
+PyMuPDF==1.26.6

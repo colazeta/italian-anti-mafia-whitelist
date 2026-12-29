@@ -108,3 +108,29 @@ Le prove locali verificano casi sintetici e metadati aggregati.
 Eseguire `python -m pytest -q tests/test_fiscal_name_boundaries.py tests/test_fiscal_name_evidence.py tests/test_fiscal_residual_names.py`.
 L'esito sui PDF effettivi richiede una prova protetta.
 Per il ripristino basta un revert revisionato del codice.
+
+## Estremità della data nelle domande di Avellino
+
+La [prima esecuzione](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52450625365/job/162255577612)
+dopo #1033 ha verificato 14 su 16 e ha interrotto la prova fisica del
+documento delle domande. I risultati parziali delle ancore restano oscurati.
+
+Il lettore storico delle domande usa come limite destro dell'ultima colonna
+850 punti, sufficiente per selezionare le parole. Questo limite convenzionale
+può trovarsi oltre il foglio fisico. Con PDF sintetici larghi 841,89, 842 e
+849,9 punti la lettura letterale originaria resta invariata, ma la seconda
+misura rifiutava il rettangolo prima di leggere la data. Il controllo aggiunto
+verifica prima il testo della fascia nominale completa. Solo per la data
+terminale delle domande usa il bordo comune dei tre lettori se più stretto.
+L'ancora deve essere interamente interna, senza contatto con l'estremità.
+La fascia fisica e quella nominale devono ancora avere lo stesso testo. Restano
+vincolanti l'identità di documento, gli assi, i limiti di riga e le prove
+indipendenti. Nessuna correzione di testo o delle denominazioni che possono
+essere interpretate come formule.
+
+Ripetere la verifica sugli stessi cinque PDF, conservando il precedente
+rifiuto. Il segnale aggregato `terminal_margin_outside_page` è vero solo se
+il confronto completo ha effettivamente richiesto un rettangolo che prima
+avrebbe superato il limite fisico, nullo se non è disponibile il gruppo di
+ancore. Il solo successo del test sintetico non dimostra l'origine del rifiuto
+sul documento istituzionale.

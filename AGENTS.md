@@ -8,7 +8,7 @@ Preserve source wording, raw evidence and prior parser results. Keep application
 
 ## Reproduce validation
 
-In an isolated Python 3.13 environment run `python -m pip install -e '.[dev,database,storage]'`, then `pytest -q` and `python -m unittest discover -s research/white_list_performance_pilot/tests -v`. Use [.github/workflows/ci.yml](.github/workflows/ci.yml) for the PostgreSQL and persistence suite against a disposable database. Do not reset a shared database. Require green PR CI and check main CI after merge.
+With Poppler utilities (`pdftotext`, `pdftoppm`) on PATH, use an isolated Python 3.13 environment and run `python -m pip install -e '.[dev,database,storage]' -r tests/requirements-pdf.txt`, then `pytest -q` and `python -m unittest discover -s research/white_list_performance_pilot/tests -v`. Use [.github/workflows/ci.yml](.github/workflows/ci.yml) for the PostgreSQL and persistence suite against a disposable database. Do not reset a shared database. Require green PR CI and check main CI after merge.
 
 ## Handover between development tools
 

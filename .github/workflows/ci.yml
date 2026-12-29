@@ -45,7 +45,12 @@ jobs:
         with:
           python-version: "3.13"
       - name: Install project and Python test dependencies
-        run: python -m pip install -e .[dev,database,storage]
+        run: |
+          python -m pip install -e '.[dev,database,storage]' -r tests/requirements-pdf.txt
+          if ! command -v pdftotext || ! command -v pdftoppm; then
+            bash scripts/install_ci_ubuntu_packages.sh poppler-utils
+          fi
+          command -v pdftotext && command -v pdftoppm
       - name: Run repository tests
         run: pytest -q
       - name: Validate isolated research contracts

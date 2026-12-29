@@ -274,3 +274,69 @@ def test_incomplete_group_suppresses_the_complement(check, monkeypatch, capsys, 
     assert store.read_digest_verified.call_count == len(store.method_calls) == 5
     assert capsys.readouterr() == ("", "") and secrets not in caplog.text + json.dumps(result)
     assert logging.root.manager.disable == previous
+
+
+def _generated_applicant(check, width, x=692, extra="", geometry=None):
+    """Read an actual landscape PDF, always with an invented CSV-sensitive name."""
+    import fitz
+    import pdfplumber
+    import pypdfium2
+    from io import BytesIO
+    from contextlib import closing
+
+    code = next(f"1234567800{i}" for i in range(10) if check.companies.valid_number(f"1234567800{i}"))
+    row = dict(identifier_field_raw=code, identifiers=[code], application_date="2026-03-01", name="-TEST")
+    with fitz.open() as pdf:
+        page = pdf.new_page(width=width, height=595.28)
+        page.insert_text((111, 87), "-TEST", fontsize=8)
+        page.insert_text((282, 87), code, fontsize=8)
+        page.insert_text((x, 87), "01/03/2026", fontsize=8)
+        if extra:
+            page.insert_text((810, 87), extra, fontsize=8)
+        raw = pdf.tobytes()
+    av = check.prior.avellino
+    with pdfplumber.open(BytesIO(raw)) as doc, fitz.open(stream=raw, filetype="pdf") as second, \
+            closing(pypdfium2.PdfDocument(raw)) as third, closing(third[0]) as last:
+        other = second[0]
+        words = doc.pages[0].extract_words(x_tolerance=2, y_tolerance=3)
+        date, = av._date_spans(words)
+        codes = [w for w in words if w["text"] == code]
+        block, = av._row_bounds([date], doc.pages[0].height)
+        alt = [dict(x0=a, top=b, x1=c, bottom=d, text=t)
+               for a, b, c, d, t, *_ in other.get_text("words", sort=True)]
+        args = (codes, [date], date, block)
+        baseline = check.prior._avellino_line(row, av._APPLICANTS, words, alt, *args)
+        return baseline, check._avellino_probe(av._APPLICANTS, words, other, last, *args, row, doc.pages[0].width, geometry)
+
+
+@pytest.mark.parametrize("width", [841.89, 842, 849.9, 850, 880])
+def test_applicant_terminal_date_on_landscape_media(check, width):
+    # PDFium can supply a generated separator. Keep the same diagnosis
+    # as a sheet containing all 850 nominal points, never upgrade the name.
+    before = _generated_applicant(check, 880)
+    assert before[0] == "csv_prefix" and before[1] in ("generated_spacing", "three_exact")
+    geometry = set()
+    assert _generated_applicant(check, width, geometry=geometry) == before
+    assert geometry == ({"outside_page"} if width < 850 else set())
+
+
+@pytest.mark.parametrize("width", [841.89, 850, 880])
+def test_terminal_date_never_trims_other_text(check, width):
+    baseline, hold = _generated_applicant(check, width, extra="OTHER")
+    assert baseline == "anchor_disagreement" and hold == "full_band_differs"
+
+
+@pytest.mark.parametrize("start,stop,edge", [
+    (687, 837, 841.8), (687, 841.8, None), (700, 842.1, None), (684, 800, None), (790, 760, None)])
+def test_terminal_edge_takes_only_blank_exterior(check, start, stop, edge):
+    second = SimpleNamespace(rotation=0, rect=SimpleNamespace(width=842, height=595))
+    third = SimpleNamespace(get_bbox=lambda: (4, 8, 845.8, 603), get_rotation=lambda: 0)
+    assert check._terminal_edge(second, third, dict(x0=start, x1=stop), 687, 850, 841.9) == edge
+
+
+@pytest.mark.parametrize("width", [840, 842.6, float("nan"), float("inf"), -1])
+def test_bad_page_frame_cannot_be_clipped(check, width):
+    second = SimpleNamespace(rotation=0, rect=SimpleNamespace(width=842, height=595))
+    third = SimpleNamespace(get_bbox=lambda: (0, 0, 842, 595), get_rotation=lambda: 0)
+    with pytest.raises(ValueError):
+        check._terminal_edge(second, third, dict(x0=700, x1=777), 687, 850, width)
