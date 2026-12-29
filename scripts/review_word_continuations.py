@@ -111,25 +111,26 @@ def _in_table(props):
     return found
 
 
-def _first_cells(rows, pieces, runs):
+def _first_cells(rows, pieces, runs, *, width=6):
     """Recover in-cell paragraphs lost by the generic first-cell rpartition.
 
     An unconfirmed paragraph is a boundary. Never reach through one for text.
     """
     story = "".join(text for _, _, text in pieces)
-    legacy = previous._boundaries(rows, story)
-    first = story.split("\x07")[::7]
+    legacy = previous._boundaries(rows, story, width=width)
+    stride_cells = width + 1
+    first = story.split("\x07")[::stride_cells]
     starts = [run[0] for run in runs]
     marks, breaks = 0, {}
     for start, stride, text in pieces:
         for match in re.finditer(r"[\r\x07]", text):
             if match[0] == "\x07":
                 marks += 1
-            elif marks % 7 == 0 and marks // 7 < len(rows):
+            elif marks % stride_cells == 0 and marks // stride_cells < len(rows):
                 fc = start + stride * match.start()
                 j = bisect_right(starts, fc) - 1
                 inside = j >= 0 and fc < runs[j][1] and _in_table(runs[j][2])
-                breaks.setdefault(marks // 7, []).append(inside)
+                breaks.setdefault(marks // stride_cells, []).append(inside)
     output = []
     for i, (_, row) in enumerate(legacy):
         flags = breaks.get(i, [])
@@ -142,34 +143,42 @@ def _first_cells(rows, pieces, runs):
 
 
 def _native(raw):
-    from xlrd.compdoc import CompDoc
-
     _check(len(raw) == DOC_SIZE and sha256(raw).hexdigest() == previous.CHIETI_DOCUMENT
            and raw.startswith(previous.legacy.OLE))
+    return _native_positions(raw, V3_COUNTS["physical_rows"], 6)
+
+
+def _native_positions(raw, expected, width):
+    """Only for a byte-pinned Chieti input with a bounded DocBook census."""
+    from xlrd.compdoc import CompDoc
+
+    _check(width in (6, 7) and 0 < expected <= previous.legacy.MAX_ROWS
+           and len(raw) <= previous.legacy.MAX_BYTES and raw.startswith(previous.legacy.OLE))
     compound = CompDoc(raw, logfile=StringIO())
     word = compound.get_named_stream("WordDocument")
     table = compound.get_named_stream("1Table" if doc._word(word, 10) & 0x200 else "0Table")
     rows, _ = doc._read_streams(word, table, compound.get_named_stream("Data") or b"")
-    _check(len(rows) == V3_COUNTS["physical_rows"] and all(len(row) == 6 for row in rows))
+    _check(len(rows) == expected and all(len(row) == width for row in rows))
     offset = 34 + 2 * doc._word(word, 32)
     count = doc._long(word, offset + 14)
     fib = offset + 2 + 4 * doc._word(word, offset)
     clx = unpack_from("<II", word, fib + 2 + 8 * 33)
     papx = unpack_from("<II", word, fib + 2 + 8 * 13)
-    return _first_cells(rows, list(doc._pieces(word, table, *clx, count)), doc._paragraphs(word, table, *papx))
+    return _first_cells(rows, list(doc._pieces(word, table, *clx, count)),
+                        doc._paragraphs(word, table, *papx), width=width)
 
 
 def _readable(row):
     return all("\ufffd" not in text and not re.search(r"[\x00-\x08\x0c\x0e-\x1f\x7f]", text) for text in row)
 
 
-def _heading(left, right, counts):
+def _heading(left, right, counts, *, applicant=False):
     """Allow Word presentation controls on complete labels only, never on a value."""
     shown = tuple(c.replace("\x1f", "").replace("\xad", "").replace("\x1e", "-") for c in right)
     counts["first_cell_paragraph"] += "\r" in right[0]
     counts["manual_line_break"] += any("\v" in c for c in right)
     counts["hyphen_control"] += shown != right
-    counts["native_labels"] += previous._header(shown, False)
+    counts["native_labels"] += previous._header(shown, applicant)
     same = True
     for i, (a, b) in enumerate(zip(left, shown, strict=True), 1):
         a, b = (normalize("NFC", _clean(value)) for value in (a, b))
@@ -178,7 +187,7 @@ def _heading(left, right, counts):
         if a.casefold() != b.casefold():
             counts[f"unmatched_column_{i}"] += 1
             same = False
-    return same and _readable(left) and _readable(shown) and previous._header(shown, False)
+    return same and _readable(left) and _readable(shown) and previous._header(shown, applicant)
 
 
 _JOIN = r"(?:\s*(?:/|:|-|&|,|e/o|ed?|o)\s*|\s+)"
@@ -208,18 +217,25 @@ def _fiscal(text):
     return value, "single_literal"
 
 
-def _record(result, pos, row, other, reason, active, native_index, origin):
+def _record(result, pos, row, other, reason, active, native_index, origin, *, applicant=False):
     content = row[0].strip(" \r\n\t")
     literal = None
+    column = 3 if applicant else 2
     if not reason:
-        literal, category = _fiscal(row[2])
-        if not _clean(row[1]) or not previous._dates(row, False) or not previous._dates(other, False):
+        literal, category = _fiscal(row[column])
+        if applicant:
+            dates = all(previous.chieti._source_date(r[5]) for r in (row, other))
+            anchors = (other[0], other[1], other[3], other[5])
+        else:
+            dates = previous._dates(row, False) and previous._dates(other, False)
+            anchors = other[:5]
+        if not _clean(row[1]) or not dates:
             reason = "structure"
-        elif any(ord(c) < 32 for cell in other[:5] for c in cell) or any(c in content for c in "\t\r\n"):
+        elif any(ord(c) < 32 for cell in anchors for c in cell) or any(c in content for c in "\t\r\n"):
             reason = "internal_control"
         elif not literal:
             reason = category
-        elif _fiscal(other[2]) != (literal, category):
+        elif _fiscal(other[column]) != (literal, category):
             reason = "fiscal_disagreement"
     before = len(result.rows)
     result.add(pos, row[0], literal, reason)
@@ -228,8 +244,8 @@ def _record(result, pos, row, other, reason, active, native_index, origin):
     primary_header, native_header = active
     result.rows[-1].update(prior_hold=origin, docbook_header=primary_header,
                            native_header_and_row=(native_header, native_index),
-                           native_name_cell=other[0], native_fiscal_cell=other[2],
-                           name_content=content, fiscal_cell=row[2], identifier_literal=literal)
+                           native_name_cell=other[0], native_fiscal_cell=other[column],
+                           name_content=content, fiscal_cell=row[column], identifier_literal=literal)
     return "eligible"
 
 

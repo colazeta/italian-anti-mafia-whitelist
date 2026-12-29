@@ -99,3 +99,65 @@ Registrare in #808 solo risultati aggregati e collegamento al job.
 Conservare il rifiuto originario. Un revert revisionato del percorso
 lascia disponibili entrambe le prove. Nessuna nuova associazione di
 fonte, data di edizione, identità o decisione di pubblicazione.
+
+## Storia delle due serie DOC
+
+Il job 162377900721 di [#1026](https://github.com/colazeta/italian-anti-mafia-whitelist/pull/1026)
+su `b7087c76` ha aggiunto 33 coppie alle 485 conservate nelle iscritte.
+Le 685 righe senza intestazione ricadono tutte dopo una separazione di
+paragrafo Word. Tutti e 12 gli inizi di tabella privi di testata hanno
+questo limite. La disposizione delle colonne da sola non prova la
+continuità. Restano 847 posizioni sospese fra le 880 riesaminate e 11
+fuori da quel riesame, su 1.376 ricorrenze. L'originale non viene
+riaperto dal [recupero storico](../../scripts/recover_chieti_history.py).
+Si controllano la ricevuta e le copie private v3 e incrementale, compresa
+l'impronta `a7b45b86fa3ed5c1cc5b27e59a4d058d3af7c0c6eeddd9849222b0aadd76203c`.
+Le 518 coppie già conservate restano fuori dai nuovi conteggi.
+
+| Ruolo candidato | DOC distinti del 28 dicembre | Già esaminati | Altri DOC | Byte da rileggere |
+|---|---:|---:|---:|---:|
+| Iscritte | 23 | 1 | 22 | 56.700.928 |
+| Domande | 17 | 0 | 17 | 9.086.464 |
+
+Le impronte delle due selezioni ordinate comprendono le acquisizioni,
+le ipotesi e le configurazioni del [gruppo Word](word-candidate-review.md).
+La cronologia degli allegati ammessi dal filtro coincide con questi 40
+originali. Nello stato robot `506e681e` le medesime ipotesi coprono ancora
+23 e 17 impronte, senza altre versioni. Tre DOC senza ruolo, su collegamenti
+fuori dal filtro, restano esclusi. Le edizioni selezionate di settembre
+hanno impronte diverse. I numeri in tabella misurano il perimetro di
+lettura, senza attestare versioni amministrative distinte.
+
+Controllare catalogo, manifesto, istante e byte di ciascuna acquisizione.
+Per le iscritte servono le sei colonne e le due date leggibili ordinate.
+Per le domande servono il paragrafo DocBook con l'esatta intestazione
+storica, sette celle e il separatore di fine riga per ogni blocco BEL.
+La quarta cella contiene il campo fiscale, la sesta la data della domanda.
+Le coordinate private indicano tabella e riga oppure paragrafo e prima
+cella BEL, partendo da uno e includendo la testata. In entrambi i ruoli
+la storia principale del DOC deve confermare la larghezza, i terminatori,
+l'intestazione e la riga. Si mantengono le interruzioni già descritte.
+Una testata successiva verificata può aprire un nuovo blocco. Le date
+delle righe non indicano la data dell'edizione, che resta sconosciuta.
+
+Usare il solo marcatore `[chieti-word-history]` per `replay-916` sul push
+autorizzato di `main`. Il job usa antiword e l'ambiente esistente
+`evidence-archive`. Lavora in sequenza senza nuove acquisizioni o SQL.
+Verificare il riepilogo `chieti_word_history` separatamente per serie.
+
+* Esigere 22 e 17 acquisizioni verificate, 518 coppie pregresse sulle
+  sole iscritte, nessun errore e due indici privati riletti. In ciascuna
+  serie, nuove copie e riusi, documenti senza coppie e sospensioni di
+  struttura devono quadrare con le acquisizioni.
+* Solo `new_versions` e `new_pairs` misurano il nuovo deposito privato.
+  `cf`, `vat` e `untyped` riguardano le coppie rilette nelle versioni
+  del gruppo, inclusi i riusi. Un'etichetta congiunta non qualifica un
+  numero. I saldi piccoli e complementari sono oscurati.
+* `boundary_holds` e `field_holds` distinguono interruzioni della griglia
+  da problemi nelle celle. Un errore tecnico impedisce di attestare
+  l'indice della serie interessata. Le altre prove restano recuperabili.
+  Le copie sono immutabili anche dopo un revert. Una ripresa riusa i
+  risultati identici e richiede il riscontro dei byte completi.
+* Nessun aggiornamento di associazioni, quarantene, schede pubbliche o
+  date di fonte. `audit` è in sola lettura salvo richiesta esplicita di
+  conservazione. Test locale con `pytest -q tests/test_recover_chieti_history.py`.

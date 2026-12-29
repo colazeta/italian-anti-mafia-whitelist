@@ -200,3 +200,26 @@ marcatore dopo la risoluzione. L'indice e le prove a indirizzo di
 contenuto restano privati anche dopo un revert. Il percorso `audit`
 è in sola lettura per impostazione predefinita. Il test locale è
 `pytest -q tests/test_recover_campobasso_applicants.py`.
+
+### Residui delle domande di Campobasso
+
+La [rilettura delle 47 copie](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52487745759/job/162377900610)
+ha conservato 1.177 coppie oltre alle 36 precedenti. L'indice privato
+fissa 46 copie con coppie, 17 righe sospese e una ulteriore copia con
+intestazione incerta. In `review-914` usare `[campobasso-headers]` sul
+push integrato di `main`, separatamente dalla raccolta precedente.
+
+Il [lettore](../../scripts/recover_campobasso_headers.py) verifica l'intero
+indice e le prove delle 1.213 coppie. Riapre soltanto il DOCX sospeso e
+quelli con posizioni respinte per il campo fiscale. Accetta solo blocchi
+delimitati nello stesso modo da due letture, con intestazione locale,
+riga e celle concordi anche con il testo XML visibile. Un solo valore
+letterale valido deve trovarsi per intero nel campo, senza ricostruzioni.
+I casi incompatibili rimangono esclusi. La tipizzazione richiede conferma
+dalla fonte e il deposito non stabilisce un legame con la selezione.
+
+Verificare `campobasso_headers`, `prior_pairs=1213` e l'impronta di
+`delta` dopo la rilettura. Solo `new_pairs` conta come incremento.
+Un valore oscurato non equivale a zero. In assenza di deposito confermato
+non dichiarare un recupero. Omettere il marcatore per fermare l'operazione.
+Il ripristino del codice conserva le evidenze private.
