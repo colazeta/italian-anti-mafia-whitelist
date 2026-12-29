@@ -280,6 +280,12 @@ def _field_source(store):
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     head = event.get("head_commit") or {}
     markers = head.get("message", "").split()
+    extra = "[access-eligibility]"
+    if extra in head.get("message", "") and (
+        head["message"].count(extra) != 1 or markers.count(extra) != 1
+        or "[access-candidates]" not in markers
+    ):
+        raise SystemExit("Unverified access eligibility request")
     if "[access-candidates]" in markers:
         if (event.get("ref") != "refs/heads/main" or event.get("after") != head.get("id")
                 or event.get("repository", {}).get("full_name") != os.getenv("GITHUB_REPOSITORY")
@@ -305,7 +311,14 @@ def _field_checks(markers, source, store, path, current, supplement):
         if "[access-candidates]" in markers:
             import fiscal_access_candidates
 
-            report, candidates = fiscal_access_candidates.run(source, path, current, supplement)
+            eligibility = {}
+            if "[access-eligibility]" in markers:
+                report, candidates = fiscal_access_candidates.run(
+                    source, path, current, supplement, eligibility=eligibility)
+                if fiscal_access_candidates._digest(report) != fiscal_access_candidates.ANCHOR:
+                    report = {"status": "held"}
+            else:
+                report, candidates = fiscal_access_candidates.run(source, path, current, supplement)
             if fiscal_access_candidates.complete(candidates):
                 print("Access candidates", json.dumps(candidates, sort_keys=True))
             else:
@@ -314,6 +327,16 @@ def _field_checks(markers, source, store, path, current, supplement):
                     stage = "unverified"
                 print("Access candidates", json.dumps({"status": stage}))
                 blocked.append("access-candidates")
+            if "[access-eligibility]" in markers:
+                import fiscal_access_eligibility
+
+                if (fiscal_access_eligibility.complete(eligibility)
+                        and report.get("status") == "compared"
+                        and fiscal_access_candidates._digest(candidates) == fiscal_access_eligibility.ANCHOR):
+                    print("Access eligibility", json.dumps(eligibility, sort_keys=True))
+                else:
+                    print("Access eligibility", json.dumps({"status": "held"}))
+                    blocked.append("access-eligibility")
         else:
             import fiscal_access_sources
 
