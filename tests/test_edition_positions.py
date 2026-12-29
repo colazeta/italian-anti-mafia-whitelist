@@ -29,9 +29,13 @@ def test_pins_match_exact_catalogue_editions():
                 assert ep.reviewed(source)
             else:
                 assert replay_module(source) is None
-    assert len(ep.EDITIONS) == 18
-    assert len({p.sha for p in ep.EDITIONS.values()}) == 18
-    assert sum(p.count for p in ep.EDITIONS.values()) == 9823
+    assert len(ep.EDITIONS) == 49
+    assert set(ep.office_positions.EDITIONS).isdisjoint(ep.table_positions.EDITIONS)
+    for key in ep.office_positions.EDITIONS:
+        assert ep.suffix(key) in {".docx", ".xlsx"}
+    assert all(ep.suffix(k) == ".pdf" for k in ep.table_positions.EDITIONS)
+    assert len({p.sha for p in ep.EDITIONS.values()}) == 49
+    assert sum(p.count for p in ep.EDITIONS.values()) == 17227
 
 
 @pytest.mark.parametrize("key", list(ep.EDITIONS))
@@ -57,6 +61,9 @@ def synthetic(monkeypatch, tmp_path, key, coordinates):
 
 @pytest.mark.parametrize(("key", "positions", "kind"), [
     ("parma-operational", [["p1:t1:r2", "p2:t1:r2"], ["p3:t1:r2"]], "row"),
+    ("asti-listed", [["p1", "p2"], ["p2"]], "page"),
+    ("gorizia-listed", [["t1:r3", "t3:r4"], ["t1:r4"]], "row"),
+    ("fermo-listed", [["s1:r2"], ["s1:r3"]], "row"),
     ("pisa-renewal-update", [["p1:r2"], ["p1:r3"]], "row"),
     ("bolzano-bozen-listed", [["t1:r3", "t3:r4"], ["t1:r4"]], "row"),
     ("ancona-combined", [["p1"], ["p1"]], "page"),
@@ -162,3 +169,59 @@ def test_caltanissetta_preserves_notes_and_activity(monkeypatch, listed):
     fields["requested_activities_source"] = ""
     with pytest.raises(ValueError):
         ep._caltanissetta(None, batch, listed)
+
+
+@pytest.mark.parametrize(("key", "invalid"), [
+    ("gorizia-listed", ["s1:r3"]), ("grosseto-listed", ["t1:r3"]),
+    ("brindisi-listed", ["p1", "p1"]), ("firenze-applicants", ["p1", "p2"]),
+    ("asti-listed", ["p1:t1:r2"]), ("fermo-listed", ["s0:r1"]),
+])
+def test_reject_cross_format_or_ambiguous_evidence(tmp_path, monkeypatch, key, invalid):
+    with pytest.raises(ValueError, match="Invalid physical coordinate"):
+        replay(*synthetic(monkeypatch, tmp_path, key, [invalid, ["p2"]]))
+
+
+def test_all_49_selected_formats_have_an_explicit_path():
+    from urllib.parse import urlparse
+    selected = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
+    for row in selected:
+        key = row["source_key"]
+        if key in ep.EDITIONS and ep.reviewed(row):
+            assert urlparse(row["resource_url"]).path.lower().endswith(ep.suffix(key))
+            assert replay_module(row) == "edition_positions"
+    assert sum(ep.suffix(key) == ".xlsx" for key in ep.EDITIONS) == 7
+    assert sum(ep.suffix(key) == ".docx" for key in ep.EDITIONS) == 5
+    assert sum(ep.suffix(key) == ".pdf" for key in ep.EDITIONS) == 34
+    assert sum(ep.suffix(key) == ".doc" for key in ep.EDITIONS) == 3
+
+
+@pytest.mark.parametrize("source,key_file", [
+    ("brindisi-listed", "table_positions"), ("gorizia-listed", "office_positions"),
+    ("fermo-applicants", "office_positions"), ("campobasso-applicants", "office_positions"),
+    ("chieti-listed", "legacy_positions"), ("prato-applicants", "legacy_positions")
+])
+def test_archive_replay_keeps_expected_suffix_and_checks_bytes(source, key_file, tmp_path, monkeypatch):
+    from test_reviewed_publication_isolation import script
+    worker = script("replay_field_evidence")
+    raw = b"synthetic typed input"
+    c = cfg(source)
+    c.update(resource_url="https://prefettura.interno.gov.it/test" + ep.suffix(source),
+             sha256=hashlib.sha256(raw).hexdigest(), expected_source_rows=1)
+    pin = ep.EDITIONS[source]._replace(sha=c["sha256"], count=1)
+    monkeypatch.setitem(ep.EDITIONS, source, pin)
+    seen = []
+
+    def observe(path, row, *inputs):
+        assert inputs == ((ep._tables,) if key_file == "legacy_positions" else ())
+        seen.append((path.suffix, path.read_bytes()))
+        raise ValueError("private message")
+    monkeypatch.setattr(getattr(ep, key_file), "evidence", observe)
+    monkeypatch.setattr(worker, "review", lambda _: {"locator": {"state": "unavailable"}})
+    chosen = [dict(record_locator="one", capture_sha256=c["sha256"])]
+    blob = tmp_path / c["sha256"]
+    blob.write_bytes(b"unexpected")
+    assert worker.run(c, chosen, tmp_path) == (source, {"changed_or_unverified": 1})
+    assert not seen
+    blob.write_bytes(raw)
+    assert worker.run(c, chosen, tmp_path) == (source, {"failure": "ValueError"})
+    assert seen == [("" if key_file == "table_positions" else ep.suffix(source), raw)]

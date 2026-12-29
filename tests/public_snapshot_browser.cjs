@@ -129,6 +129,73 @@ const {publicStatistics,defaultStatisticsPeriod,publicDateDistributions}=require
 const dateNumber=text=>Number(text.replace(/\./g,''));
 const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
 
+function visibleFocus(el){
+  const box=el.getBoundingClientRect(),style=getComputedStyle(el);
+  return el===document.activeElement&&el.matches(':focus-visible')&&
+    style.outlineStyle!=='none'&&parseFloat(style.outlineWidth)>=2&&
+    el.contains(document.elementFromPoint(box.x+box.width/2,box.y+box.height/2));
+}
+
+async function checkRegisterNavigation(page,width){
+  const rows=corporateCount+Object.values(minimalData.series).reduce((n,s)=>n+Object.keys(s.cells).length,0);
+  const results=page.getByRole('region',{name:'Risultati della ricerca'});
+  const find=page.getByRole('button',{name:'Cerca Prefettura',exact:true});
+  const picker=page.locator('#pos-picker'),lookup=picker.getByRole('searchbox');
+  assert.ok(await page.locator('#national-panel [id]').evaluateAll(nodes=>new Set(nodes.map(el=>el.id)).size===nodes.length));
+  // Reuse the loaded register and restore each viewport before continuing.
+  for(const size of width===1440?[1280,width]:width===390?[360,width]:[width]){
+    if(size!==page.viewportSize().width)await page.setViewportSize({width:size,height:900});
+    await page.locator('#pos-query').press('Enter');
+    assert.ok(await results.evaluate(visibleFocus));
+    assert.ok(await results.evaluate(el=>el.scrollWidth<=el.clientWidth&&document.documentElement.scrollWidth<=innerWidth));
+    const balance=await results.locator('.pos-balance').innerText();
+    assert.equal(dateNumber(balance.match(/di ([\d.]+)\s+righe compatte/)[1]),rows);
+    assert.equal(dateNumber(balance.match(/([\d.]+) presenze/)[1]),nationalData.total);
+    assert.equal(await page.locator('#national-panel').getByRole('button',{name:'',exact:true}).count(),0);
+    if(size<=760){
+      await page.locator('#pos-state').focus();
+      assert.ok(await page.locator('#pos-state').evaluate(visibleFocus));
+      await page.keyboard.press('Shift+Tab');
+      assert.ok(await find.evaluate(visibleFocus));
+      await page.keyboard.press('Shift+Tab');
+      assert.ok(await page.locator('#national-authority').evaluate(visibleFocus));
+      await page.keyboard.press('Tab');
+    }
+    await find.press('Enter');
+    await lookup.fill('zz_inesistente_qz');
+    assert.equal(await picker.getByRole('status').innerText(),'Nessuna Prefettura trovata');
+    await lookup.press('Escape');
+    assert.equal(await picker.isVisible(),false);
+    await page.waitForFunction(visibleFocus,await find.elementHandle());
+    assert.equal(await page.locator('#national-authority').inputValue(),'all');
+  }
+}
+
+async function checkCorporateBoundary(page){
+  // Expanded groups have no dossier. They occupy the tail in A–Z and the
+  // start in Z–A, including when a page straddles the boundary.
+  const size=Number(await page.locator('#pos-size').inputValue());
+  const file=page.locator('dialog.dossier[open]');
+  for(const [sort,index,ordinal,step] of [
+    ['reverse',residualCount,1,1],['name',corporateCount-1,corporateCount,-1]
+  ]){
+    await page.locator('#pos-sort').selectOption(sort);
+    await page.locator('#pos-page').fill(String(Math.floor(index/size)+1));
+    await page.locator('#pos-go').click();
+    const row=page.locator('#pos-list details').nth(index%size);
+    assert.equal(await row.evaluate(el=>el.classList.contains('minimal-card')),false);
+    await row.locator('summary').click();
+    const read=async()=>(await file.locator('.file-footer small').innerText()).split(' di ').map(dateNumber);
+    assert.deepEqual(await read(),[ordinal,corporateCount]);
+    assert.ok(await file.locator(step>0?'[data-prev]':'[data-next]').isDisabled());
+    await page.keyboard.press(step>0?'ArrowRight':'ArrowLeft');
+    assert.deepEqual(await read(),[ordinal+step,corporateCount]);
+    assert.equal(Number(await page.locator('#pos-page').inputValue()),Math.floor((index+step)/size)+1);
+    await page.keyboard.press('Escape');
+    await file.waitFor({state:'hidden'});
+  }
+}
+
 (async()=>{
   fs.mkdirSync('test-results',{recursive:true});
   const browser=await chromium.launch({executablePath:process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH||undefined});
@@ -435,9 +502,15 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
         await page.locator('#pos-list summary').first().waitFor();
       }
       // The searchable directory and the native selection share one filter.
+      await checkRegisterNavigation(page,width);
       await page.locator('#pos-find').click();
       assert.equal(await page.locator('#pos-choices button').count(),nationalData.authorities+1);
       await page.locator('#pos-lookup').fill('reggio cala');
+      assert.equal(await page.locator('#pos-picker [role=status]').innerText(),'1 risultato');
+      await page.locator('#pos-lookup').press('ArrowDown');
+      assert.ok(await page.locator('#pos-choices button').first().evaluate(visibleFocus));
+      await page.keyboard.press('ArrowUp');
+      assert.ok(await page.locator('#pos-lookup').evaluate(visibleFocus));
       await page.locator('#pos-lookup').press('Enter');
       assert.equal(await page.locator('#national-authority').inputValue(),'reggio-calabria');
       await page.locator('[data-remove="authority"]').click();
@@ -455,10 +528,29 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#pos-from').fill('2026-12-10');
       await page.locator('#pos-to').fill('2026-12-01');
       assert.ok(await page.locator('#pos-done').isDisabled());
+      assert.equal(await page.locator('#pos-extra [aria-invalid=true][aria-describedby=pos-date-error]').count(),2);
+      assert.match(await page.locator('#pos-extra [role=alert]').innerText(),/data iniziale.*data finale/);
+      assert.equal(await page.locator('#pos-count').innerText(),'Intervallo non valido');
+      await page.locator('#pos-extra summary').click();
+      await page.getByRole('button',{name:'Correggi le date'}).press('Enter');
+      assert.ok(await page.locator('#pos-from').evaluate(visibleFocus));
+      assert.equal(await page.locator('#pos-from').inputValue(),'2026-12-10');
+      assert.equal(await page.locator('#pos-state').inputValue(),'listed');
+      await page.locator('#pos-from').fill('2026-12-01');
+      assert.equal(await page.locator('#pos-extra [aria-invalid=true]').count(),0);
+      assert.equal(await page.locator('#pos-date-error').textContent(),'');
+      assert.ok(await page.locator('#pos-done').isEnabled());
       await page.locator('#pos-clear').click();
       // The named-record cursor must cross page boundaries without losing the tab.
-      await page.locator('#pos-list summary').nth(24).click();
+      const lastRow=page.locator('#pos-list summary').nth(24);
+      assert.equal(await lastRow.getAttribute('aria-haspopup'),'dialog');
+      await lastRow.press('Enter');
       const dossier=page.locator('dialog.dossier[open]');
+      assert.equal(await lastRow.getAttribute('aria-controls'),await dossier.getAttribute('id'));
+      assert.ok(await dossier.locator('.file-tabs [aria-pressed=true]').evaluate(visibleFocus));
+      await page.keyboard.press('Shift+Tab');
+      assert.ok(await dossier.getByRole('button',{name:'Chiudi fascicolo'}).evaluate(visibleFocus));
+      assert.equal(await dossier.getByRole('button',{name:'',exact:true}).count(),0);
       await dossier.locator('[data-dates]').click();
       assert.equal(await dossier.locator('.source-date time').count(),1);
       const eventDates=await dossier.locator('.file-events time').evaluateAll(nodes=>nodes.map(el=>el.dateTime));
@@ -533,6 +625,8 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#national-authority').selectOption('latina');
       assert.equal(await positions.count(),2);
       assert.match(await page.locator('#pos-count').innerText(),/243 presenze · 2 righe/);
+      assert.equal(await page.locator('.pos-unit:not(:empty),.pos-presences:not(:empty)').count(),0);
+      assert.equal(await positions.first().locator('summary').getAttribute('aria-haspopup'),null);
       await positions.first().locator('summary').click();
       await positions.first().locator('[data-expand-group]').click();
       assert.equal(await positions.count(),25);
@@ -566,6 +660,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       await page.locator('#pos-kind').selectOption('all');
       await page.locator('#pos-extra summary').click();
       assert.equal(await page.locator('#pos-kind').isVisible(),false);
+      if(width===1440||width===390)await checkCorporateBoundary(page);
       await page.locator('#pos-sort').selectOption('date');
       const latest=[...nationalData.series].filter(s=>s.presences).map(s=>s.reference_date).sort().at(-1);
       assert.ok((await page.locator('.pos-date').first().innerText()).includes(latest.split('-').reverse().join('/')));
@@ -594,6 +689,7 @@ const baseURL=process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/';
       assert.ok(await page.locator('#company-csv').isDisabled());
       await page.locator('#pos-kind').selectOption('grouped');
       assert.match(await page.locator('#pos-count').getAttribute('aria-label'),/gruppi/);
+      assert.equal(dateNumber((await page.locator('#pos-results-title .pos-balance').innerText()).match(/([\d.]+) presenze/)[1]),residualCount);
       assert.match(await page.locator('.minimal-card summary').first().innerText(),/presenze/);
       await page.locator('#pos-query').fill('zz_no_position_xyz');
       assert.equal(await page.locator('.minimal-card').count(),0);

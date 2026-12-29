@@ -43,14 +43,20 @@ class RefreshInputs(unittest.TestCase):
                 ops.require_compatible_inputs(run)
                 change("scripts/depth_ragusa.py")
                 change("scripts/operational_queues.py")
+                for path in ops.INDEPENDENT_READBACKS:
+                    change(path)
                 ops.require_compatible_inputs(run)
                 for path in (
+                    "data/source_registry/reviewed_capture_bindings.json",
+                    "data/monitoring/national_coverage.json",
+                    "data/monitoring/source_population_evidence_v2.json",
+                    "src/white_list_archive/semantic/fiscal_audit.py",
+                    "src/white_list_archive/semantic/locator_replay_v2.py",
                     "scripts/coverage_census.py",
                     "scripts/new_reader.py",
                     "scripts/depth_unreviewed.py",
                     "src/white_list_archive/publishing/observations.py",
                     "data/publication/public_snapshot.json",
-                    "data/source_registry/reviewed_capture_bindings.json",
                     "pyproject.toml",
                     ".github/workflows/transform-reviewed-captures.yml",
                     ".github/workflows/reviewed-successors.yml",
@@ -58,6 +64,10 @@ class RefreshInputs(unittest.TestCase):
                     with self.subTest(path=path):
                         before = {"head_sha": git("rev-parse", "HEAD")}
                         change(path)
+                        # A real input still blocks reuse in the presence of
+                        # all catalogue and diagnostic changes since run.
+                        with self.assertRaises(ops.SupersededInputs):
+                            ops.require_compatible_inputs(run)
                         with self.assertRaisesRegex(
                             ValueError, "Changed refresh inputs"
                         ):

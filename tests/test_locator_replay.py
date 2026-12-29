@@ -447,7 +447,11 @@ def test_gorizia_applicant_anchor_pages_only(tmp_path, monkeypatch):
 
     sources = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
     local = [cfg for cfg in sources if cfg["authority_key"] == "gorizia"]
-    assert [cfg["source_key"] for cfg in local if replay_module(cfg)] == ["gorizia-applicants"]
+    assert {cfg["source_key"]: replay_module(cfg) for cfg in local} == {
+        "gorizia-applicants": "gorizia_tables", "gorizia-listed": "edition_positions",
+    }
+    word = next(c for c in local if c["source_key"] == "gorizia-listed")
+    assert replay_module(dict(word, sha256="0" * 64)) is None
     cfg = next(cfg for cfg in local if cfg["source_key"] == "gorizia-applicants")
     assert cfg["sha256"] == parser._APPLICANT_SHA256 and cfg["expected_source_rows"] == 10
     for change in (dict(population_scope="listed"), dict(register_key="other"), dict(parser="other")):
@@ -510,7 +514,10 @@ def test_page_profile_routing_and_reconciliation(tmp_path, monkeypatch):
     sources = json.loads(Path("data/publication/multi_prefecture_pilot.json").read_bytes())["sources"]
     eligible = [c for c in sources if c["source_key"] in PAGE_PROFILES]
     assert len(eligible) == 7 and sum(c["expected_source_rows"] for c in eligible) == 2277
-    assert replay_module(next(c for c in sources if c["source_key"] == "asti-listed")) is None
+    listed = next(c for c in sources if c["source_key"] == "asti-listed")
+    assert "asti-listed" not in PAGE_PROFILES
+    assert replay_module(listed) == "edition_positions"
+    assert replay_module(dict(listed, parser="asti_applicants")) is None
     path = tmp_path / "synthetic.pdf"
     path.write_bytes(b"fixture")
     for c in eligible:
@@ -539,3 +546,70 @@ def test_page_profile_routing_and_reconciliation(tmp_path, monkeypatch):
             batch.diagnostics[field] = bad
             with pytest.raises(ReplayMismatch, match="page census"):
                 _page_evidence(cfg, batch)
+
+
+def test_access_holds_prevent_reprobe_across_authority_and_shared_url(monkeypatch):
+    from copy import deepcopy
+
+    import pytest
+    from test_reviewed_publication_isolation import script
+
+    worker = script("replay_field_evidence")
+    blocked = "https://prefettura.interno.gov.it/shared.pdf"
+    other = "https://prefettura.interno.gov.it/other.pdf"
+    configs = [
+        dict(authority_key=key, source_key=key+"-listed", resource_url=url,
+             sha256="d"*64, expected_source_rows=1)
+        for key, url in (("lecce", other), ("pisa", blocked), ("roma", other))
+    ]
+    state = dict(schema_version=1, robots={
+        k: dict(authority_key=k, status="unchanged", checked_at="now",
+                errors=[], last_successful_check_at="now",
+                resources={cfg["resource_url"]: dict(last_checked_at="now",
+                           sha256=cfg["sha256"], resolved_url=cfg["resource_url"])})
+        for cfg in configs for k in [cfg["authority_key"]]
+    })
+    assert worker.access_holds(configs, state) == {}
+    monkeypatch.setattr(worker, "review", lambda _: {"locator": {"state": "unavailable"}})
+    monkeypatch.setattr(worker.public_snapshot, "download", lambda *_: pytest.fail("No network"))
+    for code in (401, 403, 407, 451, 429):
+        denied = deepcopy(state)
+        denied["robots"]["lecce"]["errors"].append(dict(url=blocked, http_status=code))
+        reason = "unavailable_rate_limited" if code == 429 else "unavailable_access_denied"
+        expected = configs if code == 429 else configs[:2]
+        holds = worker.access_holds(configs, denied)
+        assert holds == {c["source_key"]: reason for c in expected}
+        for c in expected:
+            rows = [dict(record_locator="one", capture_sha256=c["sha256"])]
+            assert worker.run(c, rows, None, holds[c["source_key"]]) == (c["source_key"], {reason: 1})
+            with pytest.raises(ValueError, match="edition mismatch"):
+                worker.run(c, rows + rows, None, reason)
+    for attr, value in (("resolved_url", blocked), ("last_checked_at", "old"), ("sha256", "e"*64)):
+        changed = deepcopy(state)
+        changed["robots"]["roma"]["resources"][other][attr] = value
+        assert worker.access_holds(configs, changed) == {"roma-listed": "changed_or_unverified"}
+    state["robots"]["roma"]["status"] = "partial"
+    assert worker.access_holds(configs, state) == {"roma-listed": "changed_or_unverified"}
+    state["robots"]["roma"]["authority_key"] = "pisa"
+    with pytest.raises(ValueError):
+        worker.access_holds(configs, state)
+    with pytest.raises(ValueError):
+        worker.access_holds(configs, {"schema_version": True, "robots": {}})
+
+
+def test_census_requires_an_index_or_local_originals(monkeypatch):
+    import sys
+    from pathlib import Path
+
+    import pytest
+    from test_reviewed_publication_isolation import script
+
+    worker = script("replay_field_evidence")
+    for args in ([], ["--robot-state", "file", "--originals", "path"]):
+        monkeypatch.setattr(sys, "argv", ["worker", "registry.json", *args])
+        with pytest.raises(SystemExit) as result:
+            worker.main()
+        assert result.value.code == 2
+    workflow = Path(".github/workflows/national-semantic-census.yml").read_text()
+    assert workflow.index("refs/heads/robot-state") < workflow.index("git show FETCH_HEAD:state.json")
+    assert ' --robot-state "$RUNNER_TEMP/acquisition.json"' in workflow

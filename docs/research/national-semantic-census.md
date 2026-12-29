@@ -345,7 +345,7 @@ Il modulo `semantic.edition_positions` limita il riscontro a 18 edizioni
 puntuali di 10 autorità. Le 9.823 osservazioni costituiscono il perimetro
 candidato. Solo le righe riscontrate su byte identici e assenti nella base
 di partenza aumentano la copertura. Ricalcolare il saldo con
-`PYTHONPATH=src python scripts/replay_field_evidence.py "$DATA/registry.json"`
+`PYTHONPATH=src python scripts/replay_field_evidence.py "$DATA/registry.json" --robot-state "$STATE"`
 nel job esistente o con `--originals "$ARCHIVE"` su una copia locale
 autorizzata. Servono le dipendenze publication e pdftotext per Cosenza.
 Una risorsa cambiata, non raggiungibile o non verificata resta sospesa.
@@ -368,3 +368,82 @@ Una risorsa cambiata, non raggiungibile o non verificata resta sospesa.
   nessuna promozione di identificativi e nessun confronto tra imprese.
   La copertura riguarda la selezione del censimento semantico, distinta dal
   registro corrente e dalla verifica di ogni singolo campo.
+
+### Righe Office e pagine di appartenenza nelle serie settoriali
+
+La prova [#994](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52392943284)
+ha riscontrato 6.628 osservazioni in più alla riga e 3.195 alla pagina
+su 74.505. Restavano 9.231 osservazioni prive di localizzazione. La seconda
+estensione esamina un sottoinsieme distinto di 5.673 osservazioni su 24
+edizioni. I conteggi candidati si ricavano dai due dizionari `EDITIONS`
+e non sono un credito automatico.
+
+* `office_positions` comprende 10 edizioni di Arezzo, Campobasso, Fermo,
+  Firenze, Gorizia e Grosseto. Si ricontrollano i 3.770 riferimenti di
+  foglio o tabella per 2.029 osservazioni, inclusi i gruppi multisettoriali,
+  le intestazioni ripetute e la posizione delle celle vuote. I numeri di
+  riga sono fisici, comprensivi delle intestazioni.
+* `table_positions` comprende 14 edizioni di Ascoli Piceno, Asti, Barletta
+  Andria Trani, Belluno, Brindisi, Cremona, Crotone, Firenze e Trapani.
+  Delle 3.644 osservazioni candidate, 1.543 richiedono la griglia completa
+  e 2.101 il riscontro della pagina. Un gruppo può iniziare su più pagine
+  in settori diversi soltanto nelle serie iscritte di Asti, Barletta
+  Andria Trani e Brindisi. Si conservano tutte le pagine distinte,
+  contabilizzando una sola osservazione. L'appartenenza a un gruppo del
+  lettore originario non attribuisce identità fra pubblicazioni.
+
+La classe condivisa `position_contract.Edition` respinge scambi fra registri,
+ruoli, date, lettori e byte. Il comando di riproduzione rimane quello della
+sezione precedente. Controllare le voci `Source replay` e il saldo finale
+dello stesso tentativo. Per un arretramento confrontare le serie a parità di
+disponibilità delle fonti. I rifiuti di accesso non sono errori del lettore.
+
+### Griglie di Alessandria e Pistoia, documenti Word di Chieti e Prato
+
+`legacy_positions` descrive sette edizioni a impronta fissa. Le 1.731
+osservazioni di questi tracciati sono un denominatore potenziale. Per
+attribuire copertura servono la rilettura degli stessi byte, la riproduzione
+del lettore registrato e il confronto con le osservazioni selezionate.
+La procedura è quella di `scripts/replay_field_evidence.py`. Per i tre
+DOC richiede Antiword. Un originale cambiato, mancante o inaccessibile
+non produce coordinate. Nessuna richiesta a pagine di ricerca o ad altri
+siti, nessuna promozione di una nuova edizione.
+
+- Alessandria e Pistoia, rispettivamente 455 e 317 osservazioni. La griglia
+  identifica pagina, tabella e riga con tutte le occorrenze settoriali e
+  le varianti di sede. Conservare separati gli esiti e le date in conflitto.
+  Ad Alessandria le date malformate sono accettate solo se già registrate
+  dal lettore nella loro unica osservazione. A Pistoia, se il nome viene
+  da testo esterno alla griglia, il riferimento di riga localizza la domanda.
+  Non certifica la posizione della cella del nome.
+- Chieti, 759 osservazioni da 1.352 righe settoriali. Confrontare sei
+  colonne e gruppi completi usando le tabelle fisiche restituite da Antiword.
+  Per 177 domande, `paraN:belM` identifica il paragrafo con separatori BEL
+  e la prima cella del blocco a otto campi, contando anche l'intestazione.
+- Prato, 23 domande. `pipeN` indica la prima cella del blocco nel flusso di
+  193 campi delimitati a partire dall'intestazione, compresi i vuoti.
+  In entrambi i formati delimitati la precisione di riga riguarda il gruppo
+  fisico di campi nel testo DocBook estratto, senza inferire impaginazione
+  o coordinate grafiche del documento Word.
+
+Gli indici partono da uno. Ogni prova resta legata alla revisione e allo
+strumento di lettura. Eseguire `pytest -q tests/test_legacy_positions.py
+tests/test_edition_positions.py tests/test_locator_replay.py` e verificare
+gli esiti per serie e l'intero saldo nel job nazionale.
+
+### Controllo degli accessi durante la rilettura
+
+Usare come STATE il file `state.json` del ramo pubblico `robot-state`. Il job
+registra la revisione e legge soltanto quel file. Un indice mancante o
+incoerente impedisce di avviare la rilettura in rete. URL, lettori e impronte
+provengono sempre dalla selezione storica. L'indice può solo sospendere
+una verifica. Richiedere ultimo controllo riuscito, stessa risorsa senza
+reindirizzamento, impronta invariata e controllo nella medesima rilevazione.
+
+Un rifiuto 401, 403, 407 o 451 sospende l'autorità e lo stesso URL presso
+altre autorità. Un 429 sospende il dominio per tutto il controllo. Conservare
+il motivo tra le osservazioni senza localizzazione, anche se il censimento
+termina regolarmente. Riprendere dopo un esito ordinario favorevole dei robot
+oppure con `--originals` su originali conservati per SHA-256. Questa seconda
+modalità esclude la rete anche se manca un oggetto e non attesta l'accesso
+attuale al sito. Mai sommare le due rilevazioni della medesima popolazione.

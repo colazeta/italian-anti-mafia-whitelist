@@ -5,20 +5,15 @@ registers or export of coordinates. The existing readers remain authoritative.
 """
 import re
 from collections import Counter
-from typing import NamedTuple
 
-
-class Edition(NamedTuple):
-    authority: str
-    register: str
-    role: str
-    parser: str
-    day: str
-    count: int
-    sha: str
+from . import legacy_positions, office_positions, table_positions
+from .position_contract import Edition, _pages
 
 
 EDITIONS = {
+    **legacy_positions.EDITIONS,
+    **office_positions.EDITIONS,
+    **table_positions.EDITIONS,
     "ancona-combined": Edition(
         "ancona", "ancona-ordinary", "listed_and_applicant",
         "ancona_combined", "2026-09-07", 577,
@@ -112,12 +107,25 @@ EDITIONS = {
 }
 
 
+DOCX = frozenset({
+    "bolzano-bozen-listed", "bolzano-bozen-applicants", "arezzo-applicants",
+    "campobasso-applicants", "gorizia-listed",
+})
+
+
+def suffix(source_key):
+    if source_key in legacy_positions.DOC:
+        return ".doc"
+    if source_key in DOCX:
+        return ".docx"
+    if source_key in office_positions.EDITIONS:
+        return ".xlsx"
+    return ".pdf"
+
+
 def reviewed(cfg):
     pin = EDITIONS.get(cfg["source_key"])
-    return pin is not None and type(cfg.get("expected_source_rows")) is int and pin == (
-        cfg["authority_key"], cfg["register_key"], cfg["population_scope"],
-        cfg["parser"], cfg["reference_date"], cfg["expected_source_rows"], cfg["sha256"],
-    )
+    return pin is not None and pin.matches(cfg)
 
 
 def _word_rows(batch, listed):
@@ -269,19 +277,16 @@ def _pisa(path, cfg, batch):
     return result
 
 
-def _pages(batch, cfg, key, pages):
-    counts = batch.diagnostics[key]
-    if (batch.diagnostics["parser"] != cfg["parser"] or not isinstance(counts, list)
-            or len(counts) != pages or any(type(n) is not int or n < 0 for n in counts)
-            or sum(counts) != len(batch.records)):
-        raise ValueError("Invalid page profile")
-    return [[f"p{p}"] for p, count in enumerate(counts, 1) for _ in range(count)]
-
-
 def _evidence(path, cfg):
     """Return original records alongside coordinates, never modifying the records."""
     from white_list_archive.parsers import multi_prefecture_tables as tables
 
+    if cfg["source_key"] in legacy_positions.EDITIONS:
+        return legacy_positions.evidence(path, cfg, _tables)
+    if cfg["source_key"] in office_positions.EDITIONS:
+        return office_positions.evidence(path, cfg)
+    if cfg["source_key"] in table_positions.EDITIONS:
+        return table_positions.evidence(path, cfg)
     area = cfg["authority_key"]
     listed = cfg["population_scope"] == "listed"
     if area == "cosenza":
@@ -350,13 +355,20 @@ def positions(path, cfg, selected):
         signature = ("white_list_archive.parsers.cosenza_combined_v2", "2")
     else:
         signature = (cfg["parser"], "1")
-    page_only = cfg["source_key"] in {
+    source = cfg["source_key"]
+    page_only = source in table_positions.TABLE_PAGE_ONLY or source in {
         "ancona-combined", "pesaro-urbino-combined", "forli-cesena-combined",
         "cosenza-combined", "cagliari-applicants",
     }
     if page_only:
         pattern = r"p[1-9]\d*"
-    elif cfg["authority_key"] == "bolzano-bozen":
+    elif suffix(source) == ".xlsx":
+        pattern = r"s[1-9]\d*:r[1-9]\d*"
+    elif source == "prato-applicants":
+        pattern = r"pipe[1-9]\d*"
+    elif source == "chieti-applicants":
+        pattern = r"para[1-9]\d*:bel[1-9]\d*"
+    elif suffix(source) in {".docx", ".doc"}:
         pattern = r"t[1-9]\d*:r[1-9]\d*"
     elif cfg["authority_key"] == "pisa":
         pattern = r"p[1-9]\d*:r[1-9]\d*"
@@ -384,7 +396,7 @@ def positions(path, cfg, selected):
                     "requested_activities", "outcome_raw"))):
             raise ValueError("Changed observation")
         if (not isinstance(locators, list) or not locators
-                or (page_only and len(locators) != 1)
+                or (page_only and source not in table_positions.MULTI_PAGE and len(locators) != 1)
                 or any(not isinstance(p, str) or not re.fullmatch(pattern, p) for p in locators)
                 or len(set(locators)) != len(locators)
                 or (not page_only and seen.intersection(locators))):

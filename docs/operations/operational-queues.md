@@ -14,6 +14,41 @@ including the Salerno preservation script, are excluded). Still require one atte
 verified report. Never splice reports across attempts or substitute a different
 run for failed evidence. An actual change in inputs requires recomputation.
 
+### Interpretare le uscite dalla coda delle coppie
+
+Confrontare `acquisition_wait` e `queue_comparison` nello stesso job di White
+List operational queues. Il primo conta le coppie presenti adesso, il
+secondo riconcilia la coda con la [rilevazione congelata](edition-queue-reference.json).
+La rilevazione di riferimento è un insieme di versioni. Per riprodurla leggere
+dal job collegato i soli `edition_route` con `version` e azione diversa da
+`watch_selected`. Conservare autorità, registro, versione e primo momento
+di disponibilità di entrambi gli allegati. Verificare l'orario sui due SHA
+in `capture_history` mediante `edition_pipeline.acquisition_time`. Verificare
+che ogni versione corrisponda alle due impronte nelle
+[coorti](edition-cohorts) e annotare lo stato robot, il selettore e l'istante
+di calcolo. Aggiornare il riferimento solo dopo un altro riscontro completo,
+conservando la revisione precedente. Non ruotarlo a ogni incidente.
+
+Le versioni iniziali meno le uscite più gli ingressi devono coincidere
+con la coda corrente. Una versione sospesa per controllo incompleto rimane
+distinta da una versione sostituita, da una già in osservazione o da una
+senza percorso. Nessuno di questi casi prova l'avvenuta distribuzione.
+Verificare separatamente il progresso per prodotto. Un'autorità con due
+versioni passate non riceve due attese per il medesimo registro.
+
+Mediana e p95 usano le stesse versioni e lo stesso istante di prima
+acquisizione nelle due rilevazioni. Un orario non confrontabile esclude
+la coppia da entrambe le distribuzioni. Il p95 è il valore in posizione
+ceil(0,95 × n) partendo da uno. La misura in secondi decorre dalla
+disponibilità di entrambi i documenti. Le ore delle versioni sospese sono
+riportate a parte e non determinano il tempo trascorso dalla validabilità.
+
+La [prima riproduzione](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52422393547/job/162161297653)
+rispetto alla [coda precedente](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52419509270/job/162151557056)
+mostra due controlli incompleti, Bergamo e Foggia, e nessuna nuova versione.
+La [coppia di Catanzaro](edition-cohorts/2026-12-28-catanzaro.json) entra nel
+denominatore persistente come acquisita. Rimane in attesa di verifica.
+
 ### Ripresa dopo aggiornamenti concorrenti
 
 Il [26 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51963609525)
@@ -685,3 +720,8 @@ A Rimini le righe di aggiornamento prive delle date restano fuori dal
 denominatore selezionato. Il confronto con le righe datate conserva tutti
 i riferimenti compatibili, anche quando il nome e il codice conducono a
 posizioni diverse. Non aggiorna la selezione e non deduce eventi.
+
+### Denominazioni sospese fuori Savona
+
+Per le venti omissioni dell'indice e la verifica riservata di nove schede
+seguire il [riscontro di Macerata e Cagliari](selected-name-evidence.md).

@@ -18,6 +18,32 @@ Read the [standing Codex mandate](codex-mandate.md) at every restart. Since 28 D
 - Verified delta and exclusions / integrated SHA and main CI / deployed revision and smoke test
 - Blocker or decision / next reproducible check / rollback
 
+## Ripresa Persistent · 29 dicembre 2026
+
+Usare la [matrice del mandato](codex-mandate.md#matrice-di-accettazione)
+per valutare gli interventi residui. La durata del ciclo esterno non è un
+limite della sessione attiva. Verificare i contributi di altre sessioni anche
+con Work sospeso. I riepiloghi datati sotto sono fotografie delle rispettive
+coorti. Iniziare dall'ultimo commento verificato in #808.
+
+- [Consegne e coorti fino alla #997](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/808#issuecomment-8168455764).
+  Per il tentativo 52385071265-1 seguire la [ripresa protetta](automatic-candidate-extraction.md).
+  Non trasferire letture fra le acquisizioni di una stessa autorità.
+- [Rilascio Savona verificato](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/808#issuecomment-8168649888)
+  su `7c16416e6f7c56c242bd3efeae253b2b918c63f5`. Prima di cambiare
+  selezione applicare il [riesame del supplemento](savona-supplement.md).
+  Il riscontro di qualità su robot-state può precedere una distribuzione.
+  Confrontare impronte e revisioni, conservando la rilevazione precedente.
+- Dopo [#1000](https://github.com/colazeta/italian-anti-mafia-whitelist/pull/1000)
+  consultare i [criteri di attivazione](schedule-health.md) prima di
+  attribuire una mancata preparazione a un errore. Verificare sempre
+  separatamente gli audit e le esecuzioni già accodate.
+- Per #723 verificare prima lo stato degli accessi indicato dal
+  [censimento](../research/national-semantic-census.md). Per le risorse
+  non più accessibili eseguire il [riscontro sulle copie conservate](../research/archived-table-positions.md)
+  su una sola selezione storica. Mantenere separati esito dell'accesso alla
+  fonte, esistenza dei byte, ricevuta di cattura e localizzazione fisica.
+
 ## Terni group isolation
 
 [Capture evidence from #735](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51959544116/job/160649426035) verifies the byte-identical workbook captured on 26 December for the selection observed on 21 December. Keep both timestamps. Bind the catalogue receipt and exact digest before the group audit. Check #808 for the integrated result.

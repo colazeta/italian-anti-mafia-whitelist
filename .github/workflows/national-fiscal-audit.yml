@@ -9,6 +9,8 @@ on:
     paths:
       - '.github/workflows/national-fiscal-audit.yml'
       - 'src/white_list_archive/semantic/fiscal_audit.py'
+      - 'src/white_list_archive/semantic/archived_positions.py'
+      - 'tests/test_archived_positions.py'
       - 'src/white_list_archive/semantic/brescia_replay.py'
       - 'src/white_list_archive/semantic/venezia_replay.py'
       - 'src/white_list_archive/semantic/potenza_replay.py'
@@ -36,6 +38,8 @@ on:
       - 'data/publication/archive_trials/brindisi-2026-12-18.json'
       - 'scripts/replay_structural_candidates.py'
       - 'scripts/recover_candidate_cells.py'
+      - 'scripts/image_candidate_evidence.py'
+      - 'tests/test_image_candidate_evidence.py'
       - 'src/white_list_archive/parsers/successor_candidates.py'
       - 'src/white_list_archive/parsers/taranto_html.py'
       - 'src/white_list_archive/acquisition/taranto_field_review.py'
@@ -43,6 +47,15 @@ on:
       - 'tests/test_taranto_successors.py'
       - 'scripts/review_quarantines_914.py'
       - 'scripts/review_candidate_receipts.py'
+      - 'scripts/review_word_candidates.py'
+      - 'scripts/review_current_holds.py'
+      - 'scripts/review_five_candidates.py'
+      - 'scripts/paired_edition_alignment.py'
+      - 'tests/test_word_candidates.py'
+      - 'tests/test_current_holds.py'
+      - 'tests/test_review_five_candidates.py'
+      - 'tests/test_fiscal_notice_links.py'
+      - 'tests/test_paired_edition_alignment.py'
       - 'tests/test_reggio_calabria_fiscal.py'
       - 'scripts/depth_reggio.py'
       - 'scripts/check_first_observations.py'
@@ -66,6 +79,8 @@ on:
     paths:
       - '.github/workflows/national-fiscal-audit.yml'
       - 'src/white_list_archive/semantic/fiscal_audit.py'
+      - 'src/white_list_archive/semantic/archived_positions.py'
+      - 'tests/test_archived_positions.py'
       - 'src/white_list_archive/semantic/brescia_replay.py'
       - 'src/white_list_archive/semantic/venezia_replay.py'
       - 'src/white_list_archive/semantic/potenza_replay.py'
@@ -93,6 +108,8 @@ on:
       - 'data/publication/archive_trials/brindisi-2026-12-18.json'
       - 'scripts/replay_structural_candidates.py'
       - 'scripts/recover_candidate_cells.py'
+      - 'scripts/image_candidate_evidence.py'
+      - 'tests/test_image_candidate_evidence.py'
       - 'src/white_list_archive/parsers/successor_candidates.py'
       - 'src/white_list_archive/parsers/taranto_html.py'
       - 'src/white_list_archive/acquisition/taranto_field_review.py'
@@ -100,6 +117,15 @@ on:
       - 'tests/test_taranto_successors.py'
       - 'scripts/review_quarantines_914.py'
       - 'scripts/review_candidate_receipts.py'
+      - 'scripts/review_word_candidates.py'
+      - 'scripts/review_current_holds.py'
+      - 'scripts/review_five_candidates.py'
+      - 'scripts/paired_edition_alignment.py'
+      - 'tests/test_word_candidates.py'
+      - 'tests/test_current_holds.py'
+      - 'tests/test_review_five_candidates.py'
+      - 'tests/test_fiscal_notice_links.py'
+      - 'tests/test_paired_edition_alignment.py'
       - 'tests/test_reggio_calabria_fiscal.py'
       - 'scripts/depth_reggio.py'
       - 'scripts/check_first_observations.py'
@@ -149,6 +175,20 @@ jobs:
       - run: |
           python -m pip install -e '.[publication,storage]' 'pdfplumber==0.11.9' 'PyMuPDF==1.26.6'
           python -m white_list_archive.publishing.public_snapshot restore --manifest data/publication/public_snapshot.json --data "$RUNNER_TEMP/selected"
+      - name: Require Poppler before the independent row precision check
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[row-precision]')
+        run: command -v pdftotext || bash scripts/install_ci_ubuntu_packages.sh poppler-utils
+      - name: Verify the three pinned public products before the mixed cohort comparison
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[mixed-access]')
+        run: PYTHONPATH=src:scripts python scripts/fiscal_mixed_access.py "$RUNNER_TEMP/selected/registry.json"
+      - name: Pin the public archive size index for the requested offline position check
+        if: github.event_name == 'push' && contains(github.event.head_commit.message, '[archive-locations]')
+        run: |
+          index=506e681e4b7ac85ac57ede4c2845612c982216d1
+          git fetch --no-tags --depth=1 origin "$index"
+          test "$(git rev-parse --verify FETCH_HEAD)" = "$index"
+          git show "$index:state.json" > "$RUNNER_TEMP/position-index.json"
+          command -v pdftotext || bash scripts/install_ci_ubuntu_packages.sh poppler-utils
       - name: Prepare offline Word readers for the two pinned DOC pairs
         run: |
           if ! command -v libreoffice >/dev/null || ! command -v antiword >/dev/null; then
@@ -167,9 +207,13 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
           AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
           AWS_EC2_METADATA_DISABLED: 'true'
-        run: PYTHONPATH=src:scripts python -m white_list_archive.semantic.brescia_replay "$RUNNER_TEMP/selected/registry.json"
+        run: |
+          PYTHONPATH=src:scripts python -m white_list_archive.semantic.brescia_replay "$RUNNER_TEMP/selected/registry.json"
+          if [[ "${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[row-precision]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/fiscal_row_precision.py --archive "$RUNNER_TEMP/selected/registry.json"
+          fi
   review-914:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[review-914]') || contains(github.event.head_commit.message, '[review-52385071265]'))
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[review-914]') || contains(github.event.head_commit.message, '[review-52385071265]') || contains(github.event.head_commit.message, '[review-52421045221]') || contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[five-52393971951]') || contains(github.event.head_commit.message, '[notice-links-52385071265]'))
     runs-on: ubuntu-latest
     environment: evidence-archive
     timeout-minutes: 20
@@ -182,6 +226,9 @@ jobs:
         with:
           python-version: '3.13'
       - run: python -m pip install -e '.[publication,storage,database]'
+      - name: Verify the independent text reader before opening the archive
+        if: contains(github.event.head_commit.message, '[compare-52418353699]') || contains(github.event.head_commit.message, '[review-52421045221]')
+        run: command -v pdftotext || bash scripts/install_ci_ubuntu_packages.sh poppler-utils
       - name: Diagnose the selected frozen quarantine receipts without writing
         env:
           EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
@@ -193,14 +240,28 @@ jobs:
           AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
           AWS_EC2_METADATA_DISABLED: 'true'
         run: |
+          status=0
           if [[ "${{ contains(github.event.head_commit.message, '[review-52385071265]') }}" == true ]]; then
-            PYTHONPATH=src:scripts python scripts/review_candidate_receipts.py
-          else
-            PYTHONPATH=src:scripts python scripts/review_quarantines_914.py
+            PYTHONPATH=src:scripts python scripts/review_candidate_receipts.py || status=1
+          elif [[ "${{ contains(github.event.head_commit.message, '[review-914]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/review_quarantines_914.py || status=1
           fi
+          if [[ "${{ contains(github.event.head_commit.message, '[compare-52418353699]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/review_current_holds.py --alignment || status=1
+          fi
+          if [[ "${{ contains(github.event.head_commit.message, '[review-52421045221]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/review_current_holds.py || status=1
+          fi
+          if [[ "${{ contains(github.event.head_commit.message, '[five-52393971951]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/review_five_candidates.py || status=1
+          fi
+          if [[ "${{ contains(github.event.head_commit.message, '[notice-links-52385071265]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/fiscal_notice_links.py || status=1
+          fi
+          exit "$status"
 
   replay-916:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[replay-916]') || contains(github.event.head_commit.message, '[recover-52385071265]'))
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[replay-916]') || contains(github.event.head_commit.message, '[recover-52385071265]') || contains(github.event.head_commit.message, '[images-52385071265]') || contains(github.event.head_commit.message, '[word-52393971951]'))
     runs-on: ubuntu-latest
     environment: evidence-archive
     timeout-minutes: 20
@@ -214,6 +275,12 @@ jobs:
           python-version: '3.13'
       - run: command -v antiword || (sudo apt-get update && sudo apt-get install -y antiword)
       - run: python -m pip install -e '.[publication,storage,database]'
+      - name: Install local OCR only for the two frozen images
+        if: contains(github.event.head_commit.message, '[images-52385071265]')
+        run: |
+          sudo apt-get -o Acquire::Retries=2 update -qq
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-ita tesseract-ocr-eng
+          dpkg-query -W tesseract-ocr tesseract-ocr-ita tesseract-ocr-eng
       - name: Verify private recovery on the selected frozen refusals
         env:
           EVIDENCE_BUCKET: ${{ vars.EVIDENCE_BUCKET }}
@@ -225,7 +292,11 @@ jobs:
           AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
           AWS_EC2_METADATA_DISABLED: 'true'
         run: |
-          if [[ "${{ contains(github.event.head_commit.message, '[recover-52385071265]') }}" == true ]]; then
+          if [[ "${{ contains(github.event.head_commit.message, '[images-52385071265]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/image_candidate_evidence.py
+          elif [[ "${{ contains(github.event.head_commit.message, '[word-52393971951]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/review_word_candidates.py
+          elif [[ "${{ contains(github.event.head_commit.message, '[recover-52385071265]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/recover_candidate_cells.py
           else
             PYTHONPATH=src:scripts python scripts/replay_structural_candidates.py

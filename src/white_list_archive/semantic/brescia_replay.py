@@ -152,6 +152,58 @@ def taranto_pair(store, folder=Path("data/publication")):
     return records, dict(series=reports, combined=measure(records), verified_sha256=digest)
 
 
+def _selected_diagnostics(message, store, path, current, supplement, cagliari):
+    """Keep independent measurements and withhold success for incomplete execution."""
+    blocked = []
+    if "[name-residue]" in message:
+        import fiscal_name_evidence
+        import fiscal_residual_names
+
+        result = fiscal_name_evidence.run(store, path, cagliari)
+        print("Selected name evidence", json.dumps(result, sort_keys=True))
+        if (result["approvals"] or result["publications"]
+                or any(result[k].get("unverified") or result[k].get("cards") != n
+                       or result[k].get("occurrences") != count
+                       or sum(result[k].get("outcomes", {}).values()) != n
+                       for k, n, count in (("macerata", 8, 13), ("cagliari", 1, 1)))):
+            blocked.append("selected-names")
+        report = fiscal_residual_names.run(store, path, current, supplement)
+        print("Residual name evidence", json.dumps(report, sort_keys=True))
+        if (report["expected"] != 11 or report["reviewed"] != 11 or report["unverified"]
+                or sum(report["outcomes"].values()) != 11 or report["approvals"] or report["publications"]):
+            blocked.append("residual-names")
+    if "[minimal-review]" in message:
+        import fiscal_minimal_review
+
+        report = fiscal_minimal_review.review(path, current, supplement)
+        print("Minimal review", json.dumps(report, sort_keys=True))
+        if (report["status"] != "compared" or report["detailed"] != 85088 or report["series"] != 188
+                or report["rows"] != 1362 or report["publication_approved"] is not False
+                or report["recoverable_cards"] is not None):
+            blocked.append("minimal-review")
+    if "[access-residue]" in message:
+        import fiscal_access_residue
+
+        report = fiscal_access_residue.review(path, current, supplement)
+        print("Access residue", json.dumps(report, sort_keys=True))
+        expected = dict(status="compared", rows=2401, series=18, authorities=14, listed=1183,
+                        applicant=1218, receipt_rows=266, detailed=85088, national_series=188,
+                        decision_only_cards=None, writes=0, recoverable_cards=None)
+        if (report.get("publication_approved") is not False or not expected.items() <= report.items()):
+            blocked.append("access-residue")
+    if "[mixed-access]" in message:
+        import fiscal_mixed_access
+
+        report = fiscal_mixed_access.run(store, path, current, supplement)
+        print("Mixed access", json.dumps(report, sort_keys=True))
+        expected = dict(status="compared", series=6, selected=2518, cards=921, one_to_one=509,
+                        equal_multiplicity=412, minimal=1597, detailed=85088, writes=0,
+                        recoverable_cards=None)
+        if (report.get("publication_approved") is not False or not expected.items() <= report.items()):
+            blocked.append("mixed-access")
+    return blocked
+
+
 def run(path):
     from white_list_archive.semantic.fiscal_audit import main
     try:
@@ -316,9 +368,35 @@ def run(path):
             continue
         supplement.extend(added)
         print("Selected cohort audited", area, len(added))
+    import fiscal_receipt_details
+    details, checked = fiscal_receipt_details.replay(store, current, supplement)
+    supplement.extend(details)
+    print("Receipt details", json.dumps(checked, sort_keys=True))
+    blocked.extend(area for area, result in checked["outcomes"].items() if result.startswith("held_"))
     main(path, supplement=supplement, incomplete=bool(blocked))
     if os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
         commit = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}
+        blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
+                                             current, supplement, cagliari))
+        if "[archive-locations]" in commit.get("message", ""):
+            import fiscal_archived_positions
+            try:
+                report = fiscal_archived_positions.run(store, path)
+            except Exception as exc:
+                raise SystemExit(f"Archive position check failed ({type(exc).__name__})") from None
+            print("Archive locations", json.dumps(report, sort_keys=True))
+            if report["failed"]:
+                blocked.append("archive-locations")
+            try:
+                index = Path(os.environ["RUNNER_TEMP"]) / "position-index.json"
+                profile, combined, scopes = fiscal_archived_positions.offline(store, path, index.read_bytes())
+            except Exception as exc:
+                raise SystemExit(f"Offline position census failed ({type(exc).__name__})") from None
+            print("Offline originals", json.dumps(profile, sort_keys=True))
+            print("Combined position coverage", json.dumps(combined, sort_keys=True))
+            print("Position backlog by scope", json.dumps(scopes, sort_keys=True))
+            if profile["objects_requested"] != profile["objects_verified"]:
+                blocked.append("offline-originals")
         if "[palermo-933]" in commit.get("message", ""):
             import palermo_national
             try:
