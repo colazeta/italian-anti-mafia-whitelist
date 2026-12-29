@@ -27,7 +27,7 @@ from white_list_archive.semantic.locator_replay import (
 def download_hold_reason(error):
     """Classify retrieval failures without logging URLs, messages or bodies."""
     if isinstance(error, urllib.error.HTTPError):
-        if error.code in (401, 403, 407):
+        if error.code in (401, 403, 407, 451):
             return "unavailable_access_denied"
         if error.code in (404, 410):
             return "unavailable_http_missing"
@@ -46,7 +46,52 @@ def download_hold_reason(error):
     return "unavailable_transport"
 
 
-def run(cfg, rows, directory):
+def access_holds(configs, snapshot):
+    """Consult only the public robot index. Never use it to supply a URL or digest."""
+    robots = snapshot.get("robots")
+    if (type(snapshot.get("schema_version")) is not int or snapshot["schema_version"] != 1
+            or not isinstance(robots, dict) or not robots):
+        raise ValueError("Invalid acquisition snapshot")
+    refused = set()
+    denied = set()
+    incomplete = set()
+    limited = False
+    for authority, status in robots.items():
+        if status["authority_key"] != authority or not isinstance(status["errors"], list):
+            raise ValueError("Invalid acquisition status")
+        for error in status["errors"]:
+            code = error.get("http_status")
+            if code is not None and type(code) is not int:
+                raise ValueError("Invalid acquisition outcome")
+            if code == 429:
+                limited = True
+            if code in (401, 403, 407, 451):
+                refused.add(error["url"])
+                denied.add(authority)
+        if (status["errors"] or status["status"] not in ("changed", "unchanged")
+                or not status.get("checked_at")
+                or status.get("last_successful_check_at") != status["checked_at"]):
+            incomplete.add(authority)
+    holds = {}
+    for cfg in configs:
+        authority, url = cfg["authority_key"], cfg["resource_url"]
+        report = robots[authority]
+        resource = report["resources"].get(url)
+        if authority in denied or url in refused:
+            reason = "unavailable_access_denied"
+        elif limited:
+            reason = "unavailable_rate_limited"
+        elif (authority in incomplete or not resource
+              or resource.get("last_checked_at") != report["checked_at"]
+              or resource.get("resolved_url") != url or resource.get("sha256") != cfg["sha256"]):
+            reason = "changed_or_unverified"
+        else:
+            continue
+        holds[cfg["source_key"]] = reason
+    return holds
+
+
+def run(cfg, rows, directory, hold=None):
     key = cfg["source_key"]
     pending = {
         r["record_locator"]
@@ -70,13 +115,15 @@ def run(cfg, rows, directory):
         r["capture_sha256"] != cfg["sha256"] for r in rows
     ):
         raise ValueError("Selected edition mismatch")
+    if hold and directory is None:
+        return key, {hold: len(pending)}
     with tempfile.TemporaryDirectory() as work:
         path = Path(work) / ("source" + suffix)
         if directory is not None:
             original = directory / cfg["sha256"]
             if not original.is_file():
                 return key, {"missing_original": len(pending)}
-            if suffix in {".xlsx", ".docx"}:
+            if suffix in {".xlsx", ".docx", ".doc"}:
                 # Content-addressed names have no extension. The Office reader
                 # requires a typed path; copy in the private temporary directory.
                 path.write_bytes(original.read_bytes())
@@ -103,9 +150,11 @@ def run(cfg, rows, directory):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("registry", type=Path)
-    parser.add_argument(
+    inputs = parser.add_mutually_exclusive_group(required=True)
+    inputs.add_argument(
         "--originals", type=Path, help="Local directory of originals named by SHA-256"
     )
+    inputs.add_argument("--robot-state", type=Path, help="Current public robot-state/state.json")
     args = parser.parse_args()
     base = Path("data/publication")
     manifest = json.loads((base / "public_snapshot.json").read_bytes())
@@ -134,11 +183,15 @@ def main():
     ]
     if len({c["source_key"] for c in configs}) != len(configs):
         raise ValueError("Duplicate replay configuration")
+    holds = {}
+    if args.robot_state is not None:
+        holds = access_holds(configs, json.loads(args.robot_state.read_bytes()))
+        print("Acquisition holds before replay", json.dumps(Counter(holds.values()), sort_keys=True))
     baseline = sum(series_baselines.values(), Counter())
     # Two independent series at a time. Never log individual source coordinates.
     with ProcessPoolExecutor(max_workers=2) as pool:
         futures = [
-            pool.submit(run, c, groups[c["source_key"]], args.originals)
+            pool.submit(run, c, groups[c["source_key"]], args.originals, holds.get(c["source_key"]))
             for c in configs
         ]
         totals = Counter()
