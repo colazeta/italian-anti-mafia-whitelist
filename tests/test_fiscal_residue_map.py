@@ -272,6 +272,31 @@ def test_disjoint_partition_side_populations_and_priority(check, monkeypatch, ca
     assert groups == before and not any(capsys.readouterr())
 
 
+@pytest.mark.parametrize("fail", [False, True])
+def test_observer_borrows_verified_groups_and_cannot_replace_the_map(check, monkeypatch, capsys, caplog, fail):
+    groups, changes, families, total = _partition(check, monkeypatch)
+    monkeypatch.setattr(check, "_families", lambda current: families)
+    monkeypatch.setattr(check, "_groups", lambda *args: (groups, changes))
+    monkeypatch.setattr(check, "_national", lambda *args: total)
+    current, calls = [], []
+    expected = check.review(None, current, (), ())
+
+    def observe(selected, rows, report):
+        calls.append((selected is current, rows is groups, check.complete(report), report == expected))
+        report["remaining"]["word"].clear()
+        print("PRIVATE")
+        logging.error(NUMBER)
+        if fail:
+            raise SystemExit(ALPHA)
+        return "PRIVATE"
+
+    level = logging.root.manager.disable
+    result = check.review(None, current, (), (), inspect_groups=observe)
+    assert calls == [(True, True, True, True)]
+    assert result == expected and check.complete(result)
+    assert logging.root.manager.disable == level and not any(capsys.readouterr()) and not caplog.records
+
+
 @pytest.mark.parametrize("drift", ["profile", "verona", "overlay", "authority", "hold", "pending", "family"])
 def test_profile_overlay_and_observation_drift_are_vetoes(check, monkeypatch, drift):
     groups, changes, families, total = _partition(check, monkeypatch)
@@ -369,7 +394,9 @@ def test_failures_hide_messages_and_partial_results(check, monkeypatch, capsys, 
     for i, (name, value) in enumerate(zip(functions, ({}, ({}, {}), {}, ({}, {}, {}), {}), strict=True)):
         monkeypatch.setattr(check, name, refusal if i == index else Mock(return_value=value))
     level = logging.root.manager.disable
-    result = check.review("private", [], [], [])
+    observe = Mock()
+    result = check.review("private", [], [], [], inspect_groups=observe)
+    observe.assert_not_called()
     assert result == dict(check.FIXED, status="held_" + stage)
     assert not check.complete(result) and not any(capsys.readouterr()) and not caplog.records
     assert logging.root.manager.disable == level

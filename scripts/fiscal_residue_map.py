@@ -290,7 +290,7 @@ def complete(report):
             and report["literal_probes"] == probes)
 
 
-def review(path, current, supplement, checks):
+def review(path, current, supplement, checks, *, inspect_groups=None):
     """Protected replay only. No store argument, untrusted messages or partial counts."""
     previous = logging.root.manager.disable
     stage = "selection"
@@ -307,6 +307,13 @@ def review(path, current, supplement, checks):
             stage = "privacy"
             report = _report(separate, pending, outside)
             _require(complete(report))
+            if inspect_groups is not None:
+                # Trusted observers borrow the verified inputs read-only. Their
+                # proof and gate stay separate from the historical partition.
+                try:
+                    inspect_groups(current, groups, deepcopy(report))
+                except (Exception, SystemExit):
+                    return report
             return report
     except (Exception, SystemExit):
         return dict(FIXED, status="held_" + stage)
