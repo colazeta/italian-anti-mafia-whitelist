@@ -155,3 +155,70 @@ accetta la prova facoltativa `kind=refinement` solo insieme alla misura
 `archive` con `result` ricavato da `Row precision` del job verificato.
 Nessuna variazione al numero delle presenze, al registro o alla pubblicabilità.
 Un revert mediante PR rimuove il controllo senza modificare gli originali.
+
+## Nuova misura delle sole pagine di #1038
+
+Il [riscontro del 29 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52446782109/job/162242835016)
+ha completato le 25 serie su `a6e949ead71160668614440a198deac5f0089809`.
+Le righe rimangono 8.465, i riferimenti geometrici sono saliti da 4.575
+a 4.678 e le sole pagine sono scese da 234 a 131 su 13.274. Restano
+separate le 104 righe già disponibili. Per Ascoli Piceno entrambe le
+mappe di #1024 sono rimaste identiche. PDFium ha segnalato un indice
+non valido in entrambi i documenti e Poppler ha confermato il numero
+di pagine senza avvisi. Il veto di PyMuPDF resta vincolante.
+
+Il [controllo facoltativo](../../scripts/fiscal_row_residue.py) opera
+nella medesima lettura protetta. Esige la riproduzione integrale del
+riscontro precedente. L’impronta di `series` è
+`3ca305ac055d9b4fc95b58bafca6dfe200023c4ed395c5b0b1f80fe358034dcf`,
+calcolata sul JSON UTF-8 compatto a chiavi ordinate. Comprende le 25
+impronte di mappa, le regole e i due veti. Ogni mappa residua viene
+verificata anche localmente prima di controllare nuove coordinate.
+
+| Serie | Sole pagine di #1038 | Controllo aggiuntivo |
+|---|---:|---|
+| Barletta-Andria-Trani e Brindisi, iscritte | 27 + 2 | Per ogni sezione un solo identificativo e due date letterali sulla stessa linea, nelle rispettive celle. Rimangono esclusi i gruppi ripetuti o ambigui e le continuazioni che alterano i campi |
+| Asti, iscritte | 14 | Verifica della stessa terna di glifi per tutte le appartenenze, nella tabella con sezione e attività corrispondenti e dentro le tre colonne documentate |
+| Ancona, combinata | 4 | Identificativo univoco nella sua colonna e data intatta. Per i campi fiscali interessati da una correzione pregressa servono anche una combinazione procedurale univoca nell’intero elenco, le date, le sezioni, lo stato e le celle vuote inalterate nella fascia della riga |
+| Gorizia, domande | 1 | Unica occorrenza del codice su due pagine, separabile dalla punteggiatura usando i glifi effettivi |
+| Avellino, iscritte | 3 | Verifica della firma identica ripetuta tre volte. Nessuna assegnazione |
+| Ascoli Piceno, iscritte e domande | 76 + 4 | Diagnosi dell’indice sul PDF originale. Nessuna nuova coordinata |
+
+Le sei serie fuori Ascoli comprendono 51 osservazioni. La nuova
+geometria riguarda solo la prima data verificata o il codice a Gorizia.
+Il riscontro dei glifi usa le stesse condizioni di visibilità, univocità
+e scarto massimo di 0,1 punti del controllo precedente. PDFium deve
+confermare anche l’indice e Poppler deve confermare la struttura senza
+avvisi. Restano escluse le proposte già respinte al secondo controllo.
+Nessun rettangolo può invadere un altro riferimento geometrico o riusare
+una riga già localizzata. L’elenco completo delle pagine resta identico.
+Ogni gruppo riceve al massimo un credito, solo dopo tutti i riscontri.
+
+Per le altre 80 osservazioni il controllo aggiuntivo legge direttamente
+`startxref` e la tabella classica dichiarata, senza ricostruzione né
+estrazione di testo. Confronta le voci letterali, la tabella letta da
+pdfminer e le intestazioni agli indirizzi dichiarati. `object_at_xref`
+segnala un oggetto da verificare separatamente. `offsets_match` riguarda
+solo gli indirizzi controllati. Anche in questo caso il veto rimane
+integrale. Per riesaminare Ascoli serve una struttura verificata con
+lettori indipendenti sugli originali, mantenendo distinte versioni diverse.
+
+Sul push autorizzato usare insieme i due marcatori isolati
+`[row-precision] [row-residue]`, una sola volta, nel job
+`protected-pairs` del workflow esistente. Resta invariato il comando
+
+```sh
+PYTHONPATH=src:scripts python scripts/fiscal_row_precision.py --archive "$RUNNER_TEMP/selected/registry.json"
+```
+
+Il processo senza credenziali usa la stessa cartella temporanea, due
+worker e il limite di 600 secondi. Il solo marcatore `[row-precision]`
+riproduce il metodo precedente. Il riepilogo aggiuntivo `residue` riporta
+l’impronta della prova precedente, gli esiti tecnici raggruppati sulle
+sei serie e la diagnosi strutturale per Ascoli. Richiedere
+`added + sum(held.values()) = 51`, `unchanged_veto = 80`,
+`geometry = 4678 + added` e `remaining_pages = 131 - added`.
+La verifica della nuova misura richiede l’esito protetto sul commit
+integrato. I test sintetici non attestano un aumento sulle copie reali.
+Per il ripristino omettere il secondo marcatore e mantenere le prove di
+#1038. Nessuna nuova acquisizione, modifica del registro o pubblicazione.
