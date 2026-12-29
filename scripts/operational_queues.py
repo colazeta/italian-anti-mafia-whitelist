@@ -38,6 +38,7 @@ INDEPENDENT_READBACKS = (
     "scripts/fiscal_row_anchors.py",
     "scripts/fiscal_row_precision.py",
     "scripts/fiscal_row_residue.py",
+    "scripts/fiscal_row_sections.py",
     "scripts/fiscal_page_profiles.py",
     "scripts/fiscal_grid_anchors.py",
     "scripts/fiscal_archived_positions.py",
