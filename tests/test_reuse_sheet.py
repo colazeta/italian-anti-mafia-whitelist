@@ -82,7 +82,7 @@ def test_recompute_before_export_and_revoke(case,pair,monkeypatch,tmp_path):
 @pytest.mark.parametrize("stem", [
     "biella-2026-12-04", "como-2026-12-01", "potenza-2026-12-13",
     "biella-2026-12-14", "como-2026-12-15", "potenza-2026-12-16", "taranto-2026-12-18",
-    "biella-2026-12-14-baseline-ed46578a",
+    "biella-2026-12-14-baseline-ed46578a", "lucca-2026-12-15",
     "como-2026-12-15-baseline-ed46578a",
     "taranto-2026-12-18-rcb6684e66ff7aa35",
 ])
@@ -101,3 +101,26 @@ def test_tracked_assessment_matches_verified_trial(stem, monkeypatch, tmp_path):
     # Exercise an absent policy without preventing a future valid controller decision.
     monkeypatch.setattr(sheets, "POLICIES", tmp_path)
     assert sheets.proposal(stem, trial, proof, today="2026-12-13") is None
+
+
+def test_lucca_directory_replay_keeps_every_documentary_and_record_pin():
+    from white_list_archive.acquisition import reuse_queue
+
+    base = "lucca-2026-12-15"
+    moved = base + "-baseline-fffb4094"
+    source, replay = (json.loads(sheets.trial_path(s).read_bytes()) for s in (base, moved))
+    assert sheets.digest(source) == "b5ab85243db42cfaa91d15c4935d2f05e6840fd1524df9b0fde1746d3f180a9e"
+    assert sheets.digest(replay) == "3a622e9b666a3ff34a6b54aaa49f1e7929f79399282a0b2fd93a660598e1781c"
+    assert "publication" not in replay
+    reviewed = json.loads((Path("docs/publication/riuso") / base / "verifica.json").read_bytes())
+    summary = json.loads((Path("docs/publication/societa/review_receipts") / (base+".json")).read_bytes())
+    assert sheets.receipt(source, summary, sheets.RUN+"50874622713/job/157030133744") == reviewed
+    assert reviewed["reuse_sha256"] == "568274847f7a26d2412b5c32e0c73f50abba8395df81f4dd9e1487f7358d4dbe"
+    assert summary["records"] == 463 and summary["sources"] == 2
+    with pytest.raises(ValueError, match="Assessment no longer matches"):
+        sheets.draft(replay, reviewed)
+    group, = reuse_queue._replay_groups([(sheets.trial_path(s), tr, {})
+                                         for s, tr in ((base, source), (moved, replay))])
+    assert len(group) == 2
+    assert replay["trial"].pop("baseline_manifest_sha256") != source["trial"].pop("baseline_manifest_sha256")
+    assert replay == source

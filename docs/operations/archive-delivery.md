@@ -231,3 +231,27 @@ rehearsal request](../../data/publication/archive_trials/biella-2026-12-14-basel
 retains every documentary pin. It is not a new edition, a fresh proof, a
 distribution decision or a change to the selected registry. Require its own
 successful protected receipt before any further assessment.
+
+### Lucca · 15 December 2026
+
+The [earlier protected job](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744)
+verified 356 listed or renewal observations and 107 applications. The
+[original assessment](../publication/riuso/lucca-2026-12-15/scheda.md)
+is bound to the earlier national baseline. The proposal stays pending.
+The review document, trial, parser pins, target configuration, projection
+code and the registry and history file digests were unchanged at the
+29 December comparison. Both directory files changed. The selector with
+digest `fffb409401d0402a59a61b1684a9fd0390c25e020d571386f068949ccec6f9fa`
+passed an independent readback of its five files.
+
+The [separate trial](../../data/publication/archive_trials/lucca-2026-12-15-baseline-fffb4094.json)
+changes only the national baseline. Check the trusted main push once.
+In the stage-reviewed job require trial digest
+`3a622e9b666a3ff34a6b54aaa49f1e7929f79399282a0b2fd93a660598e1781c`,
+the same two source hashes, record digests and 463 observations, 140
+unchanged series, a successful private readback and reuse digest
+`568274847f7a26d2412b5c32e0c73f50abba8395df81f4dd9e1487f7358d4dbe`.
+Verify the absence of an approved distribution or change to the live
+selector. Retain the previous assessment and render any new one from
+its own receipt. Keep the two trials separate from the already delivered
+aggregates and company index. Lucca has no recurring approval in this review.
