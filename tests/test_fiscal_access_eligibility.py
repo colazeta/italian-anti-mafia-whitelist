@@ -473,3 +473,76 @@ def test_require_all_three_exact_markers(tmp_path, monkeypatch, case):
     else:
         with pytest.raises(SystemExit, match="Unverified"):
             runner._field_source(None)
+
+
+@pytest.mark.parametrize("flaw", ["none", "stale", "partial", "duplicate", "mismatch", "corrupt", "missing"])
+def test_protected_whole_projection_is_retained_once_without_publishing(flaw, monkeypatch, capsys):
+    from white_list_archive.semantic import brescia_replay as runner
+    from test_recover_five_cells import Store
+
+    monkeypatch.syspath_prepend(str(Path("scripts").resolve()))
+    markers = "[access-sources] [access-candidates] [access-eligibility] [access-projection]".split()
+    payload = proof.companies.encode(dict(schema_version=1, observations=[
+        dict(name=f"Synthetic Private {n}", role="applicant", authority="Area",
+             observed_on="2026-12-26", source_url="https://example.org/") for n in range(43)]))
+    receipt = dict(count=43, bytes=len(payload), sha256=proof.companies.digest(payload))
+    store = Store()
+    seen = []
+
+    def replay(inputs, path, current, supplement, *, eligibility, projection, on_projection):
+        seen.append(1)
+        eligibility.update(WHOLE)
+        if flaw == "partial":
+            eligibility["technical_scope"] = None
+        projection.update(receipt)
+        if flaw != "missing":
+            on_projection(payload + (b" " if flaw == "mismatch" else b""), receipt)
+        if flaw == "duplicate":
+            on_projection(payload, receipt)
+        return (dict(SOURCES, unexpected=True) if flaw == "stale" else SOURCES), CANDIDATES
+
+    monkeypatch.setattr(audit, "run", replay)
+    if flaw == "corrupt":
+        key = f"history/v1/observations/{receipt['sha256']}.json.gz"
+        store.bodies[key] = b"bad"
+    for attempt in range(2 if flaw == "none" else 1):
+        errors = runner._field_checks(markers, None, store, Path("registry.json"), [], [])
+        log = capsys.readouterr()
+        assert "Synthetic Private" not in repr(log) and not log.err
+        result, = [json.loads(x.removeprefix("Access projection ")) for x in log.out.splitlines()
+                   if x.startswith("Access projection ")]
+        if flaw == "none":
+            assert not errors and result == dict(receipt, status="retained_private", reused=bool(attempt),
+                                                 publications=0)
+            assert len(store.creations) == 1
+        else:
+            assert "access-projection" in errors and result == {"status": "held"} and not store.creations
+    assert len(seen) == attempt + 1
+
+
+@pytest.mark.parametrize("kind", ["ok", "missing", "duplicate", "mixed", "wrong_push"])
+def test_access_projection_requires_exact_protected_opt_in(tmp_path, monkeypatch, kind):
+    from white_list_archive.semantic import brescia_replay as runner
+    monkeypatch.syspath_prepend(str(Path("scripts").resolve()))
+    repository = "colazeta/italian-anti-mafia-whitelist"
+    rev, ref = "f"*40, "refs/heads/main"
+    message = "[access-sources] [access-candidates] [access-eligibility] [access-projection]"
+    if kind == "missing":
+        message = message.replace("[access-eligibility] ", "")
+    if kind == "duplicate":
+        message += " [access-projection]"
+    if kind == "mixed":
+        message += " [partial-sources]"
+    event = tmp_path / "event.json"
+    event.write_text(json.dumps(dict(after=rev, ref=ref, repository=dict(full_name=repository),
+                                     head_commit=dict(id=rev, message=message))))
+    for field, value in dict(REPOSITORY=repository, EVENT_NAME="push", REF=ref, JOB="protected-pairs",
+                             SHA="b"*40 if kind == "wrong_push" else rev, EVENT_PATH=str(event)).items():
+        monkeypatch.setenv("GITHUB_" + field, value)
+    if kind == "ok":
+        source, tokens = runner._field_source(object())
+        assert tokens == message.split() and len(source._plan) == 38
+        source.close()
+    else:
+        with pytest.raises(SystemExit):
+            runner._field_source(None)

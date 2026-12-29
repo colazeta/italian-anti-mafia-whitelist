@@ -27,6 +27,9 @@ le 36 già conservate. Tenere separati i risultati per documento da quelli
 dei [campi fiscali delle edizioni selezionate](fiscal-word-cells.md).
 Riprendere solo una parte fallita e soltanto con nuove evidenze o correzioni.
 
+Per le 43 osservazioni di #1054 usare la [consegna protetta](access-eligibility.md#conservazione-della-proiezione-esatta).
+Tenere distinta la ricevuta della copia privata dalla decisione sul prodotto e dalla verifica sul sito.
+
 Usare la [matrice del mandato](codex-mandate.md#matrice-di-accettazione)
 per valutare gli interventi residui. La durata del ciclo esterno non è un
 limite della sessione attiva. Verificare i contributi di altre sessioni anche
