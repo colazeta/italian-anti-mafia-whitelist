@@ -134,3 +134,11 @@ il confronto completo ha effettivamente richiesto un rettangolo che prima
 avrebbe superato il limite fisico, nullo se non è disponibile il gruppo di
 ancore. Il solo successo del test sintetico non dimostra l'origine del rifiuto
 sul documento istituzionale.
+
+## Riscontro delle letture incomplete
+
+Il [riscontro dei caratteri delle sette ancore](anchor-glyphs.md) usa gli
+stessi oggetti e richiede il riepilogo esatto della prova #1044.
+Il [controllo di Chieti, Catania e Rimini](name-literals.md) riguarda tre
+casi distinti. Entrambi conservano i vincoli di pubblicazione e le letture
+precedenti. Se una misura resta incompleta, il job termina con errore.

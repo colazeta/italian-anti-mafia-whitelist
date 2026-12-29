@@ -278,7 +278,15 @@ def _field_source(store):
                 or any(head["message"].count(key) != 1 or markers.count(key) != 1
                        for key in ("[access-sources]", "[access-candidates]"))):
             raise SystemExit("Unverified access comparison")
-    if "[access-sources]" not in markers and "[name-boundaries]" not in markers:
+    added = {"[anchor-glyphs]", "[name-literals]"} & set(markers)
+    if added:
+        expected = added | ({"[name-boundaries]"} if "[anchor-glyphs]" in added else set())
+        if (event.get("ref") != "refs/heads/main" or event.get("after") != head.get("id")
+                or event.get("repository", {}).get("full_name") != os.getenv("GITHUB_REPOSITORY")
+                or ("[name-literals]" in added and {"[name-residue]", "[fiscal-display]"} & set(markers))
+                or any(head["message"].count(key) != 1 or markers.count(key) != 1 for key in expected)):
+            raise SystemExit("Unverified name comparison")
+    if not added and "[access-sources]" not in markers and "[name-boundaries]" not in markers:
         return store, []
     if (os.getenv("GITHUB_REPOSITORY") != "colazeta/italian-anti-mafia-whitelist"
             or os.getenv("GITHUB_JOB") != "protected-pairs"
@@ -317,8 +325,13 @@ def _field_checks(markers, source, store, path, current, supplement):
             blocked.append("access-sources")
     if "[name-boundaries]" in markers:
         import fiscal_name_boundaries
+        witness = None
+        if "[anchor-glyphs]" in markers:
+            import fiscal_anchor_glyphs
+            witness = fiscal_anchor_glyphs.Witness()
         try:
-            report = fiscal_name_boundaries.run(store, path, current, supplement)
+            args = {"witness": witness} if witness is not None else {}
+            report = fiscal_name_boundaries.run(store, path, current, supplement, **args)
         except (Exception, SystemExit) as exc:
             raise SystemExit(f"Name boundary verification failed ({type(exc).__name__})") from None
         print("Name boundaries", json.dumps(report, sort_keys=True))
@@ -327,6 +340,24 @@ def _field_checks(markers, source, store, path, current, supplement):
         if (not expected.items() <= report.items() or report.get("blocked")
                 or any(sum(report.get(key, {}).values()) != value for key, value in totals.items())):
             blocked.append("name-boundaries")
+        if witness is not None:
+            result = witness.finish(report)
+            if not fiscal_anchor_glyphs.complete(result) or "name-boundaries" in blocked:
+                result = {"status": "unverified"}
+                blocked.append("anchor-glyphs")
+            print("Anchor glyphs", json.dumps(result, sort_keys=True))
+    if "[name-literals]" in markers:
+        import fiscal_name_literals
+        try:
+            literals = fiscal_name_literals.run(store, path, current, supplement)
+            if not fiscal_name_literals.complete(literals):
+                blocked.append("name-literals")
+            shared = fiscal_name_literals.for_log(literals)
+        except (Exception, SystemExit):
+            shared = {"status": "unverified"}
+            if "name-literals" not in blocked:
+                blocked.append("name-literals")
+        print("Name literals", json.dumps(shared, sort_keys=True))
     return blocked
 
 
