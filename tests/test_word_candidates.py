@@ -304,3 +304,98 @@ def test_worker_limits_and_no_disclosure(word, monkeypatch, tmp_path, capsys, dr
     if drift in {"event", "job", "ref", "revision", "marker", "different"}:
         config.from_env.assert_not_called()
     assert "private" not in repr(capsys.readouterr())
+
+
+def test_explicit_sector_recovery_never_inherits_a_header(word, monkeypatch):
+    monkeypatch.setattr(word, "chieti_tables", word.docbook_tables)
+    wrong = LISTED_HEADER[:2] + ["Unknown"] + LISTED_HEADER[3:]
+    raw = docbook([ROW, LISTED_HEADER, ROW, wrong, ROW], [ROW], [LISTED_HEADER, ROW])
+    with pytest.raises(word.LayoutError, match="missing_header"):
+        word.extract(LISTED, raw)
+    profile = {}
+    evidence = word.extract(LISTED, raw, partition=True, layout=profile)
+    assert [r["position"] for r in evidence.rows] == [(1, 3), (3, 2)]
+    assert evidence.held == [((1, 1), "no_local_header"), ((1, 4), "unresolved_label"),
+                             ((1, 5), "no_local_header"), ((2, 1), "no_local_header")]
+    assert evidence.counts == dict(tables=3, physical_rows=8, data_rows=6, headers=2)
+    assert profile["without_header"] == 3 and profile["ordered_dates"] == 5
+    assert profile["unresolved_labels"] == 1 and profile["matched_fiscal_label"] == 0
+    assert "Unknown" not in repr(profile) and "Synthetic" not in repr(profile)
+
+
+@pytest.mark.parametrize("defect", ["width", "geometry", "no_headers", "no_cells", "applicants"])
+def test_sector_recovery_cannot_override_a_structural_failure(word, monkeypatch, defect):
+    monkeypatch.setattr(word, "chieti_tables", word.docbook_tables)
+    raw = docbook([LISTED_HEADER, ROW])
+    if defect == "no_headers":
+        raw = docbook([ROW, ROW])
+    elif defect == "no_cells":
+        raw = docbook([LISTED_HEADER])
+    elif defect == "width":
+        raw = docbook([LISTED_HEADER, ROW], [ROW[:-1]])
+    elif defect == "geometry":
+        raw = raw.replace(b"<entry>", b'<entry morerows="2">', 1)
+    else:
+        raw = docx([APPLICANT_HEADER, APPLICANT])
+    with pytest.raises(ValueError):
+        word.extract(CAMP if defect == "applicants" else LISTED, raw, partition=True, layout={})
+
+
+@pytest.mark.parametrize("defect", ["none", "revision", "content", "digest", "size", "trailing", "missing"])
+def test_only_the_original_campobasso_snapshot_counts_as_reuse(word, monkeypatch, defect):
+    import gzip
+    archive = {}
+    writes = []
+    raw = docx([cell for _ in range(4) for cell in [APPLICANT_HEADER, *([APPLICANT] * 9)]])
+    doc = docbook([ROW], [LISTED_HEADER, ROW])
+    monkeypatch.setattr(word, "chieti_tables", word.docbook_tables)
+    monkeypatch.setattr(word, "CHIETI_DOCUMENT", sha256(doc).hexdigest())
+    proof = dict(records=[], payload_sha256="7" * 64, capture_id="sealed", capture_manifest_sha256="4" * 64)
+    monkeypatch.setattr(word, "cohort", lambda: ({}, {CAMP: raw}))
+    monkeypatch.setattr(word, "verified_input", lambda _, b: (b, proof))
+
+    def save(store, payload):
+        writes.append(payload)
+        digest = word.queue._digest(payload)
+        archive[digest] = json.dumps(payload, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode()
+        return digest
+
+    def get(Bucket, Key):
+        assert Bucket == "bucket" and Key.startswith("history/v1/observations/")
+        assert Key.endswith(".json.gz")
+        data = archive[Key.split("/")[-1].split(".")[0]]
+        if defect == "content":
+            data = data.replace(b"12345678903", b"12345678904")
+        if defect == "size":
+            data = b"x" * 1_000_001
+        if defect == "trailing":
+            data += b"x"
+        return dict(Body=io.BytesIO(gzip.compress(data)))
+
+    store = SimpleNamespace(client=SimpleNamespace(get_object=get), config=SimpleNamespace(bucket="bucket"))
+    monkeypatch.setattr(word, "save_snapshot", save)
+    prior = word.run(store, "b" * 40 if defect == "revision" else word.CAMP_PROOF_REVISION)
+    assert prior["retained_pairs"] == 36
+    if defect == "missing":
+        archive.clear()
+    if defect == "digest":
+        monkeypatch.setattr(word, "CHIETI_DOCUMENT", "0" * 64)
+    monkeypatch.setattr(word, "cohort", lambda: ({}, {CAMP: raw, LISTED: doc}))
+    result = word.run(store, "2" * 40, partition=True)
+    assert result["verified_receipts"] == 2 and result["promotions"] == 0
+    if defect == "digest":
+        assert result["retained_pairs"] == 36 and result["failed"][0]["stage"] == "layout"
+        assert len(writes) == 1
+        return
+    assert len(writes) == 2 and writes[-1]["hypothesis"] == LISTED
+    assert writes[-1]["method"] == "word_cells_52393971951_v2"
+    assert writes[-1]["held"] == [((1, 1), "no_local_header")]
+    assert not any(writes[-1][k] for k in ("edition_verified", "publication_approved", "binding_approved"))
+    if defect == "none":
+        assert result["retained_pairs"] == 37 and result["outcomes"][0]["reused"]
+        assert result["outcomes"][0]["snapshot"] == prior["outcomes"][0]["snapshot"]
+        assert not result["failed"]
+    else:
+        assert result["retained_pairs"] == 1
+        assert result["failed"] == [{"hypothesis": CAMP, "stage": "retention"}]
+    assert all(value not in repr(result) for value in ("Synthetic", "12345678903", "sealed"))
