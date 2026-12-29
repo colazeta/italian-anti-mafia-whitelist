@@ -4,8 +4,9 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
+import re
 
-from white_list_archive.publishing import presences
+from white_list_archive.publishing import companies, presences
 from white_list_archive.semantic.fiscal_audit import key
 from depth_workbooks import require
 
@@ -89,6 +90,15 @@ def replay(store, area, series):
     require(items and len(items) == len(selected) and all(s["digest_basis"] == "raw" for s in items))
     if area in TRIALS:
         return trial_rows(store, area, selected)
+    if area == "verona":
+        import check_verona_observation as v
+        require(set(selected) == {"applicant"})
+        item = selected["applicant"]
+        require(key(item) == ("verona", "verona-white-list", "verona-observed-20261226",
+                              "applicant", v.OBSERVED)
+                and item["presences"] == 214 and item["coverage"] == "documentary_only"
+                and item["date_basis"] == "observation" and item["source_url"] == v.URL
+                and item["sha256"] == v.DIGEST)
     docs = {role: body(store, s["sha256"]) for role, s in selected.items()}
     if area == "verona":
         groups = verona(docs["applicant"])
@@ -109,7 +119,14 @@ def replay(store, area, series):
                 if not rov._identifier(value):
                     rows.append(dict(selected[role], name=name, fiscal_hold="documentary"))
                     continue
-            rows.append(dict(selected[role], name=name, identifier_field_raw=value))
+            row = dict(selected[role], name=name, identifier_field_raw=value)
+            if area == "verona":
+                # Both PDF readers agreed on the whole cell in verona(). Retain the
+                # literal IT prefix. A mixed header does not establish CF or VAT.
+                require(re.fullmatch(r"(?:IT)?[0-9]{11}", value))
+                if value.startswith("IT") and companies.valid_number(value[2:]):
+                    row["identifiers"] = [value[2:]]
+            rows.append(row)
     return rows
 
 
