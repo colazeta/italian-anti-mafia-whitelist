@@ -101,3 +101,28 @@ Prova locale con osservazioni sintetiche e metadati pubblici
 ```bash
 PYTHONPATH=src python -m pytest -q tests/test_fiscal_access_eligibility.py tests/test_fiscal_access_candidates.py tests/test_fiscal_access_sources.py tests/test_fiscal_minimal_review.py tests/test_fiscal_access_dossier.py
 ```
+
+## Conservazione della proiezione esatta
+
+Dopo la [prova integrale #1054](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52477773532/job/162344609496)
+il mandato del 29 dicembre 2026 consente di procedere alla pubblicazione
+nei limiti del riesame e delle salvaguardie. Per vincolare il prodotto
+agli stessi riscontri aggiungere una sola volta `[access-projection]` ai
+tre marcatori, senza altri marcatori, sul push integrato in `main`.
+
+Solo dopo tutte le verifiche e con `technical_scope=whole` il job usa
+le stesse osservazioni in memoria. Ciascuna combinazione di autorità,
+ruolo, giorno e URL deve identificare una sola delle 188 selezioni.
+Conserva i quattro campi con la denominazione integrale, ordinando per
+codifica canonica e mantenendo le molteplicità. L'oggetto privato segue
+il percorso per contenuto delle osservazioni. La scrittura condizionata
+e la rilettura integrale rendono ripetibile la consegna anche in caso
+di concorrenza. Esigere `status=retained_private`, conteggio 43, byte,
+SHA-256 del solo insieme e zero pubblicazioni. Non divulgare singoli
+riscontri o partizioni. Un esito diverso sospende l'intero trasferimento.
+
+L'oggetto resta separato dal sito. Prima della distribuzione servono
+una valutazione di riuso per il prodotto e il canale esatti, la verifica
+riservata delle segnalazioni e il vincolo alla ricevuta dell'intero
+prodotto. Per fermare la conservazione omettere il quarto marcatore.
+Un ripristino del codice non rimuove una copia riservata già scritta.

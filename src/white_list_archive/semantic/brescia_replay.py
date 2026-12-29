@@ -280,6 +280,11 @@ def _field_source(store):
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     head = event.get("head_commit") or {}
     markers = head.get("message", "").split()
+    if "[access-projection]" in markers:
+        _bound_markers(head["message"], "[access-sources]", "[access-candidates]",
+                       "[access-eligibility]", "[access-projection]")
+        if head["message"].count("[") != 4 or head["message"].count("]") != 4:
+            raise SystemExit("Unverified access projection")
     extra = "[access-eligibility]"
     if extra in head.get("message", "") and (
         head["message"].count(extra) != 1 or markers.count(extra) != 1
@@ -311,10 +316,14 @@ def _field_checks(markers, source, store, path, current, supplement):
         if "[access-candidates]" in markers:
             import fiscal_access_candidates
 
-            eligibility = {}
+            eligibility, projection, transfer = {}, {}, []
             if "[access-eligibility]" in markers:
+                options = {}
+                if "[access-projection]" in markers:
+                    options = dict(projection=projection,
+                                   on_projection=lambda raw, summary: transfer.append((raw, summary)))
                 report, candidates = fiscal_access_candidates.run(
-                    source, path, current, supplement, eligibility=eligibility)
+                    source, path, current, supplement, eligibility=eligibility, **options)
                 if fiscal_access_candidates._digest(report) != fiscal_access_candidates.ANCHOR:
                     report = {"status": "held"}
             else:
@@ -337,6 +346,29 @@ def _field_checks(markers, source, store, path, current, supplement):
                 else:
                     print("Access eligibility", json.dumps({"status": "held"}))
                     blocked.append("access-eligibility")
+                if "[access-projection]" in markers:
+                    try:
+                        import recover_five_cells
+                        from white_list_archive.publishing import companies
+                        if (blocked or eligibility.get("technical_scope") != "whole"
+                                or not fiscal_access_eligibility.complete_projection(projection)):
+                            raise ValueError()
+                        (raw, summary), = transfer
+                        if (summary != projection or type(raw) is not bytes
+                                or len(raw) != projection["bytes"] or companies.digest(raw) != projection["sha256"]):
+                            raise ValueError()
+                        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                            digest, reused = recover_five_cells._retain(store, json.loads(raw))
+                        if digest != projection["sha256"] or type(reused) is not bool:
+                            raise ValueError()
+                    except (Exception, SystemExit):
+                        blocked.append("access-projection")
+                        print("Access projection", json.dumps({"status": "held"}))
+                    else:
+                        print("Access projection", json.dumps(dict(projection, status="retained_private",
+                                                                   reused=reused, publications=0), sort_keys=True))
+                    finally:
+                        transfer.clear()
         else:
             import fiscal_access_sources
 
