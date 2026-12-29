@@ -14,6 +14,7 @@ from white_list_archive.acquisition import replacement_evidence as evidence
 from white_list_archive.acquisition.reuse_evidence import MIN_GROUP
 from white_list_archive.acquisition.messina_archive_preflight import _DATE_COLUMN_LABEL
 from white_list_archive.publishing.companies import valid_number
+from white_list_archive.publishing.source_positions import PERSONAL
 from white_list_archive.semantic.fiscal_audit import TOKEN, valid_cf
 
 
@@ -57,7 +58,8 @@ def _calendar(raw):
 
 def _tokens(text):
     # Maintain all occurrences, including repeated values and invalid checksums.
-    return tuple(v for v in TOKEN.findall((text or "").upper()) if any(c.isdigit() for c in v))
+    # All seven numeric slots of a personal code can carry substitution letters.
+    return tuple(v for v in TOKEN.findall((text or "").upper()) if re.search("[0-9]", v) or PERSONAL.fullmatch(v))
 
 
 def _fields(owner, role, cells, issues=None):

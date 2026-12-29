@@ -592,3 +592,16 @@ def test_title_and_calendar_disagreement_have_independent_outcomes(reader):
     reader._page(doc, rows, [margin, title], [margin])
     result = reader.summary(doc, None, "2026-12-18")
     assert result["title"] == "conflict" and result["edition"] == "margin"
+
+
+def test_full_omocodia_is_present_in_cell_and_independent_census(reader):
+    valid, bad = "XXXXXXLLALLXLLLJ", "XXXXXXLLALLXLLLA"
+    assert reader.valid_cf(valid) and not reader.valid_cf(bad)
+    assert reader._tokens("DOCUMENTAZIONEXX") == ()
+    assert reader._tokens(valid + " " + bad) == (valid, bad)
+    doc = reader.Document("messina", "applicant")
+    header, body = cells("messina", "applicant")
+    _, ps = reader._positions(doc, [row(reader, 1, header), row(reader, 2, (*body[:3], valid, body[4]))], None)
+    assert ps[0].formal and ps[0].identifiers == (valid,)
+    assert reader._page_tokens([word(valid, 130, 355)], ps)
+    assert not reader._page_tokens([word(bad, 130, 355)], ps)
