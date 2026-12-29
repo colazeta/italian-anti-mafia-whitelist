@@ -218,6 +218,107 @@ def report(quality, robots, national, minimal, proof):
                 publication_authorized=False, series=rows)
 
 
+COMPARISON = Path("docs/operations/minimal-comparison-proof.json")
+COMPARISON_SHA = "661c05213d95775078ae4bbe1edd1a549328851f63ea24534a5abab0a83a3ef5"
+COMPARISON_KEYS = ("authority", "register", "role", "series", "sha256", "edition", "observation",
+                   "presences", "cards", "minimal", "review")
+# Targets for a whole cohort only. No classification of individuals from area-level counts.
+REVIEWS = {
+    "check_literal_against_source": ("Minimal review", "check_literal_source_fields"),
+    "reconcile_partial_access": ("Mixed access", "check_residual_source_fields"),
+    "replay_receipt": ("Access residue", "review_replayed_fields"),
+    "review_fiscal_cells": ("Access residue", "review_fiscal_cells"),
+    "absent_fiscal_column": ("Access residue", "absent_fiscal_column"),
+}
+
+
+def comparison_proof():
+    raw = COMPARISON.read_bytes()
+    if sha256(raw).hexdigest() != COMPARISON_SHA:
+        raise ValueError("Unverified access comparison proof")
+    return json.loads(raw)
+
+
+def verify_comparison_log(lines, name):
+    """Match only the bounded aggregates and Git checkout, never retain a complete log."""
+    proof = comparison_proof()
+    job = proof[name]
+    expected = {**proof["shared"], **{k: v for k, v in job.items() if isinstance(v, dict)}}
+    seen = {}
+    revisions = []
+    for raw in lines:
+        line = re.sub(r"^\d{4}-\d\d-\d\dT[^ ]+ ", "", raw.strip())
+        if re.fullmatch("[a-f0-9]{40}", line):
+            revisions.append(line)
+            continue
+        for key in (*proof["shared"], "Minimal review", "Mixed access", "Access residue"):
+            if line.startswith(key + " "):
+                if key in seen or key not in expected:
+                    raise ValueError("Unexpected comparison line")
+                seen[key] = json.loads(line[len(key)+1:])
+    if revisions != [job["revision"]] or encode(seen) != encode(expected):
+        raise ValueError("Comparison evidence changed")
+
+
+def compared(result, quality):
+    """Keep the former receipt-only evidence visible beside its later replay."""
+    proof = comparison_proof()
+    if (result["schema_version"] != 1 or result["publication_authorized"] is not False
+            or any(quality["files"].get(k) != pin for k, pin in proof["products"].items())):
+        raise ValueError("Comparison applies only to the four reviewed products")
+    rows = result["series"]
+    if (result["minimal"] != 5360
+            or len(rows) != 35 or len({r["series"] for r in rows}) != 35
+            or sha256(encode([{k: r[k] for k in COMPARISON_KEYS} for r in rows])).hexdigest()
+            != proof["series_sha256"]):
+        raise ValueError("Comparison targets changed")
+    first = proof["first"]
+    latter = proof["remaining"]
+    receipts = proof["shared"]["Receipt details"]
+    national = proof["shared"]["fiscal_area Italia"]
+    if (national["rows"] != 85088 or national["receipt_rows"] or national["pending"]
+            or proof["shared"]["fiscal_queue"]["detailed"] != 85088
+            or proof["shared"]["fiscal_queue"]["remaining"] or receipts["detailed"] != 266
+            or len(receipts["outcomes"]) != 6 or set(receipts["outcomes"].values()) != {"verified"}):
+        raise ValueError("Detail readback incomplete")
+    review = first["Minimal review"]
+    mixed = latter["Mixed access"]
+    residue = latter["Access residue"]
+    if (set(review["single_pair_by_series"]) != {r["series"] for r in rows
+                                                 if r["review"] == "check_literal_against_source"}
+            or len(review["single_pair_by_series"]) != 11 or review["series"] != 188
+            or review["rows"] != 1362 or mixed["series"] != 6 or mixed["minimal"] != 1597
+            or mixed["selected"] != 2518 or mixed["one_to_one"] + mixed["equal_multiplicity"] != 921
+            or mixed["cards"] != 921 or residue["series"] != 18 or residue["rows"] != 2401
+            or residue["receipt_rows"] != 266 or residue["national_series"] != 188
+            or any(r["status"] != "compared" or r["detailed"] != 85088 or r["publication_approved"] is not False
+                   or r["recoverable_cards"] is not None or r.get("writes", 0) for r in (review, mixed, residue))):
+        raise ValueError("Unbalanced or unauthorised comparison")
+    replayed = [r for r in rows if r["fiscal"] == "receipt"]
+    if (len(replayed) != 6 or sum(r["minimal"] for r in replayed) != 266
+            or {r["authority"] for r in replayed} != receipts["outcomes"].keys()
+            or any((r["fiscal"] == "receipt") != (r["review"] == "replay_receipt")
+                   or r["fiscal"] not in {"receipt", "detail"} or r["recoverable_cards"] is not None for r in rows)):
+        raise ValueError("Receipt roles changed")
+    next_rows = []
+    totals, sections, tasks = Counter(), Counter(), Counter()
+    for r in rows:
+        stage, action = REVIEWS[r["review"]]
+        job = first if stage == "Minimal review" else latter
+        next_rows.append(dict(r, comparison=stage, comparison_job=job["job"], compared_fiscal="detail",
+                              next_review=action, publication_authorized=False))
+        totals[stage] += r["minimal"]
+        sections[stage] += 1
+        tasks[action] += r["minimal"]
+    if totals != {"Minimal review": 1362, "Mixed access": 1597, "Access residue": 2401} or sections != {
+            "Minimal review": 11, "Mixed access": 6, "Access residue": 18}:
+        raise ValueError("Comparison cohorts overlap")
+    counts = dict(result["totals"], comparison=dict(totals), compared_fiscal={"detail": 5360},
+                  comparison_series=dict(sections), next_review=dict(tasks))
+    return dict(result, schema_version=2, totals=counts, series=next_rows, comparison_sha256=COMPARISON_SHA,
+                comparison_evidence=proof, recoverable_cards=None)
+
+
 def inputs(folder, path):
     verify_quality_snapshot.verify(folder)
     quality = json.loads((folder / "qualita.json").read_bytes())
@@ -237,14 +338,23 @@ def main():
     parser.add_argument("folder", type=Path, help="Four files from one robot-state commit")
     parser.add_argument("--minimal", type=Path, help="Use an offline minime.json instead of Pages")
     parser.add_argument("--verify-log", action="store_true", help="Check protected aggregate lines from stdin")
+    parser.add_argument("--compared", action="store_true", help="Overlay the first three protected comparisons")
+    parser.add_argument("--verify-comparison-job", choices=("first", "remaining"),
+                        help="Check stdin from one exact comparison job and include --compared")
     parser.add_argument("--csv", action="store_true")
     args = parser.parse_args()
+    if args.verify_log and args.verify_comparison_job:
+        parser.error("Provide only one evidence stream")
+    if args.verify_comparison_job:
+        verify_comparison_log(sys.stdin, args.verify_comparison_job)
     quality, national, minimal = inputs(args.folder, args.minimal)
     checked = proof()
     if args.verify_log and make_proof(sys.stdin, quality, national, minimal) != checked:
         raise ValueError("Protected evidence changed")
     robots = json.loads((args.folder / "state.json").read_bytes())["robots"]
     result = report(quality, robots, national, minimal, checked)
+    if args.compared or args.verify_comparison_job:
+        result = compared(result, quality)
     if args.csv:
         writer = csv.DictWriter(sys.stdout, fieldnames=list(result["series"][0]))
         writer.writeheader()

@@ -133,3 +133,93 @@ def test_verify_log_discards_unrelated_lines_and_never_credits_an_incomplete_job
     for changed in [lines[:-1], lines + lines, lines + ["Workbook held area"]]:
         with pytest.raises(ValueError):
             audit.read_log(changed)
+
+
+def _base(snapshot):
+    quality = dict(snapshot[0], files=audit.comparison_proof()["products"])
+    return audit.report(*snapshot), quality
+
+
+def test_comparison_preserves_historical_receipt_only_reference(snapshot):
+    old, quality = _base(snapshot)
+    before = audit.encode(old)
+    current = audit.compared(old, quality)
+    assert audit.encode(old) == before
+    assert old["schema_version"] == 1 and current["schema_version"] == 2
+    assert current["totals"]["fiscal"] == {"receipt": 266, "detail": 5094}
+    assert current["totals"]["compared_fiscal"] == {"detail": 5360}
+    assert current["totals"]["comparison_series"] == {
+        "Minimal review": 11, "Mixed access": 6, "Access residue": 18}
+    assert current["totals"]["next_review"]["review_replayed_fields"] == 266
+    assert current["totals"]["comparison"] == {"Minimal review": 1362, "Mixed access": 1597, "Access residue": 2401}
+    assert current["totals"]["comparison"] == {
+        stage: sum(r["minimal"] for r in current["series"] if r["comparison"] == stage)
+        for stage in current["totals"]["comparison"]}
+    assert current["recoverable_cards"] is None and not current["publication_authorized"]
+    for row in current["series"]:
+        assert not row["publication_authorized"] and row["recoverable_cards"] is None
+        assert not ({"name", "valid_rows", "outcomes", "single_pair"} & row.keys())
+    data = current["comparison_evidence"]
+    assert data["first"]["Minimal review"]["outcomes"]["single_pair"] == 1178
+    assert data["remaining"]["Mixed access"]["outcomes"]["single_pair"] == 112
+    assert data["remaining"]["Access residue"]["outcomes"]["dossier_review"] == 70
+    assert data["remaining"]["Access residue"]["outcomes"]["multiple"] is None
+
+
+@pytest.mark.parametrize("case", ["first", "remaining"])
+def test_verify_comparison_log_exactly_one_job(case):
+    data = audit.comparison_proof()
+    job = data[case]
+    lines = [job["revision"]] + [f"2026-12-29T00:00:00Z {k} {json.dumps(v)}"
+                                for k, v in {**job, **data["shared"]}.items() if isinstance(v, dict)]
+    audit.verify_comparison_log(["ignore other output", *lines], case)
+    for invalid in [lines[:-1], lines[1:], [*lines, lines[1]], lines + [lines[0]],
+                    [*lines, 'Mixed access {}'], ["f"*40]+lines[1:],
+                    [line.replace('85088', '85089') for line in lines]]:
+        with pytest.raises(ValueError):
+            audit.verify_comparison_log(invalid, case)
+
+
+@pytest.mark.parametrize("drift", ["sha", "proof", "repeat", "swap", "amount", "receipt", "layer", "token",
+                                    "stage", "release", "role", "country", "held", "field", "original"])
+def test_comparison_withholds_unbalanced_or_changed_evidence(snapshot, monkeypatch, tmp_path, drift):
+    old, quality = _base(snapshot)
+    rows = old["series"]
+    data = audit.comparison_proof()
+    if drift == "sha":
+        quality["files"]["companies.json"] = "0"*64
+    elif drift == "proof":
+        fake = tmp_path / "proof.json"
+        fake.write_bytes(audit.encode(data)+b"\n")
+        monkeypatch.setattr(audit, "COMPARISON", fake)
+    elif drift == "repeat":
+        rows.append(rows[0])
+    elif drift == "swap":
+        rows[0], rows[1] = rows[1], rows[0]
+    elif drift == "amount":
+        rows[0]["minimal"] += 1
+        rows[1]["minimal"] -= 1
+    elif drift == "receipt":
+        next(r for r in rows if r["fiscal"] == "receipt")["fiscal"] = "detail"
+    elif drift == "layer":
+        rows[0]["fiscal"] = "unknown"
+    elif drift == "token":
+        rows[1]["recoverable_cards"] = 1
+    elif drift == "stage":
+        old["schema_version"] = 2
+    elif drift == "release":
+        old["publication_authorized"] = True
+    elif drift == "role":
+        rows[0]["role"] = "wrong"
+    elif drift == "original":
+        rows[0]["sha256"] = "0"*64
+    else:
+        if drift == "country":
+            data["shared"]["fiscal_area Italia"]["rows"] -= 1
+        elif drift == "held":
+            data["remaining"]["Mixed access"]["status"] = "held"
+        elif drift == "field":
+            data["first"]["Minimal review"]["recoverable_cards"] = 1
+        monkeypatch.setattr(audit, "comparison_proof", lambda: data)
+    with pytest.raises(ValueError):
+        audit.compared(old, quality)

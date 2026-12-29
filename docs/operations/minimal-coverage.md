@@ -9,7 +9,45 @@ Produce un prospetto per serie, conservando distinta la data di osservazione
 dalla data della fonte. Le righe fisiche escluse prima della selezione,
 le quarantene e le denominazioni mancanti nelle schede sono altri insiemi.
 
-## Cosa si può concludere
+## Confronti successivi sulla selezione di Savona del 23 dicembre
+
+Le 5.360 presenze minimizzate di 22 autorità restano conteggiate una volta
+sola. Le 19 senza schede ne hanno 3.763 in 29 serie. Oristano, Savona e
+Venezia hanno altre 1.597 minimizzate e 921 schede in sei serie. In totale
+si tratta di 6.281 presenze su 85.088. Le altre 84 autorità non hanno
+minimizzazioni nella selezione. Non sono conteggi di imprese uniche.
+
+Con `--compared` il rapporto conserva la base originaria e verifica la
+[prova aggregata](minimal-comparison-proof.json) dei due job protetti del 29
+dicembre 2026, prima del controllo dei prefissi di Verona. Il codice impone
+le impronte esatte di registro, presenze, schede e minime, le chiavi, l'edizione,
+il ruolo e i saldi di ogni serie. Il vecchio conteggio delle sole ricevute
+resta in `fiscal`. La [rilettura delle 266](fiscal-receipt-details.md) sostituisce
+quel livello di prova in `compared_fiscal`. Le 5.360 hanno dettaglio di
+lettura, comprese le formule bloccate e le righe prive di colonna fiscale.
+Gli identificativi di queste ultime rimangono assenti.
+
+| Prova | Serie su 35 | Presenze su 5.360 | Primo esito e prossimo controllo |
+|---|---:|---:|---|
+| [Primo confronto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52433966400/job/162200227218) | 11 | 1.362 | 1.178 coppie letterali isolate, 134 ambigue. Verificare provenienza e semantica dei singoli campi |
+| [Serie miste](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52439244077/job/162217903079) | 6 | 1.597 | Riscontro delle 921 schede già ammesse fra 2.518 presenze. Verificare sulle copie originarie le 112 coppie isolate del residuo |
+| [Serie rimanenti](access-residue.md) nello stesso job | 18 | 2.401 | 1.183 iscritte e 1.218 domande. Riesaminare il supporto documentale dei 198 casi `source_review` e il perimetro dei 70 `dossier_review` |
+
+La partizione del prospetto riguarda le presenze. Le etichette dei confronti
+usano criteri distinti. Non sommare i candidati, non assegnare alle persone i
+conteggi di gruppo e non ricostruire i valori oscurati per differenza. Per ogni
+serie `comparison` e `comparison_job` identificano la prova, `next_review`
+l'azione sul gruppo e `recoverable_cards` resta nullo. Non risulta concessa
+alcuna ulteriore autorizzazione. Servono ancora prove puntuali, riscontro di
+assenza di doppio conteggio, perimetro e decisione per prodotto. Per il metodo
+vedere il [primo confronto](fiscal-minimal-review.md) e le
+[serie miste](mixed-access-review.md).
+
+## Base storica del 28 dicembre, prima della rilettura delle sei ricevute
+
+Le grandezze e le priorità della sezione seguente descrivono esclusivamente
+il confronto originario, riproducibile anche senza `--compared`.
+
 
 Il [ciclo del 28 dicembre 2026](https://github.com/colazeta/italian-anti-mafia-whitelist/blob/2c4fe9b0f3f92e2a49f594d33f7b9dbbf066bd7a/qualita.json)
 e il [job protetto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52395802387/job/162071534411)
@@ -21,7 +59,7 @@ schede sono 3.763. Per Oristano, Savona e Venezia sono 1.597. Le altre
 84 autorità non hanno residui nella selezione. Questo saldo non certifica
 la completezza delle fonti.
 
-| Prossima verifica, in ordine di priorità tecnica | Serie su 35 | Presenze su 5.360 | Criterio |
+| Verifica prevista al 28 dicembre | Serie su 35 | Presenze su 5.360 | Criterio |
 |---|---:|---:|---|
 | `check_literal_against_source` | 11 | 1.362 | Controllare sulle copie esatte la colonna, il ruolo, il nome e le possibili ripetizioni |
 | `review_fiscal_cells` | 11 | 2.040 | Ripetere i controlli di celle, formule, valori multipli, letture dubbie e campi vuoti sul gruppo intero |
@@ -120,3 +158,29 @@ aggregate e aggiornare in PR ricevuta, vincoli e test. Se manca una prova
 conservare il rapporto storico e sospendere il confronto. Nessuna modifica
 ai workflow, al deposito né al sito. Per ritirare la diagnostica basta
 una PR di ripristino.
+
+## Riprodurre il secondo confronto
+
+Usare un ciclo contenente i quattro prodotti approvati esatti. Il ciclo
+[506e681e](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/506e681e4b7ac85ac57ede4c2845612c982216d1)
+è un riferimento compatibile. Le date del robot, dei riscontri sul sito e delle
+verifiche protette sono distinte.
+
+```bash
+ref=506e681e4b7ac85ac57ede4c2845612c982216d1
+mkdir "$work/secondo"
+for file in state.json qualita.json qualita-stato.txt indicatori.csv; do
+    git show "$ref:$file" > "$work/secondo/$file"
+done
+python scripts/minimal_coverage.py "$work/secondo" --minimal "$work/minime.json" --compared > "$work/confronto.json"
+python scripts/minimal_coverage.py "$work/secondo" --minimal "$work/minime.json" --compared --csv > "$work/confronto.csv"
+```
+
+Per ripetere anche il controllo dei job, passare su standard input le sole
+righe di checkout e le righe aggregate richieste dal log di ciascun job,
+senza conservare altri dati. `--verify-comparison-job first` controlla il
+primo job, `--verify-comparison-job remaining` il secondo. Entrambe le opzioni
+includono `--compared` e devono produrre lo stesso JSON. Righe duplicate,
+provenienza diversa, misure parziali o revisione cambiata fermano il confronto.
+I log Actions possono scadere. La prova conservata vincola i due saldi
+aggregati al relativo commit senza riprodurre le osservazioni private.
