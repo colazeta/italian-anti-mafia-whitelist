@@ -500,10 +500,10 @@ jobs:
           AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
           AWS_EC2_METADATA_DISABLED: 'true'
         run: |
-          if [[ "${{ contains(github.event.head_commit.message, '[chieti-word-history]') }}" == true ]]; then
-            PYTHONPATH=src:scripts python scripts/recover_chieti_history.py
-          elif [[ "${{ contains(github.event.head_commit.message, '[images-52385071265]') }}" == true ]]; then
+          if [[ "${{ contains(github.event.head_commit.message, '[images-52385071265]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/image_candidate_evidence.py
+          elif [[ "${{ contains(github.event.head_commit.message, '[chieti-word-history]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/recover_chieti_history.py
           elif [[ "${{ contains(github.event.head_commit.message, '[word-continuations]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/review_word_continuations.py
           elif [[ "${{ contains(github.event.head_commit.message, '[recover-grids-52385071265]') }}" == true ]]; then
