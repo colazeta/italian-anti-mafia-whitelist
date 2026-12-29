@@ -30,14 +30,48 @@ INDEPENDENT_READBACKS = (
     "src/white_list_archive/semantic/position_contract.py",
     "scripts/review_candidate_receipts.py",
     "scripts/recover_candidate_cells.py",
+    "scripts/fiscal_name_boundaries.py",
+    "scripts/fiscal_access_sources.py",
     "scripts/fiscal_name_evidence.py",
     "scripts/fiscal_final.py",
     "scripts/fiscal_receipt_details.py",
+    "scripts/fiscal_row_anchors.py",
+    "scripts/fiscal_row_precision.py",
+    "scripts/fiscal_page_profiles.py",
+    "scripts/fiscal_grid_anchors.py",
     "scripts/fiscal_archived_positions.py",
+    "scripts/fiscal_mixed_access.py",
+    "scripts/fiscal_partial_sources.py",
+    "scripts/fiscal_access_dossier.py",
+    "scripts/fiscal_access_candidates.py",
+    "scripts/fiscal_activity_groups.py",
+    "scripts/fiscal_access_residue.py",
     "scripts/fiscal_minimal_review.py",
     "scripts/fiscal_spacing.py",
     "scripts/image_candidate_evidence.py",
     "scripts/review_word_candidates.py",
+    "scripts/recover_current_holds.py",
+    "scripts/recover_five_cells.py",
+    "scripts/review_current_holds.py",
+    "scripts/paired_edition_alignment.py",
+    "scripts/fiscal_display.py",
+    "scripts/fiscal_pdf_literals.py",
+    "scripts/fiscal_udine_grid.py",
+    "scripts/fiscal_pdf_dates.py",
+    "scripts/fiscal_long_pdf_grids.py",
+    "scripts/fiscal_brindisi_holds.py",
+    "scripts/fiscal_matera_scope.py",
+    "scripts/fiscal_seven_positions.py",
+    "scripts/fiscal_seven_rows.py",
+    "scripts/fiscal_originals.py",
+    "scripts/fiscal_grosseto_grid.py",
+    "scripts/fiscal_notice_links.py",
+    "scripts/fiscal_successor_trials.py",
+    "scripts/fiscal_residual.py",
+    "scripts/fiscal_residual_names.py",
+    "scripts/fiscal_parma_population.py",
+    "scripts/fiscal_pending_roles.py",
+    "scripts/review_five_candidates.py",
     "src/white_list_archive/semantic/legacy_positions.py",
     "src/white_list_archive/semantic/archived_positions.py",
     "src/white_list_archive/semantic/brescia_replay.py",
@@ -480,6 +514,118 @@ def report_presence_backlog(result):
                           f"{label('applicant')} | {hours if hours is not None else '—'} |\n")
 
 
+def compare_waiting(work, wait, reference, cohorts):
+    """Keep exits from the queue visible. The comparison cannot certify releases."""
+    from datetime import datetime
+    from statistics import median
+    from edition_pipeline import edition_key
+
+    def stamp(value):
+        when = datetime.fromisoformat(value)
+        if when.utcoffset() is None:
+            raise ValueError("Naive queue timestamp")
+        return when
+
+    def period(values):
+        ordered = sorted(values)
+        return dict(n=len(ordered), median=round(median(ordered), 3) if ordered else None,
+                    p95=round(ordered[(95*len(ordered) - 1) // 100], 3) if ordered else None)
+
+    now, before = stamp(wait["as_of"]), stamp(reference["as_of"])
+    if (before > now or not reference["pairs"] or not re.fullmatch("[a-f0-9]{40}", reference["revision"])
+            or not re.fullmatch("public-data-[0-9]+-[0-9]+", reference["release_tag"])
+            or not re.fullmatch(r"https://github\.com/colazeta/italian-anti-mafia-whitelist/actions/"
+                                r"runs/[1-9][0-9]*/job/[1-9][0-9]*", reference["review_url"])):
+        raise ValueError("Unverified queue reference")
+    known = {edition_key(r["authority"], r["register"], r["originals"]): r for r in cohorts}
+    seen, seen_scopes = set(), set()
+    current = {}
+    routes = {}
+    for r in work:
+        key = (r["authority"], r.get("register"))
+        if key in routes:
+            raise ValueError("Ambiguous route")
+        routes[key] = r
+        if "version" not in r:
+            continue
+        if r["version"] != edition_key(*key, r["originals"]):
+            raise ValueError("Unverified route version")
+        if r["action"] != "watch_selected":
+            current[r["version"]] = r
+    if type(wait["pending_pairs"]) is not int or len(current) != wait["pending_pairs"]:
+        raise ValueError("Waiting denominator mismatch")
+    previous_age, current_age, blocked_age = [], [], []
+    counts = Counter()
+    exits = []
+    for row in reference["pairs"]:
+        version = row["version"]
+        key = (row["authority"], row["register"])
+        match = known.get(version)
+        if (version in seen or key in seen_scopes or not match or (match["authority"], match["register"]) != key
+                or set(match["originals"]) != {"listed", "applicant"}):
+            raise ValueError("Untracked or repeated baseline version")
+        seen.add(version)
+        seen_scopes.add(key)
+        acquired = stamp(row["acquired_pair_at"])
+        if acquired > before:
+            raise ValueError("Future acquisition")
+        route = routes.get(key, {})
+        if version in current:
+            latest = current[version].get("acquired_pair_at")
+            if latest and stamp(latest) == acquired:
+                counts["same_pair"] += 1
+                previous_age.append((before - acquired).total_seconds())
+                current_age.append((now - acquired).total_seconds())
+            else:
+                counts["same_pair_unmatched_clock"] += 1
+            continue
+        if not route:
+            reason = "missing_route"
+        elif route["action"] in {"recover_check", "recover_original_check"}:
+            reason = "check_incomplete"
+            blocked_age.append((now - acquired).total_seconds())
+        elif route.get("version") == version and route["action"] == "watch_selected":
+            reason = "watch_selected"
+        elif "version" in route:
+            reason = "different_version"
+        else:
+            reason = "other_route"
+        counts[reason] += 1
+        exits.append(dict(authority=key[0], register=key[1], version=version, reason=reason))
+    added = len(current.keys() - seen)
+    if counts.total() != len(seen) or len(seen) - len(exits) + added != len(current):
+        raise ValueError("Queue movement imbalance")
+    return dict(reference=reference["review_url"], prior_as_of=before.isoformat(),
+                as_of=now.isoformat(), previous=len(seen), current=len(current), added=added,
+                exited=exits, status=dict(counts), previous_age_seconds=period(previous_age),
+                current_age_seconds=period(current_age), incomplete_age_seconds=period(blocked_age),
+                incomplete_48h_from_discovery=sum(v >= 48*3600 for v in blocked_age),
+                delivery_credit=None)
+
+
+def report_waiting(production):
+    from edition_pipeline import load_cohorts
+    reference = json.loads(Path("docs/operations/edition-queue-reference.json").read_bytes())
+    report = compare_waiting(production["work"], production["acquisition_wait"], reference, load_cohorts())
+    print(json.dumps(dict(queue_comparison=report), sort_keys=True))
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with Path(summary).open("a", encoding="utf-8") as out:
+            out.write(f"\n## Confronto con la [coda di riferimento]({report['reference']})\n\n"
+                      f"{report['previous']} coppie iniziali, {report['added']} nuove rispetto al riferimento, "
+                      f"{len(report['exited'])} uscite, {report['current']} visibili. "
+                      "Un’uscita non dimostra una pubblicazione. "
+                      "Le attese decorrono dalla prima acquisizione dei due allegati.\n\n")
+            for label, key in (("Coppie comuni al primo controllo", "previous_age_seconds"),
+                               ("Stesse coppie ora", "current_age_seconds"),
+                               ("Coppie sospese per controllo incompleto", "incomplete_age_seconds")):
+                ages = report[key]
+                times = (f"mediana {ages['median']/3600:.2f} h, p95 {ages['p95']/3600:.2f} h"
+                         if ages["n"] else "tempi n.d.")
+                out.write(f"- {label} · {ages['n']} · {times}\n")
+            for item in report["exited"]:
+                out.write(f"- {item['register']} · `{item['version'][:12]}` · {item['reason']}\n")
+
+
 def prepare(root, revision, report=None, live_series=None):
     import prepare_refresh_trial as refresh
     run = select_transform()
@@ -506,6 +652,7 @@ def prepare(root, revision, report=None, live_series=None):
             report_presence_backlog(presence_backlog(
                 production["work"], summary, live_series, inputs[2]["robots"],
                 datetime.fromisoformat(production["acquisition_wait"]["as_of"])))
+        report_waiting(production)
         for item in production.pop("work"):
             print(json.dumps(dict(edition_route=item), sort_keys=True))
         print(json.dumps(dict(edition_pipeline=production), sort_keys=True))

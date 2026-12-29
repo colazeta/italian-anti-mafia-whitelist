@@ -750,3 +750,93 @@ def test_quality_only_diff_preserves_archive_inputs(tmp_path, monkeypatch):
         change(name, "national_quality.py")
         with pytest.raises(ops.SupersededInputs):
             ops.require_compatible_inputs(run)
+
+
+def _waiting_fixture(monkeypatch, n=2):
+    from datetime import datetime, timedelta, timezone
+    monkeypatch.syspath_prepend("scripts")
+    from edition_pipeline import edition_key
+    base = datetime(2026, 12, 21, tzinfo=timezone.utc)
+    routes, pairs = [], []
+    for i in range(1, n+1):
+        a, r = f"a{i}", f"r{i}"
+        originals = dict(listed="a"*64, applicant="b"*64)
+        pair = dict(authority=a, register=r, version=edition_key(a, r, originals),
+                    acquired_pair_at=(base-timedelta(hours=i)).isoformat())
+        routes.append(dict(pair, originals=originals, action="review_dates_or_contents"))
+        pairs.append(pair)
+    reference = dict(as_of=base.isoformat(), revision="a"*40, release_tag="public-data-123-1",
+                     pairs=pairs, review_url="https://github.com/colazeta/italian-anti-mafia-whitelist/"
+                                             "actions/runs/123/job/456")
+    return routes, dict(pending_pairs=n, as_of=(base+timedelta(days=2)).isoformat()), reference
+
+
+def test_queue_drop_and_recovered_visibility_are_not_delivery(monkeypatch):
+    routes, wait, ref = _waiting_fixture(monkeypatch)
+    hidden = dict(authority="a2", register="r2", action="recover_original_check", confidential="PRIVATE")
+    held = ops.compare_waiting([routes[0], hidden], dict(wait, pending_pairs=1), ref, routes)
+    assert held["current"] == 1 and held["previous"] == 2 and held["delivery_credit"] is None
+    assert held["status"] == {"same_pair": 1, "check_incomplete": 1}
+    assert held["exited"][0]["version"] == routes[1]["version"] and "PRIVATE" not in repr(held)
+    assert held["incomplete_48h_from_discovery"] == 1
+    assert held["previous_age_seconds"]["median"] == 3600
+    assert held["current_age_seconds"]["median"] == 49*3600
+    assert held["incomplete_age_seconds"]["p95"] == 50*3600
+    restored = ops.compare_waiting(routes, wait, ref, routes)
+    assert restored["status"] == {"same_pair": 2} and restored["incomplete_age_seconds"]["n"] == 0
+    assert restored["added"] == 0 and not restored["exited"]
+
+
+def test_changed_version_and_unconfirmed_clock_are_separate(monkeypatch):
+    routes, wait, ref = _waiting_fixture(monkeypatch, 4)
+    from edition_pipeline import edition_key
+    changed = dict(listed="d"*64, applicant="a"*64)
+    work = [dict(routes[0], version=edition_key("a1", "r1", changed), originals=changed),
+            dict(routes[1], acquired_pair_at=None), dict(routes[2], action="watch_selected")]
+    result = ops.compare_waiting(work, dict(wait, pending_pairs=2), ref, routes)
+    assert result["added"] == 1 and len(result["exited"]) == 3
+    assert result["status"] == dict(same_pair_unmatched_clock=1, watch_selected=1,
+                                   different_version=1, missing_route=1)
+    assert result["current_age_seconds"] == dict(n=0, median=None, p95=None)
+    assert result["delivery_credit"] is None
+
+
+def test_repeated_scope_future_clock_and_unverified_baselines_fail(monkeypatch):
+    routes, wait, ref = _waiting_fixture(monkeypatch)
+    for work, check, baseline in (
+        (routes + routes, wait, ref), (routes, dict(wait, pending_pairs=1), ref),
+        ([dict(routes[0], version="f"*64), routes[1]], wait, ref),
+        (routes, wait, dict(ref, pairs=ref["pairs"]*2)), (routes, wait, dict(ref, revision="b")),
+        (routes, wait, dict(ref, as_of="2026-12-19T13:00:00Z")),
+        (routes, wait, dict(ref, as_of="2026-12-22T13:00:00")),
+        (routes, wait, dict(ref, review_url="https://example.test/")),
+        (routes, wait, dict(ref, pairs=[dict(ref["pairs"][0], version="d"*64)]))):
+        with pytest.raises(ValueError):
+            ops.compare_waiting(work, check, baseline, routes)
+
+
+@pytest.mark.parametrize("count,p95", [(1, 1), (19, 19), (20, 19), (21, 20), (40, 38)])
+def test_age_uses_nearest_rank_on_same_version(count, p95, monkeypatch):
+    routes, wait, ref = _waiting_fixture(monkeypatch, count)
+    report = ops.compare_waiting(routes, wait, ref, routes)
+    assert report["previous_age_seconds"] == dict(n=count, p95=p95*3600, median=(count+1)*1800)
+
+
+def test_current_queue_reference_is_backed_by_full_edition_cohorts(monkeypatch, tmp_path, capsys):
+    import json
+    from pathlib import Path
+    monkeypatch.syspath_prepend("scripts")
+    from edition_pipeline import load_cohorts
+
+    baseline = json.loads(Path("docs/operations/edition-queue-reference.json").read_bytes())
+    original = {r["version"]: r["originals"] for r in load_cohorts()}
+    work = [dict(r, action="review_dates_or_contents", originals=original[r["version"]])
+            for r in baseline["pairs"]]
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    wait = dict(pending_pairs=len(work), as_of=baseline["as_of"])
+    ops.report_waiting(dict(work=work, acquisition_wait=wait))
+    report = json.loads(capsys.readouterr().out)["queue_comparison"]
+    assert report["status"] == {"same_pair": len(work)}
+    assert report["current_age_seconds"] == report["previous_age_seconds"]
+    assert report["added"] == 0 and "p95" in summary.read_text()

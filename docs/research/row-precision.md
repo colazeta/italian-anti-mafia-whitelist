@@ -1,0 +1,157 @@
+# Localizzazione delle osservazioni storiche oltre la singola pagina
+
+Per [#723](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/723)
+e [#764](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/764).
+Il [primo riscontro in archivio](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52425402240/job/162171544877)
+ha lasciato 13.274 osservazioni con la sola pagina su 74.505 dello storico.
+La [verifica](../../scripts/fiscal_row_precision.py) rilegge 25 PDF su
+23.476.769 byte. Fra le 13.378 osservazioni di quelle serie, 104 domande
+di Genova hanno già una riga di griglia e vanno preservate integralmente.
+
+| Famiglia | Serie | Da riesaminare | Evidenza richiesta |
+|---|---:|---:|---|
+| [Profili di pagina](profile-row-positions.md) | 7 | 2.277 | Riga oppure rettangolo di una data |
+| [Griglie e sezioni](grid-row-positions.md) | 8 | 2.101 | Tutte le righe settoriali o le etichette concordanti |
+| Napoli | 2 | 4.830 | Progressivo stampato e valori, con indicazione delle eccezioni riesaminate |
+| Ancona e Pesaro e Urbino | 2 | 1.061 | Numero della tabella, intestazioni incluse nel riferimento di riga |
+| Cagliari e Agrigento | 2 | 906 | Riga di griglia delle domande o delle iscritte |
+| Cosenza e Forlì Cesena | 2 | 2.083 | Area misurata sul primo frammento di testo del blocco |
+| Genova e Gorizia | 2 | 16 | Due griglie più un termine intermedio o un solo identificativo isolato |
+| Totale | 25 | 13.274 | Denominatore della prova |
+
+La [terza famiglia di lettori](../../scripts/fiscal_row_anchors.py) considera
+le copie con la stessa impronta del registro originale. Il confronto
+usa i valori delle celle e la stessa pagina, conserva le ripetizioni e
+vieta il criterio della sola successione dei record. Le occorrenze con
+firma non univoca restano a pagina. A Napoli è il numero **stampato**
+nell'originale a distinguere anche due proiezioni uguali. Le correzioni
+approvate in precedenza rimangono riconoscibili dalla regola applicata.
+Per Ancona una riparazione tra celle adiacenti mantiene il solo
+riferimento di pagina finché le coordinate non sono provate.
+Il riferimento di blocco o di riga non certifica ogni singolo campo.
+
+Le pagine, tabelle e righe sono numerate da uno, incluse intestazioni e
+righe bianche. `p3:t2:r5` denota la quinta riga della seconda griglia
+della terza pagina. Le coordinate `p3:x1000-2500:y500-2000` sono in
+millesimi di punto PDF, da sinistra e dall'alto. Una localizzazione composta
+può richiedere più ancore su una o più pagine. Il credito è per osservazione.
+Il risultato di base è immutabile. Cambiano solo precisione, regola e
+coordinate di una copia in memoria. I campi `parser` e `version` indicano
+il lettore della selezione iniziale. La versione della regola aggiuntiva
+e lo SHA del codice eseguito identificano la rilettura.
+
+## Conservazione e seconda verifica
+
+Il [riscontro di #1024](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52435164117/job/162204300237)
+sul commit `5107257b96fd6b6e6483c93422a16bd67a1837a5` ha verificato
+25 serie su 25. Delle 13.274 osservazioni inizialmente a pagina, 8.465
+hanno una riga di griglia e 4.575 un riferimento geometrico. Le altre
+234 hanno ancora la sola pagina. Le 104 righe pregresse di Genova si
+contano separatamente.
+
+Il worker ripete quella lettura e confronta, serie per serie, i due
+conteggi e l'impronta di tutta la mappa con `FIRST`. Anche uno scambio di
+due coordinate a saldi invariati blocca la serie. Solo dopo tale confronto
+esamina le ancore supplementari raccolte nello stesso passaggio pdfplumber.
+La mappa di partenza resta immutata. Sulla copia possono passare da pagina
+a geometria solo le osservazioni residue che soddisfano i criteri seguenti.
+
+| Serie | Sole pagine di #1024 | Prova aggiuntiva |
+|---|---:|---|
+| Barletta Andria Trani e Brindisi, iscritte | 108 + 17 | Campo identificativo esplicito e due date in celle distinte, allineate nella stessa riga base di ogni sezione |
+| Ascoli Piceno, iscritte e domande | 76 + 4 | Marcatore, denominazione, etichetta fiscale, identificativo univoco e, per le domande, sede nella pagina iniziale. Si confronta l'intero blocco anche se prosegue altrove |
+| Asti, iscritte | 15 | Identificativo e data stampata nella stessa riga fisica. Per la domanda in istruttoria si richiede lo stato esplicito |
+| Ancona, combinata | 10 | Campo identificativo univoco e date rimasti intatti nella griglia antecedente alla correzione di denominazione o sede |
+| Avellino, iscritte | 3 | Firma ripetuta tre volte, resta a pagina |
+| Gorizia, domande | 1 | Isolamento e misura della parola non dimostrati, resta a pagina |
+
+Le sei serie sottoposte al nuovo controllo contengono 230 delle 234
+osservazioni residue. Questo è il perimetro di esame. Le quantità
+recuperate risultano esclusivamente dalla nuova esecuzione protetta.
+Per Ancona, tre delle dieci correzioni coinvolgono anche il campo fiscale
+e rimangono escluse dalla prova. Per le sezioni, ripetizioni, chiavi
+ambigue o mancanza di una sola appartenenza impediscono l'avanzamento.
+A Barletta Andria Trani nessuna continuazione può fornire identificativi,
+date o uno stato diverso. Eventuali varianti di nome o sede rimangono tali.
+
+PyMuPDF confronta sullo stesso contenuto riverificato il codice e l'origine
+di ogni glifo non bianco richiesto, con scarto massimo di 0,1 punti per
+asse e corrispondenza uno a uno. Glifi assenti, non visibili o duplicati
+fanno conservare la pagina. Le due letture devono concordare per tutte le
+occorrenze. Il nuovo rettangolo indica soltanto il campo identificativo
+stampato. Per Ascoli individua il valore stesso sulla pagina già provata.
+Nessun credito per una riga intera, per altre pagine o per una validazione
+fiscale. Nessuna assegnazione dipende dall'ordine delle osservazioni.
+
+Il formato del riscontro resta invariato. Per ciascuna serie la somma
+delle regole `*-v2` in `rules` deve coincidere con l'aumento di `geometry`
+e la riduzione di `remaining_pages` rispetto a `FIRST`. A parità di conteggi
+l'impronta deve essere identica. Una diversa impronta iniziale richiede
+l'esame della discordanza prima di accettare nuove coordinate.
+
+## Rifiuto del controllo aggiuntivo ad Ascoli Piceno
+
+Il [primo tentativo](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52443589973/job/162232365535)
+ha verificato i 25 originali. La condizione di rifiuto del secondo lettore
+ha fermato il calcolo per le due serie di Ascoli Piceno. Quel messaggio
+non distingue richiesta di password, conteggio pagine e riparazione automatica.
+La misura nazionale resta quella della [prima mappa](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52435164117/job/162204300237)
+finché non si completa una nuova esecuzione.
+
+Il lettore ora comunica la causa esatta. Un documento bloccato o un
+disaccordo sul numero di pagine arresta ancora il calcolo. Se PyMuPDF
+ricostruisce una struttura, nessun campo della ricostruzione è utilizzabile.
+Per le due serie di Ascoli la prova aggiuntiva può documentare questo
+rifiuto con `supplement_veto` solo se tutte le condizioni seguenti sono vere.
+
+1. La prima mappa della serie coincide integralmente con l'impronta di
+   #1024. Restano 468 rettangoli e 76 sole pagine per le iscritte, 53 e 4
+   per le domande.
+2. PDFium e Poppler leggono separatamente gli stessi byte originali senza
+   password e confermano le 110 o le 9 pagine attese. Conservare il
+   riscontro strutturale di PDFium e la presenza di avvisi di Poppler.
+3. Si conservano solo i risultati di #1024 per quella serie. La mappa deve
+   restare identica e l'incremento dichiarato deve essere zero anche
+   nell'importazione indipendente del cruscotto.
+
+Un rifiuto documentato rimane un limite della precisione raggiungibile.
+La prova non riscrive il PDF, non estrae informazioni personali nei log
+e non amplia i diritti di accesso. Qualunque altro errore di lettura o
+riscontro incompleto lascia la serie sospesa e il job fallito.
+
+## Riproduzione
+
+Richiedere `[row-precision]` sul messaggio del merge autorizzato nel
+consueto job `protected-pairs`. Usare soltanto la selezione bloccata
+`c1f935b54d1cd49729ce7b6b81824af9379e1fc674c0ae52ac144867072225b7`
+e il deposito già configurato. La rilettura aggiuntiva richiede solo i
+permessi in lettura delle copie verificate in `evidence-archive`. Non
+genera nuove richieste alle amministrazioni. Il processo di elaborazione
+riceve solo una cartella temporanea protetta, il registro e le variabili
+indispensabili agli eseguibili. Sono attivi al massimo due lettori e un
+limite di dieci minuti. Nessun file privato è caricato come artefatto.
+
+Su una copia privata locale con i PDF già nominati secondo SHA-256,
+lo stesso Python 3.13, pdfplumber 0.11.9, PyMuPDF 1.26.6 e Poppler,
+eseguire dalla radice
+
+```sh
+PYTHONPATH=src:scripts python scripts/fiscal_row_precision.py /private/registry.json /private/originals
+python -m pytest -ra tests/test_fiscal_row_*.py tests/test_fiscal_page_profiles.py tests/test_fiscal_grid_anchors.py tests/test_national_readback.py
+```
+
+Per ciascuna serie confrontare `mapping_sha256`, impronta dell'intera
+mappa locale indicizzata dal localizzatore del record e codificata in
+JSON UTF-8 compatto con chiavi ordinate. Conservare solo i saldi pubblicabili,
+le impronte e i riferimenti alla prova. In caso di discordanza riesaminare
+lo stadio riportato. Ripartire dai medesimi input senza cancellare la
+precedente lettura. Una serie interrotta non attribuisce crediti alle altre.
+
+Richiedere 25 riscontri su 25, 104 righe invariate e quadratura delle 13.274
+tra `rows`, `geometry` e `remaining_pages`. Una coordinata incompleta mantiene
+il record a pagina. Il [cruscotto](../../research/national_readback.py)
+accetta la prova facoltativa `kind=refinement` solo insieme alla misura
+`semantic` della stessa selezione. Usare lo stesso involucro della prova
+`archive` con `result` ricavato da `Row precision` del job verificato.
+Nessuna variazione al numero delle presenze, al registro o alla pubblicabilità.
+Un revert mediante PR rimuove il controllo senza modificare gli originali.

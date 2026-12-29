@@ -184,3 +184,64 @@ def test_duplicate_excerpts_are_not_resolved_by_last_wins(tmp_path):
     p.write_text('{"scope":{"count":3,"count":4}}')
     with pytest.raises(ValueError):
         report.read(p)
+
+
+def refinement():
+    sources, baseline, _ = locations()
+    baseline["combined"].update(unavailable=0, replayed_page=4, replayed_row=1)
+    baseline["scopes"][0].update(baseline["combined"], unavailable_by_reason={})
+    summary = dict(checked=1, prior_rows=1, rows=2, geometry=1, remaining_pages=1)
+    group = dict(previous=4, prior_rows=1, status="checked", rows=2, geometry=1, remaining_pages=1,
+                 mapping_sha256="7" * 64, rules={"grid-table-row-v1":2,"grid-label-anchor-v1":1})
+    source = dict(registry=SHA, originals=dict(objects_verified=1, objects_requested=1, bytes_verified=100),
+                  series={"a-listed":group}, summary=summary)
+    return sources, baseline, dict(**ref("refinement"), result=source)
+
+
+def test_refinement_splits_pages_but_does_not_increase_coverage():
+    cfg, first, second = refinement()
+    owners = [{"id":"a"}, {"id":"b"}]
+    metrics = dict(indicatori={}, limiti=[], files=PINS)
+    proof.attach(metrics, owners, cfg, dict(semantic=first, refinement=second))
+    assert owners[0]["storico_replayed_page"] == 1 and owners[0]["storico_replayed_row"] == 1
+    assert owners[0]["storico_refined_row"] == 2 and owners[0]["storico_refined_geometry"] == 1
+    assert owners[1]["storico_refined_row"] is None
+    assert metrics["indicatori"]["localizzate"]["numeratore"] == 5
+    with pytest.raises(ValueError):
+        proof.attach(metrics, owners, cfg, dict(refinement=second))
+
+
+@pytest.mark.parametrize("defect", ["scope", "series", "held", "hash", "boolean", "count", "uncertain",
+                                    "page", "prior", "approval", "unverified", "extra", "summary"])
+def test_refinement_never_steals_a_previously_located_row(defect):
+    cfg, first, second = refinement()
+    result = second["result"]
+    group = result["series"]["a-listed"]
+    if defect == "scope":
+        first["scopes"][0]["series"] = 2
+    elif defect == "series":
+        result["series"]["other"] = result["series"].pop("a-listed")
+    elif defect == "held":
+        group["status"] = "held"
+    elif defect == "hash":
+        group["mapping_sha256"] = "wrong"
+    elif defect == "boolean":
+        group["geometry"] = True
+    elif defect == "count":
+        group["rules"].clear()
+    elif defect == "uncertain":
+        result["registry"] = "0"*64
+    elif defect == "page":
+        group["previous"] = 5
+    elif defect == "prior":
+        group["prior_rows"] = 0
+    elif defect == "approval":
+        group["remaining_pages"] = 0
+    elif defect == "unverified":
+        result["originals"]["objects_verified"] = 0
+    elif defect == "extra":
+        result["summary"]["unverified"] = 1
+    else:
+        result["summary"]["rows"] += 1
+    with pytest.raises(ValueError):
+        proof.positions(cfg, first, refinement=second)
