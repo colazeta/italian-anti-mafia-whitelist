@@ -501,7 +501,15 @@ conservate su dieci documenti, senza promozioni. Le 14 ricevute di rifiuto
 del tentativo `52385071265-1` restano il riferimento. Parma e Pordenone
 richiedono una verifica separata delle immagini.
 
-La ripresa con `[recover-52385071265]` usa il medesimo job protetto.
+La ripresa con `[recover-grids-52385071265]` usa il medesimo job protetto.
+Scegliere solo questo marcatore nel push su main, con HEAD e origin/main
+uguali alla revisione dell'evento. Il [lettore v3](../../scripts/recover_candidate_grids.py)
+è separato dal [lettore v2](../../scripts/recover_candidate_cells.py).
+Quest'ultimo deve coincidere byte per byte con la versione di `433fa04`
+per consentire la ripresa delle [cinque autorità](../../scripts/recover_five_cells.py).
+Restano invariati sia il percorso del secondo esame sia il controllo dei
+lettori precedenti. Una modifica diretta a tale file renderebbe quella
+ripresa impossibile. La v3 consente nuove misure solo sulle due griglie.
 Richiedere `attempted=14`, `failures=0`, `reused_pairs=4864` e
 `promotions=0`. La rilettura delle dieci copie deve confermare per
 ciascuna impronta, versione del metodo, revisione, acquisizione, originale,
@@ -548,7 +556,7 @@ etichette e lettori sono diagnostici e possono sovrapporsi. Contare come
 nuove solo le coppie in `new_pairs` dopo la rilettura della copia v3.
 Nessun dato individuale nei log o nel registro pubblico. Il revert
 revisionato lascia recuperabili tutte le copie già conservate.
-La suite `tests/test_recover_candidate_cells.py` include due PDF sintetici
+La suite `tests/test_recover_candidate_grids.py` include due PDF sintetici
 con le dimensioni delle griglie congelate ed esegue entrambi i lettori.
 
 La terza prova controlla anche nel comando il tipo di evento, il job, il

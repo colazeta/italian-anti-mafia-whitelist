@@ -38,6 +38,7 @@ on:
       - 'data/publication/archive_trials/brindisi-2026-12-18.json'
       - 'scripts/replay_structural_candidates.py'
       - 'scripts/recover_candidate_cells.py'
+      - 'scripts/recover_candidate_grids.py'
       - 'scripts/image_candidate_evidence.py'
       - 'tests/test_image_candidate_evidence.py'
       - 'src/white_list_archive/parsers/successor_candidates.py'
@@ -125,6 +126,7 @@ on:
       - 'data/publication/archive_trials/brindisi-2026-12-18.json'
       - 'scripts/replay_structural_candidates.py'
       - 'scripts/recover_candidate_cells.py'
+      - 'scripts/recover_candidate_grids.py'
       - 'scripts/image_candidate_evidence.py'
       - 'tests/test_image_candidate_evidence.py'
       - 'src/white_list_archive/parsers/successor_candidates.py'
@@ -368,7 +370,7 @@ jobs:
           exit "$status"
 
   replay-916:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[replay-916]') || contains(github.event.head_commit.message, '[recover-52385071265]') || contains(github.event.head_commit.message, '[images-52385071265]') || contains(github.event.head_commit.message, '[word-52393971951]'))
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && (contains(github.event.head_commit.message, '[replay-916]') || contains(github.event.head_commit.message, '[recover-52385071265]') || contains(github.event.head_commit.message, '[recover-grids-52385071265]') || contains(github.event.head_commit.message, '[images-52385071265]') || contains(github.event.head_commit.message, '[word-52393971951]'))
     runs-on: ubuntu-latest
     environment: evidence-archive
     timeout-minutes: 20
@@ -401,6 +403,8 @@ jobs:
         run: |
           if [[ "${{ contains(github.event.head_commit.message, '[images-52385071265]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/image_candidate_evidence.py
+          elif [[ "${{ contains(github.event.head_commit.message, '[recover-grids-52385071265]') }}" == true ]]; then
+            PYTHONPATH=src:scripts python scripts/recover_candidate_grids.py
           elif [[ "${{ contains(github.event.head_commit.message, '[word-52393971951]') }}" == true ]]; then
             PYTHONPATH=src:scripts python scripts/review_word_candidates.py
           elif [[ "${{ contains(github.event.head_commit.message, '[recover-52385071265]') }}" == true ]]; then
