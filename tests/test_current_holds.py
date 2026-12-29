@@ -443,6 +443,9 @@ def test_requested_archives_run_without_changing_other_reviews():
         "grosseto-grid": "scripts/fiscal_grosseto_grid.py",
         "dated-candidates": "scripts/fiscal_dated_candidates.py",
         "udine-terms": "scripts/fiscal_udine_terms.py",
+        "parma-columns": "scripts/fiscal_parma_columns.py",
+        "cuneo-roles": "scripts/fiscal_cuneo_roles.py",
+        "prato-roles": "scripts/fiscal_prato_roles.py",
     }
     for tag, script in probes.items():
         assert calls(review, {tag}) == (0, [script])
