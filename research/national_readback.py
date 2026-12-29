@@ -307,7 +307,7 @@ def build(folder, delivery=None, proofs=(), *, clocks=False, jobs=None, deployme
             if proof["kind"] in reviews:
                 raise ValueError("Duplicate evidence type")
             reviews[proof["kind"]] = proof
-        attach(metrics, owners, read(Path("data/publication/multi_prefecture_pilot.json"))["sources"], reviews)
+        attach(metrics, owners, read(Path("data/publication/multi_prefecture_pilot.json"))["sources"], reviews, series)
     if clocks or jobs is not None or deployment is not None:
         from series_freshness import attach as attach_freshness
 

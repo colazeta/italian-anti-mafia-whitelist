@@ -181,7 +181,222 @@ def _selected_diagnostics(message, store, path, current, supplement, cagliari):
                 or report["rows"] != 1362 or report["publication_approved"] is not False
                 or report["recoverable_cards"] is not None):
             blocked.append("minimal-review")
+    if "[access-residue]" in message:
+        import fiscal_access_residue
+
+        report = fiscal_access_residue.review(path, current, supplement)
+        print("Access residue", json.dumps(report, sort_keys=True))
+        expected = dict(status="compared", rows=2401, series=18, authorities=14, listed=1183,
+                        applicant=1218, receipt_rows=266, detailed=85088, national_series=188,
+                        decision_only_cards=None, writes=0, recoverable_cards=None)
+        if (report.get("publication_approved") is not False or not expected.items() <= report.items()):
+            blocked.append("access-residue")
+    markers = message.split()
+    if "[activity-groups]" in markers and "[partial-sources]" not in markers:
+        raise SystemExit("Unverified access comparison")
+    if "[mixed-access]" in markers and "[partial-sources]" not in markers:
+        import fiscal_mixed_access
+
+        report = fiscal_mixed_access.run(store, path, current, supplement)
+        print("Mixed access", json.dumps(report, sort_keys=True))
+        expected = dict(status="compared", series=6, selected=2518, cards=921, one_to_one=509,
+                        equal_multiplicity=412, minimal=1597, detailed=85088, writes=0,
+                        recoverable_cards=None)
+        if (report.get("publication_approved") is not False or not expected.items() <= report.items()):
+            blocked.append("mixed-access")
+    if "[partial-sources]" in markers or "[access-dossier]" in markers:
+        # The two reviews use different cohorts, share the staged products and
+        # publish no card count. A failed gate does not suppress its sibling.
+        blocked.extend(_access_groups(markers, store, path, current, supplement))
     return blocked
+
+
+def _access_groups(markers, store, path, current, supplement):
+    head = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+    repo = "colazeta/italian-anti-mafia-whitelist"
+    if (os.getenv("GITHUB_REPOSITORY") != repo or head["repository"]["full_name"] != repo
+            or os.getenv("GITHUB_JOB") != "protected-pairs" or os.getenv("GITHUB_EVENT_NAME") != "push"
+            or os.getenv("GITHUB_REF") != "refs/heads/main" or head["ref"] != "refs/heads/main"
+            or not head["after"] or head["after"] != os.getenv("GITHUB_SHA")
+            or head["head_commit"]["id"] != head["after"] or head["head_commit"]["message"].split() != markers
+            or any(markers.count(key) > 1 for key in ("[access-dossier]", "[partial-sources]", "[activity-groups]"))
+            or ("[activity-groups]" in markers
+                and any(head["head_commit"]["message"].count(key) != 1
+                        for key in ("[partial-sources]", "[activity-groups]")))):
+        raise SystemExit("Unverified access comparison")
+    blocked = []
+    common = dict(status="compared", detailed=85088, writes=0,
+                  decision_only_cards=None, recoverable_cards=None)
+    if "[access-dossier]" in markers:
+        import fiscal_access_dossier
+
+        report = fiscal_access_dossier.run(store, path, current, supplement)
+        print("Access dossier", json.dumps(report, sort_keys=True))
+        expected = dict(common, rows=268, dossier_review=70, source_review=198, selected=2401,
+                        series=18, receipt_rows=266, national_series=188)
+        if (report.get("publication_approved") is not False or not expected.items() <= report.items()
+                or set(report.get("outcomes", {})) != set(fiscal_access_dossier.OUTCOMES)):
+            blocked.append("access-dossier")
+    if "[partial-sources]" in markers:
+        import fiscal_partial_sources
+
+        if "[activity-groups]" in markers:
+            import fiscal_activity_groups
+
+            activity = {}
+            report = fiscal_partial_sources.run(store, path, current, supplement, activity=activity)
+            if fiscal_activity_groups.complete(activity):
+                print("Activity groups", json.dumps(activity, sort_keys=True))
+            else:
+                stage = activity.get("status")
+                if stage not in ("held_baseline", "held_selection", "held_cells", "held_attributes", "held_summary"):
+                    stage = "unverified"
+                print("Activity groups", json.dumps({"status": stage}))
+                blocked.append("activity-groups")
+        else:
+            report = fiscal_partial_sources.run(store, path, current, supplement)
+        print("Partial sources", json.dumps(report, sort_keys=True))
+        expected = dict(common, series=6, selected=2518, cards=921, one_to_one=509, approvals=0,
+                        equal_multiplicity=412, minimal=1597, single_pair=112, repeated=521, publications=0)
+        if (report.get("publication_approved") is not False or not expected.items() <= report.items()
+                or set(report.get("headings", {})) != set(fiscal_partial_sources.SINGLE)
+                or set(report.get("reasons", {})) != set(fiscal_partial_sources.REPEATED)):
+            blocked.append("partial-sources")
+    return blocked
+
+
+def _field_source(store):
+    """Observe three ordinary read paths only on the requested protected main push."""
+    if os.getenv("GITHUB_EVENT_NAME") != "push" or os.getenv("GITHUB_REF") != "refs/heads/main":
+        return store, []
+    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+    head = event.get("head_commit") or {}
+    markers = head.get("message", "").split()
+    if "[access-candidates]" in markers:
+        if (event.get("ref") != "refs/heads/main" or event.get("after") != head.get("id")
+                or event.get("repository", {}).get("full_name") != os.getenv("GITHUB_REPOSITORY")
+                or any(head["message"].count(key) != 1 or markers.count(key) != 1
+                       for key in ("[access-sources]", "[access-candidates]"))):
+            raise SystemExit("Unverified access comparison")
+    if "[access-sources]" not in markers and "[name-boundaries]" not in markers:
+        return store, []
+    if (os.getenv("GITHUB_REPOSITORY") != "colazeta/italian-anti-mafia-whitelist"
+            or os.getenv("GITHUB_JOB") != "protected-pairs"
+            or not head.get("id") or head["id"] != os.getenv("GITHUB_SHA")):
+        raise SystemExit("Unverified field check request")
+    if "[access-sources]" in markers:
+        import fiscal_access_sources
+        return fiscal_access_sources.Inputs(store), markers
+    return store, markers
+
+
+def _field_checks(markers, source, store, path, current, supplement):
+    """An incomplete result never qualifies the other measurement or any publication."""
+    blocked = []
+    if "[access-sources]" in markers:
+        if "[access-candidates]" in markers:
+            import fiscal_access_candidates
+
+            report, candidates = fiscal_access_candidates.run(source, path, current, supplement)
+            if fiscal_access_candidates.complete(candidates):
+                print("Access candidates", json.dumps(candidates, sort_keys=True))
+            else:
+                stage = candidates.get("status") if isinstance(candidates, dict) else None
+                if stage not in ("held_sources", "held_products", "held_national", "held_review", "held_suppression"):
+                    stage = "unverified"
+                print("Access candidates", json.dumps({"status": stage}))
+                blocked.append("access-candidates")
+        else:
+            import fiscal_access_sources
+
+            report = fiscal_access_sources.run(source, path, current, supplement)
+        print("Access sources", json.dumps(report, sort_keys=True))
+        expected = dict(status="compared", rows=1362, isolated=1178, verified_series=11,
+                        inputs=38, recoverable_cards=None)
+        if (report.get("publication_approved") is not False or not expected.items() <= report.items()):
+            blocked.append("access-sources")
+    if "[name-boundaries]" in markers:
+        import fiscal_name_boundaries
+        try:
+            report = fiscal_name_boundaries.run(store, path, current, supplement)
+        except (Exception, SystemExit) as exc:
+            raise SystemExit(f"Name boundary verification failed ({type(exc).__name__})") from None
+        print("Name boundaries", json.dumps(report, sort_keys=True))
+        expected = dict(expected=16, reviewed=16, unverified=0, approvals=0, publications=0)
+        totals = dict(boundary_cards=9, boundary_occurrences=14, anchors=7, disagreements=2)
+        if (not expected.items() <= report.items() or report.get("blocked")
+                or any(sum(report.get(key, {}).values()) != value for key, value in totals.items())):
+            blocked.append("name-boundaries")
+    return blocked
+
+
+def _fiscal_reviews(store, current, path, supplement, *, strict=False):
+    """Treat the log-safe checks separately from the private callbacks."""
+    import fiscal_residual
+    import fiscal_spacing
+
+    checks, held = [], []
+    apply, report = fiscal_spacing.review(store, current)
+    print("Fiscal spacing", json.dumps(report, sort_keys=True))
+    if (report.get("status") != "checked" or report["publication_approved"] is not False
+            or report["rows"] != 484 or report["candidates"] != 93
+            or not 0 <= report["verified"] <= 93 or bool(report["verified"]) != callable(apply)):
+        if strict or report.get("status") != "held_selection":
+            held.append("spacing")
+    elif apply is not None:
+        checks.append(({fiscal_spacing.SOURCE}, apply, report["verified"]))
+
+    apply, report = fiscal_residual.review(store, current, path=path, supplement=supplement)
+    print("Fiscal residual", json.dumps(report, sort_keys=True))
+    series = report["series"]
+    # A missing original or a failed reader is distinct from a change of edition.
+    # A certified edition may still be reviewed after another one is superseded.
+    unavailable = [s for s in series.values() if s.get("unverified")]
+    complete = {k: v for k, v in series.items() if not v.get("unverified")}
+    if (series.keys() != fiscal_residual.PINS.keys() or report["publication_approved"] is not False
+            or report["unverified_series"] != len(unavailable)
+            or sum(v["verified"] for v in complete.values()) != report["verified"]
+            or not 0 <= report["verified"] <= 32 or bool(report["verified"]) != callable(apply)):
+        held.append("residual-balance")
+    else:
+        if ((strict and unavailable) or any(v.get("gate") != "selection" for v in unavailable)
+                or (not unavailable and (sum(v["rows"] for v in complete.values()) != 2521
+                                         or sum(v["unresolved_before"] for v in complete.values()) != 104))):
+            held.append("residual-series")
+        elif apply is not None:
+            checks.append((set(complete), apply, report["verified"]))
+    focus = report["focus"]
+    if strict and (focus.keys() != fiscal_residual.FOCUS.keys()
+                   or sum(s.get("rows", 0) for s in focus.values()) != 7140
+                   or sum(s.get("unresolved", 0) for s in focus.values()) != 821):
+        held.append("residual-focus")
+    return checks, held
+
+
+def _fiscal_diagnostics(message, store, path, current, supplement):
+    """Never use numeric display formats or similar glyphs to fill in digits."""
+    held = []
+    if "[fiscal-display]" in message:
+        import fiscal_display
+
+        report = fiscal_display.review(store, current, path=path)
+        print("Fiscal display", json.dumps(report, sort_keys=True))
+        if (report["unverified"] or report["expected"] != 137 or report["reviewed"] != 137
+                or len(report["series"]) != 9 or report["corrections"] or report["display_verified"]
+                or report["publication_approved"] is not False):
+            held.append("display")
+    if "[pdf-literals]" in message:
+        import fiscal_pdf_literals
+
+        report = fiscal_pdf_literals.run(store, path, current, supplement)
+        print("Fiscal PDF literals", json.dumps(report, sort_keys=True))
+        if (report["unverified_cases"] or report["unverified_series"] or len(report["series"]) != 6
+                or report["unresolved"] != 821 or report["observations"] != 7140
+                or report["occurrences"] != 870 or report["documents"] != 15 or report["pages"] != 507
+                or report["same_glyphs"] + report["review"] != 821
+                or report["publication_approved"] is not False or report["census_changed"] is not False):
+            held.append("pdf-literals")
+    return held
 
 
 def run(path):
@@ -309,11 +524,12 @@ def run(path):
             continue
         supplement.extend(added)
         print("Documentary verified", area, json.dumps(result, sort_keys=True))
+    field_source, markers = _field_source(store)
     import fiscal_workbooks
     for area in fiscal_workbooks.READERS:
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                added = fiscal_workbooks.replay(store, area, current)
+                added = fiscal_workbooks.replay(field_source, area, current)
         except Exception as exc:
             import traceback
             lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
@@ -326,7 +542,7 @@ def run(path):
     for area in fiscal_remaining.AREAS:
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                added = fiscal_remaining.replay(store, area, current)
+                added = fiscal_remaining.replay(field_source, area, current)
         except Exception as exc:
             import traceback
             lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
@@ -339,7 +555,7 @@ def run(path):
     for area in fiscal_final.AREAS:
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                added = fiscal_final.replay(store, area, current)
+                added = fiscal_final.replay(field_source, area, current)
         except Exception as exc:
             import traceback
             lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
@@ -353,9 +569,15 @@ def run(path):
     supplement.extend(details)
     print("Receipt details", json.dumps(checked, sort_keys=True))
     blocked.extend(area for area, result in checked["outcomes"].items() if result.startswith("held_"))
-    main(path, supplement=supplement, incomplete=bool(blocked))
-    if os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main":
-        commit = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}
+    trusted = os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main"
+    commit = (json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}) if trusted else {}
+    message = commit.get("message", "")
+    checks, held = _fiscal_reviews(store, current, path, supplement, strict="[fiscal-display]" in message)
+    blocked.extend(held)
+    main(path, supplement=supplement, incomplete=bool(blocked), reviews=checks)
+    blocked.extend(_field_checks(markers, field_source, store, path, current, supplement))
+    if trusted:
+        blocked.extend(_fiscal_diagnostics(message, store, path, current, supplement))
         blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
                                              current, supplement, cagliari))
         if "[archive-locations]" in commit.get("message", ""):

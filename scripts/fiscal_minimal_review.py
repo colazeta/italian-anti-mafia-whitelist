@@ -78,6 +78,15 @@ def _classify(groups):
             else:
                 candidates.append((k[2], name, code))
 
+    for source, _, _, outcome in _pair_outcomes(groups, candidates):
+        results[source][outcome] += 1
+    if any(c.total() != TARGETS[s] for s, c in results.items()):
+        raise ValueError("Target imbalance")
+    return results
+
+
+def _pair_outcomes(groups, candidates):
+    """Compare literal candidates privately. Signals can veto, never supply, a match."""
     # The signal filter used for Latina only blocks possible collisions,
     # including fragments with missing zeroes. It never supplies an identifier.
     labels = {_label(name) for _, name, _ in candidates}
@@ -110,10 +119,7 @@ def _classify(groups):
             outcome = "repeated"
         else:
             outcome = "single_pair"
-        results[source][outcome] += 1
-    if any(c.total() != TARGETS[s] for s, c in results.items()):
-        raise ValueError("Target imbalance")
-    return results
+        yield source, name, code, outcome
 
 
 def _safe(n, total):

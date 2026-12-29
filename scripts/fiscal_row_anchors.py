@@ -175,7 +175,20 @@ def _forli(path, cfg):
             page.close()
 
 
-def _combined(path, cfg):
+def _ancona_field(page, number, t, physical, before, cells):
+    """A name/office adjustment cannot provide a missing identifier or date."""
+    import fiscal_grid_anchors as grid
+    from white_list_archive.parsers.multi_prefecture_tables import _iso_date
+
+    if before[3:] != cells[3:] or not grid.bat._STRICT_IDENTIFIER.fullmatch(cells[3]):
+        return None
+    dates = [i for i in (4, 5, 8) if cells[i]]
+    if not dates or not all(_iso_date(cells[i]) for i in dates):
+        return None
+    return grid.measured_field(page, number, t, physical.cells, before, [3, *dates])
+
+
+def _combined(path, cfg, evidence=None):
     """Match the actual table to the pinned reader, including earlier tables, headers and blanks."""
     import pdfplumber
     from white_list_archive.parsers import ancona_combined as ancona, pesaro_urbino_combined as pesaro
@@ -199,6 +212,10 @@ def _combined(path, cfg):
                 # Changes at adjacent boundaries were manually reviewed. Proving
                 # a physical row for every field requires a separate check.
                 loc = f"t{t}:r{i}" if before == cells else None
+                if is_ancona and loc is None and evidence is not None:
+                    field = _ancona_field(page, number, t, physical.rows[i - 1], before, cells)
+                    if field:
+                        evidence[_identity(row, ENTRY)] = [field._replace(physical_row=f"p{number}:t{t}:r{i}")]
                 yield _identity(row, ENTRY), number, loc
             page.close()
         _check(sequence == reader._EXPECTED_ROWS)
@@ -314,16 +331,17 @@ def _genova(path, selected, existing):
     return result
 
 
-def refine(path, cfg, selected, existing):
+def refine(path, cfg, selected, existing, *, evidence=None):
     from hashlib import sha256
     _check(sha256(path.read_bytes()).hexdigest() == cfg["sha256"])
     source = cfg["source_key"]
+    _check(evidence is None or (not evidence and source == "ancona-combined"))
     _check(source in SOURCES and len(selected) == len(existing) == cfg["expected_source_rows"]
            and {row["record_locator"] for row in selected} == existing.keys()
            and all(row["source_key"] == source and row["capture_sha256"] == cfg["sha256"]
                    for row in selected))
     if source in {"ancona-combined", "pesaro-urbino-combined"}:
-        return _join(selected, existing, _combined(path, cfg), ENTRY, "row", "combined-grid-v1")
+        return _join(selected, existing, _combined(path, cfg, evidence), ENTRY, "row", "combined-grid-v1")
     if source == "cagliari-applicants":
         return _join(selected, existing, _cagliari(path), ENTRY, "row", "cagliari-application-grid-v1")
     if source == "genova-applicants":

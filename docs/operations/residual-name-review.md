@@ -97,3 +97,7 @@ Per il ripristino usare un revert revisionato senza interventi sui dati.
 Eseguire `python -m pytest -q tests/test_fiscal_residual_names.py tests/test_fiscal_name_evidence.py tests/test_documentary_fiscal.py tests/test_reggio_emilia_fiscal.py`.
 I test usano la selezione aggregata e casi sintetici. Le evidenze delle
 singole edizioni richiedono la prova protetta.
+
+Per la verifica successiva di 16 schede sui PDF seguire il
+[riscontro dei bordi e dei riferimenti di riga](name-boundaries.md).
+Il confronto conserva l'esito originario anche se la seconda lettura concorda.
