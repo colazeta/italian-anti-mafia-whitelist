@@ -16,8 +16,12 @@ window.createCompanyIndex=async function(data){
   };
   const sourceCodes=r=>(r.source_codes||[]).map(c=>c.kind+' '+c.value+(c.valid?'':' · controllo formale fallito')).join(' | ');
   const keys=new Set();
-  const entries=[];
-  const fold=value=>value.normalize('NFKD').replace(/\p{M}/gu,'').toLocaleLowerCase('it');
+  let entries=[];
+  const sectionBits=new Map(['I','II','III','IV','V','VI','VII','VIII','IX','X'].map((value,i)=>[value,1<<i]));
+  // ASCII already has no combining marks or locale-specific Italian casing.
+  const fold=value=>/[^\x00-\x7f]/.test(value)?
+    value.normalize('NFKD').replace(/\p{M}/gu,'').toLocaleLowerCase('it'):value.toLowerCase();
+  const compactName=name=>fold(name).replace(/[^a-z0-9]/g,'');
   const compare=new Intl.Collator('it',{sensitivity:'base',numeric:true}).compare;
   const text=value=>typeof value==='string';
   const checkedDates=new Map();
@@ -48,14 +52,57 @@ window.createCompanyIndex=async function(data){
         !text(row.identifier)||(!(row.position&&row.identifier==='')&&!/^[0-9]{11}$/.test(row.identifier))||
         ![row.listed,row.expiry,row.application].every(value=>value===''||date(value))||
         !Array.isArray(row.sections)||!row.sections.every(text))throw Error();
-      const aliases=[row.name,row.source_name,row.abbreviation,row.previous_name]
-        .filter(Boolean).map(name=>fold(name).replace(/[^a-z0-9]/g,'')).join(' ');
-      entries.push({series,row,aliases,query:fold([row.name,row.source_name||'',row.abbreviation||'',row.annotation||'',row.previous_name||'',row.annotation_type||'',row.annotation_date||'',row.identifier,row.position||'',sourceCodes(row),row.form,row.single_member?'unipersonale':''].join(' '))});
+      // Only the in-memory search strings can omit an exact repetition.
+      // Terms never cross field separators. Keep the original row for display and CSV.
+      const alternate=row.source_name===row.name?'':row.source_name;
+      const aliases=alternate||row.abbreviation||row.previous_name?
+        [row.name,alternate,row.abbreviation,row.previous_name].filter(Boolean).map(compactName).join(' '):
+        compactName(row.name);
+      const words=fold([row.name,alternate||'',row.abbreviation||'',row.annotation||'',row.previous_name||'',
+        row.annotation_type||'',row.annotation_date||'',row.identifier,row.position||'',sourceCodes(row),row.form,
+        row.single_member?'unipersonale':''].join(' '));
+      let sectionMask=0;
+      for(const value of row.sections)sectionMask|=sectionBits.get(value)||0;
+      entries.push({series,row,sectionMask,query:[words,aliases].join(' '),aliasStart:words.length+1});
       if(entries.length%BATCH===0)await pause();
     }
   }
-  await sortInBatches(entries,(a,b)=>Number(!a.row.name)-Number(!b.row.name)||compare(a.row.name,b.row.name)||
+  entries=await sortNames(entries,(a,b)=>Number(!a.row.name)-Number(!b.row.name)||compare(a.row.name,b.row.name)||
     compare(a.series.label,b.series.label)||compare(a.row.identifier,b.row.identifier));
+  async function sortNames(items,order){
+    if(items.length<=BATCH)return items.sort(order);
+    // Two initial ASCII letters give small independent runs. The Italian
+    // comparator must confirm every boundary, including the final merge.
+    // On overlap or cross-run ties sort the untouched input for stable ties.
+    const prefixes=[],other=[];
+    for(let i=0;i<items.length;i++){
+      const item=items[i],name=item.row.name;
+      const a=name.charCodeAt(0)|32,b=name.charCodeAt(1)|32;
+      if(a>=97&&a<=122&&b>=97&&b<=122)(prefixes[(a-97)*26+b-97]??=[]).push(item);
+      else other.push(item);
+      if((i+1)%(BATCH*2)===0)await pause();
+    }
+    const ordered=[];
+    let processed=0;
+    for(const run of prefixes){
+      if(!run)continue;
+      const part=run.length>BATCH?await sortInBatches(run,order):run.sort(order);
+      if(ordered.length&&order(ordered.at(-1),part[0])>=0)return sortInBatches(items,order);
+      for(const item of part)ordered.push(item);
+      processed+=part.length;
+      if(processed>=BATCH){processed=0;await pause()}
+    }
+    if(!other.length)return ordered;
+    const rest=await sortInBatches(other,order),out=[];
+    let i=0,j=0;
+    while(i<ordered.length&&j<rest.length){
+      const diff=order(ordered[i],rest[j]);
+      if(!diff)return sortInBatches(items,order);
+      out.push(diff<0?ordered[i++]:rest[j++]);
+      if(out.length%(BATCH*2)===0)await pause();
+    }
+    return out.concat(ordered.slice(i),rest.slice(j));
+  }
   // A stable merge sort with pauses. Same order as a single sort of the array.
   async function sortInBatches(items,order){
     let runs=[];
@@ -73,7 +120,7 @@ window.createCompanyIndex=async function(data){
       }
       runs=merged;
     }
-    (runs[0]||[]).forEach((item,i)=>{items[i]=item});
+    return runs[0]||[];
   }
   const source=(series,label)=>`<a href="${esc(series.url)}" target="_blank" rel="noopener noreferrer">${esc(label)}</a>`;
 
@@ -255,7 +302,7 @@ window.createCompanyIndex=async function(data){
       coverageButton.dataset.totals=`${fmt(minimal.corporate)} schede consultabili · ${fmt(minimal.minimal)} minimizzate · ${fmt(national.total)} presenze`;
     }
     const selected=new Set(sources.map(s=>s.key));
-    const pool=entries.filter(e=>selected.has(e.series.key));
+    const pool=[...keys].every(key=>selected.has(key))?entries:entries.filter(e=>selected.has(e.series.key));
     // Never carry date semantics or partial coverage over to another edition.
     const dates=new Map();
     if(metadata?.schema_version===1&&Array.isArray(metadata.series)){
@@ -276,9 +323,14 @@ window.createCompanyIndex=async function(data){
       .sort((a,b)=>compare(a[1],b[1]));
     const filters=positionFilters;
     const years=[...new Set(sources.map(s=>s.date.slice(0,4)))].sort().reverse();
-    const forms=[...new Set(pool.map(e=>e.row.form).filter(Boolean))].sort(compare);
-    const knownSections=new Set(pool.flatMap(e=>e.row.sections));
-    const sections=['I','II','III','IV','V','VI','VII','VIII','IX','X'].filter(v=>knownSections.has(v));
+    const knownForms=new Set();
+    let knownSections=0;
+    for(const {row,sectionMask} of pool){
+      if(row.form)knownForms.add(row.form);
+      knownSections|=sectionMask;
+    }
+    const forms=[...knownForms].sort(compare);
+    const sections=[...sectionBits.keys()].filter(v=>knownSections&sectionBits.get(v));
     const grouped=()=>Boolean(national)&&['compact','grouped'].includes(filters.kind);
     const unknown=()=>!authorities.some(([key])=>key===presenceAuthority)&&presenceAuthority!=='all';
     const pager=(bottom=false)=>`<nav class="pos-pager" aria-label="Paginazione ${bottom?'finale':'iniziale'}">
@@ -695,8 +747,9 @@ window.createCompanyIndex=async function(data){
       ];
       const ordinal=rank[index];
       function move(step){
-        const target=named[ordinal+step];
-        if(target===undefined)return;
+        const next=ordinal+step;
+        if(next<0||next>=companies.length)return;
+        const target=named.length?named[next]:next;
         const page=Math.floor(target/filters.size);
         if(page!==filters.page){filters.page=page;draw(true)}
         dossier(target%filters.size,tab);
@@ -711,8 +764,8 @@ window.createCompanyIndex=async function(data){
         <div class="file-tabs">${tabs.map((name,i)=>`<button aria-pressed="${tab===i}">${i===2?docIcon:mark(['registry','history'][i])}${name}</button>`).join('')}</div>
         <div class="file-body">${reviewNote(r)?`<p class="missing-date">${esc(reviewNote(r))}</p>`:''}${panels[tab]()}</div>
         <div class="file-footer"><button data-prev aria-label="Scheda precedente" ${ordinal===0?'disabled':''}>‹</button>
-        <small aria-live="polite">${fmt(ordinal+1)} di ${fmt(named.length)}</small>
-        <button data-next aria-label="Scheda successiva" ${ordinal===named.length-1?'disabled':''}>›</button>
+        <small aria-live="polite">${fmt(ordinal+1)} di ${fmt(companies.length)}</small>
+        <button data-next aria-label="Scheda successiva" ${ordinal===companies.length-1?'disabled':''}>›</button>
         ${action}</div>`;
       dialog.querySelector('.file-title button').onclick=()=>dialog.close();
       dialog.querySelectorAll('.file-tabs button').forEach((btn,i)=>btn.onclick=()=>dossier(index,i));
@@ -836,23 +889,40 @@ window.createCompanyIndex=async function(data){
         if(/^[a-z0-9_-]+\/\d{4}-\d{2}-\d{2}\/\d+$/.test(t))return e=>e.row.position===t;
         const compact=/[a-z]/.test(t)?t.replace(/[^a-z0-9]/g,''):'';
         const cities=new Set(authorities.filter(([,name])=>fold(name).includes(t)).map(([key])=>key));
-        return e=>e.query.includes(t)||Boolean(compact&&e.aliases.includes(compact))||cities.has(e.series.authority);
+        // A plain word searches both parts in one pass. Numbers may match
+        // only the original fields, never digits joined by compacting a name.
+        const test=compact===t?e=>e.query.includes(t):e=>{
+          const index=e.query.indexOf(t);
+          return (index>=0&&index<e.aliasStart)||Boolean(compact&&e.query.includes(compact,e.aliasStart));
+        };
+        return cities.size?e=>test(e)||cities.has(e.series.authority):test;
       });
-      if(sectionTerm)terms.push(e=>e.row.sections.includes(sectionTerm[1].toUpperCase()));
+      if(sectionTerm){
+        const bit=sectionBits.get(sectionTerm[1].toUpperCase());
+        terms.push(e=>e.sectionMask&bit);
+      }
       const allowed=new Set(local.filter(s=>(!filters.from||s.date>=filters.from)&&(!filters.to||s.date<=filters.to)&&(!filters.year||s.date.startsWith(filters.year))&&(filters.series==='all'||s.key===filters.series)).map(s=>s.key));
       const keep=e=>allowed.has(e.series.key)&&(!filters.state||e.row.status===filters.state)&&(!filters.states.length||filters.states.includes(e.row.status));
       const minimalOnly=['minimal','grouped'].includes(filters.kind);
       const companyFilter=terms.length||filters.form||filters.section;
-      const everything=!terms.length&&!filters.form&&!filters.section&&!filters.state&&!filters.states.length&&allowed.size===sources.length;
-      // Typing more letters can only narrow the last result, so search within it.
+      const unrestricted=!filters.form&&!filters.section&&!filters.state&&!filters.states.length&&allowed.size===sources.length;
+      // Reuse a narrower pool only while the matching rules stay the same.
+      // A numeric word can gain its first letter and start matching compact aliases.
       const query=fold(filters.query).trimStart();
       const scope=JSON.stringify([presenceAuthority,filters.series,filters.state,filters.form,filters.section,filters.year,filters.from,filters.to,filters.states,sectionTerm?.[1]]);
-      const base=previous&&previous.scope===scope&&query.startsWith(previous.query)&&/^[a-z0-9 ]+$/.test(previous.query)?previous.rows:pool;
-      companies=minimalOnly?[]:everything?pool:base.filter(e=>keep(e)&&(!filters.form||filters.form===e.row.form)&&
+      const extendsQuery=previous&&previous.scope===scope&&query.startsWith(previous.query)&&/^[a-z0-9 ]+$/.test(previous.query);
+      const base=extendsQuery&&(!/(?:^| )\d+$/.test(previous.query)||/^\d*(?:\s|$)/.test(query.slice(previous.query.length)))?
+        previous.rows:pool;
+      if(minimalOnly)companies=[];
+      else if(unrestricted&&!terms.length)companies=pool;
+      else if(unrestricted&&terms.length===1)companies=base.filter(terms[0]);
+      else companies=base.filter(e=>keep(e)&&(!filters.form||filters.form===e.row.form)&&
         (!filters.section||e.row.sections.includes(filters.section))&&terms.every(test=>test(e)));
       // Extending an ordinal changes the exact match instead of narrowing it.
       previous=minimalOnly||query.includes('/')?null:{scope,query,rows:companies};
-      matches=companies.concat(companyFilter||filters.kind==='company'?[]:groups.filter(keep));
+      const cohorts=companyFilter||filters.kind==='company'?[]:groups.filter(keep);
+      const natural=filters.sort==='name';
+      matches=natural&&!cohorts.length?companies:companies.concat(cohorts);
       chips();
       for(const button of sorters){
         const index=button.dataset.sort.split(' ').indexOf(filters.sort);
@@ -873,15 +943,18 @@ window.createCompanyIndex=async function(data){
       $('#company-csv').disabled=!companies.length;
       $('#company-csv').title='Esporta CSV · '+fmt(companies.length)+' presenze societarie';
       $('#company-csv').setAttribute('aria-label',$('#company-csv').title);
+      // In name order all individual cards precede the counted groups. Only
+      // a mixed reordering needs a map from a card number to its display row.
       named.length=0;
-      presences=0;
-      let offset=0;
-      for(const entry of matches){
-        presences+=entry.anonymous?entry.n:1;
-        if(!entry.anonymous)named.push(offset);
-        offset+=weight(entry);
+      presences=companies.length+cohorts.reduce((sum,g)=>sum+g.n,0);
+      count=grouped()?matches.length:presences;
+      if(!natural&&cohorts.length&&companies.length){
+        let offset=0;
+        for(const entry of matches){
+          if(!entry.anonymous)named.push(offset);
+          offset+=weight(entry);
+        }
       }
-      count=offset;
       draw();
     }
     const weight=e=>e.anonymous&&!grouped()?e.n:1;
@@ -924,11 +997,14 @@ window.createCompanyIndex=async function(data){
         el('prev'+suffix).disabled=page===0;el('next'+suffix).disabled=page>=pages-1;
       }
       visible.length=rank.length=0;
-      let ordinal=0;
+      let ordinal=named.length?0:Math.min(companies.length,page*limit);
       while(ordinal<named.length&&named[ordinal]<page*limit)ordinal++;
 
       let skip=page*limit,remaining=limit,html='';
-      for(const e of matches){
+      const start=count===matches.length?skip:0;
+      skip-=start;
+      for(let i=start;i<matches.length;i++){
+        const e=matches[i];
         const size=weight(e);
         if(skip>=size){skip-=size;continue}
         const copies=Math.min(remaining,size-skip);
