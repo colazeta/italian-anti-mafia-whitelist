@@ -106,7 +106,7 @@ def terni_capture(manifest, receipt, pin):
     return dict(pin, day=pin["observed_on"], recaptured_at=manifest["captured_at"])
 
 
-def replay(store, area, series):
+def replay(store, area, series, *, terni_input=None):
     key = "vicenza-28" if area == "vicenza" else area
     docs, proofs = [], {}
     for (source, cid), pin in zip(PAIRS[key], pins(key), strict=True):
@@ -119,4 +119,12 @@ def replay(store, area, series):
         proofs["listed" if len(docs) == 1 else "applicant"] = proof
     if area == "mantova":
         proofs["applicant"] = proofs["listed"]
+    if terni_input is not None:
+        import depth_terni
+        require(area == "terni" and not terni_input)
+        raw, = docs
+        grid = depth_terni._grid(raw)
+        selected = project(area, series, terni_groups(*grid), proofs)
+        terni_input.append((raw, grid))
+        return selected
     return project(area, series, READERS[area](*docs), proofs)
