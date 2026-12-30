@@ -1,5 +1,5 @@
 """Vibo, 14 December 2026. Private corroboration only, no new observations."""
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import closing
 from datetime import date
 from io import BytesIO
@@ -39,6 +39,32 @@ def _pages(raw, role):
     return pages
 
 
+def _outcome(row, counts, index):
+    """One primary cause per selected request. Ambiguity precedes cell differences."""
+    code = row[3]
+    left, right = (c[code] for c in counts)
+    if max(left, right) > 1:
+        return "repeated"
+    if left != right:
+        return "reader_difference"
+    if not left:
+        return "no_exact_code"
+    if len(index[code]) != 1:
+        return "reader_difference"
+    first, second = index[code][0]
+    if first != second:
+        return "reader_difference"
+    if len(first) == 11 and any(first[6:8]):
+        return "listing_fields"
+    if first[:6] != row[:6]:
+        return "request_fields"
+    if first[-3] != row[-3]:
+        return "wording"
+    if any(first[-2:]) or any(row[-2:]):
+        return "additional_fields"
+    return "agreed"
+
+
 def _compare(applications, combined):
     selected = []
     review = vibo._applicant_review(applications, HEADER, date(2026, 12, 14), fiscal=selected)
@@ -46,25 +72,26 @@ def _compare(applications, combined):
     # Count every occurrence independently, including disputed and merged rows.
     bodies = [pair for page in combined for pair in page[1:]]
     counts = [Counter("".join((pair[i][3] or "").split()) for pair in bodies) for i in (0, 1)]
-    candidates = {}
+    index = defaultdict(list)
     for first, second in bodies:
-        if first != second or not first[3] or any(c[first[3]] != 1 for c in counts):
-            continue
-        if len(first) == 11 and any(first[6:8]):
-            continue
-        candidates[first[3]] = first[:6] + first[-3:]
+        for code in {"".join((r[3] or "").split()) for r in (first, second)}:
+            if code:
+                index[code].append((first, second))
     keys = set(selected)
-    matched = 0
+    outcomes = Counter()
     for page in applications:
         for row, peer in page[1:]:
             if row != peer or ("".join(row[0].split()), row[3]) not in keys:
                 continue
-            if row == candidates.get(row[3]) and not any(row[-2:]):
-                matched += 1
+            outcomes[_outcome(row, counts, index)] += 1
+    _require(outcomes.total() == len(keys) == 218)
+    matched = outcomes.pop("agreed", 0)
     # Suppress small groups and their complements.
     result = dict(scope=218, publications=0, agreement_complete=matched == 218)
     if matched in (0, 218) or 10 <= matched <= 208:
         result.update(agreed=matched, held=218 - matched)
+        if outcomes and min(outcomes.values()) >= 10:
+            result["held_by_reason"] = dict(sorted(outcomes.items()))
     return result
 
 
