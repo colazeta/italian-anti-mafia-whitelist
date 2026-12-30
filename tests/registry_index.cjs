@@ -31,20 +31,25 @@ async function checkConsultation(browser){
   const page=await browser.newPage({viewport:{width:1280,height:900},locale:'it-IT',serviceWorkers:'block'});
   const indexed=[24,4].map((total,i)=>({...series[i],label:i?'Prefettura di Zulu':'Prefettura di Alfa',
     rows:series[i].rows.slice(0,total),total}));
+  const third='trieste-observed-20261226';
   const listed='rovigo-observed-20261226',request='rovigo-applicant-observed-20261226',date='2026-12-26';
   const document={authority_key:'rovigo',authority_name:'Prefettura di Rovigo',register_key:'rovigo-white-list',
     coverage:'documentary_only',date_basis:'observation',reference_date:date,digest_basis:'raw',
     source_url:'https://prefettura.interno.gov.it/it/prefetture/rovigo/prova'};
-  const national={schema_version:1,authorities:3,partial_authorities:1,total:355,latest:date,series:[
+  const national={schema_version:1,authorities:4,partial_authorities:2,total:394,latest:date,series:[
     ...indexed.map(s=>({source_key:s.key,authority_key:s.authority,authority_name:s.label,register_key:s.register,
       population_scope:s.population,reference_date:s.date,date_basis:'source_reference',presences:s.total,source_url:s.url})),
+    {...document,source_key:third,population_scope:'listed',presences:39,authority_key:'trieste',
+      register_key:'trieste-white-list',authority_name:'Prefettura di Trieste',
+      source_url:'https://prefettura.interno.gov.it/it/prefetture/trieste/prova',
+      sha256:'a3dcb7c53d445acccdd5aea389f170d376be327257f16588de8a80b03f9ecfeb'},
     {...document,source_key:listed,population_scope:'listed',presences:285,sha256:'35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e'},
     {...document,source_key:request,population_scope:'applicant',presences:42,sha256:'0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa'}
   ]};
-  const minimal={schema_version:1,corporate:322,minimal:33,series:{
+  const minimal={schema_version:1,corporate:361,minimal:33,series:{
     ...Object.fromEntries(indexed.map(s=>[s.key,{date:s.date,cells:{}}])),
-    [listed]:{date,cells:{documented_listing:33}},[request]:{date,cells:{}}},
-    consultation:{sha256:'cca414450dec0867849e4ffa2c76c57c50cdba85b627494203d1979ed3df57ad',counts:{[listed]:252,[request]:42}}};
+    [third]:{date,cells:{}},[listed]:{date,cells:{documented_listing:33}},[request]:{date,cells:{}}},
+    consultation:{sha256:'8befa3ac6e900c24fff39a5e4af00774c006b8f90cb9dcbbd39b878c0c8d8192',counts:{[third]:39,[listed]:252,[request]:42}}};
   const data=new Map([['companies',{schema_version:1,series:indexed}],['presenze',national],['minime',minimal],['robots',{robots:[]}]]
     .map(([key,value])=>[new URL('data/'+key+'.json',url).href,value]));
   let errors=0;
@@ -69,8 +74,8 @@ async function checkConsultation(browser){
   await page.locator('#national-authority').selectOption('all');
   await page.locator('#pos-extra > summary').click();
   const kind=page.locator('#pos-kind');
-  for(const [selection,totals] of [['consultation','294 presenze · 2 righe'],['minimal','33 risultati'],
-      ['company','28 risultati'],['all','355 presenze · 63 righe']]){
+  for(const [selection,totals] of [['consultation','333 presenze · 3 righe'],['minimal','33 risultati'],
+      ['company','28 risultati'],['all','394 presenze · 64 righe']]){
     await kind.selectOption(selection);
     assert.equal(await page.locator('#pos-count').getAttribute('title'),totals);
   }
@@ -80,7 +85,7 @@ async function checkConsultation(browser){
   assert.ok(await page.locator('#company-csv').isDisabled());
   await page.locator('#pos-query').clear();
   await page.locator('[data-sort="authority backward"]').click();
-  // Traverse both documentary groups, including the 33 expanded rows.
+  // Traverse three documentary groups, including the 33 expanded rows.
   await page.locator('#pos-list summary').nth(23).click();
   const dialog=page.locator('dialog.dossier[open]');
   await dialog.locator('[data-next]').click();

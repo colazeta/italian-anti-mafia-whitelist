@@ -398,3 +398,9 @@ al confronto solo diciture intere di richiesta o istruttoria. Non attribuire
 uno stato attuale. Le dieci discordanti restano escluse. Rileggere la
 consegna completa prima della decisione sul solo HTML per elenco. Per
 sospendere omettere il marcatore e conservare le ricevute.
+
+La [settima decisione](../publication/consultazione/2026-12-30-vibo.md)
+riguarda le 39 domande della consegna di #1108. Verificare su Pages 333
+schede per elenco, 80.061 consultabili e 5.027 minimizzate. A Vibo verificare
+due pagine distinte, 39 domande e 16 iscritte. Le nove pagine precedenti
+devono restare identiche. Per il ritiro coordinato ripartire da #1104.
