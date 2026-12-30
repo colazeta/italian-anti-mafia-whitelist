@@ -31,20 +31,20 @@ async function checkConsultation(browser){
   const page=await browser.newPage({viewport:{width:1280,height:900},locale:'it-IT',serviceWorkers:'block'});
   const indexed=[24,4].map((total,i)=>({...series[i],label:i?'Prefettura di Zulu':'Prefettura di Alfa',
     rows:series[i].rows.slice(0,total),total}));
-  const listed='sondrio-listed-observed-20261226',request='sondrio-observed-20261226',date='2026-12-26';
-  const document={authority_key:'sondrio',authority_name:'Prefettura di Sondrio',register_key:'sondrio-white-list',
+  const listed='mantova-listed-observed-20261226',request='mantova-observed-20261226',date='2026-12-26';
+  const document={authority_key:'mantova',authority_name:'Prefettura di Mantova',register_key:'mantova-white-list',
     coverage:'documentary_only',date_basis:'observation',reference_date:date,digest_basis:'raw',
-    source_url:'https://prefettura.interno.gov.it/it/prefetture/sondrio/prova'};
-  const national={schema_version:1,authorities:3,partial_authorities:1,total:187,latest:date,series:[
+    source_url:'https://prefettura.interno.gov.it/it/prefetture/mantova/prova'};
+  const national={schema_version:1,authorities:3,partial_authorities:1,total:294,latest:date,series:[
     ...indexed.map(s=>({source_key:s.key,authority_key:s.authority,authority_name:s.label,register_key:s.register,
       population_scope:s.population,reference_date:s.date,date_basis:'source_reference',presences:s.total,source_url:s.url})),
-    {...document,source_key:listed,population_scope:'listed',presences:132,sha256:'2536401fdb6a8991060dd62fa34988d616a9ed50f5fa4530fca61d35aaf25532'},
-    {...document,source_key:request,population_scope:'applicant',presences:27,sha256:'ffe38a0973a4a2842a9cdd1d625d197cb76e65bbd74f7a23cb3afdb7784a9325'}
+    {...document,source_key:listed,population_scope:'listed',presences:222,sha256:'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826'},
+    {...document,source_key:request,population_scope:'applicant',presences:44,sha256:'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826'}
   ]};
-  const minimal={schema_version:1,corporate:109,minimal:78,series:{
+  const minimal={schema_version:1,corporate:210,minimal:84,series:{
     ...Object.fromEntries(indexed.map(s=>[s.key,{date:s.date,cells:{}}])),
-    [listed]:{date,cells:{documented_listing:78}},[request]:{date,cells:{}}},
-    consultation:{sha256:'a34da8b02f797ed29499bb481d88fca318209a20c84371a1a6805bc3cdde83a0',counts:{[listed]:54,[request]:27}}};
+    [listed]:{date,cells:{documented_listing:84}},[request]:{date,cells:{}}},
+    consultation:{sha256:'fb64f8c64f8ce8a7d19803f2aaf07f65ecdce24c7e25460a0137bf9c2150fb64',counts:{[listed]:138,[request]:44}}};
   const data=new Map([['companies',{schema_version:1,series:indexed}],['presenze',national],['minime',minimal],['robots',{robots:[]}]]
     .map(([key,value])=>[new URL('data/'+key+'.json',url).href,value]));
   let errors=0;
@@ -56,31 +56,31 @@ async function checkConsultation(browser){
     if(!target.startsWith(url.href)||target.includes('/data/')){errors++;return route.abort()}
     return route.continue();
   });
-  await page.goto(url.href+'#registry/sondrio');
+  await page.goto(url.href+'#registry/mantova');
   await page.locator('#pos-list .consultation-card').first().waitFor();
-  assert.equal(await page.locator('#pos-count').innerText(),'159 presenze · 3 righe compatte');
+  assert.equal(await page.locator('#pos-count').innerText(),'266 presenze · 3 righe compatte');
   for(const selector of ['#pos-coverage .consultation-link','.national-series .consultation-link','#pos-list .consultation-card'])
     assert.deepEqual(await page.locator(selector).evaluateAll(links=>links.map(a=>a.getAttribute('href')).sort()),
       [listed,request].map(key=>'data/consultazione/'+key+'.html'));
   await page.locator('#company-series').selectOption(request);
-  assert.equal(await page.locator('#pos-count').innerText(),'27 presenze · 1 riga');
+  assert.equal(await page.locator('#pos-count').innerText(),'44 presenze · 1 riga');
   assert.equal(await page.locator('#pos-list details').count(),0);
   assert.ok(await page.locator('#company-csv').isDisabled());
   await page.locator('#national-authority').selectOption('all');
   await page.locator('#pos-extra > summary').click();
   const kind=page.locator('#pos-kind');
-  for(const [selection,totals] of [['consultation','81 presenze · 2 righe'],['minimal','78 risultati'],
-      ['company','28 risultati'],['all','187 presenze · 108 righe']]){
+  for(const [selection,totals] of [['consultation','182 presenze · 2 righe'],['minimal','84 risultati'],
+      ['company','28 risultati'],['all','294 presenze · 114 righe']]){
     await kind.selectOption(selection);
     assert.equal(await page.locator('#pos-count').getAttribute('title'),totals);
   }
   await page.locator('#pos-extra > summary').click();
-  await page.locator('#pos-query').fill('sondrio');
+  await page.locator('#pos-query').fill('mantova');
   assert.equal(await page.locator('#pos-list .consultation-card').count(),0);
   assert.ok(await page.locator('#company-csv').isDisabled());
   await page.locator('#pos-query').clear();
   await page.locator('[data-sort="authority backward"]').click();
-  // Traverse both documentary groups, including the 78 expanded rows.
+  // Traverse both documentary groups, including the 84 expanded rows.
   await page.locator('#pos-list summary').nth(23).click();
   const dialog=page.locator('dialog.dossier[open]');
   await dialog.locator('[data-next]').click();
@@ -97,8 +97,8 @@ async function checkConsultation(browser){
     (n,m)=>m.consultation.counts[listed]=9,
     (n,m)=>m.consultation.counts.extra=10,
     (n,m)=>m.series[listed].cells.documented_listing++,
-    (n,m)=>{m.consultation.counts[request]=26;m.series[request].cells.documented_request=1;
-      m.consultation.counts[listed]=55;m.series[listed].cells.documented_listing=77},
+    (n,m)=>{m.consultation.counts[request]=43;m.series[request].cells.documented_request=1;
+      m.consultation.counts[listed]=139;m.series[listed].cells.documented_listing=83},
     n=>n.series.at(-1).sha256='a'.repeat(64),
     n=>n.series.at(-1).population_scope='listed',
     (n,m)=>{delete m.consultation.counts[request]}

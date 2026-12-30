@@ -11,9 +11,12 @@ const linkedPages=Object.keys(consultation).length;
 const linkedCards=Object.values(consultation).reduce((a,b)=>a+b,0);
 const pageLink=key=>'data/consultazione/'+key+'.html';
 if(minimalData.consultation){
-  assert.equal(minimalData.consultation.sha256,'a34da8b02f797ed29499bb481d88fca318209a20c84371a1a6805bc3cdde83a0');
-  assert.equal(linkedCards,81);
-  assert.deepEqual(consultation,{'varese-listed-observed-20261226':43,'vicenza-listed-observed-20261228':38});
+  assert.equal(minimalData.consultation.sha256,'fb64f8c64f8ce8a7d19803f2aaf07f65ecdce24c7e25460a0137bf9c2150fb64');
+  assert.equal(linkedCards,182);
+  assert.equal(consultation['varese-listed-observed-20261226'],43);
+  assert.equal(consultation['vicenza-listed-observed-20261228'],38);
+  assert.ok(linkedPages>2&&Object.keys(consultation).every(k=>
+    /^(varese|vicenza|mantova|latina|sondrio|la-spezia)-/.test(k)));
   assert.ok(Object.entries(consultation).every(([key,count])=>Number.isSafeInteger(count)&&count>=10&&
     nationalData.series.some(s=>s.source_key===key&&s.coverage==='documentary_only'&&s.date_basis==='observation')&&
     !corporateSeries.some(s=>s.key===key)));

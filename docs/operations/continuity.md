@@ -228,3 +228,12 @@ A Sondrio data di richiesta o rinnovo e scadenza non datano l'iscrizione.
 Nessuno stato individuale dedotto. Escludere le serie oscurate.
 La proiezione privata non autorizza alcuna pubblicazione. Vincolare le
 decisioni e verificare online il prodotto intero prima di attribuire schede.
+
+[Prova #1092](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52781986920/job/163372940650)
+confermata su `b3c546e10779f14a43ad86ade4d292b6304bca53`. Calcolo nazionale a
+80.489 campi strutturati, 7.478 CF validi e 2.039 IVA valide. La
+[decisione per elenco](../publication/consultazione/2026-12-30-serie.md)
+vincola 182 schede con le 81 precedenti incluse. Saldo atteso 79.910
+consultabili e 5.178 minimizzate. Rileggere ogni pagina da Pages,
+verificare le due versioni precedenti e registrare in #808 solo le
+autorità e le serie effettivamente consultabili.
