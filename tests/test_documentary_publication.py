@@ -77,12 +77,13 @@ def test_status_counts_are_independent_from_registry_and_company_coverage():
     assert set(result['status_totals_verified']) == {'biella','brescia','brindisi','cagliari','como','lucca','potenza','taranto'}
     assert result['registry_publications_attributed'] == 0
     rows = audit.status_totals()
-    assert [r['total'] for r in rows] == [248, 3187, 450, 837, 418, 463, 1068, 629]
+    assert [r['total'] for r in rows] == [248, 3174, 450, 837, 418, 463, 1068, 629]
     assert rows[2]['authority'] == 'brindisi' and rows[2]['day'] == '2026-12-23'
     assert [rows[2][k] for k in audit.CATEGORIES] == [328, 90, 32]
     assert rows[2]['proof'].endswith('/52338980422/job/161879960220')
-    assert rows[1]['authority'] == 'brescia' and rows[1]['day'] == '2026-12-15'
-    assert [rows[1][k] for k in audit.CATEGORIES] == [2011, 180, 996]
+    assert rows[1]['authority'] == 'brescia' and rows[1]['day'] == '2026-12-22'
+    assert [rows[1][k] for k in audit.CATEGORIES] == [2048, 156, 970]
+    assert rows[1]['proof'].endswith('/52704899044/job/163112888713')
     assert rows[-1]['day'] == '2026-12-23' and rows[-1]['basis'] == 'edizione'
     assert 'dates' not in rows[-1] and [rows[-1][k] for k in audit.CATEGORIES] == [229, 176, 224]
     assert rows[4]['day'] == '2026-12-24' and [rows[4][k] for k in audit.CATEGORIES] == [358, 41, 19]
@@ -194,13 +195,16 @@ def test_potenza_history_rejects_stale_counts():
 def test_preceding_status_decisions_stay_reproducible():
     import json
     current = {row['authority']: row for row in audit.status_totals()}
-    assert len(audit.PREVIOUS_STATUS_TRIALS) == 5
+    assert len(audit.PREVIOUS_STATUS_TRIALS) == 6
     for stem, pin in audit.PREVIOUS_STATUS_TRIALS.items():
         trial = json.loads((audit.ROOT/'data/publication/archive_trials'/(stem+'.json')).read_bytes())
         prior = audit.status_row(stem, trial, pin)
         row = current[prior['authority']]
         assert row['day'] > (prior['day'] or max(prior['dates'].values()))
         assert row['proof'] != prior['proof']
+        if stem == 'brescia-2026-12-15':
+            assert [prior[k] for k in audit.CATEGORIES] == [2011, 180, 996]
+            assert prior['total'] == 3187
         if stem == 'brindisi-2026-12-18':
             assert [prior[k] for k in audit.CATEGORIES] == [333, 85, 30]
             assert prior['total'] == 448

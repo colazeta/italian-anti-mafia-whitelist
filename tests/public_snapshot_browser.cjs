@@ -393,7 +393,10 @@ async function checkCorporateBoundary(page){
       const totals=page.locator('#source-totals');
       await totals.locator('summary').click();
       assert.equal(await totals.locator('article').count(),8);
-      assert.match(await totals.locator('[data-authority=brescia]').innerText(),/15\/12\/2026 · edizione/);
+      const bresciaTotals=totals.locator('[data-authority=brescia]');
+      assert.match(await bresciaTotals.innerText(),/22\/12\/2026 · edizione/);
+      assert.deepEqual((await bresciaTotals.locator('dd').allTextContents()).map(dateNumber),[2048,156,970]);
+      assert.match(await bresciaTotals.locator('a').getAttribute('href'),/52704899044\/job\/163112888713$/);
       assert.match(await totals.locator('[data-authority=potenza]').innerText(),/25\/12\/2026 · osservazione/);
       assert.deepEqual(await totals.locator('[data-authority=biella] dd').allTextContents(),['206','22','20']);
       const brindisiTotals=totals.locator('[data-authority=brindisi]');
@@ -412,7 +415,7 @@ async function checkCorporateBoundary(page){
       const csv=fs.readFileSync(await countsFile.path(),'utf8').trim().split('\n');
       assert.deepEqual(csv.slice(1).map(s=>s.split(',').slice(0,7).join(',')),[
         'Biella,2026-12-21,edizione,206,22,20,248',
-        'Brescia,2026-12-15,edizione,2011,180,996,3187','Brindisi,2026-12-23,edizione,328,90,32,450','Cagliari,2026-12-13,edizione,750,56,31,837','Como,2026-12-24,edizione,358,41,19,418','Lucca,2026-12-15,edizione,218,138,107,463',
+        'Brescia,2026-12-22,edizione,2048,156,970,3174','Brindisi,2026-12-23,edizione,328,90,32,450','Cagliari,2026-12-13,edizione,750,56,31,837','Como,2026-12-24,edizione,358,41,19,418','Lucca,2026-12-15,edizione,218,138,107,463',
         'Potenza,2026-12-25,osservazione,276,407,385,1068','Taranto,2026-12-23,edizione,229,176,224,629']);
       assert.ok(csv.every(line=>line.split(',').length===10));
       assert.deepEqual(csv.at(-1).split(',').slice(-2),['2026-12-23','2026-12-23']);
@@ -914,6 +917,11 @@ async function checkCorporateBoundary(page){
         assert.equal(label.replace(/\.(?=\d{3} presenze)/,''),String(total)+(key==='potenza'?' presenze · 1 elenco':' presenze · 2 elenchi'));
         assert.equal(await page.locator('.national-series li').count(),key==='potenza'?1:2);
         const marker=page.locator('#venezia-marker-evidence');
+        if(key==='brescia'){
+          const selected=await page.locator('#national-sources').textContent();
+          assert.match(selected,/2\.?011 iscritte · 180 aggiornamenti in corso · 996 domande/);
+          assert.doesNotMatch(selected,/2\.?048 iscritte/);
+        }
         if(key==='venezia'){
           assert.equal(await marker.count(),1);
           assert.match(await marker.textContent(),/479 diciture di aggiornamento.*798 posizioni.*già comprese.*1\.?499 presenze.*non indicano imprese distinte o iscrizioni oggi valide/s);

@@ -56,6 +56,8 @@ def expected():
 # including outcomes of applications. Never publish the cross-tabulation by series.
 # Prior decisions stay bound to the exact earlier trials, including Taranto's split dates.
 PREVIOUS_STATUS_TRIALS = {
+    'brescia-2026-12-15': ('13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629',
+                       50800509268, 156773142108, 'edizione'),
     'brindisi-2026-12-18': ('d0755f8ab2aa98ee39c9837401c4913c28dd3ca9cf9ee432828e1b09a5628a04',
                        50869912362, 157013758227, 'edizione'),
     'biella-2026-12-14': ('ddc1f895a89b949a6a490713150300e9eb086e331d1279033a38910f60547c5b',
@@ -70,8 +72,8 @@ PREVIOUS_STATUS_TRIALS = {
 STATUS_TRIALS = {
     'biella-2026-12-21': ('7c20c28bc0a581a89e33a0d1fef503ea2acf186accb85a06b8622a151bc3241b',
                        51965307510, 160667589610, 'edizione'),
-    'brescia-2026-12-15': ('13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629',
-                       50800509268, 156773142108, 'edizione'),
+    'brescia-2026-12-22': ('7e02bfd05eac67d0e1edbdc6c64e0d4db55cffb74869578dd3c76ce439dbb4ec',
+                       52704899044, 163112888713, 'edizione'),
     'brindisi-2026-12-23': ('bb1c1d28dd1b0015c3a8d46f4e8ea8b7d3ce68023b888640fb0bed943fd09af0',
                        52338980422, 161879960220, 'edizione'),
     'cagliari-2026-12-13': ('4c05146bb905c1a92162ba0abf0f8ba11c13680b1e6254b51f31ffc926d1f9ef',
@@ -85,6 +87,7 @@ STATUS_TRIALS = {
     'taranto-2026-12-23': ('d71e3f9fde9e630f7c7ed92e9c823bc55351a1744bd8e24ada8bd5ffad152315',
                        51965307510, 160667589610, 'edizione'),
 }
+BRESCIA_REGISTER = re.compile(rb"^const BRESCIA_REGISTER_STATUS = (.+); // selected register edition$", re.M)
 STATUS_DATA = re.compile(rb"^const STATUS_TOTALS = (.+); // documentary counts$", re.M)
 CATEGORIES = ('listed', 'renewal_update_in_progress', 'pending')
 
@@ -403,6 +406,12 @@ def validate(shell):
     if (POTENZA_HISTORY.findall(shell['app.js']) != [canonical(potenza_history())]
             or b'download="potenza-osservazioni.csv"' not in shell['app.js']):
         raise ValueError('Unverified Potenza comparison')
+    # The presence register still displays the earlier pair. Never attach the new totals to it.
+    stem = 'brescia-2026-12-15'
+    trial = json.loads((ROOT/'data/publication/archive_trials'/(stem+'.json')).read_bytes())
+    prior = status_row(stem, trial, PREVIOUS_STATUS_TRIALS[stem])
+    if BRESCIA_REGISTER.findall(shell['app.js']) != [canonical(prior)]:
+        raise ValueError('Unverified Brescia register aggregate')
     if (STATUS_DATA.findall(shell['app.js']) != [canonical(status_totals())]
             or b'download="stati-documentali.csv"' not in shell['app.js']
             or b'id="source-totals"' not in shell['app.js']):
