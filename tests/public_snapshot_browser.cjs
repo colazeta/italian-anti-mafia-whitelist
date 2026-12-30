@@ -11,8 +11,8 @@ const linkedPages=Object.keys(consultation).length;
 const linkedCards=Object.values(consultation).reduce((a,b)=>a+b,0);
 const pageLink=key=>'data/consultazione/'+key+'.html';
 if(minimalData.consultation){
-  assert.equal(minimalData.consultation.sha256,'cca414450dec0867849e4ffa2c76c57c50cdba85b627494203d1979ed3df57ad');
-  assert.equal(linkedCards,294);
+  assert.equal(minimalData.consultation.sha256,'8befa3ac6e900c24fff39a5e4af00774c006b8f90cb9dcbbd39b878c0c8d8192');
+  assert.equal(linkedCards,333);
   assert.equal(consultation['varese-listed-observed-20261226'],43);
   assert.equal(consultation['vicenza-listed-observed-20261228'],38);
   assert.equal(consultation['latina-observed-20261225'],49);
@@ -20,7 +20,10 @@ if(minimalData.consultation){
   assert.equal(consultation['sondrio-listed-observed-20261226'],28);
   assert.equal(consultation['vercelli-observed-20261226'],12);
   assert.equal(consultation['vibo-valentia-listed-observed-20261228'],16);
-  assert.ok(linkedPages>7&&Object.keys(consultation).every(k=>
+  assert.equal(consultation['vibo-valentia-observed-20261226'],39);
+  assert.equal(consultation['rovigo-observed-20261226'],31);
+  assert.equal(consultation['verona-observed-20261226'],53);
+  assert.ok(linkedPages===10&&Object.keys(consultation).every(k=>
     /^(varese|vicenza|mantova|latina|sondrio|terni|vibo-valentia|rovigo|verona|novara|vercelli)-/.test(k)));
   assert.ok(Object.entries(consultation).every(([key,count])=>Number.isSafeInteger(count)&&count>=10&&
     nationalData.series.some(s=>s.source_key===key&&s.coverage==='documentary_only'&&s.date_basis==='observation')&&
