@@ -35,7 +35,7 @@ def test_terni_recover_without_changing_original_or_releasing_holds(monkeypatch)
                 date_basis="observation", register_key="terni-white-list", authority_name="Synthetic",
                 source_url=pin["url"], coverage="documentary_only", digest_basis="raw")
     codes = [number(i) for i in range(374)]+[wrong(i) for i in range(7)]+[None]*2
-    codes[30:75] = [v+" / "+v for v in codes[30:75]]
+    codes[30:75] = [v+" / "+number(i+500) for i, v in enumerate(codes[30:75])]
     rows = {i: ("Test "+str(i), "Seat", None, code, datetime(2026, 6, 1),
                 datetime(2027, 6, 1), None) for i, code in enumerate(codes, 12)}
     for i in range(12, 345):
@@ -62,6 +62,8 @@ def test_terni_recover_without_changing_original_or_releasing_holds(monkeypatch)
     monkeypatch.setattr(t.companies, "digest", lambda raw: item["sha256"] if raw == b"fixture" else digest(raw))
     result = t.national(None, [item], selected, [(b"fixture", grid)])
     assert t.fiscal.measure(result)["structured"] == 313 and selected == before
+    assert t._balanced(selected, fields[:9]) == selected
+    assert t.fiscal.measure(t._balanced(selected, fields[:10]))["structured"] == 10
     monkeypatch.setattr(t, "LITERALS", "0"*64)
     with pytest.raises(ValueError):
         t.national(None, [item], selected, [(b"fixture", grid)])
@@ -80,3 +82,18 @@ def test_national_only_whole_verified_numeric_fields():
     fields[1]["literals"][0]["start"] = 0
     assert t._whole(selected, fields)[1] == selected[1]
     assert all("identifiers" not in r for r in selected)
+
+
+def test_numeric_sequences_never_choose_a_value_or_force_a_single():
+    a, b = number(18), number(21)
+    values = (a, a+" / "+a, a+" / "+b, "("+a+")")
+    selected = [dict(identifier_field_raw=v) for v in values]
+    fields = [dict(ordinal=i+1, literals=t._literals(r, [1], {1: (None, None, None, v)}, set()))
+              for i, (r, v) in enumerate(zip(selected, values))]
+    result = t._numeric_sequence(selected, fields)
+    assert result[0] == selected[0] and result[2] == selected[2]
+    assert result[1]["identifiers"] == [a, a] and result[3]["identifiers"] == [a]
+    assert not t.fiscal.measure(result)["confirmed_single"]
+    fields[1]["literals"].pop()
+    with pytest.raises(ValueError):
+        t._numeric_sequence(selected, fields)
