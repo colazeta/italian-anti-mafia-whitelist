@@ -86,7 +86,15 @@ dt,dd{margin:0;padding:7px 0;border-bottom:1px solid var(--line)}dt{padding-righ
 <table aria-label="Cicli dei robot"><thead><tr><th>Controllo UTC</th><th>Serie</th><th>Presenze</th><th>Schede</th><th>Senza nome</th><th>Minimizzate</th><th>Controlli completi</th></tr></thead><tbody id="cycles"></tbody></table></div></details>
 <details><summary>Definizioni, tempi e limiti</summary>
 <div class="frame" tabindex="0" role="region" aria-label="Tutti gli indicatori"><table aria-label="Definizioni"><thead><tr><th>Misura</th><th>Riscontro</th><th>Denominatore</th></tr></thead><tbody id="measures"></tbody></table></div>
-<p id="times"></p><ul id="limits"></ul></details>
+<p id="times"></p>
+<div id="waits" hidden>
+<h3>Tempi per fase</h3>
+<p id="waitdate"></p>
+<div class="frame" tabindex="0" role="region" aria-label="Tempi per prodotto">
+<table aria-label="Durate osservate"><thead><tr><th>Tratto</th><th>n / totale</th><th>Esclusi</th><th>Mediana</th><th>p95</th></tr></thead><tbody id="durations"></tbody></table>
+</div>
+<p class="sub">Le durate riguardano i passaggi documentati, inclusi i riscontri successivi alla distribuzione. L’orario di validabilità e quello di prima pubblicazione restano ignoti.</p>
+</div><ul id="limits"></ul></details>
 </main>
 <footer class="wrap" id="sources"></footer>
 <dialog id="detail" aria-labelledby="name"><div class="flex top"><h2 id="name"></h2><button id="close" type="button" autofocus>Chiudi</button></div>
@@ -138,6 +146,11 @@ if(m.ciclo_basi_data){
     if(key!=="missingChecks"||m.ciclo_documenti_storico_verificato)by("mode").append(new Option(title,key));
   }
 }
+if(m.operativita){
+  const waits=new Set(m.operativita.ambiti.filter(r=>r.ore_dalla_scoperta>=48).map(r=>r.id));
+  predicates.pairs=a=>waits.has(a.id);
+  by("mode").append(new Option("Coppia in attesa da almeno 48 ore dalla scoperta","pairs"));
+}
 function update(){
   const q=clean(by("find").value),region=by("region").value,mode=by("mode").value;
   const list=owners.filter(a=>(!region||a.regione===region)&&(!mode||predicates[mode](a))&&[a.territorio,a.id,a.denominazione].some(z=>clean(z).includes(q)));
@@ -163,6 +176,14 @@ function show(a,btn){
   const facts=by("facts");facts.replaceChildren();
   fact(facts,"Presenze",num(a.presenze)+" di cui "+num(a.schede)+" con scheda");
   fact(facts,"Da verificare",a.revisione_fonti||a.prossima_verifica);
+  if(m.operativita){
+    fact(facts,"Coda al controllo UTC",stamp(m.operativita.attesa.as_of));
+    for(const entry of m.operativita.ambiti.filter(r=>r.id===a.id)){
+      const age=entry.ore_dalla_scoperta;
+      const delay=age==null?"":" · "+num(age)+" ore dalla scoperta della coppia";
+      fact(facts,entry.registro||"Fuori dal catalogo pilota",entry.verifica+delay);
+    }
+  }
   fact(facts,"Ultimo controllo UTC",stamp(a.controllo));
   fact(facts,"Ultimo esito completo UTC",stamp(a.ultimo_successo));
   fact(facts,"Ultima acquisizione selezionata UTC",stamp(a.ultima_acquisizione_selezionata));
@@ -197,6 +218,11 @@ function show(a,btn){
     card.append(node("strong",roles[s.ruolo]||s.ruolo),node("p",s.serie,"sub"));
     fact(dl,s.data_fonte?"Data della fonte":"Data di osservazione",s.data_fonte||s.data_osservazione);
     fact(dl,"Registro",s.registro);
+    if(m.lettori_per_metodo){
+      fact(dl,"Metodo di riscontro",m.lettori_per_metodo[s.metodo_lettore].descrizione);
+      fact(dl,"Funzione associata",s.lettore_selezione);
+      if(s.scarto_documentato)fact(dl,"Differenza documentata",s.scarto_documentato);
+    }
     fact(dl,"Accesso",num(s.schede)+" schede · "+num(s.minimizzate)+" minimizzate");
     fact(dl,"Senza denominazione",num(s.senza_denominazione));
     if(m.prove?.originals){
@@ -237,9 +263,31 @@ for(const v of Object.values(m.indicatori)){
 }
 const timing=m.tempi.link_acquisizione;
 by("times").textContent="Dalla prima rilevazione del link all’acquisizione iniziale, "+timing.measured+" serie misurabili su "+timing.total+(timing.measured?". Mediana di "+num(timing.median_hours*3600)+" s e 95° percentile di "+num(timing.p95_hours*3600)+" s.":".");
+if(m.tempi_prodotti){
+  const t=m.tempi_prodotti;
+  const duration=(label,s,unit)=>{
+    const value=x=>x==null?"n.d.":num(x/(unit==="h"?3600:1))+" "+unit;
+    const r=node("tr",""),title=node("th",label);
+    title.scope="row";
+    r.append(title,node("td",s.denominator?num(s.n)+" / "+num(s.denominator):"n.d."),node("td",num(s.excluded)),
+             node("td",value(s.median_seconds)),node("td",value(s.p95_seconds)));
+    by("durations").append(r);
+  };
+  by("waitdate").textContent=stamp(t.as_of)+" UTC · "+num(t.waiting.at_least_48h)+" coppie in attesa da almeno 48 ore dalla scoperta completa, di cui "+num(t.waiting.validated_at_least_48h)+" con prova tracciata.";
+  duration("Età delle coppie in attesa",t.waiting.age,"h");
+  duration("Scarto di acquisizione fra ruoli in coda",t.capture.waiting.role_spread,"s");
+  duration("Acquisizione completa → avvio prova",t.trials.validated.receipt_to_start,"h");
+  duration("Durata della prova per job",t.trials.validated.step_per_job,"s");
+  for(const [k,name] of [["aggregates","Aggregati"],["companies","Schede"],["register","Registro integrale"]]){
+    duration(name+" · acquisizione → riscontro",t.products[k].receipt_to_check,"h");
+    duration(name+" · fine prova → riscontro",t.products[k].trial_to_check,"s");
+  }
+  by("waits").hidden=false;
+}
 for(const note of m.limiti)by("limits").append(node("li",note));
 const repo="https://github.com/colazeta/italian-anti-mafia-whitelist/";
 by("sources").append(link(repo+"actions/runs/"+m.ciclo_robot.run.split("-")[0],"Ciclo dei robot"),link(repo+"commit/"+m.revision,"Revisione "+m.revision.slice(0,8)+""));
+if(m.operativita)by("sources").append(link(repo+"actions/runs/"+m.operativita.run+"/job/"+m.operativita.job,"Coda operativa · "+stamp(m.operativita.attesa.as_of)+" UTC"));
 if(compare)by("sources").append(link(repo+"actions/runs/"+m.run.split("-")[0],"Distribuzione"));
 for(const p of Object.values(m.prove||{})){
   by("sources").append(link(repo+"actions/runs/"+p.run+"/job/"+p.job,p.titolo+" · "+stamp(p.verifica)+" UTC"));

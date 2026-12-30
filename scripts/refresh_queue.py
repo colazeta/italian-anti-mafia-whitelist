@@ -6,6 +6,7 @@ from datetime import date, timedelta
 import json
 from pathlib import Path
 import re
+from urllib.parse import urlsplit
 
 from white_list_archive.acquisition.archive_selection import _indexed_capture, _capture_timestamp_utc
 
@@ -19,7 +20,83 @@ def corporate_decisions():
     return decisions
 
 
-def classify(source, robot, approved):
+def _mime(value):
+    return str(value or '').split(';', 1)[0].strip().lower()
+
+
+def _same_csv_export(url, destination, hosts):
+    """Keep the robot's HTTPS rule and bind the rotating hop to this exact sheet."""
+    from white_list_archive.acquisition.prefecture_robots import published_sheet_redirect
+    if not isinstance(destination, str) or not published_sheet_redirect(url, destination, hosts):
+        return False
+    requested, resolved = urlsplit(url), urlsplit(destination)
+    sheet = re.escape(requested.path.split('/')[-2])
+    return (destination == resolved.geturl() and not resolved.fragment
+            and resolved.netloc in (resolved.hostname, f'{resolved.hostname}:443')
+            and requested.query == resolved.query
+            and re.fullmatch(r'/pub/[a-zA-Z0-9_-]+/[a-zA-Z0-9_-]+/[0-9]+/[0-9]+/\*/e@' + sheet,
+                             resolved.path) is not None)
+
+
+def _csv_receipt(member, robot, authority, start, end):
+    """Match one pinned, undated observation. Never copy a public date to it."""
+    from white_list_archive.parsers import reviewed_mutable
+    url, key = member['resource_url'], member['source_key']
+    binding, = [s for s in authority['sources'] if s['source_key'] == key]
+    entry = robot['resources'][url]
+    if (member.get('resources') or binding['part'] != 'main' or binding['url'] != url
+            or binding['approved_sha256'] != member['sha256']
+            or any(binding[f] != member[f] for f in ('parser', 'population_scope'))
+            or member['source_page_url'] not in authority['landing_pages']
+            or not _same_csv_export(url, entry['resolved_url'], authority['allowed_hosts'])):
+        return None
+
+    size, digest = reviewed_mutable.PINS[member['parser']][2:]
+    if (member['sha256'] == digest or entry['archived_sha256'] != digest
+            or not reviewed_mutable.eligible(dict(member, sha256=entry['sha256'], reference_date=''))
+            or entry['role'] != 'source' or entry['source_keys'] != [key]
+            or entry['last_checked_at'] != robot['checked_at'] or robot['captured_urls'].count(url) != 1
+            or type(entry['byte_size']) is not int or entry['byte_size'] != size or _mime(entry['content_type']) != 'text/csv'):
+        return None
+
+    item = _indexed_capture(robot, key, dict(member, sha256=digest, byte_size=size), member['reference_date'])
+    # Multiple past captures of the same bytes are normal. The current
+    # receipt must be unique and fall within this successful robot check.
+    history = entry['capture_history']
+    times = (_capture_timestamp_utc(row.get('captured_at')) for row in history)
+    if (entry['capture_ids'] != [item['capture_id']] or item['reference_date'] is not None
+            or type(item['http_status']) is not int or _mime(item['content_type']) != 'text/csv'
+            or not start <= _capture_timestamp_utc(item['captured_at']) <= end
+            or sum(row['capture_id'] == item['capture_id'] for row in history) != 1
+            or sum(start <= t <= end for t in times if t is not None) != 1):
+        return None
+    return item['capture_id']
+
+
+def _pinned_csv_pair(source, robot, undecided):
+    """Metadata only. Require both fresh Lodi receipts, never infer an edition."""
+    from white_list_archive.acquisition.prefecture_robots import CATALOG
+    if undecided is None:
+        undecided = json.loads(Path('data/publication/multi_prefecture_pilot.json').read_bytes())['sources']
+    pair = [s for s in undecided if s['authority_key'] == 'lodi']
+    if (len(pair) != 2 or source not in pair
+            or {s['parser'] for s in pair} != {'lodi_listed', 'lodi_applicants'}
+            or robot['population_mapping_reviewed'] is not True or robot['mode'] != 'capture'
+            or any(robot[f] != [] for f in ('pending_urls', 'pending_queue', 'errors'))):
+        return False
+    catalog = json.loads(CATALOG.read_bytes())
+    authority, = [r for r in catalog['robots'] if r['authority_key'] == 'lodi']
+    if (catalog['schema_version'] != 1 or authority['population_mapping_reviewed'] is not True
+            or len(authority['sources']) != 2 or not isinstance(authority['allowed_hosts'], list)
+            or not isinstance(robot['captured_urls'], list)):
+        return False
+    start = _capture_timestamp_utc(robot['checked_at'])
+    end = start + timedelta(seconds=min(authority['time_budget_seconds'], 150))
+    ids = {_csv_receipt(s, robot, authority, start, end) for s in pair}
+    return None not in ids and len(ids) == 2
+
+
+def classify(source, robot, approved, *, undecided=None):
     """Check a fixed URL only. Discovery of replacement URLs remains separate."""
     if len(source['sha256']) != 64 or source.get('resources'):
         return 'check_bundle'
@@ -33,6 +110,12 @@ def classify(source, robot, approved):
     if not entry or entry.get('last_checked_at') != when or entry.get('role') != 'source':
         return 'check_current_route'
     if entry.get('resolved_url') != url:
+        if source['authority_key'] == 'lodi' and not approved:
+            try:
+                if _pinned_csv_pair(source, robot, undecided):
+                    return 'review_pinned_csv_redirect'
+            except (KeyError, AttributeError, OSError, OverflowError, TypeError, ValueError):
+                pass  # Missing or ambiguous evidence keeps the ordinary redirect check.
         return 'check_redirect'
     sha = entry.get('sha256')
     if not isinstance(sha, str) or not re.fullmatch('[a-f0-9]{64}',sha) or entry.get('archived_sha256') != sha:
@@ -51,11 +134,9 @@ def classify(source, robot, approved):
     start = _capture_timestamp_utc(when)
     # A shared HTML page can have a separate current receipt per selected role.
     ids = entry.get('capture_ids')
-    def mime(value):
-        return str(value or '').split(';',1)[0].strip().lower()
     if (not isinstance(ids,list) or ids.count(item['capture_id']) != 1
             or item['byte_size'] != entry.get('byte_size')
-            or mime(item['content_type']) != mime(entry.get('content_type'))
+            or _mime(item['content_type']) != _mime(entry.get('content_type'))
             or not start <= _capture_timestamp_utc(item['captured_at']) <= start + timedelta(seconds=150)):
         return 'check_archive'
     if approved and approved[0] > source['reference_date'] and approved[1] == sha:
@@ -63,7 +144,7 @@ def classify(source, robot, approved):
     return 'inspect_changed_original'
 
 
-def _check_times(source, robot):
+def _check_times(source, robot, check):
     """Expose check metadata, never an inferred edition or a verified original."""
     def stamp(value):
         return _capture_timestamp_utc(value)
@@ -84,7 +165,8 @@ def _check_times(source, robot):
         url = source.get('resource_url')
         entry = robot.get('resources', {}).get(url, {})
         keys = entry.get('source_keys')
-        if (entry.get('role') == 'source' and entry.get('resolved_url') == url
+        if (entry.get('role') == 'source'
+                and (entry.get('resolved_url') == url or check == 'review_pinned_csv_redirect')
                 and isinstance(keys, list) and keys.count(source['source_key']) == 1):
             resource = stamp(entry.get('last_checked_at'))
             if resource is not None and resource > attempt:
@@ -103,18 +185,19 @@ def plan(ledger, sources, robots, decisions):
         raise ValueError('Selected series changed')
     counts, groups = Counter(), defaultdict(list)
     series_checks = []
+    undecided = [s for s in sources if not decisions.get(s['source_key'])]
     for source in sources:
         key = source['source_key']
         authority, prior = selected[key]
         if authority != source['authority_key'] or any(source[f] != prior[f] for f in prior):
             raise ValueError('Selected metadata changed')
         decision = decisions.get(key)
-        status = classify(source, robots[authority], decision)
+        status = classify(source, robots[authority], decision, undecided=undecided)
         counts[status] += 1
         day = date.fromisoformat(prior['reference_date']).isoformat()
         groups[authority].append(dict(source=key, selected_date=day, check=status))
         series_checks.append(dict(authority=authority, source=key, selected_date=day, check=status,
-                                  **_check_times(source, robots[authority])))
+                                  **_check_times(source, robots[authority], status)))
     # Keep every related population and register together even for a one-sided change.
     targets = [dict(authority=k, series=sorted(v,key=lambda row:row['source']))
                for k,v in groups.items() if any(s['check']=='inspect_changed_original' for s in v)]

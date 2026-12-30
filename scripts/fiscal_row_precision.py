@@ -278,14 +278,15 @@ def _conserve(key, report):
         _check(not rules and report["mapping_sha256"] == digest)
 
 
-def _after_first(path, cfg, records, previous, result, evidence, *, residue=False):
+def _after_first(path, cfg, records, previous, result, evidence, *, residue=False, sections=False):
     key = cfg["source_key"]
 
     def finish(report, mapping):
         if not residue or not report["remaining_pages"]:
             return report
         from fiscal_row_residue import measure
-        return dict(report, extension=measure(path, cfg, records, mapping, report, evidence))
+        extra = {"sections": True} if sections else {}
+        return dict(report, extension=measure(path, cfg, records, mapping, report, evidence, **extra))
 
     first = balance(cfg, records, previous, result)
     _check((first["rows"], first["geometry"], first["mapping_sha256"]) == FIRST[key])
@@ -321,7 +322,9 @@ def _verify_one(task):
             options = {"evidence": evidence} if key in SUPPLEMENT else {}
             result = _route(key)(path, cfg, records, deepcopy(previous), **options)
             step = "balance"
-            return key, _after_first(path, cfg, records, previous, result, evidence, residue=mode == [True])
+            _check(mode in ([], [False], [True], [True, True]))
+            return key, _after_first(path, cfg, records, previous, result, evidence,
+                                     residue=bool(mode and mode[0]), sections=len(mode) == 2)
     except grid.DocumentGate as exc:
         return key, dict(status="held", stage=str(exc), lines=[])
     except Exception as exc:
@@ -377,32 +380,48 @@ def validate(results):
     return dict(summary=dict(total), series=results)
 
 
-def offline(path, directory, *, residue=False):
+def _finish(reports, *, sections=False, originals=None):
+    if sections:
+        import fiscal_row_sections
+        _check(fiscal_row_sections.REGISTRY == REGISTRY)
+        return fiscal_row_sections.finish(reports, validate, originals=originals)
+    from fiscal_row_residue import finish
+    return finish(reports, validate)
+
+
+def offline(path, directory, *, residue=False, sections=False):
+    _check(not sections or residue)
     _, tasks = selection(path)
     with ProcessPoolExecutor(max_workers=2) as pool:
-        reports = dict(pool.map(_verify_one, [(directory, cfg, rows, residue) for cfg, rows in tasks]))
+        flags = (residue, sections) if sections else (residue,)
+        reports = dict(pool.map(_verify_one, [(directory, cfg, rows, *flags) for cfg, rows in tasks]))
     if residue:
-        from fiscal_row_residue import finish
-        finish(reports, validate)  # Check the complete historical commitments before leaving the worker.
+        _finish(reports, sections=sections)  # Verify the historical commitments in both processes.
         return dict(series=reports)
     return validate(reports)
 
 
-def run(store, path, *, residue=False):
+def run(store, path, *, residue=False, sections=False):
+    _check(not sections or residue)
     sizes, _ = selection(path)
     with TemporaryDirectory() as work:
         profile = _stage(store, sizes, Path(work))
+        if sections:
+            _check(profile == dict(objects_requested=25, objects_verified=25, bytes_verified=23476769))
         result = subprocess.run(
-            [sys.executable, "scripts/fiscal_row_precision.py", *(["--residue"] if residue else []), str(path), work],
+            [sys.executable, "scripts/fiscal_row_precision.py", *(["--residue"] if residue else []),
+             *(["--sections"] if sections else []), str(path), work],
             env={"PATH": os.environ["PATH"], "HOME": work, "TMPDIR": work,
                  "LANG": "C.UTF-8", "PYTHONPATH": "src:scripts"},
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, check=True, timeout=600,
         )
         _check(0 < len(result.stdout) < 28000)
-        series = json.loads(result.stdout)["series"]
+        payload = json.loads(result.stdout)
+        if sections:
+            _check(payload.keys() == {"series"})
+        series = payload["series"]
         if residue:
-            from fiscal_row_residue import finish
-            report = finish(series, validate)
+            report = _finish(series, sections=sections, originals=profile)
         else:
             report = validate(series)
     return dict(report, originals=profile, registry=REGISTRY)
@@ -417,7 +436,8 @@ def archive(path):
     try:
         logging.disable(logging.CRITICAL)
         with open(os.devnull, "w") as quiet, redirect_stdout(quiet), redirect_stderr(quiet):
-            head = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())["head_commit"]
+            event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+            head = event["head_commit"]
             if head["id"] != os.environ["GITHUB_SHA"] or "[row-precision]" not in head["message"].split():
                 return 1
             options = {}
@@ -426,6 +446,12 @@ def archive(path):
                 _check(all(tokens.count(mark) == head["message"].count(mark) == 1
                            for mark in ("[row-precision]", "[row-residue]")))
                 options["residue"] = True
+            if "[row-sections]" in head["message"]:
+                _check(options.get("residue") and head["message"].split().count("[row-sections]") == 1
+                       and head["message"].count("[row-sections]") == 1 and event["ref"] == "refs/heads/main"
+                       and event["after"] == head["id"]
+                       and event["repository"]["full_name"] == os.environ["GITHUB_REPOSITORY"])
+                options["sections"] = True
             from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
             config = StoreConfig.from_env()
             result = run(EvidenceStore(client_for(config), config), path, **options)
@@ -443,12 +469,14 @@ def archive(path):
 
 
 if __name__ == "__main__":
-    residue = len(sys.argv) == 4 and sys.argv[1] == "--residue"
+    sections = len(sys.argv) == 5 and sys.argv[1:3] == ["--residue", "--sections"]
+    residue = sections or (len(sys.argv) == 4 and sys.argv[1] == "--residue")
     if not residue and len(sys.argv) != 3:
         sys.exit(1)
     if not residue and sys.argv[1] == "--archive":
         sys.exit(archive(Path(sys.argv[2])))
     try:
-        print(json.dumps(offline(Path(sys.argv[-2]), Path(sys.argv[-1]), residue=residue), sort_keys=True))
+        print(json.dumps(offline(Path(sys.argv[-2]), Path(sys.argv[-1]), residue=residue, sections=sections),
+                         sort_keys=True))
     except Exception:
         sys.exit(1)

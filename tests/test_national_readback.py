@@ -265,4 +265,9 @@ def test_timeline_cli_forwards_distinct_metadata_and_rejects_duplicate_fields(mo
     monkeypatch.setattr(report, "render", lambda folder: seen.append(folder))
     report.main()
     assert seen == [((tmp_path, ["77-1", "c"*40], []),
-                    dict(jobs=jobs, clocks=True, deployment=Path("deploy.json"))), out]
+                    dict(jobs=jobs, clocks=True, deployment=Path("deploy.json"), readers=False, queue=None)), out]
+    seen.clear()
+    monkeypatch.setattr(sys, "argv", ["report", str(tmp_path), str(out), "--readers", "--queue", "queue.json"])
+    report.main()
+    assert seen == [((tmp_path, None, []),
+                    dict(jobs=None, clocks=False, deployment=None, readers=True, queue=Path("queue.json"))), out]

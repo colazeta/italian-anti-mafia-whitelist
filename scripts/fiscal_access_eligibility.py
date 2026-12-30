@@ -1,7 +1,7 @@
-"""All-or-nothing rehearsal of the exact protected subset from access-candidates.
+"""All-or-nothing review of the exact protected subset from access-candidates.
 
 Only references to observations already checked in that pass enter this module.
-No archive, index, source or rights register is opened and no card is built.
+The optional five-field projection stays in memory. No publication decision is made.
 """
 from collections import Counter
 import re
@@ -171,3 +171,32 @@ def complete(report):
             and all(type(report[k]) is type(v) and report[k] == v for k, v in FIXED.items())
             and (report["technical_scope"] is None or
                  (type(report["technical_scope"]) is str and report["technical_scope"] == "whole")))
+
+
+def complete_projection(report):
+    """Only the whole-product receipt may cross the protected reporting boundary."""
+    return (type(report) is dict and report.keys() == {"count", "bytes", "sha256"}
+            and type(report["count"]) is int and report["count"] == FIXED["checked"]
+            and type(report["bytes"]) is int and report["bytes"] > 0
+            and type(report["sha256"]) is str and re.fullmatch("[a-f0-9]{64}", report["sha256"]) is not None)
+
+
+def _origin(source):
+    return dict(authority=source["authority_name"], role=source["population_scope"],
+                observed_on=source["reference_date"], source_url=source["source_url"])
+
+
+def _project(checked, current, targets, included):
+    """Consume only the same references that passed assess, including its whole-group veto."""
+    _require(complete(checked) and checked["technical_scope"] == "whole"
+             and len(included) == checked["checked"] and targets.keys() == candidates.prior.TARGETS.keys())
+    # Each public tuple must identify exactly one original selection, even
+    # after leaving out internal keys, digests and physical coordinates.
+    origins = {k: _origin(source) for k, source in targets.items()}
+    national = Counter(companies.encode(_origin(source)) for source in current)
+    _require(len(current) == 188 and all(source in current and national[companies.encode(origins[k])] == 1
+                                         for k, source in targets.items()))
+    rows = [dict(origins[item.source], name=item.trace.pair[0]) for item in included]
+    body = companies.encode(dict(schema_version=1, observations=sorted(rows, key=companies.encode)))
+    receipt = dict(count=len(rows), bytes=len(body), sha256=companies.digest(body))
+    return body, receipt

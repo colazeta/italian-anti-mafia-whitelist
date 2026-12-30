@@ -132,3 +132,50 @@ riduzione del perimetro. Riesaminare il conflitto con le schede già ammesse
 e la sostituzione delle minime una sola volta. Le
 [decisioni societarie](../publication/societa/README.md) non si trasferiscono
 a questi documenti. Ogni derivato individuale richiede una decisione distinta.
+
+## Recupero dei campi fiscali dalle intestazioni
+
+Per [#759](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/759)
+e [#765](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/765)
+riusare le 38 letture della [prova protetta](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52491565547/job/162390773956).
+Il messaggio del push di integrazione in `main` deve contenere soltanto
+i due marcatori `[access-sources] [documentary-columns]`. Dopo il riscontro
+nazionale, prima di liberare gli originali, il job `protected-pairs` richiede
+la corrispondenza esatta del riepilogo oscurato precedente. Non suddividere
+le 1.178 coppie isolate in base ai nuovi esiti fiscali.
+
+| Fonte | Presenze esaminate | Prova di colonna |
+|---|---:|---|
+| La Spezia | 65 | Terza colonna di ogni tabella HTML ammessa, «Partita IVA» |
+| Latina | 41 iscritte e 202 domande | Due DOC, intestazioni locali delle dieci sezioni e tabella delle domande |
+| Mantova | 222 iscritte e 44 domande | Colonna O del foglio congiunto, intestazione mista |
+| Sondrio | 132 iscritte e 27 domande | Quarta e quinta colonna delle rispettive tabelle, intestazioni miste |
+| Varese | 199 | Quinta colonna, «Cod. fisc», in ciascuna pagina PDF, comprese le ricorrenze tra sezioni |
+| Vicenza | 265 | Intestazioni locali nelle dieci sezioni del foglio delle iscritte. Le domande non hanno colonna fiscale |
+| Monza e della Brianza | 116 iscritte e 49 domande | Colonna senza intestazione, esclusa dal recupero |
+
+Per Latina l’indice di acquisizione `506e681e` documenta le medesime
+impronte e dimensioni il 26 dicembre per le iscritte e il 25 per le
+domande. Il [recupero](../../scripts/fiscal_access_columns.py) richiede
+la prima copia corrispondente di ogni giorno UTC e verifica entrambi
+i manifesti e le ricevute nel catalogo contro i byte già letti. Non
+cambia la prova storica sui soli contenuti usata per la consultazione.
+
+Le nove serie con intestazione contano 1.197 presenze. L'unità è la
+presenza selezionata. Conservare tutte le occorrenze fisiche in una
+stessa voce. Nell'oggetto privato, `document` è l'indice a partire da zero
+nell'elenco ordinato degli originali della Prefettura. `group` conserva
+il numero di tabella, pagina o sezione, se presente. Riga, colonna e riga
+di testata partono da uno. La cifra iniziale di un codice resta parte
+della stringa. Non conservare denominazioni, stati o date individuali
+in questo prodotto. L'intestazione mista rimane senza attribuzione di tipo.
+
+Usare il saldo `Documentary columns` solo se il job riesce con
+`retained_private` e la rilettura integrale per SHA-256. Le voci
+`added_cf`, `added_vat` e `untyped` devono chiudere a 1.197. Si misura
+una nuova struttura di valori già leggibili. La variazione di presenze
+con numero valido è zero. Non sommare questi valori a quelli delle altre
+edizioni, né modificare la selezione, i giudizi di riservatezza o
+l'indice pubblico. La scrittura condizionata riusa il medesimo oggetto
+a parità di contenuto. Per fermare il passaggio omettere il marcatore
+aggiuntivo. Conservare le prove già depositate.

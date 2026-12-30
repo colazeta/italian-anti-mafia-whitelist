@@ -20,6 +20,25 @@ Read the [standing Codex mandate](codex-mandate.md) at every restart. Since 28 D
 
 ## Ripresa Persistent · 29 dicembre 2026
 
+Concludere il percorso per fonte e autorità, con al massimo tre interventi
+principali simultanei. Per le [tabelle Word di Chieti](word-continuations.md)
+riusare le 485 coppie e per le [domande storiche di Campobasso](word-candidate-review.md)
+le 36 già conservate. Tenere separati i risultati per documento da quelli
+dei [campi fiscali delle edizioni selezionate](fiscal-word-cells.md).
+Riprendere solo una parte fallita e soltanto con nuove evidenze o correzioni.
+
+Per le 43 osservazioni di #1054 e #1066, distinguere la
+[consegna protetta](access-eligibility.md#conservazione-della-proiezione-esatta) dalla
+[decisione per la consultazione puntuale](../publication/consultazione/2026-12-29.md).
+`Public retro portal` può mostrare queste schede solo sul prodotto esatto.
+Verificare le pagine di ogni serie oltre al saldo di `minime.json`.
+Per sospendere seguire la procedura nella decisione. L'indice scaricabile
+e il registro dei confronti storici restano separati.
+
+Per le domande di Rieti del 21 dicembre usare il [recupero per colonna](access-residue.md#rieti--due-colonne-fiscali).
+Mantenere la proiezione storica e computare separatamente il tipo confermato
+e le presenze prima prive di un codice formalmente valido.
+
 Usare la [matrice del mandato](codex-mandate.md#matrice-di-accettazione)
 per valutare gli interventi residui. La durata del ciclo esterno non è un
 limite della sessione attiva. Verificare i contributi di altre sessioni anche

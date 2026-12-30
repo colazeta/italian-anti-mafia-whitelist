@@ -216,6 +216,13 @@ details[open]>summary::after,.fold .open .row-toggle::before{rotate:225deg;margi
 .company-editions{padding-left:18px}
 #pos-coverage{font-size:14px;color:var(--muted);padding:6px 0 0}
 #pos-coverage strong{color:var(--text);font-weight:600}
+.consultation-link{display:block;width:fit-content;max-width:100%;padding-block:8px;font-weight:600;overflow-wrap:anywhere}
+#pos-coverage .consultation-link{margin-block:5px;padding:10px 12px;background:var(--accent-soft);border-inline-start:3px solid var(--accent)}
+#pos-list .consultation-card{background:var(--accent-soft);text-decoration:none;border-bottom:1px solid var(--line)}
+#pos-list .consultation-card:focus-visible{outline-offset:-3px}
+#pos-list .consultation-card .pos-name{color:var(--accent);text-decoration:underline}
+#pos-list .consultation-card::after{rotate:-45deg;border-color:var(--accent)}
+#pos-list .consultation-card .pos-status::before{display:none}
 
 /* National register: results */
 #pos-results-title{scroll-margin-top:0}
@@ -1205,6 +1212,7 @@ body:has(#view-registry.active #national-panel[data-ready]) .statusbar{display:n
 .q-facts b{display:block;color:var(--title);font-size:clamp(20px,3vw,30px);line-height:1.35;font-variant-numeric:tabular-nums}
 .q-links,.q-find{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .q-find input[type=search]{max-width:100%;min-width:0}
+.q-find:has(#q-consultation) label:has(input[type=checkbox]){grid-column:1/-1}
 .q-find input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:var(--title)}
 .q-list{max-height:min(65vh,600px);overflow:auto;border:1px solid var(--line);scroll-padding-top:42px}
 .q-head,#method-quality .q-detail summary{display:grid;grid-template-columns:minmax(0,2fr) repeat(3,minmax(76px,1fr));gap:6px;align-items:center;padding:11px 14px;overflow-wrap:anywhere}
@@ -1383,3 +1391,17 @@ body:has(#view-registry.active #national-panel[data-ready]) .statusbar{display:n
   .area-table :is(th,td),.geo-grid a{font-size:12px}
   .overview-facts dt{font-size:12px}
 }
+
+/* Per-series documentary cards have no search index or export controls. */
+.document-sheets{max-width:52rem;margin:auto;padding:0 var(--gutter) 3rem;overflow-wrap:anywhere}
+.document-sheets header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem;
+  padding:1rem 0;border-bottom:1px solid var(--line-2)}
+.document-sheets a{display:inline-flex;align-items:center;min-height:44px}
+.document-sheets main{padding-block:1.2rem}
+.document-sheets h1{font-size:clamp(1.5rem,5vw,2.2rem);line-height:1.2;color:var(--ink)}
+.document-sheets main>p:first-child{color:var(--muted);font-weight:600}
+.document-sheets ol{padding:0;margin:1.5rem 0;list-style:none}
+.document-sheets li{margin:.75rem 0;padding:1rem 1.2rem .25rem;background:var(--surface);
+  border:1px solid var(--line);border-left:4px solid var(--ink-2);border-radius:var(--round)}
+.document-sheets li p{margin:4px 0;color:var(--muted)}
+.document-sheets h2{color:var(--title);font-size:1.1rem;white-space:pre-wrap}

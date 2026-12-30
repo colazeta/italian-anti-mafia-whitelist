@@ -21,15 +21,20 @@ def main():
     companies = json.loads(download(PAGES_URL+"data/companies.json", 100000000))
     series = national["series"]
     hidden = sum(sum(g["cells"].values()) for g in minimal["series"].values())
-    rows = sum(len(s["rows"]) for s in companies["series"])
+    from white_list_archive.publishing.companies import corporate_name
+    from white_list_archive.publishing import consultation, access_audit
+    consultation.online(national, minimal, presences.fingerprint(companies), corporate_name,
+                        lambda path, limit: download(PAGES_URL + path, limit))
+    counts, records = access_audit.partition(national, companies, minimal)
+    rows = counts["corporate"]
     if (hidden != minimal["minimal"] or rows != minimal["corporate"] or rows+hidden != national["total"]
             or any(minimal["series"][s["source_key"]]["date"] != s["reference_date"] for s in series)):
         raise ValueError("Unbalanced live release")
     print("live_summary", json.dumps(dict(selected=data == expected, total=national["total"],
           authorities=national["authorities"], partial=national.get("partial_authorities"),
           series=len(series), latest=national["latest"], hidden=hidden, cards=rows,
-          named=sum(bool(r.get("name")) for s in companies["series"] for r in s["rows"]),
-          with_cards=len({s["authority"] for s in companies["series"] if s["rows"]}),
+          named=rows-sum(not r.get("name") for s in companies["series"] for r in s["rows"]),
+          with_cards=len({r[0] for r in records if r[-2]}),
           date_basis=Counter(s["date_basis"] for s in series),
           months=Counter(s["reference_date"][:7] for s in series if s["date_basis"]=="source_reference"))))
 
