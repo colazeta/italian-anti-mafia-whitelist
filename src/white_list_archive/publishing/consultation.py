@@ -10,11 +10,13 @@ import re
 from . import presences
 
 # The signed-off scope is a canonical *whole* projection. No per-name fingerprints.
-REVIEW = Path("docs/publication/consultazione/2026-12-29.md")
-REVIEW_SHA = "e0f0b0634579a770e7a28b0e472431e41a2aa75fdda104dab55e94ce0f7cd752"
-RECEIPT = "cc6f40a5cd091041fe9f52425078abced913cb02a58272ed5b3c304372c7ffa7"
-SIZE = 8673
-COUNT = 43
+FIRST = Path("docs/publication/consultazione/2026-12-29.md")
+FIRST_SHA = "e0f0b0634579a770e7a28b0e472431e41a2aa75fdda104dab55e94ce0f7cd752"
+REVIEW = Path("docs/publication/consultazione/2026-12-30.md")
+REVIEW_SHA = "a72ddeb24cdccd2ccbf90472d00f95c3448807860f3f7cec0feccc065dd0a233"
+RECEIPT = "a34da8b02f797ed29499bb481d88fca318209a20c84371a1a6805bc3cdde83a0"
+SIZE = 17870
+COUNT = 81
 NATIONAL = "3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09"
 INDEX = "9979542168bc86255434b5813adc9afc1db81d6de8840666e505d1a68847f8fc"
 BASE = "5e9b130d4217fb3b1bb024380bf5588ecec9128428ad8062babaf876c4da6c6a"
@@ -32,6 +34,7 @@ def _require(condition):
 def authorised():
     """Suspension requires a reviewed change. A missing decision is never an approval."""
     if ACTIVE:
+        _require(FIRST.is_file() and not FIRST.is_symlink() and sha256(FIRST.read_bytes()).hexdigest() == FIRST_SHA)
         _require(REVIEW.is_file() and not REVIEW.is_symlink())
         decision = REVIEW.read_bytes()
         _require(sha256(decision).hexdigest() == REVIEW_SHA and 0 < SIZE <= LIMIT

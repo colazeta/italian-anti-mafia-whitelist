@@ -158,3 +158,9 @@ delle domande e filtri nazionali. Nessun campo trasferito tra osservazioni.
 La ricevuta congiunta resta privata e non modifica la decisione vigente.
 Prima del rilascio vincolare la nuova decisione e verificare entrambe le
 serie e la partizione online. In caso di blocco conservare la versione #1068.
+
+La [consegna protetta](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52716037871/job/163149786242)
+ha confermato 38 schede di Vicenza e 43 di Varese. La [decisione del 30 dicembre](../publication/consultazione/2026-12-30.md)
+vincola il rilascio congiunto. Attesi 79.809 consultabili, 5.279 minimizzate
+e 89 autorità con schede. Verificare su Pages prima di accreditarli in #808.
+Per il ritiro seguire la decisione e verificare anche la pagina di Varese.

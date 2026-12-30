@@ -11,8 +11,9 @@ const linkedPages=Object.keys(consultation).length;
 const linkedCards=Object.values(consultation).reduce((a,b)=>a+b,0);
 const pageLink=key=>'data/consultazione/'+key+'.html';
 if(minimalData.consultation){
-  assert.equal(minimalData.consultation.sha256,'cc6f40a5cd091041fe9f52425078abced913cb02a58272ed5b3c304372c7ffa7');
-  assert.equal(linkedCards,43);
+  assert.equal(minimalData.consultation.sha256,'a34da8b02f797ed29499bb481d88fca318209a20c84371a1a6805bc3cdde83a0');
+  assert.equal(linkedCards,81);
+  assert.deepEqual(consultation,{'varese-listed-observed-20261226':43,'vicenza-listed-observed-20261228':38});
   assert.ok(Object.entries(consultation).every(([key,count])=>Number.isSafeInteger(count)&&count>=10&&
     nationalData.series.some(s=>s.source_key===key&&s.coverage==='documentary_only'&&s.date_basis==='observation')&&
     !corporateSeries.some(s=>s.key===key)));

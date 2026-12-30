@@ -47,6 +47,7 @@ def prepared(tmp_path, monkeypatch):
     for attr, value in (("NATIONAL", national), ("BASE", base), ("INDEX", index)):
         monkeypatch.setattr(view, attr, presences.fingerprint(value))
     monkeypatch.setattr(view, "RECEIPT", companies.digest(raw))
+    monkeypatch.setattr(view, "COUNT", len(rows))
     monkeypatch.setattr(view, "SIZE", len(raw))
     sign_fixture(tmp_path, monkeypatch)
     pages = view.project(raw, national, companies.corporate_name)
