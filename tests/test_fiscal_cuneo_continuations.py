@@ -546,7 +546,7 @@ def test_date_first_probe_never_repairs_prefixes_or_reads_bad_glyphs(api, role, 
         if failure == "no_text":
             pages[-1].pop(0)
         if failure == "intrusion":
-            pages[-1].append((15, 47, "altra"))
+            pages[-1].append((32 if role == "listed" else 182, 47, "altra"))
         if failure == "glyph":
             pages[-1].append((x+120, 47, "(cid:9)"))
         if failure == "missing":
@@ -567,3 +567,27 @@ def test_date_first_probe_never_repairs_prefixes_or_reads_bad_glyphs(api, role, 
         assert out["marker_stage"] == "dates"
     if failure == "glyph":
         assert all(any("(cid:9)" in line.text for line in page[4].intro) for page in pages)
+
+
+@pytest.mark.parametrize("role", ("listed", "applicant"))
+@pytest.mark.parametrize("defect", ("none", "missing", "different", "prefix", "glyph", "overlap"))
+def test_left_margin_requires_both_readers_without_assigning_an_owner(api, role, defect):
+    a, b = _dated(role), _dated(role)
+    for stream in (a, b):
+        stream[-1].append((10, 47, "nota"))
+    if defect == "missing":
+        b[-1].pop()
+    elif defect == "different":
+        b[-1][-1] = (10, 47, "dati")
+    elif defect != "none":
+        x = 40 if role == "listed" else 190
+        for stream in (a, b):
+            stream[-1][-1] = {"prefix": (5, 47, "SEZ. II"), "glyph": (5, 47, "(cid:9)"),
+                               "overlap": (x-8, 47, "nota")}[defect]
+    readings, pages = _inputs(api, role, a, b)
+    before = deepcopy(readings)
+    result = api._role(readings, pages)
+    assert result["date_stage"] == "complete"
+    assert result["date_line"] == ("left_intrusion" if defect == "none" else "intrusion")
+    assert result["ownership"] == result["verified_position"] == "review"
+    assert readings == before
