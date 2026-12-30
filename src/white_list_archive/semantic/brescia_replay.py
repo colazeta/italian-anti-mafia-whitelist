@@ -248,9 +248,12 @@ def _access_groups(markers, store, path, current, supplement):
             logging.disable(logging.CRITICAL)
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 receipt = producer.retain(store, path, current, supplement)
-        except (Exception, SystemExit):
-            blocked.append("original-sheets")
-            print("Original sheets held")
+        except (Exception, SystemExit) as exc:
+            import traceback
+            lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                     if f.filename == producer.__file__]
+            blocked.append("bound-sheets" if bound else "original-sheets")
+            print("Original sheets held", type(exc).__name__, lines)
         else:
             print("Original sheets", json.dumps(receipt, sort_keys=True))
         finally:
@@ -953,21 +956,30 @@ def run(path):
     checks, held = _fiscal_reviews(store, current, path, supplement, strict=strict)
     blocked.extend(held)
     import fiscal_documentary_series
+    import fiscal_terni_literals
+    # Project from the original replay before applying other measurements.
+    # Keep the independent documentary comparison on the frozen supplement.
+    fiscal_base = supplement
+    terni_failure = False
     try:
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            measured = fiscal_documentary_series.national(store, current, supplement)
+            fiscal_base = fiscal_terni_literals.national(store, current, supplement, terni_grid)
+    except Exception as exc:
+        import traceback
+        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                 if f.filename == fiscal_terni_literals.__file__]
+        print("Terni whole cells held", type(exc).__name__, lines)
+        terni_failure = True
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            measured = fiscal_documentary_series.national(store, current, fiscal_base)
     except Exception:
         measured = fiscal_workbooks.national_literals(supplement)
         blocked.append("documentary-series")
         print("Documentary series held")
-    import fiscal_terni_literals
-    try:
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            measured = fiscal_terni_literals.national(store, current, measured, terni_grid)
-    except Exception:
+    main(path, supplement=measured, incomplete=bool(blocked) or terni_failure, reviews=checks)
+    if terni_failure and "[bound-sheets]" not in message.split():
         blocked.append("terni-whole")
-        print("Terni whole cells held")
-    main(path, supplement=measured, incomplete=bool(blocked), reviews=checks)
     del measured
     if vicenza_input is not None:
         import fiscal_vicenza_history
@@ -1012,6 +1024,8 @@ def run(path):
             raise SystemExit("Incomplete national comparison before documentary recovery")
         blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
                                              current, supplement, cagliari))
+        if terni_failure and "[bound-sheets]" in message.split():
+            blocked.append("terni-whole")
         if "[archive-locations]" in commit.get("message", ""):
             import fiscal_archived_positions
             try:

@@ -95,10 +95,15 @@ def _whole(selected, fields):
         i = field["ordinal"] - 1
         row = selected[i]
         value = row["identifier_field_raw"]
-        if (field["literals"] == [dict(start=0, end=len(value), raw_value=value)]
-                and companies.valid_number(value)):
+        # The verified offsets, not a match within a longer expression,
+        # must span every non-padding character of the original cell.
+        padding = " \t\r\n\xa0"
+        token = value.strip(padding)
+        start = len(value) - len(value.lstrip(padding))
+        if (field["literals"] == [dict(start=start, end=start+len(token), raw_value=token)]
+                and companies.valid_number(token)):
             _require("fiscal_hold" not in row and "identifiers" not in row)
-            result[i] = dict(row, identifiers=[value])
+            result[i] = dict(row, identifiers=[token])
     return result
 
 
@@ -114,7 +119,9 @@ def national(store, current, supplement, inputs):
     fields = _project(item, selected, membership["links"], grid, _terni_hidden(raw))
     payload = dict(schema_version=1, method="terni_literal_positions_v1", source=item,
                    membership=MEMBERSHIP, fields=fields, publication_approved=False, binding_approved=False)
-    _require(_read(store, LITERALS) == companies.encode(payload))
+    # The receipt is content-addressed. Verify the replay directly against
+    # the complete digest, as retain() did before its successful readback.
+    _require(companies.digest(companies.encode(payload)) == LITERALS)
     updated = _whole(selected, fields)
     counts = fiscal.measure(updated)
     n = counts["structured"]

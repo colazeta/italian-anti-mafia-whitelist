@@ -28,13 +28,14 @@ def test_repeated_literals_keep_exact_offsets_and_all_identical_d_cells():
         assert not t._literals(dict(identifier_field_raw=bad), [1], {1: (0, 0, 0, bad)}, set())
 
 
-def test_terni_recover_without_changing_original_or_releasing_holds():
+def test_terni_recover_without_changing_original_or_releasing_holds(monkeypatch):
     pin, = t.books.pins("terni")
     item = dict(source_key=t.members.SOURCE, authority_key="terni", population_scope="listed",
                 sha256=pin["sha256"], reference_date=pin["observed_on"], presences=383,
                 date_basis="observation", register_key="terni-white-list", authority_name="Synthetic",
                 source_url=pin["url"], coverage="documentary_only", digest_basis="raw")
     codes = [number(i) for i in range(374)]+[wrong(i) for i in range(7)]+[None]*2
+    codes[30:75] = [v+" / "+v for v in codes[30:75]]
     rows = {i: ("Test "+str(i), "Seat", None, code, datetime(2026, 6, 1),
                 datetime(2027, 6, 1), None) for i, code in enumerate(codes, 12)}
     for i in range(12, 345):
@@ -50,6 +51,20 @@ def test_terni_recover_without_changing_original_or_releasing_holds():
     assert len(fields) == 358 and selected == before
     assert min(v["ordinal"] for v in fields) == 17
     assert len(t._project(item, selected, links, grid, {411})) == 357
+    encode = t.companies.encode
+    digest = t.companies.digest
+    payload = dict(schema_version=1, method="terni_literal_positions_v1", source=item,
+                   membership=t.MEMBERSHIP, fields=fields, publication_approved=False, binding_approved=False)
+    monkeypatch.setattr(t, "_read", lambda store, key: encode(dict(links=links)) if key == t.MEMBERSHIP else None)
+    monkeypatch.setattr(t, "_terni_hidden", lambda raw: set())
+    monkeypatch.setattr(t, "LITERALS", digest(encode(payload)))
+    monkeypatch.setattr(t.members.national, "SELECTION", digest(encode([item])))
+    monkeypatch.setattr(t.companies, "digest", lambda raw: item["sha256"] if raw == b"fixture" else digest(raw))
+    result = t.national(None, [item], selected, [(b"fixture", grid)])
+    assert t.fiscal.measure(result)["structured"] == 313 and selected == before
+    monkeypatch.setattr(t, "LITERALS", "0"*64)
+    with pytest.raises(ValueError):
+        t.national(None, [item], selected, [(b"fixture", grid)])
     links[16]["workbook_rows"].pop()
     with pytest.raises(ValueError):
         t._project(item, selected, links, grid, set())
@@ -61,5 +76,7 @@ def test_national_only_whole_verified_numeric_fields():
     selected = [dict(identifier_field_raw=v) for v in values]
     fields = [dict(ordinal=i+1, literals=t._literals(r, [1], {1: (None, None, None, v)}, set()))
               for i, (r, v) in enumerate(zip(selected, values)) if i != 3]
-    assert t._whole(selected, fields) == [dict(selected[0], identifiers=[a]), *selected[1:]]
+    assert t._whole(selected, fields) == [dict(r, identifiers=[a]) for r in selected[:2]] + selected[2:]
+    fields[1]["literals"][0]["start"] = 0
+    assert t._whole(selected, fields)[1] == selected[1]
     assert all("identifiers" not in r for r in selected)
