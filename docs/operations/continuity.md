@@ -353,3 +353,18 @@ schede per osservazione. Il giorno è quello di riferimento della fonte.
 Nessuna variazione al sito senza decisione specifica e riconciliazione
 della partizione mista. Omettere il secondo marcatore per sospendere il
 deposito. Non cancellare le ricevute in caso di ripristino.
+
+### Ragusa, sezioni delle iscritte
+
+Il [deposito delle serie miste](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52820872867/job/163506004950)
+ha conservato le 1.597 coordinate senza aggiunte alla consultazione.
+
+Per Ragusa chiedere sul push approvato di main `[access-dossier]` e
+`[ragusa-sheets]`. Riprodurre integralmente i 209 gruppi già selezionati
+sulle dieci sezioni. Conservare tutte le coordinate per gruppo senza nomi
+né codici. Le 42 domande servono solo per escludere collisioni. Richiedere
+la stessa grafia e la conferma della cella in ciascuna sezione, senza
+scegliere fra varianti o aggiungere presenze. Verificare anche la sede, il
+codice e le due date. La consegna privata parte dalle 294 schede del
+30 dicembre. Qualunque aggiunta richiede decisione separata e verifica
+su Pages. Per sospendere omettere il secondo marcatore e tenere le prove.
