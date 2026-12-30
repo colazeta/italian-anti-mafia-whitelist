@@ -247,3 +247,20 @@ a capo tipografici nei nomi PDF e Word. Conservare solo la proiezione
 integrale privata per contenuto, senza pubblicazione automatica.
 Ogni estensione richiede una decisione sulla ricevuta esatta e il
 riscontro delle pagine servite. Il revert non cancella le prove private.
+
+### Grafie integrali nei PDF e identificativi letterali
+
+Per Vibo Valentia e Ragusa non usare le chiavi compattate come
+denominazioni. La coppia isolata `[access-dossier]` e `[original-sheets]`
+sul push main recupera il testo dai rettangoli delle celle e ripete
+i veti nazionali. Conserva solo l'eventuale prodotto integrale privato.
+Il rilascio richiede il vincolo alla nuova impronta e il riscontro online.
+Nel solo censimento fiscale strutturare i valori validi di cella intera
+dei replay di Rovigo, Vibo Valentia, Novara e Ragusa. Nessuna attribuzione
+di tipo agli undici caratteri numerici. Restano esclusi campi composti,
+valori sospesi e righe senza riscontro.
+
+La [quarta decisione](../publication/consultazione/2026-12-30-dossier.md)
+estende da 182 a 194 le presenze per elenco. Per il ritiro parziale
+riesaminare e ripristinare insieme decisione, ricevuta e client di #1093.
+La prova successiva sui nomi PDF resta vincolata alla ricevuta di 194.

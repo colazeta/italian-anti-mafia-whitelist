@@ -518,3 +518,40 @@ def test_word_wrap_proof_preserves_exact_cells_and_holds(change):
         review.observe(("digest", 2), row)
     assert review.reason(code, {}) == {"wrap": "privacy_review", "note": "semantic_review",
                                        "duplicate": "conflict_review"}[change]
+
+
+def test_pdf_comparison_keys_are_never_used_as_display_names(monkeypatch):
+    import fiscal_original_names as original
+    from white_list_archive.publishing import documentary_depth as depth
+
+    targets = {s["source_key"]: s for a in ("vibo-valentia", "ragusa") for s in depth.groups(a)}
+    groups = {audit.fiscal.key(s): [] for s in targets.values()}
+    source = next(s for s in targets.values() if s["authority_key"] == "vibo-valentia")
+    key = source["source_key"]
+    compact = "".join(NAME.casefold().split())
+    entries = [dict(source, name=compact+str(i), identifier_field_raw=number(100+i)) for i in range(6)]
+    groups[audit.fiscal.key(source)] = entries
+    monkeypatch.setattr(audit, "_plan", lambda items: dict.fromkeys(items, []))
+
+    def physical(store, plan, review):
+        for i, record in enumerate(entries):
+            loc = ("pdf", i)
+            code = record["identifier_field_raw"]
+            text = NAME+str(i)+("!" if i == 1 else "")
+            row = (text, code, "03/01/2024" if i != 5 else "")
+            review.observe(loc, row)
+            review.add(key, loc, row, (0, 1, 2), False, i != 2)
+            if i != 3:
+                review.layout[loc] = text
+            if i == 4:
+                review.observe(("other", i), row)
+
+    monkeypatch.setattr(audit, "_physical", physical)
+    revised, recovered, _ = original._restore(None, targets, groups)
+    after = revised[audit.fiscal.key(source)]
+    assert list(recovered) == [number(100)]
+    assert after[0]["name"] == NAME+"0" and entries[0]["name"] == compact+"0"
+    assert after[1:] == entries[1:]
+    assert original._literal("ragusa", "listed", NAME, NAME.replace(" ", ""))
+    assert not original._literal("ragusa", "listed", NAME, compact)
+    assert not original._literal("ragusa", "applicant", NAME, NAME.replace(" ", ""))

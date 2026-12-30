@@ -235,7 +235,23 @@ def _access_groups(markers, store, path, current, supplement):
     blocked = []
     common = dict(status="compared", detailed=85088, writes=0,
                   decision_only_cards=None, recoverable_cards=None)
-    if "[access-dossier]" in markers:
+    if "[original-sheets]" in markers:
+        _sheet_request(head["head_commit"]["message"], "[original-sheets]")
+        import fiscal_original_names
+        import logging
+        previous = logging.root.manager.disable
+        try:
+            logging.disable(logging.CRITICAL)
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                receipt = fiscal_original_names.retain(store, path, current, supplement)
+        except (Exception, SystemExit):
+            blocked.append("original-sheets")
+            print("Original sheets held")
+        else:
+            print("Original sheets", json.dumps(receipt, sort_keys=True))
+        finally:
+            logging.disable(previous)
+    elif "[access-dossier]" in markers:
         import fiscal_access_dossier
 
         transfer = [] if "[terni-members]" in markers else None
@@ -300,8 +316,8 @@ def _access_groups(markers, store, path, current, supplement):
     return blocked
 
 
-def _sheet_request(message):
-    _bound_markers(message, "[access-dossier]", "[dossier-sheets]")
+def _sheet_request(message, marker="[dossier-sheets]"):
+    _bound_markers(message, "[access-dossier]", marker)
     if message.count("[") != 2 or message.count("]") != 2:
         raise SystemExit("Require the isolated dossier request")
 
@@ -313,6 +329,8 @@ def _field_source(store):
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     head = event.get("head_commit") or {}
     markers = head.get("message", "").split()
+    if "[original-sheets]" in head.get("message", ""):
+        _sheet_request(head["message"], "[original-sheets]")
     if "[dossier-sheets]" in head.get("message", ""):
         _sheet_request(head["message"])
     if "[terni-members]" in markers:
@@ -976,8 +994,8 @@ def run(path):
         finally:
             if html_inputs is not None:
                 html_inputs.clear()
-        if blocked and {"[terni-members]", "[dossier-sheets]"}.intersection(message.split()):
-            raise SystemExit("Incomplete national comparison before Terni")
+        if blocked and {"[terni-members]", "[dossier-sheets]", "[original-sheets]"}.intersection(message.split()):
+            raise SystemExit("Incomplete national comparison before documentary recovery")
         blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
                                              current, supplement, cagliari))
         if "[archive-locations]" in commit.get("message", ""):
