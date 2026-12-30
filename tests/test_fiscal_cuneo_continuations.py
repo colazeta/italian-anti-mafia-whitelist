@@ -616,5 +616,30 @@ def test_glyph_rendering_only_reports_shared_dark_pixels(api, case):
 
     pages = (stream(0), stream(5 if case == "drift" else 1))
     before = deepcopy(pages)
-    assert api._glyph_ink(raw, pages, [1]) is (case == "ink")
+    assert api._glyph_stage(raw, pages, [1]) == ("glyph_ink" if case == "ink" else "glyph")
     assert pages == before
+
+
+@pytest.mark.parametrize("case", ("inside", "frame", "cross", "diagonal", "touch", "noise", "large"))
+def test_interior_mark_rejects_rules_and_edge_connected_ink(api, case):
+    # Non-zero origin and padded scanlines. Black padding must never be sampled.
+    pixels = bytearray(16 * 12)
+    for y in range(2, 11):
+        pixels[y*16+3:y*16+12] = b"\xff" * 9
+    mark = {(6, 4), (6, 5), (6, 6), (7, 6), (8, 6)}
+    frame = {(x, y) for x in range(3, 12) for y in range(2, 11)
+             if x in (3, 11) or y in (2, 10)}
+    if case == "large":
+        assert not api._interior_mark(pixels, 16, 0, 0, 100, 100)
+        return
+    points = {
+        "inside": frame | mark,
+        "frame": frame,
+        "cross": {(7, i) for i in range(2, 11)} | {(i, 6) for i in range(3, 12)},
+        "diagonal": {(i, i) for i in range(4, 10)},
+        "touch": mark | {(5, 3), (4, 2)},
+        "noise": {(6, 5)},
+    }[case]
+    for x, y in points:
+        pixels[y*16+x] = 0
+    assert api._interior_mark(pixels, 16, 3, 2, 12, 11) is (case == "inside")

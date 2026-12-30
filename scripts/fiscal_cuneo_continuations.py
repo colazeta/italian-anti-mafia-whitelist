@@ -40,7 +40,7 @@ PROFILE = "0b73b8dcb4d7f93d7fe841041a40923b21aeb69e8fc59cd3472f9dd1bf5eed11"
 ZERO = dict(dates_assigned=0, approvals=0, publications=0, archive_writes=0, quarantine_changes=0)
 BAD = re.compile(r"[\x00-\x1f\ufffd\ue000-\uf8ff]|\(cid:\d+\)")
 KINDS = {"text_tail", "dated_sectors", "combined", "caption", "other", "mixed", "review"}
-OPENING_STAGES = {"readers", "geometry", "glyph", "glyph_ink", "literal", "word_boxes", "complete"}
+OPENING_STAGES = {"readers", "geometry", "glyph", "glyph_ink", "glyph_interior", "literal", "word_boxes", "complete"}
 DATE_STAGES = {"missing", "tokenization", "word_match", "calendar", "columns", "pairing", "complete"}
 LINE_FAILURES = ("no_text", "intrusion", "glyph", "missing", "repeated", "displaced", "readback",
                  "left_intrusion")
@@ -441,29 +441,61 @@ def _opening_stage(pages, flagged, complete):
     return "complete" if complete else "word_boxes"
 
 
-def _glyph_ink(raw, pages, flagged):
-    """A dark pixel in a shared word box cannot identify a character."""
+def _interior_mark(pixels, stride, x0, y0, x1, y1):
+    """Require an isolated, non-linear dark component, never infer its meaning."""
+    width, height = x1 - x0, y1 - y0
+    if min(width, height) < 5 or width * height > 4096:
+        return False
+    dark = {(x, y) for y in range(height) for x in range(width)
+            if pixels[(y0 + y) * stride + x0 + x] < 128}
+    while dark:
+        stack = [dark.pop()]
+        component = []
+        edge = False
+        while stack:
+            x, y = stack.pop()
+            component.append((x, y))
+            edge |= x in (0, width - 1) or y in (0, height - 1)
+            for i in range(x - 1, x + 2):
+                for j in range(y - 1, y + 2):
+                    if (i, j) in dark:
+                        dark.remove((i, j))
+                        stack.append((i, j))
+        if edge or len(component) < 5:
+            continue
+        xs, ys = zip(*component)
+        if max(xs) - min(xs) < 2 or max(ys) - min(ys) < 2:
+            continue
+        (a, b), (c, d) = component[:2]
+        if any((x - a) * (d - b) != (y - b) * (c - a) for x, y in component[2:]):
+            return True
+    return False
+
+
+def _glyph_stage(raw, pages, flagged):
+    """Inspect shared word boxes without identifying a character."""
     import math
     import pymupdf
 
     seen = False
+    interior = True
     with pymupdf.open(stream=raw, filetype="pdf") as pdf:
         if len(pdf) != len(pages[0]) or len(pdf) != len(pages[1]):
-            return False
+            return "glyph"
         for n in flagged:
             a, b = (stream[n] for stream in pages)
             page = pdf[n-1]
             if (not a.flagged or not b.flagged or not a.intro or not f._aligned(a.intro, b.intro)
                     or any(abs(page.rect.width - p.width) > .5 or abs(page.rect.height - p.height) > .5
                            for p in (a, b))):
-                return False
+                return "glyph"
             pix = None
             for left, right in zip(a.intro, b.intro, strict=True):
                 if left.page != n or right.page != n:
-                    return False
+                    return "glyph"
                 words, peers = ([f.Line(n, (w,)) for w in line.words] for line in (left, right))
                 if not f._aligned(words, peers):
-                    return False
+                    return "glyph"
                 for x, y in zip(words, peers, strict=True):
                     if not (BAD.search(x.text) or BAD.search(y.text)):
                         continue
@@ -472,14 +504,17 @@ def _glyph_ink(raw, pages, flagged):
                     x0, y0 = math.ceil(shared.x0), math.ceil(shared.y0)
                     x1, y1 = math.floor(shared.x1), math.floor(shared.y1)
                     if not (0 <= x0 < x1 <= page.rect.width and 0 <= y0 < y1 <= page.rect.height):
-                        return False
+                        return "glyph"
                     if pix is None:
                         pix = page.get_pixmap(colorspace=pymupdf.csGRAY, alpha=False, annots=False)
                     pixels = pix.samples_mv
                     if not any(min(pixels[j*pix.stride+x0:j*pix.stride+x1]) < 128 for j in range(y0, y1)):
-                        return False
+                        return "glyph"
+                    interior &= _interior_mark(pixels, pix.stride, x0, y0, x1, y1)
                     seen = True
-    return seen
+    if not seen:
+        return "glyph"
+    return "glyph_interior" if interior else "glyph_ink"
 
 
 def _role(readings, pages, raw=None):
@@ -488,8 +523,8 @@ def _role(readings, pages, raw=None):
     openings = [_opening(readings, pages, n, blocks, templates) for n in flagged]
     summary = _summary(openings)
     stage = _opening_stage(pages, flagged, summary["lead_readback"] == "checked")
-    if stage == "glyph" and raw is not None and _glyph_ink(raw, pages, flagged):
-        stage = "glyph_ink"
+    if stage == "glyph" and raw is not None:
+        stage = _glyph_stage(raw, pages, flagged)
     return dict(**_ledger(readings, pages), **summary, opening_stage=stage,
                 ownership="review", verified_position="review")
 

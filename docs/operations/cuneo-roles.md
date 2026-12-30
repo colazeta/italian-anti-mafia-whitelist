@@ -207,3 +207,12 @@ lettera vicina. Entrambi gli esiti mantengono sospesa la lettura letterale.
 Nessuna immagine, coordinata o parola esce dal processo. Nessuna fonte
 aggiuntiva. Per il ripristino rimuovere il confronto con PR e conservare
 i rapporti già prodotti.
+
+Per distinguere i bordi continui, `glyph_interior` richiede in **ogni**
+intersezione problematica una componente scura isolata dal bordo anche in
+diagonale (otto vicini), con almeno cinque pixel non tutti allineati ed
+estensione di almeno tre pixel su ciascun asse. Sotto cinque pixel per lato
+o sopra 4.096 pixel di area si conserva al massimo `glyph_ink`. Il confronto
+usa gli stessi pixel e le due letture geometriche indipendenti. Un frammento
+di griglia spezzato o un carattere adiacente può superare il filtro. Questo
+non identifica il glifo, non risolve disaccordi e non modifica attribuzioni.
