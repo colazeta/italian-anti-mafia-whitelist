@@ -491,3 +491,76 @@ Richiedere `failures=0`, `reused_pairs=4096`, `promotions=0`. Distinguere
 documento. Nessuna autorizzazione di rilascio, correzione dei lettori
 ordinari o sostituzione delle ricevute di rifiuto. Il ripristino del codice
 tramite PR lascia sia le copie v1 sia le eventuali v2 recuperabili.
+
+### Controprova delle due griglie senza coppie
+
+Il [riscontro del 29 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52423436679/job/162164909847)
+ha riletto le otto copie v1 e aggiunto due copie v2, Sassari con 512
+coppie e 9 sospensioni e Ascoli Piceno con 256 e 7. Sono 4.864 coppie
+conservate su dieci documenti, senza promozioni. Le 14 ricevute di rifiuto
+del tentativo `52385071265-1` restano il riferimento. Parma e Pordenone
+richiedono una verifica separata delle immagini.
+
+La ripresa con `[recover-grids-52385071265]` usa il medesimo job protetto.
+Scegliere solo questo marcatore nel push su main, con HEAD e origin/main
+uguali alla revisione dell'evento. Il [lettore v3](../../scripts/recover_candidate_grids.py)
+è separato dal [lettore v2](../../scripts/recover_candidate_cells.py).
+Quest'ultimo deve coincidere byte per byte con la versione di `433fa04`
+per consentire la ripresa delle [cinque autorità](../../scripts/recover_five_cells.py).
+Restano invariati sia il percorso del secondo esame sia il controllo dei
+lettori precedenti. Una modifica diretta a tale file renderebbe quella
+ripresa impossibile. La v3 consente nuove misure solo sulle due griglie.
+Richiedere `attempted=14`, `failures=0`, `reused_pairs=4864` e
+`promotions=0`. La rilettura delle dieci copie deve confermare per
+ciascuna impronta, versione del metodo, revisione, acquisizione, originale,
+rifiuto, cardinalità e assenza di approvazioni. Una copia mancante o
+diversa blocca il documento. Il processo non la rigenera.
+
+| Documento congelato | Pagine | Righe fisiche | Celle | Controllo sulla struttura |
+| --- | ---: | ---: | ---: | --- |
+| Foggia, iscritte | 24 | 486 | 4.374 | Una testata completa a pagina, 120 righe prima delle testate e nessuna riga bianca |
+| Gorizia, domande | 2 | 72 | 478 | 26 righe di sei colonne e 46 di sette, 17 righe bianche per il primo lettore |
+
+Per queste due griglie PDFium rilegge il testo di ciascun rettangolo
+individuato da pdfplumber. Due motori di testo condividono quindi i confini
+della griglia. Foggia esclude tutti i prefissi. Gorizia richiede nella
+stessa tabella una sola coppia di etichette esplicite, anche su due righe
+contigue. La presenza di un numero formalmente valido in quarta o quinta
+colonna non identifica il campo. Nessuna testata passa alla pagina o
+tabella successiva.
+
+Foggia ammette una seconda verifica se la testata e il corpo hanno lo
+stesso numero di rettangoli contigui, con piccoli scarti di allineamento.
+Ogni bordo verticale deve differire di al massimo sei punti e la larghezza
+comune deve coprire almeno nove decimi di ciascun rettangolo. La posizione
+alternativa deve essere vuota nell’altra partizione. Entrambe le date
+devono concordare ed essere in ordine cronologico. I due motori rileggono
+nome e identificativo nel solo spazio comune. Le quattro letture per campo
+devono coincidere. Le eventuali coppie così recuperate sono comprese nel
+totale e identificate da `retained_intersections`. Queste soglie di cautela
+non stimano l’accuratezza del documento.
+
+Per ogni coppia servono confini orizzontali corrispondenti alle etichette,
+la medesima riga fisica e due letture concordi dopo il solo confronto
+degli spazi. Sono esclusi stati amministrativi nel nome, campi multipli,
+identificativi interrotti o con controllo formale fallito. L’eventuale
+etichetta fiscale davanti a un unico valore letterale resta conservata
+insieme alla lettura grezza. La copia privata v3 registra pagina, tabella,
+riga, colonne e rettangoli in punti PDF con origine in alto a sinistra.
+Nessuna interpretazione del tipo fiscale, dello stato o dell’edizione.
+
+Verificare per ogni griglia che coppie, sospensioni, righe di testata e
+righe bianche sommino alle righe fisiche. Le cause con prefisso `held_`
+contano una sola volta ogni sospensione. Gli altri indicatori su campi,
+etichette e lettori sono diagnostici e possono sovrapporsi. Contare come
+nuove solo le coppie in `new_pairs` dopo la rilettura della copia v3.
+Nessun dato individuale nei log o nel registro pubblico. Il revert
+revisionato lascia recuperabili tutte le copie già conservate.
+La suite `tests/test_recover_candidate_grids.py` include due PDF sintetici
+con le dimensioni delle griglie congelate ed esegue entrambi i lettori.
+
+La terza prova controlla anche nel comando il tipo di evento, il job, il
+ramo, il marcatore e la corrispondenza tra SHA eseguito e commit ricevuto
+prima di inizializzare il deposito. In caso di discordanza non leggere né
+scrivere gli oggetti. Verificare che entrambe le letture di ogni intersezione
+siano presenti e concordi. Una sola lettura non basta.

@@ -151,3 +151,116 @@ fisici XML e openpyxl. Soltanto nel primo file possono mancare le celle
 finali mai scritte delle tre colonne accessorie delle note. Nessun campo
 viene creato per riempire il margine. La causa sui due originali va
 accertata separatamente nella prova protetta.
+
+## Ripresa del controllo delle date di #1047
+
+Il [job 162292918164](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52462010039/job/162292918164)
+ha verificato le quattro pagine e la ricevuta. Il lettore precedente ha
+riconfermato le 387 posizioni di origine. Entrambi i file si sono fermati
+a `calendar`, con `overlap` indisponibile. Il 16 ottobre compare nel
+contesto del collegamento alle iscritte, senza un indizio corrispondente
+per le domande. Il riferimento rimane circoscritto al collegamento che
+lo contiene.
+
+Sui due fogli sintetici completi si riproduce lo stesso arresto con un
+seriale Excel intero scritto in notazione esponenziale e con una data
+OOXML a mezzanotte contenente millisecondi nulli. Il controllo precedente
+riconosceva soltanto alcune grafie equivalenti. Anche una piccola frazione
+di giorno arrotondata a mezzanotte provoca lo stesso arresto. Il rapporto
+storico non identifica quale rappresentazione o eventuale discordanza
+riguardi gli originali.
+
+### Quali prove deve superare la data
+
+1. Prima di leggere i campi procedurali si verificano le posizioni fisiche,
+   le intestazioni, la visibilità, i dati di identità, gli stati e i saldi
+   del foglio. Per ciascuna cella si controllano la stessa coordinata nel
+   foglio XML, la lettura originaria e il valore openpyxl senza valutare
+   formule. I dati sono già in memoria.
+2. Una data testuale richiede giorno, mese e anno a quattro cifre nella
+   forma con barre ammessa dal lettore storico. Le sole formule utilizzabili
+   sono stringhe costanti nell'involucro esatto già previsto per luglio.
+   Non si usa il risultato memorizzato. Una formula calcolata non attesta
+   una data. Una formula indiretta non verificata o una discordanza fra le letture blocca
+   la verifica.
+3. Un numero diventa un riscontro di calendario soltanto se il lettore
+   restituisce una data, lo stile XML concorda con il formato effettivo e
+   mostra giorno, mese e anno e il seriale decimale è un intero esatto.
+   Si verifica l'origine temporale dichiarata dalla cartella, con i sistemi
+   Excel 1900 e 1904. Il calcolo indipendente e la riconversione devono
+   coincidere. Restano esclusi numeri grezzi, durate, formati incompleti,
+   frazioni di giorno e il falso 29 febbraio 1900. Nessun arrotondamento
+   produce una data.
+4. Per il tipo XML `d` si confrontano la data ISO completa o la mezzanotte
+   esplicita, anche con una parte frazionaria di soli zeri. Scarti di
+   calendario, fusi orari non verificabili o letture non concordi non danno
+   luogo a una correzione.
+5. Il giorno della prima osservazione distingue inizio e presentazione
+   anteriori, coincidenti o successivi. Non si usa un evento successivo
+   per attestare una situazione precedente. Una scadenza può essere
+   successiva all'osservazione. La coppia d'iscrizione richiede entrambe
+   le date nell'ordine corretto.
+
+### Diagnosi e limiti del rapporto
+
+`procedures.files` conserva gli esiti precedenti, incluso `check=calendar`
+se il confronto delle date non si chiude. In `procedures.diagnostics.files`
+le due versioni si leggono separatamente. Una volta confermati gli ancoraggi
+si esaminano tutte le coordinate delle colonne con titolo univoco anche
+dopo una discordanza di data. Le verifiche strutturali o d'identità che
+impediscono la lettura rimangono vincolanti. I soli segnali supplementari
+sono categorie per foglio e campo, senza conteggi, posizioni, testi o date
+individuali.
+
+| Segnale | Come interpretarlo |
+|---|---|
+| `previous_reader`, `check`, `scan` | Riproduzione delle posizioni, stadio raggiunto e conclusione del controllo delle date. `review` conserva i disaccordi. `unverified` indica una verifica non disponibile. |
+| `headings` | Titolo univoco, assente o ambiguo. L'assenza non viene colmata usando un'altra colonna. Un titolo ambiguo esclude l'incrocio. |
+| `calendar` → `source` e `format` | Si distinguono celle assenti o vuote, testi, formule letterali, calcolate o indirette, numeri grezzi, seriali, seriali esponenziali e date ISO. Il formato documenta separatamente il tipo confermato. |
+| `calendar` → `validation` | `explicit` identifica una data corroborata. `missing`, `invalid`, `excluded`, `time_component` e `after_capture` non forniscono una data utilizzabile per l'evento. Le divergenze XML, di formula, stile, origine temporale, seriale o ISO e gli errori del lettore bloccano l'intero incrocio. |
+| `calendar` → `timing` e `order` | `before`, `same_day` e `after` riguardano il giorno di osservazione. L'ordine di inizio e scadenza distingue coppie complete, invertite, incomplete e inizi successivi. |
+| `diagnostics.overlap` | Distingue blocco preliminare, incrocio di identità, stati attesi, riscontri sulle richieste e verifica degli stati differenti. Per questi ultimi il confronto temporale segnala disponibilità e posizione della domanda rispetto all'intervallo d'iscrizione, senza attribuire una relazione amministrativa. |
+
+Una misura incompleta mantiene disponibili le altre prove indipendenti.
+L'incrocio richiede entrambi i fogli verificati, le 54 corrispondenze
+e le due classi attese. Resta obbligatoria la soppressione di ogni conteggio
+intermedio. Il marcatore, il comando, la distinta verifica delle pagine e
+i blocchi su edizione, associazioni, promozioni e pubblicazione rimangono
+invariati. Solo una nuova prova protetta può distinguere il caso effettivo
+sugli originali.
+
+### Formule indirette · 30 dicembre 2026
+
+La [prova del 30 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52662510400/job/162974078419)
+su #1053 ha verificato quattro pagine e riprodotto le due letture precedenti.
+Su entrambi i fogli sono presenti formule indirette e il controllo delle
+date segnala una discordanza. L’incrocio rimane sospeso.
+
+Per individuare il lettore necessario, il riepilogo conserva
+`indirect_formula` e indica soltanto le forme fisiche osservate.
+Per le formule condivise distingue testo letterale, espressione, membro
+senza testo e combinazioni mancanti o contraddittorie di indice, intervallo
+e testo. Per le formule matriciali distingue testo letterale ed espressione.
+Le tabelle dati e i tipi sconosciuti hanno etichette chiuse. La forma
+locale non dimostra l’integrità del gruppo né la validità della data.
+Non si espandono riferimenti, non si leggono risultati memorizzati e non
+si espongono celle, formule o frequenze. Una formula indiretta non verificata
+continua a impedire il confronto. Restano necessari i controlli sui due
+fogli completi prima di valutare i rapporti fra le popolazioni.
+
+### Verifica dei gruppi condivisi
+
+La [prova #1074](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52663456025/job/162977208367)
+ha isolato le forme condivise letterali e i relativi membri in entrambi
+i fogli, senza confermare le date. Per la sola prova delle procedure,
+`verified_shared_literal` richiede un’unica data letterale completa fra
+virgolette, un solo capogruppo in testa e tutte e sole le celle dichiarate
+nella stessa colonna. Il gruppo deve restare nelle righe di dati e non
+intersecare altri intervalli di formula. Ogni membro deve essere privo
+di testo proprio e avere lo stesso indice. La lettura XML conserva il
+testo solo in testa. Openpyxl deve restituire la medesima formula letterale
+per ciascuna cella. Non si usa il risultato salvato nel foglio.
+
+Un solo disaccordo mantiene sospeso tutto il confronto. I lettori
+precedenti, le impronte e le condizioni per l’incrocio restano invariati.
+La verifica non istituisce date di edizione o equivalenze amministrative.

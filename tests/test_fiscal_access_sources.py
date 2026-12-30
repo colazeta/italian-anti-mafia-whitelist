@@ -121,6 +121,7 @@ def test_laspezia_uses_actual_table_and_row_and_keeps_all_repetitions(monkeypatc
     out = list(proof._spezia([listed, apps], {}))
     assert len(out) == 30
     assert out[0].positions == tuple((0, t, 2) for t in range(1, 11))
+    assert out[0].columns == ((1, 3, "partita iva"),) * 10
     assert all(t.role == "listed" and t.fiscal_heading and t.event_date and not t.literal_status for t in out)
     with pytest.raises(ValueError):
         list(proof._spezia([apps, listed], {}))
@@ -130,6 +131,8 @@ def test_latina_keeps_two_docs_and_unmodified_physical_ordinals(documents):
     traces = list(proof._latina(documents, {}))
     assert Counter((r.role, len(r.positions)) for r in traces) == {("listed", 10): 10, ("applicant", 1): 10}
     assert traces[0].positions[0] == (0, 1) and traces[10].positions == ((1, 1),)
+    assert traces[0].columns == tuple((i*11+1, 4, "Codice fiscale") for i in range(10))
+    assert traces[10].columns == ((1, 2, "Codice fiscale"),)
     assert all(r.event_date and r.fiscal_heading and not r.literal_status for r in traces)
     with pytest.raises(ValueError):
         list(proof._latina(list(reversed(documents)), {}))
@@ -139,6 +142,7 @@ def test_mantova_does_not_promote_a_review_date_or_formula(example):
     traces = list(proof._mantova([example()], {}))
     assert Counter((r.role, r.event_date) for r in traces) == {("listed", True): 13, ("applicant", False): 13}
     assert {p for t in traces for p in t.positions} == {(0, i) for i in range(17, 43)}
+    assert all(t.columns[0][:2] == (16, 15) and "partita iva" in t.columns[0][2].lower() for t in traces)
     with pytest.raises(ValueError):
         list(proof._mantova([example(lambda s: setattr(s["O30"], "value", None))], {}))
 
@@ -151,6 +155,8 @@ def test_sondrio_request_or_renewal_is_not_a_listing_date(tables):
     parts = [b"", _html(apps), _html(listed)] * 2
     traces = list(proof._sondrio(parts, {}))
     assert traces[0].positions == ((2, 2), (2, 15))
+    assert traces[0].columns == ((1, 4, listed[0][3]),) * 2
+    assert traces[-1].columns == ((1, 5, apps[0][4]),)
     assert Counter((r.role, r.event_date) for r in traces) == {("listed", False): 13, ("applicant", True): 13}
     parts[5] += b" "
     with pytest.raises(ValueError):
@@ -186,6 +192,7 @@ def test_blank_monza_heading_and_renewal_never_supply_fiscal_or_status_evidence(
     review.assert_called_once_with(dict(listed=1, legacy_retained=0, applicant=1, held_rows=0))
     assert listed.positions == ((0, 0, 170),) and app.positions == ((0, 1, 170),)
     assert listed.same_text and not app.same_text
+    assert not listed.columns and not app.columns
     assert all(r.event_date and not r.fiscal_heading and not r.literal_status for r in (listed, app))
 
 
@@ -200,6 +207,7 @@ def test_varese_keeps_exact_pdf_page_section_and_row_for_both_occurrences(monkey
     traces = list(proof._varese([b"x"] * 24, {"listed": {"sha256": digest}}))
     assert len(traces) == 2 and all(r.literal_status for r in traces)
     assert traces[-1].positions == ((2, 2, 2), (3, 1, 2))
+    assert traces[-1].columns == ((1, 5, "Cod. fisc"),) * 2
     grids[1].append((_entry(3)[0],) * 3 + (False,))
     with pytest.raises(ValueError):
         list(proof._varese([b"x"] * 24, {"listed": {"sha256": digest}}))
@@ -215,6 +223,7 @@ def test_vicenza_reports_real_sheet_rows_not_selected_order_and_preserves_blank_
     traces = list(proof._vicenza(parts, {"applicant": {"presences": 95}}))
     assert traces and all(not r.literal_status for r in traces)
     assert traces[0].positions == ((0, 1, 8), (0, 2, 132))
+    assert traces[0].columns == ((6, 4, "Codice fiscale"), (131, 4, "Codice fiscale"))
     with pytest.raises(ValueError):
         list(proof._vicenza(parts[::-1], {"applicant": {"presences": 95}}))
 

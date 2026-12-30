@@ -417,7 +417,10 @@ def test_requested_archives_run_without_changing_other_reviews():
     assert calls(review, {"review-52421045221"}) == (0, [holds])
     assert calls(review, {"compare-52418353699", "review-52421045221"}, "--alignment") == (1, [pair, holds])
     assert calls(replay, {"word-52393971951"}) == (0, ["scripts/review_word_candidates.py"])
+    assert calls(replay, {"chieti-word-history"}) == (0, ["scripts/recover_chieti_history.py"])
+    assert calls(replay, {"chieti-bel"}) == (0, ["scripts/recover_chieti_history.py --bel"])
     assert calls(replay, {"recover-52385071265"}) == (0, ["scripts/recover_candidate_cells.py"])
+    assert calls(replay, {"recover-grids-52385071265"}) == (0, ["scripts/recover_candidate_grids.py"])
     assert calls(replay, {"images-52385071265"}) == (0, ["scripts/image_candidate_evidence.py"])
     assert calls(replay, {"replay-916"}) == (0, ["scripts/replay_structural_candidates.py"])
     five = "scripts/review_five_candidates.py"
@@ -433,6 +436,8 @@ def test_requested_archives_run_without_changing_other_reviews():
     for fail in (population, recovery):
         assert calls(review, {"retain-52421045221", "population-links"}, fail) == (1, [population, recovery])
     probes = {
+        "campobasso-applicant-history": "scripts/recover_campobasso_applicants.py",
+        "campobasso-headers": "scripts/recover_campobasso_headers.py",
         "udine-grid": "scripts/fiscal_udine_grid.py",
         "pdf-dates": "scripts/fiscal_pdf_dates.py",
         "long-pdf-grids": "scripts/fiscal_long_pdf_grids.py",
@@ -446,6 +451,11 @@ def test_requested_archives_run_without_changing_other_reviews():
         "parma-columns": "scripts/fiscal_parma_columns.py",
         "cuneo-roles": "scripts/fiscal_cuneo_roles.py",
         "prato-roles": "scripts/fiscal_prato_roles.py",
+        "milano-recovery": "scripts/fiscal_milano_recovery.py",
+        "seven-cells": "scripts/fiscal_seven_positions.py --cells",
+        "quarantine-balance": "scripts/fiscal_quarantine_balance.py",
+        "udine-overlap": "scripts/fiscal_udine_overlap.py",
+        "roma-positions": "scripts/fiscal_roma_positions.py",
     }
     for tag, script in probes.items():
         assert calls(review, {tag}) == (0, [script])

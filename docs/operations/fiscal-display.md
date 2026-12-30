@@ -80,3 +80,102 @@ ripristino usare un revert revisionato senza interventi sui dati.
 
 Eseguire `python -m pytest -q tests/test_fiscal_display.py tests/test_office_positions.py tests/test_locator_replay.py tests/test_edition_positions.py`.
 Le prove locali usano metadati pubblici e fogli sintetici.
+
+## Gerarchie di stile e ripetizioni dopo #1028
+
+Il [riscontro del 29 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52453476519/job/162264947051)
+alla revisione `425bc6593014f582998ae0949f5066ee643ebbf6` ha riprodotto
+tutte le nove serie con zero correzioni e zero rese visive verificate.
+
+| Unità e dimensione | Esito della prima lettura |
+|---|---|
+| 137 osservazioni | 111 con stile di riga o colonna, 2 discordanti fra ripetizioni, 18 numeri brevi ordinari e 6 testi brevi |
+| 195 occorrenze fisiche | 164 valori numerici brevi e 31 testi brevi |
+| Formato di cella sulle stesse 195 occorrenze | 156 `General` e 39 `@` |
+| Visibilità sulle stesse 195 occorrenze | 156 con stile di riga o colonna e 39 ordinarie |
+
+Gli ultimi due saldi descrivono dimensioni diverse. L'uguaglianza dei
+conteggi non permette di abbinare le celle. Il primo controllo classifica
+come `inherited_style` anche una riga che modifica soltanto il carattere.
+Il [secondo esame](../../scripts/fiscal_inheritance.py) riguarda le 111
+osservazioni con stile e le due discordanti. Le altre 24 sono controlli.
+Le 137 restano nel censimento originario, con gli stessi valori.
+
+### Verifiche sulle 113 osservazioni
+
+1. Usare le coordinate già legate alle registrazioni. Controllare ogni
+   occorrenza sulla stessa coppia di cartelle aperte con openpyxl e sui
+   componenti OOXML già disponibili. Confrontare le dichiarazioni XML
+   con i modelli di stile letti da openpyxl tramite lxml, prima della
+   rinumerazione dei formati personalizzati. Verificare anche la
+   corrispondenza delle strutture caricate nei due libri.
+2. Esaminare lo stile di cella, lo stile della riga con `customFormat`,
+   ogni intervallo di colonne pertinente e lo stile predefinito.
+   Legare `cellXfs` alla base `cellStyleXfs` tramite `xfId`. Distinguere
+   i casi in cui `applyNumberFormat` è attivo, disattivato oppure omesso.
+   Confrontare tutti i formati dichiarati, compresi quelli alternativi.
+   Anche una maschera disattivata o di precedenza incerta impone il riesame.
+   Righe nascoste, ambiguità fra intervalli, celle unite, condizioni o
+   tabelle che coinvolgono la cella impediscono un riscontro favorevole.
+3. Esigere esattamente le cifre ASCII dell'osservazione. Per un numero
+   servono il valore intero e la stessa sequenza XML. Per il testo occorre
+   un singolo nodo letterale diretto nella cella o nella tabella delle
+   stringhe condivise. Conservare gli zeri già presenti. Separare le
+   divergenze fra ripetizioni per valore, tipo, contenitore testuale,
+   formato o visibilità. Richiedere la stessa sequenza in ogni occorrenza.
+   Le due sospensioni precedenti rimangono in vigore, anche se la
+   discordanza riguardasse solamente gli stili.
+4. Confermare l'assenza di istruzioni di completamento solo quando
+   tutte le dichiarazioni ammissibili sono `General`, `0` o `@`.
+   Questi riscontri riguardano il contenuto e la formattazione dichiarata.
+   Restano da verificare la resa a schermo, la larghezza effettiva, eventuali
+   troncamenti e la notazione scelta dall'applicazione. Nessuna esecuzione
+   di formule, simulazione di cifre, verifica per tentativi o correzione.
+
+### Integrazione e ripresa
+
+Nel job `protected-pairs` richiedere insieme i marcatori isolati
+`[fiscal-display]` e `[fiscal-inheritance]` sul push in `main`. Chiamare
+`report, inheritance = fiscal_inheritance.review(store, current, path=path)`
+una sola volta. La funzione usa l'aggancio facoltativo del lettore
+originario. Ogni originale viene richiesto al deposito una sola volta.
+Per il primo rapporto conservare integralmente i controlli di #1028.
+Per il secondo richiedere anche `fiscal_inheritance.complete(inheritance)`.
+Il vincolo copre l'impronta del primo rapporto in tutte le sue dimensioni.
+
+Richiedere `reviewed=137`, `occurrences=195`, `inspected=113`,
+`controls=24` e `status=compared`. La tabella `outcomes` conta una sola
+volta ogni osservazione in esame. La partizione `storage` distingue valori
+numerici con stile di cella esplicito in tutte le ripetizioni oppure
+con almeno uno stile implicito, testo letterale e differenze di tipo.
+Le voci di riesame separano contenuto, visibilità, gerarchia di stile,
+formato con una costante di undici cifre interamente fra virgolette,
+maschera di undici zeri e altri formati. La costante appartiene al formato.
+Nessuna parte di un codice di formato costituisce una cifra accertata del
+campo fiscale.
+
+Quando occorre proteggere piccoli gruppi, la sola partizione `format`
+può riportare `no_padding_instruction` e `presentation_review` al posto
+del dettaglio. Oscurare anche complementi, somme e piccole differenze con
+i saldi divulgati. Un valore nullo rimane indeterminato. Nessuna seconda
+tabella per serie, ripetizione o cella.
+
+Richiedere `display_verified=corrections=recovered_identifiers=writes=0`,
+`publication_approved=false` e `census_changed=false`. Se il nuovo controllo
+restituisce `held_baseline`, `held_hierarchy` o `held_balance`, verificare
+rispettivamente il rapporto precedente, la lettura delle cartelle e i saldi.
+Il primo rapporto resta disponibile anche in caso di blocco del secondo.
+Per il ripristino omettere il secondo marcatore o ritirare il controllo
+aggiuntivo tramite PR verificata. Il pilota locale usa nove cartelle
+sintetiche e riproduce i saldi complessivi, senza stimare gli esiti reali.
+
+```sh
+PYTHONPATH=src python -m pytest -q tests/test_fiscal_inheritance.py \
+  tests/test_fiscal_display.py tests/test_fiscal_spacing.py \
+  tests/test_office_positions.py tests/test_locator_replay.py tests/test_edition_positions.py
+```
+
+Il [bilancio degli irrisolti](fiscal-residue-map.md) colloca le righe dei
+nove fogli nella selezione completa della stessa prova. Usa le due correzioni
+già verificate e confronta separatamente i gruppi non ancora sottoposti a
+controlli mirati. Un esito tecnico positivo lascia invariato il registro.

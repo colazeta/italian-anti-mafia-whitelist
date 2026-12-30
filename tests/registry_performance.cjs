@@ -134,14 +134,18 @@ async function sample(browser,url,script,[width,height],rate,files,exportAll){
   const rounds=Number(process.env.REGISTRY_ROUNDS||3);
   assert.ok(Number.isInteger(rounds)&&rounds>0);
   const files={},api=await request.newContext();
-  let cards,minimal,total;
+  let cards,minimal,total,indexed;
   try{
     for(const name of ['companies.json','minime.json','presenze.json']){
       const res=await api.get(new URL('data/'+name,url).href,{maxRedirects:0});
       assert.ok(res.ok());
       const bytes=await res.body();
       files[name]={bytes:bytes.length,sha256:digest(bytes)};
-      if(name==='minime.json')({corporate:cards,minimal}=JSON.parse(bytes));
+      if(name==='minime.json'){
+        const ledger=JSON.parse(bytes);
+        ({corporate:cards,minimal}=ledger);
+        indexed=cards-Object.values(ledger.consultation?.counts||{}).reduce((a,b)=>a+b,0);
+      }
       if(name==='presenze.json')total=JSON.parse(bytes).total;
     }
   }finally{await api.dispose()}
@@ -160,9 +164,9 @@ async function sample(browser,url,script,[width,height],rate,files,exportAll){
           for(const key of ['results','resources','visible'])assert.deepEqual(pair[0][key],pair[1][key]);
           assert.equal(pair[1].bytes-pair[0].bytes,scripts[1].length-scripts[0].length);
           if(exportAll){
-            assert.equal(pair[0].rows,cards);
+            assert.equal(pair[0].rows,indexed);
             assert.equal(pair[0].csv,pair[1].csv);
-            console.log(JSON.stringify({sameOrderedCsv:true,cards}));
+            console.log(JSON.stringify({sameOrderedCsv:true,indexed}));
           }
           rows[screen[0]]=pair[0].visible;
           bytes[screen[0]]=pair.map(s=>s.bytes);

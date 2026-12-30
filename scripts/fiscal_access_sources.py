@@ -42,6 +42,7 @@ class Inputs:
     def __init__(self, store):
         self._store = store
         self._plan, self._copies, self._held = {}, {}, set()
+        self._manifests = {}
         self._bytes = 0
         for area in READERS:
             try:
@@ -69,15 +70,19 @@ class Inputs:
             if pin is not None:
                 _require(len(raw) == pin["byte_size"] and digest == pin["sha256"])
             if manifest is not None:
+                from white_list_archive.storage.capture_catalogue import _manifest_sha256
                 _require(digest == manifest["sha256"] and len(raw) == manifest["byte_size"])
                 day = "2026-12-28" if area == "vicenza" else "2026-12-26"
                 url = manifest["resource_url"]
                 _require(manifest["captured_at"][:10] == day and url == manifest["resolved_url"])
                 _require(pin is None or pin["url"] == url)
+                proof = _manifest_sha256(manifest)
+                _require(self._manifests.setdefault(key, proof) == proof)
             else:
                 _require(area == "latina" and digest == key)
                 url = pin["url"]
-            # Keep only verified bytes and two digests from this call.
+            # Keep verified bytes, content and URL digests plus the manifest
+            # digest above for the catalogue-backed reads.
             entry = (raw, digest, sha256(url.encode()).hexdigest())
             if key in self._copies:
                 _require(self._copies[key] == entry)
@@ -105,6 +110,7 @@ class Inputs:
 
     def close(self):
         self._copies.clear()
+        self._manifests.clear()
         self._plan.clear()
         self._bytes = 0
 
@@ -146,6 +152,9 @@ class _Trace:
     event_date: bool
     literal_status: bool = False
     same_text: bool = True
+    # One physical (header row, column, label) per occurrence. Rows and
+    # columns here are one-based, independent of the legacy row locators.
+    columns: tuple = ()
 
 
 def _spezia(parts, selected):
@@ -154,11 +163,12 @@ def _spezia(parts, selected):
     accepted = []
     metrics = sp.review_metrics(sp.diagnostics(*parts, fiscal=accepted))
     tables = sp.review_source_content(parts[0], "listed")["tables"]
-    found = defaultdict(list)
+    found, headers = defaultdict(list), {}
     for t, (table, rows) in enumerate(zip(tables, sp._grids(parts[0], "listed"), strict=True), 1):
         section = table["single_section_label_candidate"]
         if not (section and table["exact_first_row_header"] and rows[0][2]):
             continue
+        headers[t] = rows[0][0][2]
         for i, (left, right, aligned) in enumerate(rows[1:], 2):
             if aligned and left == right and len(left) == 6:
                 found[left[0], left[2]].append(((0, t, i), section, left))
@@ -168,7 +178,8 @@ def _spezia(parts, selected):
         _require(len({r for _, _, r in records}) == 1
                  and len(records) == len({s for _, s, _ in records}))
         occurrences += len(records)
-        yield _Trace("listed", pair, tuple(p for p, _, _ in records), True, True)
+        yield _Trace("listed", pair, tuple(p for p, _, _ in records), True, True,
+                     columns=tuple((1, 3, headers[p[1]]) for p, _, _ in records))
     _require(occurrences == metrics["listed"] + metrics["listed_repetitions"])
 
 
@@ -184,15 +195,18 @@ def _latina(parts, selected):
     metrics = lat._screen(listed, apps, fiscal=accepted)
     left, right = (buf[0] for buf in listed)
     headers = lat._headers(left)
-    found, active = defaultdict(list), None
+    found, active, bindings = defaultdict(list), None, {}
     for i, (a, b) in enumerate(zip(left, right, strict=True)):
         if i in headers:
             active = headers[i][0]
+            head = (i + 1, active[2] + 1, a[active[2]])
         elif active and a == b and len(a) == 7:
             found[a[active[0]], a[active[2]]].append((0, i))
+            bindings[i] = head
     _require(sum(len(found[p]) for p in accepted) == metrics["listed"] + metrics["listed_repetitions"])
     for pair in accepted:
-        yield _Trace("listed", pair, tuple(found[pair]), True, True)
+        yield _Trace("listed", pair, tuple(found[pair]), True, True,
+                     columns=tuple(bindings[i] for _, i in found[pair]))
 
     # Reuse the two full Word grids, including rejected rows. A date
     # normalised to the same day does not certify identical literal text.
@@ -216,13 +230,25 @@ def _latina(parts, selected):
         return rows
 
     first, second = map(dated, apps)
+    # Bind the single applicant heading in both readings. A mere position
+    # or a guessed column number supplies no evidence of an identifier type.
+    headings = {}
+    for i, (a, b) in enumerate(zip(apps[0][0], apps[1][0], strict=True)):
+        if a == b and len(a) == 7:
+            cols = lat.word._columns(a)
+            if all(len(cols.get(k, [])) == 1 for k in ("name", "identifier", "application_date")):
+                layout = tuple(cols[k][0] for k in ("name", "identifier", "application_date"))
+                headings[i] = (layout, (i+1, layout[1]+1, a[layout[1]]))
     common = defaultdict(list)
     for i, (idx, cells, day) in first.items():
         if i in second and second[i][:2] == (idx, cells):
             common[idx, cells].append(((1, i), day == second[i][2]))
     for (idx, cells), group in common.items():
+        binding = tuple(head for i, (layout, head) in headings.items()
+                        if layout == idx and all(i < point[1] for point, _ in group))
         yield _Trace("applicant", (cells[idx[0]], cells[idx[1]]), tuple(p for p, _ in group),
-                     True, all(agree for _, agree in group))
+                     True, all(agree for _, agree in group),
+                     columns=binding * len(group) if len(headings) == len(binding) == 1 else ())
 
 
 def _mantova(parts, selected):
@@ -237,7 +263,8 @@ def _mantova(parts, selected):
         for i in indices:
             _require(i not in formulas)
             # For a new request R dates the review, not the application.
-            yield _Trace(role, (rows[i][0], rows[i][3]), ((0, i),), True, role == "listed")
+            yield _Trace(role, (rows[i][0], rows[i][3]), ((0, i),), True, role == "listed",
+                         columns=((16, 15, rows[16][3]),))
 
 
 def _monza(parts, selected):
@@ -283,8 +310,8 @@ def _sondrio(parts, selected):
     import depth_sondrio as s
 
     _require(parts[1:3] == parts[4:6])
-    apps = s.applications._read(parts[1])[1:]
-    rows = s._listed(parts[2])[1:]
+    app_header, *apps = s.applications._read(parts[1])
+    listed_header, *rows = s._listed(parts[2])
     accepted = {"listed": [], "applicant": []}
     metrics = s._review(apps, rows, fiscal=accepted)
     found = defaultdict(list)
@@ -296,11 +323,12 @@ def _sondrio(parts, selected):
         total += len(occurrences)
         # Request/renewal date and expiry, no literal listing date.
         yield _Trace("listed", pair, tuple(p for p, _ in occurrences), True, False,
-                     same_text=all(name == pair[0] for _, name in occurrences))
+                     same_text=all(name == pair[0] for _, name in occurrences),
+                     columns=((1, 4, listed_header[3]),) * len(occurrences))
     _require(total == metrics["listed_agree_rows"])
     for pair in accepted["applicant"]:
         point, = ((1, i) for i, row in enumerate(apps, 2) if (row[1], row[4]) == pair)
-        yield _Trace("applicant", pair, (point,), True, True)
+        yield _Trace("applicant", pair, (point,), True, True, columns=((1, 5, app_header[4]),))
 
 
 def _varese(parts, selected):
@@ -327,7 +355,8 @@ def _varese(parts, selected):
                 found[left].append(point)
     for row, sections in admitted.items():
         _require([p[0] - 2 for p in found[row]] == sections)
-        yield _Trace("listed", (row[1], row[4]), tuple(found[row]), True, True, True)
+        yield _Trace("listed", (row[1], row[4]), tuple(found[row]), True, True, True,
+                     columns=((1, 5, v.base._HEADER[4]),) * len(found[row]))
 
 
 def _vicenza(parts, selected):
@@ -343,6 +372,8 @@ def _vicenza(parts, selected):
     v._analyse(listed, "listed", veto, cutoff=v._CAPTURE_28, accepted=accepted)
     summary, grid, _, _ = v.intake._read(parts[0], "listed")
     columns = {k: j - 1 for k, (j,) in summary["header_columns"].items()}
+    col = columns["identifier"]
+    headings = [(r.number, col+1, r.values[col]) for r in grid if r.kind == "header"]
     physical = (r for r in grid if r.kind not in {"header", "blank", "unresolved_single"})
     found = defaultdict(list)
     for row, (section, held, fields) in zip(physical, listed, strict=True):
@@ -354,7 +385,8 @@ def _vicenza(parts, selected):
         _require(len({p[1] for p in points}) == len(points))
         # A blank status is never converted into the word 'listed'.
         status = v.intake._status(row["status"]) == "listed"
-        yield _Trace("listed", (row["name"], row["identifier"]), tuple(points), True, True, status)
+        yield _Trace("listed", (row["name"], row["identifier"]), tuple(points), True, True, status,
+                     columns=tuple(headings[section - 1] for _, section, _ in points))
 
 
 READERS = {"la-spezia": _spezia, "latina": _latina, "mantova": _mantova, MONZA: _monza,
@@ -459,8 +491,8 @@ def _coverage(measured, masked):
     return published
 
 
-def run(store, path, current, supplement):
-    """Use a single Inputs from the three protected fiscal loops. No network or writes here."""
+def run(store, path, current, supplement, *, on_columns=None):
+    """Reuse all three protected fiscal loops. Only the opt-in callback may access the archive."""
     result = dict(publication_approved=False, recoverable_cards=None)
     previous = logging.root.manager.disable
     stage = "baseline"
@@ -471,6 +503,7 @@ def run(store, path, current, supplement):
             stage = "sources"
             _require(isinstance(store, Inputs))
             verified, measured, holds = 0, [], set()
+            evidence = {}
             for area, read in READERS.items():
                 step = "inputs"
                 try:
@@ -485,6 +518,8 @@ def run(store, path, current, supplement):
                     profiles, n = _measure(traces, selected, expected, isolated)
                     verified += n
                     measured.extend(profiles)
+                    if on_columns is not None:
+                        evidence[area] = (selected, traces)
                 except Exception:
                     holds.add(step)
             result.update(rows=1362, isolated=1178, verified_series=verified)
@@ -495,7 +530,11 @@ def run(store, path, current, supplement):
             _require(verified == 11 and len(store._copies) == len(store._plan) == 38)
             stage = "fields"
             coverage = _coverage(measured, masked)
-            return dict(result, status="compared", inputs=38, coverage=coverage)
+            report = dict(result, status="compared", inputs=38, coverage=coverage)
+            if on_columns is not None:
+                stage = "columns"
+                on_columns(report, evidence)
+            return report
     except Exception:
         return dict(result, status="held_" + stage)
     finally:

@@ -198,7 +198,7 @@ async function direct(browser,route,mode){
 async function noRows(browser){
   const map='data/prefectures.json',sources='data/robots.json',site='data/site.json';
   const allowed={
-    overview:[manifest,map,minimal,sources],privacy:[],taranto:[],method:[site,manifest,map],
+    overview:[manifest,map,minimal,sources],privacy:[],taranto:[],method:[site,manifest,map,minimal],
     quality:[site,manifest,map,minimal],'prefectures/lig':[map,manifest,sources],statistics:['data/statistics.json'],
     electoral:['data/electoral.json'],robots:[sources,map]
   };

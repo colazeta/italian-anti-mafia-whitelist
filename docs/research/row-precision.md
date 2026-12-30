@@ -222,3 +222,99 @@ La verifica della nuova misura richiede l’esito protetto sul commit
 integrato. I test sintetici non attestano un aumento sulle copie reali.
 Per il ripristino omettere il secondo marcatore e mantenere le prove di
 #1038. Nessuna nuova acquisizione, modifica del registro o pubblicazione.
+
+## Verifica facoltativa delle occorrenze settoriali dopo #1042
+
+Il [job 162302560187 del 29 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52464946956/job/162302560187)
+sulla revisione `76521373995d90c7dee3ef12688ff96aefb998c5` ha aggiunto
+quattro geometrie, tre ad Ancona e una a Gorizia. Su 13.274 osservazioni
+inizialmente a pagina si contano 8.465 righe, 4.682 geometrie e 127 riferimenti
+alla sola pagina. Rimangono separate le 104 righe pregresse. I due documenti
+di Ascoli Piceno hanno entrambi dato `missing_trailer`. Le 80 sospensioni
+con veto restano intatte.
+
+Delle altre 47 osservazioni, 27 riguardano Barletta-Andria-Trani, 14 Asti,
+due Brindisi, tre Avellino e una Ancona. Gorizia è esaurita. Il
+[controllo aggiuntivo](../../scripts/fiscal_row_sections.py) riguarda
+solo le 43 osservazioni delle tre serie per sezioni. Le tre firme
+ripetute di Avellino e il residuo di Ancona rimangono a pagina.
+
+### Che cosa si può provare
+
+La [verifica delle griglie](grid-row-positions.md) documenta 521 occorrenze
+e 515 appartenenze distinte ad Asti, 1.013 e 999 a Barletta-Andria-Trani,
+830 e 830 a Brindisi. Un'osservazione storica può riunire più occorrenze della
+stessa sezione. La regola `section-complete-set-v4` individua **l'insieme
+completo dei rettangoli degli identificativi stampati**. Una conferma vale
+al massimo una geometria per osservazione. L'attribuzione di una singola
+riga, il numero di appartenenze distinte e i dati amministrativi rimangono
+quelli della prova precedente.
+
+1. Riutilizzare le occorrenze già enumerate per #1042. Verificare l'impronta
+   della mappa locale, il numero di osservazioni, le appartenenze distinte
+   e tutte le occorrenze fisiche. Sono riesaminabili solo `repeated_section`,
+   `ambiguous_key` e `incomplete_key`. Un codice condiviso con una posizione
+   esclusa blocca l'intero gruppo. Restano esclusi anche i rinvii tra righe,
+   i frammenti di continuazione, i campi cambiati e le proposte già respinte.
+2. Richiedere un solo identificativo esplicito, denominazione e sede,
+   eventuale sede secondaria, date, stato e nota. Ogni occorrenza deve
+   corrispondere a una sola osservazione per contenuto. Solo dopo si
+   confrontano attività, sezioni, pagine e molteplicità. Nessuna scelta
+   per ordine, prossimità, numero di riga o rappresentante del gruppo.
+   Quando due osservazioni hanno la stessa chiave ridotta, tutte le
+   celle fisiche, incluse quelle vuote, devono concordare separatamente.
+3. Per una data non normalizzata esigere il valore grezzo non vuoto
+   già conservato nella selezione e la sua presenza letterale nella cella.
+   A Barletta-Andria-Trani e Brindisi occorre anche la grafia già esaminata
+   dal lettore della fonte. Ad Asti può trattarsi solo della scadenza.
+   Almeno una delle due date deve essere valida. Nessuna ricostruzione
+   di data, codice o informazione mancante.
+4. PDFium conta tutte le occorrenze del codice su ogni pagina, comprese
+   quelle fuori dalle tabelle. Controlla le sezioni e rilegge le celle
+   complete. Solo le pagine candidate richiedono un'altra estrazione di
+   griglia. Esigere tre celle separate e allineate per identificativo e date,
+   testo integrale e glifi sulla stessa linea entro 0,1 punti. Ad Asti si
+   verificano anche intestazione, attività e colonne della tabella.
+   PyMuPDF conferma i glifi visibili alle stesse origini. Restano i controlli
+   di struttura di PDFium e Poppler e il veto sulle riparazioni.
+5. Confrontare gli insiemi completi, comprese le molteplicità, conservando
+   le pagine già provate. Una sola occorrenza mancante o estranea, anche in
+   un altro gruppo con lo stesso codice, impedisce tutti i riscontri
+   collegati. Vige il divieto di riuso di righe o geometrie. Si controllano
+   anche i glifi delle date rispetto alle geometrie precedenti.
+
+### Esecuzione e lettura
+
+Nel push autorizzato sul repository ufficiale e su `main`, usare una volta
+ciascuno i tre marcatori isolati `[row-precision] [row-residue] [row-sections]`.
+Il job `protected-pairs` e il comando `--archive` restano quelli di #1042.
+Il confronto riusa le medesime copie temporanee senza acquisizioni, scritture
+private o pubblicazioni. Restano due worker senza credenziali e il limite
+di 600 secondi entro i 22 minuti del job. Per sospendere la prova aggiuntiva
+omettere il terzo marcatore. I primi due riproducono il comportamento di #1042.
+
+Sia il processo isolato sia il chiamante esigono l'impronta integrale di
+`series`, `summary` e `residue` di #1042, pari a
+`368377f321c5686d8193cdb6d3bce34d15b994695599659b8151308828b1719c`.
+Il chiamante verifica anche il risultato completo di registro e ricevute,
+`18d603589d46bf998010e7dbbadbbc9aa4cecda318bd163ef8bcaae7ccb165ba`.
+Qualunque discordanza rende la prova indisponibile. Nessun risultato parziale.
+
+Il riepilogo `Row precision` conserva la misura di #1042 e aggiunge solo
+`sections`. Richiedere `reviewed = 43`, `carried = 4`, `unchanged_veto = 80`.
+`advanced` indica se esistono geometrie aggiuntive e `measurement_sha256`
+vincola le mappe complete. Quando visibili, `geometry = 4682 + added`
+e `remaining_pages = 127 - added`. Le tre quantità restano nulle se il saldo
+positivo o il complemento fra gli effettivi ammissibili è tra uno e nove.
+La stessa protezione vale per una piccola differenza rispetto a insiemi
+già documentati, soltanto quando è verificata l'inclusione in uno dei due
+versi. La sola vicinanza numerica ai 17 casi di sezione ripetuta non prova
+alcuna inclusione. Il nuovo riepilogo omette ogni ripartizione per causa,
+gruppo e territorio. Nessuna coordinata, valore individuale o indicatore
+di appartenenza interno viene riportato nel log.
+
+Le [prove sintetiche](../../tests/test_fiscal_row_sections.py) verificano
+anche l'invarianza all'ordine, lo scarto di gruppi incompleti, le collisioni,
+i saldi oscurati e l'impronta precedente. Ripetere il comando di test indicato
+sopra. Per misurare gli originali serve l'esecuzione protetta sulla revisione
+integrata. Il nuovo blocco non cambia i conteggi importati dal cruscotto.

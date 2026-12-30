@@ -109,6 +109,36 @@ The old history remains immutable and available to the existing workers.
 Neither a resource timestamp nor this bounded report replaces the five-file
 live verification, source-specific evidence, or publication approval.
 
+### Fogli condivisi di Lodi · [#225](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225)
+
+L'esito `review_pinned_csv_redirect` attribuisce l'orario del controllo alla
+risorsa di ciascun ruolo. Richiede entrambe le serie ordinarie nel catalogo,
+un controllo completo e un reindirizzamento HTTPS ammesso dallo stesso robot,
+con identificativo del foglio e query invariati. Ogni CSV deve corrispondere
+per formato, dimensione e SHA-256 al proprio profilo privato
+[`reviewed_mutable`](../../src/white_list_archive/parsers/reviewed_mutable.py).
+L'indice deve contenere due ricevute distinte, una per ruolo, univoche
+nella finestra del controllo. Le ripetizioni precedenti restano nello storico.
+Se manca una prova, i reindirizzamenti restano in `check_redirect`.
+
+Prima di valutare un aggiornamento controllare la pagina ufficiale, rileggere
+ricevute e originali nel processo protetto e verificare separatamente date e
+contenuto. La classificazione usa solo i metadati. Non apre la procedura degli
+allegati sostitutivi, non attribuisce una nuova edizione e non modifica i
+prodotti pubblici. Per riprodurre i conteggi della selezione di base sullo
+stato congelato, con l'oggetto Git disponibile localmente, eseguire
+
+```sh
+git show 2c4fe9b0f3f92e2a49f594d33f7b9dbbf066bd7a:state.json | PYTHONPATH=src:scripts python -c '
+import json, sys
+from pathlib import Path
+from refresh_queue import current
+result = current(json.loads(Path("data/monitoring/national_coverage.json").read_bytes()), json.load(sys.stdin))
+print(result["series"], result["checks"], result["updates_verified"])
+print(sum(bool(s["resource_last_checked_at"]) for s in result["series_checks"]))
+'
+```
+
 ### Remaining changed URLs after the 18 December company update
 
 The [protected comparison](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688) found seven changed originals requiring inspection at the selected URLs. The four Biella and Como pages reproduced the latest trial records. Check the two Aosta attachments and the Milano combined list separately in `selected_refresh.profiles`.

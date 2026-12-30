@@ -14,6 +14,7 @@ CODE = "493953deba81b05bedb43168b60266f1772e3974"
 STATE = "2c4fe9b0f3f92e2a49f594d33f7b9dbbf066bd7a"
 REPOSITORY = "colazeta/italian-anti-mafia-whitelist"
 MARKER = "[seven-positions]"
+CELL_MARKER = "[seven-cells]"
 ROLES = ("listed", "applicant")
 SAFE_ENV = {"PATH": "/usr/bin:/bin", "LC_ALL": "C.UTF-8"}
 LIMITS = (2_000_000, 2_000_000)
@@ -185,18 +186,25 @@ def _check_data(meta, chunks):
                 raise ValueError("Invalid original")
 
 
-def _measure(owner, meta, chunks):
+def _measure(owner, meta, chunks, *, cells=False):
     from fiscal_seven_rows import compare
 
     _check(owner, meta)
     _check_data(meta, chunks)
-    layouts, result = compare(owner, PAIRS[owner].observed, meta, chunks)
+    if cells:
+        from fiscal_seven_cells import Observer
+
+        with Observer(owner, chunks) as monitor:
+            layouts, result = compare(owner, PAIRS[owner].observed, meta, chunks, observer=monitor)
+    else:
+        layouts, result = compare(owner, PAIRS[owner].observed, meta, chunks)
     if digest(layouts) != PAIRS[owner].grids:
         return "grid_drift"
-    return _validate(owner, result)
+    result = _validate(owner, result)
+    return [result, monitor.report(layouts, result)] if cells else result
 
 
-def _child(owner):
+def _child(owner, *, cells=False):
     import resource
 
     resource.setrlimit(resource.RLIMIT_AS, (1024 * 1024**2,) * 2)
@@ -220,29 +228,40 @@ def _child(owner):
         raise ValueError("Trailing input")
     logging.disable(logging.CRITICAL)
     with open(os.devnull, "w") as stream, redirect_stdout(stream), redirect_stderr(stream):
-        result = _measure(owner, meta, chunks)
+        result = _measure(owner, meta, chunks, cells=cells)
     print(json.dumps(result, sort_keys=True))
 
 
-def _compare(owner, meta, chunks):
+def _compare(owner, meta, chunks, *, cells=False):
     _check(owner, meta)
     _check_data(meta, chunks)
     data = json.dumps(meta).encode() + b"\n"
     if len(data) > 8192:
         raise ValueError("Oversize envelope")
-    done = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), "--read", owner],
+    mode = "--read-cells" if cells else "--read"
+    done = subprocess.run([sys.executable, "-I", str(Path(__file__).resolve()), mode, owner],
                           input=data + b"".join(v for role in ROLES for v in chunks[role]),
                           env=SAFE_ENV, timeout=215, check=True, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
     if len(done.stdout) > 4096:
         raise ValueError("Reader output limit")
     result = json.loads(done.stdout)
+    if cells and result != "grid_drift":
+        from fiscal_seven_cells import checked_pair
+
+        if type(result) is not list or len(result) != 2:
+            raise ValueError("Invalid pair envelope")
+        prior = _validate(owner, result[0])
+        return prior, checked_pair(owner, result[1], prior)
     return result if result == "grid_drift" else _validate(owner, result)
 
 
-def run(store):
+def run(store, *, cells=False):
     previous = logging.root.manager.disable
     logging.disable(logging.CRITICAL)
     results = dict.fromkeys(PAIRS, "index_hold")
+    extra = {}
+    if cells:
+        from fiscal_seven_cells import TARGETS, supplement
     try:
         with open(os.devnull, "w") as stream, redirect_stdout(stream), redirect_stderr(stream):
             try:
@@ -264,14 +283,22 @@ def run(store):
                         chunks[role] = (pages[landing["url"]], _read(store, pdf))
                     _check_data(meta, chunks)
                     results[owner] = "reader_hold"
-                    data = _compare(owner, meta, chunks)
+                    if cells and owner in TARGETS:
+                        data = _compare(owner, meta, chunks, cells=True)
+                        if data != "grid_drift":
+                            data, extra[owner] = data
+                    else:
+                        data = _compare(owner, meta, chunks)
                     results[owner] = data if data == "grid_drift" else _validate(owner, data)
                 except (Exception, SystemExit):
                     continue
     finally:
         logging.disable(previous)
-    return dict(scope="ruled_pairs_162065571803", state_revision=STATE, results=results, dates_assigned=0,
-                approvals=0, publications=0, archive_writes=0, quarantine_changes=0)
+    report = dict(scope="ruled_pairs_162065571803", state_revision=STATE, results=results, dates_assigned=0,
+                  approvals=0, publications=0, archive_writes=0, quarantine_changes=0)
+    if cells:
+        return report, supplement(report, extra) if _complete(report) else None
+    return report
 
 
 def _complete(result):
@@ -290,29 +317,41 @@ def _complete(result):
     return complete
 
 
-def main():
+def main(*, cells=False):
     from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
     from review_current_holds import _trusted
 
     previous = logging.root.manager.disable
     logging.disable(logging.CRITICAL)
     try:
-        if os.getenv("GITHUB_REPOSITORY") != REPOSITORY or not _trusted(MARKER):
+        marker = CELL_MARKER if cells else MARKER
+        if os.getenv("GITHUB_REPOSITORY") != REPOSITORY or not _trusted(marker):
             return 1
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
         if (event["repository"]["full_name"] != REPOSITORY or event["ref"] != "refs/heads/main"
                 or event["after"] != os.environ["GITHUB_SHA"]
-                or event["head_commit"]["message"].split().count(MARKER) != 1
+                or event["head_commit"]["message"].split().count(marker) != 1
+                or (cells and MARKER in event["head_commit"]["message"])
                 or subprocess.check_output(["git", "rev-parse", "HEAD"], timeout=10).decode().strip() != event["after"]):
             return 1
         with open(os.devnull, "w") as stream, redirect_stdout(stream), redirect_stderr(stream):
             cfg = StoreConfig.from_env()
-            result = run(EvidenceStore(client_for(cfg), cfg))
+            store = EvidenceStore(client_for(cfg), cfg)
+            if cells:
+                from fiscal_seven_cells import encode
+
+                result, extra = run(store, cells=True)
+                detail = encode(result, extra)
+            else:
+                result = run(store)
             complete = _complete(result)
             message = json.dumps(result, sort_keys=True, separators=(",", ":"))
             if len(message) > 12000:
                 raise ValueError("Report bound")
         print("seven_positions_review", message)
+        if cells:
+            print("seven_cells_review", detail or "unavailable")
+            complete = complete and bool(detail)
         return int(not complete)
     except (Exception, SystemExit):
         print("seven_positions_review unavailable")
@@ -322,12 +361,12 @@ def main():
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 3 and sys.argv[1] == "--read":
+    if len(sys.argv) == 3 and sys.argv[1] in {"--read", "--read-cells"}:
         try:
-            _child(sys.argv[2])
+            _child(sys.argv[2], cells=sys.argv[1] == "--read-cells")
         except (Exception, SystemExit):
             raise SystemExit(1) from None
-    elif len(sys.argv) == 1:
-        raise SystemExit(main())
+    elif sys.argv[1:] in ([], ["--cells"]):
+        raise SystemExit(main(cells=len(sys.argv) == 2))
     else:
         raise SystemExit(1)
