@@ -11,12 +11,15 @@ const linkedPages=Object.keys(consultation).length;
 const linkedCards=Object.values(consultation).reduce((a,b)=>a+b,0);
 const pageLink=key=>'data/consultazione/'+key+'.html';
 if(minimalData.consultation){
-  assert.equal(minimalData.consultation.sha256,'fb64f8c64f8ce8a7d19803f2aaf07f65ecdce24c7e25460a0137bf9c2150fb64');
-  assert.equal(linkedCards,182);
+  assert.equal(minimalData.consultation.sha256,'f9a790dc6b51e493291a6588d735bff64ec82034585f64b58cbbf891a9ba8e04');
+  assert.equal(linkedCards,194);
   assert.equal(consultation['varese-listed-observed-20261226'],43);
   assert.equal(consultation['vicenza-listed-observed-20261228'],38);
-  assert.ok(linkedPages>2&&Object.keys(consultation).every(k=>
-    /^(varese|vicenza|mantova|latina|sondrio|la-spezia)-/.test(k)));
+  assert.equal(consultation['latina-observed-20261225'],49);
+  assert.equal(consultation['mantova-listed-observed-20261226'],24);
+  assert.equal(consultation['sondrio-listed-observed-20261226'],28);
+  assert.ok(linkedPages>5&&Object.keys(consultation).every(k=>
+    /^(varese|vicenza|mantova|latina|sondrio|terni|vibo-valentia|rovigo|verona|ragusa|novara|vercelli|trieste|verbano-cusio-ossola|siena|isernia|la-spezia)-/.test(k)));
   assert.ok(Object.entries(consultation).every(([key,count])=>Number.isSafeInteger(count)&&count>=10&&
     nationalData.series.some(s=>s.source_key===key&&s.coverage==='documentary_only'&&s.date_basis==='observation')&&
     !corporateSeries.some(s=>s.key===key)));
@@ -314,7 +317,7 @@ async function checkCorporateBoundary(page){
       await page.locator('#q-place').fill('Rovigo');
       assert.equal(await page.locator('#q-results details').count(),1);
       await page.locator('#q-results summary').click();
-      assert.equal(await page.locator('#q-results a').getAttribute('href'),'#registry/rovigo');
+      assert.equal(await page.locator('#q-results a:not(.consultation-link)').getAttribute('href'),'#registry/rovigo');
       assert.match(await page.locator('#q-results').innerText(),/285 presenze[\s\S]*42 presenze|42 presenze[\s\S]*285 presenze/);
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.route('**/robot-state/qualita*',route=>route.fulfill({status:404,body:''}));

@@ -471,39 +471,55 @@ function registerNotice(title,content,confirmLabel='',onConfirm=null,onDismiss=n
 function consultationCounts(national,minimal){
   if(!Object.hasOwn(minimal,'consultation'))return new Map();
   const proof=minimal.consultation;
-  if(!proof||Object.keys(proof).length!==2||proof.sha256!=='fb64f8c64f8ce8a7d19803f2aaf07f65ecdce24c7e25460a0137bf9c2150fb64'||
+  if(!proof||Object.keys(proof).length!==2||proof.sha256!=='f9a790dc6b51e493291a6588d735bff64ec82034585f64b58cbbf891a9ba8e04'||
      !proof.counts||typeof proof.counts!=='object'||Array.isArray(proof.counts))throw Error('consultation');
   const editions=new Map([
-    ['la-spezia-listed-observed-20261226',[65,'ba0726931dd0d5d1bb7ad8b0ebcca021bb08c01646aa93a7eea8158401143d98']],
-    ['latina-listed-observed-20261226',[41,'d9adc0f12df6ae0426b59768548bba1d7a7c9be976472393dfe9d94eee957d64']],
-    ['latina-observed-20261225',[202,'46d88a802bac3664f30bcff6f714f02420cdd987523db03517a480561ca9f764']],
-    ['mantova-listed-observed-20261226',[222,'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826']],
-    ['mantova-observed-20261226',[44,'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826']],
-    ['sondrio-listed-observed-20261226',[132,'2536401fdb6a8991060dd62fa34988d616a9ed50f5fa4530fca61d35aaf25532']],
-    ['sondrio-observed-20261226',[27,'ffe38a0973a4a2842a9cdd1d625d197cb76e65bbd74f7a23cb3afdb7784a9325']],
-    ['varese-listed-observed-20261226',[199,'887fc1b34da457f43db23409250e9e3c4e228e5e3065435eac119b572886a2b0']],
-    ['vicenza-listed-observed-20261228',[265,'f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5']]
+    ['isernia-observed-20261226',[42,'5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b','listed','isernia','raw']],
+    ['la-spezia-listed-observed-20261226',[65,'ba0726931dd0d5d1bb7ad8b0ebcca021bb08c01646aa93a7eea8158401143d98','listed','la-spezia','raw']],
+    ['la-spezia-observed-20261226',[13,'c1b8b81d88f283e74ddde34735a4753938aff464d9de40afb98472f1baa07bb7','applicant','la-spezia','raw']],
+    ['latina-listed-observed-20261226',[41,'d9adc0f12df6ae0426b59768548bba1d7a7c9be976472393dfe9d94eee957d64','listed','latina','raw']],
+    ['latina-observed-20261225',[202,'46d88a802bac3664f30bcff6f714f02420cdd987523db03517a480561ca9f764','applicant','latina','raw']],
+    ['mantova-listed-observed-20261226',[222,'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826','listed','mantova','raw']],
+    ['mantova-observed-20261226',[44,'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826','applicant','mantova','raw']],
+    ['novara-listed-observed-20261226',[10,'db8376d3a4fc4994e77f1f6261b482753eba7d2325b66513df6b04e0cd09c6e4','listed','novara','raw']],
+    ['novara-observed-20261221',[244,'7374d30bc6d5b7391bc19782b1c0890cfd9cd5a26176bda4739b335b04709edc','applicant','novara','raw']],
+    ['ragusa-listed-observed-20261226',[209,'82dae9514e4315dc72e7fdf4e136ee1fda480fae55885d08acd88e65dff9089a','listed','ragusa','bundle']],
+    ['ragusa-observed-20261221',[42,'f51cb53be28188402e66bb7c8e6a4a71679af32e2e4e70f83e1ef65057cfe8e5','applicant','ragusa','raw']],
+    ['rovigo-applicant-observed-20261226',[42,'0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa','applicant','rovigo','raw']],
+    ['rovigo-observed-20261226',[285,'35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e','listed','rovigo','raw']],
+    ['siena-observed-20261226',[14,'219f281e59707e60301674589ded240346e462fd5b016a06b77288c07bbc6dc7','listed','siena','raw']],
+    ['sondrio-listed-observed-20261226',[132,'2536401fdb6a8991060dd62fa34988d616a9ed50f5fa4530fca61d35aaf25532','listed','sondrio','raw']],
+    ['sondrio-observed-20261226',[27,'ffe38a0973a4a2842a9cdd1d625d197cb76e65bbd74f7a23cb3afdb7784a9325','applicant','sondrio','raw']],
+    ['terni-observed-20261221',[383,'968ea88fe9c5f0e0d011fdb14982d703be2f2075ce21bda1162b33b72f58f494','listed','terni','raw']],
+    ['trieste-observed-20261226',[39,'a3dcb7c53d445acccdd5aea389f170d376be327257f16588de8a80b03f9ecfeb','listed','trieste','raw']],
+    ['varese-listed-observed-20261226',[199,'887fc1b34da457f43db23409250e9e3c4e228e5e3065435eac119b572886a2b0','listed','varese','semantic']],
+    ['verbano-cusio-ossola-observed-20261226',[73,'b4b778d73dc4c9fe785af68b48317b3a18397302b02020f0d52abe642a1890e5','applicant','verbano-cusio-ossola','raw']],
+    ['vercelli-observed-20261226',[85,'33862dbee87e6855998f05520cfe268b46661dc1144e6971ae11872a23898e43','listed','vercelli','raw']],
+    ['verona-observed-20261226',[214,'774a31905ccbd3b009020e7652e372be46af216f7dc77d6400d6a053d7db935c','applicant','verona','raw']],
+    ['vibo-valentia-listed-observed-20261228',[116,'c67974a32b01912eec72d13b76e0cfa50f51ea6b9476848b91d105611f4017fc','listed','vibo-valentia','raw']],
+    ['vibo-valentia-observed-20261226',[218,'b394df6b6bb28e6268cfa5678741605e3189b9b04010b1a9884fc2debfdb8361','applicant','vibo-valentia','raw']],
+    ['vicenza-listed-observed-20261228',[265,'f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5','listed','vicenza','raw']]
   ]);
   const counts=new Map(Object.entries(proof.counts));
   let total=0;
   for(const [key,count] of counts){
     const pin=editions.get(key),source=national.series.find(s=>s.source_key===key);
     if(!pin||!source||!Number.isSafeInteger(count)||count<10||count>pin[0])throw Error('consultation scope');
-    const role=key.includes('-listed-observed-')?'listed':'applicant';
+    const role=pin[2];
     const status=role==='listed'?'documented_listing':'documented_request';
     const group=minimal.series[key],remaining=pin[0]-count;
     if(source.coverage!=='documentary_only'||source.date_basis!=='observation'||source.presences!==pin[0]||
        source.sha256!==pin[1]||source.population_scope!==role||source.register_key!==source.authority_key+'-white-list'||
-       source.authority_key!==key.split(role==='listed'?'-listed-observed-':'-observed-')[0]||
+       source.authority_key!==pin[3]||
        source.reference_date!==group.date||source.reference_date!=='2026-12-'+key.slice(-2)||
-       source.digest_basis!==(source.authority_key==='varese'?'semantic':'raw')||
+       source.digest_basis!==pin[4]||
        !/^https:\/\/prefettura\.interno\.gov\.it\/[^?#]+$/.test(source.source_url)||
        !group.cells||typeof group.cells!=='object'||Array.isArray(group.cells)||
        Object.keys(group.cells).length!==(remaining?1:0)||
        remaining&&(remaining<10||group.cells[status]!==remaining))throw Error('consultation balance');
     total+=count;
   }
-  if(total!==182)throw Error('consultation total');
+  if(total!==194)throw Error('consultation total');
   return counts;
 }
 
@@ -977,7 +993,7 @@ function drawOverview(minimal){
       ${measure('Autorità con dati / censite',fmt(available.length)+' / '+fmt(rows.length),'#prefectures')}
     </dl>
     <p class="overview-note">Imprese distinte non calcolate. Una stessa impresa può comparire più volte.
-      ${minimal.consultation?'Il totale comprende 182 schede consultabili <a href="#quality">per elenco</a>, escluse dalla ricerca per nome e dai file dell’indice.':''}
+      ${minimal.consultation?'Il totale comprende 194 schede consultabili <a href="#quality">per elenco</a>, escluse dalla ricerca per nome e dai file dell’indice.':''}
     </p>
     <p class="overview-note" id="overview-coverage">Copertura del registro selezionato: <strong>${fmt(integral)} integrali</strong> · <strong>${fmt(partial)} parziali</strong>.
       Non attesta la completezza o l’attualità delle fonti ufficiali. <a href="#quality">Verifiche di copertura</a></p>
@@ -1399,7 +1415,7 @@ async function showAccessBalance(host){
       <div>Minimizzate<b>${fmt(minimal.minimal)}</b></div>
       <div>Consultabilità<b>${rate}</b></div></div>
       <p>${rows.filter(r=>r.total>r.hidden).length} autorità su ${rows.length} hanno schede individuali. In ${residual} restano posizioni minimizzate.</p>
-      ${minimal.consultation?'<p>182 schede si consultano per elenco. Le denominazioni restano fuori dalla ricerca nazionale e dai file dell’indice.</p>':''}
+      ${minimal.consultation?'<p>194 schede si consultano per elenco. Le denominazioni restano fuori dalla ricerca nazionale e dai file dell’indice.</p>':''}
       <div class="toolbar q-find"><label for="q-place">Autorità</label>
       <input type="search" id="q-place" autocomplete="off" placeholder="Cerca per nome">
       <label><input id="q-residual" type="checkbox"> Solo con posizioni minimizzate</label>

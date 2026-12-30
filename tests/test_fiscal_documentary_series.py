@@ -83,3 +83,29 @@ def test_separate_roles_protected_groups_and_receipt(population, monkeypatch):
     monkeypatch.setattr(series.columns, "_documents", lambda *_: [])
     with pytest.raises(ValueError):
         series.project(None, raw, current, targets, obs, checks, set(), set())
+
+
+def test_complete_cells_keep_untyped_numbers_separate_from_holds_and_composites():
+    current, rows = [], []
+    for area, invalid in (("rovigo", 1), ("vibo-valentia", 3), ("novara", 6), ("ragusa", 0)):
+        for source in audit.depth.groups(area):
+            current.append(source)
+            for i in range(source["presences"]):
+                if area == "rovigo" and source["population_scope"] == "applicant" and i < 5:
+                    rows.append(dict(source, name="Test", fiscal_hold="documentary"))
+                    continue
+                value = number(len(rows)+1)
+                if invalid:
+                    value = "00000000000"
+                    invalid -= 1
+                elif area == "ragusa" and not i:
+                    value += " | " + number(2026)
+                rows.append(dict(source, name="Test", identifier_field_raw=value))
+    before = deepcopy(rows)
+    result = series._single_cells(current, rows)
+    assert rows == before
+    metrics = series.fiscal_audit.measure(result)
+    assert [metrics[k] for k in ("structured", "recoverable", "cf_valid", "vat_valid", "held_documentary")] == [
+        1149, 2, 0, 0, 5]
+    with pytest.raises(ValueError):
+        series._single_cells(current, rows[:-1])

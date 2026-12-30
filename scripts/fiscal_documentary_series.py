@@ -68,6 +68,45 @@ def national(store, current, supplement):
     _require(not any(expected.values()) and len(projected) == counts["structured"] == counts["valid_rows"]
              == counts["confirmed_single"] == 1197 and counts["cf_valid"] == 199
              and counts["vat_valid"] == 65 and counts["mixed_number_valid"] == 933)
+    return _single_cells(current, result)
+
+
+def _single_cells(current, rows):
+    """Measure only whole, already verified fields from the two paired replays."""
+    # fiscal_final and fiscal_remaining bind these source keys to the archived
+    # documents before producing any rows. No tokenisation of composite cells.
+    anchors = {"rovigo": (327, 321, 5), "vibo-valentia": (334, 331, 0),
+               "novara": (254, 248, 0), "ragusa": (251, 251, 0)}
+    selected = {s["source_key"]: s for s in current if s["authority_key"] in anchors}
+    if not selected:
+        return rows
+    _require(len(selected) == 8)
+    batches = defaultdict(list)
+    result = []
+    for row in rows:
+        key = row["source_key"]
+        if key in selected:
+            source = selected[key]
+            _require(source.items() <= row.items() and source["coverage"] == "documentary_only"
+                     and "identifiers" not in row and "verified_fiscal_columns" not in row)
+            batches[source["authority_key"]].append(row)
+            if "fiscal_hold" in row:
+                _require(source["authority_key"] == "rovigo" and source["population_scope"] == "applicant"
+                         and row["fiscal_hold"] == "documentary" and "identifier_field_raw" not in row)
+            else:
+                value = row["identifier_field_raw"]
+                if companies.valid_number(value) or fiscal_audit.valid_cf(value):
+                    row = dict(row, identifiers=[value])
+        result.append(row)
+    _require(Counter(r["source_key"] for batch in batches.values() for r in batch)
+             == {k: s["presences"] for k, s in selected.items()})
+    for area, (size, valid, held) in anchors.items():
+        before = fiscal_audit.measure(batches[area])
+        after = fiscal_audit.measure([r for r in result if r["authority_key"] == area])
+        _require((before["rows"], before["valid_rows"], before["held_documentary"]) == (size, valid, held)
+                 and after["structured"] == after["confirmed_single"] == valid-after["recoverable"]
+                 and all(after[k] == v for k, v in before.items() if k not in
+                         {"structured", "confirmed_single", "distinct_confirmed", "raw_only", "recoverable"}))
     return result
 
 

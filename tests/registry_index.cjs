@@ -31,20 +31,20 @@ async function checkConsultation(browser){
   const page=await browser.newPage({viewport:{width:1280,height:900},locale:'it-IT',serviceWorkers:'block'});
   const indexed=[24,4].map((total,i)=>({...series[i],label:i?'Prefettura di Zulu':'Prefettura di Alfa',
     rows:series[i].rows.slice(0,total),total}));
-  const listed='mantova-listed-observed-20261226',request='mantova-observed-20261226',date='2026-12-26';
-  const document={authority_key:'mantova',authority_name:'Prefettura di Mantova',register_key:'mantova-white-list',
+  const listed='rovigo-observed-20261226',request='rovigo-applicant-observed-20261226',date='2026-12-26';
+  const document={authority_key:'rovigo',authority_name:'Prefettura di Rovigo',register_key:'rovigo-white-list',
     coverage:'documentary_only',date_basis:'observation',reference_date:date,digest_basis:'raw',
-    source_url:'https://prefettura.interno.gov.it/it/prefetture/mantova/prova'};
-  const national={schema_version:1,authorities:3,partial_authorities:1,total:294,latest:date,series:[
+    source_url:'https://prefettura.interno.gov.it/it/prefetture/rovigo/prova'};
+  const national={schema_version:1,authorities:3,partial_authorities:1,total:355,latest:date,series:[
     ...indexed.map(s=>({source_key:s.key,authority_key:s.authority,authority_name:s.label,register_key:s.register,
       population_scope:s.population,reference_date:s.date,date_basis:'source_reference',presences:s.total,source_url:s.url})),
-    {...document,source_key:listed,population_scope:'listed',presences:222,sha256:'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826'},
-    {...document,source_key:request,population_scope:'applicant',presences:44,sha256:'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826'}
+    {...document,source_key:listed,population_scope:'listed',presences:285,sha256:'35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e'},
+    {...document,source_key:request,population_scope:'applicant',presences:42,sha256:'0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa'}
   ]};
-  const minimal={schema_version:1,corporate:210,minimal:84,series:{
+  const minimal={schema_version:1,corporate:222,minimal:133,series:{
     ...Object.fromEntries(indexed.map(s=>[s.key,{date:s.date,cells:{}}])),
-    [listed]:{date,cells:{documented_listing:84}},[request]:{date,cells:{}}},
-    consultation:{sha256:'fb64f8c64f8ce8a7d19803f2aaf07f65ecdce24c7e25460a0137bf9c2150fb64',counts:{[listed]:138,[request]:44}}};
+    [listed]:{date,cells:{documented_listing:133}},[request]:{date,cells:{}}},
+    consultation:{sha256:'f9a790dc6b51e493291a6588d735bff64ec82034585f64b58cbbf891a9ba8e04',counts:{[listed]:152,[request]:42}}};
   const data=new Map([['companies',{schema_version:1,series:indexed}],['presenze',national],['minime',minimal],['robots',{robots:[]}]]
     .map(([key,value])=>[new URL('data/'+key+'.json',url).href,value]));
   let errors=0;
@@ -56,36 +56,36 @@ async function checkConsultation(browser){
     if(!target.startsWith(url.href)||target.includes('/data/')){errors++;return route.abort()}
     return route.continue();
   });
-  await page.goto(url.href+'#registry/mantova');
+  await page.goto(url.href+'#registry/rovigo');
   await page.locator('#pos-list .consultation-card').first().waitFor();
-  assert.equal(await page.locator('#pos-count').innerText(),'266 presenze · 3 righe compatte');
+  assert.equal(await page.locator('#pos-count').innerText(),'327 presenze · 3 righe compatte');
   for(const selector of ['#pos-coverage .consultation-link','.national-series .consultation-link','#pos-list .consultation-card'])
     assert.deepEqual(await page.locator(selector).evaluateAll(links=>links.map(a=>a.getAttribute('href')).sort()),
-      [listed,request].map(key=>'data/consultazione/'+key+'.html'));
+      [listed,request].sort().map(key=>'data/consultazione/'+key+'.html'));
   await page.locator('#company-series').selectOption(request);
-  assert.equal(await page.locator('#pos-count').innerText(),'44 presenze · 1 riga');
+  assert.equal(await page.locator('#pos-count').innerText(),'42 presenze · 1 riga');
   assert.equal(await page.locator('#pos-list details').count(),0);
   assert.ok(await page.locator('#company-csv').isDisabled());
   await page.locator('#national-authority').selectOption('all');
   await page.locator('#pos-extra > summary').click();
   const kind=page.locator('#pos-kind');
-  for(const [selection,totals] of [['consultation','182 presenze · 2 righe'],['minimal','84 risultati'],
-      ['company','28 risultati'],['all','294 presenze · 114 righe']]){
+  for(const [selection,totals] of [['consultation','194 presenze · 2 righe'],['minimal','133 risultati'],
+      ['company','28 risultati'],['all','355 presenze · 163 righe']]){
     await kind.selectOption(selection);
     assert.equal(await page.locator('#pos-count').getAttribute('title'),totals);
   }
   await page.locator('#pos-extra > summary').click();
-  await page.locator('#pos-query').fill('mantova');
+  await page.locator('#pos-query').fill('rovigo');
   assert.equal(await page.locator('#pos-list .consultation-card').count(),0);
   assert.ok(await page.locator('#company-csv').isDisabled());
   await page.locator('#pos-query').clear();
   await page.locator('[data-sort="authority backward"]').click();
-  // Traverse both documentary groups, including the 84 expanded rows.
+  // Traverse both documentary groups, including the 133 expanded rows.
   await page.locator('#pos-list summary').nth(23).click();
   const dialog=page.locator('dialog.dossier[open]');
   await dialog.locator('[data-next]').click();
   assert.equal(await dialog.locator('.file-footer small').innerText(),'25 di 28');
-  assert.equal(await page.locator('#pos-page').inputValue(),'5');
+  assert.equal(await page.locator('#pos-page').inputValue(),'7');
   await dialog.locator('[data-prev]').click();
   assert.equal(await dialog.locator('.file-footer small').innerText(),'24 di 28');
   await page.keyboard.press('Escape');
@@ -97,8 +97,8 @@ async function checkConsultation(browser){
     (n,m)=>m.consultation.counts[listed]=9,
     (n,m)=>m.consultation.counts.extra=10,
     (n,m)=>m.series[listed].cells.documented_listing++,
-    (n,m)=>{m.consultation.counts[request]=43;m.series[request].cells.documented_request=1;
-      m.consultation.counts[listed]=139;m.series[listed].cells.documented_listing=83},
+    (n,m)=>{m.consultation.counts[request]=41;m.series[request].cells.documented_request=1;
+      m.consultation.counts[listed]=153;m.series[listed].cells.documented_listing=132},
     n=>n.series.at(-1).sha256='a'.repeat(64),
     n=>n.series.at(-1).population_scope='listed',
     (n,m)=>{delete m.consultation.counts[request]}

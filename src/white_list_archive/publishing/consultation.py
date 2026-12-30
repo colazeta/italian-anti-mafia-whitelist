@@ -14,11 +14,13 @@ FIRST = Path("docs/publication/consultazione/2026-12-29.md")
 FIRST_SHA = "e0f0b0634579a770e7a28b0e472431e41a2aa75fdda104dab55e94ce0f7cd752"
 SECOND = Path("docs/publication/consultazione/2026-12-30.md")
 SECOND_SHA = "a72ddeb24cdccd2ccbf90472d00f95c3448807860f3f7cec0feccc065dd0a233"
-REVIEW = Path("docs/publication/consultazione/2026-12-30-serie.md")
-REVIEW_SHA = "ecd5f0f40b49417d30e08ac245b2cc7f61d3290ae33479a0242aca74de472a26"
-RECEIPT = "fb64f8c64f8ce8a7d19803f2aaf07f65ecdce24c7e25460a0137bf9c2150fb64"
-SIZE = 40759
-COUNT = 182
+THIRD = Path("docs/publication/consultazione/2026-12-30-serie.md")
+THIRD_SHA = "ecd5f0f40b49417d30e08ac245b2cc7f61d3290ae33479a0242aca74de472a26"
+REVIEW = Path("docs/publication/consultazione/2026-12-30-dossier.md")
+REVIEW_SHA = "b5303556381881b77621cf44641419f7336d3018cd2dfd20103a1c90ac9f437f"
+RECEIPT = "f9a790dc6b51e493291a6588d735bff64ec82034585f64b58cbbf891a9ba8e04"
+SIZE = 43593
+COUNT = 194
 NATIONAL = "3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09"
 INDEX = "9979542168bc86255434b5813adc9afc1db81d6de8840666e505d1a68847f8fc"
 BASE = "5e9b130d4217fb3b1bb024380bf5588ecec9128428ad8062babaf876c4da6c6a"
@@ -38,6 +40,7 @@ def authorised():
     if ACTIVE:
         _require(FIRST.is_file() and not FIRST.is_symlink() and sha256(FIRST.read_bytes()).hexdigest() == FIRST_SHA)
         _require(SECOND.is_file() and not SECOND.is_symlink() and sha256(SECOND.read_bytes()).hexdigest() == SECOND_SHA)
+        _require(THIRD.is_file() and not THIRD.is_symlink() and sha256(THIRD.read_bytes()).hexdigest() == THIRD_SHA)
         _require(REVIEW.is_file() and not REVIEW.is_symlink())
         decision = REVIEW.read_bytes()
         _require(sha256(decision).hexdigest() == REVIEW_SHA and 0 < SIZE <= LIMIT
