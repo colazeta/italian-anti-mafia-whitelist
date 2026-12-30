@@ -40,7 +40,7 @@ PROFILE = "0b73b8dcb4d7f93d7fe841041a40923b21aeb69e8fc59cd3472f9dd1bf5eed11"
 ZERO = dict(dates_assigned=0, approvals=0, publications=0, archive_writes=0, quarantine_changes=0)
 BAD = re.compile(r"[\x00-\x1f\ufffd\ue000-\uf8ff]|\(cid:\d+\)")
 KINDS = {"text_tail", "dated_sectors", "combined", "caption", "other", "mixed", "review"}
-OPENING_STAGES = {"readers", "geometry", "glyph", "literal", "word_boxes", "complete"}
+OPENING_STAGES = {"readers", "geometry", "glyph", "glyph_ink", "literal", "word_boxes", "complete"}
 DATE_STAGES = {"missing", "tokenization", "word_match", "calendar", "columns", "pairing", "complete"}
 LINE_FAILURES = ("no_text", "intrusion", "glyph", "missing", "repeated", "displaced", "readback",
                  "left_intrusion")
@@ -441,12 +441,55 @@ def _opening_stage(pages, flagged, complete):
     return "complete" if complete else "word_boxes"
 
 
-def _role(readings, pages):
+def _glyph_ink(raw, pages, flagged):
+    """A dark pixel in a shared word box cannot identify a character."""
+    import math
+    import pymupdf
+
+    seen = False
+    with pymupdf.open(stream=raw, filetype="pdf") as pdf:
+        if len(pdf) != len(pages[0]) or len(pdf) != len(pages[1]):
+            return False
+        for n in flagged:
+            a, b = (stream[n] for stream in pages)
+            page = pdf[n-1]
+            if (not a.flagged or not b.flagged or not a.intro or not f._aligned(a.intro, b.intro)
+                    or any(abs(page.rect.width - p.width) > .5 or abs(page.rect.height - p.height) > .5
+                           for p in (a, b))):
+                return False
+            pix = None
+            for left, right in zip(a.intro, b.intro, strict=True):
+                if left.page != n or right.page != n:
+                    return False
+                words, peers = ([f.Line(n, (w,)) for w in line.words] for line in (left, right))
+                if not f._aligned(words, peers):
+                    return False
+                for x, y in zip(words, peers, strict=True):
+                    if not (BAD.search(x.text) or BAD.search(y.text)):
+                        continue
+                    shared = pymupdf.Rect(x.box) & pymupdf.Rect(y.box)
+                    # Sample only whole pixels inside both top-left origin boxes.
+                    x0, y0 = math.ceil(shared.x0), math.ceil(shared.y0)
+                    x1, y1 = math.floor(shared.x1), math.floor(shared.y1)
+                    if not (0 <= x0 < x1 <= page.rect.width and 0 <= y0 < y1 <= page.rect.height):
+                        return False
+                    if pix is None:
+                        pix = page.get_pixmap(colorspace=pymupdf.csGRAY, alpha=False, annots=False)
+                    pixels = pix.samples_mv
+                    if not any(min(pixels[j*pix.stride+x0:j*pix.stride+x1]) < 128 for j in range(y0, y1)):
+                        return False
+                    seen = True
+    return seen
+
+
+def _role(readings, pages, raw=None):
     blocks, templates = _positions(readings)
     flagged = sorted({n for stream in pages for n, page in stream.items() if page.flagged})
     openings = [_opening(readings, pages, n, blocks, templates) for n in flagged]
     summary = _summary(openings)
     stage = _opening_stage(pages, flagged, summary["lead_readback"] == "checked")
+    if stage == "glyph" and raw is not None and _glyph_ink(raw, pages, flagged):
+        stage = "glyph_ink"
     return dict(**_ledger(readings, pages), **summary, opening_stage=stage,
                 ownership="review", verified_position="review")
 
@@ -456,7 +499,7 @@ def _measure(blobs):
     initial = old._measure(blobs, observer=capture)
     previous = dict(scope="cuneo_162065571803", state_revision=old.STATE, results=initial, **ZERO)
     _require(old._complete(previous) and old.digest(previous) == PROFILE)
-    results = {role: _role(*capture.pair(role)) for role in old.ROLES}
+    results = {role: _role(*capture.pair(role), raw=blobs[role]) for role in old.ROLES}
     return _validate(dict(method=METHOD, previous_job=JOB, previous_revision=REVISION, previous=previous,
                           results=results, **ZERO))
 

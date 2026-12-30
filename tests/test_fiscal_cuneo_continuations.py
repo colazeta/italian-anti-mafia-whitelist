@@ -591,3 +591,30 @@ def test_left_margin_requires_both_readers_without_assigning_an_owner(api, role,
     assert result["date_line"] == ("left_intrusion" if defect == "none" else "intrusion")
     assert result["ownership"] == result["verified_position"] == "review"
     assert readings == before
+
+
+@pytest.mark.parametrize("case", ("ink", "blank", "drift", "clean", "second_blank", "annotation"))
+def test_glyph_rendering_only_reports_shared_dark_pixels(api, case):
+    import pymupdf
+
+    with pymupdf.open() as pdf:
+        page = pdf.new_page(width=842, height=595)
+        box = pymupdf.Rect(50, 40, 70, 52)
+        if case == "annotation":
+            page.add_rect_annot(box).update()
+        elif case != "blank":
+            page.draw_rect(box, fill=(0, 0, 0))
+        raw = pdf.tobytes()
+
+    def stream(offset):
+        def line(top):
+            word = dict(x0=50+offset, x1=70+offset, top=top, bottom=top+12,
+                        text="ok" if case == "clean" or offset else "(cid:9)")
+            return api.f.Line(1, (word,))
+        intro = (line(40), line(70)) if case == "second_blank" else (line(40),)
+        return {1: api.Page(842, 595, intro, (), True)}
+
+    pages = (stream(0), stream(5 if case == "drift" else 1))
+    before = deepcopy(pages)
+    assert api._glyph_ink(raw, pages, [1]) is (case == "ink")
+    assert pages == before
