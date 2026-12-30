@@ -860,6 +860,17 @@ async function checkCorporateBoundary(page){
         assert.equal(await page.locator('#pos-query').isVisible(),false);
         assert.equal(await page.locator('.documentary-note').count(),1);
         if(key==='la-spezia')assert.match(await page.locator('.documentary-note').textContent(),/65 posizioni datate.*13 domande.*Copertura parziale/s);
+        const historyPanel=page.locator('#vicenza-history');
+        assert.equal(await historyPanel.count(),key==='vicenza'?1:0);
+        if(key==='vicenza'){
+          const [csv]=await Promise.all([page.waitForEvent('download'),historyPanel.locator('a[download]').click()]);
+          const rows=fs.readFileSync(await csv.path(),'utf8').trim().split('\n').slice(1);
+          assert.deepEqual(rows.map(line=>line.split(',').slice(0,3).join(',')),[
+            '2026-12-04,265,86','2026-12-10,263,90','2026-12-14,269,92','2026-12-21,266,91','2026-12-28,265,95']);
+          assert.deepEqual(await historyPanel.locator('tbody a').evaluateAll(a=>a.map(x=>x.href)),
+            rows.map(line=>line.split(',')[3]));
+          await csv.delete();
+        }
         if(key==='vicenza')assert.match(await page.locator('.documentary-note').textContent(),/265 posizioni verificate.*95 domande.*copertura parziale/s);
         if(key==='vibo-valentia')assert.match(await page.locator('.documentary-note').textContent(),/116 posizioni datate.*218 domande/s);
         if(key==='rovigo')assert.match(await page.locator('.documentary-note').textContent(),/285 iscrizioni verificate e 42 domande documentate.*Copertura parziale/);

@@ -158,6 +158,30 @@ def status_totals():
 POTENZA_HISTORY = re.compile(rb"^const POTENZA_HISTORY = (.+); // observed history$", re.M)
 
 
+VICENZA_HISTORY = re.compile(rb"^const VICENZA_HISTORY = (.+); // observed pairs$", re.M)
+
+
+def vicenza_history():
+    """Only independent, complete observation pairs. No addition to the current register."""
+    proof = 'https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52774738691/job/163348260089'
+    rows = [dict(day='2026-12-'+day, listed=n, applicant=m, proof=proof)
+            for day, n, m in [('04', 265, 86), ('10', 263, 90), ('14', 269, 92)]]
+    decision = json.loads((ROOT/'data/publication/documentary/vicenza-2026-12-28.json').read_bytes())
+    for key, day, n, m, url in [
+        ('supersedes', '2026-12-21', 266, 91,
+         'https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51959544116/job/160649426035'),
+        ('roles', '2026-12-28', 265, 95, decision['verification_url']),
+    ]:
+        pair = decision[key]
+        if (set(pair) != {'listed', 'applicant'} or not JOB.fullmatch(url)
+                or any(pair[role]['observations'] != count or pair[role].get('observed_on', decision['observed_on']) != day
+                       for role, count in [('listed', n), ('applicant', m)])):
+            raise ValueError('Unverified Vicenza comparison')
+        rows.append(dict(day=day, listed=n, applicant=m, proof=url))
+    rows[-1]['sha'] = {role: item['source_sha256'] for role, item in decision['roles'].items()}
+    return rows
+
+
 def potenza_history():
     stem = 'potenza-2026-12-13'
     pin = ('c64ba7bd3914d7b6d62d0b54367243a52fb64297f6f149ccb7850cec2b2bd039',
@@ -235,6 +259,10 @@ def refresh_status_totals():
     original = path.read_bytes()
     if len(STATUS_DATA.findall(original)) != 1:
         raise ValueError('Expected exactly one aggregate declaration')
+    if len(VICENZA_HISTORY.findall(original)) != 1:
+        raise ValueError('Missing Vicenza comparison')
+    original = VICENZA_HISTORY.sub(lambda _: b'const VICENZA_HISTORY = '+canonical(vicenza_history())
+                                     +b'; // observed pairs', original)
     if len(POTENZA_HISTORY.findall(original)) != 1:
         raise ValueError('Missing Potenza comparison')
     original = POTENZA_HISTORY.sub(lambda _: b'const POTENZA_HISTORY = '+canonical(potenza_history())
@@ -403,6 +431,9 @@ def validate(shell):
             or b'download="dettaglio-elenchi.csv"' not in shell['app.js']
             or b'download="occorrenze-documentali.csv"' not in shell['app.js']):
         raise ValueError('Unverified document occurrences or missing export')
+    if (VICENZA_HISTORY.findall(shell['app.js']) != [canonical(vicenza_history())]
+            or b'download="vicenza-osservazioni.csv"' not in shell['app.js']):
+        raise ValueError('Unverified Vicenza comparison')
     if (POTENZA_HISTORY.findall(shell['app.js']) != [canonical(potenza_history())]
             or b'download="potenza-osservazioni.csv"' not in shell['app.js']):
         raise ValueError('Unverified Potenza comparison')

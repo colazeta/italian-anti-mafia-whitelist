@@ -252,3 +252,13 @@ def test_even_repinned_marker_receipt_must_obey_the_aggregate_gate(monkeypatch, 
     monkeypatch.setattr(audit, 'VENEZIA_MARKER_PIN', audit.digest(audit.canonical(proof)))
     with pytest.raises(ValueError, match='Inconsistent Venezia marker'):
         audit.venezia_marker_row(proof, census, trial, pin)
+
+
+def test_vicenza_history_preserves_the_gap_and_rejects_changed_totals():
+    rows = audit.vicenza_history()
+    assert [r["day"] for r in rows] == ["2026-12-"+d for d in ("04", "10", "14", "21", "28")]
+    files = shell()
+    changed = [dict(rows[0], applicant=87), *rows[1:]]
+    files["app.js"] = files["app.js"].replace(audit.canonical(rows), audit.canonical(changed))
+    with pytest.raises(ValueError, match="Vicenza"):
+        audit.validate(files)
