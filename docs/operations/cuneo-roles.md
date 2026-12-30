@@ -193,3 +193,17 @@ Per sospendere il confronto omettere il marcatore aggiuntivo.
 ```sh
 PYTHONPATH=src python -m pytest -q tests/test_fiscal_cuneo_continuations.py tests/test_fiscal_cuneo_roles.py tests/test_fiscal_pdf_dates.py tests/test_cuneo_parser_semantics.py
 ```
+
+### Riscontro visivo dei rettangoli con glifi incerti
+
+Solo per lo stadio `glyph`, nel processo isolato si renderizzano in grigio
+le pagine interessate dagli stessi byte già verificati, senza annotazioni.
+`glyph_ink` richiede che le aperture segnalate coincidano per pagina, riga
+e rettangoli di parola nei due lettori. Per ogni parola con glifo incerto
+almeno un pixel interamente interno all'intersezione deve avere intensità
+inferiore a 128 su 255 alla scala di un punto per pixel. Se la verifica è
+incompleta resta `glyph`. Un tratto può appartenere alla griglia o a una
+lettera vicina. Entrambi gli esiti mantengono sospesa la lettura letterale.
+Nessuna immagine, coordinata o parola esce dal processo. Nessuna fonte
+aggiuntiva. Per il ripristino rimuovere il confronto con PR e conservare
+i rapporti già prodotti.
