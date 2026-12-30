@@ -68,7 +68,47 @@ def national(store, current, supplement):
     _require(not any(expected.values()) and len(projected) == counts["structured"] == counts["valid_rows"]
              == counts["confirmed_single"] == 1197 and counts["cf_valid"] == 199
              and counts["vat_valid"] == 65 and counts["mixed_number_valid"] == 933)
-    return _single_cells(current, result)
+    return _sequences(current, _single_cells(current, result))
+
+
+def _tokens(raw):
+    # Preserve the sequence, including repeats. Reject the entire field on a
+    # failed check, a partial digit string or a token introduced by cleaning.
+    tokens = fiscal_audit.TOKEN.findall(raw)
+    if (tokens == fiscal_audit.TOKEN.findall(fiscal_audit.clean(raw))
+            and not re.search(r"\d", fiscal_audit.TOKEN.sub("", raw))
+            and all(companies.valid_number(t) or fiscal_audit.valid_cf(t) for t in tokens)):
+        return tokens
+    return []
+
+
+def _sequences(current, rows):
+    """Only on the frozen replay of the ODS, PDF and two text columns."""
+    anchors = {"oristano": (302, 297), "teramo": (282, 275), "rieti": (277, 242)}
+    selected = {fiscal_audit.key(s): s for s in current if s["authority_key"] in anchors}
+    if not selected:
+        return rows
+    result, batches = [], defaultdict(list)
+    for row in rows:
+        key = fiscal_audit.key(row)
+        if key in selected:
+            _require(selected[key].items() <= row.items() and "identifiers" not in row
+                     and "verified_fiscal_columns" not in row and "fiscal_hold" not in row)
+            batches[key].append(row)
+            values = _tokens(row["identifier_field_raw"])
+            if values:
+                row = dict(row, identifiers=values)
+        result.append(row)
+    _require({k: len(v) for k, v in batches.items()} == {k: v["presences"] for k, v in selected.items()})
+    for area, expected in anchors.items():
+        before = fiscal_audit.measure([r for k, group in batches.items() if k[0] == area for r in group])
+        after = fiscal_audit.measure([r for r in result if r["authority_key"] == area])
+        changed = {"structured", "confirmed_single", "distinct_confirmed", "raw_only", "recoverable"}
+        _require((before["rows"], before["recoverable"]) == expected
+                 and after["structured"] == before["recoverable"]-after["recoverable"]
+                 == before["raw_only"]-after["raw_only"]
+                 and all(after[k] == v for k, v in before.items() if k not in changed))
+    return result
 
 
 def _single_cells(current, rows):

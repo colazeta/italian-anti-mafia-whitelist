@@ -154,11 +154,14 @@ def _screen(row):
     # surviving number cannot identify the original column. Verona retains IT.
     if area == "rieti" or (area == "verona" and raw.startswith("IT")):
         return "context_review"
+    return _literal_screen(row["name"], raw)
+
+
+def _literal_screen(name, raw):
     if not fiscal.NUMBER.fullmatch(raw):
         return "other_literal"
     if not companies.valid_number(raw):
         return "failed_number"
-    name = row["name"]
     folded = companies._fold(name)
     if (source_positions.literal(name, companies) is None or official_names.MIXED.search(folded)
             or source_positions.MIXED.search(folded) or STATUS_OR_HEADER.search(folded)):
@@ -177,6 +180,12 @@ def _classify(targets, groups, *, reviews=None):
             else:
                 candidates.append((source, row["name"], row["identifier_field_raw"]))
 
+    _pairs(targets, groups, candidates, reviews, results)
+    _require(all(c.total() == targets[k]["presences"] and c.keys() <= set(OUTCOMES) for k, c in results.items()))
+    return sum(results.values(), Counter())
+
+
+def _pairs(targets, groups, candidates, reviews, results):
     isolated = set()
     for source, name, code, outcome in national._pair_outcomes(groups, candidates):
         if outcome == "single_pair":
@@ -195,8 +204,6 @@ def _classify(targets, groups, *, reviews=None):
         if reviews is not None and outcome in ("source_review", "dossier_review"):
             reviews.append((source, name, code, outcome))
         results[source][outcome] += 1
-    _require(all(c.total() == targets[k]["presences"] and c.keys() <= set(OUTCOMES) for k, c in results.items()))
-    return sum(results.values(), Counter())
 
 
 def _summary(counts):

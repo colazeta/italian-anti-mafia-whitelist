@@ -130,9 +130,14 @@ def _projection(store, path, current, supplement):
     dossier._physical(store, {k: plan[k] for k in targets}, view, terni=grids)
     grid, = grids
     singletons = _singletons(store, groups, targets[terni.members.SOURCE], grid)
-    raw = _read(store, BASE)
+    return _extend(store, current, view, singletons, BASE, 47296, 210)
+
+
+def _extend(store, current, view, singletons, base, size, count):
+    targets = view.targets
+    raw = _read(store, base)
     rows = json.loads(raw)["observations"]
-    _require(consultation.authorised() and len(raw) == 47296 and len(rows) == 210)
+    _require(consultation.authorised() and len(raw) == size and len(rows) == count)
     prior = {dossier._stem(r["name"]) for r in rows}
     previous = {companies.encode({k: v for k, v in r.items() if k != "name"}) for r in rows}
     origins = Counter(companies.encode(proof._origin(s)) for s in current)

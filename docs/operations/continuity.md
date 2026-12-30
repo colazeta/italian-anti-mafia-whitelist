@@ -313,3 +313,22 @@ La [sesta decisione](../publication/consultazione/2026-12-30-celle.md)
 estende di 84 schede il solo HTML per elenco. Riconciliare le sette pagine
 precedenti byte per byte e le aggiunte per ruolo. Per il ritiro riesaminare
 le componenti di #1096 e mantenere le prove di origine.
+
+### Celle fiscali e consultazione dei fogli del 21 dicembre
+
+Nella misura protetta di Oristano, Teramo e Rieti conservare in ordine tutti
+i codici letterali validi delle celle già lette. Scartare l'intera sequenza
+se resta una cifra, cambia il testo del codice o un controllo fallisce.
+Nessuna nuova tipizzazione. Per Rieti la prova delle due colonne resta
+separata dalla misura nazionale e comprende anche le celle numeriche.
+
+Sul solo push approvato di main con `[access-dossier] [sequence-sheets]`
+ripartire dalla consegna delle 294 schede. A Terni verificare l'intera
+ricevuta delle sequenze e un'unica riga, anche per ripetizioni dello
+stesso numero nella cella. A Rieti richiedere la ricevuta delle colonne,
+una sola cella testuale con l'altra vuota e l'intestazione della data.
+Per le domande di Novara e Rieti ammettere solo lo stato vuoto o diciture
+procedurali intere riconosciute. Verificare anche i fogli delle iscritte
+per escludere collisioni. L'eventuale oggetto privato non cambia il sito.
+Omettere i marcatori per fermare la consegna. Per ritirare la misura
+usare una PR di ripristino senza cancellare originali o ricevute.
