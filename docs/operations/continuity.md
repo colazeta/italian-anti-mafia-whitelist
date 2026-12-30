@@ -208,3 +208,23 @@ Nel registro di Vicenza e nel CSV storico affiancare le due osservazioni
 [del 21 e del 28](vicenza-2026-12-28.md). Solo il 28 contribuisce al saldo
 nazionale. Per ritirare il confronto ripristinare insieme vista e controllo
 dei conteggi tramite PR e verificare la permanenza delle 38 schede.
+
+### Nove serie documentali · 30 dicembre · #759 #760
+
+Il calcolo nazionale rilegge la [ricevuta di #1070](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52586760428/job/162717541152)
+solo per la selezione corrispondente. Controllare i 1.197 valori per
+serie, testo, intestazione e molteplicità. Sono già compresi 265 di Vicenza
+e i 358 trattati in #1073. L'incremento atteso rispetto a #1089 è 932
+strutturati, di cui 199 CF e 65 IVA. Nessuna nuova validità o titolarità.
+Per ritirare la modifica tornare alla sola misura #1089 tramite PR.
+
+Per la consultazione separata richiedere una volta sul push main
+`[access-sources] [access-candidates] [access-eligibility] [series-sheets]`.
+Ricostruire Varese e Vicenza per impronta. Per La Spezia, Latina, Mantova
+e Sondrio verificare ricevute e celle fisiche, due letture, ruolo, date,
+conflitti nazionali, denominazioni e gruppi. A Latina verificare entrambe
+le ricevute di catalogo. A Mantova l'istruttoria non data la domanda.
+A Sondrio data di richiesta o rinnovo e scadenza non datano l'iscrizione.
+Nessuno stato individuale dedotto. Escludere le serie oscurate.
+La proiezione privata non autorizza alcuna pubblicazione. Vincolare le
+decisioni e verificare online il prodotto intero prima di attribuire schede.

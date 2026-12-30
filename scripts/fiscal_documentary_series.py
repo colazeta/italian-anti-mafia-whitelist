@@ -1,0 +1,139 @@
+"""Private national measurement and a separate, opt-in five-field handoff."""
+from collections import Counter, defaultdict
+import json
+import re
+
+import fiscal_access_columns as columns
+import fiscal_access_eligibility as proof
+from recover_five_cells import _read
+from white_list_archive.publishing import companies
+from white_list_archive.semantic import fiscal_audit
+
+# Whole private column receipt from job 162717541152. No name or ordinal join.
+COLUMNS = "a335ae7f602f0dab5e4ff3886e0ad238708caea23071c21aedee9f78882549da"
+CURRENT = "a34da8b02f797ed29499bb481d88fca318209a20c84371a1a6805bc3cdde83a0"
+AREAS = ("la-spezia", "latina", "mantova", "sondrio")
+_require = proof._require
+
+
+def _receipt(store, current):
+    raw = _read(store, COLUMNS)
+    payload = json.loads(raw)
+    selected = {s["source_key"]: s for s in current if s["source_key"] in columns.SERIES}
+    _require(companies.digest(raw) == COLUMNS and companies.encode(payload) == raw
+             and payload["method"] == "selected_documentary_columns_v1" and payload["schema_version"] == 1
+             and payload["national_selection"] == companies.digest(companies.encode(current))
+             == columns.sources.prior.SELECTION and payload["observations"] == selected
+             and payload["binding_approved"] is payload["publication_approved"] is False
+             and {k: len(v) for k, v in payload["positions"].items()} == columns.SERIES
+             and selected.keys() == columns.SERIES.keys())
+    return payload
+
+
+def national(store, current, supplement):
+    """The protected measurement alone uses this view. No catalogue or archive writes."""
+    import fiscal_workbooks
+
+    prior = fiscal_workbooks.national_literals(supplement)
+    if companies.digest(companies.encode(current)) != columns.sources.prior.SELECTION:
+        return prior
+    payload = _receipt(store, current)
+    sources = payload["observations"]
+    expected, schemes = Counter(), {}
+    for key, fields in payload["positions"].items():
+        area = sources[key]["authority_key"]
+        scheme = {"la-spezia": "vat", "varese": "cf"}.get(area, "untyped")
+        for field in fields:
+            value = field["raw_value"]
+            _require(companies.valid_number(value) and field["scheme"] == scheme and field["cells"]
+                     and all(columns._scheme(c["heading"]) == scheme for c in field["cells"]))
+            expected[key, value] += 1
+            schemes[key] = scheme
+    result, projected = [], []
+    for row in prior:
+        key = row["source_key"]
+        if key in sources:
+            value = row["identifier_field_raw"]
+            base = dict(sources[key], name=row["name"], identifier_field_raw=value)
+            if row["authority_key"] == "vicenza":
+                base["identifiers"] = [value]
+            _require(expected[key, value] > 0 and row == base)
+            expected[key, value] -= 1
+            row = dict(row, identifiers=[value])
+            if schemes[key] != "untyped":
+                row["verified_fiscal_columns"] = [(schemes[key], value)]
+            projected.append(row)
+        result.append(row)
+    counts = fiscal_audit.measure(projected)
+    _require(not any(expected.values()) and len(projected) == counts["structured"] == counts["valid_rows"]
+             == counts["confirmed_single"] == 1197 and counts["cf_valid"] == 199
+             and counts["vat_valid"] == 65 and counts["mixed_number_valid"] == 933)
+    return result
+
+
+def _dated(area, trace):
+    # The source readers independently verify the explicit Sondrio listing
+    # title plus request/renewal and expiry, or Mantova's 'nuova iscrizione'
+    # plus review date. Neither is represented as a listing or application date.
+    return (trace.event_date or (area, trace.role) in {("sondrio", "listed"), ("mantova", "applicant")})
+
+
+def project(store, raw, current, targets, observations, profiles, vetoes, masked):
+    """Replay the approved 81 first. Add only whole, independently safe source groups."""
+    _require(companies.digest(raw) == CURRENT)
+    rows = json.loads(raw)["observations"]
+    _require(len(rows) == 81)
+    payload = _receipt(store, current)
+    docs = payload["documents"]
+    for area in AREAS:
+        selected = {s["population_scope"]: s for s in current if s["authority_key"] == area}
+        # In particular the two Latina captures now have independent catalogue
+        # and manifest proofs, which the original digest-only pass lacked.
+        _require(columns._documents(store, area, selected) == docs[area])
+    isolated, eligible, dated, groups = Counter(), Counter(), Counter(), defaultdict(list)
+    seen = set()
+    for item, (key, fields, trial) in zip(observations, profiles, strict=True):
+        _require(item.source == key and item.fields == fields)
+        isolated[key] += 1
+        source, trace = targets[key], item.trace
+        area = source["authority_key"]
+        if area not in AREAS or key in masked:
+            continue
+        _require(source == payload["observations"][key] and trace.role == source["population_scope"]
+                 and (item.checked_manifest or area == "latina"))
+        name, code = trace.pair
+        field = columns._cell(area, trace, docs[area], seen)
+        _require(payload["positions"][key].count(field) == 1)
+        evidence = fields["corporate_form"] and fields["same_pair"] and _dated(area, trace)
+        dated[key] += int(evidence)
+        if not (trial["name_screen"] and trial["national_and_index_clear"]):
+            continue
+        _require(code not in vetoes and proof.candidates.dossier._privacy(name)
+                 and (area == "latina" or trial["before_group_check"]))
+        eligible[key] += 1
+        if evidence:
+            groups[key].append(name)
+    debits = Counter()
+    for key, names in groups.items():
+        n = len(names)
+        if (all(proof.candidates.prior._safe(n, size) for size in
+                (targets[key]["presences"], isolated[key], eligible[key], dated[key]))
+                and proof.candidates.prior._safe(eligible[key], targets[key]["presences"])
+                and not any(proof._RESTRICTION.search(companies._fold(name)) for name in names)):
+            debits[key] = n
+            rows.extend(dict(proof._origin(targets[key]), name=name) for name in names)
+    _require(proof._balanced(proof.candidates.prior.TARGETS, isolated, eligible, dated, debits, masked))
+    stems = {proof.candidates.dossier._stem(row["name"]) for row in rows}
+    _require(len(stems) == len(rows) and all(stems) and len(rows) == 81 + debits.total())
+    body = companies.encode(dict(schema_version=1, observations=sorted(rows, key=companies.encode)))
+    receipt = dict(count=len(rows), bytes=len(body), sha256=companies.digest(body))
+    _require(complete(receipt))
+    return body, receipt
+
+
+def complete(receipt):
+    return (type(receipt) is dict and receipt.keys() == {"count", "bytes", "sha256"}
+            and type(receipt["count"]) is int and 91 <= receipt["count"] <= 814
+            and type(receipt["bytes"]) is int and 17870 < receipt["bytes"] <= 150000
+            and type(receipt["sha256"]) is str and bool(re.fullmatch("[a-f0-9]{64}", receipt["sha256"]))
+            and receipt["sha256"] != CURRENT)
