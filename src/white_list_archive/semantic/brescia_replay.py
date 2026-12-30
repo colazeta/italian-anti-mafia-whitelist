@@ -828,6 +828,12 @@ def run(path):
     trusted = os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main"
     commit = (json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}) if trusted else {}
     message = commit.get("message", "")
+    vicenza_input = None
+    if "[vicenza-history]" in message:
+        _bound_markers(message, "[vicenza-history]")
+        if message.count("[") != 1 or message.count("]") != 1:
+            raise SystemExit("Require the isolated Vicenza request")
+        vicenza_input = []
     terni_input = None
     if "[terni-literals]" in message.split():
         _bound_markers(message, "[terni-literals]")
@@ -839,6 +845,8 @@ def run(path):
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 options = dict(terni_input=terni_input) if area == "terni" and terni_input is not None else {}
+                if area == "vicenza" and vicenza_input is not None:
+                    options = dict(vicenza_input=vicenza_input)
                 added = fiscal_workbooks.replay(field_source, area, current, **options)
         except Exception as exc:
             import traceback
@@ -887,6 +895,14 @@ def run(path):
     checks, held = _fiscal_reviews(store, current, path, supplement, strict=strict)
     blocked.extend(held)
     main(path, supplement=fiscal_workbooks.national_literals(supplement), incomplete=bool(blocked), reviews=checks)
+    if vicenza_input is not None:
+        import fiscal_vicenza_history
+        try:
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                history = fiscal_vicenza_history.replay(store, vicenza_input)
+        except Exception:
+            raise SystemExit("Vicenza history held") from None
+        print("Vicenza history", json.dumps(history, sort_keys=True))
     if terni_input is not None:
         import fiscal_terni_literals
         try:

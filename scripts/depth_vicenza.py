@@ -95,17 +95,26 @@ def _check_xml(raw, path, rows):
     _require(seen == {(r.number, i) for r in rows for i, v in enumerate(r.values, 1) if v is not None})
 
 
-def _table(raw, role, stage, *, partitions=None, current=False):
+def _table(raw, role, stage, *, partitions=None, current=False, history=None):
     partitions = _PARTITIONS if partitions is None else partitions
     stage[0] += 1
-    summary, rows, _, _ = intake._read(raw, role)
+    options = {} if history is None else dict(history=history)
+    summary, rows, _, _ = intake._read(raw, role, **options)
+    if history is not None:
+        counts = summary["row_partition"]
+        candidate = "record_candidate" if role == "listed" else "application_without_identifier_candidate"
+        _require(current and counts.get("header") == (10 if role == "listed" else 1)
+                 and counts.get(candidate, 0) >= 10 and counts.get("unresolved_multi", 0) <= int(role == "listed")
+                 and counts.keys() <= {"header", "blank", "unresolved_single", "unresolved_multi", candidate}
+                 and sum(counts.values()) == len(rows) == summary["physical_rows"])
+        partitions = {role: dict(Counter(r.kind for r in rows))}
     _require(summary["xml_reconciled"] and summary["row_partition_reconciled"]
              and summary["active_sheet_visible"] and summary["row_partition"] == partitions[role]
              and not any(summary[k] for k in ("formula_cells", "error_cells", "hidden_rows",
                                               "caption_role_conflicts", "distinct_caption_date_candidates"))
              and not summary["relationships"].get("external"))
     stage[0] += 1
-    path, _, _, _, _, _, merged = intake._physical(raw, role)
+    path, _, _, _, _, _, merged = intake._physical(raw, role, **options)
     _check_xml(raw, path, rows)
     stage[0] += 1
     columns = summary["header_columns"]

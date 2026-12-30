@@ -106,7 +106,7 @@ def terni_capture(manifest, receipt, pin):
     return dict(pin, day=pin["observed_on"], recaptured_at=manifest["captured_at"])
 
 
-def replay(store, area, series, *, terni_input=None):
+def replay(store, area, series, *, terni_input=None, vicenza_input=None):
     key = "vicenza-28" if area == "vicenza" else area
     docs, proofs = [], {}
     for (source, cid), pin in zip(PAIRS[key], pins(key), strict=True):
@@ -127,7 +127,11 @@ def replay(store, area, series, *, terni_input=None):
         selected = project(area, series, terni_groups(*grid), proofs)
         terni_input.append((raw, grid))
         return selected
-    return project(area, series, READERS[area](*docs), proofs)
+    selected = project(area, series, READERS[area](*docs), proofs)
+    if vicenza_input is not None:
+        require(area == "vicenza" and not vicenza_input and len(docs) == 2)
+        vicenza_input.extend(docs)
+    return selected
 
 
 def national_literals(supplement):

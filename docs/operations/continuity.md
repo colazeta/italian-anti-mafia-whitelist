@@ -173,3 +173,14 @@ Le 95 domande restano senza campo. Nessun tipo attribuito, nessuna nuova
 copia persistente, nessuna modifica alle schede. I confronti storici e le
 prove di consultazione mantengono il supplemento grezzo. Per ripristinare
 il calcolo precedente passare a main il supplemento originale tramite PR.
+
+### Vicenza · recupero storico · #760 #225
+
+Il controllo del robot del 30 dicembre conserva le impronte del 28. Per le
+quattro coppie precedenti del 4, 9, 10 e 14 dicembre usare una sola volta
+`[vicenza-history]` su main. Verificare in protected-pairs le date di
+osservazione, i due totali per giorno ed eventuali coppie trattenute.
+Solo le tuple del 28 senza riscontro nella coppia già confrontata possono
+acquisirne uno. Un gruppo potenziale richiede ancora la prova nazionale
+e la decisione di diffusione. Non sommare lo storico alle 360 presenze.
+Nessuna nuova scrittura di originali o dettagli individuali.
