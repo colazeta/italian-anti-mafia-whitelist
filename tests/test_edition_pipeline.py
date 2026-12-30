@@ -406,3 +406,23 @@ def test_reviewed_populations_in_bindings_trials_and_selection():
     check(json.loads((path/'multi_prefecture_pilot.json').read_bytes())['sources'])
     for trial in (path/'archive_trials').glob('*.json'):
         check(json.loads(trial.read_bytes())['config']['sources'])
+
+
+def test_december_29_pairs_keep_both_roles_without_inheriting_product_credit():
+    batch = json.loads(Path('docs/operations/edition-cohorts/2026-12-29.json').read_bytes())
+    expected = {
+        'catanzaro': '7d711c5751623d9f2f48626a2ba158a46c1bfadd8283e8a2af008fb8b08b4559',
+        'lucca': '20e96621d432fce15427bef9b171637e38bc1e32f092d99505962263cf3f20d4',
+        'roma': '05929f78cccbad00a70bd3775bd01b615d5197a6169f28e00b68386cf5b6394d',
+        'siracusa': 'c055704799166673962e15d0116faeabb2e986ebf24082c9d7334a1302fb120a',
+        'viterbo': '750da2016ac8aa29e1b34e7f9687591fc503e1b3b8598c9ee8f0eb648d03d3e3',
+    }
+    rows = batch['editions']
+    assert len(rows) == len(expected)
+    assert {r['authority']: pipeline.edition_key(r['authority'], r['register'], r['originals'])
+            for r in rows} == expected
+    assert all(r['verified'] is (r['authority'] == 'lucca') for r in rows)
+    entries = [dict(r, version=expected[r['authority']]) for r in rows]
+    for product in pipeline.progress(entries + entries, []).values():
+        assert (product['acquired'], product['verified']) == (5, 1)
+        assert (product['validated'], product['approved'], product['live']) == (0, 0, 0)

@@ -751,3 +751,18 @@ posizioni diverse. Non aggiorna la selezione e non deduce eventi.
 
 Per le venti omissioni dell'indice e la verifica riservata di nove schede
 seguire il [riscontro di Macerata e Cagliari](selected-name-evidence.md).
+
+### Acquisizioni del 29 dicembre 2026 · #225
+
+Il [censimento protetto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52685339858/job/163049261223) e le code
+[prima](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52684774528/job/163047162774)
+e [dopo](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52686473302/job/163052688923)
+la preparazione concordano sulle [cinque nuove coppie](edition-cohorts/2026-12-29.json).
+La data indica la prima acquisizione completa dei due ruoli in UTC.
+Le versioni precedenti restano distinte. La coorte persistente passa da 37
+a 42 versioni. Queste cinque erano già comprese nelle 46 della coda estesa.
+
+Solo Lucca supera la verifica documentale. Riesaminare le proposte di
+associazione delle fonti per Lucca, Catanzaro e Siracusa. Per Roma e
+Viterbo verificare date e contenuti. Nessuna delle cinque coppie eredita
+validazioni, decisioni di riuso o pubblicazioni dalle precedenti.

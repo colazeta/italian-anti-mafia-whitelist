@@ -1,0 +1,52 @@
+{
+  "editions": [
+    {
+      "authority": "catanzaro",
+      "originals": {
+        "applicant": "8ee3f2e1a52cbd6b82d74c4bb55012d7a303bacd7c450f836db96b96b4f81884",
+        "listed": "5fee80d2a26cc12872e3fad611482edbe24d072b838dc287dc53b5b691af4dbb"
+      },
+      "register": "catanzaro-ordinary",
+      "verified": false
+    },
+    {
+      "authority": "lucca",
+      "originals": {
+        "applicant": "89d23b2c721b2967c688f6f0e47d0d4a143d37f94a87c3957937936b8a93d08f",
+        "listed": "0d7503038cd01ecfd2a98af3dcbe2aadff4153fde44251a4307709ead955aefc"
+      },
+      "register": "lucca-ordinary",
+      "verified": true
+    },
+    {
+      "authority": "roma",
+      "originals": {
+        "applicant": "73f19e35033a3868f88fc10fb1d9c46969c52c796205b179a237a6f92ad45634",
+        "listed": "f1eaf9aec272f59e079467e8842f3a9da349e28880998db06ba46bfeec056e0d"
+      },
+      "register": "roma-ordinary",
+      "verified": false
+    },
+    {
+      "authority": "siracusa",
+      "originals": {
+        "applicant": "05a185c0cf96e6533b63d27b84e02e5586991ed10ee19639d5b9671c5638204e",
+        "listed": "c23694c186a58d9a4454387080a462420a67260f418c88d248be91763bcbf446"
+      },
+      "register": "siracusa-ordinary",
+      "verified": false
+    },
+    {
+      "authority": "viterbo",
+      "originals": {
+        "applicant": "c37051dc5dd237f22f802a73fb97c0e33b5ac76dfd738f1793071588b015434b",
+        "listed": "270eca57266eaf23ab7df53c64655767563d54a1491a2dd6845af26fb228fe2d"
+      },
+      "register": "viterbo-ordinary",
+      "verified": false
+    }
+  ],
+  "release_tag": "public-data-51875676598-1",
+  "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52685339858/job/163049261223",
+  "revision": "ef3a78b254e18fca0946c450606c2a3317520514"
+}
