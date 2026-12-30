@@ -63,7 +63,7 @@ def main():
         json.dumps(reports["selected"], sort_keys=True),
         flush=True,
     )
-    reports["historical"] = audit(chain([first], stream))
+    reports["historical"] = audit(chain([first], stream), selected=reports["selected"])
     print(
         "Historical identity counts", json.dumps(reports["historical"], sort_keys=True)
     )

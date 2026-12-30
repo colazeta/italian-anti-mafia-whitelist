@@ -64,6 +64,16 @@ class PrivatePortal(unittest.TestCase):
         del os.environ["WL_ACCESS_KEY"]
         self.assertEqual(self.request("/", self.key)[0], 503)
 
+    def test_documentary_view_remains_on_public_origin(self):
+        path = "/data/consultazione/sample-key.html"
+        self.assertEqual(self.request(path, self.key), (404, b""))
+        proof = dict(sha256="b"*64, counts={"sample-key": 43})
+        (portal.ROOT / "data/minime.json").write_text(json.dumps(dict(consultation=proof)))
+        self.assertEqual(self.request(path), (401, b""))
+        self.assertEqual(self.request(path, self.key), (303, b""))
+        self.assertEqual(self.request(path.replace("sample-key", "unknown"), self.key), (404, b""))
+        self.assertEqual(self.request(path.replace("sample-key", "../sample-key"), self.key), (404, b""))
+
     def test_allowed(self):
         self.assertIn(b"/research/la-spezia", self.request("/", self.key)[1])
         self.assertEqual(self.request("/data/registry.csv", self.key), (200, b"private"))

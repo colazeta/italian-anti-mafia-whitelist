@@ -46,12 +46,17 @@ class LayoutError(ValueError):
     """Fixed diagnostic codes only. No library or document strings."""
 
 
-def cohort():
-    """Reconstruct metadata only. Digests do not prove a receipt exists."""
+def _jobs():
     state = read(STATE, "state.json")
     config = read(CODE, "data/publication/multi_prefecture_pilot.json")
     catalog = read(CODE, "data/source_registry/prefecture_robots.json")
     jobs, _ = queue.select_candidate_jobs(state, config, catalog)
+    return state, config, catalog, jobs
+
+
+def cohort():
+    """Reconstruct metadata only. Digests do not prove a receipt exists."""
+    state, config, catalog, jobs = _jobs()
     profile = {key: Counter() for key in PROFILES}
     words, keys, cases = [], [], {}
     for job in jobs:
@@ -90,7 +95,7 @@ def cohort():
     return profile, cases
 
 
-def verified_input(store, job):
+def _verified_receipt(store, job):
     identity = queue._identity(job, CODE)
     key = queue._key(identity)
     when = store.client.head_object(Bucket=store.config.bucket, Key=key)["LastModified"]
@@ -105,6 +110,11 @@ def verified_input(store, job):
             or proof["publication_approved"] is not False or proof["error_type"] != "RuntimeError"
             or proof["diagnostics"] != {"stage": "registered_reader"}):
         raise ValueError("Different refusal")
+    return identity, proof
+
+
+def verified_input(store, job):
+    identity, proof = _verified_receipt(store, job)
     manifest, _, raw = queue._verified_capture(store, dict(url=job["url"], state=job["capture"]))
     if (proof["capture_id"] != manifest["capture_id"]
             or proof["capture_manifest_sha256"] != queue._digest(manifest)
@@ -156,7 +166,7 @@ def campobasso_table(raw):
     return [table]
 
 
-def chieti_tables(raw):
+def _chieti_xml(raw):
     """Keep the original DocBook table and row boundaries across repeated sectors."""
     if not raw.startswith(legacy.OLE) or len(raw) > legacy.MAX_BYTES:
         raise LayoutError("doc_type")
@@ -169,7 +179,11 @@ def chieti_tables(raw):
         if proc.returncode or not 0 < output.tell() <= legacy.MAX_XML:
             raise LayoutError("doc_conversion")
         output.seek(0)
-        return docbook_tables(output.read(legacy.MAX_XML + 1))
+        return output.read(legacy.MAX_XML + 1)
+
+
+def chieti_tables(raw):
+    return docbook_tables(_chieti_xml(raw))
 
 
 def docbook_tables(xml):
@@ -279,14 +293,15 @@ def _native_cells(raw):
     return _boundaries(rows, story)
 
 
-def _boundaries(rows, story):
+def _boundaries(rows, story, *, width=6):
     """Explicit row terminators and paragraph breaks, independent of DocBook."""
     parts = story.split("\x07")
-    if len(parts) != 7 * len(rows) + 1:
+    stride = width + 1
+    if width not in (6, 7) or len(parts) != stride * len(rows) + 1:
         raise LayoutError("native_markers")
     bound = []
     for i, row in enumerate(rows):
-        first, *cells, last = parts[7 * i:7 * i + 7]
+        first, *cells, last = parts[stride * i:stride * (i + 1)]
         _, boundary, name = first.rpartition("\r")
         if last or (name, *cells) != row:
             raise LayoutError("native_row")
@@ -325,7 +340,7 @@ def _native_anchors(tables, native, profile):
     return indexes
 
 
-def extract(key, raw, *, partition=False, layout=None, cells=None):
+def extract(key, raw, *, partition=False, layout=None, cells=None, headings=None):
     if key not in TARGETS.values():
         raise ValueError("No frozen refusal")
     applicant = key == "campobasso-applicants"
@@ -366,6 +381,8 @@ def extract(key, raw, *, partition=False, layout=None, cells=None):
                         continue
                     raise LayoutError("header")
                 result.counts["headers"] += 1
+                if headings is not None:
+                    headings[t, n] = row
                 active = len(row)
                 continue
             native_only = len(row) != active
@@ -403,6 +420,18 @@ def extract(key, raw, *, partition=False, layout=None, cells=None):
             or counts["physical_rows"] != counts["data_rows"] + counts["headers"] + counts["blank"]):
         raise LayoutError("row_balance")
     return result
+
+
+def _snapshot(key, raw, proof, evidence, revision):
+    return dict(schema_version=1, method="word_cells_52393971951_v1",
+                revision=revision, prior_revision=CODE, robot_state=STATE,
+                run=52393971951, attempt=1, job=JOB, hypothesis=key,
+                refusal=proof["payload_sha256"], capture_id=proof["capture_id"],
+                capture_manifest_sha256=proof["capture_manifest_sha256"],
+                document_sha256=sha256(raw).hexdigest(),
+                columns={"name": 1, "fiscal": 4 if key == "campobasso-applicants" else 3},
+                counts=dict(evidence.counts), cells=evidence.rows, held=evidence.held,
+                publication_approved=False, edition_verified=False, binding_approved=False)
 
 
 def _reuse_campobasso(store, snapshot):
@@ -460,15 +489,7 @@ def run(store, revision=None, *, partition=False, cells=False):
                     raise ValueError("No field evidence")
                 if revision is not None:
                     stage = "retention"
-                    snapshot = dict(schema_version=1, method="word_cells_52393971951_v1",
-                                    revision=revision, prior_revision=CODE, robot_state=STATE,
-                                    run=52393971951, attempt=1, job=JOB, hypothesis=key,
-                                    refusal=proof["payload_sha256"], capture_id=proof["capture_id"],
-                                    capture_manifest_sha256=proof["capture_manifest_sha256"],
-                                    document_sha256=sha256(raw).hexdigest(),
-                                    columns={"name": 1, "fiscal": 4 if key == "campobasso-applicants" else 3},
-                                    counts=dict(evidence.counts), cells=evidence.rows, held=evidence.held,
-                                    publication_approved=False, edition_verified=False, binding_approved=False)
+                    snapshot = _snapshot(key, raw, proof, evidence, revision)
                     if partition and key == "campobasso-applicants":
                         digest = _reuse_campobasso(store, snapshot)
                         if cells and digest != CAMP_SNAPSHOT:

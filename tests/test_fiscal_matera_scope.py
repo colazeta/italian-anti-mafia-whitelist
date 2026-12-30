@@ -4,6 +4,8 @@ from datetime import datetime
 from io import BytesIO
 import json
 from pathlib import Path
+from xml.etree import ElementTree as ET
+from zipfile import ZIP_DEFLATED, ZipFile
 
 import openpyxl
 import pytest
@@ -419,3 +421,496 @@ def test_suppress_every_partial_coverage_even_for_well_separated_counts(scope, t
 def test_unknown_denominator_or_invalid_measurement_must_fail(scope, total, n):
     with pytest.raises(ValueError):
         scope._counts(total, value=n)
+
+
+@pytest.mark.parametrize("drift,check", [
+    ("hidden", "row_visibility"), ("status", "status_literal"), ("modified", "journal_literals"),
+    ("full", "xml_addresses"), ("legacy", "previous_reader"), ("duplicates", "previous_reader"),
+    ("failure", "previous_reader"), ("date", "calendar")])
+def test_failure_phase_does_not_disclose_a_position_or_relax_a_gate(scope, workbooks, monkeypatch, drift, check):
+    raw, journal = deepcopy(workbooks)
+    original = scope.mt.inspect
+    count = []
+
+    def inspect(data, role, cfg):
+        count.append(role)
+        rows, proof = original(data, role, cfg)
+        if role == "listed":
+            if drift == "legacy":
+                proof["held"] = 1
+            if drift == "duplicates":
+                rows[-1] = rows[0]
+            if drift == "failure":
+                raise ValueError("sensitive")
+        return rows, proof
+
+    if drift in {"hidden", "status", "modified"}:
+        book = openpyxl.load_workbook(BytesIO(raw["listed"]))
+        if drift == "hidden":
+            book.active.row_dimensions[5].hidden = True
+        elif drift == "status":
+            book.active["D2"] = "ISCRITTA 2"
+        else:
+            book.active["C3"] = "sensitive"
+        raw["listed"] = _save(book)
+    if drift == "full":
+        original_xml = scope.mt.xml_sheets
+        def xml(data):
+            if data == raw["listed"]:
+                raise ValueError("sensitive")
+            return original_xml(data)
+        monkeypatch.setattr(scope.mt, "xml_sheets", xml)
+    if drift == "date":
+        previous_calendar = scope._calendar
+        def calendar(cell, grid, epoch):
+            if cell.coordinate == "E2":
+                raise ValueError("sensitive")
+            return previous_calendar(cell, grid, epoch)
+        monkeypatch.setattr(scope, "_calendar", calendar)
+
+    monkeypatch.setattr(scope.mt, "inspect", inspect)
+    monkeypatch.setattr(scope, "_journal", lambda *_: journal)
+    monkeypatch.setattr(scope.paired_discovery, "_verify", lambda store, role: (raw[role], {}))
+    report = scope._procedures(None, {k: k for k in raw}, {})
+    assert count == ["listed", "applicant"]
+    assert report["files"]["applicant"]["state"] == "measured"
+    assert report["files"]["listed"] == {
+        "state": "fields_unverified", "check": check,
+        "previous_reader": "confirmed" if drift in {"hidden", "status", "date"} else "unverified",
+    }
+    assert report["overlap"] is None
+    assert "sensitive" not in json.dumps(report)
+
+
+def test_declared_empty_tail_does_not_trim_the_actual_observations(scope, workbooks):
+    raw, journal = workbooks
+    original = raw["listed"]
+    data = _save(openpyxl.load_workbook(BytesIO(original)))
+    book = openpyxl.load_workbook(BytesIO(data))
+    assert book.active.max_column == 7
+    expected = scope._workbook(original, "listed", journal["listed"])
+    assert scope._workbook(data, "listed", journal["listed"]) == expected
+    # A second serialization changes the declared extent too.
+    with pytest.raises(ValueError):
+        scope._workbook(_save(book), "listed", journal["listed"])
+
+
+@pytest.mark.parametrize("role,wrong", [("listed", "K1"), ("applicant", "G1"), ("listed", "A289"),
+                                        ("applicant", "B102"), ("listed", "XFD3")])
+def test_xml_and_full_reader_must_agree_within_the_declared_bound(scope, workbooks, role, wrong):
+    raw, _ = workbooks
+    book = openpyxl.load_workbook(BytesIO(raw[role]))
+    (index, grid), = scope.mt.xml_sheets(raw[role])
+    assert index == 1
+    try:
+        scope._extent(raw[role], role, book.active, grid)
+        with pytest.raises(ValueError):
+            scope._extent(raw[role], role, book.active, {**grid, wrong: ""})
+    finally:
+        book.close()
+
+
+def _date_xml(raw, edits=None, *, style=None):
+    """Alter only synthetic OOXML, preserving the sheet dimensions and row addresses."""
+    out = BytesIO()
+    with ZipFile(BytesIO(raw)) as archive, ZipFile(out, "w", compression=ZIP_DEFLATED) as result:
+        for name in archive.namelist():
+            content = archive.read(name)
+            if name == "xl/worksheets/sheet1.xml" and edits:
+                sheet = ET.fromstring(content)
+                for address, (mode, value) in edits.items():
+                    cell = sheet.find(f".//{{*}}c[@r='{address}']")
+                    assert cell is not None
+                    ns = cell.tag[:-1]
+                    for child in list(cell):
+                        cell.remove(child)
+                    cell.set("t", "d" if mode == "iso" else "n")
+                    if mode in {"formula", "computed", "shared"}:
+                        formula = ET.SubElement(cell, ns+"f")
+                        formula.text = value if not isinstance(value, tuple) else value[0]
+                        if mode == "shared":
+                            formula.attrib.update(t="shared", si="0")
+                            if isinstance(value, tuple):
+                                formula.attrib.update(value[1])
+                        ET.SubElement(cell, ns+"v").text = "45991"
+                    else:
+                        ET.SubElement(cell, ns+"v").text = value
+                content = ET.tostring(sheet)
+            if name == "xl/styles.xml" and style is not None:
+                obj = ET.fromstring(content)
+                xf = obj.find("{*}cellXfs")[1]
+                if style == "disabled":
+                    xf.set("applyNumberFormat", "0")
+                else:
+                    obj.find("{*}numFmts/{*}numFmt").set("formatCode", style)
+                content = ET.tostring(obj)
+            result.writestr(name, content)
+    return out.getvalue()
+
+
+def _proof(scope, workbooks, monkeypatch, **edits):
+    raw, journal = workbooks
+    raw = {**raw, **edits}
+    calls = []
+    def verify(_, key):
+        calls.append(key)
+        return raw[key], {}
+    monkeypatch.setattr(scope, "_journal", lambda *_: journal)
+    monkeypatch.setattr(scope.paired_discovery, "_verify", verify)
+    result = scope._procedures(None, {k: k for k in raw}, {})
+    assert calls == list(scope.SHAPES)
+    assert not any(v in json.dumps(result) for v in (
+        "DEMO", _number(2), "2026-", "01/08", "SEZ_I", "PRIVATE", "B2", "E2", "45991", "A1:"))
+    return result
+
+
+@pytest.mark.parametrize("role,field,address,expected", [
+    ("listed", "start", "E2", "2026-08-01"), ("applicant", "application", "B2", "2026-09-03")])
+@pytest.mark.parametrize("style", ["exponent", "iso", "millis", "mac_epoch"])
+def test_explicit_equivalent_storage_reproduces_the_entire_sheet(scope, workbooks, role, field, address, expected, style):
+    raw, journal = workbooks
+    plain, _ = scope._workbook(raw[role], role, journal[role])
+    day = datetime.fromisoformat(expected)
+    if style == "mac_epoch":
+        book = openpyxl.load_workbook(BytesIO(raw[role]))
+        book.epoch = openpyxl.utils.datetime.MAC_EPOCH
+        data = _save(book)
+        source = "serial"
+    elif style == "exponent":
+        value = f"{openpyxl.utils.datetime.to_excel(day):.8e}"
+        data = _date_xml(raw[role], {address: ("number", value)})
+        source = "exponential_serial"
+    else:
+        data = _date_xml(raw[role], {address: ("iso", expected + ("T00:00:00.000" if style == "millis" else ""))})
+        source = "iso"
+    assert scope._replay(data, role, journal[role]) == "confirmed"
+    phase = {}
+    again, _ = scope._workbook(data, role, journal[role], phase=phase)
+    assert again == plain and len(again) == scope.SHAPES[role][0] - 1
+    proof = phase["diagnostic"]["calendar"][field]
+    assert source in proof["source"]
+    # Requests in the mixed first file do not inherit dates of listing.
+    assert proof["validation"] == (["explicit", "missing"] if role == "listed" else ["explicit"])
+    assert proof["timing"] == ["before"]
+
+
+@pytest.mark.parametrize("case,issue", [
+    ("fraction", "fractional_serial"), ("invalid_day", "unsupported_serial"),
+    ("timezone", "unsupported_iso"), ("disabled", "unsupported_format"),
+    ("month", "unsupported_format"), ("time", "unsupported_format"), ("indirect", "formula_disagreement"),
+])
+def test_ambiguous_storage_holds_the_sheet_but_finishes_the_other_cells(scope, workbooks, case, issue):
+    raw, journal = workbooks
+    content = raw["applicant"]
+    if case in {"disabled", "month", "time"}:
+        data = _date_xml(content, style={"disabled": "disabled", "month": "mmm-yyyy", "time": "h:mm:ss"}[case])
+    else:
+        mode = {"fraction": ("number", "45991.00000000001"), "invalid_day": ("number", "60"),
+                "timezone": ("iso", "2026-09-03T00:00:00Z"), "indirect": ("shared", '"03/09/2026"')}[case]
+        data = _date_xml(content, {"B2": mode})
+    phase = {}
+    with pytest.raises(ValueError):
+        scope._workbook(data, "applicant", journal["applicant"], phase=phase)
+    assert phase["check"] == "calendar" and phase["diagnostic"]["scan"] == "review"
+    proof = phase["diagnostic"]["calendar"]["application"]
+    assert issue in proof["validation"] and "explicit" in proof["validation"]
+    assert "literal_formula" in proof["source"]
+
+
+def test_computed_results_numbers_and_dates_never_share_evidence(scope, workbooks, monkeypatch):
+    raw, _ = workbooks
+    book = openpyxl.load_workbook(BytesIO(raw["applicant"]))
+    sheet = book.active
+    for n, value in enumerate([45991, None, "03/09/2026", "31/02/2026", "15/11/2026", "16/10/2026",
+                               datetime(2026, 9, 3, 10, 15)], 3):
+        sheet[f"B{n}"] = value
+    data = _date_xml(_save(book), {"B10": ("computed", "TODAY()"), "B11": ("formula", '"03/09/2026"')})
+    report = _proof(scope, workbooks, monkeypatch, applicant=data)
+    group = report["files"]["applicant"]
+    assert group["state"] == "measured" and group["by_status"]["request"]["application"] == "partial"
+    assert group["by_status"]["update"]["application"] == 67
+    details = report["diagnostics"]["files"]["applicant"]["calendar"]["application"]
+    assert set(details["source"]) == {"absent", "raw_number", "text", "computed_formula", "serial", "literal_formula"}
+    assert set(details["validation"]) == {
+        "explicit", "missing", "excluded", "invalid", "after_capture", "time_component"
+    }
+    assert set(details["timing"]) == {"before", "after", "same_day"}
+    assert report["overlap"]["requests"]["all_fields"] == 0
+
+
+@pytest.mark.parametrize("failure", ["xml", "formula", "engine", "mixed"])
+def test_disagreement_does_not_stop_later_calendar_checks_or_authorize_overlap(
+        scope, workbooks, monkeypatch, failure):
+    raw, _ = workbooks
+    visits = []
+    prior = scope._calendar
+    def calendar(cell, grid, epoch):
+        visits.append(cell.coordinate)
+        if failure in {"engine", "mixed"} and cell.coordinate in {"E2", "B2"}:
+            raise RuntimeError("PRIVATE")
+        return prior(cell, grid, epoch)
+    monkeypatch.setattr(scope, "_calendar", calendar)
+    monkeypatch.setattr(scope, "_overlap", lambda *a, **k: pytest.fail("No incomplete overlap"))
+    previous = scope.mt.xml_sheets
+    def xml(data):
+        (n, grid), = previous(data)
+        if failure in {"xml", "formula", "mixed"}:
+            address = ("F3" if data == raw["listed"] else "B3") if failure != "xml" else (
+                "E2" if data == raw["listed"] else "B2")
+            grid[address] = "PRIVATE"
+        return [(n, grid)]
+    monkeypatch.setattr(scope.mt, "xml_sheets", xml)
+    report = _proof(scope, workbooks, monkeypatch)
+    assert "E288" in visits and "F288" in visits and "B101" in visits
+    assert report["overlap"] is None and report["diagnostics"]["overlap"]["check"] == "blocked"
+    for role, files in report["files"].items():
+        assert files == {"check": "calendar", "previous_reader": "confirmed", "state": "fields_unverified"}
+        detail = report["diagnostics"]["files"][role]
+        assert detail["scan"] == "review"
+        found = {value for fact in detail["calendar"].values() for value in fact["validation"]}
+        assert "explicit" in found
+        assert {"xml": "xml_disagreement", "formula": "formula_disagreement",
+                "engine": "reader_failure", "mixed": "reader_failure"}[failure] in found
+        if failure == "mixed":
+            assert "formula_disagreement" in found
+
+
+def test_date_system_round_trip_and_serial_precision_are_independent(scope):
+    excel = openpyxl.utils.datetime
+    book = openpyxl.Workbook()
+    cell = book.active["B2"]
+    for number, day in [(59, "1900-02-28"), (61, "1900-03-01")]:
+        cell.value = datetime.fromisoformat(day)
+        assert scope._calendar(cell, {"B2": str(number)}, excel.WINDOWS_EPOCH) == day
+    cell.value = datetime(2026, 9, 3)
+    serial = str(int(excel.to_excel(cell.value)))
+    for raw, reason in [(serial + ".00000000000000000001", "fractional_serial"),
+                        ("60", "unsupported_serial"), ("-1", "unsupported_serial"),
+                        (str(int(serial)+1), "serial_disagreement"), ("2026-09-04", "iso_disagreement")]:
+        with pytest.raises(scope._CalendarError) as err:
+            scope._calendar(cell, {"B2": raw}, excel.WINDOWS_EPOCH)
+        assert err.value.code == reason and raw not in str(err.value)
+    book.close()
+
+
+def test_tracking_order_does_not_confuse_expiry_with_an_observed_event(scope, workbooks, monkeypatch):
+    raw, _ = workbooks
+    book = openpyxl.load_workbook(BytesIO(raw["listed"]))
+    sheet = book.active
+    sheet["E2"], sheet["F2"] = "18/10/2026", "18/10/2027"
+    sheet["E3"], sheet["F3"] = "01/05/2026", "01/04/2026"
+    sheet["E4"], sheet["F4"] = "01/10/2026", "01/10/2027"
+    sheet["E5"], sheet["F5"] = "01/01/2026", "02/02/2026"
+    report = _proof(scope, workbooks, monkeypatch, listed=_save(book))
+    first = report["diagnostics"]["files"]["listed"]
+    assert set(first["order"]) == {"ordered", "after_capture", "incomplete", "reversed"}
+    assert "after_capture" in first["calendar"]["start"]["validation"]
+    assert "after_capture" not in first["calendar"]["expiry"]["validation"]
+    assert set(report["diagnostics"]["overlap"]["timing"]) == {
+        "unavailable", "within_interval", "after_expiry", "before_start"
+    }
+    assert report["files"]["listed"]["by_status"]["listed"]["listing_pair"] == "partial"
+    assert report["overlap"]["distinct_statuses"] == dict(rows=21, both_dated="partial")
+
+
+def test_duplicate_procedure_label_cannot_release_an_overlap(scope, workbooks, monkeypatch):
+    raw, _ = workbooks
+    book = openpyxl.load_workbook(BytesIO(raw["applicant"]))
+    book.active["E1"] = "Data presentazione istanza"
+    result = _proof(scope, workbooks, monkeypatch, applicant=_save(book))
+    assert result["files"]["applicant"]["check"] == "heading_scope"
+    detail = result["diagnostics"]["files"]["applicant"]
+    assert detail["headings"]["application"] == "ambiguous"
+    assert not any(detail["calendar"]["application"].values())
+    assert result["overlap"] is None
+
+
+@pytest.mark.parametrize("stage", ["identity_intersection", "status_pairs"])
+def test_failed_intersection_keeps_sheet_proofs_without_a_partial_comparison(
+        scope, workbooks, monkeypatch, stage):
+    original = scope._overlap
+    def changed(first, second, *, diagnostic):
+        key = next(k for k in first if first[k]["status"] == "request" and k in second)
+        if stage == "identity_intersection":
+            second.pop(key)
+        else:
+            second[key]["status"] = "update"
+        return original(first, second, diagnostic=diagnostic)
+    monkeypatch.setattr(scope, "_overlap", changed)
+    report = _proof(scope, workbooks, monkeypatch)
+    assert report["overlap"] is None and report["diagnostics"]["overlap"] == {"check": stage}
+    assert all(v["state"] == "measured" for v in report["files"].values())
+
+
+@pytest.mark.parametrize("fault", ["calendar", "timing", "field", "order", "phase", "phantom", "missing", "extra"])
+def test_diagnostic_vocabulary_is_closed_and_never_accepts_values(scope, fault):
+    shape = {k: "absent" for k in scope.FIELDS}
+    shape["application"] = "unique"
+    proof = scope._Dates(shape)
+    proof.visits["application"] = 1
+    proof.signals["application"]["validation"].add("explicit")
+    proof.signals["application"]["timing"].add("before")
+    proof.signals["application"]["source"].add("serial")
+    proof.signals["application"]["format"].add("calendar")
+    detail = dict(proof.report(1), previous_reader="confirmed", check="measured")
+    files = {k: deepcopy(detail) for k in scope.SHAPES}
+    intersection = dict(check="measured", timing=["within_interval"])
+    assert scope._diagnostics(files, intersection)
+    info = files["listed"]
+    if fault == "calendar":
+        info["calendar"]["application"]["validation"].append("PRIVATE")
+    elif fault == "timing":
+        intersection["timing"].append("PRIVATE")
+    elif fault == "field":
+        info["headings"]["PRIVATE"] = "absent"
+    elif fault == "order":
+        info["order"] = ["ordered"]
+    elif fault == "phase":
+        info["check"] = "PRIVATE"
+    elif fault == "phantom":
+        info["calendar"]["start"]["source"].append("iso")
+    elif fault == "missing":
+        del files["applicant"]
+    elif fault == "extra":
+        info["raw"] = "PRIVATE"
+    with pytest.raises(ValueError):
+        scope._diagnostics(files, intersection)
+
+
+@pytest.mark.parametrize("bad", [True, False])
+def test_command_replays_all_pages_and_originals_once_and_never_prints_a_cell(
+        scope, workbooks, monkeypatch, capsys, bad):
+    from white_list_archive.storage import evidence as storage
+
+    raw, journal = deepcopy(workbooks)
+    pages = {k: k for k in scope.PAGES}
+    inputs = {k: k for k in scope.SHAPES}
+    if bad:
+        for role, pos in (("applicant", "B2"), ("listed", "E2")):
+            raw[role] = _date_xml(raw[role], {pos: ("number", "45991.00000000001")})
+    calls = []
+    def verify(store, key):
+        calls.append(key)
+        return (raw[key] if key in raw else _landing(scope, key < scope.FIRST)), {}
+    monkeypatch.setattr(scope, "_revision", lambda: "a"*40)
+    monkeypatch.setattr(storage.StoreConfig, "from_env", lambda: None)
+    monkeypatch.setattr(storage, "client_for", lambda *_: None)
+    monkeypatch.setattr(storage, "EvidenceStore", lambda *args: None)
+    monkeypatch.setattr(scope, "_index", lambda: (pages, inputs, {}))
+    monkeypatch.setattr(scope, "_journal", lambda *_: journal)
+    monkeypatch.setattr(scope.paired_discovery, "_verify", verify)
+    assert scope.main() == int(bad)
+    text, err = capsys.readouterr()
+    assert not err and text.startswith("matera_scope_161914527451 {")
+    assert len(calls) == len(set(calls)) == 6 and len(text) < 16000
+    assert not any(v in text for v in ("45991", "DEMO", _number(2), "B2", "E2", "01/08/", "SEZ_I"))
+    result = json.loads(text.split(" ", 1)[1])
+    assert result["complete"] is not bad
+    assert result["links"]["verified_pages"] == 4 and result["procedures"]["previous_verified"]
+    assert all(result[key] is False for key in ("edition_verified", "publication_approved"))
+    assert not any(result[key] for key in ("bindings", "promotions", "writes"))
+    for v in result["procedures"]["diagnostics"]["files"].values():
+        assert v["previous_reader"] == "confirmed"
+        assert v["check"] == ("calendar" if bad else "measured")
+    assert (result["procedures"]["overlap"] is None) is bad
+
+
+@pytest.mark.parametrize("kind,attrs,text,shape", [
+    ("shared", {"si": "1", "ref": "B2:B4"}, '"PRIVATE"', "shared_literal"),
+    ("shared", {"si": "1", "ref": "B2:B4"}, "TODAY()", "shared_expression"),
+    ("shared", {"si": "1"}, None, "shared_member"),
+    ("shared", {"si": "1"}, '"PRIVATE"', "shared_malformed"),
+    ("shared", {"si": "PRIVATE"}, None, "shared_malformed"),
+    ("shared", {"si": "1", "ref": "B2:B4"}, None, "shared_malformed"),
+    ("array", {}, '"PRIVATE"', "array_literal"),
+    ("array", {}, "TODAY()", "array_expression"),
+    ("dataTable", {}, None, "data_table"),
+    ("PRIVATE", {}, "PRIVATE", "other_indirect"),
+])
+def test_indirect_storage_never_supplies_a_date(scope, kind, attrs, text, shape):
+    node = ET.Element("c", r="B2")
+    ET.SubElement(node, "f", t=kind, **attrs).text = text
+    ET.SubElement(node, "v").text = "45991"
+    book = openpyxl.Workbook()
+    cell = book.active["B2"]
+    cell.value = '="03/09/2026"'
+    proof = scope._Dates({k: "unique" if k == "application" else "absent" for k in scope.CALENDAR})
+    assert proof.inspect("application", cell, {"B2": "03/09/2026"}, book.epoch, ({"B2": node}, [], [])) == ""
+    report = proof.report(1)
+    detail = report["calendar"]["application"]
+    assert report["scan"] == "review"
+    assert set(detail["source"]) == {"indirect_formula", shape}
+    assert detail["validation"] == ["formula_disagreement"]
+    assert detail["timing"] == []
+    assert not any(token in json.dumps(report) for token in ("PRIVATE", "45991", "B2", "2026", "TODAY"))
+
+
+def test_shared_formula_review_still_blocks_procedures(scope, workbooks, monkeypatch):
+    body = _date_xml(workbooks[0]["applicant"], {"B2": ("shared", '"03/09/2026"')})
+    result = _proof(scope, workbooks, monkeypatch, applicant=body)
+    proof = result["diagnostics"]["files"]["applicant"]["calendar"]["application"]
+    assert {"indirect_formula", "shared_malformed"} <= set(proof["source"])
+    assert "formula_disagreement" in proof["validation"]
+    assert result["diagnostics"]["overlap"]["check"] == "blocked"
+
+
+@pytest.mark.parametrize("role,key,col,text", [
+    ("applicant", "application", "B", '"03/09/2026"'),
+    ("listed", "start", "E", '"01/08/2026"'),
+    ("listed", "expiry", "F", '"01/08/2027"'),
+])
+def test_complete_vertical_literal_group_matches_original(scope, workbooks, role, key, col, text):
+    raw, journal = workbooks
+    expected, _ = scope._workbook(raw[role], role, journal[role])
+    edits = {col+"3": ("shared", (text, {"ref": f"{col}3:{col}5"})),
+             col+"4": ("shared", None), col+"5": ("shared", None)}
+    data = _date_xml(raw[role], edits)
+    phase = {}
+    result, _ = scope._workbook(data, role, journal[role], phase=phase)
+    assert result == expected
+    assert "verified_shared_literal" in phase["diagnostic"]["calendar"][key]["source"]
+    assert scope._replay(data, role, journal[role]) == "confirmed"
+
+
+@pytest.mark.parametrize("change", [
+    "hole", "orphan", "foreign", "cross", "short", "header", "reused", "second",
+    "computed", "invalid", "cached", "reader", "overlap", "extra", "alias",
+])
+def test_incomplete_or_disagreeing_group_never_supplies_a_day(scope, change):
+    sheet = openpyxl.Workbook().active
+    nodes, grid = {}, {}
+    for row in (3, 4, 5):
+        address = f"B{row}"
+        sheet[address] = '="03/09/2026"'
+        node = nodes[address] = ET.Element("c", r=address)
+        formula = ET.SubElement(node, "f", t="shared", si="0")
+        if row == 3:
+            formula.set("ref", "B3:B5")
+            formula.text = '"03/09/2026"'
+        ET.SubElement(node, "v").text = "45991"
+        grid[address] = "03/09/2026" if row == 3 else ""
+    master = nodes["B3"].find("f")
+    if change == "hole":
+        del nodes["B4"]
+    elif change == "orphan":
+        del nodes["B3"]
+    elif change in {"foreign", "alias"}:
+        nodes["B4"].find("f").set("si", "1" if change == "foreign" else "00")
+    elif change in {"cross", "short", "header"}:
+        master.set("ref", {"cross": "B3:C5", "short": "B3:B4", "header": "B1:B5"}[change])
+    elif change in {"reused", "overlap"}:
+        node = nodes["B6"] = ET.Element("c", r="B6")
+        ET.SubElement(node, "f", t="shared", si="0" if change == "reused" else "1",
+                      ref="B4:B6").text = master.text
+    elif change == "second":
+        nodes["B4"].find("f").text = master.text
+    elif change in {"computed", "invalid"}:
+        master.text = "TODAY()" if change == "computed" else '"31/02/2026"'
+    elif change == "cached":
+        grid["B4"] = "45991"
+    elif change == "reader":
+        sheet["B4"] = '="02/09/2026"'
+    elif change == "extra":
+        ET.SubElement(nodes["B4"], "f")
+    with pytest.raises(ValueError):
+        scope._shared_day(sheet["B5"], grid, nodes)

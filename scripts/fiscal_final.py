@@ -21,7 +21,7 @@ def body(store, digest):
     return raw
 
 
-def trial_rows(store, area, selected):
+def trial_rows(store, area, selected, *, html_inputs=None):
     from white_list_archive.parsers import biella_html, como_html, selective
     from white_list_archive.publishing.documentary_depth import ORISTANO_TRIAL
     stem = TRIALS[area]
@@ -53,6 +53,11 @@ def trial_rows(store, area, selected):
                 rows = parser(path, cfg).records
             require(all(key(r) == key(item) for r in rows))
             require(Counter(r["source_status"] for r in rows) == delta["statuses"])
+            if html_inputs is not None:
+                # Keep the four independent receipt paths. Biella has two
+                # captures of one body. Never substitute one role for another.
+                require(src not in html_inputs)
+                html_inputs[src] = raw
         require(len(rows) == item["presences"])
         out.extend(rows)
     require(len(out) == sum(s["presences"] for s in selected.values()))
@@ -84,11 +89,13 @@ def vibo(docs):
     return result
 
 
-def replay(store, area, series):
+def replay(store, area, series, *, html_inputs=None):
     items = [s for s in series if s["authority_key"] == area]
     selected = {s["population_scope"]: s for s in items}
     require(items and len(items) == len(selected) and all(s["digest_basis"] == "raw" for s in items))
     if area in TRIALS:
+        if html_inputs is not None and area in {"biella", "como"}:
+            return trial_rows(store, area, selected, html_inputs=html_inputs)
         return trial_rows(store, area, selected)
     if area == "verona":
         import check_verona_observation as v

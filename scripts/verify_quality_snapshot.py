@@ -107,6 +107,11 @@ def verify(folder, live=False):
             body = public_snapshot.download(public_snapshot.PAGES_URL + "data/" + name, limit)
             if sha256(body).hexdigest() != files[name]:
                 raise ValueError(f"Pages mismatch for {name}")
+            if name == "minime.json":
+                from white_list_archive.publishing.companies import corporate_name
+                from white_list_archive.publishing import consultation
+                consultation.online(json.loads(exports["presenze.json"]), json.loads(body), files["companies.json"], corporate_name,
+                                    lambda path, size: public_snapshot.download(public_snapshot.PAGES_URL + path, size))
             del body
     return dict(run=report["run"], checked_at=report["checked_at"], totals=totals,
                 local_pins=len(pins), pages_verified=len(files) if live else None)
