@@ -228,3 +228,22 @@ intermedio. Il marcatore, il comando, la distinta verifica delle pagine e
 i blocchi su edizione, associazioni, promozioni e pubblicazione rimangono
 invariati. Solo una nuova prova protetta può distinguere il caso effettivo
 sugli originali.
+
+### Formule indirette · 30 dicembre 2026
+
+La [prova del 30 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52662510400/job/162974078419)
+su #1053 ha verificato quattro pagine e riprodotto le due letture precedenti.
+Su entrambi i fogli sono presenti formule indirette e il controllo delle
+date segnala una discordanza. L’incrocio rimane sospeso.
+
+Per individuare il lettore necessario, il riepilogo conserva
+`indirect_formula` e indica soltanto le forme fisiche osservate.
+Per le formule condivise distingue testo letterale, espressione, membro
+senza testo e combinazioni mancanti o contraddittorie di indice, intervallo
+e testo. Per le formule matriciali distingue testo letterale ed espressione.
+Le tabelle dati e i tipi sconosciuti hanno etichette chiuse. La forma
+locale non dimostra l’integrità del gruppo né la validità della data.
+Non si espandono riferimenti, non si leggono risultati memorizzati e non
+si espongono celle, formule o frequenze. Qualunque formula indiretta
+continua a impedire il confronto. Restano necessari i controlli sui due
+fogli completi prima di valutare i rapporti fra le popolazioni.

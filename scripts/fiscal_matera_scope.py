@@ -300,6 +300,31 @@ def _date_parts(raw, sheet, grid, epoch, phase):
     return nodes, styles, shared
 
 
+_INDIRECT = {"shared_literal", "shared_expression", "shared_member", "shared_malformed",
+             "array_literal", "array_expression", "data_table", "other_indirect"}
+
+
+def _indirect_shape(node):
+    """Describe storage only. Never resolve references or use the cached value."""
+    formula = node.find("{*}f")
+    kind = formula.get("t")
+    text = formula.text or ""
+    literal = bool(re.fullmatch(r'"[^"]*"', text))
+    if kind == "shared":
+        if not re.fullmatch(r"[0-9]+", formula.get("si", "")):
+            return "shared_malformed"
+        if not text:
+            return "shared_malformed" if "ref" in formula.attrib else "shared_member"
+        if not formula.get("ref"):
+            return "shared_malformed"
+        return "shared_literal" if literal else "shared_expression"
+    if kind == "array":
+        return "array_literal" if literal else "array_expression"
+    if kind == "dataTable":
+        return "data_table"
+    return "other_indirect"
+
+
 def _source(cell, node):
     if node is None:
         return "absent"
@@ -385,6 +410,8 @@ class _Dates:
         try:
             kind = _source(cell, parts[0].get(cell.coordinate))
             report["source"].add(kind)
+            if kind == "indirect_formula":
+                report["source"].add(_indirect_shape(parts[0][cell.coordinate]))
             report["format"].add(_readback(cell, grid, parts, kind))
             value = _calendar(cell, grid, epoch)
             if value:
@@ -669,7 +696,7 @@ _CHECKS = {
     "coverage", "measured", "unverified", "date_epoch", "date_styles", "date_strings", "date_addresses",
 }
 _SIGNALS = {
-    "source": {"absent", "blank", "text", "literal_formula", "computed_formula", "indirect_formula",
+    "source": _INDIRECT | {"absent", "blank", "text", "literal_formula", "computed_formula", "indirect_formula",
                "raw_number", "serial", "exponential_serial", "iso", "other"},
     "format": {"absent", "blank", "text", "formula", "calendar", "not_calendar", "explicit_iso", "unsupported"},
     "validation": _ERRORS | {"explicit", "after_capture", "missing", "excluded", "invalid", "time_component"},
@@ -705,7 +732,11 @@ def _diagnostics(files, comparison):
                 _require(measured.keys() == _SIGNALS.keys())
                 for key, options in _SIGNALS.items():
                     _categories(measured[key], options)
+                sources = set(measured["source"])
+                _require(bool(sources & _INDIRECT) == ("indirect_formula" in sources))
                 verdicts = set(measured["validation"])
+                if "indirect_formula" in sources:
+                    _require(bool(verdicts & _ERRORS))
                 failed |= bool(verdicts & _ERRORS)
                 _require(bool(verdicts) == (heads[field] == "unique")
                          and bool(measured["timing"]) == bool(verdicts & {"explicit", "after_capture"}))
