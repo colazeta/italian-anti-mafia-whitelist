@@ -55,20 +55,60 @@ def _bands(words, role, number, height):
                for key, (left, right) in bergamo._BANDS[role].items()}
 
 
+def _edge_check(words, box):
+    """Compare full word rectangles with the centre/top assignment privately."""
+    left, right, top, bottom = box
+    inside = []
+    crosses = False
+    for word in words:
+        x0, x1 = word['x0'], word['x1']
+        y0, y1 = word['top'], word['bottom']
+        if x1 <= left or x0 >= right or y1 <= top or y0 >= bottom:
+            continue
+        if left <= x0 and x1 <= right and top <= y0 and y1 <= bottom:
+            inside.append(word)
+        else:
+            crosses = True
+    return crosses, bergamo._text_band(inside, *box)
+
+
+def _disagreement(primary, independent, role, top, bottom, keys):
+    # One outcome per occupied band. Equal interiors may both be empty.
+    crosses = False
+    same_interior = True
+    for key in keys:
+        box = (*bergamo._BANDS[role][key], top, bottom)
+        a, left = _edge_check(primary, box)
+        b, right = _edge_check(independent, box)
+        crosses |= a or b
+        same_interior &= _same(left, right)
+    if not crosses:
+        return 'disagree_no_crossing'
+    return 'disagree_equal_interiors' if same_interior else 'disagree_distinct_interiors'
+
+
 def _positioned(page, independent, role, number, counts):
     primary = page.extract_words(x_tolerance=1, y_tolerance=2, keep_blank_chars=False,
                                  use_text_flow=False)
     occupied = 0
     gap = False
-    for row, other in zip(_bands(primary, role, number, page.height),
-                          _bands(independent, role, number, page.height), strict=True):
+    targets = bergamo._targets(role, number, 11)
+    for index, (row, other) in enumerate(zip(
+            _bands(primary, role, number, page.height),
+            _bands(independent, role, number, page.height), strict=True)):
         if not any(row.values()) and not any(other.values()):
             gap = True
             continue
         occupied += 1
         counts['one_reader_only'] += int(any(row.values()) != any(other.values()))
         counts['after_gap'] += int(gap)
-        counts['agree_all_cells'] += int(all(_same(v, other[k]) for k, v in row.items()))
+        different = [k for k, v in row.items() if not _same(v, other[k])]
+        counts['agree_all_cells'] += int(not different)
+        if different:
+            y = targets[index]
+            outcome = _disagreement(primary, independent, role, y-4,
+                                    min(y+38.5, page.height-15), different)
+            counts[outcome] += 1
         counts['missing_name_or_city'] += int(not row['name'] or not row['municipality'])
         counts['identifier_unresolved'] += int(len(bergamo._strict_identifiers(row['identifier'])) != 1)
         counts['activity_unlabelled'] += int(not bergamo._ROMAN.match(row['activity']))
