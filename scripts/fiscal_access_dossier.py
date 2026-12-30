@@ -171,6 +171,7 @@ class _Review:
         self.veto = set()
         self.places = defaultdict(set)
         self.fields = defaultdict(list)
+        self.layout = {}
 
     def compare(self, groups, index):
         # The frozen residue pass has already checked labels, raw cells and
@@ -342,7 +343,12 @@ def _pdf_columns(area, role, row, index, headed):
             return 0, 3, layout[area][1]
 
 
-def _pdf_agreement(page, boxes, row, cols):
+def _display(value):
+    # Only horizontal padding and soft line breaks in one name cell.
+    return re.sub(r"[ \r\n\x0b]+", " ", value).strip(" ")
+
+
+def _pdf_agreement(page, boxes, row, cols, *, layout=False):
     """Exact second reading of three whole, distinct, same-row cell rectangles."""
     import fitz
 
@@ -357,6 +363,8 @@ def _pdf_agreement(page, boxes, row, cols):
             return False
         last = u
         other = page.get_textbox(fitz.Rect(x, y, u, v) * page.derotation_matrix)
+        if layout and j == cols[0] and row[j] and _display(other) == _display(row[j]):
+            continue
         if not row[j] or other.rstrip("\r\n") != row[j]:
             return False
     return True
@@ -431,6 +439,8 @@ def _pdf(raw, pin, item, review):
                     header = rows[headed[0]] if headed else None
                     semantic = ragusa_bound and _pdf_semantic(area, role, row, cols, header)
                     review.add(source, loc, row, cols, agreed, semantic)
+                    if row[cols[0]] and _pdf_agreement(second, grid.cells, row, cols, layout=True):
+                        review.layout[loc] = _display(row[cols[0]])
             page.close()
     _require(tables_seen > 0)
 
@@ -505,6 +515,17 @@ def _workbook(raw, item, review, *, membership=None):
     _require(current is not None)
 
 
+def _word_field(review, source, digest, native, converted, i, j, row, cols, clean):
+    loc = digest, i+1
+    agreed = all(native[0][i][k] == converted[0][j][k] == row[k] for k in cols)
+    review.add(source, loc, row, cols, agreed, clean)
+    name = cols[0]
+    if (review.wanted(source, row[cols[1]])
+            and _display(native[0][i][name]) == _display(converted[0][j][name]) == row[name]
+            and all(native[0][i][k] == converted[0][j][k] == row[k] for k in cols[1:])):
+        review.layout[loc] = row[name]
+
+
 def _word(raw, item, review):
     import depth_rovigo as rov
 
@@ -525,10 +546,9 @@ def _word(raw, item, review):
         for offset, row in enumerate(table[1:], 1):
             i = len(native[0])-len(table)+offset
             j = len(converted[0])-len(table)+offset
-            agreed = all(native[0][i][k] == converted[0][j][k] == row[k] for k in cols)
             clean = (rov._day(row[cols[2]]) and not row[columns["status"]]
                      and not any(rov._HOLD.search(rov._token(v)) for v in row))
-            review.add(source, (digest, i+1), row, cols, agreed, clean)
+            _word_field(review, source, digest, native, converted, i, j, row, cols, clean)
         return
 
     # Reuse the exact one-gap, whole-table comparison, including the veto
@@ -553,8 +573,7 @@ def _word(raw, item, review):
         for k in columns.get("expiry_date", ()):
             if row[k] and (not day or not _stamp(row[k]) or _stamp(row[k]) < day):
                 clean = False
-        agreed = all(native[0][i][k] == converted[0][j][k] == row[k] for k in cols)
-        review.add(source, (digest, i+1), row, cols, agreed, clean)
+        _word_field(review, source, digest, native, converted, i, j, row, cols, clean)
 
 
 def _plan(targets):
@@ -616,7 +635,64 @@ def _summary(counts):
     return {k: counts[k] if k in visible or not counts[k] else None for k in OUTCOMES}
 
 
-def run(store, path, current, supplement, *, terni_transfer=None):
+def _projection(store, review, dates, current, membership):
+    from copy import copy
+    import fiscal_access_eligibility as proof
+    import fiscal_terni_literals as terni
+    from recover_five_cells import _read
+    from white_list_archive.publishing import consultation
+    import json
+
+    _require(_read(store, terni.MEMBERSHIP) == companies.encode(membership))
+    raw = _read(store, "fb64f8c64f8ce8a7d19803f2aaf07f65ecdce24c7e25460a0137bf9c2150fb64")
+    rows = json.loads(raw)["observations"]
+    _require(len(rows) == 182 and len(raw) == 40759)
+    previous = {_stem(r["name"]) for r in rows}
+    permitted = {companies.encode(r) for r in membership["private_review"]}
+    origins = Counter(companies.encode(proof._origin(s)) for s in current)
+    # Compare layout evidence separately. Never mutate the frozen review,
+    # relax the multiplicity veto or replace the stored spelling.
+    view = copy(review)
+    view.fields = review.fields.copy()
+    selected = defaultdict(list)
+    for code, (key, name, _) in review.pairs.items():
+        fields = review.fields[code]
+        if len(fields) == 1 and review.layout.get(fields[0].location[0]) == name:
+            view.fields[code] = [fields[0]._replace(name=name, corroborated=True)]
+        if (view.reason(code, dates) != "privacy_review" or _stem(name) in previous
+                or proof._RESTRICTION.search(companies._fold(name))):
+            continue
+        source = review.targets[key]
+        origin = proof._origin(source)
+        _require(source in current and origins[companies.encode(origin)] == 1
+                 and source["source_url"].startswith("https://prefettura.interno.gov.it/"))
+        row = dict(origin, name=name)
+        if key != terni.members.SOURCE or companies.encode(row) in permitted:
+            selected[key].append(row)
+    for key, batch in selected.items():
+        total = review.targets[key]["presences"]
+        if len(batch) <= total and national._safe(len(batch), total):
+            rows.extend(batch)
+    payload = dict(schema_version=1, observations=sorted(rows, key=companies.encode))
+    _require(len(set(map(companies.encode, rows))) == len(rows)
+             and len(companies.encode(payload)) <= consultation.LIMIT)
+    return payload
+
+
+def retain_sheets(store, payload):
+    from recover_five_cells import _retain
+
+    count = len(payload["observations"])
+    if count == 182:
+        return dict(status="held", publications=0)
+    _require(192 <= count <= 450)
+    body = companies.encode(payload)
+    digest, reused = _retain(store, payload)
+    _require(companies.digest(body) == digest and type(reused) is bool)
+    return dict(status="private", count=count, bytes=len(body), sha256=digest, reused=reused, publications=0)
+
+
+def run(store, path, current, supplement, *, terni_transfer=None, sheets=None):
     """Called after the same protected replay. Never expose a row or a partial result."""
     fixed = dict(publication_approved=False, decision_only_cards=None, recoverable_cards=None, writes=0)
     previous = logging.root.manager.disable
@@ -635,7 +711,7 @@ def run(store, path, current, supplement, *, terni_transfer=None):
             stage = "receipts"
             dates = _dates(store, targets, groups)
             stage = "sources"
-            if terni_transfer is None:
+            if terni_transfer is None and sheets is None:
                 del groups
                 _physical(store, plan, review)
             else:
@@ -643,11 +719,16 @@ def run(store, path, current, supplement, *, terni_transfer=None):
                 _physical(store, plan, review, terni=grids)
             stage = "assessment"
             outcomes = _summary(review.classify(dates))
-            if terni_transfer is not None:
+            if terni_transfer is not None or sheets is not None:
                 import terni_members
                 stage = "members"
                 grid, = grids
-                terni_transfer.append(terni_members.recover(grid, review, groups, current))
+                membership = terni_members.recover(grid, review, groups, current)
+                if sheets is not None:
+                    stage = "projection"
+                    sheets.append(_projection(store, review, dates, current, membership))
+                else:
+                    terni_transfer.append(membership)
             return dict(fixed, status="compared", rows=len(reviews), selected=2401, series=len(targets),
                         national_series=188, detailed=85088, receipt_rows=266, **QUEUES, outcomes=outcomes)
     except (Exception, SystemExit):

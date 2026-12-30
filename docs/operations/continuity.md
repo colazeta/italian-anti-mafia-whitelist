@@ -237,3 +237,13 @@ vincola 182 schede con le 81 precedenti incluse. Saldo atteso 79.910
 consultabili e 5.178 minimizzate. Rileggere ogni pagina da Pages,
 verificare le due versioni precedenti e registrare in #808 solo le
 autorità e le serie effettivamente consultabili.
+
+### Consegna delle serie documentali residue
+
+Sul solo push protetto a main, usare insieme e da soli `[access-dossier]`
+e `[dossier-sheets]`. Rileggere le 182 schede e la ricevuta delle 716
+occorrenze di Terni. Confrontare le celle intere anche in presenza di
+a capo tipografici nei nomi PDF e Word. Conservare solo la proiezione
+integrale privata per contenuto, senza pubblicazione automatica.
+Ogni estensione richiede una decisione sulla ricevuta esatta e il
+riscontro delle pagine servite. Il revert non cancella le prove private.

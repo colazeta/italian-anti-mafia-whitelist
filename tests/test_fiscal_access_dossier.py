@@ -491,3 +491,30 @@ def test_terni_private_membership_roundtrip_and_selection_drift():
     assert len(store.creations) == 1
     with pytest.raises(ValueError):
         links.recover(grid, review, {key: selected[::-1]}, [item])
+
+
+@pytest.mark.parametrize("change", ["wrap", "case", "number", "day", "note", "duplicate"])
+def test_word_wrap_proof_preserves_exact_cells_and_holds(change):
+    review, _, code = _one(area="rovigo")
+    row = NAME, code, "03/01/2024"
+    raw = NAME.replace(" ", "\x0b"), code, row[2]
+    other = list(row)
+    if change == "case":
+        other[0] = NAME.upper()
+    if change == "number":
+        other[1] += " "
+    if change == "day":
+        other[2] += " "
+    review.observe(("digest", 1), row)
+    audit._word_field(review, "src", "digest", ([raw],), ([other],), 0, 0,
+                      row, (0, 1, 2), change != "note")
+    assert review.reason(code, {}) == "literal_review"
+    if change in ("case", "number", "day"):
+        assert not review.layout
+        return
+    assert review.layout == {("digest", 1): NAME}
+    review.fields[code][0] = review.fields[code][0]._replace(corroborated=True)
+    if change == "duplicate":
+        review.observe(("digest", 2), row)
+    assert review.reason(code, {}) == {"wrap": "privacy_review", "note": "semantic_review",
+                                       "duplicate": "conflict_review"}[change]
