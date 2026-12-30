@@ -471,7 +471,7 @@ function registerNotice(title,content,confirmLabel='',onConfirm=null,onDismiss=n
 function consultationCounts(national,minimal){
   if(!Object.hasOwn(minimal,'consultation'))return new Map();
   const proof=minimal.consultation;
-  if(!proof||Object.keys(proof).length!==2||proof.sha256!=='f9a790dc6b51e493291a6588d735bff64ec82034585f64b58cbbf891a9ba8e04'||
+  if(!proof||Object.keys(proof).length!==2||proof.sha256!=='75685aa798c54ee1b189c3b7ac10eecc4d05bf1086c88026f879eca24458db87'||
      !proof.counts||typeof proof.counts!=='object'||Array.isArray(proof.counts))throw Error('consultation');
   const editions=new Map([
     ['isernia-observed-20261226',[42,'5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b','listed','isernia','raw']],
@@ -519,7 +519,7 @@ function consultationCounts(national,minimal){
        remaining&&(remaining<10||group.cells[status]!==remaining))throw Error('consultation balance');
     total+=count;
   }
-  if(total!==194)throw Error('consultation total');
+  if(total!==210)throw Error('consultation total');
   return counts;
 }
 
@@ -993,7 +993,7 @@ function drawOverview(minimal){
       ${measure('Autorità con dati / censite',fmt(available.length)+' / '+fmt(rows.length),'#prefectures')}
     </dl>
     <p class="overview-note">Imprese distinte non calcolate. Una stessa impresa può comparire più volte.
-      ${minimal.consultation?'Il totale comprende 194 schede consultabili <a href="#quality">per elenco</a>, escluse dalla ricerca per nome e dai file dell’indice.':''}
+      ${minimal.consultation?'Il totale comprende 210 schede consultabili <a href="#quality">per elenco</a>, escluse dalla ricerca per nome e dai file dell’indice.':''}
     </p>
     <p class="overview-note" id="overview-coverage">Copertura del registro selezionato: <strong>${fmt(integral)} integrali</strong> · <strong>${fmt(partial)} parziali</strong>.
       Non attesta la completezza o l’attualità delle fonti ufficiali. <a href="#quality">Verifiche di copertura</a></p>
@@ -1415,7 +1415,7 @@ async function showAccessBalance(host){
       <div>Minimizzate<b>${fmt(minimal.minimal)}</b></div>
       <div>Consultabilità<b>${rate}</b></div></div>
       <p>${rows.filter(r=>r.total>r.hidden).length} autorità su ${rows.length} hanno schede individuali. In ${residual} restano posizioni minimizzate.</p>
-      ${minimal.consultation?'<p>194 schede si consultano per elenco. Le denominazioni restano fuori dalla ricerca nazionale e dai file dell’indice.</p>':''}
+      ${minimal.consultation?'<p>210 schede si consultano per elenco. Le denominazioni restano fuori dalla ricerca nazionale e dai file dell’indice.</p>':''}
       <div class="toolbar q-find"><label for="q-place">Autorità</label>
       <input type="search" id="q-place" autocomplete="off" placeholder="Cerca per nome">
       <label><input id="q-residual" type="checkbox"> Solo con posizioni minimizzate</label>

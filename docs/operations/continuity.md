@@ -264,3 +264,16 @@ La [quarta decisione](../publication/consultazione/2026-12-30-dossier.md)
 estende da 182 a 194 le presenze per elenco. Per il ritiro parziale
 riesaminare e ripristinare insieme decisione, ricevuta e client di #1093.
 La prova successiva sui nomi PDF resta vincolata alla ricevuta di 194.
+
+Il [primo tentativo di #1095](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52792016185/job/163408001554)
+si è fermato prima della distribuzione. L'anteprima senza schede non
+esercitava il messaggio di consultazione per un solo elenco. Verificare
+anche il testo esatto, i tre collegamenti e il complemento minimizzato
+nel test dello snapshot effettivo. Il saldo pubblico resta quello di
+#1093 fino al riscontro online del nuovo rilascio.
+
+La [quinta decisione](../publication/consultazione/2026-12-30-originali.md)
+aggiunge 16 schede alla quarta, da distribuire insieme. Riconciliare
+210 schede per elenco contro 182 già online. Il censimento privato
+del medesimo job ha strutturato 1.129 campi preesistenti nelle quattro
+coppie documentali, senza variazione dei valori validi.

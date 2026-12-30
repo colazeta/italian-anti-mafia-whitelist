@@ -11,14 +11,14 @@ const linkedPages=Object.keys(consultation).length;
 const linkedCards=Object.values(consultation).reduce((a,b)=>a+b,0);
 const pageLink=key=>'data/consultazione/'+key+'.html';
 if(minimalData.consultation){
-  assert.equal(minimalData.consultation.sha256,'f9a790dc6b51e493291a6588d735bff64ec82034585f64b58cbbf891a9ba8e04');
-  assert.equal(linkedCards,194);
+  assert.equal(minimalData.consultation.sha256,'75685aa798c54ee1b189c3b7ac10eecc4d05bf1086c88026f879eca24458db87');
+  assert.equal(linkedCards,210);
   assert.equal(consultation['varese-listed-observed-20261226'],43);
   assert.equal(consultation['vicenza-listed-observed-20261228'],38);
   assert.equal(consultation['latina-observed-20261225'],49);
   assert.equal(consultation['mantova-listed-observed-20261226'],24);
   assert.equal(consultation['sondrio-listed-observed-20261226'],28);
-  assert.ok(linkedPages>5&&Object.keys(consultation).every(k=>
+  assert.ok(linkedPages===7&&Object.keys(consultation).every(k=>
     /^(varese|vicenza|mantova|latina|sondrio|terni|vibo-valentia|rovigo|verona|ragusa|novara|vercelli|trieste|verbano-cusio-ossola|siena|isernia|la-spezia)-/.test(k)));
   assert.ok(Object.entries(consultation).every(([key,count])=>Number.isSafeInteger(count)&&count>=10&&
     nationalData.series.some(s=>s.source_key===key&&s.coverage==='documentary_only'&&s.date_basis==='observation')&&
@@ -919,13 +919,27 @@ async function checkCorporateBoundary(page){
           continue;
         }
         assert.equal(await page.locator('#pos-query').isVisible(),false);
-        assert.equal(await page.locator('#company-information').innerText(),'');
+        const linked=consultation[source.source_key]||0;
+        assert.equal(await page.locator('#company-information').innerText(),linked?
+          `${linked} schede sono consultabili esclusivamente per elenco. Le denominazioni restano fuori dalla ricerca nazionale e dai file dell’indice.`:'');
+        for(const selector of ['#pos-coverage .consultation-link','.national-series .consultation-link','#pos-list .consultation-card']){
+          const link=page.locator(selector);
+          assert.equal(await link.count(),Number(linked>0));
+          if(linked){
+            assert.equal(await link.getAttribute('href'),pageLink(source.source_key));
+            assert.ok((await link.innerText()).includes(linked+' schede'));
+          }
+        }
         assert.equal(await page.locator('#pos-tools').getAttribute('aria-label'),'Ordina e impagina');
-        assert.equal(await page.locator('.national-series li a').getAttribute('href'),source.source_url);
+        assert.equal(await page.locator('.national-series li a:not(.consultation-link)').getAttribute('href'),source.source_url);
         assert.equal(await page.locator('.national-series code').textContent(),digest);
-        assert.equal(await page.locator('#pos-list summary').count(),1);
-        assert.ok((await page.locator('#pos-list summary').innerText()).includes(
-          role==='listed'?'Iscrizione':'Domanda'));
+        assert.equal(await page.locator('#pos-list summary').count(),Number(count>linked));
+        if(count>linked){
+          const residual=await page.locator('#pos-list summary').innerText();
+          assert.ok(residual.includes(role==='listed'?'Iscrizione':'Domanda'));
+          assert.equal(await page.locator('#pos-list summary .pos-name').innerText(),
+            new Intl.NumberFormat("it-IT").format(count-linked)+' presenze minimizzate');
+        }
         assert.ok(await page.locator('#company-csv').isDisabled());
       }
       for(const [key,total] of [['oristano',302],['savona',466],['venezia',1750],['biella',248],['como',413],['taranto',628],['potenza',1063],['brescia',3187],['brindisi',448],['cagliari',837],['lucca',463]]){
