@@ -385,3 +385,16 @@ volta. La somma con le minimizzate deve restituire le presenze. Il filtro
 di copertura integrale riguarda solo le presenze già pubblicate. Non
 certifica l'esaustività degli originali. Per il ripristino ritirare le
 modifiche del client e del test browser tramite PR, senza cambiare i dati.
+
+### Vibo Valentia, domande osservate il 26 dicembre
+
+Ripartire dai [208 accordi su 218](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52833654303).
+Il push approvato su main con `[access-dossier] [vibo-sheets]` conserva
+in privato le coppie di coordinate. La stampa generica corrobora la domanda,
+senza aggiungere presenze. Richiedere la grafia originale in entrambi i PDF
+e in entrambi i lettori, campi procedurali senza annotazioni, corrispondenza
+delle date e del codice, unicità nazionale e controllo dei nomi. Ammettere
+al confronto solo diciture intere di richiesta o istruttoria. Non attribuire
+uno stato attuale. Le dieci discordanti restano escluse. Rileggere la
+consegna completa prima della decisione sul solo HTML per elenco. Per
+sospendere omettere il marcatore e conservare le ricevute.

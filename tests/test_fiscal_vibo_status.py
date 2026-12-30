@@ -98,3 +98,30 @@ def test_two_readers_locate_code_on_different_rows():
     for r, code in zip(rows, codes[1:] + codes[:1], strict=True):
         r[3] = code
     assert audit._compare(a, b)["held_by_reason"] == {"reader_difference": 10}
+
+
+def test_coordinates_require_exact_agreement_and_do_not_follow_row_order():
+    a, b = sample()
+    for pair in b[0][1:11]:
+        for row in pair:
+            row[8] = "changed"
+    matches = []
+    assert audit._compare(a, b, matches=matches)["agreed"] == 208
+    assert len(matches) == 208 and matches[0] == ((1, 2), (1, 219))
+    assert matches[-1] == ((1, 209), (1, 12))
+
+
+def test_literal_on_both_documents_and_both_readers():
+    from fiscal_vibo_sheets import _confirmed
+    from test_fiscal_minimal_review import number
+    sample_row = ["Fixture Impianti Srl", "Test", "", number(4), "I", "02/12/2026", "ISTRUTTORIA", "", ""]
+    pair = (sample_row, [sample_row[i] for i in (0, 3, 5)])
+    witness = (sample_row[:6]+["", ""]+sample_row[6:], pair[1].copy())
+    assert _confirmed(pair, witness) == tuple(pair[1])
+    for column, value in [(0, "FIXTURE IMPIANTI SRL"), (3, number(3)), (5, "15/12/2026"),
+                          (6, "01/12/2026"), (8, "Istruttoria sospesa"), (9, "test")]:
+        changed = deepcopy(witness)
+        changed[0][column] = value
+        assert _confirmed(pair, changed) is None
+    witness[1][0] = "Fixture Impianti SRL"
+    assert _confirmed(pair, witness) is None
