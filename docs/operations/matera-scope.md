@@ -181,7 +181,7 @@ riguardi gli originali.
    forma con barre ammessa dal lettore storico. Le sole formule utilizzabili
    sono stringhe costanti nell'involucro esatto già previsto per luglio.
    Non si usa il risultato memorizzato. Una formula calcolata non attesta
-   una data. Una formula indiretta o una discordanza fra le letture blocca
+   una data. Una formula indiretta non verificata o una discordanza fra le letture blocca
    la verifica.
 3. Un numero diventa un riscontro di calendario soltanto se il lettore
    restituisce una data, lo stile XML concorda con il formato effettivo e
@@ -244,6 +244,23 @@ e testo. Per le formule matriciali distingue testo letterale ed espressione.
 Le tabelle dati e i tipi sconosciuti hanno etichette chiuse. La forma
 locale non dimostra l’integrità del gruppo né la validità della data.
 Non si espandono riferimenti, non si leggono risultati memorizzati e non
-si espongono celle, formule o frequenze. Qualunque formula indiretta
+si espongono celle, formule o frequenze. Una formula indiretta non verificata
 continua a impedire il confronto. Restano necessari i controlli sui due
 fogli completi prima di valutare i rapporti fra le popolazioni.
+
+### Verifica dei gruppi condivisi
+
+La [prova #1074](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52663456025/job/162977208367)
+ha isolato le forme condivise letterali e i relativi membri in entrambi
+i fogli, senza confermare le date. Per la sola prova delle procedure,
+`verified_shared_literal` richiede un’unica data letterale completa fra
+virgolette, un solo capogruppo in testa e tutte e sole le celle dichiarate
+nella stessa colonna. Il gruppo deve restare nelle righe di dati e non
+intersecare altri intervalli di formula. Ogni membro deve essere privo
+di testo proprio e avere lo stesso indice. La lettura XML conserva il
+testo solo in testa. Openpyxl deve restituire la medesima formula letterale
+per ciascuna cella. Non si usa il risultato salvato nel foglio.
+
+Un solo disaccordo mantiene sospeso tutto il confronto. I lettori
+precedenti, le impronte e le condizioni per l’incrocio restano invariati.
+La verifica non istituisce date di edizione o equivalenze amministrative.
