@@ -766,3 +766,15 @@ Solo Lucca supera la verifica documentale. Riesaminare le proposte di
 associazione delle fonti per Lucca, Catanzaro e Siracusa. Per Roma e
 Viterbo verificare date e contenuti. Nessuna delle cinque coppie eredita
 validazioni, decisioni di riuso o pubblicazioni dalle precedenti.
+
+### Acquisizione del 30 dicembre 2026 · #225
+
+Per Catanzaro il [censimento protetto](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52748961919/job/163261758128)
+e la [coda](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52750858354/job/163267161649) concordano sulle due impronte
+della [nuova coppia](edition-cohorts/2026-12-30.json), acquisita per intero
+alle 12:17 UTC. Entrambi i documenti hanno contenuto diverso nel confronto
+e nessuna data esplicita rilevata. La data di acquisizione non data l'edizione.
+Conservare anche le versioni precedenti e riesaminare il pacchetto di binding.
+La coorte persistente passa da 42 a 43. La coda estesa include già la coppia
+nelle sue 47 versioni. Nessuna verifica documentale, validazione nazionale
+o pubblicazione attribuita alla nuova coppia.

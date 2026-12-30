@@ -426,3 +426,22 @@ def test_december_29_pairs_keep_both_roles_without_inheriting_product_credit():
     for product in pipeline.progress(entries + entries, []).values():
         assert (product['acquired'], product['verified']) == (5, 1)
         assert (product['validated'], product['approved'], product['live']) == (0, 0, 0)
+
+
+def test_catanzaro_december_30_is_distinct_without_product_credit():
+    folder = Path('docs/operations/edition-cohorts')
+    previous = json.loads((folder / '2026-12-29.json').read_bytes())
+    old = next(r for r in previous['editions'] if r['authority'] == 'catanzaro')
+    batch = json.loads((folder / '2026-12-30.json').read_bytes())
+    row, = batch['editions']
+    assert row['authority'] == old['authority']
+    assert row['register'] == old['register']
+    assert set(row['originals']) == {'applicant', 'listed'}
+    assert all(value != old['originals'][role] for role, value in row['originals'].items())
+    assert row['verified'] is False
+    entries = [dict(r, version=pipeline.edition_key(r['authority'], r['register'], r['originals']))
+               for r in (old, row)]
+    assert entries[1]['version'] == 'd747da1275fbcc2b4d9bde0d162f563e616609e88c48a3aa82b9ddaab61be732'
+    for product in pipeline.progress(entries + entries, []).values():
+        assert (product['acquired'], product['verified']) == (2, 0)
+        assert (product['validated'], product['approved'], product['live']) == (0, 0, 0)
