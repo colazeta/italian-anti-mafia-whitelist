@@ -626,3 +626,25 @@ def test_verona_same_position_requires_complete_fields():
         altered = other.copy()
         altered[i] += "."
         assert not _Bound.parallel_row(row, altered)
+
+
+def test_sequence_anchor_keeps_repetitions_but_excludes_foreign_text_and_partial_digits():
+    import fiscal_sequence_sheets as seq
+    import fiscal_documentary_series as series
+    a, b = number(5), number(6)
+    cell = f"CF {a} / P. IVA {a}"
+    assert series._tokens(cell) == [a, a]
+    assert seq._number(cell, [a, a]) == a
+    assert not seq._number(cell, [a])
+    assert not seq._number(f"{a} {b}", [a, b])
+    assert not seq._number(f"Revoca {a}", [a])
+    assert not series._tokens(f"{a} / 1234")
+    assert not series._tokens(f"{a} / 00000000000")
+    assert series._tokens(f"{a} | {b}") == [a, b]
+
+
+def test_full_procedural_label_only():
+    from fiscal_sequence_sheets import _pending
+    assert _pending("Istruttoria in corso")
+    assert _pending("IN FASE DI\nISTRUTTORIA")
+    assert not any(_pending(s) for s in ("Istruttoria in corso con riserva", "Sospesa", "Aggiornamento", 0))
