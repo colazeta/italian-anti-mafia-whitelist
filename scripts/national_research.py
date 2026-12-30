@@ -8,43 +8,71 @@ import json
 import logging
 import os
 
-from white_list_archive.publishing import presences
-from company_index import SELECTOR, reviews, snapshot
+from white_list_archive.publishing import documentary_depth as depth, presences
+from white_list_archive.publishing.official_names import FIELDS
+from company_index import SELECTOR, checked, encode, public_positions, reviews, savona_supplement, snapshot
 from replay_companies import _verified_pair
 
 
-# Exact post-conflict public projection verified by Pages job 157125126269.
-# Renew this pin after corporate releases. Never fall back to quarantined data.
-ADMITTED = {'bytes': 7704566, 'sha256': '3462438304358dff10489e98e68e977efa603167a095c299d1f10c5f79921cd3'}
+def _partial_pair(key):
+    # The national artifact's identity grants no new per-series access.
+    for pair in ((depth.ORISTANO_COUNTS, depth.oristano_source, depth.ORISTANO_INDEX_SHA),
+                 (depth.VENEZIA_COUNTS, depth.venezia_source, depth.VENEZIA_INDEX_SHA)):
+        if key in pair[0]:
+            return pair
+    raise ValueError('Original required for this partial observation')
+
+
+def _original(row):
+    """Undo only same-edition name completions on a copy for the original pair digest."""
+    if 'source_name' in row:
+        if (row['name'] != row['source_name'] or row['annotation']
+                or row['abbreviation'] or row['single_member']):
+            raise ValueError('Unsupported name metadata')
+        return dict({k: v for k, v in row.items() if k not in FIELDS}, name='')
+    if row.get('edition_literal') is True:
+        return dict({k: v for k, v in row.items() if k != 'edition_literal'}, name='')
+    return row
 
 
 def _partial_rows(series):
-    from company_index import public_positions
-    body = snapshot.download(snapshot.PAGES_URL+'data/companies.json', ADMITTED['bytes'])
-    snapshot.verify(body, ADMITTED, 'approved corporate positions')
-    positions = public_positions({'series': [series]}, json.loads(body))
-    rows = positions[series['source_key']]
-    if len(rows) != series['presences']:
-        raise ValueError
-    return [dict(row, **series) for row in rows]
+    key = series['source_key']
+    limits, source, digest = _partial_pair(key)
+    pins = reviews()
+    release = savona_supplement(pins)
+    if release is None or digest not in pins:
+        raise ValueError('Missing approved corporate release')
+    # Reproduce the exact national selection bound to this derivative. Keep
+    # documentary totals intact for the per-role checks in public_positions.
+    documents = [s for s in release.selection()['series'] if s['source_key'] in limits]
+    if (len(documents) != len(limits) or {s['source_key']: s for s in documents} != {k: source(k) for k in limits}
+            or series != dict(source(key), coverage='corporate_only', presences=limits[key][3])):
+        raise ValueError('Different documentary selection')
+    body = snapshot.download(snapshot.PAGES_URL + 'data/companies.json', release.result['bytes'])
+    snapshot.verify(body, release.result, 'approved corporate positions')
+    index = json.loads(body)
+    pair = dict(index, series=[g for g in index['series'] if g['key'] in limits])
+    positions = public_positions({'series': documents}, pair)
+    if set(positions) != set(limits) or any(len(positions[k]) != limits[k][3] for k in limits):
+        raise ValueError('Incomplete corporate pair')
+    original = [dict(g, rows=sorted(map(_original, g['rows']), key=encode)) for g in pair['series']]
+    checked(encode(dict(pair, series=original)), *pins[digest])
+    # Preserve the approved current name, order and multiplicity. Return
+    # only the original row fields and the selected series metadata.
+    return [dict(_original(row), name=row['name'], **series) for row in positions[key]]
 
 
 def _read(source_key, historical):
     folder = SELECTOR.parent
     national = json.loads(presences.exports(folder)['presenze.json'])
     series = next(s for s in national['series'] if s['source_key'] == source_key)
-    if series.get('coverage') == 'documentary_only':
+    if series.get('coverage') in ('documentary_only', 'corporate_only'):
         # Already approved corporate subsets remain independently
         # available. The newly counted documentary residual has no row access.
-        from white_list_archive.publishing.documentary_depth import ORISTANO_COUNTS, oristano_source
-        if source_key in ORISTANO_COUNTS and series == oristano_source(source_key):
-            return _partial_rows(dict(series, coverage='corporate_only', presences=ORISTANO_COUNTS[source_key][3]))
-        from white_list_archive.publishing.documentary_depth import VENEZIA_COUNTS, venezia_source
-        if source_key in VENEZIA_COUNTS and series == venezia_source(source_key):
-            return _partial_rows(dict(series, coverage='corporate_only', presences=VENEZIA_COUNTS[source_key][3]))
-        raise ValueError('Original required for this partial observation')
-    if series.get('coverage') == 'corporate_only':
-        return _partial_rows(series)
+        limits, source, _ = _partial_pair(source_key)
+        if series != source(source_key):
+            raise ValueError('Different documentary source')
+        return _partial_rows(dict(series, coverage='corporate_only', presences=limits[source_key][3]))
     selected = {}
     for stem, pin in presences.SELECTION.items():
         trial = json.loads((folder/'archive_trials'/(stem+'.json')).read_bytes())

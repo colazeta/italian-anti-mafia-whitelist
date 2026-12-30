@@ -6,6 +6,16 @@ istruzioni dirette del titolare e le procedure recuperate dal ciclo Work
 sospeso. Conservare le decisioni e le prove precedenti. Riesaminare i saldi
 a ogni ciclo. Le istruzioni successive del titolare prevalgono.
 
+## Autonomia e decisioni già prese • 29 dicembre 2026
+
+Queste istruzioni prevalgono sulle priorità operative precedenti. Restano validi i controlli obbligatori, le urgenze di produzione, la coda #795 e i limiti delle autorizzazioni.
+
+- Prima di chiedere conferma, recupera le decisioni già documentate in #808, nelle issue collegate, nei registri e nei dossier pertinenti. Verifica ambito, fonte, versione, campi, finalità, canali, scadenze e revoche. Applica d'ufficio ogni decisione ancora valida entro il suo ambito. Non chiedere di ripeterla. Una decisione specifica come Savona non si estende per analogia.
+- Esegui autonomamente acquisizione, riconciliazione, recupero dei CF e delle partite IVA documentati, validazione e preparazione nell'ambiente consentito. Se la diffusione è già coperta, completa PR, merge con controlli superati, distribuzione e verifica online. Se è sospesa, prosegui il lavoro indipendente sull'archivio di ricerca e sulle altre autorità. Nessuna nuova autorizzazione alla diffusione deriva da queste istruzioni.
+- Usa i risultati esistenti per assegnare alle presenze minimizzate della selezione corrente un solo impedimento principale per prodotto, mantenendo le cause secondarie separate. Distingui fonte da recuperare, dato assente, riconciliazione tecnica, condizioni di riuso da verificare, sola decisione del titolare, già autorizzata da distribuire, esclusione motivata e ancora da classificare. Riconcilia il totale, pubblica solo aggregati sicuri. Non attendere il censimento completo per consegnare i gruppi pronti. Un esito tecnico positivo o un valore nullo non provano che manchi solo la firma.
+- Parti dal dossier #760 se ancora attuale. Completa le verifiche di tua competenza. Per ogni questione realmente nuova invia in privato una sola richiesta cumulativa per casi omogenei con decisioni già applicate, evidenza mancante, numero interessato, proposta raccomandata e conseguenze. Se servono informazioni private inaccessibili, chiedi solo quelle. Non reiterare senza novità. Registra la risposta nel luogo appropriato al suo livello di riservatezza.
+- Privilegia la consegna completa per autorità o gruppi omogenei. Dopo due cicli senza variazioni né impedimenti rimossi cambia approccio o gruppo. In #808 separa dati recuperati, autorizzati e verificati online. Riusa le prove ancora valide. Non aprire ulteriori audit per sostituire una decisione pendente.
+
 ## Chi fa cosa
 
 | Attività | Responsabile e frequenza | Verifica e ripresa |

@@ -2,6 +2,7 @@
 
 import json
 import unittest
+from collections import Counter
 
 from white_list_archive.publishing import companies, public_snapshot
 from white_list_archive.semantic.identity_panel import audit, build_panel, changes
@@ -36,15 +37,24 @@ def fixture(*rows, day="2026-03-01", tag="one", authority="a", digest="a" * 64):
         for i, row in enumerate(rows or [{}], 1)
     ]
     n = len(records)
+    authorities = Counter(r["authority_key"] for r in records)
+    registers = Counter(r["register_key"] for r in records)
+    sources = {
+        r["source_key"]: {
+            **{k: r[k] for k in source},
+            "sha256": r["capture_sha256"],
+        }
+        for r in records
+    }
     meta = {
-        "authority_counts": {authority: n},
-        "authority_count": 1,
-        "register_counts": {"main": n},
-        "register_count": 1,
-        "source_count": 1,
+        "authority_counts": authorities,
+        "authority_count": len(authorities),
+        "register_counts": registers,
+        "register_count": len(registers),
+        "source_count": len(sources),
         "record_count": n,
         "status_counts": {"listed": n},
-        "sources": [{**source, "sha256": digest}],
+        "sources": list(sources.values()),
     }
     raw = companies.encode({"meta": meta, "records": records})
     spec = {"bytes": len(raw), "sha256": companies.digest(raw)}
@@ -54,6 +64,19 @@ def fixture(*rows, day="2026-03-01", tag="one", authority="a", digest="a" * 64):
         "release_tag": "public-data-" + tag,
         "files": {name: spec for name in public_snapshot.FILES},
     }, raw
+
+
+def cohort(total, shared):
+    numbers = (f"1234567{i:04d}" for i in range(1000))
+    valid = (n for n in numbers if companies.valid_number(n))
+    rows = []
+    for _ in range(total):
+        number = next(valid)
+        rows.append({"identifiers": [number], "identifier_field_raw": number})
+    return rows + [
+        dict(row, authority_key="b", source_key="b-listed", capture_sha256="b" * 64)
+        for row in rows[:shared]
+    ]
 
 
 class IdentityTests(unittest.TestCase):
@@ -151,6 +174,105 @@ class IdentityTests(unittest.TestCase):
                 build_panel(cases, KEY)
         with self.assertRaises(ValueError):
             build_panel([first], b"bad")
+
+    def test_geography_and_time_are_independent_and_preserve_multiplicity(self):
+        first = fixture(
+            {},
+            {},
+            {"source_key": "a-other", "register_key": "other"},
+            {"source_key": "b-listed", "authority_key": "b"},
+            {
+                "source_key": "b-listed",
+                "authority_key": "b",
+                "identifier_field_raw": SECOND,
+                "identifiers": [SECOND],
+            },
+        )
+        once = build_panel([first, first], KEY)["summary"]
+        self.assertEqual(once["distinct_keys"], 2)
+        self.assertEqual(once["multi_authority_keys"], 1)
+        self.assertEqual(once["multi_authority_rows"], 4)
+        self.assertEqual(once["repeated_same_series"], 0)
+        self.assertEqual(once["repeated_same_series_rows"], 0)
+        later = fixture(day="2026-03-11", tag="later")
+        history = build_panel([first, later, first], KEY)["summary"]
+        self.assertEqual(history["multi_authority_rows"], 5)
+        self.assertEqual(history["repeated_same_series"], 1)
+        self.assertEqual(history["repeated_same_series_rows"], 3)
+        local = fixture({}, {"source_key": "a-other", "register_key": "other"})
+        self.assertEqual(build_panel([local], KEY)["summary"]["multi_authority_keys"], 0)
+
+    def test_conflicts_and_competing_editions_cannot_support_links(self):
+        one = fixture()
+        other = fixture({"source_key": "b-listed", "authority_key": "b"}, tag="two")
+        for revision in (
+            fixture({"registered_office": "Updated"}, tag="revision"),
+            fixture({"name": "Other Servizi SRL"}, day="2026-04-04", tag="revision"),
+        ):
+            summary = build_panel([one, other, revision], KEY)["summary"]
+            for name in (
+                "multi_authority_keys",
+                "multi_authority_rows",
+                "repeated_same_series",
+                "repeated_same_series_rows",
+            ):
+                self.assertEqual(summary[name], 0)
+
+    def test_hide_small_keys_complements_and_extra_multiplicity_together(self):
+        rows = cohort(30, 10)
+        for trial in (
+            cohort(30, 9),  # rare group even with 18 rows
+            cohort(19, 10),  # rare complementary keys
+            rows + [rows[0]],  # one extra row in the cross-authority group
+            rows + [rows[15]],  # one extra row outside that group
+        ):
+            result = audit([fixture(*trial)])
+            self.assertIsNone(result["multi_authority_keys"])
+            self.assertIsNone(result["multi_authority_rows"])
+        self.assertEqual(audit([fixture(*rows)])["multi_authority_keys"], 10)
+        # A rare residue would be disclosed by linked_rows minus distinct_keys.
+        self.assertIsNone(audit([fixture(*cohort(30, 1))])["distinct_keys"])
+
+    def test_history_hides_small_gains_losses_and_differences_of_complements(self):
+        rows = cohort(50, 20)
+        first = fixture(*rows, *([{"identifiers": [], "identifier_field_raw": ""}] * 10))
+        selected = audit([first])
+        self.assertEqual(selected["multi_authority_keys"], 20)
+        for batch, keys in (
+            ([rows[20]], 21),
+            ([dict(rows[0], name="Other Servizi SRL")], 19),
+            (rows[20:30] + [cohort(51, 0)[50]], 30),
+        ):
+            other = fixture(
+                *(dict(row, source_key="c-listed", authority_key="c") for row in batch),
+                tag="other",
+            )
+            samples = [first, other]
+            actual = build_panel(samples, KEY)["summary"]
+            self.assertEqual(actual["multi_authority_keys"], keys)
+            protected = audit(samples, selected=selected)
+            self.assertIsNone(protected["multi_authority_keys"])
+            self.assertIsNone(protected["multi_authority_rows"])
+        with self.assertRaises(ValueError):
+            audit(samples, selected=protected)
+
+    def test_joint_residual_requires_secondary_suppression(self):
+        rows = cohort(90, 0)
+        # Ten linked keys in both groups, ten repeated within one authority.
+        prior = fixture(*rows[:10], *rows[20:30], day="2026-02-01", tag="prior")
+        for extra in (0, 10):
+            first = fixture(*cohort(60, 20), *rows[40 : 40 + extra])
+            # The extra row is small by itself, or only by comparison to first.
+            additional = rows[30:40] + rows[60:] + [rows[60]]
+            third = fixture(
+                *(dict(r, source_key="c-listed", authority_key="c") for r in additional),
+                tag="third",
+            )
+            history = audit([first, prior, third], selected=audit([first]))
+            self.assertEqual(history["repeated_same_series"], 20)
+            self.assertEqual(history["repeated_same_series_rows"], 40)
+            self.assertIsNone(history["multi_authority_keys"])
+            self.assertIsNone(history["multi_authority_rows"])
 
     def test_multi_document_fingerprint_is_preserved(self):
         manifest, raw = fixture()
@@ -253,6 +375,54 @@ class IdentityTests(unittest.TestCase):
             "held_rows",
             "raw_only_rows",
             "distinct_keys",
+            "multi_authority_keys",
+            "multi_authority_rows",
+            "repeated_same_series",
+            "repeated_same_series_rows",
             "short_numeric_with_evidence",
         ):
             self.assertIsNone(result[field])
+
+
+def test_workflow_uses_selected_comparator_and_prints_only_aggregates(
+    monkeypatch, tmp_path, capsys
+):
+    from test_reviewed_publication_isolation import script
+
+    cli = script("verify_identity_history")
+    rows = cohort(40, 20)
+    first = fixture(*rows)
+    older = fixture(*rows[:40], day="2026-02-01", tag="older", digest="c" * 64)
+    selector = tmp_path / "manifest.json"
+    selector.write_bytes(companies.encode(first[0]))
+    log = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(log))
+    monkeypatch.setattr(cli, "SELECTOR", str(selector))
+    monkeypatch.setattr(cli, "approved_history", lambda: iter([first, older]))
+    cli.main()
+    stdout = capsys.readouterr().out
+    report = json.loads(log.read_text().split("```json\n")[1].split("\n```")[0])
+    assert report["selected"]["multi_authority_rows"] == 40
+    history = report["historical"]
+    assert history["multi_authority_keys"] == 20
+    assert history["multi_authority_rows"] == 60
+    assert history["repeated_same_series"] == 40
+    assert history["repeated_same_series_rows"] == 80
+    missing = audit([first, older])
+    for key in (
+        "multi_authority_keys",
+        "multi_authority_rows",
+        "repeated_same_series",
+        "repeated_same_series_rows",
+    ):
+        assert missing[key] is None
+    for needle in (
+        rows[0]["identifier_field_raw"],
+        "WL1_",
+        "Test Servizi",
+        "synthetic-location",
+        "a-listed",
+        "row_ref",
+        "study_id",
+    ):
+        assert needle not in stdout + log.read_text()

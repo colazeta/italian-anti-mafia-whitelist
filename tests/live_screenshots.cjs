@@ -4,6 +4,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
 const base=new URL(process.env.PUBLIC_SITE_URL||'http://127.0.0.1:8765/');
+const entry=new URL('app.js?boot=2',base);
 const out='test-results/screenshots';
 const sizes=[[320,640],[360,800],[390,844],[1440,900]];
 const report={revision:process.env.GITHUB_SHA,site:base.href,started:new Date().toISOString(),screens:[]};
@@ -39,8 +40,16 @@ async function capture(page,name,selector){
         hasTouch:mobile,colorScheme:'light',reducedMotion:'reduce'});
       const errors=[];
       page.on('pageerror',err=>errors.push(err.name));
+      let bootRequests=0;
+      page.on('request',request=>{
+        const url=new URL(request.url());
+        if(url.origin===entry.origin&&url.pathname===entry.pathname){
+          bootRequests++;
+          if(url.href!==entry.href)errors.push('Unexpected script URL');
+        }
+      });
       const assets=['app.js','companies.js','styles.css'].map(file=>({
-        file,response:page.waitForResponse(r=>r.url()===new URL(file,base).href,{timeout:60000})
+        file,response:page.waitForResponse(r=>r.url()===(file==='app.js'?entry:new URL(file,base)).href,{timeout:60000})
       }));
       await page.goto(new URL('#registry',base).href,{waitUntil:'domcontentloaded'});
       const rows='#pos-list summary';
@@ -61,6 +70,7 @@ async function capture(page,name,selector){
       await row.locator('.pref-open').waitFor();
       assert.equal(new URL(page.url()).hash,'#prefectures');
       await capture(page,'prefettura',directory);
+      assert.equal(bootRequests,1);
       assert.deepEqual(errors,[]);
       await page.close();
     }

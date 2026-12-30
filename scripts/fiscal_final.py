@@ -4,8 +4,9 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import json
+import re
 
-from white_list_archive.publishing import presences
+from white_list_archive.publishing import companies, presences
 from white_list_archive.semantic.fiscal_audit import key
 from depth_workbooks import require
 
@@ -20,7 +21,7 @@ def body(store, digest):
     return raw
 
 
-def trial_rows(store, area, selected):
+def trial_rows(store, area, selected, *, html_inputs=None):
     from white_list_archive.parsers import biella_html, como_html, selective
     from white_list_archive.publishing.documentary_depth import ORISTANO_TRIAL
     stem = TRIALS[area]
@@ -52,6 +53,11 @@ def trial_rows(store, area, selected):
                 rows = parser(path, cfg).records
             require(all(key(r) == key(item) for r in rows))
             require(Counter(r["source_status"] for r in rows) == delta["statuses"])
+            if html_inputs is not None:
+                # Keep the four independent receipt paths. Biella has two
+                # captures of one body. Never substitute one role for another.
+                require(src not in html_inputs)
+                html_inputs[src] = raw
         require(len(rows) == item["presences"])
         out.extend(rows)
     require(len(out) == sum(s["presences"] for s in selected.values()))
@@ -83,12 +89,23 @@ def vibo(docs):
     return result
 
 
-def replay(store, area, series):
+def replay(store, area, series, *, html_inputs=None):
     items = [s for s in series if s["authority_key"] == area]
     selected = {s["population_scope"]: s for s in items}
     require(items and len(items) == len(selected) and all(s["digest_basis"] == "raw" for s in items))
     if area in TRIALS:
+        if html_inputs is not None and area in {"biella", "como"}:
+            return trial_rows(store, area, selected, html_inputs=html_inputs)
         return trial_rows(store, area, selected)
+    if area == "verona":
+        import check_verona_observation as v
+        require(set(selected) == {"applicant"})
+        item = selected["applicant"]
+        require(key(item) == ("verona", "verona-white-list", "verona-observed-20261226",
+                              "applicant", v.OBSERVED)
+                and item["presences"] == 214 and item["coverage"] == "documentary_only"
+                and item["date_basis"] == "observation" and item["source_url"] == v.URL
+                and item["sha256"] == v.DIGEST)
     docs = {role: body(store, s["sha256"]) for role, s in selected.items()}
     if area == "verona":
         groups = verona(docs["applicant"])
@@ -109,7 +126,14 @@ def replay(store, area, series):
                 if not rov._identifier(value):
                     rows.append(dict(selected[role], name=name, fiscal_hold="documentary"))
                     continue
-            rows.append(dict(selected[role], name=name, identifier_field_raw=value))
+            row = dict(selected[role], name=name, identifier_field_raw=value)
+            if area == "verona":
+                # Both PDF readers agreed on the whole cell in verona(). Retain the
+                # literal IT prefix. A mixed header does not establish CF or VAT.
+                require(re.fullmatch(r"(?:IT)?[0-9]{11}", value))
+                if value.startswith("IT") and companies.valid_number(value[2:]):
+                    row["identifiers"] = [value[2:]]
+            rows.append(row)
     return rows
 
 

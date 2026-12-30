@@ -134,7 +134,53 @@ def receipt(item):
     return 0, 0
 
 
-def reconcile(authorities, series, records, supplement=(), *, coverage=None):
+def _selected_evidence(groups, series, reviews):
+    """Apply verified literals only to private, selected groups. Never mutate the archive."""
+    from copy import deepcopy
+
+    active = {key(s) for s in series}
+    updated = groups.copy()
+    touched = set()
+    for sources, apply, expected in reviews:
+        if type(expected) is not int or expected < 1:
+            raise ValueError("Invalid reviewed count")
+        subset = {k: rows for k, rows in groups.items() if k in active and k[2] in sources}
+        if not subset or touched.intersection(subset):
+            raise ValueError("Unselected or repeated fiscal review")
+        reviewed = apply(deepcopy(subset))
+        if reviewed.keys() != subset.keys():
+            raise ValueError("Fiscal scope changed")
+        count = 0
+        for scope, rows in subset.items():
+            for old, new in zip(rows, reviewed[scope], strict=True):
+                if old == new:
+                    continue
+                if (old.get("identifiers") or old.get("verified_fiscal_columns")
+                        or not measure([old])["unresolved"] or not measure([new])["valid_rows"]):
+                    raise ValueError("Fiscal review must resolve one suspended field")
+                token, = new["identifiers"]
+                raw = old["identifier_field_raw"]
+                allowed = dict(old, identifiers=[token])
+                if not raw.isascii() or not isinstance(token, str):
+                    raise ValueError("Non-literal fiscal review")
+                value = raw.upper().replace(" ", "")
+                if valid_cf(token) and value in (token, "C.F."+token):
+                    pass
+                elif companies.valid_number(token) and value == "P.IVA"+token:
+                    allowed["verified_fiscal_columns"] = [["vat", token]]
+                else:
+                    raise ValueError("Unsupported fiscal literal")
+                if allowed != new:
+                    raise ValueError("Unexpected fiscal substitution")
+                count += 1
+        if count != expected:
+            raise ValueError("Reviewed count mismatch")
+        touched.update(subset)
+        updated.update(reviewed)
+    return updated
+
+
+def reconcile(authorities, series, records, supplement=(), *, coverage=None, reviews=()):
     from white_list_archive.publishing.structural_rows import excluded
     from white_list_archive.semantic.ferrara_sections import section_link
 
@@ -155,6 +201,8 @@ def reconcile(authorities, series, records, supplement=(), *, coverage=None):
             raise ValueError("Duplicate observation cohort")
         extra[k].append(row)
     groups.update(extra)
+    if reviews:
+        groups = _selected_evidence(groups, series, reviews)
     by_area = {a: [] for a in authorities}
     totals = Counter()
     private = Counter()
@@ -290,13 +338,21 @@ def access_snapshot(raw, coverage):
     from white_list_archive.publishing.public_snapshot import download, PAGES_URL
     if sha256(raw).hexdigest() != "3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09":
         return None
-    data = download(PAGES_URL + "data/minime.json", 11321)
-    if sha256(data).hexdigest() != "5e9b130d4217fb3b1bb024380bf5588ecec9128428ad8062babaf876c4da6c6a":
-        return None
+    from white_list_archive.publishing import consultation, presences
+    data = download(PAGES_URL + "data/minime.json", 16384)
+    if sha256(data).hexdigest() != consultation.BASE:
+        # Only the approved, fully reversible partition may supersede this pin.
+        updated = json.loads(data)
+        if presences.encode(updated) != data or "consultation" not in updated:
+            return None
+        original = consultation.online(json.loads(raw), updated, consultation.INDEX, companies.corporate_name,
+                                       lambda path, limit: download(PAGES_URL + path, limit))
+        if sha256(original).hexdigest() != consultation.BASE:
+            return None
     return access_balance(json.loads(raw)["series"], json.loads(data), coverage)
 
 
-def main(path, *, supplement=(), incomplete=False):
+def main(path, *, supplement=(), incomplete=False, reviews=()):
     from white_list_archive.publishing import presences
     from white_list_archive.semantic.national_census import census
 
@@ -306,7 +362,8 @@ def main(path, *, supplement=(), incomplete=False):
     sources = json.loads(exported)
     coverage = {}
     areas = [a["authority_key"] for a in checked["authorities"]]
-    result = reconcile(areas, sources["series"], json.loads(raw)["records"], supplement, coverage=coverage)
+    result = reconcile(areas, sources["series"], json.loads(raw)["records"], supplement,
+                       coverage=coverage, reviews=reviews)
     if len(result["authorities"]) != 106 or result["selected"]["presences"] != sources["total"]:
         raise ValueError("National reconciliation failed")
     print("Fiscal edition", checked["summary"]["archive_tag"])

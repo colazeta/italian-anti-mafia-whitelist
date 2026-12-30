@@ -83,7 +83,7 @@ def test_storage_is_separate_idempotent_and_requires_exact_readback(cells, monke
                             config=SimpleNamespace(bucket="test"))
     content = b"private synthetic"
     identity = dict(document_bytes=len(content), document_sha256=sha256(content).hexdigest(),
-                    source_series_hypothesis="laquila-listed")
+                    source_series_hypothesis="foggia-listed")
     case = (1, {}, identity, "pdf_table", "ValueError")
     receipt = dict(payload_sha256="b"*64, capture_manifest_sha256="c"*64, capture_id="private")
     monkeypatch.setattr(cells.prior, "verified_input", lambda *args: (content, receipt))
@@ -137,3 +137,111 @@ def test_table_headers_never_carry_into_another_grid(cells):
     cells.grid(e, "udine-listed", 1, [["Synthetic", "12345678903"]], 2)
     assert e.rows[0]["position"] == (1, 1, 2)
     assert e.held == [((1, 2, 1), "layout")]
+
+
+def test_foggia_keeps_physical_prefix_separate(cells):
+    header = ["N.", "Denominazione ditta", "Sede", "", "Cod. Fisc.", "", "Data iscrizione", "Scadenza", ""]
+    row = ["1", "Synthetic", "Sede", "", "12345678903", "", "", "", ""]
+    e = cells.Evidence()
+    cells.grid(e, "foggia-listed", 1, [row, [""]*9, header, row])
+    assert e.held == [((1, 1, 1), "layout")]
+    assert e.counts == {"headers": 1, "prefix_rows": 2, "blank": 1}
+    assert [r["position"] for r in e.rows] == [(1, 1, 4)]
+    changed = list(header)
+    changed[3], changed[4] = changed[4], changed[3]
+    with pytest.raises(ValueError, match="Foggia header"):
+        cells.grid(e, "foggia-listed", 2, [changed, row])
+
+
+def test_adjacent_label_cells_require_one_local_fiscal_field(cells):
+    e = cells.Evidence()
+    name = ["Ragione\nSociale:", "Synthetic"]
+    code = ["Codice fiscale:", "12345678903"]
+    cells.grid(e, "ascoli-piceno-listed", 1, [name, code, name, ["Sede legale", "Seat"], code])
+    cells.grid(e, "ascoli-piceno-listed", 2, [name, code, code, name])
+    cells.grid(e, "ascoli-piceno-listed", 2, [code], 2)
+    cells.grid(e, "ascoli-piceno-listed", 3, [name, ["Other", ""], code])
+    assert [r["position"] for r in e.rows] == [(1, 1, 1, 2, 2, 2), (1, 1, 3, 2, 5, 2)]
+    assert len(e.held) == 3
+    with pytest.raises(ValueError):
+        cells.grid(e, "ascoli-piceno-listed", 4, [name, code + ["extra"]])
+
+
+def test_split_applicant_header_does_not_cross_a_grid(cells):
+    e = cells.Evidence()
+    head = [["Ragione", "Sede", "Codice", "Data"], ["sociale", "", "fiscale", "domanda"]]
+    row = ["Synthetic", "Sede", "12345678903", ""]
+    cells.grid(e, "gorizia-applicants", 1, [[""]*4] + head + [row])
+    cells.grid(e, "gorizia-applicants", 1, [row], 2)
+    assert e.rows == [dict(position=(1, 1, 4), name_cell=row[0], fiscal_cell=row[2])]
+    assert e.held == [((1, 2, 1), "layout")]
+
+
+def work_bytes(extra=lambda sheet: None):
+    import openpyxl
+    from white_list_archive.parsers import sassari_openxml as s
+    book = openpyxl.Workbook()
+    sheet = book.active
+    sheet.append(["Title"])
+    sheet.append(["Impresa", "Sede legale", "Codice fiscale / partita IVA",
+                  *s._ACTIVITY_HEADER_TOKENS, "Data presentazione istanza",
+                  "Data inizio iscrizione o permanenza", "Data scadenza iscrizione o permanenza",
+                  "Note", "Scadenza iscrizione precedente"])
+    sheet.append(["Synthetic", "Seat", "12345678903"])
+    sheet.append(["Synthetic", "Seat", "=12345678903"])
+    sheet.append(["Synthetic", "Seat", 12345678903])
+    sheet["XFD1048576"].number_format = "00000000000"
+    book.create_sheet("Empty")
+    extra(sheet)
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()
+
+
+def test_only_blank_formatting_can_exceed_workbook_dimensions(cells):
+    e = cells.extract("sassari-combined", work_bytes())
+    assert e.rows == [dict(position=(1, 3), name_cell="Synthetic", fiscal_cell="12345678903")]
+    assert [pos for pos, _ in e.held] == [(1, 4), (1, 5)]
+    for address in ("A12001", "BM3"):
+        with pytest.raises(ValueError, match="outside table"):
+            cells.extract("sassari-combined", work_bytes(lambda s: s.__setitem__(address, "more")))
+    with pytest.raises(ValueError, match="ambiguous"):
+        cells.extract("sassari-combined", work_bytes(lambda s: s.parent.copy_worksheet(s)))
+    with pytest.raises(ValueError, match="ambiguous"):
+        cells.extract("sassari-combined", work_bytes(lambda s: setattr(s, "sheet_state", "hidden")))
+
+
+def test_pinned_readback_never_rewrites_the_first_snapshot(cells, monkeypatch):
+    assert sum(value[1] for value in cells.RETAINED.values()) == 4096
+    assert len(cells.RETAINED.keys() | cells.RETRY | cells.IMAGE_REVIEW) == 14
+    source = "laquila-listed"
+    raw = b"private synthetic"
+    identity = dict(document_bytes=len(raw), document_sha256=sha256(raw).hexdigest(),
+                    source_series_hypothesis=source)
+    receipt = dict(payload_sha256="b"*64, capture_manifest_sha256="c"*64, capture_id="id")
+    case = (1, {}, identity, "pdf_table", "ValueError")
+    monkeypatch.setattr(cells.prior, "verified_input", lambda *args: (raw, receipt))
+    obj = dict(schema_version=1, method="physical_cell_review_52385071265_v1",
+               revision=cells.FIRST_REVISION, prior_revision=cells.prior.CODE,
+               job=cells.prior.WINDOWS[1][0], hypothesis=source, refusal="b"*64,
+               capture_manifest_sha256="c"*64, capture_id="id", document_sha256=identity["document_sha256"],
+               publication_approved=False, edition_verified=False, binding_approved=False,
+               cells=[{"name_cell": "Private"}], held=[])
+    stored = json.dumps(obj).encode()
+    digest = sha256(stored).hexdigest()
+    monkeypatch.setitem(cells.RETAINED, source, (digest, 1, 0))
+
+    def get(Bucket, Key):
+        assert Key == f"history/v1/observations/{digest}.json.gz" and Bucket == "test"
+        return {"Body": io.BytesIO(gzip.compress(stored))}
+
+    store = SimpleNamespace(client=SimpleNamespace(get_object=get), config=SimpleNamespace(bucket="test"))
+    result = cells.recover(store, case, "d"*40)
+    assert result["reused"] and result["retained_pairs"] == 1
+    assert "Private" not in json.dumps(result)
+    receipt["capture_id"] = "other"
+    with pytest.raises(ValueError, match="Different receipt"):
+        cells.recover(store, case, "d"*40)
+    stored = b"changed"
+    with pytest.raises(ValueError, match="Invalid private"):
+        cells.recover(store, case, "d"*40)

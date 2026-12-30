@@ -6,11 +6,12 @@ registers or export of coordinates. The existing readers remain authoritative.
 import re
 from collections import Counter
 
-from . import office_positions, table_positions
+from . import legacy_positions, office_positions, table_positions
 from .position_contract import Edition, _pages
 
 
 EDITIONS = {
+    **legacy_positions.EDITIONS,
     **office_positions.EDITIONS,
     **table_positions.EDITIONS,
     "ancona-combined": Edition(
@@ -113,6 +114,8 @@ DOCX = frozenset({
 
 
 def suffix(source_key):
+    if source_key in legacy_positions.DOC:
+        return ".doc"
     if source_key in DOCX:
         return ".docx"
     if source_key in office_positions.EDITIONS:
@@ -278,6 +281,8 @@ def _evidence(path, cfg):
     """Return original records alongside coordinates, never modifying the records."""
     from white_list_archive.parsers import multi_prefecture_tables as tables
 
+    if cfg["source_key"] in legacy_positions.EDITIONS:
+        return legacy_positions.evidence(path, cfg, _tables)
     if cfg["source_key"] in office_positions.EDITIONS:
         return office_positions.evidence(path, cfg)
     if cfg["source_key"] in table_positions.EDITIONS:
@@ -359,7 +364,11 @@ def positions(path, cfg, selected):
         pattern = r"p[1-9]\d*"
     elif suffix(source) == ".xlsx":
         pattern = r"s[1-9]\d*:r[1-9]\d*"
-    elif suffix(source) == ".docx":
+    elif source == "prato-applicants":
+        pattern = r"pipe[1-9]\d*"
+    elif source == "chieti-applicants":
+        pattern = r"para[1-9]\d*:bel[1-9]\d*"
+    elif suffix(source) in {".docx", ".doc"}:
         pattern = r"t[1-9]\d*:r[1-9]\d*"
     elif cfg["authority_key"] == "pisa":
         pattern = r"p[1-9]\d*:r[1-9]\d*"

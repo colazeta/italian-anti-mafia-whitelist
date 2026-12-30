@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>White List · Verifica nazionale</title>
+<style>
+:root{color-scheme:light;--navy:#112c44;--ink:#1f3548;--line:#d5dfe5;--paper:#f3f6f7;--green:#006554;--amber:#884117;--a:#125784}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.48 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+.wrap{max-width:1380px;margin:auto;padding-inline:clamp(12px,3vw,48px)}
+a{color:var(--a);text-underline-offset:.18em}
+header{background:var(--navy);color:white;border-top:5px solid #23b497}
+header .wrap{padding-block:20px;display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+header a{color:white;min-height:26px}header a:focus-visible{outline:3px solid #fff;outline-offset:3px}header small{display:block;color:#cadbe4}header span{font-size:.77rem;letter-spacing:.13em;font-weight:650;color:#99e5d6}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(1.7rem,3vw,2.4rem);font-weight:620;letter-spacing:-.03em}h2{font-size:1.32rem;letter-spacing:-.02em;color:var(--navy)}
+section,details{margin-block:20px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);background:white;border:1px solid var(--line)}
+article{min-width:0;padding:16px 18px;border-left:1px solid var(--line)}
+article:first-child{border:0}article b,article span,article small{display:block}
+article b{font-size:1.8rem;letter-spacing:-.03em;line-height:1.15;color:var(--navy);margin:7px 0}
+article span{font-weight:600;font-size:.92rem}article small,.sub,footer{font-size:.87rem;color:#486075}
+.negative{color:var(--amber);font-weight:650}.ok{color:var(--green);font-weight:650}
+#delta{margin-top:-10px}
+.flex{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px}
+.filters{display:grid;grid-template-columns:1.5fr 1fr 1.4fr auto;gap:12px;margin:12px 0;align-items:end}
+label{min-width:0;font-size:.83rem;font-weight:600}
+input,button,select{font:inherit;color:inherit;min-height:42px}
+input,select{display:block;width:100%;margin-top:4px;padding:.5rem .65rem;background:white;border:1px solid #7d909f;border-radius:4px;font-size:1rem;font-weight:400}
+button,summary{cursor:pointer}
+button{color:var(--a);font-weight:600;border:1px solid;border-radius:4px;background:white;padding:.42rem .8rem}
+:focus-visible{outline:3px solid #af5100;outline-offset:2px}
+button:hover,a:hover{text-decoration:underline}
+.frame{overflow:auto;background:white;border:1px solid var(--line);margin-top:10px;max-height:68vh;scroll-padding-top:62px}
+table{width:100%;border-spacing:0;border-collapse:separate;font-size:.94rem;text-align:right}
+th,td{padding:9px 13px;border-bottom:1px solid #dfe6ea;vertical-align:middle;white-space:nowrap}
+thead th{color:white;background:#1a3b54;position:sticky;top:0;z-index:2;font-weight:600}
+tr th:first-child{text-align:left}
+tbody th{font-weight:500;max-width:38ch;white-space:normal}
+tbody tr:hover,tbody tr:focus-within{background:#edf6f6}
+th button{border:0;background:transparent;color:inherit;padding:0;min-height:30px;text-align:inherit}
+thead button:focus-visible,header a:focus-visible{outline-color:#a1e4ff}
+tbody button{color:var(--a);text-decoration:underline;text-underline-offset:3px}
+th[aria-sort=ascending] button:after{content:" ↑"} th[aria-sort=descending] button:after{content:" ↓"}
+td em{display:block;font-style:normal;font-size:.78rem;color:#506379}
+details{padding:14px 16px;border:1px solid var(--line);background:white;min-width:0}
+summary{font-weight:650;color:var(--navy)}details p{margin-block:12px}
+footer{padding-bottom:30px;overflow-wrap:anywhere}
+dialog{background:var(--paper);color:var(--ink);width:min(800px,97vw);max-width:97vw;max-height:92dvh;border:0;border-top:5px solid var(--green);padding:0}
+dialog::backdrop{background:#0b2439a8}
+dialog .top{background:white;border-bottom:1px solid var(--line);padding:14px 20px;position:sticky;top:0}
+dialog .body{padding:16px 20px;overflow-wrap:anywhere;font-size:.95rem}
+dl{display:grid;grid-template-columns:minmax(30%,1fr) 2fr;margin:12px 0}
+dt,dd{margin:0;padding:7px 0;border-bottom:1px solid var(--line)}dt{padding-right:10px;color:#425870}dd{font-weight:550}
+#documents section{background:white;padding:14px 16px;border-left:3px solid #53758c}
+#documents a,#sources a{display:inline-block;margin:4px 16px 4px 0;min-height:25px}
+@media(min-width:861px){tbody th:first-child{position:sticky;left:0;background:inherit}tbody tr{background:white}}
+@media(max-width:860px){.kpis,.filters{grid-template-columns:repeat(2,minmax(0,1fr))}article{padding:13px;border-top:1px solid var(--line)}article:nth-child(odd){border-left:0}article:nth-child(2){border-top:0}th,td{padding:6px 9px}}
+@media(max-width:560px){.filters{grid-template-columns:1fr}section{margin-block:14px}article span,article small{font-size:.8rem}article b{font-size:1.5rem}th,td{font-size:.88rem}dialog .body,dialog .top{padding:12px}dt,dd{font-size:.87rem}}
+@media print{header{background:none;color:black}header small,header span,thead th{color:black}button{color:black}h1{font-size:16pt}.filters,header a,dialog{display:none}.frame{max-height:none;overflow:visible}table,th,td{font-size:7pt;padding:2px}thead th{position:static;background:#eee}th button{min-height:0}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div><span>WHITE LIST ANTIMAFIA / ARCHIVIO NAZIONALE</span><h1>Copertura e qualità del registro</h1><small id="date"></small></div><a href="https://colazeta.github.io/italian-anti-mafia-whitelist/" target="_blank" rel="noopener noreferrer">Apri il registro</a></div></header>
+<main class="wrap">
+<noscript>Per consultare il prospetto senza JavaScript apri riepilogo.md e i file CSV.</noscript>
+<section class="kpis" id="kpis" aria-label="Indicatori nazionali"></section>
+<p id="delta" class="sub"></p>
+<section aria-labelledby="tit"><div class="flex"><h2 id="tit">Autorità territoriali</h2><span class="sub">Seleziona un territorio per le prove di ogni serie</span></div>
+<div class="filters">
+<label>Territorio o autorità<input type="search" id="find" placeholder="Cerca per nome" autocomplete="off"></label>
+<label>Regione<select id="region"><option value="">Tutte le regioni</option></select></label>
+<label>Condizione<select id="mode">
+<option value="">Tutte le autorità</option><option value="partial">Controllo incompleto</option><option value="empty">Senza schede</option>
+<option value="mixed">Copertura mista</option><option value="missing">Denominazioni mancanti</option><option value="raw">Impronte senza riscontro</option>
+<option value="other">Altra base di confronto</option><option value="unmapped">Ambiti da censire</option></select></label>
+<button id="clear" type="button">Azzera filtri</button></div>
+<p id="result" aria-live="polite" role="status"></p>
+<div class="frame" tabindex="0" role="region" aria-label="Risultati ordinabili con scorrimento orizzontale">
+<table aria-label="Verifica per territorio"><thead><tr id="columns"></tr></thead><tbody id="results"></tbody></table>
+</div><p class="sub">Il riscontro dei byte confronta le impronte delle serie selezionate con quelle del robot della stessa autorità. Il dettaglio distingue le basi alternative.</p></section>
+<details><summary>Confronto fra i cicli dei robot</summary>
+<p>Volumi storici per ciclo. Le selezioni possono cambiare. Il riscontro indipendente di Pages resta separato.</p>
+<div class="frame" tabindex="0" role="region" aria-label="Cicli precedenti">
+<table aria-label="Cicli dei robot"><thead><tr><th>Controllo UTC</th><th>Serie</th><th>Presenze</th><th>Schede</th><th>Senza nome</th><th>Minimizzate</th><th>Controlli completi</th></tr></thead><tbody id="cycles"></tbody></table></div></details>
+<details><summary>Definizioni, tempi e limiti</summary>
+<div class="frame" tabindex="0" role="region" aria-label="Tutti gli indicatori"><table aria-label="Definizioni"><thead><tr><th>Misura</th><th>Riscontro</th><th>Denominatore</th></tr></thead><tbody id="measures"></tbody></table></div>
+<p id="times"></p>
+<div id="waits" hidden>
+<h3>Tempi per fase</h3>
+<p id="waitdate"></p>
+<div class="frame" tabindex="0" role="region" aria-label="Tempi per prodotto">
+<table aria-label="Durate osservate"><thead><tr><th>Tratto</th><th>n / totale</th><th>Esclusi</th><th>Mediana</th><th>p95</th></tr></thead><tbody id="durations"></tbody></table>
+</div>
+<p class="sub">Le durate riguardano i passaggi documentati, inclusi i riscontri successivi alla distribuzione. L’orario di validabilità e quello di prima pubblicazione restano ignoti.</p>
+</div><ul id="limits"></ul></details>
+</main>
+<footer class="wrap" id="sources"></footer>
+<dialog id="detail" aria-labelledby="name"><div class="flex top"><h2 id="name"></h2><button id="close" type="button" autofocus>Chiudi</button></div>
+<div class="body"><p id="notice"></p><dl id="facts"></dl><h3>Fonti delle serie</h3><div id="documents"></div></div></dialog>
+<script type="application/json" id="payload"><!--PAYLOAD--></script>
+<script>
+"use strict";
+const by=id=>document.getElementById(id);
+const {metrics:m,owners,series,cycles}=JSON.parse(by("payload").textContent);
+const num=v=>v==null?"n.d.":Number(v).toLocaleString("it-IT",{useGrouping:"always"});
+const stamp=v=>v?new Date(v).toISOString().slice(0,16).replace("T"," "):"n.d.";
+const node=(tag,text,klass)=>{const el=document.createElement(tag);el.textContent=text;if(klass)el.className=klass;return el};
+function link(to,title){const a=node("a",title);a.href=to;a.target="_blank";a.rel="noopener noreferrer";return a}
+const t=m.totals;
+by("date").textContent=m.origine+" · "+stamp(m.checked_at)+" UTC · "+num(t.series)+" serie";
+const kpi=(title,big,sub)=>{const a=node("article","");a.append(node("span",title),node("b",num(big)),node("small",sub));by("kpis").append(a)};
+kpi("Con schede",t.with_cards,"su "+t.authorities+" autorità");
+kpi("Schede individuali",t.cards,"su "+num(t.presences)+" presenze");
+kpi("Senza denominazione",t.missing_names,"su "+num(t.cards)+" schede");
+kpi("Presenze minimizzate",t.minimal,"in "+num(owners.filter(a=>a.minimizzate).length)+" autorità");
+const compare=m.confronto;
+by("delta").textContent=compare&&compare.same_selection?
+  "A selezione invariata, le schede senza denominazione passano da "+num(compare.changes.missing_names.before)+" a "+num(t.missing_names)+" rispetto al ciclo robot del "+stamp(m.ciclo_robot.checked_at)+" UTC.":
+  "Le presenze possono riferirsi più volte alla stessa impresa. Gli aggiornamenti della selezione possono modificare i volumi.";
+const keys=[["territorio","Territorio"],["regione","Regione"],["presenze","Presenze"],["schede","Schede"],["minimizzate","Minimizzate"],["senza_denominazione","Senza nome"],["riscontri_esatti","Impronte / serie"],["controllo_completo_24h","Controllo 24 h"]];
+let sort="territorio",dir=1;
+for(const [field,title] of keys){
+  const cell=node("th",""),btn=node("button",title);cell.scope="col";cell.dataset.key=field;
+  btn.onclick=()=>{dir=sort===field?-dir:field==="territorio"||field==="regione"?1:-1;sort=field;update()};
+  cell.append(btn);by("columns").append(cell)
+}
+for(const v of [...new Set(owners.map(a=>a.regione))].sort((a,b)=>a.localeCompare(b,"it"))){by("region").append(new Option(v,v))}
+const clean=s=>s.toLocaleLowerCase("it").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
+const predicates={partial:a=>!a.controllo_completo_24h,empty:a=>!a.schede,mixed:a=>a.accesso==="mixed",missing:a=>a.senza_denominazione,raw:a=>a.senza_riscontro,other:a=>a.altra_impronta,unmapped:a=>a.ambiti==="unmapped"};
+if(m.prove?.semantic){
+  predicates.locator=a=>a.storico_unavailable>0;
+  by("mode").append(new Option("Senza riferimento fisico nello storico","locator"));
+}
+if(m.prove?.fiscal){
+  predicates.tax=a=>a.fisco_unresolved>0;
+  by("mode").append(new Option("Con campi fiscali irrisolti","tax"));
+}
+if(m.ciclo_basi_data){
+  predicates.newer=a=>a.ciclo_riferimenti_alternativi>0;
+  predicates.later=a=>a.ciclo_osservazioni_alternative>0;
+  predicates.pendingRole=a=>a.ciclo_ruoli_configurati>a.ciclo_ruoli_riscontrati;
+  predicates.missingChecks=a=>a.ciclo_serie_con_verifica_documentale!=null&&a.ciclo_serie_con_verifica_documentale<a.serie;
+  for(const [key,title] of [["newer","Altra versione con data successiva"],["later","Altra versione con sola osservazione successiva"],["pendingRole","Ruoli con ricevute incomplete"],["missingChecks","Verifica documentale storica parziale o assente"]]){
+    if(key!=="missingChecks"||m.ciclo_documenti_storico_verificato)by("mode").append(new Option(title,key));
+  }
+}
+if(m.operativita){
+  const waits=new Set(m.operativita.ambiti.filter(r=>r.ore_dalla_scoperta>=48).map(r=>r.id));
+  predicates.pairs=a=>waits.has(a.id);
+  by("mode").append(new Option("Coppia in attesa da almeno 48 ore dalla scoperta","pairs"));
+}
+function update(){
+  const q=clean(by("find").value),region=by("region").value,mode=by("mode").value;
+  const list=owners.filter(a=>(!region||a.regione===region)&&(!mode||predicates[mode](a))&&[a.territorio,a.id,a.denominazione].some(z=>clean(z).includes(q)));
+  list.sort((a,b)=>dir*(typeof a[sort]==="string"?a[sort].localeCompare(b[sort],"it"):Number(a[sort])-Number(b[sort]))||a.territorio.localeCompare(b.territorio,"it"));
+  for(const th of by("columns").children){if(th.dataset.key===sort)th.setAttribute("aria-sort",dir===1?"ascending":"descending");else th.removeAttribute("aria-sort")}
+  const total=k=>num(list.reduce((acc,r)=>acc+r[k],0));
+  by("result").textContent=list.length?list.length+" di "+owners.length+" autorità · "+total("presenze")+" presenze · "+total("schede")+" schede · "+total("minimizzate")+" minimizzate":"Nessun territorio corrispondente. Prova ad azzerare i filtri.";
+  const body=by("results");body.replaceChildren();
+  for(const a of list){
+    const row=node("tr",""),name=node("th",""),btn=node("button",a.territorio);btn.setAttribute("aria-haspopup","dialog");btn.onclick=()=>show(a,btn);name.scope="row";name.append(btn);
+    row.append(name,node("td",a.regione));
+    for(const k of ["presenze","schede","minimizzate","senza_denominazione"])row.append(node("td",num(a[k]),a[k]&&["minimizzate","senza_denominazione"].includes(k)?"negative":""));
+    row.append(node("td",num(a.riscontri_esatti)+" / "+num(a.serie)),node("td",a.controllo_completo_24h?"Completo":"Da verificare",a.controllo_completo_24h?"ok":"negative"));body.append(row)
+  }
+}
+for(const id of ["region","mode","find"])by(id).addEventListener("input", update);
+by("clear").onclick=()=>{for(const id of ["region","mode","find"])by(id).value="";update();by("find").focus()};
+function fact(dl,k,v){dl.append(node("dt",k),node("dd",v||"n.d."))}
+let opener=null;
+const roles={listed:"Iscritte",applicant:"Domande",listed_and_applicant:"Iscritte e domande",operational_mixed:"Elenco misto"};
+function show(a,btn){
+  opener=btn;by("name").textContent=a.territorio;by("notice").textContent=a.denominazione+" · "+a.regione;
+  const facts=by("facts");facts.replaceChildren();
+  fact(facts,"Presenze",num(a.presenze)+" di cui "+num(a.schede)+" con scheda");
+  fact(facts,"Da verificare",a.revisione_fonti||a.prossima_verifica);
+  if(m.operativita){
+    fact(facts,"Coda al controllo UTC",stamp(m.operativita.attesa.as_of));
+    for(const entry of m.operativita.ambiti.filter(r=>r.id===a.id)){
+      const age=entry.ore_dalla_scoperta;
+      const delay=age==null?"":" · "+num(age)+" ore dalla scoperta della coppia";
+      fact(facts,entry.registro||"Fuori dal catalogo pilota",entry.verifica+delay);
+    }
+  }
+  fact(facts,"Ultimo controllo UTC",stamp(a.controllo));
+  fact(facts,"Ultimo esito completo UTC",stamp(a.ultimo_successo));
+  fact(facts,"Ultima acquisizione selezionata UTC",stamp(a.ultima_acquisizione_selezionata));
+  if(m.ciclo_basi_data){
+    fact(facts,"Ultimo allegato archiviato UTC",stamp(a.ciclo_ultimo_allegato_archiviato));
+    fact(facts,"Verifica documentale nello storico",num(a.ciclo_serie_con_verifica_documentale)+" su "+num(a.serie)+" serie");
+    if(a.ciclo_ruoli_configurati)fact(facts,"Ricevute correnti per ruolo",num(a.ciclo_ruoli_riscontrati)+" su "+num(a.ciclo_ruoli_configurati));
+  }
+  fact(facts,"Storico selezionato",num(a.edizioni_storiche)+" edizioni");
+  if(m.prove?.originals){
+    fact(facts,"Rilettura in archivio",num(a.serie_rilette)+" su "+num(a.serie)+" serie");
+  }
+  if(m.prove?.semantic){
+    if(a.storico_denominator){
+      fact(facts,"Osservazioni storiche localizzate",num(a.storico_denominator-a.storico_unavailable)+" su "+num(a.storico_denominator));
+      fact(facts,"Riferimenti di origine",num(a.storico_observed)+" osservati · "+num(a.storico_derived)+" derivati");
+      fact(facts,"Riscontri per rilettura",num(a.storico_replayed_row+a.storico_archive_row)+" a livello di riga · "+num(a.storico_replayed_page)+" con la sola pagina");
+      if(m.prove?.refinement){
+        fact(facts,"Precisazioni sulla pagina",num(a.storico_refined_row)+" righe di tabella · "+num(a.storico_refined_geometry)+" con coordinate misurate");
+      }
+    }else fact(facts,"Censimento storico","Fuori dalla selezione");
+  }
+  if(m.prove?.fiscal){
+    fact(facts,"Dettaglio fiscale",num(a.fisco_rows)+" su "+num(a.presenze)+" presenze");
+    fact(facts,"Sola ricevuta fiscale",num(a.fisco_receipt_rows));
+    fact(facts,"Validità formale",num(a.fisco_valid_rows)+" su "+num(a.fisco_rows)+" con dettaglio");
+    fact(facts,"Campi fiscali",num(a.fisco_unresolved)+" irrisolti · "+num(a.fisco_no_field)+" assenti");
+  }
+  const docs=by("documents");docs.replaceChildren();
+  for(const s of series.filter(r=>r.id===a.id)){
+    const card=node("section",""),dl=node("dl","");
+    card.append(node("strong",roles[s.ruolo]||s.ruolo),node("p",s.serie,"sub"));
+    fact(dl,s.data_fonte?"Data della fonte":"Data di osservazione",s.data_fonte||s.data_osservazione);
+    fact(dl,"Registro",s.registro);
+    if(m.lettori_per_metodo){
+      fact(dl,"Metodo di riscontro",m.lettori_per_metodo[s.metodo_lettore].descrizione);
+      fact(dl,"Funzione associata",s.lettore_selezione);
+      if(s.scarto_documentato)fact(dl,"Differenza documentata",s.scarto_documentato);
+    }
+    fact(dl,"Accesso",num(s.schede)+" schede · "+num(s.minimizzate)+" minimizzate");
+    fact(dl,"Senza denominazione",num(s.senza_denominazione));
+    if(m.prove?.originals){
+      fact(dl,"Deposito primario",({byte:"Byte verificati",contenuto:"Contenuto riprodotto",insieme:"Insieme verificato"})[s.originale_verificato]);
+    }
+    fact(dl,"Prova del robot",({capture:"Impronta dei byte corrispondente",other_basis:"Impronta su base diversa",unmatched:"Impronta non riscontrata"})[s.riscontro]);
+    fact(dl,"Acquisizione UTC",stamp(s.ultima_acquisizione));
+    if(m.ciclo_basi_data){
+      fact(dl,"Origine della data",s.ciclo_tipo_data.replaceAll("_"," "));
+      if(s.ciclo_data_documento)fact(dl,"Data nel documento",s.ciclo_data_documento);
+      fact(dl,"Verifica documentale UTC",stamp(s.ciclo_ultima_verifica_documento));
+      fact(dl,"Controllo indirizzo UTC",stamp(s.ciclo_controllo_indirizzo));
+      if(s.ciclo_confronto_coppia){
+        const label={stessi_byte:"Stesso contenuto",byte_diversi:"Contenuto diverso",controllo_incompleto:"Controllo incompleto",riscontro_sospeso:"Confronto sospeso",non_confrontabile:"Basi diverse"};
+        fact(dl,"Coda di riferimento",label[s.ciclo_confronto_coppia]||"n.d.");
+      }
+      if(s.ciclo_vincolo_ruolo)fact(dl,"Ricevuta per ruolo · "+s.ciclo_vincolo_ruolo,stamp(s.ciclo_acquisizione_vincolata)+" UTC");
+      if(s.ciclo_fine_prova)fact(dl,"Fine della prova UTC",stamp(s.ciclo_fine_prova));
+      if(s.ciclo_fine_riscontro_aggregati)fact(dl,"Verifica degli aggregati UTC",stamp(s.ciclo_fine_riscontro_aggregati));
+      if(s.ciclo_riferimento_alternativo)fact(dl,"Altra versione · data di fonte",s.ciclo_riferimento_alternativo);
+      if(s.ciclo_osservazione_alternativa)fact(dl,"Altra versione · osservata il",s.ciclo_osservazione_alternativa);
+      if(s.ciclo_fine_prova_alternativa)fact(dl,"Prova dell’altra versione UTC",stamp(s.ciclo_fine_prova_alternativa));
+    }
+    card.append(dl,link(s.fonte,"Fonte istituzionale"));
+    if(s.risorsa_configurata&&s.risorsa_configurata!==s.fonte)card.append(link(s.risorsa_configurata,"Risorsa configurata"));
+    docs.append(card)
+  }
+  by("detail").showModal();by("detail").scrollTop=0
+}
+by("close").onclick=()=>by("detail").close();by("detail").onclose=()=>opener?.focus();
+for(const c of [...cycles].reverse()){
+ const row=node("tr","");row.append(node("th",stamp(c.checked_at)));
+ for(const k of ["series","presences","cards","missing_names","minimal","complete_checks"])row.append(node("td",num(c[k])));
+ by("cycles").append(row)
+}
+for(const v of Object.values(m.indicatori)){
+ const row=node("tr","");row.append(node("th",v.definizione),node("td",num(v.numeratore)),node("td",num(v.denominatore)));by("measures").append(row)
+}
+const timing=m.tempi.link_acquisizione;
+by("times").textContent="Dalla prima rilevazione del link all’acquisizione iniziale, "+timing.measured+" serie misurabili su "+timing.total+(timing.measured?". Mediana di "+num(timing.median_hours*3600)+" s e 95° percentile di "+num(timing.p95_hours*3600)+" s.":".");
+if(m.tempi_prodotti){
+  const t=m.tempi_prodotti;
+  const duration=(label,s,unit)=>{
+    const value=x=>x==null?"n.d.":num(x/(unit==="h"?3600:1))+" "+unit;
+    const r=node("tr",""),title=node("th",label);
+    title.scope="row";
+    r.append(title,node("td",s.denominator?num(s.n)+" / "+num(s.denominator):"n.d."),node("td",num(s.excluded)),
+             node("td",value(s.median_seconds)),node("td",value(s.p95_seconds)));
+    by("durations").append(r);
+  };
+  by("waitdate").textContent=stamp(t.as_of)+" UTC · "+num(t.waiting.at_least_48h)+" coppie in attesa da almeno 48 ore dalla scoperta completa, di cui "+num(t.waiting.validated_at_least_48h)+" con prova tracciata.";
+  duration("Età delle coppie in attesa",t.waiting.age,"h");
+  duration("Scarto di acquisizione fra ruoli in coda",t.capture.waiting.role_spread,"s");
+  duration("Acquisizione completa → avvio prova",t.trials.validated.receipt_to_start,"h");
+  duration("Durata della prova per job",t.trials.validated.step_per_job,"s");
+  for(const [k,name] of [["aggregates","Aggregati"],["companies","Schede"],["register","Registro integrale"]]){
+    duration(name+" · acquisizione → riscontro",t.products[k].receipt_to_check,"h");
+    duration(name+" · fine prova → riscontro",t.products[k].trial_to_check,"s");
+  }
+  by("waits").hidden=false;
+}
+for(const note of m.limiti)by("limits").append(node("li",note));
+const repo="https://github.com/colazeta/italian-anti-mafia-whitelist/";
+by("sources").append(link(repo+"actions/runs/"+m.ciclo_robot.run.split("-")[0],"Ciclo dei robot"),link(repo+"commit/"+m.revision,"Revisione "+m.revision.slice(0,8)+""));
+if(m.operativita)by("sources").append(link(repo+"actions/runs/"+m.operativita.run+"/job/"+m.operativita.job,"Coda operativa · "+stamp(m.operativita.attesa.as_of)+" UTC"));
+if(compare)by("sources").append(link(repo+"actions/runs/"+m.run.split("-")[0],"Distribuzione"));
+for(const p of Object.values(m.prove||{})){
+  by("sources").append(link(repo+"actions/runs/"+p.run+"/job/"+p.job,p.titolo+" · "+stamp(p.verifica)+" UTC"));
+}
+by("sources").append(node("p","Prospetto locale · conteggi aggregati · i collegamenti esterni richiedono una connessione."));
+update();
+</script>
+</body>
+</html>
