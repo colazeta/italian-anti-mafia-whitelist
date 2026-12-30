@@ -301,6 +301,11 @@ def _field_source(store):
         _bound_markers(head["message"], "[access-sources]", "[documentary-columns]")
         if head["message"].count("[") != 2 or head["message"].count("]") != 2:
             raise SystemExit("Require the documentary columns request on its own")
+    if "[series-sheets]" in head.get("message", ""):
+        _bound_markers(head["message"], "[access-sources]", "[access-candidates]",
+                       "[access-eligibility]", "[series-sheets]")
+        if head["message"].count("[") != 4 or head["message"].count("]") != 4:
+            raise SystemExit("Require the isolated series request")
     if "[vicenza-sheets]" in head.get("message", ""):
         _bound_markers(head["message"], "[access-sources]", "[access-candidates]",
                        "[access-eligibility]", "[vicenza-sheets]")
@@ -353,10 +358,13 @@ def _field_checks(markers, source, store, path, current, supplement):
             eligibility, projection, transfer = {}, {}, []
             if "[access-eligibility]" in markers:
                 options = {}
+                expand = "[series-sheets]" in markers
                 vicenza = "[vicenza-sheets]" in markers
-                if vicenza or "[access-projection]" in markers:
+                if expand or vicenza or "[access-projection]" in markers:
                     options = dict(projection=projection,
                                    on_projection=lambda raw, summary: transfer.append((raw, summary)))
+                    if expand:
+                        options["expand"] = True
                     if vicenza:
                         options["vicenza"] = True
                 report, candidates = fiscal_access_candidates.run(
@@ -383,9 +391,12 @@ def _field_checks(markers, source, store, path, current, supplement):
                 else:
                     print("Access eligibility", json.dumps({"status": "held"}))
                     blocked.append("access-eligibility")
-                if vicenza or "[access-projection]" in markers:
+                if expand or vicenza or "[access-projection]" in markers:
                     try:
                         validate = fiscal_access_eligibility.complete_projection
+                        if expand:
+                            import fiscal_documentary_series
+                            validate = fiscal_documentary_series.complete
                         if vicenza:
                             import fiscal_vicenza_sheets
                             validate = fiscal_vicenza_sheets.complete
@@ -894,7 +905,16 @@ def run(path):
     strict = "[fiscal-display]" in message or "[residue-map]" in message.split()
     checks, held = _fiscal_reviews(store, current, path, supplement, strict=strict)
     blocked.extend(held)
-    main(path, supplement=fiscal_workbooks.national_literals(supplement), incomplete=bool(blocked), reviews=checks)
+    import fiscal_documentary_series
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            measured = fiscal_documentary_series.national(store, current, supplement)
+    except Exception:
+        measured = fiscal_workbooks.national_literals(supplement)
+        blocked.append("documentary-series")
+        print("Documentary series held")
+    main(path, supplement=measured, incomplete=bool(blocked), reviews=checks)
+    del measured
     if vicenza_input is not None:
         import fiscal_vicenza_history
         try:
