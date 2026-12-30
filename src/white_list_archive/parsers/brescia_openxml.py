@@ -146,11 +146,17 @@ def _source_date(value: Any, *, reviewed_malformed: frozenset[str], allow_blank:
 _DECEMBER_LISTED = "f2eb5b454dbd6d761fff1a44153c2c75fe9cabdc8f7ab7fe19f9fc6913ff0730"
 
 # The successor may quarantine opaque cells in labelled date columns during
-# measurement only. Blank dates and status wording keep their strict checks.
+# measurement only. The one missing expiry is checked against the complete
+# physical profile before returning any result. Status wording stays strict.
 _LISTED_DATE_CANDIDATE = (
     "brescia-listed", "2026-12-22",
     "77e3f9df6c455caf06aee43555124efc2ddb8c75ebfabdf282446c2f2c73f8ad",
 )
+
+
+# (sector rows, shifted names, non-company noise rows, blank expiries)
+# Measured in the protected successor review, job 162039992886.
+_CANDIDATE_BLANK_PROFILE = (3558, 100, 1, 1)
 
 
 def _optional_date(value, audit, role, keep_unparsed, *, opaque_only=False):
@@ -368,7 +374,11 @@ def _listed_rows(path: Path, *, audit=None, cfg=None) -> tuple[list[dict[str, An
             expiry_value = listing_value
             listing_value = original_identifier_cell
 
-        if (not _clean(listing_value) or not _clean(expiry_value)) and (
+        # Only the exact 22 December candidate, in private measurement.
+        # A missing expiry must remain empty and cannot borrow a peer date.
+        missing_expiry = (opaque_only and bool(name and _strict_identifiers(identifier_raw))
+                          and bool(_clean(listing_value)) and not _clean(expiry_value))
+        if (not missing_expiry and (not _clean(listing_value) or not _clean(expiry_value))) and (
                 not keep_unparsed or not name or not (identifier_raw or _clean(listing_value) or _clean(expiry_value))):
             raise RuntimeError(f"Brescia unreviewed incomplete listed row {source_row}: {values!r}")
 
@@ -378,7 +388,9 @@ def _listed_rows(path: Path, *, audit=None, cfg=None) -> tuple[list[dict[str, An
         listing_date, listing_raw, listing_malformed = _optional_date(
             listing_value, audit, "listing", keep_unparsed, opaque_only=opaque_only)
         expiry_date, expiry_raw, expiry_malformed = _optional_date(
-            expiry_value, audit, "expiry", keep_unparsed, opaque_only=opaque_only)
+            expiry_value, audit, "expiry", keep_unparsed or missing_expiry, opaque_only=opaque_only)
+        if missing_expiry and not listing_date:
+            raise RuntimeError("Brescia incomplete listed row without reliable listing")
         opaque = opaque_count() != previous or not listing_raw or not expiry_raw
         if (keep_unparsed or opaque_only) and opaque:
             audit['rows_with_unusable_cells'] = audit.get('rows_with_unusable_cells',0) + 1
@@ -416,6 +428,11 @@ def _listed_rows(path: Path, *, audit=None, cfg=None) -> tuple[list[dict[str, An
         )
         section_counts[section] += 1
 
+    if opaque_only and audit.get("blank_expiry_dates"):
+        geometry = (len(rows), len(name_shift_signatures), len(non_company_noise_signatures),
+                    audit["blank_expiry_dates"])
+        if geometry != _CANDIDATE_BLANK_PROFILE:
+            raise RuntimeError("Brescia incomplete listed row profile drift")
     name_shift_sha256 = _layout_sha256(name_shift_signatures)
     if audit is not None:
         audit.update(shifted_names=len(name_shift_signatures), shifted_sha256=name_shift_sha256,

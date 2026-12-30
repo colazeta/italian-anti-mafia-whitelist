@@ -100,6 +100,26 @@ class BresciaDateCandidateTests(TestCase):
             with self.assertRaisesRegex(RuntimeError, "unreviewed date typography"):
                 reader._listed_rows(self.path, cfg=self.cfg)
 
+    def test_single_measured_blank_expiry_stays_unknown(self):
+        self.workbook()
+        book = openpyxl.load_workbook(self.path)
+        book.active['E8'].value = None
+        book.save(self.path)
+        self.cfg["sha256"] = hashlib.sha256(self.path.read_bytes()).hexdigest()
+        pin = ("brescia-listed", "2026-12-22", self.cfg["sha256"])
+        with patch.object(reader, "_LISTED_DATE_CANDIDATE", pin):
+            with self.assertRaisesRegex(RuntimeError, "profile drift"):
+                reader.measure(self.path, self.cfg)
+            with patch.object(reader, "_CANDIDATE_BLANK_PROFILE", (10, 0, 0, 1)):
+                batch = reader.measure(self.path, self.cfg)
+                self.assertEqual(batch.diagnostics["blank_expiry_dates"], 1)
+                self.assertEqual(batch.diagnostics["peer_resolved_date_rows"], 0)
+                self.assertEqual(batch.diagnostics["sector_rows"], 10)
+                self.assertEqual(len(batch.records), 3)
+                self.assertEqual(batch.records[1]["observed_expiry_date"], "")
+                with self.assertRaisesRegex(RuntimeError, "no reviewed workbook"):
+                    reader.parse_brescia_listed(self.path, self.cfg)
+
     def test_candidate_cannot_inherit_blank_dates_or_status_exceptions(self):
         with (
             patch.object(reader, "_LISTED_DATE_CANDIDATE", self.workbook(expiry="")),

@@ -350,6 +350,12 @@ def layout(source, raw):
     import io
     import pdfplumber
     from white_list_archive.parsers.multi_prefecture_tables import _clean
+    import seven_readers
+    if seven_readers.matches(source):
+        return seven_readers.measure(source, raw)
+    if source.get('authority_key') in ('bergamo', 'padova'):
+        from paired_pdf_review import measure
+        return measure(source, raw)
     if source.get('source_key') == 'brescia-listed':
         return listed_grid(source,raw)
     if not raw.startswith(b'%PDF-'):
@@ -498,7 +504,8 @@ def compare(robot, snapshot, store, national, selector, revision, out):
     out['step'] = 'assemble'
     req = draft(national, selector, revision, sources, changes, versions)
     from reviewed_pdf_profiles import known_profile
-    if any(known_profile(s) for s in sources):
+    # An unreviewed workbook measurement cannot authorise the production reader.
+    if key == 'brescia' or any(known_profile(s) for s in sources):
         out['requires_production_reader_review'] = True
     out.update(step='review_private_draft', changes=changes, versions=versions,
                trial=req['trial'], draft_sha256=digest(req))
