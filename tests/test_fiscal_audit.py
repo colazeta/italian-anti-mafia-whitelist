@@ -370,3 +370,37 @@ def test_review_rejects_repeated_or_mismatched_literals():
     with pytest.raises(ValueError):
         reconcile("a", [item], [dict(row, identifier_field_raw="12345 678903")],
                   reviews=[(sources, altered(identifiers=["12345678903"]), 1)])
+
+
+def test_vicenza_literals_only_in_national_measurement():
+    from pathlib import Path
+    from unittest.mock import patch
+    import sys
+    import pytest
+    from white_list_archive.publishing import companies, documentary_depth
+
+    with patch.object(sys, "path", [str(Path("scripts").resolve()), *sys.path]):
+        from fiscal_workbooks import national_literals
+
+    listed, applicants = sorted(documentary_depth.groups("vicenza"), key=lambda s: -s["presences"])
+    rows = []
+    for i in range(265):
+        stem = f"0123{i:06d}"
+        value = next(stem + d for d in "0123456789" if companies.valid_number(stem + d))
+        rows.append(dict(listed, name="Test", identifier_field_raw=value))
+    rows.extend(dict(applicants, name="Test", identifier_field_raw="") for _ in range(95))
+    after = national_literals(rows)
+    assert all("identifiers" not in row for row in rows)
+    assert all(r["identifiers"] == [r["identifier_field_raw"]] for r in after[:265])
+    assert after[265:] == rows[265:]
+    before, result = measure(rows), measure(after)
+    assert before["recoverable"] == result["structured"] == result["confirmed_single"] == 265
+    assert result["recoverable"] == result["cf"] == result["vat"] == 0
+    assert result["no_field"] == 95
+    assert all(result[k] == v for k, v in before.items() if k not in {
+        "structured", "confirmed_single", "distinct_confirmed", "raw_only", "recoverable"})
+    for bad in (rows[:-1], [rows[1], *rows[1:]], [dict(rows[0], sha256="0"*64), *rows[1:]],
+                [*rows[:-1], dict(rows[-1], identifier_field_raw=value)],
+                [dict(rows[0], identifier_field_raw=123), *rows[1:]]):
+        with pytest.raises(ValueError):
+            national_literals(bad)

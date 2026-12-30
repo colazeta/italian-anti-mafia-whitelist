@@ -886,7 +886,7 @@ def run(path):
     strict = "[fiscal-display]" in message or "[residue-map]" in message.split()
     checks, held = _fiscal_reviews(store, current, path, supplement, strict=strict)
     blocked.extend(held)
-    main(path, supplement=supplement, incomplete=bool(blocked), reviews=checks)
+    main(path, supplement=fiscal_workbooks.national_literals(supplement), incomplete=bool(blocked), reviews=checks)
     if terni_input is not None:
         import fiscal_terni_literals
         try:

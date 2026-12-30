@@ -164,3 +164,12 @@ ha confermato 38 schede di Vicenza e 43 di Varese. La [decisione del 30 dicembre
 vincola il rilascio congiunto. Attesi 79.809 consultabili, 5.279 minimizzate
 e 89 autorità con schede. Verificare su Pages prima di accreditarli in #808.
 Per il ritiro seguire la decisione e verificare anche la pagina di Varese.
+
+### Vicenza · calcolo fiscale nazionale · #759
+
+Dopo la verifica degli originali del 28 dicembre, il solo calcolo nazionale
+struttura in memoria i 265 valori testuali già validi delle iscritte.
+Le 95 domande restano senza campo. Nessun tipo attribuito, nessuna nuova
+copia persistente, nessuna modifica alle schede. I confronti storici e le
+prove di consultazione mantengono il supplemento grezzo. Per ripristinare
+il calcolo precedente passare a main il supplemento originale tramite PR.

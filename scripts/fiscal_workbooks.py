@@ -128,3 +128,34 @@ def replay(store, area, series, *, terni_input=None):
         terni_input.append((raw, grid))
         return selected
     return project(area, series, READERS[area](*docs), proofs)
+
+
+def national_literals(supplement):
+    """Structure the exact Vicenza replay for measure() only. Keep the raw audit inputs intact."""
+    from white_list_archive.publishing import companies, documentary_depth
+
+    rows = [r for r in supplement if r["authority_key"] == "vicenza"]
+    if not rows:
+        return supplement
+    sources = {s["population_scope"]: s for s in documentary_depth.groups("vicenza")}
+    if {s["source_key"] for s in sources.values()} != {
+            "vicenza-listed-observed-20261228", "vicenza-observed-20261228"}:
+        return supplement
+    seen = set()
+    for row in rows:
+        role = row["population_scope"]
+        source = sources[role]
+        require(source.items() <= row.items()
+                and row.keys() == source.keys() | {"name", "identifier_field_raw"})
+        value = row["identifier_field_raw"]
+        if role == "applicant":
+            require(value == "")
+            continue
+        require(role == "listed" and companies.valid_number(value) and value not in seen)
+        seen.add(value)
+    require(len(seen) == 265 and len(rows) == 360)
+    # No normalisation or scheme inference. Other reviews replay the raw
+    # supplement, including the fixed national preimage for access checks.
+    return [dict(row, identifiers=[row["identifier_field_raw"]])
+            if row["authority_key"] == "vicenza" and row["population_scope"] == "listed"
+            else row for row in supplement]
