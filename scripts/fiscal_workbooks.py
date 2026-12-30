@@ -11,7 +11,11 @@ CONFLICT_HOLD = object()
 
 def terni(raw):
     import depth_terni as t
-    rows, formulas, physical = t._grid(raw)
+    return terni_groups(*t._grid(raw))
+
+
+def terni_groups(rows, formulas, physical, *, members=None):
+    import depth_terni as t
     expected = t._legacy(rows, physical)
     groups = defaultdict(list)
     for i, (name, seat, _, code, start, _, _) in rows.items():
@@ -23,17 +27,19 @@ def terni(raw):
         # grouping keys only, never fiscal evidence or exported attributes.
         if (i, 1) in formulas or (i, 4) in formulas:
             code = FORMULA_HOLD
-        groups[t._clean(name), t._clean(seat), start.date()].append((name, code))
+        groups[t._clean(name), t._clean(seat), start.date()].append((name, code, i))
     require(set(groups) == expected)
     result = []
     for group in groups.values():
-        values = {code for _, code in group}
+        values = {code for _, code, _ in group}
+        if members is not None:
+            members.append([i for _, _, i in group])
         if FORMULA_HOLD in values:
             result.append((None, FORMULA_HOLD))
         elif len(values) != 1:
             result.append((group[0][0], CONFLICT_HOLD))
         else:
-            result.append(group[0])
+            result.append(group[0][:2])
     return {"listed": result}
 
 

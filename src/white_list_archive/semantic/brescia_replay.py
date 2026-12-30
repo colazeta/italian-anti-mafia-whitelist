@@ -238,13 +238,26 @@ def _access_groups(markers, store, path, current, supplement):
     if "[access-dossier]" in markers:
         import fiscal_access_dossier
 
-        report = fiscal_access_dossier.run(store, path, current, supplement)
+        transfer = [] if "[terni-members]" in markers else None
+        options = {} if transfer is None else dict(terni_transfer=transfer)
+        report = fiscal_access_dossier.run(store, path, current, supplement, **options)
         print("Access dossier", json.dumps(report, sort_keys=True))
         expected = dict(common, rows=268, dossier_review=70, source_review=198, selected=2401,
                         series=18, receipt_rows=266, national_series=188)
         if (report.get("publication_approved") is not False or not expected.items() <= report.items()
                 or set(report.get("outcomes", {})) != set(fiscal_access_dossier.OUTCOMES)):
             blocked.append("access-dossier")
+        elif transfer is not None:
+            import terni_members
+            try:
+                payload, = transfer
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    receipt = terni_members.retain(store, payload)
+            except (Exception, SystemExit):
+                blocked.append("terni-members")
+                print("Terni membership held")
+            else:
+                print("Terni membership", json.dumps(receipt, sort_keys=True))
     if "[partial-sources]" in markers:
         import fiscal_partial_sources
 
@@ -280,6 +293,10 @@ def _field_source(store):
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     head = event.get("head_commit") or {}
     markers = head.get("message", "").split()
+    if "[terni-members]" in markers:
+        _bound_markers(head["message"], "[access-dossier]", "[terni-members]")
+        if head["message"].count("[") != 2 or head["message"].count("]") != 2:
+            raise SystemExit("Require the isolated Terni request")
     if "[documentary-columns]" in head.get("message", ""):
         _bound_markers(head["message"], "[access-sources]", "[documentary-columns]")
         if head["message"].count("[") != 2 or head["message"].count("]") != 2:
@@ -871,6 +888,8 @@ def run(path):
         finally:
             if html_inputs is not None:
                 html_inputs.clear()
+        if "[terni-members]" in message.split() and blocked:
+            raise SystemExit("Incomplete national comparison before Terni")
         blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
                                              current, supplement, cagliari))
         if "[archive-locations]" in commit.get("message", ""):
