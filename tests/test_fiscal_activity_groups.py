@@ -541,3 +541,22 @@ def test_both_guards_run_once_and_reject_independently(tmp_path, monkeypatch, ca
     out = capsys.readouterr().out
     assert out.count("Activity groups") == out.count("Partial sources") == 1
     assert "NEVER COPY" not in out
+
+
+def test_private_membership_is_disjoint_complete_and_deterministic(monkeypatch, public):
+    import fiscal_partial_sheets as sheets
+    _, copies, targets, repeated, fields = _pilot(monkeypatch, public)
+    batches, needed = proof._select(targets, repeated, fields)
+    records, veto = proof._read(copies.cache, targets, needed, fields)
+    singles = [[_row(f"page-99!group-{i}", LIST)] for i in range(112)]
+    for r, in singles:
+        fields[prior._position(r)] = ("single_heading", None, None)
+    scope, sha, _ = prior._position(singles[0][0])
+    rest = set(fields) | {(scope, sha, f"page-100!group-{i}") for i in range(1002)}
+    links = sheets._links(targets, rest, singles, batches, records, veto, fields)
+    assert links == sheets._links(targets, rest, singles[::-1], batches[::-1], records, veto, fields)
+    assert sum(len(g["locations"]) for g in links) == 1597
+    assert sum(g["outcome"] == "one_reference_calendar_hold" for g in links) == 81
+    assert all(set(g) == {"source_key", "sha256", "kind", "outcome", "locations"} for g in links)
+    with pytest.raises(ValueError):
+        sheets._links(targets, rest, [singles[0], *singles[:-1]], batches, records, veto, fields)

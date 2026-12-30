@@ -332,3 +332,24 @@ procedurali intere riconosciute. Verificare anche i fogli delle iscritte
 per escludere collisioni. L'eventuale oggetto privato non cambia il sito.
 Omettere i marcatori per fermare la consegna. Per ritirare la misura
 usare una PR di ripristino senza cancellare originali o ricevute.
+
+### Serie miste del 9, 18 e 23 dicembre
+
+La [rilettura del 30 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52817539306/job/163494692246)
+ha strutturato altre 798 presenze senza cambiare i valori formalmente
+validi. Non ha prodotto una nuova consegna per Terni, Rieti o Novara.
+
+Per Venezia, Oristano e Savona usare sul solo push di main i marcatori
+`[access-dossier] [partial-sheets]`. Sottrarre le 921 schede già ammesse
+e conservare in privato le coordinate originali di tutte le 1.597 residue.
+La ricevuta distingue 112 coppie isolate, 483 occorrenze per attività
+con gli esiti e le sospensioni del confronto, e il resto senza nuovi
+raggruppamenti. Non contiene denominazioni, codici, date individuali o
+testi delle attività. Nessun collegamento tra edizioni.
+
+Un eventuale secondo oggetto è limitato alle isolate con riscontro dei
+campi e filtri di riservatezza superati. Tenerlo disgiunto dalle 294
+schede per osservazione. Il giorno è quello di riferimento della fonte.
+Nessuna variazione al sito senza decisione specifica e riconciliazione
+della partizione mista. Omettere il secondo marcatore per sospendere il
+deposito. Non cancellare le ricevute in caso di ripristino.
