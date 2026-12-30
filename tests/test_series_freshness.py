@@ -89,18 +89,24 @@ def test_complete_offline_readback_preserves_the_prior_series_and_distinct_clock
     assert metrics["indicatori"]["ciclo_aggiornamento_distinto"]["denominatore"] == 146
     assert metrics["indicatori"]["ciclo_coppie_senza_prova"]["numeratore"] == 42
     assert sum(bool(r["ciclo_prova_selezione"]) for r in rows) == 8
-    assert sum(bool(r["ciclo_riferimento_alternativo"]) for r in rows) == 8
+    assert sum(bool(r["ciclo_riferimento_alternativo"]) for r in rows) == 10
     assert sum(bool(r["ciclo_osservazione_alternativa"]) for r in rows) == 1
     assert all(r[k] is None for r in rows for k in (
         "ciclo_ultima_estrazione", "ciclo_ultima_validazione", "ciclo_fine_deploy",
         "ciclo_validabile_dal", "ciclo_prima_pubblicazione"))
     intervals = metrics["ciclo_intervalli_prova_riscontro_aggregati"]
     assert intervals["selezionate"] == dict(measured=8, total=8, excluded=0, median_hours=.2, p95_hours=.2)
-    assert intervals["alternative"]["measured"] == 9
+    assert intervals["alternative"]["measured"] == 11
     selected = {r["serie"]: r for r in rows}
     assert selected["pordenone-provincial-listed"]["presenze"] == 399
     assert bool(selected["pordenone-provincial-listed"]["ciclo_verifiche_documento"]) == (
         on_branch == metrics["files"]["history.json"])
+    for key in ("brescia-listed", "brescia-applicants"):
+        row = selected[key]
+        assert row["data_fonte"] == "2026-12-15"
+        assert row["ciclo_riferimento_alternativo"] == "2026-12-22"
+        assert row["ciclo_prova_selezione"] != row["ciclo_prova_alternativa"]
+        assert row["ciclo_osservazione_alternativa"] is None
     assert selected["potenza-combined"]["ciclo_osservazione_alternativa"] == "2026-12-25"
     assert selected["potenza-combined"]["ciclo_riferimento_alternativo"] is None
     assert selected["taranto-listed"]["ciclo_tipo_alternativa"] == "pagina"
