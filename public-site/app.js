@@ -471,7 +471,7 @@ function registerNotice(title,content,confirmLabel='',onConfirm=null,onDismiss=n
 function consultationCounts(national,minimal){
   if(!Object.hasOwn(minimal,'consultation'))return new Map();
   const proof=minimal.consultation;
-  if(!proof||Object.keys(proof).length!==2||proof.sha256!=='a34da8b02f797ed29499bb481d88fca318209a20c84371a1a6805bc3cdde83a0'||
+  if(!proof||Object.keys(proof).length!==2||proof.sha256!=='fb64f8c64f8ce8a7d19803f2aaf07f65ecdce24c7e25460a0137bf9c2150fb64'||
      !proof.counts||typeof proof.counts!=='object'||Array.isArray(proof.counts))throw Error('consultation');
   const editions=new Map([
     ['la-spezia-listed-observed-20261226',[65,'ba0726931dd0d5d1bb7ad8b0ebcca021bb08c01646aa93a7eea8158401143d98']],
@@ -479,8 +479,6 @@ function consultationCounts(national,minimal){
     ['latina-observed-20261225',[202,'46d88a802bac3664f30bcff6f714f02420cdd987523db03517a480561ca9f764']],
     ['mantova-listed-observed-20261226',[222,'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826']],
     ['mantova-observed-20261226',[44,'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826']],
-    ['monza-e-della-brianza-listed-observed-20261226',[116,'6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090']],
-    ['monza-e-della-brianza-observed-20261226',[49,'6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090']],
     ['sondrio-listed-observed-20261226',[132,'2536401fdb6a8991060dd62fa34988d616a9ed50f5fa4530fca61d35aaf25532']],
     ['sondrio-observed-20261226',[27,'ffe38a0973a4a2842a9cdd1d625d197cb76e65bbd74f7a23cb3afdb7784a9325']],
     ['varese-listed-observed-20261226',[199,'887fc1b34da457f43db23409250e9e3c4e228e5e3065435eac119b572886a2b0']],
@@ -505,7 +503,7 @@ function consultationCounts(national,minimal){
        remaining&&(remaining<10||group.cells[status]!==remaining))throw Error('consultation balance');
     total+=count;
   }
-  if(total!==81)throw Error('consultation total');
+  if(total!==182)throw Error('consultation total');
   return counts;
 }
 
@@ -979,7 +977,7 @@ function drawOverview(minimal){
       ${measure('Autorità con dati / censite',fmt(available.length)+' / '+fmt(rows.length),'#prefectures')}
     </dl>
     <p class="overview-note">Imprese distinte non calcolate. Una stessa impresa può comparire più volte.
-      ${minimal.consultation?'Il totale comprende 81 schede consultabili <a href="#quality">per elenco</a>, escluse dalla ricerca per nome e dai file dell’indice.':''}
+      ${minimal.consultation?'Il totale comprende 182 schede consultabili <a href="#quality">per elenco</a>, escluse dalla ricerca per nome e dai file dell’indice.':''}
     </p>
     <p class="overview-note" id="overview-coverage">Copertura del registro selezionato: <strong>${fmt(integral)} integrali</strong> · <strong>${fmt(partial)} parziali</strong>.
       Non attesta la completezza o l’attualità delle fonti ufficiali. <a href="#quality">Verifiche di copertura</a></p>
@@ -1401,7 +1399,7 @@ async function showAccessBalance(host){
       <div>Minimizzate<b>${fmt(minimal.minimal)}</b></div>
       <div>Consultabilità<b>${rate}</b></div></div>
       <p>${rows.filter(r=>r.total>r.hidden).length} autorità su ${rows.length} hanno schede individuali. In ${residual} restano posizioni minimizzate.</p>
-      ${minimal.consultation?'<p>81 schede si consultano per elenco. Le denominazioni restano fuori dalla ricerca nazionale e dai file dell’indice.</p>':''}
+      ${minimal.consultation?'<p>182 schede si consultano per elenco. Le denominazioni restano fuori dalla ricerca nazionale e dai file dell’indice.</p>':''}
       <div class="toolbar q-find"><label for="q-place">Autorità</label>
       <input type="search" id="q-place" autocomplete="off" placeholder="Cerca per nome">
       <label><input id="q-residual" type="checkbox"> Solo con posizioni minimizzate</label>
