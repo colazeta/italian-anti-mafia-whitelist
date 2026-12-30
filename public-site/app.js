@@ -47,6 +47,17 @@ function loadData(key){
   return loadingData.get(key);
 }
 
+const positionPath=/^(registry|societa)(?:\/([a-z0-9-]+))?$/;
+let requestedCompanies=null;
+function requestCompanyFiles(){
+  // Keep the first response, even an early failure evicted by loadData,
+  // until the requesting view consumes it or navigation leaves the rows.
+  if(requestedCompanies)return;
+  requestedCompanies=loadData('companies');
+  requestedCompanies.catch(()=>{});
+  import('./companies.js').catch(()=>{});
+}
+
 // Update a section in place. Nodes that do not change stay in the page, so the
 // field in use keeps its focus, caret and on-screen keyboard while results move.
 function patch(root,html){
@@ -157,8 +168,10 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
   const region=/^prefectures\/([a-z]+)$/.exec(name);
   const selectedRegion=region&&Object.keys(regionCells).find(key=>regionId(key)===region[1]);
   if(region)name='prefectures';
-  const match=/^(registry|societa)(?:\/([a-z0-9-]+))?$/.exec(name);
-  if(!match&&name!=='quality'&&name!=='archive'&&name!=='taranto'&&!$$('.tab').some(tab=>tab.dataset.view===name)){name='registry';replace=true}
+  const match=positionPath.exec(name);
+  if(!match)requestedCompanies=null;
+  // An unrecognized fragment is not a request for the company projection.
+  if(!match&&name!=='quality'&&name!=='archive'&&name!=='taranto'&&!$$('.tab').some(tab=>tab.dataset.view===name)){name='overview';replace=true}
   const openQuality=name==='quality';
   if(openQuality)name='method';
   const route=openQuality?'quality':selectedRegion?'prefectures/'+region[1]:name;
@@ -241,8 +254,8 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
     }
     // Start the row files together with the manifest. Errors surface in openPositions.
     if(name==='registry'&&!showArchive){
-      for(const key of ['companies','minime'])loadData(key).catch(()=>{});
-      import('./companies.js').catch(()=>{});
+      requestCompanyFiles();
+      loadData('minime').catch(()=>{});
     }
     if(name==='electoral')await renderElectoral();
     else if(name==='robots')await renderRobots();
@@ -608,8 +621,10 @@ async function openPositions(companiesOnly=false){
     // The small national manifest supplies date semantics for both routes.
     // The corporate projection stays usable if that manifest is unavailable.
     const hints=companiesOnly?loadData('presenze').catch(()=>null):null;
+    const companies=requestedCompanies||loadData('companies');
+    requestedCompanies=null;
     const [data,minimal]=await Promise.all([
-      loadData('companies'),companiesOnly?null:loadData('minime'),import('./companies.js')
+      companies,companiesOnly?null:loadData('minime'),import('./companies.js')
     ]);
     // Keep an outstanding request available for a later national navigation.
     let metadata=PRESENCES;
@@ -1676,7 +1691,12 @@ $('#wl-theme').onclick=()=>{
   setTheme(document.documentElement.dataset.theme!=='dark');
   saveDisplay('theme',document.documentElement.dataset.theme);
 };
-main();
+// The shell is parsed. Only an explicit direct link starts the row transfer
+// while the other scripts load. Re-read the route in main once they have run.
+if(document.readyState==='loading'){
+  if(positionPath.test(location.hash.slice(1)))requestCompanyFiles();
+  document.addEventListener('DOMContentLoaded',main,{once:true});
+}else main();
 
 function dateDistributionPanel(d,period,scale){
   const pending=d.key==='pending';
