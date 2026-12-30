@@ -648,3 +648,17 @@ def test_full_procedural_label_only():
     assert _pending("Istruttoria in corso")
     assert _pending("IN FASE DI\nISTRUTTORIA")
     assert not any(_pending(s) for s in ("Istruttoria in corso con riserva", "Sospesa", "Aggiornamento", 0))
+
+
+def test_ragusa_one_observation_requires_agreement_in_every_section():
+    import fiscal_ragusa_sections as sections
+    left = (NAME, "Test", "", number(5), "01/02/2025", "01/02/2027", "")
+    right = ("".join(NAME.split()), *left[1:])
+    identity = sections._identity(left)
+    one = (("a", 1, 1, 3), left, right, True)
+    two = (("b", 1, 1, 3), left, right, True)
+    assert sections._unanimous(identity, [one, two]) == NAME
+    for wrong in [(one[0], left, right, True), (*two[:3], False),
+                  (two[0], (right[0], *left[1:]), right, True),
+                  (two[0], left, (*right[:3], number(6), *right[4:]), True)]:
+        assert sections._unanimous(identity, [one, wrong]) is None
