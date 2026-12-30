@@ -42,7 +42,8 @@ BAD = re.compile(r"[\x00-\x1f\ufffd\ue000-\uf8ff]|\(cid:\d+\)")
 KINDS = {"text_tail", "dated_sectors", "combined", "caption", "other", "mixed", "review"}
 OPENING_STAGES = {"readers", "geometry", "glyph", "literal", "word_boxes", "complete"}
 DATE_STAGES = {"missing", "tokenization", "word_match", "calendar", "columns", "pairing", "complete"}
-LINE_FAILURES = ("no_text", "intrusion", "glyph", "missing", "repeated", "displaced", "readback")
+LINE_FAILURES = ("no_text", "intrusion", "glyph", "missing", "repeated", "displaced", "readback",
+                 "left_intrusion")
 MARKER_STAGES = {"missing", "single_reader", "page_profile", "prefix", "notation", "dates", "description", "complete"}
 METRICS = {"lead_readback", "edge_anchors", "isolated_sectors", "date_context", "tail_template", "text_link"}
 
@@ -181,11 +182,30 @@ def _marker_stage(readings, paired):
     return "complete" if _same(a.starts, b.starts) else "description"
 
 
+def _left_intrusion(pair, lo, hi):
+    """Require two identical physical readings, including the excluded margin."""
+    lines = []
+    for line, days in pair:
+        day = days[0].box
+        words = [w for w in line.words if not f.DATES.fullmatch(w["text"])]
+        margin = [w for w in words if 0 <= w["x0"] < w["x1"] <= lo]
+        activity = [w for w in words if lo <= w["x0"] < w["x1"] <= min(hi, day[0])]
+        if (not margin or not activity or margin + activity != words
+                or any(w["top"] >= day[3] or w["bottom"] <= day[1] for w in words)
+                or [w for w in words if f.PREFIX.match(w["text"])] != activity[:1]):
+            return False
+        lines.append(line)
+    return _same([lines[0]], [lines[1]])
+
+
 def _date_line(audit, peer, role):
     """Start from the date rectangles, independently of the original SEZ census."""
     lo, hi = (40, 570) if role == "listed" else (190, 700)
     failures = set()
     for pair in zip(audit[1], peer[1], strict=True):
+        if _left_intrusion(pair, lo, hi):
+            failures.add("left_intrusion")
+            continue
         markers = []
         for line, days in pair:
             day = days[0].box
