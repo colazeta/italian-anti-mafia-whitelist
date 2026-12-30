@@ -527,9 +527,11 @@ def _date_xml(raw, edits=None, *, style=None):
                     cell.set("t", "d" if mode == "iso" else "n")
                     if mode in {"formula", "computed", "shared"}:
                         formula = ET.SubElement(cell, ns+"f")
-                        formula.text = value
+                        formula.text = value if not isinstance(value, tuple) else value[0]
                         if mode == "shared":
                             formula.attrib.update(t="shared", si="0")
+                            if isinstance(value, tuple):
+                                formula.attrib.update(value[1])
                         ET.SubElement(cell, ns+"v").text = "45991"
                     else:
                         ET.SubElement(cell, ns+"v").text = value
@@ -850,3 +852,65 @@ def test_shared_formula_review_still_blocks_procedures(scope, workbooks, monkeyp
     assert {"indirect_formula", "shared_malformed"} <= set(proof["source"])
     assert "formula_disagreement" in proof["validation"]
     assert result["diagnostics"]["overlap"]["check"] == "blocked"
+
+
+@pytest.mark.parametrize("role,key,col,text", [
+    ("applicant", "application", "B", '"03/09/2026"'),
+    ("listed", "start", "E", '"01/08/2026"'),
+    ("listed", "expiry", "F", '"01/08/2027"'),
+])
+def test_complete_vertical_literal_group_matches_original(scope, workbooks, role, key, col, text):
+    raw, journal = workbooks
+    expected, _ = scope._workbook(raw[role], role, journal[role])
+    edits = {col+"3": ("shared", (text, {"ref": f"{col}3:{col}5"})),
+             col+"4": ("shared", None), col+"5": ("shared", None)}
+    data = _date_xml(raw[role], edits)
+    phase = {}
+    result, _ = scope._workbook(data, role, journal[role], phase=phase)
+    assert result == expected
+    assert "verified_shared_literal" in phase["diagnostic"]["calendar"][key]["source"]
+    assert scope._replay(data, role, journal[role]) == "confirmed"
+
+
+@pytest.mark.parametrize("change", [
+    "hole", "orphan", "foreign", "cross", "short", "header", "reused", "second",
+    "computed", "invalid", "cached", "reader", "overlap", "extra", "alias",
+])
+def test_incomplete_or_disagreeing_group_never_supplies_a_day(scope, change):
+    sheet = openpyxl.Workbook().active
+    nodes, grid = {}, {}
+    for row in (3, 4, 5):
+        address = f"B{row}"
+        sheet[address] = '="03/09/2026"'
+        node = nodes[address] = ET.Element("c", r=address)
+        formula = ET.SubElement(node, "f", t="shared", si="0")
+        if row == 3:
+            formula.set("ref", "B3:B5")
+            formula.text = '"03/09/2026"'
+        ET.SubElement(node, "v").text = "45991"
+        grid[address] = "03/09/2026" if row == 3 else ""
+    master = nodes["B3"].find("f")
+    if change == "hole":
+        del nodes["B4"]
+    elif change == "orphan":
+        del nodes["B3"]
+    elif change in {"foreign", "alias"}:
+        nodes["B4"].find("f").set("si", "1" if change == "foreign" else "00")
+    elif change in {"cross", "short", "header"}:
+        master.set("ref", {"cross": "B3:C5", "short": "B3:B4", "header": "B1:B5"}[change])
+    elif change in {"reused", "overlap"}:
+        node = nodes["B6"] = ET.Element("c", r="B6")
+        ET.SubElement(node, "f", t="shared", si="0" if change == "reused" else "1",
+                      ref="B4:B6").text = master.text
+    elif change == "second":
+        nodes["B4"].find("f").text = master.text
+    elif change in {"computed", "invalid"}:
+        master.text = "TODAY()" if change == "computed" else '"31/02/2026"'
+    elif change == "cached":
+        grid["B4"] = "45991"
+    elif change == "reader":
+        sheet["B4"] = '="02/09/2026"'
+    elif change == "extra":
+        ET.SubElement(nodes["B4"], "f")
+    with pytest.raises(ValueError):
+        scope._shared_day(sheet["B5"], grid, nodes)

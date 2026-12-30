@@ -395,6 +395,54 @@ def _readback(cell, grid, parts, kind):
     return "calendar"
 
 
+def _shared_day(cell, grid, nodes):
+    """Accept only a complete vertical group repeating one quoted calendar literal."""
+    fail = "formula_disagreement"
+    formula = nodes[cell.coordinate].find("{*}f")
+    index = formula.get("si", "")
+    _check(formula.get("t") == "shared" and re.fullmatch(r"0|[1-9][0-9]{0,9}", index)
+           and int(index) <= 4294967295, fail)
+    members, other_spans = {}, []
+    for address, node in nodes.items():
+        for item in node.findall("{*}f"):
+            token = item.get("si", "")
+            if not token or token.lstrip("0") != index.lstrip("0"):
+                if "ref" in item.attrib:
+                    other_spans.append(item.get("ref"))
+                continue
+            _check(token == index and item.get("t") == "shared"
+                   and len(node.findall("{*}f")) == 1 and len(node.findall("{*}v")) <= 1
+                   and node.find("{*}is") is None and not len(item), fail)
+            members[address] = item
+    roots = [addr for addr, item in members.items() if item.get("ref") or item.text]
+    _check(len(roots) == 1, fail)
+    root = roots[0]
+    master = members[root]
+    match = re.fullmatch(r'"([0-9]{1,2}/[0-9]{1,2}/[0-9]{4})"', master.text or "")
+    _check(match and july._source_date(match[1]), fail)
+    column = cell.column_letter
+    span = re.fullmatch(rf"{column}([1-9][0-9]{{0,5}}):{column}([1-9][0-9]{{0,5}})", master.get("ref", ""))
+    _check(span, fail)
+    first, last = int(span[1]), int(span[2])
+    _check(2 <= first < last <= cell.parent.max_row and root == f"{column}{first}"
+           and len(members) == last - first + 1, fail)
+    for other in other_spans:
+        left, top, right, bottom = openpyxl.utils.range_boundaries(other)
+        _check(left <= right and top <= bottom and
+               (cell.column < left or cell.column > right or bottom < first or top > last), fail)
+    for row in range(first, last + 1):
+        addr = f"{column}{row}"
+        _check(addr in members, fail)
+        item = members[addr]
+        allowed = {"t", "si", "ref"} if addr == root else {"t", "si"}
+        _check(set(item.attrib) == allowed and (addr == root or not item.text), fail)
+        _check(grid.get(addr) == (match[1] if addr == root else ""), fail)
+        observed = cell.parent[addr]
+        _check(observed.data_type == "f" and observed.value == "=" + master.text
+               and mt.prior.reader.literal(observed) == match[1], fail)
+    return july._source_date(match[1])
+
+
 class _Dates:
     """Only document/column categories, never locators, values or subgroup sizes."""
     def __init__(self, headings):
@@ -409,13 +457,21 @@ class _Dates:
         self.visits[key] += 1
         try:
             kind = _source(cell, parts[0].get(cell.coordinate))
-            report["source"].add(kind)
             if kind == "indirect_formula":
-                report["source"].add(_indirect_shape(parts[0][cell.coordinate]))
-            report["format"].add(_readback(cell, grid, parts, kind))
-            value = _calendar(cell, grid, epoch)
+                try:
+                    value = _shared_day(cell, grid, parts[0])
+                except (Exception, SystemExit):
+                    report["source"].update({kind, _indirect_shape(parts[0][cell.coordinate])})
+                    raise
+                kind = "verified_shared_literal"
+                report["source"].add(kind)
+                report["format"].add("formula")
+            else:
+                report["source"].add(kind)
+                report["format"].add(_readback(cell, grid, parts, kind))
+                value = _calendar(cell, grid, epoch)
             if value:
-                _check(kind in {"literal_formula", "text", "iso", "exponential_serial", "serial"},
+                _check(kind in {"literal_formula", "verified_shared_literal", "text", "iso", "exponential_serial", "serial"},
                        "xml_disagreement")
                 _check(date.fromisoformat(value).isoformat() == value, "xml_disagreement")
                 report["timing"].add("before" if value < FIRST else "same_day" if value == FIRST else "after")
@@ -696,7 +752,7 @@ _CHECKS = {
     "coverage", "measured", "unverified", "date_epoch", "date_styles", "date_strings", "date_addresses",
 }
 _SIGNALS = {
-    "source": _INDIRECT | {"absent", "blank", "text", "literal_formula", "computed_formula", "indirect_formula",
+    "source": _INDIRECT | {"verified_shared_literal", "absent", "blank", "text", "literal_formula", "computed_formula", "indirect_formula",
                "raw_number", "serial", "exponential_serial", "iso", "other"},
     "format": {"absent", "blank", "text", "formula", "calendar", "not_calendar", "explicit_iso", "unsupported"},
     "validation": _ERRORS | {"explicit", "after_capture", "missing", "excluded", "invalid", "time_component"},
