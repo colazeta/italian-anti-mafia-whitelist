@@ -555,3 +555,15 @@ def test_pdf_comparison_keys_are_never_used_as_display_names(monkeypatch):
     assert original._literal("ragusa", "listed", NAME, NAME.replace(" ", ""))
     assert not original._literal("ragusa", "listed", NAME, compact)
     assert not original._literal("ragusa", "applicant", NAME, NAME.replace(" ", ""))
+
+
+def test_private_replay_survives_promotion_of_its_output(monkeypatch):
+    import fiscal_original_names as original
+
+    payload = dict(schema_version=1, observations=[{"name": NAME}]*210)
+    monkeypatch.setattr(original, "_project", lambda *_: payload)
+    monkeypatch.setattr(original, "_retain", lambda _, obj: (audit._digest(obj), True))
+    monkeypatch.setattr(original.consultation, "COUNT", 210)
+    result = original.retain(None, None, None, None)
+    assert result["count"] == 210 and result["reused"] and not result["publications"]
+    assert original.BASE_COUNT == 194 and original.BASE_SIZE == 43593

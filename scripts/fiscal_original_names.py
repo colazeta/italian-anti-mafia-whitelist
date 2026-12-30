@@ -9,6 +9,12 @@ from recover_five_cells import _read, _retain
 from white_list_archive.publishing import consultation
 
 
+# Job 163397445972. The input of this replay remains fixed after promotion.
+BASE_RECEIPT = "f9a790dc6b51e493291a6588d735bff64ec82034585f64b58cbbf891a9ba8e04"
+BASE_SIZE = 43593
+BASE_COUNT = 194
+
+
 def _literal(area, role, original, stored):
     if not original or not stored or not original.isprintable():
         return False
@@ -65,10 +71,9 @@ def _project(store, path, current, supplement):
     selected = [r for r in reviews if r[2] in recovered]
     view = dossier._Review(targets, selected)
     view.compare(revised, index)
-    _require(consultation.RECEIPT == "f9a790dc6b51e493291a6588d735bff64ec82034585f64b58cbbf891a9ba8e04")
-    raw = _read(store, consultation.RECEIPT)
+    raw = _read(store, BASE_RECEIPT)
     rows = json.loads(raw)["observations"]
-    _require(consultation.authorised() and len(raw) == consultation.SIZE and len(rows) == consultation.COUNT)
+    _require(consultation.authorised() and len(raw) == BASE_SIZE and len(rows) == BASE_COUNT)
     prior = {dossier._stem(r["name"]) for r in rows}
     previous = Counter(companies.encode({k: v for k, v in r.items() if k != "name"}) for r in rows)
     origins = Counter(companies.encode(proof._origin(s)) for s in current)
@@ -96,10 +101,10 @@ def _project(store, path, current, supplement):
 def retain(store, path, current, supplement):
     payload = _project(store, path, current, supplement)
     count = len(payload["observations"])
-    if count == consultation.COUNT:
+    if count == BASE_COUNT:
         return dict(status="held", publications=0)
     body = companies.encode(payload)
-    _require(consultation.COUNT+10 <= count <= consultation.COUNT+585 and len(body) <= consultation.LIMIT)
+    _require(BASE_COUNT+10 <= count <= BASE_COUNT+585 and len(body) <= consultation.LIMIT)
     digest, reused = _retain(store, payload)
     _require(companies.digest(body) == digest and type(reused) is bool)
     return dict(status="private", count=count, bytes=len(body), sha256=digest, reused=reused, publications=0)
