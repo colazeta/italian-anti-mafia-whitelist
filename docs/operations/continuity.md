@@ -271,3 +271,9 @@ esercitava il messaggio di consultazione per un solo elenco. Verificare
 anche il testo esatto, i tre collegamenti e il complemento minimizzato
 nel test dello snapshot effettivo. Il saldo pubblico resta quello di
 #1093 fino al riscontro online del nuovo rilascio.
+
+La [quinta decisione](../publication/consultazione/2026-12-30-originali.md)
+aggiunge 16 schede alla quarta, da distribuire insieme. Riconciliare
+210 schede per elenco contro 182 già online. Il censimento privato
+del medesimo job ha strutturato 1.129 campi preesistenti nelle quattro
+coppie documentali, senza variazione dei valori validi.
