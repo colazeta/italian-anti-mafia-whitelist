@@ -1398,6 +1398,42 @@ function captureSummary(d){
     (Number.isFinite(t.hours)?` · ${esc(t.hours.toFixed(1).replace('.',','))} ore dal rilevamento del link`:'');
 }
 
+// These are published aggregate measurements for one immutable selection.
+// No request for an original, an individual record or a private report.
+async function fiscalCoverage(national){
+  if(!globalThis.crypto?.subtle||national.total!==85088)return '';
+  const bytes=new TextEncoder().encode(JSON.stringify(national));
+  const digest=await crypto.subtle.digest('SHA-256',bytes).catch(()=>null);
+  if(!digest||Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('')!==
+    '3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09')return '';
+  return `<details id="q-fiscal">
+    <summary>Codici fiscali e partite IVA · ${fmt(82620)} presenze con almeno un codice formalmente valido</summary>
+    <p>Misura nazionale del 30 dicembre 2026 su ${fmt(national.total)} presenze. Il controllo riguarda il formato e la cifra o lettera di controllo. L’attribuzione del codice all’impresa richiede una verifica distinta.</p>
+    <div class="q-facts">
+      <div>Con codice fiscale valido<b>${fmt(7478)}</b></div>
+      <div>Con partita IVA valida<b>${fmt(2039)}</b></div>
+      <div>Con numero valido di tipo incerto<b>${fmt(76094)}</b></div>
+      <div>Con entrambi i tipi validi<b>${fmt(270)}</b></div>
+    </div>
+    <p>Le categorie si sovrappongono. Un numero di undici cifre può essere un codice fiscale o una partita IVA. Le presenze possono riferirsi alla stessa impresa.</p>
+    <p>${fmt(82727)} presenze hanno identificativi strutturati, comprese 798 recuperate nell’ultima elaborazione. La struttura del campo è indipendente dalla validità del codice. Restano ${fmt(1852)} campi senza codice riconoscibile e 209 presenze senza campo fiscale.</p>
+    <p><a href="https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52823793076/job/163515947742" rel="noopener noreferrer" target="_blank">Riscontro nazionale su 188 serie</a></p>
+  </details>`;
+}
+
+function coverageCSV(rows){
+  const header='autorita,serie,ruolo,base_data,data,presenze,schede,schede_indice,schede_per_elenco,minimizzate,base_impronta,sha256';
+  const lines=[header];
+  for(const row of rows)for(const {source:s,hidden,consultation=0} of row.series){
+    const cards=s.presences-hidden;
+    const values=[row.key,s.source_key,s.population_scope,s.date_basis,s.reference_date,s.presences,
+      cards,cards-consultation,consultation,hidden,s.digest_basis||'',s.sha256||''];
+    if(cards<consultation||!values.every(v=>/^(?:[a-z0-9][a-z0-9._-]*)?$/.test(String(v))))return '';
+    lines.push(values.join(','));
+  }
+  return lines.length>1?lines.join('\r\n')+'\r\n':'';
+}
+
 async function showAccessBalance(host){
   if(host.dataset.started)return;
   host.dataset.started='1';
@@ -1409,6 +1445,8 @@ async function showAccessBalance(host){
     const total=PRESENCES.total, cards=minimal.corporate;
     const rate=total?pct(100*cards/total):'—';
     const residual=rows.filter(r=>r.hidden).length;
+    const fiscal=await fiscalCoverage(PRESENCES);
+    if(!host.isConnected)return;
     host.innerHTML=`<div class="q-facts">
       <div>Presenze<b>${fmt(total)}</b></div>
       <div>Schede consultabili<b>${fmt(cards)}</b></div>
@@ -1416,11 +1454,16 @@ async function showAccessBalance(host){
       <div>Consultabilità<b>${rate}</b></div></div>
       <p>${rows.filter(r=>r.total>r.hidden).length} autorità su ${rows.length} hanno schede individuali. In ${residual} restano posizioni minimizzate.</p>
       ${minimal.consultation?'<p>294 schede si consultano per elenco. Le denominazioni restano fuori dalla ricerca nazionale e dai file dell’indice.</p>':''}
+      ${fiscal}
       <div class="toolbar q-find"><label for="q-place">Autorità</label>
       <input type="search" id="q-place" autocomplete="off" placeholder="Cerca per nome">
+      <label for="q-access">Schede individuali</label>
+      <select id="q-access"><option value="all">Tutte le autorità</option><option value="none">Nessuna scheda</option><option value="some">Solo parte delle presenze</option><option value="full">Tutte le presenze</option></select>
       <label><input id="q-residual" type="checkbox"> Solo con posizioni minimizzate</label>
       ${minimal.consultation?'<label><input id="q-consultation" type="checkbox"> Solo con schede per elenco</label>':''}</div>
-      <p id="q-status" role="status"></p><div class="q-list">
+      <div class="q-links"><p id="q-status" role="status"></p>
+        <a class="btn linkbtn" id="q-export" download="copertura-serie.csv" hidden>Scarica copertura per serie (CSV)</a></div>
+      <div class="q-list">
       <div class="q-head" aria-hidden="true"><b>Autorità</b><span>Presenze</span><span>Schede</span><span>Minime</span></div>
       <div id="q-results"></div></div>
       <p>Le schede misurano la consultabilità delle presenze pubblicate. La copertura delle fonti richiede anche il confronto con gli originali e la verifica di eventuali elenchi successivi.</p>
@@ -1428,13 +1471,20 @@ async function showAccessBalance(host){
       <button id="q-verify" type="button">Verifica controlli e originali</button></p>
       <p role="status" id="q-evidence"></p>`;
     let evidence=new Map();
+    const access=host.querySelector('#q-access'),download=host.querySelector('#q-export');
     const q=host.querySelector('#q-place'), only=host.querySelector('#q-residual'), pages=host.querySelector('#q-consultation');
     const role={listed:'Iscritte',applicant:'Domande',listed_and_applicant:'Congiunto',operational_mixed:'Misto'};
     const draw=()=>{
       const query=normalizePrefectureSearch(q.value);
-      const subset=rows.filter(r=>(!only.checked||r.hidden)&&(!pages?.checked||r.series.some(s=>s.consultation))&&
+      const subset=rows.filter(r=>(access.value==='all'||(r.total>0&&access.value===(r.total===r.hidden?'none':r.hidden?'some':'full')))&&
+        (!only.checked||r.hidden)&&(!pages?.checked||r.series.some(s=>s.consultation))&&
         normalizePrefectureSearch(r.name+' '+r.key.replaceAll('-',' ')).includes(query));
-      host.querySelector('#q-status').textContent=subset.length?`${subset.length} autorità · ${fmt(subset.reduce((n,r)=>n+r.hidden,0))} presenze minimizzate`:'Nessuna autorità corrisponde ai filtri.';
+      const presences=subset.reduce((n,r)=>n+r.total,0), hidden=subset.reduce((n,r)=>n+r.hidden,0);
+      host.querySelector('#q-status').textContent=subset.length?`${subset.length} autorità · ${fmt(presences)} presenze · ${fmt(presences-hidden)} schede · ${fmt(hidden)} presenze minimizzate`:'Nessuna autorità corrisponde ai filtri.';
+      const csv=coverageCSV(subset);
+      download.hidden=!csv;
+      if(csv)download.href='data:text/csv;charset=utf-8,'+encodeURIComponent(csv);
+      else download.removeAttribute('href');
       host.querySelector('#q-results').innerHTML=subset.map(r=>`<details class="q-detail" data-place="${esc(r.key)}" ${pages?.checked?'open':''}>
         <summary><b>${esc(r.name)}</b><span><i>Presenze </i>${r.series.length?fmt(r.total):'—'}</span>
         <span><i>Schede </i>${r.series.length?fmt(r.total-r.hidden):'—'}</span>
@@ -1468,6 +1518,7 @@ async function showAccessBalance(host){
       }
     });
     q.addEventListener('input',draw);
+    access.addEventListener('change',draw);
     only.addEventListener('change',draw);
     pages?.addEventListener('change',draw);
     draw();
