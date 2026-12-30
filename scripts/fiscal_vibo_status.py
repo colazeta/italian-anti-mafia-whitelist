@@ -16,7 +16,7 @@ HEADER = ["ragione sociale", "sede legale", "sede secondaria", "cfis-piva",
 WIDE = HEADER[:6] + ["data iscrizione", "data scadenza"] + HEADER[6:]
 
 
-def _pages(raw, role):
+def _pages(raw, role, *, evidence=None):
     profile = vibo.document_profile(raw, role)
     _require(profile["population_heading_agreement"] is True
              and profile["explicit_update_date_clue"] == "2026-12-14")
@@ -34,6 +34,19 @@ def _pages(raw, role):
                 _require(header == HEADER or (role == COMBINED and header == WIDE))
             with closing(peer[i]) as rendered, closing(rendered.get_textpage()) as text:
                 pairs = vibo._applicant_cells(page, rendered, text, table, rows, width_cols=len(header))
+                if evidence is not None:
+                    for j, (grid, cells) in enumerate(zip(table.rows, rows, strict=True)):
+                        if not j:
+                            continue
+                        corroborated = []
+                        for col in (0, 3, 5):
+                            box = grid.cells[col]
+                            if box is None:
+                                break
+                            x, y, u, v = box
+                            value = text.get_text_bounded(x, page.height-v, u, page.height-y, errors="strict")
+                            corroborated.append(value)
+                        evidence[i+1, j+1] = (cells, corroborated)
             _require(pairs and pairs[0] == (header, header))
             pages.append(pairs)
     return pages
@@ -65,7 +78,7 @@ def _outcome(row, counts, index):
     return "agreed"
 
 
-def _compare(applications, combined):
+def _compare(applications, combined, *, matches=None):
     selected = []
     review = vibo._applicant_review(applications, HEADER, date(2026, 12, 14), fiscal=selected)
     _require(review.get("candidate_keys") == len(selected) == 218)
@@ -79,11 +92,16 @@ def _compare(applications, combined):
                 index[code].append((first, second))
     keys = set(selected)
     outcomes = Counter()
-    for page in applications:
-        for row, peer in page[1:]:
+    positions = {id(first): (p, j) for p, page in enumerate(combined, 1)
+                 for j, (first, _) in enumerate(page[1:], 2)}
+    for p, page in enumerate(applications, 1):
+        for j, (row, peer) in enumerate(page[1:], 2):
             if row != peer or ("".join(row[0].split()), row[3]) not in keys:
                 continue
-            outcomes[_outcome(row, counts, index)] += 1
+            outcome = _outcome(row, counts, index)
+            outcomes[outcome] += 1
+            if matches is not None and outcome == "agreed":
+                matches.append(((p, j), positions[id(index[row[3]][0][0])]))
     _require(outcomes.total() == len(keys) == 218)
     matched = outcomes.pop("agreed", 0)
     # Suppress small groups and their complements.
@@ -95,8 +113,7 @@ def _compare(applications, combined):
     return result
 
 
-def retain(store, path, current, supplement):
-    """Read only the four pinned archive objects. Return aggregate diagnostics."""
+def _sources(store, evidence=None):
     pages = {}
     for role in ("applicant", COMBINED):
         landing, original = vibo.PINS[role]
@@ -104,5 +121,12 @@ def retain(store, path, current, supplement):
                      for _, digest, size in (landing, original)]
         links = vibo.landing_clues(html, vibo.HOST + landing[0], vibo.HOST + original[0], role)
         _require(links["role_association"] is True)
-        pages[role] = _pages(raw, role)
+        pages[role] = (_pages(raw, role) if evidence is None else
+                       _pages(raw, role, evidence=evidence[role]))
+    return pages
+
+
+def retain(store, path, current, supplement):
+    """Read only the four pinned archive objects. Return aggregate diagnostics."""
+    pages = _sources(store)
     return _compare(pages["applicant"], pages[COMBINED])
