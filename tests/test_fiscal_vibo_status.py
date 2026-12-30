@@ -57,3 +57,44 @@ def test_failed_pin_stops_before_pdf():
             return b"wrong"
     with pytest.raises(ValueError):
         audit.retain(Store(), None, None, None)
+
+
+@pytest.mark.parametrize(("column", "cause"), [
+    (0, "request_fields"), (3, "no_exact_code"), (6, "listing_fields"),
+    (8, "wording"), (9, "additional_fields"),
+])
+def test_one_documentary_cause(column, cause):
+    a, b = sample()
+    for pair in b[0][1:11]:
+        for row in pair:
+            row[column] = "changed"
+    assert audit._compare(a, b)["held_by_reason"] == {cause: 10}
+
+
+def test_ambiguity_precedes_disagreement_and_small_breakdowns_stay_private():
+    a, b = sample()
+    extra = deepcopy(b[0][:11])
+    b.append(extra)
+    for first, second in extra[1:]:
+        second[3] = None
+    assert audit._compare(a, b)["held_by_reason"] == {"repeated": 10}
+    extra.pop()
+    b[0][10][1][8] = "changed"
+    result = audit._compare(a, b)
+    assert result["held"] == 10 and "held_by_reason" not in result
+
+
+def test_different_readers_never_classified_as_documentary_change():
+    a, b = sample()
+    for pos, pair in enumerate(b[0][1:11]):
+        pair[1][3 if pos % 2 else 8] = None
+    assert audit._compare(a, b)["held_by_reason"] == {"reader_difference": 10}
+
+
+def test_two_readers_locate_code_on_different_rows():
+    a, b = sample()
+    rows = [pair[1] for pair in b[0][1:11]]
+    codes = [r[3] for r in rows]
+    for r, code in zip(rows, codes[1:] + codes[:1], strict=True):
+        r[3] = code
+    assert audit._compare(a, b)["held_by_reason"] == {"reader_difference": 10}
