@@ -240,6 +240,10 @@ def _access_groups(markers, store, path, current, supplement):
 
         transfer = [] if "[terni-members]" in markers else None
         options = {} if transfer is None else dict(terni_transfer=transfer)
+        sheets = [] if "[dossier-sheets]" in markers else None
+        if sheets is not None:
+            _sheet_request(head["head_commit"]["message"])
+            options["sheets"] = sheets
         report = fiscal_access_dossier.run(store, path, current, supplement, **options)
         print("Access dossier", json.dumps(report, sort_keys=True))
         expected = dict(common, rows=268, dossier_review=70, source_review=198, selected=2401,
@@ -247,6 +251,16 @@ def _access_groups(markers, store, path, current, supplement):
         if (report.get("publication_approved") is not False or not expected.items() <= report.items()
                 or set(report.get("outcomes", {})) != set(fiscal_access_dossier.OUTCOMES)):
             blocked.append("access-dossier")
+        elif sheets is not None:
+            try:
+                payload, = sheets
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    receipt = fiscal_access_dossier.retain_sheets(store, payload)
+            except (Exception, SystemExit):
+                blocked.append("dossier-sheets")
+                print("Dossier sheets held")
+            else:
+                print("Dossier sheets", json.dumps(receipt, sort_keys=True))
         elif transfer is not None:
             import terni_members
             try:
@@ -286,6 +300,12 @@ def _access_groups(markers, store, path, current, supplement):
     return blocked
 
 
+def _sheet_request(message):
+    _bound_markers(message, "[access-dossier]", "[dossier-sheets]")
+    if message.count("[") != 2 or message.count("]") != 2:
+        raise SystemExit("Require the isolated dossier request")
+
+
 def _field_source(store):
     """Observe three ordinary read paths only on the requested protected main push."""
     if os.getenv("GITHUB_EVENT_NAME") != "push" or os.getenv("GITHUB_REF") != "refs/heads/main":
@@ -293,6 +313,8 @@ def _field_source(store):
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     head = event.get("head_commit") or {}
     markers = head.get("message", "").split()
+    if "[dossier-sheets]" in head.get("message", ""):
+        _sheet_request(head["message"])
     if "[terni-members]" in markers:
         _bound_markers(head["message"], "[access-dossier]", "[terni-members]")
         if head["message"].count("[") != 2 or head["message"].count("]") != 2:
@@ -954,7 +976,7 @@ def run(path):
         finally:
             if html_inputs is not None:
                 html_inputs.clear()
-        if "[terni-members]" in message.split() and blocked:
+        if blocked and {"[terni-members]", "[dossier-sheets]"}.intersection(message.split()):
             raise SystemExit("Incomplete national comparison before Terni")
         blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
                                              current, supplement, cagliari))
