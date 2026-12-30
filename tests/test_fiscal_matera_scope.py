@@ -811,3 +811,42 @@ def test_command_replays_all_pages_and_originals_once_and_never_prints_a_cell(
         assert v["previous_reader"] == "confirmed"
         assert v["check"] == ("calendar" if bad else "measured")
     assert (result["procedures"]["overlap"] is None) is bad
+
+
+@pytest.mark.parametrize("kind,attrs,text,shape", [
+    ("shared", {"si": "1", "ref": "B2:B4"}, '"PRIVATE"', "shared_literal"),
+    ("shared", {"si": "1", "ref": "B2:B4"}, "TODAY()", "shared_expression"),
+    ("shared", {"si": "1"}, None, "shared_member"),
+    ("shared", {"si": "1"}, '"PRIVATE"', "shared_malformed"),
+    ("shared", {"si": "PRIVATE"}, None, "shared_malformed"),
+    ("shared", {"si": "1", "ref": "B2:B4"}, None, "shared_malformed"),
+    ("array", {}, '"PRIVATE"', "array_literal"),
+    ("array", {}, "TODAY()", "array_expression"),
+    ("dataTable", {}, None, "data_table"),
+    ("PRIVATE", {}, "PRIVATE", "other_indirect"),
+])
+def test_indirect_storage_never_supplies_a_date(scope, kind, attrs, text, shape):
+    node = ET.Element("c", r="B2")
+    ET.SubElement(node, "f", t=kind, **attrs).text = text
+    ET.SubElement(node, "v").text = "45991"
+    book = openpyxl.Workbook()
+    cell = book.active["B2"]
+    cell.value = '="03/09/2026"'
+    proof = scope._Dates({k: "unique" if k == "application" else "absent" for k in scope.CALENDAR})
+    assert proof.inspect("application", cell, {"B2": "03/09/2026"}, book.epoch, ({"B2": node}, [], [])) == ""
+    report = proof.report(1)
+    detail = report["calendar"]["application"]
+    assert report["scan"] == "review"
+    assert set(detail["source"]) == {"indirect_formula", shape}
+    assert detail["validation"] == ["formula_disagreement"]
+    assert detail["timing"] == []
+    assert not any(token in json.dumps(report) for token in ("PRIVATE", "45991", "B2", "2026", "TODAY"))
+
+
+def test_shared_formula_review_still_blocks_procedures(scope, workbooks, monkeypatch):
+    body = _date_xml(workbooks[0]["applicant"], {"B2": ("shared", '"03/09/2026"')})
+    result = _proof(scope, workbooks, monkeypatch, applicant=body)
+    proof = result["diagnostics"]["files"]["applicant"]["calendar"]["application"]
+    assert {"indirect_formula", "shared_malformed"} <= set(proof["source"])
+    assert "formula_disagreement" in proof["validation"]
+    assert result["diagnostics"]["overlap"]["check"] == "blocked"
