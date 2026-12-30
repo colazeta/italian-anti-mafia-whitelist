@@ -32,6 +32,8 @@ INDEPENDENT_READBACKS = (
     "scripts/recover_candidate_cells.py",
     "scripts/recover_candidate_grids.py",
     "scripts/fiscal_name_boundaries.py",
+    "scripts/fiscal_anchor_glyphs.py",
+    "scripts/fiscal_name_literals.py",
     "scripts/fiscal_access_sources.py",
     "scripts/fiscal_name_evidence.py",
     "scripts/fiscal_final.py",

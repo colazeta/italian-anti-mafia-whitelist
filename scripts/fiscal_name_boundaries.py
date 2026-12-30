@@ -253,11 +253,20 @@ def _generated_separator(text, box, first, last):
     return "".join(complete) == last and "".join(physical) == first
 
 
-def _compare(other, third, fields):
+def _callback(witness, *args, **kwargs):
+    if witness is not None:
+        try:
+            return witness.bind(*args, **kwargs)
+        except (Exception, SystemExit):
+            # A missing callback invalidates the optional evidence only.
+            return None
+
+
+def _compare(other, third, fields, callback=None):
     """Third literal reading of anchors only. Do not trim, reformat or select a winner."""
     _frame(other, third)
     x0, _, _, y1 = third.get_bbox()
-    diagnoses = set()
+    diagnoses, readings = set(), []
     with closing(third.get_textpage()) as text:
         for first, box in fields:
             if not first or not box:
@@ -267,6 +276,8 @@ def _compare(other, third, fields):
             second = other.get_textbox(box)
             clip = x0 + left, y1 - bottom, x0 + right, y1 - top
             last = text.get_text_bounded(*clip, errors="strict")
+            if callback is not None:
+                readings.append((first, box, second, last))
             if not second or not last:
                 diagnoses.add("empty_view")
             elif first == second == last:
@@ -281,6 +292,12 @@ def _compare(other, third, fields):
                 diagnoses.add("third_disagrees")
             else:
                 diagnoses.add("three_different")
+        if callback is not None:
+            try:
+                callback(other, third, text, tuple(readings))
+            except (Exception, SystemExit):
+                # Never replace the original diagnosis with a callback error.
+                pass
     if len(diagnoses) > 1:
         return "multiple_anchor_issues"
     return next(iter(diagnoses), "three_exact")
@@ -300,7 +317,8 @@ def _terminal_edge(other, third, span, start, end, page_width):
     return physical
 
 
-def _avellino_probe(layout, words, other, third, codes, dates, day, bounds, row, page_width=None, geometry=None):
+def _avellino_probe(layout, words, other, third, codes, dates, day, bounds, row, page_width=None, geometry=None,
+                    callback=None):
     index = prior.aligned_index(codes, dates, day)
     if index is None:
         return "alignment_ambiguous"
@@ -330,10 +348,10 @@ def _avellino_probe(layout, words, other, third, codes, dates, day, bounds, row,
             if geometry is not None and nominal > other.rect.width:
                 geometry.add("outside_page")
         fields.append((literal, (start, low, end, high)))
-    return _compare(other, third, fields)
+    return _compare(other, third, fields, callback)
 
 
-def _avellino(raw, source, rows, targets, pdfium, geometry):
+def _avellino(raw, source, rows, targets, pdfium, geometry, witness=None):
     import fitz
     import pdfplumber
     av = prior.avellino
@@ -363,16 +381,17 @@ def _avellino(raw, source, rows, targets, pdfium, geometry):
                 alternate = [dict(x0=x, top=y, x1=u, bottom=v, text=t)
                              for x, y, u, v, t, *_ in other.get_text("words", sort=True)]
                 baseline = prior._avellino_line(row, layout, words, alternate, codes, dates, day, bounds)
+                callback = _callback(witness, source, page, baseline, alternate=alternate)
                 with closing(pdfium[p]) as third:
                     control = _avellino_probe(layout, words, other, third, codes, dates, day,
-                                              bounds, row, page.width, geometry)
+                                              bounds, row, page.width, geometry, callback)
                 result[row["record_locator"]] = (baseline, control)
             page.close()
     _require(ordinal == len(rows))
     return result
 
 
-def _reggio(raw, targets, pdfium):
+def _reggio(raw, targets, pdfium, witness=None):
     import fitz
     import pdfplumber
     result = {}
@@ -386,8 +405,9 @@ def _reggio(raw, targets, pdfium):
             cells, boxes = list(map(_clean, raw_row)), table.rows[r-1].cells
             _require(len(cells) == len(boxes) == 9 and cells[0] == name and name and prior._date(cells[4]) == stamp)
             baseline = prior._documentary_read(other, boxes, cells, 4)
+            callback = _callback(witness, RE, page, baseline, table=table)
             with closing(pdfium[p-1]) as third:
-                control = _compare(other, third, [(raw_row[4], boxes[4])])
+                control = _compare(other, third, [(raw_row[4], boxes[4])], callback)
             result[p, r] = (baseline, control)
             page.close()
     return result
@@ -427,7 +447,7 @@ def _replay(raw, cfg, rows):
         _require([public_record(r) for r in batch.records] == rows)
 
 
-def _review(source, raw, rows, targets, geometry=None):
+def _review(source, raw, rows, targets, geometry=None, witness=None):
     import pypdfium2 as pdfium
     with closing(pdfium.PdfDocument(raw)) as doc:
         if source == MC:
@@ -435,8 +455,8 @@ def _review(source, raw, rows, targets, geometry=None):
         elif source == BA:
             checks = _bari(raw, targets, doc)
         else:
-            anchors = (_reggio(raw, targets, doc) if source == RE
-                       else _avellino(raw, source, rows, targets, doc, geometry))
+            anchors = (_reggio(raw, targets, doc, witness) if source == RE
+                       else _avellino(raw, source, rows, targets, doc, geometry, witness))
             _require(len(anchors) == PINS[source][1] and Counter(v[0] for v in anchors.values()) == BASELINE[source])
             return dict(anchors=Counter(c for _, c in anchors.values()),
                         disagreements=Counter(c for b, c in anchors.values() if b == "anchor_disagreement"))
@@ -454,7 +474,7 @@ def _review(source, raw, rows, targets, geometry=None):
     return dict(boundary_cards=cards, boundary_occurrences=occurrences, sides=sides)
 
 
-def _audit(store, path, current, supplement):
+def _audit(store, path, current, supplement, witness=None):
     try:
         groups = _registry(path)
     except (Exception, SystemExit):
@@ -481,7 +501,7 @@ def _audit(store, path, current, supplement):
                 gate = "replay"
                 _replay(raw, cfg, rows)
             gate = "physical"
-            report = _review(source, raw, rows, targets, geometry)
+            report = _review(source, raw, rows, targets, geometry, witness)
             for k, values in report.items():
                 totals[k].update(values)
         except (Exception, SystemExit):
@@ -504,11 +524,11 @@ def _audit(store, path, current, supplement):
                 terminal_margin_outside_page="outside_page" in geometry if totals["anchors"] else None)
 
 
-def run(store, path, current, supplement):
+def run(store, path, current, supplement, *, witness=None):
     previous = logging.root.manager.disable
     try:
         logging.disable(logging.CRITICAL)
         with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
-            return _audit(store, path, current, supplement)
+            return _audit(store, path, current, supplement, witness)
     finally:
         logging.disable(previous)
