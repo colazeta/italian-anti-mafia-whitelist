@@ -82,3 +82,44 @@ def retain(store, current, supplement, raw, grid):
     return dict(status="retained_private", observations=383, structured=shown,
                 at_least_300=n >= 300,
                 snapshot=digest, reused=reused, newly_valid=0, publications=0)
+
+
+# Complete private projection from job 163139478468. The number of all
+# accepted fields (including composites) remains suppressed.
+LITERALS = "d07ebe8829dd5945c37609a77d68b72a2144da81dc85f991ceb99a98becad9de"
+
+
+def _whole(selected, fields):
+    result = list(selected)
+    for field in fields:
+        i = field["ordinal"] - 1
+        row = selected[i]
+        value = row["identifier_field_raw"]
+        if (field["literals"] == [dict(start=0, end=len(value), raw_value=value)]
+                and companies.valid_number(value)):
+            _require("fiscal_hold" not in row and "identifiers" not in row)
+            result[i] = dict(row, identifiers=[value])
+    return result
+
+
+def national(store, current, supplement, inputs):
+    """Reuse the verified grid. Only whole numeric D cells enter the aggregate."""
+    if companies.digest(companies.encode(current)) != members.national.SELECTION:
+        return supplement
+    (raw, grid), = inputs
+    item, = (s for s in current if s["authority_key"] == "terni")
+    _require(item["source_key"] == members.SOURCE and companies.digest(raw) == item["sha256"])
+    selected = [r for r in supplement if r["authority_key"] == "terni"]
+    membership = json.loads(_read(store, MEMBERSHIP))
+    fields = _project(item, selected, membership["links"], grid, _terni_hidden(raw))
+    payload = dict(schema_version=1, method="terni_literal_positions_v1", source=item,
+                   membership=MEMBERSHIP, fields=fields, publication_approved=False, binding_approved=False)
+    _require(_read(store, LITERALS) == companies.encode(payload))
+    updated = _whole(selected, fields)
+    counts = fiscal.measure(updated)
+    n = counts["structured"]
+    _require(n == counts["confirmed_single"] and 10 <= n <= 335 and counts["valid_rows"] == 358
+             and counts["recoverable"] == 358-n and counts["raw_only"] == 365-n
+             and counts["held_formula"] == 4 and counts["held_conflict"] == 12)
+    it = iter(updated)
+    return [next(it) if r["authority_key"] == "terni" else r for r in supplement]

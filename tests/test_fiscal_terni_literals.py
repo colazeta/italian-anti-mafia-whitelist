@@ -53,3 +53,13 @@ def test_terni_recover_without_changing_original_or_releasing_holds():
     links[16]["workbook_rows"].pop()
     with pytest.raises(ValueError):
         t._project(item, selected, links, grid, set())
+
+
+def test_national_only_whole_verified_numeric_fields():
+    a, b = number(18), number(21)
+    values = (a, " "+a, a+" / "+b, b, wrong(1))
+    selected = [dict(identifier_field_raw=v) for v in values]
+    fields = [dict(ordinal=i+1, literals=t._literals(r, [1], {1: (None, None, None, v)}, set()))
+              for i, (r, v) in enumerate(zip(selected, values)) if i != 3]
+    assert t._whole(selected, fields) == [dict(selected[0], identifiers=[a]), *selected[1:]]
+    assert all("identifiers" not in r for r in selected)

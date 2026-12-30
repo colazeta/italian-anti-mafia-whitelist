@@ -277,3 +277,16 @@ aggiunge 16 schede alla quarta, da distribuire insieme. Riconciliare
 210 schede per elenco contro 182 già online. Il censimento privato
 del medesimo job ha strutturato 1.129 campi preesistenti nelle quattro
 coppie documentali, senza variazione dei valori validi.
+
+### Celle intere delle serie ancora minimizzate
+
+Il censimento nazionale rilegge le [prove di Terni](../sources/terni-directory-2026-12-26.md)
+sulle 716 occorrenze. Struttura solo numeri validi che occupano l'intera
+cella D. Non divulgare il numero di gruppi con valori multipli recuperati.
+La coppia isolata `[access-dossier]` e `[bound-sheets]` sul push main
+confronta sei serie di Terni, Rovigo, Verona e Novara con la base privata
+di 210 schede. A Verona il numero serve solo per i confronti e richiede
+anche la cella originale con prefisso. A Rovigo gli spazi esterni ai
+valori Word non cambiano la sequenza interna. A Terni servono intestazioni
+distinte e una sola riga del gruppo. Nessuna pubblicazione automatica.
+Verificare il prodotto intero prima del rilascio, preservando la base.
