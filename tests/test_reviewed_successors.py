@@ -111,9 +111,13 @@ def test_missing_listed_date_is_counted_and_not_reconstructed():
     assert audit == {'blank_expiry_dates':1,'blank_listing_dates':1}
 
 
-def test_december_profiles_do_not_allow_unreviewed_bytes_or_diagnostics(tmp_path, monkeypatch):
-    cfg = json.loads(Path('data/publication/archive_trials/brescia-2026-12-15.json').read_bytes())
-    assert work.digest(cfg) == '13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629'
+@pytest.mark.parametrize("day, expected", [
+    ("15", "13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629"),
+    ("22", "7e02bfd05eac67d0e1edbdc6c64e0d4db55cffb74869578dd3c76ce439dbb4ec"),
+])
+def test_december_profiles_do_not_allow_unreviewed_bytes_or_diagnostics(tmp_path, monkeypatch, day, expected):
+    cfg = json.loads(Path(f'data/publication/archive_trials/brescia-2026-12-{day}.json').read_bytes())
+    assert work.digest(cfg) == expected
     for src in cfg['config']['sources']:
         key = src['source_key']
         assert cfg['parser_versions'][key] == '2'

@@ -1,0 +1,77 @@
+{
+  "config": {
+    "schema_version": 1,
+    "verified_at": "2026-09-11",
+    "sources": [
+      {
+        "authority_key": "brescia",
+        "authority_name": "Prefettura di Brescia",
+        "register_key": "brescia-ordinary",
+        "register_name": "White List ordinaria",
+        "reference_date": "2026-12-22",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/brescia/evidenza/white-list",
+        "last_source_update": "2026-12-22",
+        "last_source_update_basis": "Explicit date on the reviewed official attachment label.",
+        "source_key": "brescia-listed",
+        "parser": "brescia_listed",
+        "population_scope": "listed",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-iscritte-white-list-22-dicembre-2026.xlsx",
+        "sha256": "77e3f9df6c455caf06aee43555124efc2ddb8c75ebfabdf282446c2f2c73f8ad",
+        "expected_source_rows": 2204,
+        "expected_sector_rows": 3558,
+        "notes": "Archive comparison. Keep the two source populations and all source exceptions separate."
+      },
+      {
+        "authority_key": "brescia",
+        "authority_name": "Prefettura di Brescia",
+        "register_key": "brescia-ordinary",
+        "register_name": "White List ordinaria",
+        "reference_date": "2026-12-22",
+        "source_page_url": "https://prefettura.interno.gov.it/it/prefetture/brescia/evidenza/white-list",
+        "last_source_update": "2026-12-22",
+        "last_source_update_basis": "Explicit date on the reviewed official attachment label.",
+        "source_key": "brescia-applicants",
+        "parser": "brescia_applicants",
+        "population_scope": "applicant",
+        "resource_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-ditte-richiedenti-iscrizione-white-list-22-dicembre-2026.xlsx",
+        "sha256": "5fd71c724e4714e417a8901d3af8c5f3b70f73b16bfbfb7baadba3b2c52c3663",
+        "expected_source_rows": 970,
+        "notes": "Archive comparison. Keep the two source populations and all source exceptions separate."
+      }
+    ]
+  },
+  "changes": {
+    "brescia-applicants": {
+      "count": 970,
+      "parser": "brescia_applicants",
+      "records_sha256": "5920639a5ec5ad99bbdb55ee51fe80ee78807ab19d4d9d28c65c942428d71731",
+      "reference_date": "2026-12-22",
+      "sha256": "5fd71c724e4714e417a8901d3af8c5f3b70f73b16bfbfb7baadba3b2c52c3663",
+      "statuses": {
+        "pending": 970
+      }
+    },
+    "brescia-listed": {
+      "count": 2204,
+      "parser": "brescia_listed",
+      "records_sha256": "56fc24fd0e5bf95a679ed46bd92fb170b55cc68143ccd9759d9cadefd751c42e",
+      "reference_date": "2026-12-22",
+      "sha256": "77e3f9df6c455caf06aee43555124efc2ddb8c75ebfabdf282446c2f2c73f8ad",
+      "statuses": {
+        "listed": 2048,
+        "renewal_update_in_progress": 156
+      }
+    }
+  },
+  "parser_versions": {
+    "brescia-applicants": "2",
+    "brescia-listed": "2"
+  },
+  "trial": {
+    "schema_version": 1,
+    "review_document": "docs/sources/brescia-2026-12-22-012c9079dcc8f3bb.md",
+    "baseline_manifest_sha256": "fffb409401d0402a59a61b1684a9fd0390c25e020d571386f068949ccec6f9fa",
+    "source_config_sha256": "cceb9deab71fecc511ba5a7bfe22c19424b1b1df2f3ff6a08d76bde5755ac895"
+  },
+  "robot_revision": "ef3a78b254e18fca0946c450606c2a3317520514"
+}
