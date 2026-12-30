@@ -126,6 +126,10 @@ class _Reading:
     formats: frozenset
     gate: str
 
+    def __repr__(self):
+        # Keep both the source fields and variable memory addresses out of diagnostics.
+        return "<_Reading redacted>"
+
 
 def _literal(node, shared, cell, cached, expected):
     """Only unedited ASCII digits in one literal text node or in the numeric XML value."""

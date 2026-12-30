@@ -92,6 +92,7 @@ def test_three_format_scopes_and_grouped_columns(check, monkeypatch, tmp_path, d
     result, readings = _probe(check, monkeypatch, path)
     assert result["outcomes"] == {"inherited_style": 1}
     assert check._judge(readings) == expected
+    assert readings and all(repr(r) == "<_Reading redacted>" for r in readings)
     assert "123" not in repr(readings) and "PRIVATE" not in repr(readings)
 
 
