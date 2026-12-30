@@ -235,11 +235,13 @@ def _access_groups(markers, store, path, current, supplement):
     blocked = []
     common = dict(status="compared", detailed=85088, writes=0,
                   decision_only_cards=None, recoverable_cards=None)
-    requests = {"[original-sheets]", "[bound-sheets]", "[sequence-sheets]"}.intersection(markers)
+    requests = {"[original-sheets]", "[bound-sheets]", "[sequence-sheets]", "[partial-sheets]"}.intersection(markers)
     if requests:
         marker, = requests
         _sheet_request(head["head_commit"]["message"], marker)
-        if marker == "[sequence-sheets]":
+        if marker == "[partial-sheets]":
+            import fiscal_partial_sheets as producer
+        elif marker == "[sequence-sheets]":
             import fiscal_sequence_sheets as producer
         elif marker == "[bound-sheets]":
             import fiscal_bound_sheets as producer
@@ -339,6 +341,8 @@ def _field_source(store):
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     head = event.get("head_commit") or {}
     markers = head.get("message", "").split()
+    if "[partial-sheets]" in head.get("message", ""):
+        _sheet_request(head["message"], "[partial-sheets]")
     if "[sequence-sheets]" in head.get("message", ""):
         _sheet_request(head["message"], "[sequence-sheets]")
     if "[bound-sheets]" in head.get("message", ""):
@@ -1025,7 +1029,7 @@ def run(path):
         finally:
             if html_inputs is not None:
                 html_inputs.clear()
-        if blocked and {"[terni-members]", "[dossier-sheets]", "[original-sheets]", "[bound-sheets]", "[sequence-sheets]"}.intersection(message.split()):
+        if blocked and {"[terni-members]", "[dossier-sheets]", "[original-sheets]", "[bound-sheets]", "[sequence-sheets]", "[partial-sheets]"}.intersection(message.split()):
             raise SystemExit("Incomplete national comparison before documentary recovery")
         blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
                                              current, supplement, cagliari))
