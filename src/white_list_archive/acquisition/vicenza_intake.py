@@ -84,9 +84,49 @@ class _PrivateRow:
     hidden: bool
 
 
-def _layout(raw, role):
+
+# First paired captures, robot-state cbc60997. Read-only historical replay.
+HISTORY = {
+    ("2026-12-04", "listed"): (
+        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte.xlsx",
+        "020d43bd-cd76-44db-8e34-a8d5e985f80c",
+        "a1855d994e1ca2928a1cf585f1d3f337d31eb316f5fd2bc60c0cd2ae0195b9bd", 67572),
+    ("2026-12-04", "applicant"): (
+        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_0.xlsx",
+        "bcc80817-7348-4351-b605-3b86e3867778",
+        "772b1093ad414f4e3bab2afca4cd9a8c85deb7279bf937b268ce56d005b07da7", 10931),
+    ("2026-12-09", "listed"): (
+        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_0.xlsx",
+        "9e345050-57a5-45d4-b70c-42f1837028f6",
+        "20fa5d69c4b6645f40ba814f1699ba4783291b9b5c06b59dbe683785a461a7cf", 67551),
+    ("2026-12-09", "applicant"): (
+        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_1.xlsx",
+        "298de937-0d4e-4c97-bef9-5a3668ed3004",
+        "d828a0ba5bf28257253bdabe7f2026787d33dd69be4c8d04d941964588bff9de", 15116),
+    ("2026-12-10", "listed"): (
+        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_1.xlsx",
+        "5978ef01-c397-44e1-999e-5dbd94c874d4",
+        "f1caf73bdce4265d4a26ac007275a5f177a8c1fc6d147cdd9219e62c3df49831", 67564),
+    ("2026-12-10", "applicant"): (
+        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_2.xlsx",
+        "74518386-9e90-43ff-a76d-25073b716d01",
+        "ba2118dbc7412abd2864917ad011576186108e1d6302156845b09d55d512b369", 11123),
+    ("2026-12-14", "listed"): (
+        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white_list-imprese_iscritte_2.xlsx",
+        "5182e8d9-7a47-4ae1-b5fa-02c82045bfdf",
+        "40f3f460e73bb8d3c9c2a97a3934e7160faa596552cf5ff4c72e9ee1ae1796f0", 67399),
+    ("2026-12-14", "applicant"): (
+        "https://prefettura.interno.gov.it/sites/default/files/85/2026-12/antimafia-white-list-imprese-richiedenti_3.xlsx",
+        "e09559af-74b1-4d2e-862f-68742d44100b",
+        "c97b35ce27389ed435906766415b9101075ae0be5ad98ebca56c2227a3a47e74", 11197),
+}
+
+
+def _layout(raw, role, *, history=None):
     identity = (sha256(raw).hexdigest(), len(raw))
-    if identity == _DEC28[role]:
+    if history is not None and identity != HISTORY[history, role][2:]:
+        raise ValueError
+    if history is not None or identity == _DEC28[role]:
         # Only the exact successor can use its measured extent, within its
         # independently verified finite envelope. The historical maxima and
         # sheet counts remain unchanged. No terminal-row exception is inherited.
@@ -96,6 +136,9 @@ def _layout(raw, role):
         if len(active) != 1 or len(parts) != expected_sheets:
             raise ValueError
         height = active[0]["greatest_encoded_row"]
+        if history is not None and role == "applicant" and height == 1048576:
+            # _physical still requires exactly one empty terminal row.
+            height = active[0]["greatest_payload_marker_row"]
         width = active[0]["greatest_encoded_column"]
         if not (1 <= height <= maximum_height and 1 <= width <= maximum_width):
             raise ValueError
@@ -103,7 +146,7 @@ def _layout(raw, role):
     return (_DEC18_LAYOUT if identity == _DEC18[role] else _LAYOUT)[role]
 
 
-def _physical(raw, role):
+def _physical(raw, role, *, history=None):
     with ZipFile(BytesIO(raw)) as archive:
         members = archive.infolist()
         if (len(members) > 150 or len(set(archive.namelist())) != len(members)
@@ -130,7 +173,7 @@ def _physical(raw, role):
                         relationships["printer_settings"] += 1
                     elif member.filename.startswith("xl/worksheets/"):
                         relationships["other_sheet_relationships"] += 1
-        height, width, sheets = _layout(raw, role)
+        height, width, sheets = _layout(raw, role, history=history)
         parts = probe.workbook_coordinate_diagnostic(raw)["xml_parts"]
         paths = [m.filename for m in members if re.fullmatch(r"xl/worksheets/sheet[0-9]+\.xml", m.filename)]
         active = [(p, d) for p, d in zip(paths, parts, strict=True)
@@ -145,6 +188,8 @@ def _physical(raw, role):
                "cells_outside_row", "out_of_policy_cell_elements")
         tail = int(role == "applicant" and height == _LAYOUT[role][0]
                    and (sha256(raw).hexdigest(), len(raw)) != _DEC28[role])
+        if history is not None:
+            tail = int(role == "applicant" and part["greatest_encoded_row"] == 1048576)
         if (any(part[k] for k in bad) or part["out_of_policy_explicit_row_elements"] != tail
                 or part["explicit_tail_rows_format_only"] != tail
                 or not 1 <= part["greatest_payload_marker_row"] <= height
@@ -572,9 +617,9 @@ def _census(rows, hidden, role, merged=frozenset(), unsafe=frozenset(), *, expec
     return summary, private, identifiers, captions
 
 
-def _read(raw, role):
-    path, paths, part, markers, populated, hidden, merged = _physical(raw, role)
-    height, width, _ = _layout(raw, role)
+def _read(raw, role, *, history=None):
+    path, paths, part, markers, populated, hidden, merged = _physical(raw, role, history=history)
+    height, width, _ = _layout(raw, role, history=history)
     book = load_workbook(BytesIO(raw), read_only=True, data_only=False, keep_links=False)
     try:
         by_path = {ws._worksheet_path: ws for ws in book.worksheets}

@@ -434,3 +434,18 @@ def test_dec28_applicant_exact_geometry_has_no_effect_on_historical_limit(monkey
     assert result["applicant"]["explicit_tail_rows_format_only"] == 0
     assert intake._DEC18_LAYOUT["applicant"] == (93, 6, 2)
     assert not result["publication_approved"] and not result["source_edition_approved"]
+
+
+def test_historical_bounds_require_exact_day_role_and_bytes(monkeypatch):
+    day = "2026-12-04"
+    raw = _dec28_book("applicant", hidden_tail=True)
+    identity = ("url", "id", sha256(raw).hexdigest(), len(raw))
+    monkeypatch.setitem(intake.HISTORY, (day, "applicant"), identity)
+    assert intake._physical(raw, "applicant", history=day)[2]["explicit_tail_rows_format_only"] == 1
+    for other, role in (("2026-12-09", "applicant"), (day, "listed")):
+        with pytest.raises(ValueError):
+            intake._physical(raw, role, history=other)
+    with pytest.raises(ValueError):
+        intake._physical(raw+b"x", "applicant", history=day)
+    with pytest.raises(ValueError):
+        intake._physical(raw, "applicant")

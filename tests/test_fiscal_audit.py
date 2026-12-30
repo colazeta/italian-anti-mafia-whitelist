@@ -404,3 +404,22 @@ def test_vicenza_literals_only_in_national_measurement():
                 [dict(rows[0], identifier_field_raw=123), *rows[1:]]):
         with pytest.raises(ValueError):
             national_literals(bad)
+
+
+def test_vicenza_history_does_not_count_recaptures_or_transfer_dates(monkeypatch):
+    from pathlib import Path
+    from types import SimpleNamespace
+    monkeypatch.syspath_prepend(str(Path("scripts").resolve()))
+    import fiscal_vicenza_history as history
+
+    points = {(str(i), i, 1, 2) for i in range(12)}
+    known = {("0", 0, 1, 2), ("1", 1, 1, 2)}
+    monkeypatch.setattr(history.sheets, "_accepted", lambda parts, current: points if current else known)
+    matches = points - {("2", 2, 1, 2)} | {("2", 2, 1, 3)}
+    monkeypatch.setattr(history, "_pair", lambda *args: (dict(listed=50, applicant=20), matches))
+    store = SimpleNamespace(read_digest_verified=lambda _: b"test")
+    assert history.replay(store, [])["potential_group"] is False
+    matches.add(("2", 2, 1, 2))
+    report = history.replay(store, [])
+    assert report["potential_group"] is True and len(report["history"]) == 4
+    assert report["publications"] == 0
