@@ -1,0 +1,25 @@
+{
+  "trial": "brescia-2026-12-22",
+  "trial_sha256": "7e02bfd05eac67d0e1edbdc6c64e0d4db55cffb74869578dd3c76ce439dbb4ec",
+  "trial_job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52704899044/job/163112888713",
+  "version": "a9bb012e3c683be4edf72dd10e2a2a996a457859d455029f4d83bf1c1b389d1d",
+  "release_tag": "public-data-51875676598-1",
+  "products": {
+    "aggregates": {
+      "decision": "https://github.com/colazeta/italian-anti-mafia-whitelist/pull/1078",
+      "live_job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52706227812/job/163120098361",
+      "verified_files": 5,
+      "sha256": "fd234f623e1f703f8c5483b2f00546492f85be5f53f887613dbb98c2d637293e",
+      "aggregate": {
+        "authority": "brescia",
+        "basis": "edizione",
+        "day": "2026-12-22",
+        "total": 3174,
+        "listed": 2048,
+        "renewal_update_in_progress": 156,
+        "pending": 970,
+        "proof": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52704899044/job/163112888713"
+      }
+    }
+  }
+}
