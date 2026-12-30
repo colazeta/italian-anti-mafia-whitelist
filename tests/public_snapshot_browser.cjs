@@ -919,13 +919,27 @@ async function checkCorporateBoundary(page){
           continue;
         }
         assert.equal(await page.locator('#pos-query').isVisible(),false);
-        assert.equal(await page.locator('#company-information').innerText(),'');
+        const linked=consultation[source.source_key]||0;
+        assert.equal(await page.locator('#company-information').innerText(),linked?
+          `${linked} schede sono consultabili esclusivamente per elenco. Le denominazioni restano fuori dalla ricerca nazionale e dai file dell’indice.`:'');
+        for(const selector of ['#pos-coverage .consultation-link','.national-series .consultation-link','#pos-list .consultation-card']){
+          const link=page.locator(selector);
+          assert.equal(await link.count(),Number(linked>0));
+          if(linked){
+            assert.equal(await link.getAttribute('href'),pageLink(source.source_key));
+            assert.ok((await link.innerText()).includes(linked+' schede'));
+          }
+        }
         assert.equal(await page.locator('#pos-tools').getAttribute('aria-label'),'Ordina e impagina');
-        assert.equal(await page.locator('.national-series li a').getAttribute('href'),source.source_url);
+        assert.equal(await page.locator('.national-series li a:not(.consultation-link)').getAttribute('href'),source.source_url);
         assert.equal(await page.locator('.national-series code').textContent(),digest);
-        assert.equal(await page.locator('#pos-list summary').count(),1);
-        assert.ok((await page.locator('#pos-list summary').innerText()).includes(
-          role==='listed'?'Iscrizione':'Domanda'));
+        assert.equal(await page.locator('#pos-list summary').count(),Number(count>linked));
+        if(count>linked){
+          const residual=await page.locator('#pos-list summary').innerText();
+          assert.ok(residual.includes(role==='listed'?'Iscrizione':'Domanda'));
+          assert.equal(await page.locator('#pos-list summary .pos-name').innerText(),
+            String(count-linked)+' presenze minimizzate');
+        }
         assert.ok(await page.locator('#company-csv').isDisabled());
       }
       for(const [key,total] of [['oristano',302],['savona',466],['venezia',1750],['biella',248],['como',413],['taranto',628],['potenza',1063],['brescia',3187],['brindisi',448],['cagliari',837],['lucca',463]]){
