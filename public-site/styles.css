@@ -1405,3 +1405,9 @@ body:has(#view-registry.active #national-panel[data-ready]) .statusbar{display:n
   border:1px solid var(--line);border-left:4px solid var(--ink-2);border-radius:var(--round)}
 .document-sheets li p{margin:4px 0;color:var(--muted)}
 .document-sheets h2{color:var(--title);font-size:1.1rem;white-space:pre-wrap}
+
+#q-fiscal{margin-block:14px}
+#q-fiscal summary{cursor:pointer;line-height:1.55}
+#q-access{min-width:0;max-width:100%}
+#q-export[hidden]{display:none}
+.q-find label:has(input[type=checkbox]){grid-column:1/-1}

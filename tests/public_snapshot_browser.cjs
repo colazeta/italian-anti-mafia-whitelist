@@ -312,6 +312,25 @@ async function checkCorporateBoundary(page){
         assert.equal(await page.locator('#q-results .consultation-link:visible').count(),linkedPages);
         await page.locator('#q-consultation').uncheck();
       }
+      const fiscalPin=require('node:crypto').createHash('sha256').update(JSON.stringify(nationalData)).digest('hex');
+      assert.equal(await page.locator('#q-fiscal').count(),
+        Number(fiscalPin==='3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09'));
+      const coverage=await page.locator('#q-export').getAttribute('href');
+      const coverageRows=decodeURIComponent(coverage.split(',')[1]).trimEnd().split('\r\n').slice(1).map(l=>l.split(','));
+      assert.equal(coverageRows.length,nationalData.series.length);
+      const withoutCards=new Set(coverageRows.map(r=>r[0]));
+      for(const row of coverageRows){
+        const source=nationalData.series.find(s=>s.source_key===row[1]);
+        const hidden=Object.values(minimalData.series[row[1]].cells).reduce((a,b)=>a+b,0);
+        const separate=consultation[row[1]]||0;
+        assert.deepEqual(row,[source.authority_key,source.source_key,source.population_scope,source.date_basis,
+          source.reference_date,source.presences,source.presences-hidden,source.presences-hidden-separate,
+          separate,hidden,source.digest_basis||'',source.sha256||''].map(String));
+        if(source.presences>hidden)withoutCards.delete(source.authority_key);
+      }
+      await page.selectOption('#q-access','none');
+      assert.equal(await page.locator('#q-results details').count(),withoutCards.size);
+      await page.selectOption('#q-access','all');
       await page.locator('#q-residual').check();
       const residualPlaces=new Set(nationalData.series.filter(s=>Object.keys(minimalData.series[s.source_key].cells).length).map(s=>s.authority_key));
       assert.equal(await page.locator('#q-results details').count(),residualPlaces.size);

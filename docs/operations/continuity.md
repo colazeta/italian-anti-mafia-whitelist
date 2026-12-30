@@ -368,3 +368,20 @@ scegliere fra varianti o aggiungere presenze. Verificare anche la sede, il
 codice e le due date. La consegna privata parte dalle 294 schede del
 30 dicembre. Qualunque aggiunta richiede decisione separata e verifica
 su Pages. Per sospendere omettere il secondo marcatore e tenere le prove.
+
+### Consultazione del saldo nazionale
+
+La [rilettura delle dieci sezioni](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52823793076/job/163515947742)
+ha conservato le coordinate dei 209 gruppi di Ragusa senza estendere
+la consultazione. La stessa prova è la fonte delle misure fiscali nazionali
+del 30 dicembre nella [vista qualità](https://colazeta.github.io/italian-anti-mafia-whitelist/#quality).
+Mostrarle solo sulla selezione esatta di presenze.json. Quando cambia,
+aggiornare dati, impronta e fonte insieme dopo una nuova misura completa.
+
+Il CSV di copertura segue il filtro delle autorità. Ogni riga corrisponde
+a una serie, con ruolo, data e sua base, base dell'impronta e SHA-256 ove
+disponibile. Sommare le schede dell'indice e quelle per elenco una sola
+volta. La somma con le minimizzate deve restituire le presenze. Il filtro
+di copertura integrale riguarda solo le presenze già pubblicate. Non
+certifica l'esaustività degli originali. Per il ripristino ritirare le
+modifiche del client e del test browser tramite PR, senza cambiare i dati.
