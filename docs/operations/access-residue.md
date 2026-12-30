@@ -40,6 +40,35 @@ Un totale di presenze non indica quante imprese siano distinte.
 | Verona | — | 214 | [26, tabella PDF delle domande](verona-applications-2026-12-26.md) |
 | Vibo Valentia | 116 | 218 | [28, elenco generale e 26, domande separate](vibo-listed-2026-12-28.md) |
 | Vicenza | — | 95 | [28, foglio privo di colonna fiscale](vicenza-2026-12-28.md) |
+
+### Rieti · due colonne fiscali
+
+Il [riscontro del 29 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52485816731/job/162371397268)
+copre 277 domande osservate il 21 dicembre. La proiezione testuale precedente
+riunisce i due campi senza etichette ed esclude i numeri nativi. Include
+242 presenze con almeno un identificativo formalmente valido, 67 con CF,
+nessuna con IVA qualificata e 208 con almeno un numero valido di tipo
+indeterminato. Questi gruppi possono sovrapporsi.
+
+Il solo marcatore `[rieti-columns]` sul push approvato di `main` richiede a
+`protected-pairs` di conservare in privato le celle dei due campi sulla stessa
+copia XLSX e con la stessa ricevuta. Nessun nuovo accesso alla Prefettura.
+Letture XML e openpyxl, intestazioni distinte e visibili, gruppi e ripetizioni
+devono concordare. Per un intero si richiedono le undici cifre già presenti
+nel valore XML, uguali alla lettura nativa, senza riempimenti, formule,
+maschere o conversioni da decimali. Il controllo formale è specifico per
+campo. Un CF alfanumerico nella colonna IVA non dimostra una partita IVA.
+La copia privata contiene coordinate e valori verificati, senza ricopiare
+denominazioni, sedi, recapiti o date delle domande.
+
+In `Rieti columns`, dopo il deposito condizionale e la rilettura integrale,
+`added_cf` e `added_vat` contano le presenze prima prive del rispettivo tipo
+valido. `newly_valid` conta quelle prima prive di qualsiasi identificativo
+valido. Non sommare le tre misure. Un valore nullo protegge un gruppo o il
+suo complemento. Una rilettura della stessa prova non genera un incremento.
+Il recupero non modifica la proiezione congelata, il ruolo documentale o le
+condizioni di pubblicazione. Conservare il riferimento alla prova in #808.
+Per interrompere il percorso omettere il marcatore e preservare la prova.
 | Totale | 1.183 | 1.218 | 9 serie per ruolo |
 
 Il trattino indica un ruolo esterno a questo riesame. La data di osservazione

@@ -104,6 +104,18 @@ def application(env, start):
         except (OSError, EOFError, ValueError, KeyError, TypeError):
             return respond("503 Service Unavailable", b"Serie riservata non disponibile")
     name = "index.html" if path == "/" else path.removeprefix("/")
+    # Keep the separate consultation on its reviewed public origin. Do not copy
+    # HTML into the research portal or serve arbitrary files from its checkout.
+    card = re.fullmatch(r"data/consultazione/([a-z0-9-]{1,100})\.html", name)
+    if card:
+        try:
+            proof = json.loads((ROOT / "data/minime.json").read_bytes())["consultation"]
+            if card[1] in proof["counts"] and re.fullmatch("[a-f0-9]{64}", proof["sha256"]):
+                url = "https://colazeta.github.io/italian-anti-mafia-whitelist/" + name
+                return respond("303 See Other", extra=[("Location", url)])
+        except (OSError, KeyError, TypeError, ValueError):
+            pass
+        return respond("404 Not Found")
     if name not in {"index.html", "styles.css", "summary.js", "history.js", "electoral.js",
                     "robots.js", "companies.js", "app.js", "archivio-192.png", "archivio-512.png",
                     "manifest.webmanifest"} and not re.fullmatch(

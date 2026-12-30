@@ -6,6 +6,10 @@ on:
     paths:
       - 'public-site/**'
       - 'docs/publication/societa/**'
+      - 'docs/publication/consultazione/**'
+      - 'src/white_list_archive/publishing/consultation.py'
+      - 'src/white_list_archive/publishing/access_audit.py'
+      - 'tests/test_documentary_consultation.py'
       - 'src/white_list_archive/publishing/companies.py'
       - 'src/white_list_archive/publishing/presences.py'
       - 'src/white_list_archive/publishing/observations.py'
@@ -46,6 +50,10 @@ on:
     paths:
       - 'public-site/**'
       - 'docs/publication/societa/**'
+      - 'docs/publication/consultazione/**'
+      - 'src/white_list_archive/publishing/consultation.py'
+      - 'src/white_list_archive/publishing/access_audit.py'
+      - 'tests/test_documentary_consultation.py'
       - 'src/white_list_archive/publishing/companies.py'
       - 'src/white_list_archive/publishing/presences.py'
       - 'src/white_list_archive/publishing/observations.py'
@@ -97,6 +105,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       missing: ${{ steps.locate.outputs.missing }}
+      consultation: ${{ steps.locate.outputs.consultation }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -110,13 +119,14 @@ jobs:
         run: python scripts/company_index.py probe
   prepare-companies:
     needs: locate-companies
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.locate-companies.outputs.missing == 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && (needs.locate-companies.outputs.missing == 'true' || needs.locate-companies.outputs.consultation == 'true')
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: evidence-archive
     outputs:
       generated: ${{ steps.prepare.outputs.generated }}
       artifact: ${{ steps.upload.outputs.artifact-id }}
+      consultation: ${{ steps.sheets.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -137,7 +147,23 @@ jobs:
           AWS_SECRET_ACCESS_KEY: ${{ secrets.EVIDENCE_SECRET_ACCESS_KEY }}
           AWS_SESSION_TOKEN: ${{ secrets.EVIDENCE_SESSION_TOKEN }}
           AWS_EC2_METADATA_DISABLED: 'true'
-        run: python scripts/company_index.py prepare
+        run: |
+          if [[ "${{ needs.locate-companies.outputs.missing }}" == true ]]; then
+            python scripts/company_index.py prepare
+          else
+            echo "generated=0" >> "$GITHUB_OUTPUT"
+          fi
+          if [[ "${{ needs.locate-companies.outputs.consultation }}" == true ]]; then
+            python scripts/company_index.py consult
+          fi
+      - uses: actions/upload-artifact@v6
+        id: sheets
+        if: needs.locate-companies.outputs.consultation == 'true'
+        with:
+          name: approved-sheets-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/consultazione/*.html
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/upload-artifact@v6
         id: upload
         if: steps.prepare.outputs.generated != '0'
@@ -172,6 +198,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/company_index.py retain
   build:
+    permissions:
+      contents: read
+      actions: read
     needs: [locate-companies, prepare-companies, retain-companies]
     if: always() && !cancelled() && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     outputs:
@@ -188,6 +217,12 @@ jobs:
         run: python -m pip install -e '.[publication]' pytest
       - name: Restore reviewed public data
         run: python -m white_list_archive.publishing.public_snapshot restore --manifest data/publication/public_snapshot.json
+      - uses: actions/download-artifact@v7
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.prepare-companies.outputs.consultation != ''
+        with:
+          artifact-ids: ${{ needs.prepare-companies.outputs.consultation }}
+          merge-multiple: true
+          path: public-site/data/consultazione
       - name: Rebuild the national corporate index from verified releases
         id: companies
         run: python scripts/company_index.py build ${{ github.event_name == 'pull_request' && '--preview' || '' }}

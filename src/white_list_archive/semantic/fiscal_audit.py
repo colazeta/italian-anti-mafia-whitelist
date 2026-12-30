@@ -338,9 +338,17 @@ def access_snapshot(raw, coverage):
     from white_list_archive.publishing.public_snapshot import download, PAGES_URL
     if sha256(raw).hexdigest() != "3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09":
         return None
-    data = download(PAGES_URL + "data/minime.json", 11321)
-    if sha256(data).hexdigest() != "5e9b130d4217fb3b1bb024380bf5588ecec9128428ad8062babaf876c4da6c6a":
-        return None
+    from white_list_archive.publishing import consultation, presences
+    data = download(PAGES_URL + "data/minime.json", 16384)
+    if sha256(data).hexdigest() != consultation.BASE:
+        # Only the approved, fully reversible partition may supersede this pin.
+        updated = json.loads(data)
+        if presences.encode(updated) != data or "consultation" not in updated:
+            return None
+        original = consultation.online(json.loads(raw), updated, consultation.INDEX, companies.corporate_name,
+                                       lambda path, limit: download(PAGES_URL + path, limit))
+        if sha256(original).hexdigest() != consultation.BASE:
+            return None
     return access_balance(json.loads(raw)["series"], json.loads(data), coverage)
 
 

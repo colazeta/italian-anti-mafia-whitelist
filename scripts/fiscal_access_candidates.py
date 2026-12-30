@@ -158,7 +158,7 @@ def _vetoes(targets, observed, groups, index):
     return review.veto
 
 
-def _screen(targets, observed, vetoes):
+def _screen(targets, observed, vetoes, *, included_items=None):
     """Observe exactly one potential removal per documentary presence, without creating a card."""
     ids, points, eligible, visited = set(), set(), Counter(), Counter()
     checks = []
@@ -205,6 +205,8 @@ def _screen(targets, observed, vetoes):
         debits[item.source] += int(included)
         status.update(private_review=included,
                       also_explicit_status=included and item.fields["joint_with_status"])
+        if included_items is not None and status["also_explicit_status"]:
+            included_items.append(item)
         profiles.append((item.source, item.fields, {k: status[k] for k in METRICS}))
     for key, src in targets.items():
         n = debits[key]
@@ -249,7 +251,8 @@ def _coverage(profiles, masked, previous):
     return coverage
 
 
-def _assess(path, current, supplement, observations, masked, previous):
+def _assess(path, current, supplement, observations, masked, previous, *, eligibility=None,
+            projection=None, on_projection=None):
     stage = "products"
     try:
         index = dossier._products(path, current)
@@ -260,11 +263,35 @@ def _assess(path, current, supplement, observations, masked, previous):
         vetoes = _vetoes(targets, observations, groups, index)
         del groups, index
         stage = "review"
-        profiles = _screen(targets, observations, vetoes)
+        included = [] if eligibility is not None else None
+        profiles = _screen(targets, observations, vetoes, included_items=included)
         stage = "suppression"
         coverage = _coverage(profiles, masked, previous)
-        return dict(FIXED, status="compared", rows=1362, isolated=1178, verified_series=11,
-                    inputs=38, national_rows=85088, index_rows=79728, minimal_rows=5360, coverage=coverage)
+        result = dict(FIXED, status="compared", rows=1362, isolated=1178, verified_series=11,
+                      inputs=38, national_rows=85088, index_rows=79728, minimal_rows=5360, coverage=coverage)
+        if eligibility is not None:
+            # Keep both earlier reports independent of this optional, read-only check.
+            try:
+                import fiscal_access_eligibility as proof
+                checked = proof.assess(result, targets, minimal, supplement, observations,
+                                       profiles, included, vetoes, masked)
+                if proof.complete(checked):
+                    eligibility.update(checked)
+            except (Exception, SystemExit):
+                eligibility["status"] = "held"
+            if projection is not None and eligibility.get("technical_scope") == "whole":
+                try:
+                    body, receipt = proof._project(eligibility, current, targets, included)
+                    if proof.complete_projection(receipt):
+                        if on_projection is not None:
+                            on_projection(body, receipt.copy())
+                        projection.clear()
+                        projection.update(receipt)
+                except (Exception, SystemExit):
+                    # Preserve all earlier results even on a failed handoff.
+                    projection.clear()
+                    projection["status"] = "held"
+        return result
     except (Exception, SystemExit):
         return dict(FIXED, status="held_" + stage)
 
@@ -292,17 +319,31 @@ def complete(report):
     return shown == sorted(shown) and (clear is None or all(v is None or v <= clear for v in chain[:3]))
 
 
-def run(source, path, current, supplement):
-    """Return two closed reports, always releasing the 38 observed inputs. No archive calls."""
+def run(source, path, current, supplement, *, eligibility=None, projection=None, on_projection=None):
+    """Return two closed reports. Optional outputs require distinct, empty dictionaries.
+
+    Only the entire verified subset can reach on_projection(bytes, receipt).
+    A callback must raise on failure. Never infer publication rights from a receipt.
+    Always release the 38 observed inputs without another archive read.
+    """
     previous = logging.root.manager.disable
     logging.disable(logging.CRITICAL)
     base = dict(status="held_baseline", publication_approved=False, recoverable_cards=None)
     try:
         with open(os.devnull, "w") as stream, redirect_stdout(stream), redirect_stderr(stream):
+            if projection is not None:
+                _require(type(projection) is dict and not projection)
+                projection["status"] = "held"
+                _require(eligibility is not None and projection is not eligibility)
+            _require(on_projection is None or (projection is not None and callable(on_projection)))
+            if eligibility is not None:
+                _require(type(eligibility) is dict and not eligibility)
+                eligibility["status"] = "held"
             base, traces = _read(source, path, current, supplement)
             if traces is None or _digest(base) != ANCHOR:
                 return base, dict(FIXED, status="held_sources")
-            result = _assess(path, current, supplement, *traces, base["coverage"])
+            result = _assess(path, current, supplement, *traces, base["coverage"], eligibility=eligibility,
+                             projection=projection, on_projection=on_projection)
             return base, result
     except (Exception, SystemExit):
         return base, dict(FIXED, status="held_sources")

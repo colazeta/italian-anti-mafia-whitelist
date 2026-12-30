@@ -77,6 +77,13 @@ Per il ripristino omettere il marcatore o proporre un revert revisionato.
 La prova locale usa le impronte pubbliche e fogli sintetici anche a
 cardinalità piena. Le cause sugli originali richiedono il job protetto.
 
+Lo stesso push avvia la CI e il confronto protetto. Nei test simulare
+esplicitamente anche l’assenza di un evento prima di invocare il lettore.
+Con i quattro marcatori della prova #1050, verificare separatamente il
+rifiuto da `static-and-db` e l’ammissione da `protected-pairs` sul
+repository e sulla revisione esatti. Non usare l’evento del runner
+come fixture e non attenuare il controllo del job in produzione.
+
 ```sh
 python -m pytest -q tests/test_fiscal_brescia_cells.py tests/test_brescia*.py tests/test_fiscal_audit.py tests/test_fiscal_display.py
 ```
