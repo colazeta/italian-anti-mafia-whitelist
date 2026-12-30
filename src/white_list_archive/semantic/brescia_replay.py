@@ -235,15 +235,19 @@ def _access_groups(markers, store, path, current, supplement):
     blocked = []
     common = dict(status="compared", detailed=85088, writes=0,
                   decision_only_cards=None, recoverable_cards=None)
-    if "[original-sheets]" in markers:
-        _sheet_request(head["head_commit"]["message"], "[original-sheets]")
-        import fiscal_original_names
+    if "[original-sheets]" in markers or "[bound-sheets]" in markers:
+        bound = "[bound-sheets]" in markers
+        _sheet_request(head["head_commit"]["message"], "[bound-sheets]" if bound else "[original-sheets]")
+        if bound:
+            import fiscal_bound_sheets as producer
+        else:
+            import fiscal_original_names as producer
         import logging
         previous = logging.root.manager.disable
         try:
             logging.disable(logging.CRITICAL)
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                receipt = fiscal_original_names.retain(store, path, current, supplement)
+                receipt = producer.retain(store, path, current, supplement)
         except (Exception, SystemExit):
             blocked.append("original-sheets")
             print("Original sheets held")
@@ -329,6 +333,8 @@ def _field_source(store):
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     head = event.get("head_commit") or {}
     markers = head.get("message", "").split()
+    if "[bound-sheets]" in head.get("message", ""):
+        _sheet_request(head["message"], "[bound-sheets]")
     if "[original-sheets]" in head.get("message", ""):
         _sheet_request(head["message"], "[original-sheets]")
     if "[dossier-sheets]" in head.get("message", ""):
@@ -892,10 +898,11 @@ def run(path):
             raise SystemExit("Require the isolated Terni request")
         terni_input = []
     import fiscal_workbooks
+    terni_grid = terni_input if terni_input is not None else []
     for area in fiscal_workbooks.READERS:
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                options = dict(terni_input=terni_input) if area == "terni" and terni_input is not None else {}
+                options = dict(terni_input=terni_grid) if area == "terni" else {}
                 if area == "vicenza" and vicenza_input is not None:
                     options = dict(vicenza_input=vicenza_input)
                 added = fiscal_workbooks.replay(field_source, area, current, **options)
@@ -953,6 +960,13 @@ def run(path):
         measured = fiscal_workbooks.national_literals(supplement)
         blocked.append("documentary-series")
         print("Documentary series held")
+    import fiscal_terni_literals
+    try:
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            measured = fiscal_terni_literals.national(store, current, measured, terni_grid)
+    except Exception:
+        blocked.append("terni-whole")
+        print("Terni whole cells held")
     main(path, supplement=measured, incomplete=bool(blocked), reviews=checks)
     del measured
     if vicenza_input is not None:
@@ -994,7 +1008,7 @@ def run(path):
         finally:
             if html_inputs is not None:
                 html_inputs.clear()
-        if blocked and {"[terni-members]", "[dossier-sheets]", "[original-sheets]"}.intersection(message.split()):
+        if blocked and {"[terni-members]", "[dossier-sheets]", "[original-sheets]", "[bound-sheets]"}.intersection(message.split()):
             raise SystemExit("Incomplete national comparison before documentary recovery")
         blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
                                              current, supplement, cagliari))

@@ -567,3 +567,62 @@ def test_private_replay_survives_promotion_of_its_output(monkeypatch):
     result = original.retain(None, None, None, None)
     assert result["count"] == 210 and result["reused"] and not result["publications"]
     assert original.BASE_COUNT == 194 and original.BASE_SIZE == 43593
+
+
+def test_verona_replay_keeps_exact_prefixed_cell_and_requires_prior_token():
+    import fiscal_bound_sheets as bound
+    _, item, code = _one(area="verona")
+    item.update(register_key="verona-white-list", presences=1)
+    scope = audit.fiscal.key(item)
+    row = dict(item, name=NAME, identifier_field_raw="IT"+code, identifiers=[code])
+    targets = {"src": item}
+    groups = {scope: [row]}
+    revised, originals = bound._comparison(targets, groups)
+    assert row["identifier_field_raw"] == "IT"+code
+    reviews = []
+    audit.residue._classify(targets, revised, reviews=reviews)
+    assert reviews == [("src", NAME, code, "source_review")]
+    view = bound._Bound(targets, reviews, originals)
+    assert not view.wanted("src", code)
+    loc = ("page", 1, 1)
+    cells = (NAME, "IT"+code, "03/01/2024")
+    view.observe(loc, cells)
+    view.add("src", loc, cells, (0, 1, 2), True, True)
+    assert view.reason(code, {}) == "privacy_review"
+    view.observe(("other", 2), (code,))
+    assert view.reason(code, {}) == "conflict_review"
+    row["identifiers"] = [number(2)]
+    assert bound._comparison(targets, groups)[1] == {}
+
+
+@pytest.mark.parametrize("padded,good", [(" {}\r", True), ("{}0", False), ("{}.", False)])
+def test_rovigo_edge_padding_cannot_repair_number_or_date(padded, good):
+    import fiscal_bound_sheets as bound
+    _, item, code = _one(area="rovigo")
+    view = bound._Bound({"src": item}, [("src", NAME, code, "source_review")],
+                        {("src", code): [(NAME, code)]})
+    row = (NAME, code, "03/01/2024")
+    other = (NAME, padded.format(code), padded.format(row[2]))
+    view.padding("src", ("doc", 1), row, other, row, (0, 1, 2))
+    assert bool(view.layout) is good
+
+
+def test_terni_extended_binding_still_requires_distinct_labels():
+    from fiscal_bound_sheets import _Bound
+    row = ["Ragione sociale", "Sede", "", "P. IVA / C. F.", "Data iscrizione", "Scadenza", "Stato"]
+    assert _Bound.terni_header([()] * 10 + [row])
+    for column, replacement in ((4, "Data domanda"), (1, "CF"), (3, ""), (5, "Verifica")):
+        changed = row.copy()
+        changed[column] = replacement
+        assert not _Bound.terni_header([()] * 10 + [changed])
+
+
+def test_verona_same_position_requires_complete_fields():
+    from fiscal_bound_sheets import _Bound
+    row = [NAME, "Test", "IT"+number(4), "Test", "03/01/2024"]
+    other = ["1", *row]
+    assert _Bound.parallel_row(row, other)
+    for i in range(1, 6):
+        altered = other.copy()
+        altered[i] += "."
+        assert not _Bound.parallel_row(row, altered)

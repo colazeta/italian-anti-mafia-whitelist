@@ -412,6 +412,10 @@ def _pdf(raw, pin, item, review):
             second = other[p-1]
             _require(0 < page.width <= 5000 and 0 < page.height <= 5000
                      and abs(page.width-second.rect.width) < 1 and abs(page.height-second.rect.height) < 1)
+            parallel = None
+            if area == "verona" and hasattr(review, "parallel_row"):
+                table2, = second.find_tables().tables
+                parallel = table2.extract()
             for t, table in enumerate(page.find_tables(), 1):
                 tables_seen += 1
                 rows = table.extract(**options)
@@ -436,6 +440,8 @@ def _pdf(raw, pin, item, review):
                         continue
                     _require(len(grid.cells) == len(row))
                     agreed = _pdf_agreement(second, grid.cells, row, cols)
+                    if parallel is not None and t == 1 and i < len(parallel):
+                        agreed = agreed or review.parallel_row(row, parallel[i])
                     header = rows[headed[0]] if headed else None
                     semantic = ragusa_bound and _pdf_semantic(area, role, row, cols, header)
                     review.add(source, loc, row, cols, agreed, semantic)
@@ -480,6 +486,8 @@ def _workbook(raw, item, review, *, membership=None):
         if membership is not None:
             membership.append((rows, formulas, physical, hidden))
         bound = header is not None and header[1] == (0, 3, 4) and header[0]+1 not in hidden
+        if not bound and header is None and 11 not in hidden and hasattr(review, "terni_header"):
+            bound = review.terni_header(first)
         for i, row in rows.items():
             loc = item["sha256"], 1, i
             review.observe(loc, row)
@@ -519,6 +527,8 @@ def _word_field(review, source, digest, native, converted, i, j, row, cols, clea
     loc = digest, i+1
     agreed = all(native[0][i][k] == converted[0][j][k] == row[k] for k in cols)
     review.add(source, loc, row, cols, agreed, clean)
+    if hasattr(review, "padding"):
+        review.padding(source, loc, native[0][i], converted[0][j], row, cols)
     name = cols[0]
     if (review.wanted(source, row[cols[1]])
             and _display(native[0][i][name]) == _display(converted[0][j][name]) == row[name]
