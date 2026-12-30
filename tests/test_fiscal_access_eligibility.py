@@ -546,3 +546,29 @@ def test_access_projection_requires_exact_protected_opt_in(tmp_path, monkeypatch
     else:
         with pytest.raises(SystemExit):
             runner._field_source(None)
+
+
+def test_vicenza_separate_corroboration_never_upgrades_a_blank_status(case, monkeypatch):
+    monkeypatch.syspath_prepend(str(Path("scripts").resolve()))
+    import fiscal_vicenza_sheets as sheets
+
+    base = proof.companies.encode(dict(schema_version=1, observations=[
+        dict(proof._origin(case["targets"][item.source]), name=item.trace.pair[0]) for item in case["included"]]))
+    monkeypatch.setattr(sheets, "PREVIOUS", proof.companies.digest(base))
+    pairs = [item.trace.pair for item in case["observations"] if item.source == sheets.KEY]
+    confirmed = set(pairs[:25])
+    monkeypatch.setattr(sheets, "_confirmed", lambda *_: confirmed)
+    args = [case[k] for k in ("targets", "supplement", "observations", "profiles", "vetoes", "masked")]
+    raw, receipt = sheets.project(None, base, [], *args)
+    assert receipt["count"] == 68 and sheets.complete(receipt) and not proof.complete_projection(receipt)
+    rows = json.loads(raw)["observations"]
+    assert {r["name"] for r in rows if r["observed_on"] == "2026-12-28"} == {n for n, _ in confirmed}
+    assert all(r.keys() == {"name", "role", "authority", "observed_on", "source_url"} for r in rows)
+    assert proof.assess(**case) == WHOLE
+    case["masked"].add(sheets.KEY)
+    with pytest.raises(ValueError):
+        sheets.project(None, base, [], *args)
+    case["masked"].clear()
+    confirmed.intersection_update(pairs[:9])
+    with pytest.raises(ValueError):
+        sheets.project(None, base, [], *args)
