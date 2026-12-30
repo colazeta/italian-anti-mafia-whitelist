@@ -297,3 +297,11 @@ dal supplemento originale e verificarne l'impronta integrale. Conservare
 gli estremi esatti del numero anche in presenza di spazi esterni. La
 consegna documentale privata usa il supplemento congelato separato. Un
 errore del censimento lascia il job incompleto e vieta il rilascio.
+
+Il [secondo tentativo](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52806643009/job/163457481089)
+ha confermato l'impronta integrale dei valori di Terni e preparato 294
+schede. Il saldo fiscale ha impedito il rilascio. Separare le celle intere
+dalle sequenze certificate con un solo numero distinto. Conservare tutte
+le ripetizioni, senza classificare la sequenza come campo singolo. Ogni
+gruppo non divulgabile rimane per intero nel saldo precedente. Rieseguire
+la consegna su 210 e richiedere lo stesso prodotto da 294 prima del rilascio.

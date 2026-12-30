@@ -107,8 +107,56 @@ def _whole(selected, fields):
     return result
 
 
+def _numeric_sequence(selected, fields):
+    """Preserve every verified occurrence of a single distinct numeric value.
+
+    The receipt covers the entire sequence, including exact raw offsets.
+    Repetition in a cell is not evidence of a role or of a single whole
+    field. Never select one of several different literals.
+    """
+    result = list(selected)
+    for field in fields:
+        i = field["ordinal"] - 1
+        row = selected[i]
+        raw = row["identifier_field_raw"]
+        tokens = [part["raw_value"] for part in field["literals"]]
+        if len(set(tokens)) != 1 or not companies.valid_number(tokens[0]):
+            continue
+        _require("fiscal_hold" not in row and "identifiers" not in row
+                 and field["literals"] == [dict(start=m.start(), end=m.end(), raw_value=m.group())
+                                            for m in fiscal.TOKEN.finditer(raw)])
+        candidate = dict(row, identifiers=tokens)
+        counts = fiscal.measure([candidate])
+        if not counts["confirmed_single"] and not counts["conflicts"] and not counts["multiple"]:
+            result[i] = candidate
+    return result
+
+
+def _balanced(selected, fields):
+    # Apply the disclosure limits independently to the two disjoint
+    # cohorts. No partial sampling and no suppressed count in a log.
+    whole = _whole(selected, fields)
+    other = _numeric_sequence(selected, fields)
+    n = fiscal.measure(whole)["structured"]
+    m = fiscal.measure(other)["structured"]
+    _require(n == fiscal.measure(whole)["confirmed_single"]
+             and fiscal.measure(other)["confirmed_single"] == 0
+             and not any("identifiers" in a and "identifiers" in b for a, b in zip(whole, other, strict=True)))
+    if not 10 <= n <= 335:
+        whole, n = selected, 0
+    if not 10 <= m <= 335-n:
+        other, m = selected, 0
+    updated = [a if "identifiers" in a else b for a, b in zip(whole, other, strict=True)]
+    counts = fiscal.measure(updated)
+    _require(counts["confirmed_single"] == n and counts["structured"] == n+m
+             and counts["valid_rows"] == 358 and counts["recoverable"] == 358-n-m
+             and counts["raw_only"] == 365-n-m and not counts["conflicts"]
+             and counts["held_formula"] == 4 and counts["held_conflict"] == 12)
+    return updated
+
+
 def national(store, current, supplement, inputs):
-    """Reuse the verified grid. Only whole numeric D cells enter the aggregate."""
+    """Reuse the verified grid. Keep single cells and verified sequences distinct."""
     if companies.digest(companies.encode(current)) != members.national.SELECTION:
         return supplement
     (raw, grid), = inputs
@@ -122,11 +170,6 @@ def national(store, current, supplement, inputs):
     # The receipt is content-addressed. Verify the replay directly against
     # the complete digest, as retain() did before its successful readback.
     _require(companies.digest(companies.encode(payload)) == LITERALS)
-    updated = _whole(selected, fields)
-    counts = fiscal.measure(updated)
-    n = counts["structured"]
-    _require(n == counts["confirmed_single"] and 10 <= n <= 335 and counts["valid_rows"] == 358
-             and counts["recoverable"] == 358-n and counts["raw_only"] == 365-n
-             and counts["held_formula"] == 4 and counts["held_conflict"] == 12)
+    updated = _balanced(selected, fields)
     it = iter(updated)
     return [next(it) if r["authority_key"] == "terni" else r for r in supplement]
