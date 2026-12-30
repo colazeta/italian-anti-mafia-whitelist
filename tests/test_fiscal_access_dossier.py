@@ -406,3 +406,88 @@ def test_synthetic_pdf_requires_independent_rectangles_and_exact_name(monkeypatc
         field, = review.fields[code]
         assert field.location == ((pin["sha256"], 1, 1, 2), (0, 1, 2))
         assert field.day == "2026-12-01"
+
+
+@pytest.mark.parametrize("change", ["plain", "repeat", "conflict", "formula", "hidden", "outside", "note"])
+def test_terni_members_recover_coordinates_without_resolving_holds(change, monkeypatch):
+    import depth_terni as reader
+    import fiscal_workbooks as books
+    import terni_members as links
+
+    monkeypatch.setattr(reader, "_PREVIOUS", 1)
+    code = number(55)
+    source = links.SOURCE
+    item = dict(source_key=source, authority_key="terni", population_scope="listed",
+                sha256=reader.DIGEST, reference_date="2026-12-21")
+    review = audit._Review({source: item}, [(source, NAME, code, "source_review")])
+    tab = openpyxl.Workbook().active
+    tab["A10"] = "Foglio"
+    tab.append(["Ragione Sociale", "Sede Legale", "", "Codice Fiscale",
+                "Data Iscrizione", "Data Scadenza", "Stato"])
+    row = [NAME, "Test", None, code, datetime(2026, 6, 3), datetime(2027, 6, 3), None]
+    tab.append(row)
+    if change != "plain":
+        tab.append(row)
+    if change == "conflict":
+        tab["D13"] = number(56)
+    if change == "formula":
+        tab["D13"] = "=D12"
+    if change == "hidden":
+        tab.row_dimensions[13].hidden = True
+    if change == "note":
+        tab["G13"] = "Rinnovo"
+    if change == "outside":
+        tab["E13"] = None
+    monkeypatch.setattr(reader, "_LAST", tab.max_row)
+    out = BytesIO()
+    tab.parent.save(out)
+    grids, members = [], []
+    audit._workbook(out.getvalue(), item, review, membership=grids)
+    rows, formulas, physical, hidden = grids[0]
+    groups = books.terni_groups(rows, formulas, physical, members=members)
+    assert groups == books.terni(out.getvalue())
+    assert members == ([[12]] if change in ("plain", "outside") else [[12, 13]])
+    if change in ("formula", "conflict"):
+        assert groups["listed"][0][1] is getattr(books, change.upper()+"_HOLD")
+    else:
+        record = dict(name=NAME, identifier_field_raw=code)
+        status = links._evidence(review, record, members[0], rows, hidden)
+        assert status == {"plain": "privacy_review", "repeat": "same_rows_held"}.get(change, "held")
+        if change == "repeat":
+            assert review.reason(code, {}) == "physical_review"
+
+
+def test_terni_private_membership_roundtrip_and_selection_drift():
+    from test_recover_five_cells import Store
+    import terni_members as links
+    import fiscal_workbooks as books
+
+    pin, = books.pins("terni")
+    item = dict(source_key=links.SOURCE, authority_key="terni", population_scope="listed",
+                sha256=pin["sha256"], reference_date=pin["observed_on"], presences=383,
+                date_basis="observation", register_key="terni-white-list", authority_name="Synthetic",
+                source_url=pin["url"], coverage="documentary_only", digest_basis="raw")
+    review = audit._Review({links.SOURCE: item}, [])
+    rows = {i: ("Private "+str(i), "Seat", None, number(i), datetime(2026, 6, 1),
+                datetime(2027, 6, 1), None) for i in range(12, 395)}
+    for i in range(12, 24):
+        rows[i+383] = (*rows[i][:3], number(i+383), *rows[i][4:])
+    physical = {(i, j): row[j-1] for i, row in rows.items() for j in (1, 2)}
+    grid = (rows, {(i, 4) for i in range(24, 28)}, physical, set())
+    selected = books.project("terni", [item], books.terni_groups(*grid[:3]),
+                             {"listed": dict(pin, day=pin["observed_on"])})
+    key = audit.fiscal.key(item)
+    payload = links.recover(grid, review, {key: selected}, [item])
+    assert payload["private_review"] == []
+    assert payload["links"][0] == dict(ordinal=1, workbook_rows=[12, 395], review="conflict")
+    assert payload["links"][12]["review"] == "formula"
+    assert "Private " not in json.dumps(payload)
+    store = Store()
+    for attempt in range(2):
+        receipt = links.retain(store, payload)
+        assert receipt["reused"] is bool(attempt)
+        assert receipt["occurrences"] == 395 and receipt["observations"] == 383
+        assert receipt["publications"] == 0 and "links" not in receipt
+    assert len(store.creations) == 1
+    with pytest.raises(ValueError):
+        links.recover(grid, review, {key: selected[::-1]}, [item])

@@ -456,7 +456,7 @@ def _terni_hidden(raw):
     return hidden
 
 
-def _workbook(raw, item, review):
+def _workbook(raw, item, review, *, membership=None):
     import depth_novara as novara
     import depth_terni as terni
 
@@ -467,6 +467,8 @@ def _workbook(raw, item, review):
         first = [tuple(physical.get((i, j)) for j in range(1, 8)) for i in range(1, 12)]
         header = _header(first, role)
         hidden = _terni_hidden(raw) | {i for i, _ in formulas}
+        if membership is not None:
+            membership.append((rows, formulas, physical, hidden))
         bound = header is not None and header[1] == (0, 3, 4) and header[0]+1 not in hidden
         for i, row in rows.items():
             loc = item["sha256"], 1, i
@@ -566,17 +568,19 @@ def _plan(targets):
     return plan
 
 
-def _physical(store, plan, review):
+def _physical(store, plan, review, *, terni=None):
     # Read a counterpart from the same 18-series selection only as a veto.
     areas = {review.targets[k]["authority_key"] for k, _, _ in review.pairs.values()}
     for key, pins in plan.items():
         item = review.targets[key]
         area = item["authority_key"]
-        if area not in areas:
+        if area not in areas and not (area == "terni" and terni is not None):
             continue
         for pin in pins:
             raw = _original(store, pin)
-            if area == "la-spezia":
+            if area == "terni" and terni is not None:
+                _workbook(raw, item, review, membership=terni)
+            elif area == "la-spezia":
                 _html(raw, item, review)
             elif area in ("novara", "terni"):
                 _workbook(raw, item, review)
@@ -612,7 +616,7 @@ def _summary(counts):
     return {k: counts[k] if k in visible or not counts[k] else None for k in OUTCOMES}
 
 
-def run(store, path, current, supplement):
+def run(store, path, current, supplement, *, terni_transfer=None):
     """Called after the same protected replay. Never expose a row or a partial result."""
     fixed = dict(publication_approved=False, decision_only_cards=None, recoverable_cards=None, writes=0)
     previous = logging.root.manager.disable
@@ -630,11 +634,20 @@ def run(store, path, current, supplement):
             del index
             stage = "receipts"
             dates = _dates(store, targets, groups)
-            del groups
             stage = "sources"
-            _physical(store, plan, review)
+            if terni_transfer is None:
+                del groups
+                _physical(store, plan, review)
+            else:
+                grids = []
+                _physical(store, plan, review, terni=grids)
             stage = "assessment"
             outcomes = _summary(review.classify(dates))
+            if terni_transfer is not None:
+                import terni_members
+                stage = "members"
+                grid, = grids
+                terni_transfer.append(terni_members.recover(grid, review, groups, current))
             return dict(fixed, status="compared", rows=len(reviews), selected=2401, series=len(targets),
                         national_series=188, detailed=85088, receipt_rows=266, **QUEUES, outcomes=outcomes)
     except (Exception, SystemExit):
