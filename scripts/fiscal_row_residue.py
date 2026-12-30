@@ -386,10 +386,12 @@ def _sector_anchor(page, tables, words, item, record):
     return field
 
 
-def _sector_checks(pdf, source, records, targets):
+def _sector_checks(pdf, source, records, targets, *, members_out=None):
     """Account for all members, not just the first occurrence of an identifier."""
     keys = Counter(_record_key(source, r) for r in records)
     groups = _asti_members(pdf) if source == ASTI else _sector_members(pdf, source)
+    if members_out is not None:
+        members_out.extend(item for members in groups.values() for item in members)
     result, pages = {}, defaultdict(list)
     for loc, record in targets.items():
         key = _record_key(source, record)
@@ -424,7 +426,7 @@ def _sector_checks(pdf, source, records, targets):
     return result
 
 
-def _proposals(body, cfg, records, mapping, targets, attempted):
+def _proposals(body, cfg, records, mapping, targets, attempted, *, members_out=None):
     key = cfg["source_key"]
     signature = (lambda r: fields._identity(r, fields.ENTRY)) if key == ANCONA else (
         lambda r: grid._signature(key, r))
@@ -444,7 +446,8 @@ def _proposals(body, cfg, records, mapping, targets, attempted):
                 result = _gorizia(pdf, records, targets)
             else:
                 _require(len(pdf.pages) == grid.SOURCES[key].pages)
-                result = _sector_checks(pdf, key, records, targets)
+                options = {} if members_out is None else dict(members_out=members_out)
+                result = _sector_checks(pdf, key, records, targets, **options)
     return {**declined, **result}
 
 
@@ -499,7 +502,7 @@ def _confirm(body, key, proposals, mapping):
     return improved, held
 
 
-def measure(path, cfg, records, mapping, report, attempted):
+def measure(path, cfg, records, mapping, report, attempted, *, sections=False):
     """No map crosses the worker boundary. No third pass before the complete v2 commitment."""
     key = cfg["source_key"]
     n, prior = RESIDUE[key]
@@ -517,13 +520,21 @@ def measure(path, cfg, records, mapping, report, attempted):
         count = Counter(profiles._selected(r) for r in records)
         _require(all(count[profiles._selected(r)] == n for r in targets.values()))
         return dict(added=0, held={"repeated_signature": n}, mapping_sha256=prior)
-    proposals = _proposals(body, cfg, records, mapping, targets, attempted)
+    options = {}
+    if sections:
+        import fiscal_row_sections as sets
+        if key in sets.SCOPE:
+            options["members_out"] = []
+    proposals = _proposals(body, cfg, records, mapping, targets, attempted, **options)
     _require(proposals.keys() == targets.keys())
     improved, held = _confirm(body, key, proposals, mapping)
     changes = {loc for loc, item in improved.items() if mapping[loc] != item}
     _require(improved.keys() == mapping.keys() and changes <= targets.keys() and _digest(mapping) == prior)
     _require(len(changes) + held.total() == n)
-    return dict(added=len(changes), held=dict(held), mapping_sha256=_digest(improved))
+    delta = dict(added=len(changes), held=dict(held), mapping_sha256=_digest(improved))
+    if options:
+        delta["sections"] = sets.measure(body, key, records, improved, proposals, options["members_out"])
+    return delta
 
 
 def finish(reports, validate):
