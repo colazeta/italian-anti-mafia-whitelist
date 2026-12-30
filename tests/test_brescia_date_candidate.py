@@ -56,7 +56,7 @@ class BresciaDateCandidateTests(TestCase):
         self.cfg["sha256"] = hashlib.sha256(self.path.read_bytes()).hexdigest()
         return ("brescia-listed", "2026-12-22", self.cfg["sha256"])
 
-    def test_candidate_pin_never_grants_production_access(self):
+    def test_reviewed_pin_alone_never_grants_production_access(self):
         pin = reader._LISTED_DATE_CANDIDATE
         self.assertEqual(
             pin,
@@ -67,9 +67,11 @@ class BresciaDateCandidateTests(TestCase):
             ),
         )
         cfg = dict(self.cfg, sha256=pin[2])
-        with self.assertRaisesRegex(RuntimeError, "no reviewed workbook"):
-            reader.parse_brescia_listed(self.path, cfg)
         self.workbook()
+        with self.assertRaisesRegex(ValueError, "Unbound workbook"):
+            reader.parse_brescia_listed(self.path, cfg)
+        with self.assertRaisesRegex(RuntimeError, "no reviewed workbook"):
+            reader.parse_brescia_listed(self.path, self.cfg)
         with self.assertRaisesRegex(ValueError, "Unbound workbook"):
             reader.measure(self.path, cfg)
         with self.assertRaisesRegex(RuntimeError, "unreviewed date typography"):

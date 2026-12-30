@@ -146,7 +146,7 @@ def _source_date(value: Any, *, reviewed_malformed: frozenset[str], allow_blank:
 _DECEMBER_LISTED = "f2eb5b454dbd6d761fff1a44153c2c75fe9cabdc8f7ab7fe19f9fc6913ff0730"
 
 # The successor may quarantine opaque cells in labelled date columns during
-# measurement only. The one missing expiry is checked against the complete
+# audited parsing only. The one missing expiry is checked against the complete
 # physical profile before returning any result. Status wording stays strict.
 _LISTED_DATE_CANDIDATE = (
     "brescia-listed", "2026-12-22",
@@ -374,7 +374,7 @@ def _listed_rows(path: Path, *, audit=None, cfg=None) -> tuple[list[dict[str, An
             expiry_value = listing_value
             listing_value = original_identifier_cell
 
-        # Only the exact 22 December candidate, in private measurement.
+        # Only the exact 22 December workbook, with profile validation.
         # A missing expiry must remain empty and cannot borrow a peer date.
         missing_expiry = (opaque_only and bool(name and _strict_identifiers(identifier_raw))
                           and bool(_clean(listing_value)) and not _clean(expiry_value))
@@ -789,6 +789,10 @@ _REVIEWED_EDITIONS = {
         "3d20687770b614e65a861599aeb96dc574fc8b5b703f508ea07d6b98c2abebf6",
     ("brescia-applicants", "2026-12-15", "eb08f4d579cae4416d7015d7b4f53250764e505fbf942555ba2c70b72537d8c6"):
         "267570ec168012698fc275bd4d1e615770a15bae7c9cf7c9a03949a9ec40c67d",
+    ("brescia-applicants", "2026-12-22", "5fd71c724e4714e417a8901d3af8c5f3b70f73b16bfbfb7baadba3b2c52c3663"):
+        "d90d88b07c72166a5f28ac27a7796033150c4c127e2455779ef98ddefd898695",
+    ("brescia-listed", "2026-12-22", "77e3f9df6c455caf06aee43555124efc2ddb8c75ebfabdf282446c2f2c73f8ad"):
+        "9ef5acaa15d0a953c1579c17b6070c28d1cc764629e046f9c950967ffc35eba0",
 }
 
 
