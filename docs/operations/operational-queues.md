@@ -778,3 +778,23 @@ Conservare anche le versioni precedenti e riesaminare il pacchetto di binding.
 La coorte persistente passa da 42 a 43. La coda estesa include già la coppia
 nelle sue 47 versioni. Nessuna verifica documentale, validazione nazionale
 o pubblicazione attribuita alla nuova coppia.
+
+## 30 dicembre 2026, giro serale
+
+Il [censimento verificato](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52853075246/job/163616207820)
+e la [coda](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52855145794/job/163622377741)
+concordano sulle quattro impronte delle [due coppie](edition-cohorts/2026-12-30-evening.json).
+Padova alle 22:18 UTC ha contenuti diversi senza data esplicita in entrambi i ruoli.
+Riesaminare il binding senza trasferire il lettore dell'11 dicembre. A Viterbo alle
+22:23 UTC la data candidata delle domande compare solo nel margine e il confronto
+delle iscritte resta non verificato. Gli orari indicano acquisizioni complete.
+Coorti persistenti da 43 a 45, già comprese nelle 49 versioni della coda estesa.
+Nessun passaggio di prodotto.
+
+Per Bergamo (#723, fase 1b) confrontare i rettangoli delle parole dei due lettori
+solo nelle celle discordanti. Ogni fascia discordante conta una volta. Distinguere
+assenza di attraversamenti del bordo, attraversamento con interni uguali o con
+interni diversi. Il contatto esatto non è un attraversamento. Due interni vuoti
+possono coincidere. Nessuna di queste classi modifica il testo, risolve da sola
+una discordanza o certifica il tracciato. Ricontrollare la quadratura per ruolo
+sommando gli accordi e le tre classi e confrontando con le fasce occupate.

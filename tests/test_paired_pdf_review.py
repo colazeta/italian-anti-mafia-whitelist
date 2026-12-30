@@ -68,3 +68,29 @@ def test_second_reader_namespace_and_position(review,monkeypatch):
     monkeypatch.setattr(review.subprocess, 'run', lambda *args,**kwargs: SimpleNamespace(stdout=xml))
     page, = review._poppler(b'fixture')
     assert review._words(page) == [dict(x0=1,x1=3,top=2,bottom=4,text='sample')]
+
+
+@pytest.mark.parametrize('x0,x1,top,bottom,other_text,outcome', [
+    (25, 190, 118, 126, 'other', 'disagree_no_crossing'),
+    (179, 191, 118, 126, '', 'disagree_equal_interiors'),
+    (40, 90, 112, 120, 'other', 'disagree_distinct_interiors'),
+    (40, 90, 150, 158, '', 'disagree_equal_interiors'),
+])
+def test_disagreement_is_one_private_band_not_an_agreement(
+        review, x0, x1, top, bottom, other_text, outcome):
+    primary = [dict(x0=x0, x1=x1, top=top, bottom=bottom, text='private')]
+    other = [dict(x0=40, x1=90, top=118, bottom=126, text=other_text)] if other_text else []
+    page = SimpleNamespace(height=595, extract_words=lambda **kwargs: primary)
+    counts = Counter()
+    assert review._positioned(page, other, 'applicant', 1, counts) == 1
+    assert counts['agree_all_cells'] == 0
+    assert {k: v for k, v in counts.items() if k.startswith('disagree_')} == {outcome: 1}
+    assert 'private' not in json.dumps(counts)
+
+
+def test_two_disputed_cells_count_once_and_touching_is_not_crossing(review):
+    primary = [dict(x0=x, x1=x+10, top=160, bottom=165, text='private') for x in (180, 190)]
+    page = SimpleNamespace(height=595, extract_words=lambda **kwargs: primary)
+    counts = Counter()
+    assert review._positioned(page, [], 'listed', 1, counts) == 1
+    assert counts['disagree_no_crossing'] == counts['one_reader_only'] == 1
