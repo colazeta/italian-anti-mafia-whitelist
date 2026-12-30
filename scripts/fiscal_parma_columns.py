@@ -206,7 +206,7 @@ def _overlap(one, two):
     return shared
 
 
-def run(store):
+def run(store, *, observer=None):
     reports, views, failed = {}, {}, set()
 
     def compare(label, role, raw, grid):
@@ -214,6 +214,8 @@ def run(store):
         try:
             require(key not in reports)
             reports[key], views[key] = analyse(raw, grid, PINS[key])
+            if observer is not None:
+                observer(label, role, raw, grid)
         except (Exception, SystemExit):
             failed.add(key)
 

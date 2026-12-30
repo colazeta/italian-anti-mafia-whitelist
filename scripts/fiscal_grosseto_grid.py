@@ -683,6 +683,7 @@ def main():
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
         if (event["repository"]["full_name"] != repo or event["ref"] != "refs/heads/main"
                 or event["after"] != os.environ["GITHUB_SHA"]
+                or "[grosseto-notes]" in event["head_commit"]["message"].casefold()
                 or event["head_commit"]["message"].count(marker) != 1
                 or event["head_commit"]["message"].split().count(marker) != 1):
             return 1

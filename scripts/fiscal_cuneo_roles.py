@@ -168,20 +168,21 @@ def _validate(value):
     return value
 
 
-def _measure(blobs):
+def _measure(blobs, *, observer=None):
     from fiscal_cuneo_fields import compare, extract
 
     _check(blobs)
     docs = {}
     for role in ROLES:
         count, expected = GRIDS[role]
-        docs[role], layout = extract(blobs[role], role, count)
+        options = {} if observer is None else {"observer": observer}
+        docs[role], layout = extract(blobs[role], role, count, **options)
         if digest(layout) != expected:
             return "grid_drift"
     return _validate(compare(docs, blobs["landing"], urls, SELECTED, OBSERVED))
 
 
-def _child():
+def _child(*, reader=None):
     import resource
 
     resource.setrlimit(resource.RLIMIT_AS, (1024 * 1024**2,) * 2)
@@ -195,7 +196,7 @@ def _child():
         blobs = {name: sys.stdin.buffer.read(size) for name, (size, _) in BLOBS.items()}
         if sys.stdin.buffer.read(1):
             raise ValueError("Trailing input")
-        result = _measure(blobs)
+        result = (reader or _measure)(blobs)
     print(json.dumps(result, sort_keys=True))
 
 

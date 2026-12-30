@@ -13,6 +13,7 @@ STATE = "2c4fe9b0f3f92e2a49f594d33f7b9dbbf066bd7a"
 OBSERVED = "2026-12-22"
 INPUTS = "eabb779501e5de1cd261bc84c92d2ff2a1ea2abf666492bb8b1b32c717bf038f"
 MARKER = "[prato-roles]"
+RECONCILIATION = "[prato-reconciliation]"
 REPOSITORY = "colazeta/italian-anti-mafia-whitelist"
 ROLES = ("listed", "applicant")
 MIME = {"listed": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -144,7 +145,7 @@ def _validate(data):
     return data
 
 
-def _child():
+def _child(*, reader=None):
     import resource
 
     resource.setrlimit(resource.RLIMIT_AS, (768 * 1024**2,) * 2)
@@ -164,8 +165,11 @@ def _child():
     _check(meta, chunks)
     logging.disable(logging.CRITICAL)
     with open(os.devnull, "w") as stream, redirect_stdout(stream), redirect_stderr(stream):
-        from fiscal_prato_cells import compare
-        result = _validate(compare(meta, chunks, OBSERVED))
+        if reader is None:
+            from fiscal_prato_cells import compare
+            result = _validate(compare(meta, chunks, OBSERVED))
+        else:
+            result = reader(meta, chunks)
     print(json.dumps(result, sort_keys=True))
 
 
@@ -224,7 +228,7 @@ def main():
         message = event["head_commit"]["message"]
         if (event["repository"]["full_name"] != REPOSITORY or event["ref"] != "refs/heads/main"
                 or event["after"] != os.environ["GITHUB_SHA"] or message.count(MARKER) != 1
-                or MARKER not in message.split()
+                or MARKER not in message.split() or RECONCILIATION in message.casefold()
                 or subprocess.check_output(["git", "rev-parse", "HEAD"], timeout=10).decode().strip() != event["after"]):
             return 1
         with open(os.devnull, "w") as stream, redirect_stdout(stream), redirect_stderr(stream):

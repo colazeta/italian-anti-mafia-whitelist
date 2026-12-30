@@ -113,3 +113,47 @@ per un ruolo le relative differenze restano non disponibili.
 Il controllo non registra nuovi legami fra documento e serie, non aggiorna
 il selettore, non scrive sul deposito e non attribuisce date o titoli
 amministrativi. Il ripristino avviene tramite PR sul solo controllo.
+
+## Confronto delle occorrenze con nota priva di classificazione
+
+Nel [secondo controllo](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52475651156/job/162337617864)
+del 29 dicembre 2026, tentativo 1, revisione
+`8560d1f46927f46ff9e9f8845810ef8c4956f311`, sono state misurate le quattro
+griglie. Tutte contengono impostazioni di stampa. Entrambi i lettori
+storici coincidono. Le domande hanno 35 e 32 occorrenze settoriali, 28
+identiche. Delle 768 righe settoriali delle iscritte candidate, 761 superano
+il controllo. Per le altre sette il vocabolario della nota è insufficiente.
+Il job ha dato esito negativo. La pagina conferma i due ruoli ma resta
+senza data d'edizione esplicita.
+
+Il [controllo successivo](../../scripts/fiscal_grosseto_notes.py) preserva
+questo esito. Usare il solo marcatore `[grosseto-notes]` nel job
+`review-914` per il confronto di Grosseto. Se è presente anche
+`[grosseto-grid]`, i due comandi si fermano prima di aprire il deposito.
+Sui cinque oggetti letti una volta ciascuno, il riepilogo JSON completo
+di #1055 deve coincidere con l'impronta SHA-256
+`d1b3db1c219baec6e55e74c74ac2444332802f5cb0afd34cd7594384730a56be`
+della serializzazione UTF-8 a chiavi ordinate, senza spazi superflui.
+
+Su entrambe le versioni delle iscritte si controllano di nuovo contenuto
+e tipo delle celle XML rispetto a openpyxl. Una seconda scansione usa
+gli indirizzi delle dieci intestazioni e le due righe non vuote che le
+precedono per ricostruire gli intervalli dati. Ogni occorrenza ammessa
+dal primo lettore deve ricomparire nella stessa sezione, alla riga esatta,
+con tutti gli attributi del gruppo. Per ognuna delle sette note si
+controllano a parte le sei celle precedenti. Il testo della nota resta
+nella settima cella, senza assegnazione di stato. Si confrontano i
+multinsiemi per sezione e per sequenza delle sette celle tipizzate, incluse
+ripetizioni e spazi. L'intersezione riguarda occorrenze documentali.
+Non misura identità, nuovi ingressi o cessazioni.
+
+Il riepilogo `grosseto_notes` esce solo dopo il riscontro di tutte le 762
+e 768 occorrenze. L'intera ripartizione è oscurata quando un gruppo o
+un complemento, anche rispetto alle 761 già classificate, è inferiore a
+dieci. Il successo attesta la copertura fisica. Rimangono fermi il veto
+sulla classificazione di stato, la data non determinata e i vincoli di
+pubblicazione. Nessuna scrittura o acquisizione esterna.
+
+```sh
+python -m pytest -q tests/test_fiscal_grosseto_grid.py tests/test_fiscal_grosseto_notes.py
+```

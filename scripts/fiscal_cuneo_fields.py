@@ -261,7 +261,7 @@ class Reading:
     pages: int = 0
 
 
-def _page(doc, words, width, height):
+def _page(doc, words, width, height, *, observer=None):
     doc.pages += 1
     page = doc.pages
     lines = _lines(words, page, width, height)
@@ -293,6 +293,7 @@ def _page(doc, words, width, height):
             intro.append(line)
         else:
             body.append(line)
+    continuation = False
     if intro:
         title = _fold(" ".join(l.text for l in intro))
         if "elenco" in title and "whitelist" in title:
@@ -307,15 +308,18 @@ def _page(doc, words, width, height):
                 or DATES.search(l.text) for l in intro)
                 or page > 1 and not re.search("prefettura|ministero|elenco", title)):
             doc.concerns.add("continuation")
+            continuation = True
     heads = [i for i, line in enumerate(body) if _anchor(line)]
     for start, end in zip(heads, heads[1:] + [len(body)]):
         if _anchor(body[start]) != doc.role:
             doc.concerns.add("foreign")
             continue
         doc.positions.append(_position(doc, body[start:end]))
+    if observer is not None:
+        observer(doc, width, height, tuple(intro), tuple(body), continuation)
 
 
-def extract(raw, role, count):
+def extract(raw, role, count, *, observer=None):
     if role not in {"applicant", "listed"} or type(count) is not int or not 1 <= count <= 146:
         raise ValueError("Unknown format")
     first, other = (Reading(sha256(raw).hexdigest(), role) for _ in range(2))
@@ -332,8 +336,8 @@ def extract(raw, role, count):
             grid = [len(row.cells) for table in page.find_tables() for row in table.rows]
             rows.append(len(grid))
             widths.update(str(n) for n in grid)
-            _page(first, page.extract_words(x_tolerance=2, y_tolerance=3), page.width, page.height)
-            _page(other, peer.words, peer.width, peer.height)
+            _page(first, page.extract_words(x_tolerance=2, y_tolerance=3), page.width, page.height, observer=observer)
+            _page(other, peer.words, peer.width, peer.height, observer=observer)
             page.close()
     return (first, other), [rows, dict(widths)]
 
