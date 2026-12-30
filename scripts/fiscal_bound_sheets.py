@@ -31,6 +31,10 @@ def _comparison(targets, groups):
             if "fiscal_hold" not in row:
                 name, value = record["name"], record["identifier_field_raw"]
                 code = value
+                if source["authority_key"] in ("terni", "novara"):
+                    plain = value.strip(" \t\r\n\xa0")
+                    if companies.valid_number(plain):
+                        code = plain
                 if source["authority_key"] == "verona" and value.startswith("IT"):
                     if not (companies.valid_number(value[2:]) and record.get("identifiers") == [value[2:]]):
                         rows.append(record)

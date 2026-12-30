@@ -290,3 +290,10 @@ anche la cella originale con prefisso. A Rovigo gli spazi esterni ai
 valori Word non cambiano la sequenza interna. A Terni servono intestazioni
 distinte e una sola riga del gruppo. Nessuna pubblicazione automatica.
 Verificare il prodotto intero prima del rilascio, preservando la base.
+
+Il [primo tentativo](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52803802893/job/163447782928)
+si è fermato sulla misura aggiuntiva di Terni. Ricostruire la ricevuta
+dal supplemento originale e verificarne l'impronta integrale. Conservare
+gli estremi esatti del numero anche in presenza di spazi esterni. La
+consegna documentale privata usa il supplemento congelato separato. Un
+errore del censimento lascia il job incompleto e vieta il rilascio.
