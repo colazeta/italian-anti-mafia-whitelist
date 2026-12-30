@@ -41,10 +41,10 @@ async function checkConsultation(browser){
     {...document,source_key:listed,population_scope:'listed',presences:285,sha256:'35fe57e8f4da03f8d8cbcd9b1179054e53e791bed525f15c07acc7863eae289e'},
     {...document,source_key:request,population_scope:'applicant',presences:42,sha256:'0988720bb88b16929362a4ed10e317cf386b079e6d5206430dd374d97331d2aa'}
   ]};
-  const minimal={schema_version:1,corporate:238,minimal:117,series:{
+  const minimal={schema_version:1,corporate:322,minimal:33,series:{
     ...Object.fromEntries(indexed.map(s=>[s.key,{date:s.date,cells:{}}])),
-    [listed]:{date,cells:{documented_listing:117}},[request]:{date,cells:{}}},
-    consultation:{sha256:'75685aa798c54ee1b189c3b7ac10eecc4d05bf1086c88026f879eca24458db87',counts:{[listed]:168,[request]:42}}};
+    [listed]:{date,cells:{documented_listing:33}},[request]:{date,cells:{}}},
+    consultation:{sha256:'cca414450dec0867849e4ffa2c76c57c50cdba85b627494203d1979ed3df57ad',counts:{[listed]:252,[request]:42}}};
   const data=new Map([['companies',{schema_version:1,series:indexed}],['presenze',national],['minime',minimal],['robots',{robots:[]}]]
     .map(([key,value])=>[new URL('data/'+key+'.json',url).href,value]));
   let errors=0;
@@ -69,8 +69,8 @@ async function checkConsultation(browser){
   await page.locator('#national-authority').selectOption('all');
   await page.locator('#pos-extra > summary').click();
   const kind=page.locator('#pos-kind');
-  for(const [selection,totals] of [['consultation','210 presenze · 2 righe'],['minimal','117 risultati'],
-      ['company','28 risultati'],['all','355 presenze · 147 righe']]){
+  for(const [selection,totals] of [['consultation','294 presenze · 2 righe'],['minimal','33 risultati'],
+      ['company','28 risultati'],['all','355 presenze · 63 righe']]){
     await kind.selectOption(selection);
     assert.equal(await page.locator('#pos-count').getAttribute('title'),totals);
   }
@@ -80,12 +80,12 @@ async function checkConsultation(browser){
   assert.ok(await page.locator('#company-csv').isDisabled());
   await page.locator('#pos-query').clear();
   await page.locator('[data-sort="authority backward"]').click();
-  // Traverse both documentary groups, including the 117 expanded rows.
+  // Traverse both documentary groups, including the 33 expanded rows.
   await page.locator('#pos-list summary').nth(23).click();
   const dialog=page.locator('dialog.dossier[open]');
   await dialog.locator('[data-next]').click();
   assert.equal(await dialog.locator('.file-footer small').innerText(),'25 di 28');
-  assert.equal(await page.locator('#pos-page').inputValue(),'6');
+  assert.equal(await page.locator('#pos-page').inputValue(),'3');
   await dialog.locator('[data-prev]').click();
   assert.equal(await dialog.locator('.file-footer small').innerText(),'24 di 28');
   await page.keyboard.press('Escape');
@@ -98,7 +98,7 @@ async function checkConsultation(browser){
     (n,m)=>m.consultation.counts.extra=10,
     (n,m)=>m.series[listed].cells.documented_listing++,
     (n,m)=>{m.consultation.counts[request]=41;m.series[request].cells.documented_request=1;
-      m.consultation.counts[listed]=169;m.series[listed].cells.documented_listing=116},
+      m.consultation.counts[listed]=253;m.series[listed].cells.documented_listing=32},
     n=>n.series.at(-1).sha256='a'.repeat(64),
     n=>n.series.at(-1).population_scope='listed',
     (n,m)=>{delete m.consultation.counts[request]}

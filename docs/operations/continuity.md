@@ -305,3 +305,11 @@ dalle sequenze certificate con un solo numero distinto. Conservare tutte
 le ripetizioni, senza classificare la sequenza come campo singolo. Ogni
 gruppo non divulgabile rimane per intero nel saldo precedente. Rieseguire
 la consegna su 210 e richiedere lo stesso prodotto da 294 prima del rilascio.
+
+La [rilettura del 30 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52809111854/job/163465956500)
+conferma la ricevuta di 294 e 311 campi strutturati a Terni. Sono sequenze
+fiscali private, senza attribuzione di tipo o promozione a singole celle.
+La [sesta decisione](../publication/consultazione/2026-12-30-celle.md)
+estende di 84 schede il solo HTML per elenco. Riconciliare le sette pagine
+precedenti byte per byte e le aggiunte per ruolo. Per il ritiro riesaminare
+le componenti di #1096 e mantenere le prove di origine.
