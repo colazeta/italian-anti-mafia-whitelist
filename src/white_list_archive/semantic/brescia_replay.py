@@ -813,11 +813,21 @@ def run(path):
         supplement.extend(added)
         print("Documentary verified", area, json.dumps(result, sort_keys=True))
     field_source, markers = _field_source(store)
+    trusted = os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main"
+    commit = (json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}) if trusted else {}
+    message = commit.get("message", "")
+    terni_input = None
+    if "[terni-literals]" in message.split():
+        _bound_markers(message, "[terni-literals]")
+        if message.count("[") != 1 or message.count("]") != 1:
+            raise SystemExit("Require the isolated Terni request")
+        terni_input = []
     import fiscal_workbooks
     for area in fiscal_workbooks.READERS:
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-                added = fiscal_workbooks.replay(field_source, area, current)
+                options = dict(terni_input=terni_input) if area == "terni" and terni_input is not None else {}
+                added = fiscal_workbooks.replay(field_source, area, current, **options)
         except Exception as exc:
             import traceback
             lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
@@ -826,9 +836,6 @@ def run(path):
             continue
         supplement.extend(added)
         print("Workbook audited", area, len(added))
-    trusted = os.environ.get("GITHUB_EVENT_NAME") == "push" and os.environ.get("GITHUB_REF") == "refs/heads/main"
-    commit = (json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}) if trusted else {}
-    message = commit.get("message", "")
     rieti_trace = _rieti_trace(message) if trusted else None
     import fiscal_remaining
     for area in fiscal_remaining.AREAS:
@@ -868,6 +875,17 @@ def run(path):
     checks, held = _fiscal_reviews(store, current, path, supplement, strict=strict)
     blocked.extend(held)
     main(path, supplement=supplement, incomplete=bool(blocked), reviews=checks)
+    if terni_input is not None:
+        import fiscal_terni_literals
+        try:
+            if blocked:
+                raise ValueError()
+            (raw, grid), = terni_input
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                receipt = fiscal_terni_literals.retain(store, current, supplement, raw, grid)
+        except (Exception, SystemExit):
+            raise SystemExit("Terni fiscal literals held") from None
+        print("Terni fiscal literals", json.dumps(receipt, sort_keys=True))
     if rieti_trace is not None:
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
