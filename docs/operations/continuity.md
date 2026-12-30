@@ -184,3 +184,27 @@ Solo le tuple del 28 senza riscontro nella coppia già confrontata possono
 acquisirne uno. Un gruppo potenziale richiede ancora la prova nazionale
 e la decisione di diffusione. Non sommare lo storico alle 360 presenze.
 Nessuna nuova scrittura di originali o dettagli individuali.
+
+### Vicenza · confronto aggregato per data · #1090
+
+[Esito protetto del 30 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52774738691/job/163348260089)
+su `3489cf745a9f80c37e9778195ef8bffa66253c3e`. La diffusione è limitata
+ai totali per giorno di osservazione e ruolo. Le quattro coppie sono
+vincolate a URL, cattura e impronta in vicenza_intake.HISTORY. La lettura
+XML e delle celle verifica sezioni, duplicati e intervalli alla data,
+con esclusione delle sovrapposizioni tra ruoli. Le domande concordano anche
+con la lettura delle tuple datate. Nessun identificativo o stato diffuso.
+
+| Dicembre 2026 | Presenze ammesse nell’elenco iscritte | Domande |
+|---|---:|---:|
+| 4 | 265 | 86 |
+| 10 | 263 | 90 |
+| 14 | 269 | 92 |
+
+I due gruppi per data superano le soglie. Il 9 resta escluso per lettura
+incompleta delle iscritte. Le tre coppie non danno un gruppo di almeno
+dieci nuovi riscontri sulle tuple del 28. Nessuna deduzione sui singoli.
+Nel registro di Vicenza e nel CSV storico affiancare le due osservazioni
+[del 21 e del 28](vicenza-2026-12-28.md). Solo il 28 contribuisce al saldo
+nazionale. Per ritirare il confronto ripristinare insieme vista e controllo
+dei conteggi tramite PR e verificare la permanenza delle 38 schede.

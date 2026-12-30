@@ -317,9 +317,9 @@ details[open]>summary::after,.fold .open .row-toggle::before{rotate:225deg;margi
 .metricline .value{font-weight:700;font-variant-numeric:tabular-nums}
 .raw{white-space:pre-wrap;background:var(--sunken);border-radius:var(--round);padding:12px;max-height:280px;overflow:auto}
 
-#potenza-history table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
-#potenza-history :is(th,td){padding:9px 10px 9px 0;text-align:left;border-bottom:1px solid var(--line)}
-#potenza-history h3{font-size:16px;color:var(--title)}
+:is(#potenza-history,#vicenza-history) table{border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+:is(#potenza-history,#vicenza-history) :is(th,td){padding:9px 10px 9px 0;text-align:left;border-bottom:1px solid var(--line)}
+:is(#potenza-history,#vicenza-history) h3{font-size:16px;color:var(--title)}
 
 /* Archive filters */
 .toolbar.registry-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end;gap:12px}
@@ -670,7 +670,7 @@ html:has(.detail.open){overflow:hidden}
   .history-delta :is(th,td){padding:9px 6px;font-size:13.5px}
   .history-delta:has(thead) th:first-child{width:34%}
   .documentary-table :is(th,td){padding:10px 8px}
-  #potenza-history>div{overflow-x:auto}
+  :is(#potenza-history,#vicenza-history)>div{overflow-x:auto}
 
   .detail{inset:auto 0 0;width:auto;max-height:calc(100dvh - 28px - var(--safe-top));border-radius:20px 20px 0 0;overflow:hidden;transform:translateY(100%)}
   .detail-title{position:relative;padding:20px 12px 12px var(--gutter);touch-action:none}

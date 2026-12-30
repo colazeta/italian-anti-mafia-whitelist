@@ -577,6 +577,28 @@ function veneziaMarkerPanel(rows,authority){
     <p>Conteggio documentale separato dalle schede. <a href="${esc(r.proof)}" target="_blank" rel="noopener noreferrer">Verifica della doppia lettura</a> · <a href="${esc(r.official_policy)}" target="_blank" rel="noopener noreferrer">Fonte e significato della dicitura</a> · <a download="venezia-diciture-2026-12-18.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}">CSV conteggio</a></p></section>`;
 }
 
+const VICENZA_HISTORY = [{"applicant":86,"day":"2026-12-04","listed":265,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52774738691/job/163348260089"},{"applicant":90,"day":"2026-12-10","listed":263,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52774738691/job/163348260089"},{"applicant":92,"day":"2026-12-14","listed":269,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52774738691/job/163348260089"},{"applicant":91,"day":"2026-12-21","listed":266,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51959544116/job/160649426035"},{"applicant":95,"day":"2026-12-28","listed":265,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52319803334/job/161811343497","sha":{"applicant":"20fa6c78c683dc39d89005c944e99e60cb7b579500cbb485cd7538c714c68327","listed":"f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5"}}]; // observed pairs
+function vicenzaHistory(rows){
+  const last=VICENZA_HISTORY.at(-1);
+  if(rows.length!==2||!['listed','applicant'].every(role=>rows.some(r=>
+    r.authority_key==='vicenza'&&r.population_scope===role&&r.date_basis==='observation'&&
+    r.reference_date===last.day&&r.presences===last[role]&&r.sha256===last.sha[role])))return '';
+  const csv=['data_osservazione,presenze_elenco_iscritte,domande,verifica',
+    ...VICENZA_HISTORY.map(r=>[r.day,r.listed,r.applicant,r.proof].join(','))].join('\n')+'\n';
+  return `<section id="vicenza-history">
+    <h3>Vicenza · Cinque osservazioni di dicembre 2026</h3>
+    <p>Ogni data indica quando abbiamo consultato i due elenchi. La copertura è parziale.
+    Una presenza può ripetersi in più date. Le differenze non dimostrano ingressi o cancellazioni.</p>
+    <div class="table-scroll"><table><thead><tr><th scope="col">Osservazione</th>
+    <th scope="col">Elenco iscritte</th><th scope="col">Domande</th></tr></thead>
+    <tbody>${VICENZA_HISTORY.map(r=>`<tr><th scope="row"><a href="${esc(r.proof)}" target="_blank"
+      rel="noopener noreferrer" aria-label="Verifica del ${esc(displayDate(r.day))}">${esc(displayDate(r.day))}</a></th>
+      <td>${fmt(r.listed)}</td><td>${fmt(r.applicant)}</td></tr>`).join('')}</tbody></table></div>
+    <p>Nel registro nazionale conta solo il 28 dicembre. Seleziona una data per verificare la lettura.</p>
+    <a class="btn linkbtn" download="vicenza-osservazioni.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}">Scarica il confronto CSV</a>
+  </section>`;
+}
+
 function presencePanel(seriesKey='all',companies=null,consultations=null){
   const data=PRESENCES;
   const roles={listed:'Iscritte e rinnovi',applicant:'Domande',listed_and_applicant:'Elenco congiunto',operational_mixed:'Elenco misto'};
@@ -585,6 +607,7 @@ function presencePanel(seriesKey='all',companies=null,consultations=null){
   const total=rows.reduce((n,r)=>n+r.presences,0);
   const detail=seriesKey==='all'&&[...STATUS_TOTALS,BRESCIA_REGISTER_STATUS].find(r=>r.authority===presenceAuthority&&r.total===total&&rows.every(x=>x.reference_date===(r.dates?.[x.population_scope]||r.day)));
   const note=documentaryNote(rows);
+  const historyPanel=presenceAuthority==='vicenza'?vicenzaHistory(rows):'';
   const html=rows.map(r=>{
     const observed=r.date_basis==='observation';
     const label=r.coverage==='documentary_only'&&r.population_scope==='listed'?(['savona','oristano','venezia','vibo-valentia','vicenza'].includes(r.authority_key)?'Posizioni nell’elenco iscritte':'Iscrizioni riportate'):roles[r.population_scope]||r.population_scope;
@@ -597,7 +620,7 @@ function presencePanel(seriesKey='all',companies=null,consultations=null){
       ${consultationLink(r,consultations?.get(r.source_key))}
       <br><small>${esc(r.source_key)}${r.sha256&&digest?` · ${esc(digest)} · SHA-256 <code>${esc(r.sha256)}</code>`:''}</small></span><strong>${fmt(r.presences)}</strong></li>`;
   }).join('');
-  return `<details class="national-sources"><summary>Fonti</summary>
+  return `<details class="national-sources"><summary>Fonti${historyPanel?' e storico':''}</summary>
     ${companies?`<div class="mobile-source-tools"><button class="btn" data-coverage type="button">${fmt(data.authorities)} Prefetture · ${fmt(data.partial_authorities)} parziali</button>
       <button class="btn" data-archive type="button">Archivio</button></div>`:''}
     <p>Ultima edizione nazionale ${esc(displayDate(data.latest))}</p>
@@ -606,6 +629,7 @@ function presencePanel(seriesKey='all',companies=null,consultations=null){
     ${rows.some(r=>r.coverage==='corporate_only')?'<p>Copertura societaria parziale. Sono conteggiate solo le posizioni societarie verificate. Zero schede pubblicabili non significa nessuna domanda.</p>':''}
     ${!note&&rows.some(r=>r.coverage==='documentary_only')?'<p>Negli elenchi parziali la data di osservazione indica la consultazione della fonte.</p>':''}
     ${note?`<p class="documentary-note">${esc(note)}</p>`:''}
+    ${historyPanel}
     ${veneziaMarkerPanel(rows,presenceAuthority)}
     <p>La Prefettura può avere pubblicato edizioni successive. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a></p>
     <div id="company-information"></div>
