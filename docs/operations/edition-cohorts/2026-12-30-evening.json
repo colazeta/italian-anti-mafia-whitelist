@@ -1,0 +1,25 @@
+{
+  "editions": [
+    {
+      "authority": "padova",
+      "originals": {
+        "applicant": "4df52862cc71aed0f778f40da54cb622981b4e99b5900862344c55545cbbf415",
+        "listed": "e2c7f5d11233d0812af289662188ea207d664cc8daad06f59923d90e0878f1b9"
+      },
+      "register": "padova-ordinary",
+      "verified": false
+    },
+    {
+      "authority": "viterbo",
+      "originals": {
+        "applicant": "31062257381dfcfca6d90b55bafeca62e417aec2c3598ddd2af00570edb12671",
+        "listed": "c27c48b7093a80208a3b3a058e891b0c571a2804f2ba46b5234b8ac22f9fb634"
+      },
+      "register": "viterbo-ordinary",
+      "verified": false
+    }
+  ],
+  "release_tag": "public-data-51875676598-1",
+  "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52853075246/job/163616207820",
+  "revision": "c246f002014579c0ca2142402d7798105d532530"
+}
