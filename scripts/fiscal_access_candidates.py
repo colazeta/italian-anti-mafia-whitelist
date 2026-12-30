@@ -252,7 +252,7 @@ def _coverage(profiles, masked, previous):
 
 
 def _assess(path, current, supplement, observations, masked, previous, *, eligibility=None,
-            projection=None, on_projection=None):
+            projection=None, on_projection=None, vicenza_store=None):
     stage = "products"
     try:
         index = dossier._products(path, current)
@@ -283,6 +283,10 @@ def _assess(path, current, supplement, observations, masked, previous, *, eligib
                 try:
                     body, receipt = proof._project(eligibility, current, targets, included)
                     if proof.complete_projection(receipt):
+                        if vicenza_store is not None:
+                            import fiscal_vicenza_sheets
+                            body, receipt = fiscal_vicenza_sheets.project(
+                                vicenza_store, body, current, targets, supplement, observations, profiles, vetoes, masked)
                         if on_projection is not None:
                             on_projection(body, receipt.copy())
                         projection.clear()
@@ -319,7 +323,7 @@ def complete(report):
     return shown == sorted(shown) and (clear is None or all(v is None or v <= clear for v in chain[:3]))
 
 
-def run(source, path, current, supplement, *, eligibility=None, projection=None, on_projection=None):
+def run(source, path, current, supplement, *, eligibility=None, projection=None, on_projection=None, vicenza=False):
     """Return two closed reports. Optional outputs require distinct, empty dictionaries.
 
     Only the entire verified subset can reach on_projection(bytes, receipt).
@@ -343,7 +347,8 @@ def run(source, path, current, supplement, *, eligibility=None, projection=None,
             if traces is None or _digest(base) != ANCHOR:
                 return base, dict(FIXED, status="held_sources")
             result = _assess(path, current, supplement, *traces, base["coverage"], eligibility=eligibility,
-                             projection=projection, on_projection=on_projection)
+                             projection=projection, on_projection=on_projection,
+                             vicenza_store=source if vicenza else None)
             return base, result
     except (Exception, SystemExit):
         return base, dict(FIXED, status="held_sources")

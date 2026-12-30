@@ -301,6 +301,11 @@ def _field_source(store):
         _bound_markers(head["message"], "[access-sources]", "[documentary-columns]")
         if head["message"].count("[") != 2 or head["message"].count("]") != 2:
             raise SystemExit("Require the documentary columns request on its own")
+    if "[vicenza-sheets]" in head.get("message", ""):
+        _bound_markers(head["message"], "[access-sources]", "[access-candidates]",
+                       "[access-eligibility]", "[vicenza-sheets]")
+        if head["message"].count("[") != 4 or head["message"].count("]") != 4:
+            raise SystemExit("Require the isolated Vicenza request")
     if "[access-projection]" in markers:
         _bound_markers(head["message"], "[access-sources]", "[access-candidates]",
                        "[access-eligibility]", "[access-projection]")
@@ -348,9 +353,12 @@ def _field_checks(markers, source, store, path, current, supplement):
             eligibility, projection, transfer = {}, {}, []
             if "[access-eligibility]" in markers:
                 options = {}
-                if "[access-projection]" in markers:
+                vicenza = "[vicenza-sheets]" in markers
+                if vicenza or "[access-projection]" in markers:
                     options = dict(projection=projection,
                                    on_projection=lambda raw, summary: transfer.append((raw, summary)))
+                    if vicenza:
+                        options["vicenza"] = True
                 report, candidates = fiscal_access_candidates.run(
                     source, path, current, supplement, eligibility=eligibility, **options)
                 if fiscal_access_candidates._digest(report) != fiscal_access_candidates.ANCHOR:
@@ -375,12 +383,16 @@ def _field_checks(markers, source, store, path, current, supplement):
                 else:
                     print("Access eligibility", json.dumps({"status": "held"}))
                     blocked.append("access-eligibility")
-                if "[access-projection]" in markers:
+                if vicenza or "[access-projection]" in markers:
                     try:
+                        validate = fiscal_access_eligibility.complete_projection
+                        if vicenza:
+                            import fiscal_vicenza_sheets
+                            validate = fiscal_vicenza_sheets.complete
                         import recover_five_cells
                         from white_list_archive.publishing import companies
                         if (blocked or eligibility.get("technical_scope") != "whole"
-                                or not fiscal_access_eligibility.complete_projection(projection)):
+                                or not validate(projection)):
                             raise ValueError()
                         (raw, summary), = transfer
                         if (summary != projection or type(raw) is not bytes

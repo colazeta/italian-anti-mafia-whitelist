@@ -145,3 +145,16 @@ The first Lecco protected run [52367209833](https://github.com/colazeta/italian-
 The corrected protected run [52370179601](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52370179601/job/161984031458) verifies both visible update labels dated 28 December 2026 on the exact landing. Current applicant: 23/23 full cells; listed: 246 date anchors, 245 strict full-cell agreements and one hold. Previous: 26/26 and 229/230, respectively. Do not equate exact physical anchors with a complete release, and do not infer disappearance of a prior application. The next comparison independently counts date-anchor vector rectangles through MuPDF, and classifies only the held cells using a third bounded text reading; it does not promote or repair any row, alter the frozen parser or approve publication. A discrepancy remains held even if a third engine agrees with one reader. Further acceptance is a separate review of denominator, semantics, provenance and lawful release.
 
 The [independent geometry run](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52374948852/job/162000476913) matches all 246 and 23 successor date anchors, and all 230 and 26 historical anchors, one-to-one. The sole strict text disagreement in the listed series is the name cell in each edition; the third reader agrees exactly with the primary whole row. Keep the 245 strict rows separate from a corroborated, held first-cell-only row. Compare only exact non-name fields and literal prior name/identifier pair in process, classify differences without publishing values, and count historical-family status, date, activity and malformed-field exceptions. Do not repair, choose or publish a disputed identity or infer a procedural transition. Completion of this check is evidence for a later explicitly reviewed trial, not an edition or privacy approval.
+
+### Vicenza · 30 dicembre 2026 · #760
+
+Per la sola consultazione documentale del 28 dicembre, riprodurre su main
+con `[access-sources] [access-candidates] [access-eligibility] [vicenza-sheets]`.
+Restano obbligatorie la prova nazionale precedente e la proiezione esatta di
+Varese. Per Vicenza il ruolo è quello dell'allegato delle iscritte, senza
+stato individuale. Richiedere concordanza integrale di denominazione, codice
+e due date con la coppia precedente, annotazione vuota in entrambe, veto
+delle domande e filtri nazionali. Nessun campo trasferito tra osservazioni.
+La ricevuta congiunta resta privata e non modifica la decisione vigente.
+Prima del rilascio vincolare la nuova decisione e verificare entrambe le
+serie e la partizione online. In caso di blocco conservare la versione #1068.
