@@ -271,7 +271,18 @@ def compare(folder, delivery=None):
     return baseline, current
 
 
-def build(folder, delivery=None, proofs=()):
+def job_receipts(path):
+    """Review structured job metadata only. Never copy logs to the public bundle."""
+    if path is None:
+        return ()
+    return [json.loads(row, object_pairs_hook=_unique)
+            for row in path.read_text(encoding="utf-8").splitlines() if row.strip()]
+
+
+def build(folder, delivery=None, proofs=(), *, clocks=False, jobs=None, deployment=None,
+          readers=False, queue=None):
+    if deployment is not None and not delivery:
+        raise ValueError("A deploy receipt requires the matching Pages readback")
     old, current = compare(folder, delivery)
     robots = read(folder / "state.json")["robots"]
     national = json.loads(presences.exports(Path("data/publication"))["presenze.json"])
@@ -298,6 +309,25 @@ def build(folder, delivery=None, proofs=()):
                 raise ValueError("Duplicate evidence type")
             reviews[proof["kind"]] = proof
         attach(metrics, owners, read(Path("data/publication/multi_prefecture_pilot.json"))["sources"], reviews, series)
+    receipts = job_receipts(jobs)
+    if clocks or jobs is not None or deployment is not None:
+        from series_freshness import attach as attach_freshness
+
+        attach_freshness(metrics, owners, series, robots, jobs=receipts,
+                         deployment=read(deployment) if deployment is not None else None)
+    if readers:
+        from series_readers import attach as attach_readers
+
+        attach_readers(metrics, owners, series)
+    if queue is not None:
+        from queue_readback import attach as attach_queue
+
+        packet = read(queue)
+        attach_queue(metrics, owners, robots, packet, (folder / "ref").read_text(encoding="utf-8").strip())
+        if jobs is not None:
+            import product_timings
+
+            metrics["tempi_prodotti"] = product_timings.build(packet, robots, receipts)
     return metrics, owners, series, history(folder)
 
 
@@ -331,6 +361,33 @@ def report_md(metrics):
         values = [f"{sample[k]:.6f}".replace(".", ",") if sample[k] is not None else "n.d."
                   for k in ("median_hours", "p95_hours")]
         parts.append(f'{intervals[key]} | {sample["measured"]} / {sample["total"]} | ' + " | ".join(values))
+    if metrics.get("lettori_per_metodo"):
+        parts += ["", "## Metodo associato alla selezione", "",
+                  "Funzione | Serie | Presenze", "---|---:|---:"]
+        for kind in metrics["lettori_per_metodo"].values():
+            parts.append(f'{kind["descrizione"]} | {number(kind["serie"])} | {number(kind["presenze"])}')
+    if metrics.get("operativita"):
+        run = metrics["operativita"]
+        comp = run["confronto"]
+        path = f'https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/{run["run"]}/job/{run["job"]}'
+        parts += ["", "## Coda per registro e autorità", "",
+                  f'[Riconciliazione]({path}) del {run["attesa"]["as_of"]} · revisione `{run["revisione"]}`.',
+                  f'Dettaglio delle azioni in `azioni.csv` per {len(run["ambiti"])} ambiti.', "",
+                  f'Le coppie in attesa passano da {comp["previous"]} a {comp["current"]}. '
+                  f'Nuovi ingressi {comp["added"]}, uscite {len(comp["exited"])}. '
+                  "La variazione della coda da sola non dimostra una pubblicazione.", "",
+                  "Età dalla scoperta completa | Coppie | Mediana in ore | 95° percentile in ore",
+                  "---|---:|---:|---:"]
+        for label, key in [("Prima", "previous"), ("Al nuovo controllo", "current"),
+                           ("Fuori dalla coda per controllo incompleto", "incomplete")]:
+            sample = comp[key + "_age_seconds"]
+            ages = [f"{sample[k]/3600:.2f}".replace(".", ",") if sample[k] is not None else "n.d."
+                    for k in ("median", "p95")]
+            parts.append(f'{label} | {sample["n"]} | ' + " | ".join(ages))
+    if "tempi_prodotti" in metrics:
+        import product_timings
+
+        parts += ["", product_timings.markdown(metrics["tempi_prodotti"])]
     if metrics.get("prove"):
         parts += ["", "## Riscontri separati", ""]
         for item in metrics["prove"].values():
@@ -351,6 +408,8 @@ def render(out, metrics, owners, series, cycles):
     out.mkdir(exist_ok=False, parents=True)
     for name, data in [("autorita", owners), ("serie", series), ("storico", cycles)]:
         write_csv(out / (name + ".csv"), data)
+    if "operativita" in metrics:
+        write_csv(out / "azioni.csv", metrics["operativita"]["ambiti"])
     (out / "indicatori.json").write_text(json.dumps(metrics, ensure_ascii=False, allow_nan=False, indent=2)+"\n")
     (out / "riepilogo.md").write_text(report_md(metrics))
     (out / "cruscotto.html").write_text(page)
@@ -364,8 +423,16 @@ def main():
                         help="After independently verifying a deployment, read the nine Pages files now")
     parser.add_argument("--proof", type=Path, action="append", default=[],
                         help="Separately reviewed aggregate job evidence. Repeat once per type.")
+    parser.add_argument("--clocks", action="store_true",
+                        help="Distinguish source dates, observed documents and timed processing evidence")
+    parser.add_argument("--jobs", type=Path, help="Reviewed GitHub job metadata, one JSON object per line. Implies --clocks.")
+    parser.add_argument("--deployment", type=Path,
+                        help="Reviewed deploy job and exact product hashes. Requires --delivery, implies --clocks.")
+    parser.add_argument("--readers", action="store_true", help="Resolve frozen readers and observation checks by source")
+    parser.add_argument("--queue", type=Path, help="Reviewed, reduced #225 reconciliation for this robot revision")
     args = parser.parse_args()
-    render(args.output, *build(args.snapshot, args.delivery, args.proof))
+    render(args.output, *build(args.snapshot, args.delivery, args.proof, clocks=args.clocks,
+                               jobs=args.jobs, deployment=args.deployment, readers=args.readers, queue=args.queue))
 
 
 if __name__ == "__main__":

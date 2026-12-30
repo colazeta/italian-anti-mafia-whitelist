@@ -102,3 +102,50 @@ saldo delle presenze, dello storico e della [mappa pubblica](../architecture/pre
 secondo [#704](https://github.com/colazeta/italian-anti-mafia-whitelist/pull/704)
 e [#701](https://github.com/colazeta/italian-anti-mafia-whitelist/pull/701).
 L’eventuale ripristino rimuove il controllo senza intervenire sui dati.
+
+## Confronto delle sei colonne per tabella
+
+Il [job 162227469908](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52442121810/job/162227469908)
+di #1030 ha confermato i due collegamenti per coppia, la stessa sequenza di
+1.893 righe nei due PDF selezionati e i 1.036 gruppi contati una volta. Ha
+lasciato sospesa la verifica completa della coppia. Nella coppia candidata
+il profilo delle colonne sosteneva 57 righe delle iscritte e nessuna delle
+domande. L'indice conteneva 21 intestazioni di iscrizione con geometria
+o lettura non confermata e 1.766 righe delle domande senza intestazione
+riconosciuta. Non c'era riscontro di una data d'edizione.
+
+| Documento | Pagine | Tabelle | Righe di griglia | Righe di sezione con la forma attesa |
+|---|---:|---:|---:|---:|
+| Selezione, collegamento iscritte | 29 | 30 | 1.936 | 1.893 |
+| Selezione, collegamento domande | 29 | 30 | 1.936 | 1.893 |
+| Candidato, collegamento iscritte | 21 | 21 | 1.229 | 1.201 |
+| Candidato, collegamento domande | 28 | 29 | 1.801 | 1.766 |
+
+La [verifica delle colonne](../../scripts/fiscal_parma_columns.py) richiede
+che l'impronta del rapporto precedente sia riprodotta integralmente.
+Rilegge i quattro PDF in memoria, riusando i sei accessi precedenti con
+l'osservatore facoltativo del lettore. Non importa celle da un'altra edizione.
+Il profilo richiede sei etichette intere e concordi nella stessa tabella
+per sezione, denominazione, sede, campo fiscale e le due colonne temporali
+o di esito. Verifica le caselle in continuità orizzontale e le ascisse delle
+righe entro mezzo punto. Una cella unita senza contenuto fuori dalle prime
+sei colonne può essere una prosecuzione. Una differenza di testo, anche
+nelle colonne residue valorizzate, sospende la riga. Restano distinti
+l'allineamento e il controllo del contenuto. Non si eredita il profilo fra
+tabelle o pagine. L'incertezza sulla provenienza di un titolo resta un veto.
+
+La corrispondenza dei primi quattro campi fra ruoli è un conteggio con
+molteplicità, limitato alla sola coppia candidata con schemi coerenti e
+margini pubblicabili. L'informazione mancante resta nulla. Le colonne
+successive, gli esiti e le date non sono trasferiti. Nessun aggiornamento
+dell'inventario dei regimi, della pubblicazione o dello storico discende
+dal confronto.
+
+Usare il marcatore isolato `[parma-columns]` una volta nel push autorizzato
+su main, nel job `review-914` con PyMuPDF 1.26.6. Evitare la concomitanza
+con `[population-links]` che ripeterebbe le stesse letture. Richiedere
+`inspected=4`, `failed=0`, sei oggetti verificati e nessuna scrittura o
+pubblicazione. Una prova negativa interrompe il controllo. Conservare solo
+il riepilogo `parma_columns`, SHA, esecuzione e job. Per l'esercizio locale
+usare `pytest -q tests/test_fiscal_parma_columns.py tests/test_fiscal_parma_population.py`.
+Il ripristino richiede solo una PR di codice, senza modifiche al deposito.

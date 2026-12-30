@@ -18,9 +18,9 @@
   <noscript><style>#view-privacy{display:block}#view-registry{display:none}</style></noscript>
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Vai al contenuto</a>
   <div class="desktop">
     <main class="window" aria-labelledby="app-title">
+      <a class="skip-link" href="#main-content">Vai al contenuto</a>
       <header class="titlebar">
         <svg class="pixel" aria-hidden="true" viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#142035" d="M1 2h14v14H1z"/><path fill="#afb9cc" d="M2 3h12v5H2zm0 6h12v6H2z"/><path fill="#fff" d="M2 3h12v1H2zm0 6h12v1H2z"/><path fill="#192953" d="M5 5h6v2H5zm0 6h6v2H5z"/><path fill="#ffd75e" d="M3 4V1h4V0h5v4z"/></svg>
         <span id="app-title"><span>Archivio delle </span>White List antimafia</span>
@@ -44,7 +44,7 @@
         </div>
       </nav>
 
-      <div class="content" id="main-content" tabindex="-1">
+      <div class="content" id="main-content" tabindex="-1" role="region" aria-label="Contenuto">
         <noscript><div class="note bad">Questo portale richiede JavaScript per caricare il dataset pubblico.</div></noscript>
         <section class="view" id="view-overview"></section>
         <section class="view active" id="view-registry"><div class="loading" role="status"><span>Caricamento…</span></div></section>
@@ -74,6 +74,13 @@
                 <p>Il termine ordinario per rispondere è un mese dal ricevimento. Per complessità o numero di richieste sono possibili altri due mesi, con avviso motivato entro il primo mese. Puoi presentare reclamo all’autorità di controllo competente, anche nel luogo di residenza abituale, di lavoro o della presunta violazione. In Italia puoi rivolgerti al <a href="https://www.garanteprivacy.it/home/docweb/-/docweb-display/docweb/2007811">Garante per la protezione dei dati personali</a>.</p>
               </details>
               <p>La disponibilità di un download non equivale a una licenza generale. Prima di redistribuire dati verifica i diritti sulle fonti e la base giuridica del tuo utilizzo. <a id="privacy-reuse" href="https://github.com/colazeta/italian-anti-mafia-whitelist/blob/main/docs/publication/criteri-riuso.md">Criteri proposti e modello di citazione</a></p>
+              <details id="privacy-documentary">
+                <summary>Schede per elenco del 29 dicembre 2026</summary>
+                <p>Le schede per elenco consentono di verificare la trascrizione di una denominazione societaria anche quando la fonte cambia. Riportano soltanto denominazione integrale, Prefettura, ruolo nell’elenco, giorno di osservazione e collegamento ufficiale. Una domanda non attesta un’iscrizione. La situazione corrente va verificata presso la Prefettura.</p>
+                <p>Le pagine sono pubbliche. Queste schede restano fuori dalla ricerca nazionale per nome e dai file di esportazione. Il browser riceve le schede della serie selezionata e chiunque può copiarle. Le istruzioni ai motori di ricerca non garantiscono la rimozione delle copie.</p>
+                <p>Il curatore limita questa consultazione alle denominazioni societarie. Per eventuali riferimenti personali incidentali considera l’interesse legittimo alla verifica e correzione della fonte (art. 6, par. 1, lett. f GDPR). Se riconosci una persona o un errore, puoi chiedere al curatore di sospendere la pubblicazione, rettificare o rimuovere i dati. Puoi opporti in ogni momento per motivi legati alla tua situazione particolare.</p>
+                <p>Le pagine transitano per GitHub Actions e Pages. Il riesame è previsto al cambio della fonte, in caso di segnalazioni e comunque entro 90 giorni dal rilascio, poi almeno ogni anno se la consultazione resta necessaria. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/blob/main/docs/publication/consultazione/2026-12-29.md" rel="noreferrer">Fonti, limiti e modalità di rettifica</a>.</p>
+              </details>
               <details>
                 <summary>Quali dati sono pubblici e come citarli</summary>
                 <p>Le Prefetture pubblicano elenchi di imprese e domande. Il registro nazionale consente consultazione e download di versioni che possono contenere denominazioni, sedi, identificativi, attività, date, stati e annotazioni, anche riferibili a persone fisiche. Chiunque può salvare copie e confrontarle. Le copie di terzi possono sopravvivere alle rettifiche del portale.</p>
@@ -117,7 +124,7 @@
     <p>La nuova ricerca sostituisce i filtri del registro.</p>
   </dialog>
   <div class="scrim" id="scrim"></div>
-  <aside class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="detail-title" aria-hidden="true">
+  <aside class="detail" id="detail" role="dialog" aria-modal="true" aria-labelledby="detail-title" aria-hidden="true" inert>
     <div class="detail-title"><span id="detail-title">Dettaglio osservazione</span><button class="btn" id="detail-close" aria-label="Chiudi scheda" type="button"><svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11"/></svg></button></div>
     <div class="detail-body" id="detail-body"></div>
   </aside>

@@ -97,11 +97,16 @@ function updateBar(){
   if(title&&(passed||compact)&&$('#bar-title').textContent!==title.textContent)$('#bar-title').textContent=title.textContent;
   document.body.classList.toggle('title-passed',passed||Boolean(compact));
 }
+function setPageName(name){
+  document.title=name+' · '+$('#app-title').textContent;
+  $('#main-content').setAttribute('aria-label',name);
+}
 
 async function activate(name,{replace=false,askArchive=false,confirmedArchive=false,statistic=null}={}){
   // Defer the heavy-download prompt until we know the small aggregate is unavailable.
   // A slow response must not reopen an abandoned view.
   const intent=++routeIntent;
+  const origin=document.activeElement;
   const summary=name==='statistics'&&!askArchive&&!confirmedArchive&&!loadingData.has('registry');
   if(summary){
     if(pendingDownloadConfirmation)return false;
@@ -141,6 +146,10 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
     await activate(name,{replace:initial||replace,confirmedArchive:true,statistic});
     return true;
   }
+  // Keep the focus on an unconfirmed action. Once navigation is accepted,
+  // keyboard users can continue straight into the new view, even on phones
+  // where its heading is visually hidden. A late response must not steal focus.
+  const keyboard=origin===document.activeElement&&origin.matches(':focus-visible');
   closeMore();
   $('.dossier[open]')?.close();
   $('#pos-picker[open]')?.close();
@@ -183,7 +192,7 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
   closeDetail();
   const tabName=$$('.tab').find(t=>t.dataset.view===sectionName)?.textContent.trim()||'Registro';
   const pageName=companiesOnly?'Società':showArchive?'Archivio storico':name==='taranto'?'Taranto':tabName;
-  document.title=pageName+' · '+$('#app-title').textContent;
+  setPageName(pageName);
   window.scrollTo(0,0);
   $$('.tab').forEach(x=>x.classList.toggle('active',x.dataset.view===sectionName));
   $$('.tab').forEach(x=>x.setAttribute('aria-current',x.dataset.view===sectionName?'page':'false'));
@@ -192,6 +201,7 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
   $('#status').textContent='Caricamento della sezione…';
   const view=$(`#view-${name}`);
   updateBar();
+  if(keyboard&&!openQuality&&!companiesOnly&&name!=='privacy'&&name!=='taranto')$('#main-content').focus({preventScroll:true});
   if(name==='taranto'){
     const panel=robotDocumentaryPanel(DOCUMENTARY_CHECKS);
     view.innerHTML=(panel||'<p class="note bad">Confronto non disponibile.</p>')+
@@ -269,6 +279,7 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
   }catch(error){
     if(version!==navigationVersion)return;
     $('#status').textContent='Sezione non disponibile';
+    $('#asof').textContent='';
     if(name==='overview'){
       view.innerHTML=`<h1 id="overview-title">Panoramica</h1>
         <p role="alert">Riepilogo non disponibile. I dati non sono stati verificati.</p>
@@ -287,17 +298,24 @@ async function activate(name,{replace=false,askArchive=false,confirmedArchive=fa
     }
     if(name==='registry'&&PRESENCES&&showArchive){
       showArchive=false;
+      currentSection='registry';
       currentRoute=positionRoute||'registry';
       history.replaceState(null,'','#'+currentRoute);
-      showPositions(positionRoute.startsWith('societa'));
+      const previousCompanies=currentRoute.startsWith('societa');
+      setPageName(previousCompanies?'Società':'Registro');
+      showPositions(previousCompanies);
       $('#open-archive').dataset.retry='archive';
       $('#open-archive').removeAttribute('aria-label');
       $('#open-archive').textContent='Archivio storico non disponibile · Riprova';
-      $('#status').textContent='Registro nazionale disponibile';
+      $('#status').textContent=previousCompanies?'Indice delle società':'Registro nazionale disponibile';
+      updateBar();
+      if(keyboard&&document.activeElement===$('#main-content'))$('#open-archive').focus();
       return;
     }
     const scope=presenceAuthority==='all'?'':'/'+esc(presenceAuthority);
-    view.innerHTML=`<div class="note bad" role="alert">Sezione non disponibile: ${esc(error instanceof TypeError?'la connessione non risponde':error.message)}. Le altre sezioni restano accessibili. <button class="btn" data-retry>Riprova</button>${name==='registry'&&!companiesOnly?` <a href="#societa${scope}">Consulta solo le società</a>`:''}</div>`;
+    view.innerHTML=`<h1>${esc(pageName)}</h1>
+      <div class="note bad" role="alert">Sezione non disponibile: ${esc(error instanceof TypeError?'la connessione non risponde':error.message)}. Le altre sezioni restano accessibili. <button class="btn" data-retry>Riprova</button>${name==='registry'&&!companiesOnly?` <a href="#societa${scope}">Consulta solo le società</a>`:''}</div>`;
+    updateBar();
     view.querySelector('[data-retry]').addEventListener('click',()=>activate(route));
   }
 }
@@ -435,6 +453,55 @@ function registerNotice(title,content,confirmLabel='',onConfirm=null,onDismiss=n
   dialog.showModal();
 }
 
+// Only these editions can link to the separately reviewed documentary pages.
+// The pins identify sources, never individuals. The ledger contains no names.
+function consultationCounts(national,minimal){
+  if(!Object.hasOwn(minimal,'consultation'))return new Map();
+  const proof=minimal.consultation;
+  if(!proof||Object.keys(proof).length!==2||proof.sha256!=='cc6f40a5cd091041fe9f52425078abced913cb02a58272ed5b3c304372c7ffa7'||
+     !proof.counts||typeof proof.counts!=='object'||Array.isArray(proof.counts))throw Error('consultation');
+  const editions=new Map([
+    ['la-spezia-listed-observed-20261226',[65,'ba0726931dd0d5d1bb7ad8b0ebcca021bb08c01646aa93a7eea8158401143d98']],
+    ['latina-listed-observed-20261226',[41,'d9adc0f12df6ae0426b59768548bba1d7a7c9be976472393dfe9d94eee957d64']],
+    ['latina-observed-20261225',[202,'46d88a802bac3664f30bcff6f714f02420cdd987523db03517a480561ca9f764']],
+    ['mantova-listed-observed-20261226',[222,'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826']],
+    ['mantova-observed-20261226',[44,'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826']],
+    ['monza-e-della-brianza-listed-observed-20261226',[116,'6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090']],
+    ['monza-e-della-brianza-observed-20261226',[49,'6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090']],
+    ['sondrio-listed-observed-20261226',[132,'2536401fdb6a8991060dd62fa34988d616a9ed50f5fa4530fca61d35aaf25532']],
+    ['sondrio-observed-20261226',[27,'ffe38a0973a4a2842a9cdd1d625d197cb76e65bbd74f7a23cb3afdb7784a9325']],
+    ['varese-listed-observed-20261226',[199,'887fc1b34da457f43db23409250e9e3c4e228e5e3065435eac119b572886a2b0']],
+    ['vicenza-listed-observed-20261228',[265,'f30cb448c69fcb78c083230584136c28cb135fe74404703da3925d88b6bdf0f5']]
+  ]);
+  const counts=new Map(Object.entries(proof.counts));
+  let total=0;
+  for(const [key,count] of counts){
+    const pin=editions.get(key),source=national.series.find(s=>s.source_key===key);
+    if(!pin||!source||!Number.isSafeInteger(count)||count<10||count>pin[0])throw Error('consultation scope');
+    const role=key.includes('-listed-observed-')?'listed':'applicant';
+    const status=role==='listed'?'documented_listing':'documented_request';
+    const group=minimal.series[key],remaining=pin[0]-count;
+    if(source.coverage!=='documentary_only'||source.date_basis!=='observation'||source.presences!==pin[0]||
+       source.sha256!==pin[1]||source.population_scope!==role||source.register_key!==source.authority_key+'-white-list'||
+       source.authority_key!==key.split(role==='listed'?'-listed-observed-':'-observed-')[0]||
+       source.reference_date!==group.date||source.reference_date!=='2026-12-'+key.slice(-2)||
+       source.digest_basis!==(source.authority_key==='varese'?'semantic':'raw')||
+       !/^https:\/\/prefettura\.interno\.gov\.it\/[^?#]+$/.test(source.source_url)||
+       !group.cells||typeof group.cells!=='object'||Array.isArray(group.cells)||
+       Object.keys(group.cells).length!==(remaining?1:0)||
+       remaining&&(remaining<10||group.cells[status]!==remaining))throw Error('consultation balance');
+    total+=count;
+  }
+  if(total!==43)throw Error('consultation total');
+  return counts;
+}
+
+function consultationLink(source,count){
+  if(!count)return '';
+  const role=source.population_scope==='listed'?'Elenco iscritte':'Domande';
+  return `<a class="consultation-link" href="data/consultazione/${esc(source.source_key)}.html">Consulta ${fmt(count)} schede · ${role} · Osservazione del ${esc(displayDate(source.reference_date))}</a>`;
+}
+
 function nationalHeader(){
   const data=PRESENCES;
   return `<div class="public-banner">
@@ -497,7 +564,7 @@ function veneziaMarkerPanel(rows,authority){
     <p>Conteggio documentale separato dalle schede. <a href="${esc(r.proof)}" target="_blank" rel="noopener noreferrer">Verifica della doppia lettura</a> · <a href="${esc(r.official_policy)}" target="_blank" rel="noopener noreferrer">Fonte e significato della dicitura</a> · <a download="venezia-diciture-2026-12-18.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}">CSV conteggio</a></p></section>`;
 }
 
-function presencePanel(seriesKey='all',companies=null){
+function presencePanel(seriesKey='all',companies=null,consultations=null){
   const data=PRESENCES;
   const roles={listed:'Iscritte e rinnovi',applicant:'Domande',listed_and_applicant:'Elenco congiunto',operational_mixed:'Elenco misto'};
   const rows=data.series.filter(r=>(presenceAuthority==='all'||r.authority_key===presenceAuthority)&&(seriesKey==='all'||r.source_key===seriesKey))
@@ -514,6 +581,7 @@ function presencePanel(seriesKey='all',companies=null){
     return `<li><span><b>${esc(r.authority_name)}</b> · ${esc(label)} · ${r.coverage==='corporate_only'?'Solo società · ':r.coverage==='documentary_only'?'Parziale · ':''}${observed?'Consultazione del ':''}${esc(displayDate(r.reference_date))}
       ${url?` · <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">Fonte ufficiale</a>`:''}
       ${corporate?` · ${fmt(corporate.rows.length)} schede societarie su ${fmt(corporate.total)} righe`:''}
+      ${consultationLink(r,consultations?.get(r.source_key))}
       <br><small>${esc(r.source_key)}${r.sha256&&digest?` · ${esc(digest)} · SHA-256 <code>${esc(r.sha256)}</code>`:''}</small></span><strong>${fmt(r.presences)}</strong></li>`;
   }).join('');
   return `<details class="national-sources"><summary>Fonti</summary>
@@ -609,7 +677,7 @@ function drawRegistry(){
   const start=(registryState.page-1)*registryState.size;
   const shown=all.slice(start,start+registryState.size);
   $('#rowstatus').textContent=`${fmt(all.length)} righe filtrate`;
-  const rows=shown.map(r=>`<tr class="clickrow" data-record="${esc(r.record_locator)}" tabindex="0">
+  const rows=shown.map(r=>`<tr class="clickrow" data-record="${esc(r.record_locator)}" tabindex="0" aria-haspopup="dialog" aria-controls="detail">
     <td><b>${esc(r.name||'Denominazione non disponibile')}</b></td>
     <td class="mono">${esc(listText(r.identifiers)||r.identifier_field_raw)}</td>
     <td>${badge(r.source_status)}</td>
@@ -669,8 +737,9 @@ function openDetail(locator){
     <div class="kv"><div>Stato</div><div>${badge(r.source_status)}</div><div>Prefettura</div><div>${esc(r.authority_name)}</div><div>Registro</div><div>${esc(r.register_name)}</div><div>Edizione / riferimento</div><div>${esc(displayDate(r.reference_date))}</div><div>Riferimento della scheda</div><div class="mono">${esc(r.record_locator)}</div><div>Riga nell’elenco</div><div class="mono">${esc(r.source_row_ordinal)}</div><div>Sede pubblicata</div><div>${esc(r.registered_office||'—')}</div><div>Sede secondaria</div><div>${esc(r.secondary_office||'—')}</div><div>CF / P.IVA</div><div class="mono">${esc(id)}</div><div>Attività / settori</div><div>${esc(acts)}</div>${dateDetail('Data presentazione istanza',r.application_date)}${dateDetail('Data inserimento osservata',r.observed_listing_date)}${dateDetail('Data provvedimento',r.decision_date)}${dateDetail('Data registrazione',r.registration_date)}${dateDetail('Scadenza osservata',r.observed_expiry_date)}</div>
     ${section('ESITO / ANNOTAZIONE COME PUBBLICATA',`<div class="raw">${esc(r.outcome_raw||'—')}</div>`)}
     ${r.source_fields&&Object.keys(r.source_fields).length?section('CAMPI SPECIFICI DELLA FONTE',`<div class="raw">${esc(JSON.stringify(r.source_fields,null,2))}</div>`):''}
-    ${section('FONTE E RIFERIMENTI',`<table class="summary"><tr><th>Pagina ufficiale</th><td><a href="${esc(r.source_page_url)}" target="_blank" rel="noopener">Consulta la pagina ufficiale</a></td></tr><tr><th>Risorsa ufficiale</th><td><a href="${esc(r.resource_url)}" target="_blank" rel="noopener">Consulta l’elenco ufficiale</a></td></tr><tr><th>Impronta del documento (SHA-256)</th><td class="mono">${esc(r.capture_sha256)}</td></tr><tr><th>Parser</th><td class="mono">${esc(r.parser_name)} ${esc(r.parser_version||'')}</td></tr><tr><th>Audit tecnico</th><td><a href="${esc(SITE.audit.repository_url)}" target="_blank" rel="noopener">Repository</a> · <a href="${esc(SITE.audit.parser_url)}" target="_blank" rel="noopener">Parser</a></td></tr></table>`)}`;
+    ${section('FONTE E RIFERIMENTI',`<table class="summary" aria-label="Fonte e riferimenti"><tr><th>Pagina ufficiale</th><td><a href="${esc(r.source_page_url)}" target="_blank" rel="noopener">Consulta la pagina ufficiale</a></td></tr><tr><th>Risorsa ufficiale</th><td><a href="${esc(r.resource_url)}" target="_blank" rel="noopener">Consulta l’elenco ufficiale</a></td></tr><tr><th>Impronta del documento (SHA-256)</th><td class="mono">${esc(r.capture_sha256)}</td></tr><tr><th>Parser</th><td class="mono">${esc(r.parser_name)} ${esc(r.parser_version||'')}</td></tr><tr><th>Audit tecnico</th><td><a href="${esc(SITE.audit.repository_url)}" target="_blank" rel="noopener">Repository</a> · <a href="${esc(SITE.audit.parser_url)}" target="_blank" rel="noopener">Parser</a></td></tr></table>`)}`;
   $('#detail').classList.add('open');
+  $('#detail').inert=false;
   watchClose(closeDetail);
   $('#detail-body').scrollTop=0;
   $('#detail').setAttribute('aria-hidden','false');
@@ -721,10 +790,23 @@ function closeDetail(){
   $('#detail').classList.remove('open');
   $('#detail').style.transform='';
   unwatchClose();
-  $('#detail').setAttribute('aria-hidden','true');
   $('.window').inert=false;
   detailPreviousFocus?.focus();
+  $('#detail').inert=true;
+  $('#detail').setAttribute('aria-hidden','true');
   detailPreviousFocus=null;
+}
+
+function cycleDetail(event){
+  if(event.key!=='Tab')return;
+  const title=$('#detail-title');
+  // A long title scrolls independently on narrow phones.
+  title.tabIndex=title.scrollHeight>title.clientHeight?0:-1;
+  const first=title.tabIndex===0?title:$('#detail-close');
+  const last=$$('#detail-body a[href]').at(-1);
+  if(event.target!==(event.shiftKey?first:last))return;
+  event.preventDefault();
+  (event.shiftKey?last:first).focus();
 }
 
 function scopeComplete(s){return Boolean(s.listed.length&&s.applicant.length)}
@@ -853,11 +935,12 @@ function drawOverview(minimal){
       <button type="submit">Cerca</button></form>
     <dl class="overview-facts">
       ${measure('Presenze negli elenchi',fmt(PRESENCES.total),'#registry')}
-      ${measure('Schede individuali',fmt(minimal.corporate),'#societa')}
+      ${measure('Schede individuali',fmt(minimal.corporate),minimal.consultation?'#quality':'#societa')}
       ${measure('Presenze minimizzate',fmt(minimal.minimal),'#quality')}
       ${measure('Autorità con dati / censite',fmt(available.length)+' / '+fmt(rows.length),'#prefectures')}
     </dl>
     <p class="overview-note">Imprese distinte non calcolate. Una stessa impresa può comparire più volte.
+      ${minimal.consultation?'Il totale comprende 43 schede consultabili <a href="#quality">per elenco</a>, escluse dalla ricerca per nome e dai file dell’indice.':''}
     </p>
     <p class="overview-note" id="overview-coverage">Copertura del registro selezionato: <strong>${fmt(integral)} integrali</strong> · <strong>${fmt(partial)} parziali</strong>.
       Non attesta la completezza o l’attualità delle fonti ufficiali. <a href="#quality">Verifiche di copertura</a></p>
@@ -1045,7 +1128,7 @@ function potenzaHistory(){
     ...POTENZA_HISTORY.map(row=>[row.day,...columns.map(([,key])=>row[key]),row.proof].join(','))];
   return `<section id="potenza-history"><h3>Potenza · confronto tra rilevazioni</h3>
     <p>Le date indicano quando abbiamo osservato l’elenco. La variazione del totale è un saldo tra presenze documentali. Non indica quante imprese siano entrate o uscite.</p>
-    <div style="overflow-x:auto"><table style="width:100%;min-width:36rem"><thead><tr><th scope="col">Stato</th>
+    <div class="table-scroll"><table style="width:100%;min-width:36rem"><thead><tr><th scope="col">Stato</th>
     ${POTENZA_HISTORY.map(r=>`<th scope="col"><a href="${esc(r.proof)}" target="_blank" rel="noopener noreferrer">${esc(displayDate(r.day))}</a></th>`).join('')}
     <th scope="col">Saldo tra prima e ultima</th></tr></thead><tbody>${columns.map(([label,key])=>{
       const delta=b[key]-a[key];
@@ -1195,6 +1278,7 @@ function renderHistory(D){
 function accessBalance(national, minimal, directory){
   const valid=n=>Number.isSafeInteger(n)&&n>=0;
   const rows=new Map(), seen=new Set();
+  const consultations=consultationCounts(national,minimal);
   for(const item of directory){
     const key=item.authority_key;
     if(!/^[a-z0-9-]+$/.test(key)||rows.has(key))throw Error('directory');
@@ -1212,7 +1296,7 @@ function accessBalance(national, minimal, directory){
     if(hidden>s.presences||!['source_reference','observation'].includes(s.date_basis))throw Error('balance');
     row.total+=s.presences;
     row.hidden+=hidden;
-    row.series.push({source:s,hidden});
+    row.series.push({source:s,hidden,consultation:consultations.get(key)});
   }
   const all=[...rows.values()], sum=k=>all.reduce((a,r)=>a+r[k],0);
   if(seen.size!==Object.keys(minimal.series).length||sum('hidden')!==minimal.minimal||
@@ -1277,9 +1361,11 @@ async function showAccessBalance(host){
       <div>Minimizzate<b>${fmt(minimal.minimal)}</b></div>
       <div>Consultabilità<b>${rate}</b></div></div>
       <p>${rows.filter(r=>r.total>r.hidden).length} autorità su ${rows.length} hanno schede individuali. In ${residual} restano posizioni minimizzate.</p>
+      ${minimal.consultation?'<p>43 schede si consultano per elenco. Le denominazioni restano fuori dalla ricerca nazionale e dai file dell’indice.</p>':''}
       <div class="toolbar q-find"><label for="q-place">Autorità</label>
       <input type="search" id="q-place" autocomplete="off" placeholder="Cerca per nome">
-      <label><input id="q-residual" type="checkbox"> Solo con posizioni minimizzate</label></div>
+      <label><input id="q-residual" type="checkbox"> Solo con posizioni minimizzate</label>
+      ${minimal.consultation?'<label><input id="q-consultation" type="checkbox"> Solo con schede per elenco</label>':''}</div>
       <p id="q-status" role="status"></p><div class="q-list">
       <div class="q-head" aria-hidden="true"><b>Autorità</b><span>Presenze</span><span>Schede</span><span>Minime</span></div>
       <div id="q-results"></div></div>
@@ -1288,19 +1374,20 @@ async function showAccessBalance(host){
       <button id="q-verify" type="button">Verifica controlli e originali</button></p>
       <p role="status" id="q-evidence"></p>`;
     let evidence=new Map();
-    const q=host.querySelector('#q-place'), only=host.querySelector('#q-residual');
+    const q=host.querySelector('#q-place'), only=host.querySelector('#q-residual'), pages=host.querySelector('#q-consultation');
     const role={listed:'Iscritte',applicant:'Domande',listed_and_applicant:'Congiunto',operational_mixed:'Misto'};
     const draw=()=>{
       const query=normalizePrefectureSearch(q.value);
-      const subset=rows.filter(r=>(!only.checked||r.hidden)&&normalizePrefectureSearch(r.name+' '+r.key.replaceAll('-',' ')).includes(query));
+      const subset=rows.filter(r=>(!only.checked||r.hidden)&&(!pages?.checked||r.series.some(s=>s.consultation))&&
+        normalizePrefectureSearch(r.name+' '+r.key.replaceAll('-',' ')).includes(query));
       host.querySelector('#q-status').textContent=subset.length?`${subset.length} autorità · ${fmt(subset.reduce((n,r)=>n+r.hidden,0))} presenze minimizzate`:'Nessuna autorità corrisponde ai filtri.';
-      host.querySelector('#q-results').innerHTML=subset.map(r=>`<details class="q-detail" data-place="${esc(r.key)}">
+      host.querySelector('#q-results').innerHTML=subset.map(r=>`<details class="q-detail" data-place="${esc(r.key)}" ${pages?.checked?'open':''}>
         <summary><b>${esc(r.name)}</b><span><i>Presenze </i>${r.series.length?fmt(r.total):'—'}</span>
         <span><i>Schede </i>${r.series.length?fmt(r.total-r.hidden):'—'}</span>
         <span><i>Minime </i>${r.series.length?fmt(r.hidden):'—'}</span></summary>
-        <div>${evidenceSummary(evidence.get(r.key))}${r.series.map(({source:s,hidden})=>`<p><b>${esc(role[s.population_scope]||'Elenco')} · ${esc(s.register_key)}</b><br>
+        <div>${evidenceSummary(evidence.get(r.key))}${r.series.map(({source:s,hidden,consultation})=>`<p><b>${esc(role[s.population_scope]||'Elenco')} · ${esc(s.register_key)}</b><br>
           ${s.date_basis==='observation'?'Osservazione':'Riferimento della fonte'} del ${esc(displayDate(s.reference_date))} ·
-          ${fmt(s.presences-hidden)} schede su ${fmt(s.presences)} presenze${captureSummary(evidence.get(r.key)?.series.find(d=>d.source===s.source_key))}${s.source_key==='la-spezia-observed-20261226' && s.population_scope==='applicant' ? '<br><a href="https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list" rel="noreferrer">Consulta le domande sul sito della Prefettura</a> · L’elenco può essere più recente.' : ''}</p>`).join('')}
+          ${fmt(s.presences-hidden)} schede su ${fmt(s.presences)} presenze${consultationLink(s,consultation)}${captureSummary(evidence.get(r.key)?.series.find(d=>d.source===s.source_key))}${s.source_key==='la-spezia-observed-20261226' && s.population_scope==='applicant' ? '<br><a href="https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list" rel="noreferrer">Consulta le domande sul sito della Prefettura</a> · L’elenco può essere più recente.' : ''}</p>`).join('')}
         ${r.series.length?`<a href="#registry/${esc(r.key)}">Apri il registro di ${esc(r.name)}</a>`:'Nessuna serie pubblicata'}</div></details>`).join('');
     };
     const verify=host.querySelector('#q-verify'),note=host.querySelector('#q-evidence');
@@ -1328,6 +1415,7 @@ async function showAccessBalance(host){
     });
     q.addEventListener('input',draw);
     only.addEventListener('change',draw);
+    pages?.addEventListener('change',draw);
     draw();
   }catch{
     loadingData.delete('minime');
@@ -1378,6 +1466,15 @@ function renderMethod(D){
   });
   const query=$('#method-query');
   const items=$$('#method-sources li').map(el=>[el,normalizePrefectureSearch(el.textContent)]);
+  // The official source directory remains usable without the access ledger.
+  loadData('minime').then(minimal=>{
+    if(!minimal.consultation||!query.isConnected)return;
+    const rows=accessBalance(PRESENCES,minimal,PREFECTURES.prefectures);
+    const links=new Map(items.map(([li])=>[li.querySelector('a').getAttribute('href'),li]));
+    for(const row of rows)for(const {source,consultation} of row.series){
+      if(consultation)links.get(source.source_url)?.insertAdjacentHTML('beforeend',consultationLink(source,consultation));
+    }
+  }).catch(()=>{});
   function filterSources(){
     const term=normalizePrefectureSearch(query.value);
     let count=0;
@@ -1467,6 +1564,10 @@ async function main(){
   history.scrollRestoration='manual';
   let frame=0;
   window.addEventListener('scroll',()=>{frame||=requestAnimationFrame(()=>{frame=0;updateBar()})},{passive:true});
+  if(!tableSizes){
+    window.addEventListener('resize',enhanceTables);
+    document.addEventListener('toggle',enhanceTables,true);
+  }
   new MutationObserver(()=>enhanceTables()).observe($('.content'),{childList:true,subtree:true});
   bindNavigation();
   const globalDialog=$('#global-dialog');
@@ -1486,21 +1587,65 @@ async function main(){
   bindDetailDrag();
   $('#scrim').addEventListener('click',closeDetail);
   $('#detail-close').addEventListener('click',closeDetail);
+  $('#detail').addEventListener('keydown',cycleDetail);
   document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeMore();closeDetail()}});
   document.addEventListener('click',e=>{
     const link=e.target.closest('a[href^="#"]');
     const route=link?.getAttribute('href')?.slice(1);
     // Keep the current history entry and focus intact if an in-page link is
     // cancelled; ordinary modified clicks and external links are unchanged.
-    if(!historyDownloadRoutes.has(route)||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||link.hasAttribute('download')||link.target)return;
+    if(!link||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||link.hasAttribute('download')||link.target)return;
+    if(route==='main-content'){
+      // The URL fragment identifies the current section, including on reload.
+      e.preventDefault();
+      window.scrollTo(0,0);
+      $('#main-content').focus({preventScroll:true});
+      return;
+    }
+    if(!historyDownloadRoutes.has(route))return;
     e.preventDefault();
     activate(route);
   });
   window.addEventListener('hashchange',()=>{if(location.hash==='#main-content'){$('#main-content').focus();return}activate(location.hash.slice(1),{replace:true})});
   await activate(location.hash.slice(1)||'overview',{replace:true});
 }
+// Keep an extra keyboard stop only for tables that can actually be scrolled.
+// Both the viewport and the table can resize after opening a disclosure.
+function tableRegion(wrap){
+  const table=wrap.querySelector(':scope > table');
+  if(!table)return;
+  if(wrap.scrollWidth>wrap.clientWidth||wrap.scrollHeight>wrap.clientHeight){
+    const name=table.caption?.textContent||table.getAttribute('aria-label');
+    wrap.tabIndex=0;
+    wrap.setAttribute('role','region');
+    wrap.setAttribute('aria-label',`${name||'Tabella'} · scorri per vedere tutte le colonne`);
+  }else{
+    for(const key of ['tabindex','role','aria-label'])wrap.removeAttribute(key);
+  }
+}
+const tableSizes=typeof ResizeObserver==='undefined'?null:new ResizeObserver((entries,observer)=>{
+  const wrappers=new Set();
+  for(const {target} of entries){
+    if(!target.isConnected){observer.unobserve(target);continue}
+    wrappers.add(target.matches('table')?target.parentElement:target);
+  }
+  wrappers.forEach(tableRegion);
+});
 function enhanceTables(){
-  $$('.gridwrap').forEach(wrap=>{wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','Tabella consultabile: scorri per vedere tutte le colonne')});
+  $$('.view.active table').forEach(table=>{
+    if(!table.caption&&!table.hasAttribute('aria-label')&&!table.hasAttribute('aria-labelledby')){
+      const heading=table.closest('section,.section')?.querySelector(':scope > :is(.section-title,h1,h2,h3)');
+      if(heading)table.setAttribute('aria-label',heading.textContent.trim());
+    }
+    const wrap=table.parentElement;
+    if(!wrap.matches('.gridwrap,.table-scroll'))return;
+    if(!tableSizes)return tableRegion(wrap);
+    // patch() can reset attributes without changing width. Request a fresh
+    // observation instead of forcing synchronous layout on every keystroke.
+    tableSizes.unobserve(wrap);
+    tableSizes.observe(wrap);
+    tableSizes.observe(table);
+  });
   $$('.view.active .gridwrap .grid:not(.prefecture-grid)').forEach(table=>{
     const labels=[...table.querySelectorAll('thead th')].map(th=>th.textContent.trim());
     table.querySelectorAll('tbody tr').forEach(row=> {

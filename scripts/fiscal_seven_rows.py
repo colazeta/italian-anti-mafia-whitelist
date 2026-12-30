@@ -433,7 +433,7 @@ def _page(doc, rows, words, other):
         doc.concerns.add("token_census")
 
 
-def extract(owner, role, raw):
+def extract(owner, role, raw, *, observer=None):
     doc = Document(owner, role, sha256(raw).hexdigest())
     with pdfplumber.open(BytesIO(raw)) as pdf:
         peers = _poppler(raw, len(pdf.pages))
@@ -444,7 +444,10 @@ def extract(owner, role, raw):
             words = page.extract_words()
             if len(words) >= 20000:
                 raise ValueError("Page word bound")
-            _page(doc, _rows(page, index, peer.words), words, peer.words)
+            rows = _rows(page, index, peer.words)
+            _page(doc, rows, words, peer.words)
+            if observer is not None:
+                observer(doc, page, rows, words, peer.words)
             page.close()
     doc.close()
     return doc
@@ -579,10 +582,10 @@ def summary(doc, label, observed):
     )
 
 
-def compare(owner, observed, meta, chunks):
+def compare(owner, observed, meta, chunks, *, observer=None):
     docs, results = {}, {}
     for role, (html, pdf) in chunks.items():
-        doc = extract(owner, role, pdf)
+        doc = extract(owner, role, pdf, observer=observer) if observer is not None else extract(owner, role, pdf)
         docs[role] = doc
         results[role] = summary(doc, _label(owner, role, meta[role], html), observed)
     # This is a clash check between exact typed occurrences, never a cross-role merge.

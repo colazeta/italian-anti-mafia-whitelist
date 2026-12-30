@@ -186,13 +186,34 @@ def _collect(inputs, secret):
     )
 
 
+def _link_coverage(series_dates, scopes):
+    """Count admitted keys and rows, keeping the two overlapping questions separate."""
+    authorities = defaultdict(Counter)
+    repeated = set()
+    repeated_rows = 0
+    for (token, series), dates in series_dates.items():
+        rows = dates.total()
+        authorities[token][scopes[series][0]] += rows
+        if len(dates) > 1:
+            repeated.add(token)
+            # A row from a different, single-date series is not longitudinal evidence.
+            repeated_rows += rows
+    cross = [counts.total() for counts in authorities.values() if len(counts) > 1]
+    return {
+        "repeated_same_series": len(repeated),
+        "repeated_same_series_rows": repeated_rows,
+        "multi_authority_keys": len(cross),
+        "multi_authority_rows": sum(cross),
+    }
+
+
 def build_panel(inputs, secret):
     """Private only. Supply trusted (selector, registry bytes) pairs and a local study key."""
     if type(secret) is not bytes or len(secret) != 32:
         raise ValueError("A 32-byte study key is required")
     versions, signatures, scopes, origins = _collect(inputs, secret)
     edges, editions, identity = [], [], {}
-    series_dates = defaultdict(set)
+    series_dates = defaultdict(Counter)
     aliases = defaultdict(set)
     decisions, raw_only = Counter(), Counter()
     witnesses = defaultdict(list)
@@ -229,7 +250,7 @@ def build_panel(inputs, secret):
                         token = _token(secret, number)
                         if identity.setdefault(token, number) != number:
                             raise ValueError("Study key collision")
-                        series_dates[token, key].add(day)
+                        series_dates[token, key][day] += 1
                         if alias:
                             aliases[token].add(alias)
                 if hint and token:
@@ -277,9 +298,7 @@ def build_panel(inputs, secret):
         "held_rows": len(edges) - linked,
         "distinct_keys": len(identity),
         "keys_with_name_variants": sum(len(a) > 1 for a in aliases.values()),
-        "repeated_same_series": len(
-            {k for (k, _), days in series_dates.items() if len(days) > 1}
-        ),
+        **_link_coverage(series_dates, scopes),
         "raw_only_rows": sum(raw_only.values()),
         "short_numeric_with_evidence": supported,
         "raw_only": dict(raw_only),
@@ -311,8 +330,73 @@ def changes(previous, current):
     ]
 
 
-def audit(inputs):
+_LINK_PAIRS = (
+    ("repeated_same_series", "repeated_same_series_rows"),
+    ("multi_authority_keys", "multi_authority_rows"),
+)
+
+
+def _small(n):
+    return 0 < n < 10
+
+
+def _link_cells(summary, key_field, row_field):
+    """Include complements and multiplicities inferable from a released pair."""
+    keys, rows = summary["distinct_keys"], summary["linked_rows"]
+    k, r = summary[key_field], summary[row_field]
+    if None in (keys, rows, k, r):
+        return None
+    # Each included key requires two rows, every other key at least one.
+    return k, r, keys - k, rows - r, r - 2 * k, (rows - r) - (keys - k)
+
+
+def _extra_rows(summary):
+    # A second date in a series and another authority require two different
+    # extra rows, even when both belong to the same candidate.
+    return (
+        summary["linked_rows"]
+        - summary["distinct_keys"]
+        - summary["repeated_same_series"]
+        - summary["multi_authority_keys"]
+    )
+
+
+def _protect_links(summary, selected):
+    keys, rows = summary["distinct_keys"], summary["linked_rows"]
+    variants = summary["keys_with_name_variants"]
+    if _small(keys) or _small(rows - keys):
+        summary["distinct_keys"] = None
+    if summary["distinct_keys"] is None or any(
+        _small(n) for n in (variants, keys - variants, rows - keys - variants)
+    ):
+        summary["keys_with_name_variants"] = None
+    for pair in _LINK_PAIRS:
+        cells = _link_cells(summary, *pair)
+        hide = cells is None or any(map(_small, cells))
+        if not hide and summary["registries"] > 1:
+            # The workflow has already emitted the selected counts. Adding older
+            # evidence may also revoke links, so check both directions. Without
+            # a safe comparator withhold the pair, even for direct audit calls.
+            before = _link_cells(selected, *pair) if selected else None
+            hide = before is None or any(
+                _small(abs(a - b)) for a, b in zip(cells, before, strict=True)
+            )
+        if hide:
+            summary[pair[0]] = summary[pair[1]] = None
+    if all(summary[key] is not None for key, _ in _LINK_PAIRS):
+        extra = _extra_rows(summary)
+        if _small(extra) or (
+            summary["registries"] > 1 and _small(abs(extra - _extra_rows(selected)))
+        ):
+            summary["multi_authority_keys"] = summary["multi_authority_rows"] = None
+
+
+def audit(inputs, *, selected=None):
     """Ephemeral study. Emit only national counts, with primary and complementary holds."""
+    if selected is not None and (
+        selected.get("rule") != RULE or selected.get("registries") != 1
+    ):
+        raise ValueError("Expected the selected national audit")
     summary = build_panel(inputs, secrets.token_bytes(32))["summary"]
     # With no large independent complement, suppress the linked family of
     # subtotals too. Otherwise held_rows - raw_only_rows may expose a small
@@ -320,13 +404,16 @@ def audit(inputs):
     linked, held, raw = (
         summary[k] for k in ("linked_rows", "held_rows", "raw_only_rows")
     )
-    if any(0 < size < 10 for size in (linked, held, raw, held - raw)):
+    if any(_small(size) for size in (linked, held, raw, held - raw)):
         for key in (
             "linked_rows",
             "held_rows",
             "raw_only_rows",
             "distinct_keys",
             "repeated_same_series",
+            "repeated_same_series_rows",
+            "multi_authority_keys",
+            "multi_authority_rows",
             "keys_with_name_variants",
             "short_numeric_with_evidence",
         ):
@@ -336,6 +423,7 @@ def audit(inputs):
         if summary["observations"] < 10:
             summary["observations"] = None
         return summary
+    _protect_links(summary, selected)
     for field in ("raw_only", "decisions"):
         cells = summary[field]
         hidden = {k for k, n in cells.items() if n < 10}
@@ -352,9 +440,6 @@ def audit(inputs):
         "observations",
         "linked_rows",
         "held_rows",
-        "distinct_keys",
-        "keys_with_name_variants",
-        "repeated_same_series",
         "raw_only_rows",
         "short_numeric_with_evidence",
     ):

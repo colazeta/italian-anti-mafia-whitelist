@@ -320,9 +320,10 @@ def _summarize(facts, expected):
                 storage=dict(types), formats=dict(formats), visibility=dict(visibility))
 
 
-def _read(path, cfg, rows, targets):
+def _read(path, cfg, rows, targets, *, observe=None):
     pin = PINS[cfg["source_key"]]
     facts, requested = defaultdict(list), defaultdict(dict)
+    physical = {}
     with closing(openpyxl.load_workbook(path, keep_links=False)) as book, \
             closing(openpyxl.load_workbook(path, data_only=True, keep_links=False)) as cache, ZipFile(path) as archive:
         _require(book.sheetnames == cache.sheetnames)
@@ -347,12 +348,18 @@ def _read(path, cfg, rows, targets):
                 _require(n not in seen)
                 seen.add(n)
                 record = wanted[n]
-                facts[record["record_locator"]].append(_fact(sheet, saved, row, record, pin, shared, styles))
+                fact = _fact(sheet, saved, row, record, pin, shared, styles)
+                facts[record["record_locator"]].append(fact)
+                if observe is not None:
+                    physical[index, n] = record, fact
             _require(seen == wanted.keys())
-    return _summarize(facts, pin.short)
+        summary = _summarize(facts, pin.short)
+        if observe is not None:
+            observe(cfg["source_key"], archive, book, cache, physical)
+    return summary
 
 
-def review(store, current, *, path):
+def review(store, current, *, path, observe=None):
     """Diagnose storage only. Never render, pad, substitute, evaluate formulas or release values."""
     prior = logging.root.manager.disable
     series = {}
@@ -374,7 +381,8 @@ def review(store, current, *, path):
                     with TemporaryDirectory() as root:
                         original = Path(root) / "source.xlsx"
                         original.write_bytes(raw)
-                        evidence = _read(original, cfg, rows, targets)
+                        extra = {} if observe is None else {"observe": observe}
+                        evidence = _read(original, cfg, rows, targets, **extra)
                     series[source] = dict(rows=len(rows), unresolved=fiscal.measure(rows)["unresolved"], **evidence)
                 except (Exception, SystemExit):
                     series[source] = dict(unverified=True, gate=stage, expected=pin.short)

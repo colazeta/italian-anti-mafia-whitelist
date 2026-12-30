@@ -245,3 +245,29 @@ def test_refinement_never_steals_a_previously_located_row(defect):
         result["summary"]["rows"] += 1
     with pytest.raises(ValueError):
         proof.positions(cfg, first, refinement=second)
+
+
+def test_timeline_cli_forwards_distinct_metadata_and_rejects_duplicate_fields(monkeypatch, tmp_path):
+    seen = []
+    jobs = tmp_path / "jobs.ndjson"
+    jobs.write_text('{"run_id": 1}\n\n{"run_id": 2}\n')
+    assert report.job_receipts(jobs) == [{"run_id": 1}, {"run_id": 2}]
+    assert report.job_receipts(None) == ()
+    jobs.write_text('{"run_id": 1, "run_id": 2}\n')
+    with pytest.raises(ValueError, match="Duplicate JSON key"):
+        report.job_receipts(jobs)
+    with pytest.raises(ValueError, match="requires the matching Pages"):
+        report.build(tmp_path, deployment=tmp_path / "deployment.json")
+    out = tmp_path / "out"
+    monkeypatch.setattr(sys, "argv", ["report", str(tmp_path), str(out), "--jobs", str(jobs), "--clocks",
+                                      "--delivery", "77-1", "c"*40, "--deployment", "deploy.json"])
+    monkeypatch.setattr(report, "build", lambda *a, **kw: seen.append((a, kw)) or ())
+    monkeypatch.setattr(report, "render", lambda folder: seen.append(folder))
+    report.main()
+    assert seen == [((tmp_path, ["77-1", "c"*40], []),
+                    dict(jobs=jobs, clocks=True, deployment=Path("deploy.json"), readers=False, queue=None)), out]
+    seen.clear()
+    monkeypatch.setattr(sys, "argv", ["report", str(tmp_path), str(out), "--readers", "--queue", "queue.json"])
+    report.main()
+    assert seen == [((tmp_path, None, []),
+                    dict(jobs=None, clocks=False, deployment=None, readers=True, queue=Path("queue.json"))), out]

@@ -288,7 +288,7 @@
       const statusTable=`<div class="gridwrap"><table class="summary history-delta"><thead><tr><th>Indicatore</th><th>Edizione A<br>${esc(dateLabel(before.reference_date))}</th><th>Edizione B<br>${esc(dateLabel(after.reference_date))}</th><th>Differenza</th></tr></thead><tbody>${deltaRows(before,after)}</tbody></table></div>`;
       let observed;
       if(evidence) {
-        observed=`<table class="summary history-delta"><tbody>
+        observed=`<table class="summary history-delta" aria-label="Confronto delle righe"><tbody>
           <tr><th>Nuove presenze osservate nell’elenco</th><td class="num">${fmt(evidence.added)}</td></tr>
           <tr><th>Presenze non più osservate</th><td class="num">${fmt(evidence.disappeared)}</td></tr>
           <tr><th>Righe comuni modificate</th><td class="num">${fmt(evidence.content_changed)}</td></tr>

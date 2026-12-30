@@ -12,7 +12,7 @@ import time
 from urllib.error import HTTPError, URLError
 
 from white_list_archive.publishing import public_snapshot as snapshot
-from white_list_archive.publishing.companies import digest, encode, project, summary, validate
+from white_list_archive.publishing.companies import corporate_name, digest, encode, project, summary, validate
 
 ROOT = Path('docs/publication/societa')
 TRIALS = Path('data/publication/archive_trials')
@@ -531,6 +531,49 @@ def savona_supplement(pins):
         return None
     from savona_supplement import load
     return load(ROOT, pins)
+
+
+def prepare_consultation(directory):
+    """Emit only reviewed HTML to the short-lived Pages handoff, never the source object."""
+    from contextlib import redirect_stderr, redirect_stdout
+    import gzip
+    from io import BytesIO
+    import logging
+    from white_list_archive.publishing import consultation, presences
+
+    if (os.getenv("GITHUB_REPOSITORY") != snapshot.REPOSITORY or os.getenv("GITHUB_JOB") != "prepare-companies"
+            or os.getenv("GITHUB_EVENT_NAME") not in {"push", "workflow_dispatch"}
+            or os.getenv("GITHUB_REF") != "refs/heads/main" or not consultation.authorised()):
+        raise ValueError("Protected documentary delivery only")
+    sha = os.environ["GITHUB_SHA"]
+    revs = subprocess.check_output(["git", "rev-parse", "HEAD", "refs/remotes/origin/main"], timeout=10)
+    if not re.fullmatch("[a-f0-9]{40}", sha):
+        raise ValueError("Bad delivery revision")
+    if revs.decode("ascii").splitlines() != [sha, sha] or directory.exists() or directory.is_symlink():
+        raise ValueError("Unverified documentary destination")
+    national = json.loads(presences.exports(SELECTOR.parent)["presenze.json"])
+    previous = logging.root.manager.disable
+    try:
+        logging.disable(logging.CRITICAL)
+        with open(os.devnull, "w") as stream, redirect_stdout(stream), redirect_stderr(stream):
+            from replay_companies import EvidenceStore, StoreConfig, client_for, read_private
+            cfg = StoreConfig.from_env()
+            store = EvidenceStore(client_for(cfg), cfg)
+            key = f"history/v1/observations/{consultation.RECEIPT}.json.gz"
+            packed = read_private(store, key, consultation.SIZE + 65536)
+            with gzip.GzipFile(fileobj=BytesIO(packed)) as f:
+                raw = f.read(consultation.SIZE + 1)
+            pages = consultation.project(raw, national, corporate_name)
+            consultation._readback(national, pages, corporate_name)
+    except (Exception, SystemExit):
+        raise ValueError("Documentary handoff unavailable") from None
+    finally:
+        logging.disable(previous)
+    directory.mkdir(mode=0o700, parents=True, exist_ok=False)
+    for key, body in pages.items():
+        with (directory / (key + ".html")).open("xb") as target:
+            target.write(body)
+    print("Approved documentary observations", consultation.COUNT)
 
 
 def probe():
@@ -1428,6 +1471,12 @@ def build(preview=False, site=SITE):
         print(encode(dict(supplement_holds=len(old_extra), now_named=sum(pair in named for pair in old_extra))).decode())
         print(encode(dict(previous_holds=len(prior), now_named=sum(pair in named for pair in prior))).decode())
     result = report(data)
+    from white_list_archive.publishing import consultation
+    active = consultation.authorised()
+    if preview and (site/'data'/consultation.FOLDER).exists():
+        raise ValueError("Protected handoff not allowed in a preview")
+    minimal = consultation.local(site, national, minimal, result["sha256"], corporate_name,
+                                 required=active and not preview)
     dest = site/'data/companies.json'
     if dest.is_symlink():
         raise ValueError('Unexpected index path')
@@ -1508,11 +1557,22 @@ def confirm(expected, attempts=6):
                 raw = read('data/minime.json', minimal_file['bytes'])
                 snapshot.verify(raw, minimal_file, 'minimal positions')
                 report_min = json.loads(raw)
+                from white_list_archive.publishing import consultation
+                if consultation.authorised() != ("consultation" in report_min):
+                    raise ValueError("Missing or withdrawn documentary release")
+                consultation.online(json.loads(national), report_min, expected["sha256"], corporate_name, read)
                 from white_list_archive.publishing.access_audit import dashboard
                 table = dashboard(json.loads(national), json.loads(body), report_min)
                 print(encode(dict(minimal_verified=minimal_file, corporate=report_min['corporate'],
                                   minimal=report_min['minimal'], series=len(report_min['series']))).decode())
-            print(encode(dict(national_access=access_report(json.loads(national), json.loads(body)))).decode())
+            access = access_report(json.loads(national), json.loads(body))
+            if minimal_file and "consultation" in report_min:
+                from white_list_archive.publishing.access_audit import partition
+                _, rows = partition(json.loads(national), json.loads(body), report_min)
+                access.update(public_positions=report_min["corporate"], separate_consultation=consultation.COUNT,
+                              matching_series=sum(bool(r[-2]) for r in rows),
+                              authorities=len({r[0] for r in rows if r[-2]}))
+            print(encode(dict(national_access=access)).decode())
             print(encode(dict(verified_online=True,companies=expected)).decode())
             if minimal_file and os.environ.get('GITHUB_STEP_SUMMARY'):
                 with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a', encoding='utf-8') as out:
@@ -1526,10 +1586,12 @@ def confirm(expected, attempts=6):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('action',choices=['probe','prepare','retain','build','verify'])
+    parser.add_argument('action',choices=['probe','prepare','consult','retain','build','verify'])
     parser.add_argument('--preview', action='store_true')
     args = parser.parse_args()
     if args.action == 'probe':
+        from white_list_archive.publishing import consultation
+        output('consultation', consultation.authorised())
         probe()
     elif args.action == 'build':
         build(args.preview)
@@ -1539,7 +1601,9 @@ if __name__ == '__main__':
         if os.environ.get('GITHUB_REF') != 'refs/heads/main' or os.environ.get('GITHUB_EVENT_NAME') not in ('push','workflow_dispatch'):
             raise SystemExit('Protected main release only')
         directory = Path(os.environ['RUNNER_TEMP'])/'approved-companies'
-        if args.action == 'prepare':
+        if args.action == 'consult':
+            prepare_consultation(directory.parent/'consultazione')
+        elif args.action == 'prepare':
             prepare(directory, include_extra=True)
         else:
             retain(directory)

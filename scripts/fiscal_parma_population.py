@@ -252,7 +252,7 @@ def _compare(left, right, selected):
     return result
 
 
-def _pair(store, label, revision, digest, size, pins):
+def _pair(store, label, revision, digest, size, pins, *, observer=None):
     result = {"robot_revision": revision, "landing_verified": False, "comparison": None}
     try:
         anchors = _anchors(_read(store, digest, size, MAX_HTML), pins)
@@ -279,6 +279,8 @@ def _pair(store, label, revision, digest, size, pins):
                             distinct_group_sections=sections,
                             selected_fields_match=fingerprint == _SELECTED[3])
             grids[role] = grid
+            if observer is not None:
+                observer(label, role, raw, grid)
         except (Exception, SystemExit):
             # Never include provider or PDF exceptions, labels or partial cells.
             continue
@@ -308,7 +310,7 @@ def _pair(store, label, revision, digest, size, pins):
     return result
 
 
-def run(store):
+def run(store, *, observer=None):
     """Six bounded, read-only object lookups. Report aggregate checks only."""
     result = {"source_edition_approved": False, "population_complete": False,
               "publications": 0, "postgresql_writes": 0, "archive_writes": 0}
@@ -317,7 +319,7 @@ def run(store):
         logging.disable(logging.CRITICAL)
         with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
             for pair in _PAIRS:
-                result[pair[0]] = _pair(store, *pair)
+                result[pair[0]] = _pair(store, *pair, observer=observer)
     finally:
         logging.disable(prior)
     return result
