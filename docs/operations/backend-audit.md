@@ -82,3 +82,11 @@ Eseguire `pytest -q tests/test_edition_projections.py tests/test_edition_manifes
 Dopo il deploy, company_index.confirm verifica i byte sia di presenze.csv sia di presenze.json. Dalla stessa partizione verificata dell’indice e delle consultazioni separate produce il prospetto per serie e live_balance. Il riepilogo distingue autorità con tutte, alcune o nessuna presenza consultabile nel perimetro distribuito. Una copertura integrale delle righe selezionate non implica che la Prefettura abbia fornito tutte le serie richieste.
 
 Ordinare le residue per volume, poi verificare fonte, autorizzazione e causa prima di stimare il recupero. Separare i canali di consultazione della stessa edizione. Non sommare versioni successive o trasferire schede dalla precedente. Per Brescia confrontare sempre la copertura di tutti i canali correnti con quella della nuova versione prima di promuoverla.
+
+## Recupero documentale per occorrenza
+
+scripts/fiscal_documentary_recovery.py riusa le righe già verificate nel job protetto e la partizione online vincolata alle impronte nazionali. Pilota Venezia, Terni, Savona, Vicenza e Rovigo. La richiesta isolata `[documentary-recovery]` su main usa il percorso fiscale esistente. Nessun nuovo servizio o pianificazione.
+
+La chiave comprende autorità, registro, serie, popolazione e data. Per ciascuna serie sottrarre le occorrenze dell’indice o quelle della consultazione separata validata. Usare il numero letterale per la sottrazione e la denominazione per distinguere omonimie di numero. Se il numero manca si confronta il nome nel solo gruppo di origine. Questi confronti non costituiscono identificazione tra edizioni. Un abbinamento parziale con duplicati resta ambiguo. Se la sottrazione non è dimostrabile, trattenere tutta la serie per revisione.
+
+La prova privata conserva origine e progressivo del replay, eventuale localizzatore, valori disponibili, sospensioni e saldo irrisolto. Il progressivo non sostituisce una coordinata fisica. Riutilizzare la ricevuta a parità di input. Prima della distribuzione verificare separatamente supporto, conflitti, perimetro del prodotto e decisione applicabile. Solo i saldi aggregati escono dal job. Un revert disattiva il percorso senza cancellare la storia privata.
