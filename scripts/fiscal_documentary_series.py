@@ -30,7 +30,7 @@ def _receipt(store, current):
     return payload
 
 
-def national(store, current, supplement):
+def national(store, current, supplement, *, vibo_cells=None):
     """The protected measurement alone uses this view. No catalogue or archive writes."""
     import fiscal_workbooks
 
@@ -68,7 +68,7 @@ def national(store, current, supplement):
     _require(not any(expected.values()) and len(projected) == counts["structured"] == counts["valid_rows"]
              == counts["confirmed_single"] == 1197 and counts["cf_valid"] == 199
              and counts["vat_valid"] == 65 and counts["mixed_number_valid"] == 933)
-    return _sequences(current, _single_cells(current, result))
+    return _sequences(current, _single_cells(current, result, vibo_cells=vibo_cells))
 
 
 def _tokens(raw):
@@ -111,7 +111,18 @@ def _sequences(current, rows):
     return result
 
 
-def _single_cells(current, rows):
+def _vibo_literal(raw, readings):
+    # The historical key was casefolded. Only the two original physical
+    # readings can provide the spelling. Do not repair or retype a key.
+    pairs = readings.get(raw, [])
+    if len(pairs) == 1:
+        left, right = (v.strip(" \r\n\t") for v in pairs[0])
+        if (left == right and left.isascii() and left.casefold() == raw
+                and fiscal_audit.valid_cf(left.upper())):
+            return left
+
+
+def _single_cells(current, rows, *, vibo_cells=None):
     """Measure only whole, already verified fields from the two paired replays."""
     # fiscal_final and fiscal_remaining bind these source keys to the archived
     # documents before producing any rows. No tokenisation of composite cells.
@@ -123,6 +134,7 @@ def _single_cells(current, rows):
     _require(len(selected) == 8)
     batches = defaultdict(list)
     result = []
+    verified = {}
     for row in rows:
         key = row["source_key"]
         if key in selected:
@@ -137,9 +149,18 @@ def _single_cells(current, rows):
                 value = row["identifier_field_raw"]
                 if companies.valid_number(value) or fiscal_audit.valid_cf(value):
                     row = dict(row, identifiers=[value])
+                elif source["authority_key"] == "vibo-valentia" and vibo_cells:
+                    literal = _vibo_literal(value, vibo_cells.get(source["population_scope"], {}))
+                    if literal:
+                        verified[len(result)] = literal
         result.append(row)
     _require(Counter(r["source_key"] for batch in batches.values() for r in batch)
              == {k: s["presences"] for k, s in selected.items()})
+    # All thirteen previously valid, unstructured fields or none.
+    # Do not expose a small residual or change the historical supplement.
+    if len(verified) == 13:
+        for i, literal in verified.items():
+            result[i] = dict(result[i], identifiers=[literal])
     for area, (size, valid, held) in anchors.items():
         before = fiscal_audit.measure(batches[area])
         after = fiscal_audit.measure([r for r in result if r["authority_key"] == area])

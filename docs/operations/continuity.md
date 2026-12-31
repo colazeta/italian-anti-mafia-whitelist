@@ -449,3 +449,14 @@ dal campo fiscale. Per la consultazione occorre ancora la concordanza di
 tutte le celle e delle sezioni. Riconoscere anche le abbreviazioni fiscali
 intere come P.I. solo sulle sequenze già verificate, senza attribuire tipo.
 Nessuna promozione delle corrispondenze parziali o dei gruppi ripetuti.
+
+### Vibo Valentia · grafia dei campi alfanumerici
+
+Il confronto PDF #1112 non ha prodotto consegne. Per Vibo riusare i due
+lettori ordinari del censimento fiscale. La chiave storica è in minuscolo.
+Per le 13 presenze con codice già formalmente valido ma non strutturato
+richiedere lettura letterale concorde nella stessa cella, ruolo e unicità.
+Conservare la grafia delle due letture nella sola misura privata. Tutte
+e 13 o nessuna. Nessun nuovo codice valido e nessuna nuova scheda.
+Verificare il saldo nazionale prima di aggiornare la vista qualità.
+Per ritirare la modifica ripristinare insieme misura e riferimento pubblico.

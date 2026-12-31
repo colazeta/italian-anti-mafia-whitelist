@@ -109,3 +109,14 @@ def test_complete_cells_keep_untyped_numbers_separate_from_holds_and_composites(
         1149, 2, 0, 0, 5]
     with pytest.raises(ValueError):
         series._single_cells(current, rows[:-1])
+
+
+def test_vibo_literal_requires_exact_two_reader_case_before_folding():
+    code = "RSSMRA85T10A562S"
+    raw = code.casefold()
+    assert series._vibo_literal(raw, {raw: [(code, code)]}) == code
+    assert series._vibo_literal(raw, {raw: [(raw, raw)]}) == raw
+    for pairs in ([], [(code, raw)], [(code, code)] * 2, [(code+"9", code+"9")]):
+        assert series._vibo_literal(raw, {raw: pairs}) is None
+    invalid = code[:-1]+"Z"
+    assert series._vibo_literal(invalid.casefold(), {invalid.casefold(): [(invalid, invalid)]}) is None
