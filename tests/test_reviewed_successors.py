@@ -153,3 +153,34 @@ def test_lucca_breaks_need_exact_all_cell_witness():
     assert _lucca_opening(rows, row, Counter()) == 'complete'
     assert rows == [full, row]
     assert _lucca_opening(rows, ('', '', '', '', 'date', ''), Counter()) == 'held_fragment'
+
+
+def test_lucca_delta_separates_literal_marker_and_dates():
+    from collections import Counter
+    delta = script('paired_pdf_review')._lucca_delta
+    base = ('Example', 'Town', 'Code', 'Works', '01/01/2025')
+    old = (*base, '01/01/2026 IN AGG.')
+    new = (*base, '01/01/2027')
+    assert delta(Counter([old]), [new], True) == dict(
+        paired=1, prior_unpaired=0, current_unpaired=0, primary_cell_changed=0,
+        expiry_cell_changed=1, first_expiry_date_changed=1, update_marker_changed=1)
+    result = delta(Counter([old]), [(*base, 'IN AGG.')], True)
+    assert result['expiry_date_incomparable'] == 1 and result['update_marker_changed'] == 0
+    assert 'Example' not in json.dumps(result)
+    with pytest.raises(ValueError, match='width'):
+        delta(Counter([old]), [base], True)
+
+
+def test_lucca_delta_never_pairs_ambiguous_or_incomplete_keys():
+    from collections import Counter
+    delta = script('paired_pdf_review')._lucca_delta
+    row = ('Example', 'Town', 'Code', 'Works', 'verbatim')
+    changed = (*row[:4], 'other')
+    assert delta(Counter([row]), [changed], False)['primary_cell_changed'] == 1
+    for prior, current in (([row, row], [row, changed]), ([row], [changed, changed]),
+                           ([row], [('Example', 'Town', 'Other', 'Works', 'verbatim')]),
+                           ([(*row[:3], '', 'x')], [(*row[:3], '', 'y')])):
+        result = delta(Counter(prior), current, False)
+        same = (Counter(prior) & Counter(current)).total()
+        assert result == dict(paired=0, prior_unpaired=len(prior)-same,
+                              current_unpaired=len(current)-same)
