@@ -76,20 +76,11 @@ def reconcile(document, receipt):
     authority, day = aggregate['authority'], aggregate['day']
     if receipt['trial'] != authority + '-' + day or sha256(data.encode()).hexdigest() != receipt['trial_sha256']:
         raise ValueError('edition identity')
-    changes = document['changes']
-    roles = {'listed': {'listed', 'renewal_update_in_progress'}, 'applicants': {'pending'}}
-    if set(changes) != {authority + '-' + role for role in roles}:
-        raise ValueError('source pair')
-    total = 0
-    for role, allowed in roles.items():
-        row = changes[authority + '-' + role]
-        counts = row['statuses']
-        if (row['reference_date'] != day or not set(counts) <= allowed
-                or any(type(n) is not int or n < 0 for n in counts.values())
-                or sum(counts.values()) != row['count']
-                or any(counts.get(k, 0) != aggregate[k] for k in allowed)):
-            raise ValueError('role balance')
-        total += row['count']
+    from white_list_archive.semantic.paired_editions import paired_counts
+    counts = paired_counts(document, authority, day)
+    if any(type(aggregate[k]) is not int or n != aggregate[k] for k, n in counts.items()):
+        raise ValueError('role balance')
+    total = sum(counts.values())
     if total != aggregate['total']:
         raise ValueError('aggregate balance')
     return total
