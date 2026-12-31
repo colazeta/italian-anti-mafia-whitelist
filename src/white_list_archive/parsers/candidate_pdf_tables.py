@@ -130,6 +130,24 @@ def explicit_header(row, role):
     return None
 
 
+def _continuation(table, layout, authority):
+    """Corroborate the previous page's header with three distinct full rows."""
+    from .successor_candidates import checked_cell
+    width, name, fiscal, primary, expiry = layout
+    seen = set()
+    for raw in table[:3]:
+        if len(raw) != width:
+            return False
+        cells = [_clean(x) for x in raw]
+        token = checked_cell(cells[fiscal])
+        start = _calendar(cells[primary], authority)
+        end = _calendar(cells[expiry], authority) if expiry is not None else start
+        if not (token and start and end and end >= start and any(c.isalpha() for c in cells[name])):
+            return False
+        seen.add(token)
+    return len(seen) == 3
+
+
 def _read(pages, cfg, *, by_header=False):
     from white_list_archive.semantic.fiscal_audit import valid_cf
     if not 0 < len(pages) <= MAX_PAGES:
@@ -137,15 +155,22 @@ def _read(pages, cfg, *, by_header=False):
     shapes = {} if by_header else {s[0]:s for s in LAYOUTS[cfg["source_key"]]}
     records, held = [], []
     counts = Counter(pages=len(pages))
+    previous = None
     for page_no, page in enumerate(pages, 1):
         try:
             if not (0 < page.width <= 5000 and 0 < page.height <= 5000):
                 raise ValueError("Page dimensions")
+            from .successor_candidates import checked_cell
             tables = page.extract_tables()
+            prior, previous = previous, None
             counts["tableless_pages"] += int(not tables)
             for table_no, table in enumerate(tables, 1):
                 counts["tables"] += 1
                 active = None
+                if (prior and len(tables) == 1 and table and prior[:2] == (page.width, page.height)
+                        and _continuation(table, prior[2], cfg["authority_key"])):
+                    active = prior[2]
+                    counts["corroborated_pages"] += 1
                 for row_no, raw in enumerate(table or [], 1):
                     counts["physical_rows"] += 1
                     counts["physical_cells"] += len(raw)
@@ -186,6 +211,7 @@ def _read(pages, cfg, *, by_header=False):
                         continue
                     code = row[identifier]
                     token = code.removeprefix("*").strip() if cfg["authority_key"] == "catanzaro" else code
+                    token = checked_cell(token) or token
                     if (not (re.fullmatch(r"[0-9]{11}", token) or (token.isascii() and valid_cf(token.upper())))
                             or not 1 <= len(row[name]) <= 500
                             or not any(c.isalpha() for c in row[name]) or "@" in row[name]):
@@ -200,6 +226,8 @@ def _read(pages, cfg, *, by_header=False):
                                          "expiry_raw": row[expiry] if expiry is not None else ""})
                     record.update(parser_name=NAME, parser_version="3" if by_header else VERSION, identifiers=[])
                     records.append(record)
+                if active and len(tables) == 1:
+                    previous = (page.width, page.height, active)
         finally:
             page.close()
     if (not records or len(records) + len(held) + counts["headers"] + counts["blank"]
