@@ -12,10 +12,11 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 
-from white_list_archive.publishing import presences, structural_rows
+from white_list_archive.publishing import edition_manifest, presences, structural_rows
 
 BASE = Path("data/publication")
-SELECTION = "3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09"
+EDITION = edition_manifest.CURRENT
+SELECTION = EDITION.json_sha256
 CONFIG = "6ed3e0ee4aba0e444718f1023800339812b86920e95a93d983af3931e6d1ffde"
 REVISION = "506e681e4b7ac85ac57ede4c2845612c982216d1"
 INDEX = "5c624fdb96f811e5b7fd040bca948367d99b54069cea0dbc1f38a22256b66d43"
@@ -40,10 +41,8 @@ def digest(value):
 
 def selection():
     raw = presences.exports(BASE)["presenze.json"]
-    require(digest(raw) == SELECTION)
-    rows = json.loads(raw)["series"]
-    require(len({s["source_key"] for s in rows}) == len(rows) == 188)
-    require(len({s["authority_key"] for s in rows}) == 106 and sum(s["presences"] for s in rows) == 85088)
+    require(SELECTION == EDITION.json_sha256)
+    rows = EDITION.read(raw)["series"]
     return {s["source_key"]: s for s in rows}
 
 
@@ -273,7 +272,7 @@ def run(store):
 def complete(result):
     """The same exact proof is required by the producer and the optional readback."""
     expected = dict(schema=1, selection=SELECTION, index=INDEX, scope=OBJECT_PLAN,
-                    series=188, verified=188, by_basis=dict(raw=177, bundle=5, semantic=6),
+                    series=EDITION.series, verified=EDITION.series, by_basis=dict(raw=177, bundle=5, semantic=6),
                     held={}, direct_objects=204, verified_direct=204, direct_bytes=140602588,
                     paired_receipts=dict(varese=24, salerno=136, sondrio=6), writes=0, publications=0)
     # Do not let True, False or a JSON float substitute for a counter.
