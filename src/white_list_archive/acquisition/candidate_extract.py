@@ -420,6 +420,35 @@ def _retain_refusal(store, key, provenance, error_type, progress):
                 private_readback=True, publication_approved=False)
 
 
+def _comparison_sample(payload):
+    """In-memory only. Count repeated observations, never resolve companies."""
+    identity = payload["identity"]
+    series = identity["source_series_hypothesis"]
+    if series not in {"bari-listed", "belluno-combined"}:
+        return None
+    facts = Counter()
+    situated = Counter()
+    for row in payload["records"]:
+        fields = dict(row["source_fields"])
+        locator = fields.pop("physical_position")
+        fact = _digest([row["name"], row["identifier_field_raw"], fields])
+        facts[fact] += 1
+        situated[_digest([locator, fact])] += 1
+    return (series, identity["document_sha256"], facts, situated,
+            _digest(payload["diagnostics"].get("held_positions", [])))
+
+
+def _comparison_totals(left, right):
+    series, digest, facts, situated, held = left
+    other, second, values, placed, pending = right
+    if series != other:
+        raise ValueError("Different source hypotheses")
+    return dict(series=series, first=digest[:12], second=second[:12],
+                same_bytes=digest == second, same_hold_map=held == pending,
+                common=(facts & values).total(), same_position=(situated & placed).total(),
+                first_only=(facts - values).total(), second_only=(values - facts).total())
+
+
 def extract_one(job: dict, *, store, code_revision: str, progress=None) -> dict:
     """Extract verified bytes, stage full rows privately, never rebind capture."""
     from white_list_archive.publishing import public_national_registry as registry
@@ -434,6 +463,8 @@ def extract_one(job: dict, *, store, code_revision: str, progress=None) -> dict:
             return dict(status="reused_attachment_review", records=0, qa_flags=old["qa_flags"],
                         private_readback=True, publication_approved=False)
         quarantined = old["review_status"] == "quarantined_candidate_extraction"
+        if not quarantined:
+            progress["comparison"] = _comparison_sample(old)
         return {"status": "reused_candidate_quarantine" if quarantined
                 else "reused_candidate_extraction",
                 **({"stage": old["diagnostics"].get("stage"), "error_type": old["error_type"]}
@@ -583,6 +614,7 @@ def extract_one(job: dict, *, store, code_revision: str, progress=None) -> dict:
     progress["stage"] = "candidate_persistence"
     _persist(store, key, payload)
     progress["stage"] = "candidate_metrics"
+    progress["comparison"] = _comparison_sample(payload)
     holds = batch.diagnostics.get("held_positions")
     if isinstance(holds, list) and holds:
         # Fixed categories only. No raw fields or document locators in logs.
@@ -654,6 +686,7 @@ def main(argv: list[str] | None = None) -> int:
     files = Counter(job["queue"] for job in jobs)
     attempts = Counter()
     attempted = set()
+    samples = {}
     for job in _scheduled_jobs(jobs, datetime.now(timezone.utc).date().toordinal(), attempts):
         if blocked:
             outcomes.append({"status": "blocked", "reason": "private_archive_unavailable",
@@ -666,6 +699,11 @@ def main(argv: list[str] | None = None) -> int:
         progress = {"stage": "preflight"}
         try:
             outcome = extract_one(job, store=store, code_revision=args.code_revision, progress=progress)
+            sample = progress.pop("comparison", None)
+            if sample:
+                prior = samples.setdefault(sample[0], sample)
+                if prior is not sample:
+                    print("candidate_comparison", json.dumps(_comparison_totals(prior, sample), sort_keys=True))
             outcomes.append({**outcome, "candidate_url": job["url"],
                              "source_series_hypothesis": job["source_key_hypothesis"]})
             if outcome["status"] not in {"reused_candidate_extraction", "reused_candidate_quarantine", "reused_attachment_review"}:
