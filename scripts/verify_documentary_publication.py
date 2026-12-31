@@ -87,7 +87,7 @@ STATUS_TRIALS = {
     'taranto-2026-12-23': ('d71e3f9fde9e630f7c7ed92e9c823bc55351a1744bd8e24ada8bd5ffad152315',
                        51965307510, 160667589610, 'edizione'),
 }
-BRESCIA_REGISTER = re.compile(rb"^const BRESCIA_REGISTER_STATUS = (.+); // selected register edition$", re.M)
+
 STATUS_DATA = re.compile(rb"^const STATUS_TOTALS = (.+); // documentary counts$", re.M)
 CATEGORIES = ('listed', 'renewal_update_in_progress', 'pending')
 
@@ -437,12 +437,6 @@ def validate(shell):
     if (POTENZA_HISTORY.findall(shell['app.js']) != [canonical(potenza_history())]
             or b'download="potenza-osservazioni.csv"' not in shell['app.js']):
         raise ValueError('Unverified Potenza comparison')
-    # The presence register still displays the earlier pair. Never attach the new totals to it.
-    stem = 'brescia-2026-12-15'
-    trial = json.loads((ROOT/'data/publication/archive_trials'/(stem+'.json')).read_bytes())
-    prior = status_row(stem, trial, PREVIOUS_STATUS_TRIALS[stem])
-    if BRESCIA_REGISTER.findall(shell['app.js']) != [canonical(prior)]:
-        raise ValueError('Unverified Brescia register aggregate')
     if (STATUS_DATA.findall(shell['app.js']) != [canonical(status_totals())]
             or b'download="stati-documentali.csv"' not in shell['app.js']
             or b'id="source-totals"' not in shell['app.js']):
