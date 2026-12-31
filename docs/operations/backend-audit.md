@@ -52,3 +52,11 @@ Gli import sono stimati anche dentro funzioni e condizioni. Un nome breve può e
 ## Limiti e ripetizione
 
 Eseguire `python scripts/audit_backend.py` quando cambia la struttura o serve una nuova base di confronto. Per il pilota usare `pytest -q tests/test_audit_backend.py`. Il controllo legge prove archiviate, senza scaricare o rielaborare originali privati. Non certifica la validità amministrativa, le autorizzazioni, il DB di produzione, le prestazioni sotto carico o la sicurezza del servizio. Non ripetere l’inventario a ogni ciclo. Conservare CI obbligatoria e verifiche dopo il merge.
+
+## Attuazione · confronti nazionali del 31 dicembre
+
+Dopo #1141 e #1142, scripts/national_supplements.py coordina dieci confronti nello stesso ordine, da Venezia a Brindisi. Il risultato separa la sequenza nazionale dalle righe di Cagliari richieste anche a valle. L’ingresso storico brescia_replay.run conserva l’avvio e la gestione delle fasi successive. Nel blocco estratto cinque import diretti di script fiscali diventano una dipendenza dal coordinatore (saldo −4). Rimane quindi un collegamento dal pacchetto agli script. Una futura migrazione dell’ingresso CLI potrà eliminarlo.
+
+semantic/paired_editions.py controlla i ruoli, l’appartenenza a una stessa edizione e registro, le impronte delle fonti rispetto alle modifiche e i saldi per stato. È usato prima della lettura privata di Cagliari e Lucca e dall’audit delle ricevute di Brescia. Prove sulle edizioni archiviate di Brescia (3.187 e 3.174), Brindisi (448), Cagliari (837) e Lucca (463). Potenza usa una fonte combinata ed è esclusa dal contratto a due fonti. Eseguire `pytest -q tests/test_national_supplements.py tests/test_audit_backend.py` nell’ambiente del progetto.
+
+Restano distinti il controllo strutturale, il replay degli originali protetti e la decisione di rilascio. Nessuna modifica alle selezioni o alle autorizzazioni. Prossimo passaggio di Codex in #808: confrontare le proiezioni sulla stessa base e registrare la prima divergenza prima di ogni sostituzione.
