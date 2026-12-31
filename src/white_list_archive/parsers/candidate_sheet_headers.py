@@ -39,6 +39,29 @@ def stamp(value, authority):
     return _calendar(_clean(value), authority) if isinstance(value, str) else None
 
 
+def _single_application_table(sheet):
+    """Prove one five-field layout before carrying it across breaks."""
+    match = None
+    for index, row in enumerate(sheet.iter_rows(), 1):
+        labels = [_clean(c.value) if c.data_type == "s" else "" for c in row]
+        heading = explicit_header(labels, "applicant")
+        if heading:
+            if any(c.data_type in ("f", "e") for c in row):
+                return None
+            if match is not None:
+                return None
+            offices = [i for i, v in enumerate(labels) if re.fullmatch(r"sede(?: legale)?", v, re.I)]
+            activities = [i for i, v in enumerate(labels) if re.match(r"^(attivit|settore)", v, re.I)]
+            if len(offices) != 1 or len(activities) != 1:
+                return None
+            match = (index, activities[0])
+        elif match and any(re.match(r"^(ragione sociale|denominazione|data (?:di )?iscrizione|"
+                                    r"data (?:di )?presentazione|sede legale$|codice fiscale$)", v, re.I)
+                           for v in labels):
+            return None
+    return match
+
+
 def parse(path, cfg):
     from openpyxl import load_workbook
     if (path.suffix != ".xlsx" or not eligible_header_review(cfg) or cfg["reference_date"]
@@ -59,7 +82,11 @@ def parse(path, cfg):
             if (sheet.sheet_state != "visible" or not sheet.max_column
                     or sheet.max_column > 24 or not sheet.max_row or sheet.max_row > 12000):
                 raise ValueError("Unverified sheet dimensions")
+            single = (_single_application_table(sheet)
+                      if cfg["population_scope"] == "applicant"
+                      and sheet.max_row * sheet.max_column <= 150000 - visited else None)
             active = None
+            after_break = False
             for index, cells in enumerate(sheet.iter_rows(), 1):
                 visited += len(cells)
                 if visited > 150000:
@@ -67,16 +94,24 @@ def parse(path, cfg):
                 loc = [sheet_no, index]
                 values = [c.value for c in cells]
                 if not any(v is not None for v in values):
-                    active = None
+                    after_break = True
+                    if not single:
+                        active = None
                     continue
                 if any(c.data_type in ("f", "e") for c in cells):
-                    active = None
+                    after_break = True
+                    if not single:
+                        active = None
                     held.append((loc, "formula_or_error"))
                     continue
                 labels = [_clean(v) if isinstance(v, str) else "" for v in values]
                 header = explicit_header(labels, cfg["population_scope"])
                 if header:
                     active = header
+                    after_break = False
+                    continue
+                if active and single and after_break and not _clean(values[single[1]]):
+                    held.append((loc, "missing_activity"))
                     continue
                 if active:
                     _, name, fiscal, primary, expiry = active
@@ -101,7 +136,7 @@ def parse(path, cfg):
                               status="other_or_unknown", source_fields={
                                   "physical_position": loc, "primary_date_raw": str(values[primary]),
                                   "expiry_raw": str(values[expiry]) if expiry is not None else ""})
-                row.update(parser_name=NAME, parser_version="2", identifiers=[])
+                row.update(parser_name=NAME, parser_version="3", identifiers=[])
                 rows.append(row)
     finally:
         book.close()
