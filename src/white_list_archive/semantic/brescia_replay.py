@@ -811,6 +811,25 @@ def run(path):
         raise SystemExit(f"Brescia verification failed ({type(exc).__name__}, lines {frame})") from None
     print("Brescia verified", json.dumps(report, sort_keys=True))
     brescia_holds = _brescia_cells(originals, records)
+    if os.getenv("GITHUB_EVENT_NAME") == "push" and os.getenv("GITHUB_REF") == "refs/heads/main":
+        message = (json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes()).get("head_commit") or {}).get("message", "")
+        marker = "[brescia-successor]"
+        if marker in message.split():
+            _bound_markers(message, marker)
+            if message.count("[") != 1 or message.count("]") != 1:
+                raise SystemExit("Require isolated Brescia request")
+            import fiscal_brescia_successor
+            try:
+                with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                    balance = fiscal_brescia_successor.run(store)
+            except Exception as exc:
+                import traceback
+                lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                         if f.filename == fiscal_brescia_successor.__file__]
+                print(f"Brescia successor failed ({type(exc).__name__}, lines {lines})")
+                brescia_holds.append("brescia-successor")
+            else:
+                print("Brescia successor", json.dumps(balance, sort_keys=True))
     from white_list_archive.semantic import venezia_replay
     try:
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):

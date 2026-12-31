@@ -1,0 +1,83 @@
+"""Read-only Brescia successor evidence. No publication or identity resolution."""
+from collections import Counter
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import replay_companies
+from white_list_archive.acquisition import archive_delivery as delivery, reuse_evidence
+from white_list_archive.publishing import companies, frozen_release, public_national_build
+from white_list_archive.publishing.frozen_release import configuration_sha256 as digest
+from white_list_archive.semantic.fiscal_audit import measure
+
+# National trial 52704899044, job 163112888713. No exceptions inherited from the 15th.
+STEM = "brescia-2026-12-22"
+REQUEST = Path("data/publication/archive_trials") / (STEM + ".json")
+REVISION = "68164cdddce8ac93edc20e598f435e68d55d4fef"
+TRIAL = "7e02bfd05eac67d0e1edbdc6c64e0d4db55cffb74869578dd3c76ce439dbb4ec"
+REUSE = "eadd1c81b546dcedc23116a3c1f4085de6988a53e890706b1aa893edc6916fa0"
+SIZES = {"brescia-listed": [299355], "brescia-applicants": [105581]}
+PROJECTION = dict(schema_version=1, authorities=1, series=2, observations=3174,
+                  corporate=1841, identifiers=1359, names=1218, bytes=280217,
+                  sha256="e06f630c0277ae8432e00ef58244f4b95cac617c5246dc9f7e4952f288c21f8b")
+
+
+def _require(condition):
+    if not condition:
+        raise ValueError("Unbound Brescia successor")
+
+
+def _balance(statuses, group):
+    # Suppress the entire partition if a cell or its complement would be rare.
+    projected = Counter(row["status"] for row in group["rows"])
+    _require(projected <= Counter(statuses) and sum(statuses.values()) == group["total"])
+    residual = {key: total - projected[key] for key, total in statuses.items()}
+    if any(min(projected[key], residual[key]) < 10 for key in statuses):
+        return None
+    return dict(corporate=dict(projected), outside_projection=residual)
+
+
+def _audit(trial, registry, projection):
+    _require(digest(trial) == TRIAL and companies.summary(projection) == PROJECTION)
+    result = {}
+    for group in projection["series"]:
+        key = group["key"]
+        change = trial["changes"][key]
+        rows = [r for r in registry["records"] if r["source_key"] == key]
+        _require(key not in result and group["date"] == change["reference_date"]
+                 and len(rows) == change["count"] == group["total"]
+                 and Counter(r["source_status"] for r in rows) == change["statuses"])
+        metrics = measure(rows)
+        result[key] = dict(total=len(rows), by_status=_balance(change["statuses"], group),
+                           confirmed_single=metrics["confirmed_single"],
+                           without_single_confirmation=len(rows) - metrics["confirmed_single"])
+    _require(set(result) == set(SIZES) and len(registry["records"]) == 3174)
+    return dict(series=result, projection_verified=True, publication_approved=False)
+
+
+def run(store):
+    trial = json.loads(REQUEST.read_bytes())
+    _require(digest(trial) == TRIAL)
+    delivery._revision(REVISION, "HEAD")
+    replay_companies._tracked(REQUEST, REVISION)
+    replay_companies._tracked(replay_companies.FILTER, REVISION)
+    state = delivery.frozen_state(trial["robot_revision"])
+    inputs = delivery.select_archive_inputs(trial, state, store)
+    sizes = {item["source_key"]: [r["capture"]["byte_size"] for r in item["resources"]]
+             for item in inputs}
+    _require(len(inputs) == 2 and sizes == SIZES)
+    revision = delivery._head_revision()
+    manifest = delivery.select_verified_release(
+        trial["config"], dict(schema_version=2, release_id=STEM, sources=inputs), store,
+        code_revision=revision, created_at=datetime.now(timezone.utc).isoformat())
+    marker = dict(archive_delivery=dict(trial_revision=REVISION, trial_file=str(REQUEST)))
+    delivery._check_trial_receipt(marker, trial, manifest, store)
+    with TemporaryDirectory() as work:
+        registry = frozen_release.build_registry_from_release(trial["config"], Path(work), manifest, store)
+        registry = public_national_build._restore_declared_parser_revisions(registry, trial["config"], Path(work))
+        frozen_release.validate_release_runtime(manifest, registry, runtime_code_revision=revision)
+    evidence = reuse_evidence.build_evidence(registry, trial)
+    reuse_evidence.validate_evidence(evidence, trial["changes"])
+    _require(digest(evidence) == REUSE)
+    return _audit(trial, registry, companies.project(registry, trial["changes"]))
