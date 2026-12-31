@@ -34,8 +34,15 @@ def test_paired_receipt():
         reconcile(document, receipt)
 
 
-def test_checkout(capsys):
-    report = inventory(ROOT)
-    with capsys.disabled():
-        print('BACKEND_AUDIT ' + json.dumps(report), flush=True)
-    assert report['modules'] and report['edges']
+def test_historical_pair():
+    document = json.loads((ROOT/'data/publication/archive_trials/brescia-2026-12-15.json').read_text())
+    # Historical selection at 9e9e06bc, independent of the current selector.
+    aggregate = dict(authority='brescia', day='2026-12-15', listed=2011,
+                     renewal_update_in_progress=180, pending=996, total=3187)
+    receipt = dict(trial='brescia-2026-12-15',
+                   trial_sha256='13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629',
+                   products={'aggregates': {'aggregate': aggregate}})
+    assert reconcile(document, receipt) == 3187
+    aggregate['total'] -= 13
+    with pytest.raises(ValueError, match='aggregate balance'):
+        reconcile(document, receipt)
