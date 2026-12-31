@@ -662,3 +662,16 @@ def test_ragusa_one_observation_requires_agreement_in_every_section():
                   (two[0], (right[0], *left[1:]), right, True),
                   (two[0], left, (*right[:3], number(6), *right[4:]), True)]:
         assert sections._unanimous(identity, [one, wrong]) is None
+
+
+def test_paired_workbooks_match_all_cells_and_types_and_veto_hidden_duplicates():
+    from fiscal_paired_requests import _matches, _pending, _heading
+    row = (NAME, "Test", None, number(4), 1, datetime(2026, 12, 1), "Istruttoria")
+    other = ("Altro", *row[1:])
+    assert _matches([row, other], [other, row], set(), set()) == {1: 2, 2: 1}
+    assert _matches([row], [row, row], set(), {2}) == {}
+    assert _matches([row], [(*row[:4], True, *row[5:])], set(), set()) == {}
+    assert _matches([row], [(*row[:-1], "Istruttoria sospesa")], set(), set()) == {}
+    assert _pending("Istruttoria") and not _pending("Istruttoria sospesa")
+    assert _heading("DATA DI RICEVIMENTO DELL’ISTANZA")
+    assert not _heading("DATA DI ISCRIZIONE")

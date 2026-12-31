@@ -404,3 +404,15 @@ riguarda le 39 domande della consegna di #1108. Verificare su Pages 333
 schede per elenco, 80.061 consultabili e 5.027 minimizzate. A Vibo verificare
 due pagine distinte, 39 domande e 16 iscritte. Le nove pagine precedenti
 devono restare identiche. Per il ritiro coordinato ripartire da #1104.
+
+### Domande di Novara e Rieti
+
+Il [rilascio di Vibo](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52865232287)
+è verificato online con 333 schede per elenco. Per Novara e Rieti chiedere
+`[access-dossier] [paired-requests]` su push main approvato. Confrontare
+le domande del 21 dicembre con i fogli successivi già archiviati, senza
+trasferire campi fra edizioni. Le coppie di coordinate private richiedono
+righe intere identiche per tipo e valore, senza duplicati. La consultazione
+richiede anche data esplicita, diciture compatibili, cella fiscale univoca,
+controlli nazionali e approvazione separata del prodotto. I confronti
+non aggiungono presenze. Per sospendere omettere il secondo marcatore.
