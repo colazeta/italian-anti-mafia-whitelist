@@ -1,7 +1,13 @@
 import json
 import pytest
 
-from scripts.audit_backend import ROOT, inventory, reconcile
+from pathlib import Path
+import runpy
+
+ROOT = Path(__file__).resolve().parents[1]
+audit = runpy.run_path(str(ROOT/'scripts/audit_backend.py'))
+inventory = audit['inventory']
+reconcile = audit['reconcile']
 
 
 def test_inventory(tmp_path):
