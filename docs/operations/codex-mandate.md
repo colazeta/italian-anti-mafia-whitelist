@@ -10,6 +10,8 @@ a ogni ciclo. Le istruzioni successive del titolare prevalgono.
 
 Questo ordine prevale sulle precedenti indicazioni di pianificazione. Restano obbligatori i controlli di integrità, sicurezza, CI e rilascio, le autorizzazioni, la gestione delle regressioni urgenti e la coda #795. Resta sospesa la sola orchestrazione Work. Codex integra i prodotti nazionali. Work può integrare le proprie PR tecniche indipendenti con CI verde, previa prenotazione in #808.
 
+Il [manifesto nazionale](../../src/white_list_archive/publishing/edition_manifest.py) è il riferimento per le otto prove selezionate, l'impronta di presenze.json e i saldi nazionali. Mantieni le versioni storiche. Per una sostituzione prepara una nuova versione separata e verifica i prodotti sulla stessa base. Solo Codex aggiorna CURRENT dopo le decisioni di rilascio pertinenti. Una ricevuta aggregata non abilita schede individuali.
+
 Per il passaggio tra edizioni applica l'[audit backend](backend-audit.md). Codex riconcilia Brescia in privato e verifica i prodotti autorizzati. Work estrae controlli riutilizzabili su percorsi liberi. Riusa le prove a parità di input, codice e autorizzazioni. Riattiva un controllo bloccato solo al cambio della condizione registrata. Restano obbligatori CI e riscontro dopo il merge.
 
 A ogni ripresa scegli la prima azione eseguibile nell'ordine seguente. Entro ciascuna priorità privilegia le consegne autorizzate più in ritardo. Completa il passaggio fino all'ultimo esito consentito e verificabile.
