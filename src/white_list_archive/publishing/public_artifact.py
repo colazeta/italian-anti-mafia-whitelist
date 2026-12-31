@@ -301,13 +301,15 @@ def presence_files(root, companies):
     registry = (root/'data/registry.json').read_bytes()
     if not companies:
         return preview(registry)
-    from .minimal_positions import render
+    from .edition_projections import read_exports
+    from .minimal_positions import render_selected
     files = exports('data/publication', registry)
     from .consultation import local
     from .companies import corporate_name
     index = (root/'data/companies.json').read_bytes()
-    base = render('data/publication', registry, json.loads(index))
-    files['minime.json'] = local(root, json.loads(files['presenze.json']), base, hashlib.sha256(index).hexdigest(), corporate_name)
+    national = read_exports(files)
+    base = render_selected(Path('data/publication'), registry, json.loads(index), national)
+    files['minime.json'] = local(root, national, base, hashlib.sha256(index).hexdigest(), corporate_name)
     return files
 
 
