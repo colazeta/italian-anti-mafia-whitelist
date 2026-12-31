@@ -952,6 +952,21 @@ def run(path):
     main(path, supplement=measured, incomplete=bool(blocked) or terni_failure, reviews=checks)
     if terni_failure and "[bound-sheets]" not in message.split():
         blocked.append("terni-whole")
+    marker = "[documentary-recovery]"
+    if marker in message.split():
+        _bound_markers(message, marker)
+        if blocked or message.count("[") != 1 or message.count("]") != 1:
+            raise SystemExit("Require complete isolated documentary recovery")
+        import fiscal_documentary_recovery
+        try:
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                recovery = fiscal_documentary_recovery.run(store, current, measured)
+        except Exception as exc:
+            import traceback
+            lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                     if f.filename == fiscal_documentary_recovery.__file__]
+            raise SystemExit(f"Documentary recovery held ({type(exc).__name__}, lines {lines})") from None
+        print("Documentary recovery", json.dumps(recovery, sort_keys=True))
     del measured
     if vicenza_input is not None:
         import fiscal_vicenza_history
