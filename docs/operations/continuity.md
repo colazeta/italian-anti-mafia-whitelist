@@ -499,3 +499,18 @@ Conservare entrambi i valori e il loro ordine, senza assegnare un tipo al
 numero né attribuire una singola identità. Escludere l'intero lotto in caso
 di residui o verifiche discordanti. Attendere la misura su main prima di
 aggiornare il dato nazionale. Il ripristino via PR non modifica gli originali.
+
+### Monza e Brianza e Ragusa · consultazione per elenco
+
+La [consegna protetta](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52936025945/job/163890286964)
+è di 413 schede, comprese le 333 precedenti. Applicare la
+[decisione del 31 dicembre](../publication/consultazione/2026-12-31-monza-ragusa.md)
+solo a questo prodotto. Verificare su Pages le 20 iscrizioni e 10 domande
+di Monza in pagine distinte e le 50 iscrizioni di Ragusa. Conservare le
+dieci pagine precedenti byte per byte. Saldi attesi 98 autorità su 106,
+80.141 schede e 4.947 minimizzate. Non attribuire un tipo fiscale ai numeri
+di Monza. Per il ritiro ripristinare insieme client e decisione di #1115.
+La [misura di Ragusa](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52937396997/job/163894838688)
+conferma 251 campi strutturati su 251, compresi i nove doppi. Saldo
+nazionale 82.749 strutturati e 259 validi da strutturare. Nessuna nuova
+attribuzione fiscale o variazione dei valori formalmente validi.

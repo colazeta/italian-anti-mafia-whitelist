@@ -11,8 +11,8 @@ const linkedPages=Object.keys(consultation).length;
 const linkedCards=Object.values(consultation).reduce((a,b)=>a+b,0);
 const pageLink=key=>'data/consultazione/'+key+'.html';
 if(minimalData.consultation){
-  assert.equal(minimalData.consultation.sha256,'8befa3ac6e900c24fff39a5e4af00774c006b8f90cb9dcbbd39b878c0c8d8192');
-  assert.equal(linkedCards,333);
+  assert.equal(minimalData.consultation.sha256,'af699cc79114e1f8d509f7eed8962c2a03c62866e37af626a668edc5f8cd4966');
+  assert.equal(linkedCards,413);
   assert.equal(consultation['varese-listed-observed-20261226'],43);
   assert.equal(consultation['vicenza-listed-observed-20261228'],38);
   assert.equal(consultation['latina-observed-20261225'],49);
@@ -23,8 +23,11 @@ if(minimalData.consultation){
   assert.equal(consultation['vibo-valentia-observed-20261226'],39);
   assert.equal(consultation['rovigo-observed-20261226'],31);
   assert.equal(consultation['verona-observed-20261226'],53);
-  assert.ok(linkedPages===10&&Object.keys(consultation).every(k=>
-    /^(varese|vicenza|mantova|latina|sondrio|terni|vibo-valentia|rovigo|verona|novara|vercelli)-/.test(k)));
+  assert.equal(consultation['monza-e-della-brianza-listed-observed-20261226'],20);
+  assert.equal(consultation['monza-e-della-brianza-observed-20261226'],10);
+  assert.equal(consultation['ragusa-listed-observed-20261226'],50);
+  assert.ok(linkedPages===13&&Object.keys(consultation).every(k=>
+    /^(varese|vicenza|mantova|latina|sondrio|terni|vibo-valentia|rovigo|verona|novara|vercelli|monza-e-della-brianza|ragusa)-/.test(k)));
   assert.ok(Object.entries(consultation).every(([key,count])=>Number.isSafeInteger(count)&&count>=10&&
     nationalData.series.some(s=>s.source_key===key&&s.coverage==='documentary_only'&&s.date_basis==='observation')&&
     !corporateSeries.some(s=>s.key===key)));
@@ -319,7 +322,7 @@ async function checkCorporateBoundary(page){
       assert.equal(await page.locator('#q-fiscal').count(),
         Number(fiscalPin==='3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09'));
       if(await page.locator('#q-fiscal').count()){
-        assert.match((await page.locator('#q-fiscal').textContent()).replace(/[.\s]/g,''),/82740presenze/);
+        assert.match((await page.locator('#q-fiscal').textContent()).replace(/[.\s]/g,''),/82749presenze/);
         assert.match(await page.locator('[data-place="terni"] .q-source-balance').textContent(),/716[\s\S]*383/);
         assert.match(await page.locator('[data-place="vibo-valentia"] .q-source-balance').textContent(),/334[\s\S]*331/);
       }

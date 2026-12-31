@@ -471,7 +471,7 @@ function registerNotice(title,content,confirmLabel='',onConfirm=null,onDismiss=n
 function consultationCounts(national,minimal){
   if(!Object.hasOwn(minimal,'consultation'))return new Map();
   const proof=minimal.consultation;
-  if(!proof||Object.keys(proof).length!==2||proof.sha256!=='8befa3ac6e900c24fff39a5e4af00774c006b8f90cb9dcbbd39b878c0c8d8192'||
+  if(!proof||Object.keys(proof).length!==2||proof.sha256!=='af699cc79114e1f8d509f7eed8962c2a03c62866e37af626a668edc5f8cd4966'||
      !proof.counts||typeof proof.counts!=='object'||Array.isArray(proof.counts))throw Error('consultation');
   const editions=new Map([
     ['isernia-observed-20261226',[42,'5f4272d304079c9cb81dce645aa8e0ff95e564f08c31a11fe476ccb8612dd57b','listed','isernia','raw']],
@@ -481,6 +481,8 @@ function consultationCounts(national,minimal){
     ['latina-observed-20261225',[202,'46d88a802bac3664f30bcff6f714f02420cdd987523db03517a480561ca9f764','applicant','latina','raw']],
     ['mantova-listed-observed-20261226',[222,'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826','listed','mantova','raw']],
     ['mantova-observed-20261226',[44,'a4ec20ad71160805c705adaa8d7eeee849d90df83c58cc37cb365f7a7c555826','applicant','mantova','raw']],
+    ['monza-e-della-brianza-listed-observed-20261226',[116,'6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090','listed','monza-e-della-brianza','raw']],
+    ['monza-e-della-brianza-observed-20261226',[49,'6a5c9797f790d41fca983bf7fd65e74deec18ea77f6efa0329f70275e94c8090','applicant','monza-e-della-brianza','raw']],
     ['novara-listed-observed-20261226',[10,'db8376d3a4fc4994e77f1f6261b482753eba7d2325b66513df6b04e0cd09c6e4','listed','novara','raw']],
     ['novara-observed-20261221',[244,'7374d30bc6d5b7391bc19782b1c0890cfd9cd5a26176bda4739b335b04709edc','applicant','novara','raw']],
     ['ragusa-listed-observed-20261226',[209,'82dae9514e4315dc72e7fdf4e136ee1fda480fae55885d08acd88e65dff9089a','listed','ragusa','bundle']],
@@ -519,7 +521,7 @@ function consultationCounts(national,minimal){
        remaining&&(remaining<10||group.cells[status]!==remaining))throw Error('consultation balance');
     total+=count;
   }
-  if(total!==333)throw Error('consultation total');
+  if(total!==413)throw Error('consultation total');
   return counts;
 }
 
@@ -996,7 +998,7 @@ function drawOverview(minimal){
       ${measure('Autorità con dati / censite',fmt(available.length)+' / '+fmt(rows.length),'#prefectures')}
     </dl>
     <p class="overview-note">Imprese distinte non calcolate. Una stessa impresa può comparire più volte.
-      ${minimal.consultation?'Il totale comprende 333 schede consultabili <a href="#quality">per elenco</a>, escluse dalla ricerca per nome e dai file dell’indice.':''}
+      ${minimal.consultation?'Il totale comprende 413 schede consultabili <a href="#quality">per elenco</a>, escluse dalla ricerca per nome e dai file dell’indice.':''}
     </p>
     <p class="overview-note" id="overview-coverage">Copertura del registro selezionato: <strong>${fmt(integral)} integrali</strong> · <strong>${fmt(partial)} parziali</strong>.
       Non attesta la completezza o l’attualità delle fonti ufficiali. <a href="#quality">Verifiche di copertura</a></p>
@@ -1419,12 +1421,17 @@ async function fiscalCoverage(national){
       <div>Con entrambi i tipi validi<b>${fmt(270)}</b></div>
     </div>
     <p>Le categorie si sovrappongono. Un numero di undici cifre può essere un codice fiscale o una partita IVA. Le presenze possono riferirsi alla stessa impresa.</p>
-    <p>${fmt(82740)} presenze hanno identificativi strutturati. A Vibo Valentia sono stati strutturati altri 13 campi già validi, confermati da due letture della stessa cella. Restano 268 presenze con almeno un codice valido da strutturare nel campo originale. La struttura del campo è indipendente dalla validità del codice. Ci sono inoltre ${fmt(1852)} campi senza codice riconoscibile e 209 presenze senza campo fiscale.</p>
-    <p><a href="https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52876166910/job/163693377977" rel="noopener noreferrer" target="_blank">Riscontro nazionale su 188 serie</a></p>
+    <p>${fmt(82749)} presenze hanno identificativi strutturati. A Ragusa sono stati strutturati altri 9 campi con due codici già validi. Restano 259 presenze con almeno un codice valido da strutturare nel campo originale. La struttura del campo è indipendente dalla validità del codice. Ci sono inoltre ${fmt(1852)} campi senza codice riconoscibile e 209 presenze senza campo fiscale.</p>
+    <p><a href="https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52937396997/job/163894838688" rel="noopener noreferrer" target="_blank">Riscontro nazionale su 188 serie</a></p>
   </details>`;
 }
 
 function sourceBalance(key){
+  if(key==='ragusa')return `<p class="q-source-balance"><b>Campi fiscali</b><br>
+    Tutte le 251 presenze hanno identificativi strutturati. Per 9 campi sono stati conservati entrambi i codici validi senza assegnare un tipo al numero di undici cifre.</p>`;
+  if(key==='monza-e-della-brianza')return `<p class="q-source-balance"><b>Confronto fra edizioni</b><br>
+    Le schede riguardano il PDF del 27 ottobre osservato il 26 dicembre 2026. Le sette celle di ogni riga sono state riscontrate anche nel PDF del 29 dicembre.
+    La colonna dei numeri è senza intestazione in entrambi i documenti. Il numero serve solo per verificare la concordanza e rilevare possibili duplicati.</p>`;
   if(key==='vibo-valentia')return `<p class="q-source-balance"><b>Campi fiscali</b><br>
     Su 334 presenze, 331 hanno un identificativo strutturato e formalmente valido.
     Il totale comprende sia le domande sia le iscrizioni. I 13 campi recuperati erano già conteggiati tra i codici validi.</p>`;
@@ -1470,7 +1477,7 @@ async function showAccessBalance(host){
       <div>Minimizzate<b>${fmt(minimal.minimal)}</b></div>
       <div>Consultabilità<b>${rate}</b></div></div>
       <p>${rows.filter(r=>r.total>r.hidden).length} autorità su ${rows.length} hanno schede individuali. In ${residual} restano posizioni minimizzate.</p>
-      ${minimal.consultation?'<p>333 schede si consultano per elenco. Le denominazioni restano fuori dalla ricerca nazionale e dai file dell’indice.</p>':''}
+      ${minimal.consultation?'<p>413 schede si consultano per elenco. Le denominazioni restano fuori dalla ricerca nazionale e dai file dell’indice.</p>':''}
       ${fiscal}
       <div class="toolbar q-find"><label for="q-place">Autorità</label>
       <input type="search" id="q-place" autocomplete="off" placeholder="Cerca per nome">
