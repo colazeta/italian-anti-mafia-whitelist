@@ -291,7 +291,10 @@ def exports(folder, registry=None):
     from .structural_rows import adjust_selection
     adjust_selection(selection)
     _check_selection(selection)
-    return render(selection)
+    output = render(selection)
+    if registry is not None:
+        CURRENT.read(output["presenze.json"])
+    return output
 
 
 def preview(registry):
