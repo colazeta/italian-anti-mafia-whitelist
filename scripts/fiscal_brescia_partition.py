@@ -28,7 +28,7 @@ def signature(item):
             item["expiry"], item["application"], tuple(item["sections"]))
 
 
-def split(records, projection, *, candidates=None):
+def split(records, projection, *, candidates=None, exclusions=None):
     """Reconstruct corporate membership from source flags, before any name repair."""
     variants = defaultdict(set)
     sources = defaultdict(list)
@@ -48,17 +48,39 @@ def split(records, projection, *, candidates=None):
         expected = Counter()
         for ordinal, (row, number, form) in enumerate(members, 1):
             require(row["reference_date"] == day)
-            if reason(row, number, form, variants[number]) == "admitted":
+            decision = reason(row, number, form, variants[number])
+            if decision == "admitted":
                 identity = (number, form[0], *detail(row))
                 expected[(identity, form[1])] += 1
                 if candidates is not None and not form[1]:
                     candidates[(key, day, identity)].append(row)
                 represented[(key, row["source_status"])] += 1
             else:
-                additional[(key, day, ordinal)] = row
+                locator = key, day, ordinal
+                additional[locator] = row
+                if exclusions is not None:
+                    exclusions[locator] = decision
         require(expected == Counter((signature(item), item["name"]) for item in group["rows"]))
     require(not sources)
     return represented, additional
+
+
+def corporate_holds(additional, exclusions):
+    """One primary corporate exclusion per occurrence, independent of reuse rights."""
+    groups = {
+        "identifier": {"missing_id", "multiple_ids", "raw_label_or_mismatch", "id_format_or_check"},
+        "designation": {"unrecognised_suffix", "name_or_form_conflict"},
+        "field_review": {"contact_or_shape", "other_field"},
+        "identity": {"identity_conflict"},
+        "status": {"status"},
+    }
+    require(additional.keys() == exclusions.keys())
+    counts = Counter()
+    for cause in exclusions.values():
+        matches = [key for key, reasons in groups.items() if cause in reasons]
+        require(len(matches) == 1)
+        counts[matches[0]] += 1
+    return summary(counts, len(additional))
 
 
 def check_entries(additional, entries):
@@ -146,8 +168,12 @@ def binding_outcomes(candidates, reviewed):
 
 def reconcile(records, original, reviewed, names, entries):
     candidates = defaultdict(list)
-    represented, additional = split(records, original, candidates=candidates)
+    exclusions = {}
+    represented, additional = split(records, original, candidates=candidates, exclusions=exclusions)
     causes = check_entries(additional, entries)
+    # All three allowed statuses below satisfy the residual reader's status rule.
+    # Every omitted position must therefore have a rejected literal.
+    require(not (set(causes) - {"literal_review"}))
     require(len(additional) == 1333 and sum(represented.values()) == 1841)
     for (key, _, _), row in additional.items():
         represented[(key, row["source_status"])] += 1
@@ -168,6 +194,7 @@ def reconcile(records, original, reviewed, names, entries):
     require(classify(records, blanks) == unresolved)
     # Never disclose the size or composition of the small complementary hold.
     return dict(names=summary(unresolved, 38), additional_checked=len(additional),
+                corporate_holds=corporate_holds(additional, exclusions),
                 occurrence_binding=summary(binding_outcomes(candidates, reviewed), 38),
                 additional_review_required=bool(causes), reconciled=sum(represented.values()),
                 publication_approved=False)
