@@ -542,3 +542,18 @@ richiedere la ricevuta della prima cella e le stesse undici cifre native
 anche nell'XML della seconda edizione. Restano tutti i controlli sulle
 righe, le date, le intestazioni, la riservatezza e i conflitti. Per il
 ritiro ripristinare il client e il relativo test, omettere il marcatore.
+
+### Lucca · coppia acquisita il 29 dicembre
+
+Il [censimento](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52929213491/job/163867820606)
+su robot c246f002 e selettore public-data-51875676598-1 riproduce il pacchetto
+`575422410460069fcf6355fb28c63706449e4fe15cdaa9ee6050037b6ce00c22`.
+Le due voci corrispondono alle serie ordinarie in inventario. Aggiornare
+solo i riferimenti di acquisizione. Il robot mirato deve conservare due
+ricevute per le serie, distinte dalla scoperta. Verificare poi i profili
+di iscrizioni e domande nella preparazione automatica. Il 29 dicembre
+è in etichetta per le iscritte, il 18 dicembre ha riscontri concordi
+per le domande. Nessun trasferimento dei dati o delle decisioni del
+15 dicembre. Conservare la prova di quella versione e la selezione
+pubblica. In caso di discordanza sospendere la coppia e ripristinare
+via PR i riferimenti precedenti senza cancellare la cronologia.
