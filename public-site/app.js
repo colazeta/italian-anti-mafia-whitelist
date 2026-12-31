@@ -615,13 +615,35 @@ function vicenzaHistory(rows){
   </section>`;
 }
 
+function newerPresenceEdition(rows){
+  if(!rows.length||presenceAuthority==='all')return '';
+  const latest=STATUS_TOTALS.find(r=>r.authority===presenceAuthority&&r.basis==='edizione');
+  if(!latest||!rows.every(r=>r.reference_date<latest.day&&r.coverage!=='corporate_only'&&r.coverage!=='documentary_only'))return '';
+  const roles=rows.map(r=>r.population_scope).sort().join(',');
+  if(roles!=='applicant,listed'&&roles!=='listed_and_applicant')return '';
+  const before=rows.reduce((n,r)=>n+r.presences,0);
+  const delta=latest.total-before;
+  const stamp=esc(displayDate(latest.day));
+  const dates=[...new Set(rows.map(r=>r.reference_date))].sort().map(d=>esc(displayDate(d))).join(' e ');
+  const csv=['prefettura,data_edizione,iscritte,aggiornamenti,domande,totale,prova',
+    [latest.authority,latest.day,latest.listed,latest.renewal_update_in_progress,latest.pending,latest.total,latest.proof].join(',')].join('\n')+'\n';
+  return `<section class="documentary-note" id="newer-presence-edition" aria-label="Edizione successiva">
+    <strong>Edizione del ${stamp} · ${fmt(latest.total)} presenze</strong>
+    <p>${fmt(latest.listed)} iscritte · ${fmt(latest.renewal_update_in_progress)} aggiornamenti in corso · ${fmt(latest.pending)} domande</p>
+    <p>${delta===0?'Totale invariato':fmt(Math.abs(delta))+' presenze '+(delta>0?'in più':'in meno')} rispetto alle ${fmt(before)} del ${dates}.
+    Le schede e il totale nazionale restano riferiti alla selezione precedente.</p>
+    <a href="${esc(latest.proof)}" target="_blank" rel="noopener noreferrer">Verifica della fonte</a> ·
+    <a download="${esc(latest.authority)}-${latest.day}.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}">CSV del ${stamp}</a>
+  </section>`;
+}
+
 function presencePanel(seriesKey='all',companies=null,consultations=null){
   const data=PRESENCES;
   const roles={listed:'Iscritte e rinnovi',applicant:'Domande',listed_and_applicant:'Elenco congiunto',operational_mixed:'Elenco misto'};
   const rows=data.series.filter(r=>(presenceAuthority==='all'||r.authority_key===presenceAuthority)&&(seriesKey==='all'||r.source_key===seriesKey))
     .sort((a,b)=>b.reference_date.localeCompare(a.reference_date)||a.authority_name.localeCompare(b.authority_name,'it'));
   const total=rows.reduce((n,r)=>n+r.presences,0);
-  const detail=seriesKey==='all'&&STATUS_TOTALS.find(r=>r.authority===presenceAuthority&&r.total===total&&rows.every(x=>x.reference_date===(r.dates?.[x.population_scope]||r.day)));
+  const detail=seriesKey==='all'&&[...STATUS_TOTALS,BRESCIA_REGISTER_STATUS].find(r=>r.authority===presenceAuthority&&r.total===total&&rows.every(x=>x.reference_date===(r.dates?.[x.population_scope]||r.day)));
   const note=documentaryNote(rows);
   const historyPanel=presenceAuthority==='vicenza'?vicenzaHistory(rows):'';
   const html=rows.map(r=>{
@@ -706,6 +728,7 @@ function showPositions(companiesOnly=false){
       </div>
       ${companiesOnly?'':nationalHeader()}
       <div class="section-body">
+        ${companiesOnly?'':newerPresenceEdition(PRESENCES.series.filter(r=>r.authority_key===presenceAuthority))}
         <div id="national-sources">${companiesOnly?'':presencePanel()}</div>
         <div id="national-positions"></div>
       </div>
@@ -1143,7 +1166,7 @@ function missingAuthorities(directory){
       </details>`:'';
 }
 // Generated with scripts/verify_documentary_publication.py --refresh-totals.
-
+const BRESCIA_REGISTER_STATUS = {"authority":"brescia","basis":"edizione","day":"2026-12-15","listed":2011,"pending":996,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50800509268/job/156773142108","renewal_update_in_progress":180,"total":3187}; // selected register edition
 const STATUS_TOTALS = [{"authority":"biella","basis":"edizione","day":"2026-12-21","listed":206,"pending":20,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":22,"total":248},{"authority":"brescia","basis":"edizione","day":"2026-12-22","listed":2048,"pending":970,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52704899044/job/163112888713","renewal_update_in_progress":156,"total":3174},{"authority":"brindisi","basis":"edizione","day":"2026-12-23","listed":328,"pending":32,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52338980422/job/161879960220","renewal_update_in_progress":90,"total":450},{"authority":"cagliari","basis":"edizione","day":"2026-12-13","listed":750,"pending":31,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744","renewal_update_in_progress":56,"total":837},{"authority":"como","basis":"edizione","day":"2026-12-24","listed":358,"pending":19,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":41,"total":418},{"authority":"lucca","basis":"edizione","day":"2026-12-15","listed":218,"pending":107,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50874622713/job/157030133744","renewal_update_in_progress":138,"total":463},{"authority":"potenza","basis":"osservazione","day":"2026-12-25","listed":276,"pending":385,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":407,"total":1068},{"authority":"taranto","basis":"edizione","day":"2026-12-23","listed":229,"pending":224,"proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51965307510/job/160667589610","renewal_update_in_progress":176,"total":629}]; // documentary counts
 const DOCUMENT_COUNTS = {"rows":[{"applicant":19,"basis":"sezione","day":"2026-12-09","groups":[["Sezione I",73],["Sezione II",36],["Sezione III",57],["Sezione IV",22],["Sezione V",68],["Sezione VI",32],["Sezione VII",5],["Sezione VIII",5],["Sezione IX",10],["Sezione X",45]],"historical":false,"listed":353,"name":"Oristano","note":"La stessa impresa può comparire in più sezioni. Alcune intestazioni restano da verificare.","proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688"},{"applicant":29,"basis":null,"day":"2026-12-23","groups":[],"historical":false,"listed":437,"name":"Savona","note":"Totali documentali dell’edizione del 23 dicembre; nessun dettaglio per stato delle posizioni sospese.","proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52260478768/job/161613044860","source_shas":{"applicant":"8aa6a54cf13ace64ae60a4a1376b966a8e8acd7500c8a04942fba824bfe21008","listed":"9c836659bdb172982f6f53225de69fd9c356890d1a31687241753af7ed095bfc"}},{"applicant":28,"basis":"esito riportato","day":"2026-12-18","groups":[["Nulla osta",36],["Rinnovo",130],["In fase di rinnovo",68],["Nulla osta scaduto",128],["Rinnovo scaduto",76]],"historical":true,"listed":438,"name":"Savona","note":"Edizione storica del 18 dicembre; gli esiti non descrivono quella del 23 dicembre. Un identificativo resta incerto.","proof":"https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/50356901244/job/155348513688"}]}; // document occurrences
 function documentCounts(){
