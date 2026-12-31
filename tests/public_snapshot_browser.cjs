@@ -318,6 +318,11 @@ async function checkCorporateBoundary(page){
       const fiscalPin=require('node:crypto').createHash('sha256').update(JSON.stringify(nationalData)).digest('hex');
       assert.equal(await page.locator('#q-fiscal').count(),
         Number(fiscalPin==='3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09'));
+      if(await page.locator('#q-fiscal').count()){
+        assert.match((await page.locator('#q-fiscal').textContent()).replace(/[.\s]/g,''),/82740presenze/);
+        assert.match(await page.locator('[data-place="terni"] .q-source-balance').textContent(),/716[\s\S]*383/);
+        assert.match(await page.locator('[data-place="vibo-valentia"] .q-source-balance').textContent(),/334[\s\S]*331/);
+      }
       const coverage=await page.locator('#q-export').getAttribute('href');
       const coverageRows=decodeURIComponent(coverage.split(',')[1]).trimEnd().split('\r\n').slice(1).map(l=>l.split(','));
       assert.equal(coverageRows.length,nationalData.series.length);

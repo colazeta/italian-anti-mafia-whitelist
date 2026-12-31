@@ -644,6 +644,9 @@ function presencePanel(seriesKey='all',companies=null,consultations=null){
     ${!note&&rows.some(r=>r.coverage==='documentary_only')?'<p>Negli elenchi parziali la data di osservazione indica la consultazione della fonte.</p>':''}
     ${note?`<p class="documentary-note">${esc(note)}</p>`:''}
     ${historyPanel}
+    ${presenceAuthority==='terni'&&rows.length===1&&rows[0].source_key==='terni-observed-20261221'&&
+      rows[0].reference_date==='2026-12-21'&&rows[0].population_scope==='listed'&&rows[0].presences===383&&
+      rows[0].sha256==='968ea88fe9c5f0e0d011fdb14982d703be2f2075ce21bda1162b33b72f58f494'?sourceBalance('terni'):''}
     ${veneziaMarkerPanel(rows,presenceAuthority)}
     <p>La Prefettura può avere pubblicato edizioni successive. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a></p>
     <div id="company-information"></div>
@@ -1408,7 +1411,7 @@ async function fiscalCoverage(national){
     '3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09')return '';
   return `<details id="q-fiscal">
     <summary>Codici fiscali e partite IVA · ${fmt(82620)} presenze con almeno un codice formalmente valido</summary>
-    <p>Misura nazionale del 30 dicembre 2026 su ${fmt(national.total)} presenze. Il controllo riguarda il formato e la cifra o lettera di controllo. L’attribuzione del codice all’impresa richiede una verifica distinta.</p>
+    <p>Misura nazionale del 31 dicembre 2026 su ${fmt(national.total)} presenze. Il controllo riguarda il formato e la cifra o lettera di controllo. L’attribuzione del codice all’impresa richiede una verifica distinta.</p>
     <div class="q-facts">
       <div>Con codice fiscale valido<b>${fmt(7478)}</b></div>
       <div>Con partita IVA valida<b>${fmt(2039)}</b></div>
@@ -1416,9 +1419,23 @@ async function fiscalCoverage(national){
       <div>Con entrambi i tipi validi<b>${fmt(270)}</b></div>
     </div>
     <p>Le categorie si sovrappongono. Un numero di undici cifre può essere un codice fiscale o una partita IVA. Le presenze possono riferirsi alla stessa impresa.</p>
-    <p>${fmt(82727)} presenze hanno identificativi strutturati, comprese 798 recuperate nell’ultima elaborazione. La struttura del campo è indipendente dalla validità del codice. Restano ${fmt(1852)} campi senza codice riconoscibile e 209 presenze senza campo fiscale.</p>
-    <p><a href="https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52823793076/job/163515947742" rel="noopener noreferrer" target="_blank">Riscontro nazionale su 188 serie</a></p>
+    <p>${fmt(82740)} presenze hanno identificativi strutturati. A Vibo Valentia sono stati strutturati altri 13 campi già validi, confermati da due letture della stessa cella. Restano 268 presenze con almeno un codice valido da strutturare nel campo originale. La struttura del campo è indipendente dalla validità del codice. Ci sono inoltre ${fmt(1852)} campi senza codice riconoscibile e 209 presenze senza campo fiscale.</p>
+    <p><a href="https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52876166910/job/163693377977" rel="noopener noreferrer" target="_blank">Riscontro nazionale su 188 serie</a></p>
   </details>`;
+}
+
+function sourceBalance(key){
+  if(key==='vibo-valentia')return `<p class="q-source-balance"><b>Campi fiscali</b><br>
+    Su 334 presenze, 331 hanno un identificativo strutturato e formalmente valido.
+    Il totale comprende sia le domande sia le iscrizioni. I 13 campi recuperati erano già conteggiati tra i codici validi.</p>`;
+  if(key==='terni')return `<p class="q-source-balance"><b>Come si contano le iscrizioni</b><br>
+    Le 716 righe selezionate nelle dieci sezioni del 18 dicembre 2026 corrispondono a 383 presenze osservate il 21 dicembre.
+    Una presenza può comparire in più sezioni. Le pratiche in istruttoria senza data di iscrizione sono escluse.</p>
+    <p>358 presenze hanno almeno un codice formalmente valido e 311 hanno il campo strutturato.
+    Restano sospesi 12 gruppi con valori discordanti e 4 con formule. La validità formale del codice da sola non consente di pubblicare una scheda.</p>
+    <p><a href="https://prefettura.interno.gov.it/it/prefetture/terni/evidenza/white-list" rel="noreferrer">White List della Prefettura di Terni</a> · La pagina può riportare un elenco successivo.
+    <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/blob/88053046b59f10b8067da6cabdea49eaba046ce0/docs/sources/terni-directory-2026-12-26.md" rel="noreferrer">Metodo e originali di dicembre</a></p>`;
+  return '';
 }
 
 function coverageCSV(rows){
@@ -1492,6 +1509,7 @@ async function showAccessBalance(host){
         <div>${evidenceSummary(evidence.get(r.key))}${r.series.map(({source:s,hidden,consultation})=>`<p><b>${esc(role[s.population_scope]||'Elenco')} · ${esc(s.register_key)}</b><br>
           ${s.date_basis==='observation'?'Osservazione':'Riferimento della fonte'} del ${esc(displayDate(s.reference_date))} ·
           ${fmt(s.presences-hidden)} schede su ${fmt(s.presences)} presenze${consultationLink(s,consultation)}${captureSummary(evidence.get(r.key)?.series.find(d=>d.source===s.source_key))}${s.source_key==='la-spezia-observed-20261226' && s.population_scope==='applicant' ? '<br><a href="https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list" rel="noreferrer">Consulta le domande sul sito della Prefettura</a> · L’elenco può essere più recente.' : ''}</p>`).join('')}
+        ${fiscal?sourceBalance(r.key):''}
         ${r.series.length?`<a href="#registry/${esc(r.key)}">Apri il registro di ${esc(r.name)}</a>`:'Nessuna serie pubblicata'}</div></details>`).join('');
     };
     const verify=host.querySelector('#q-verify'),note=host.querySelector('#q-evidence');

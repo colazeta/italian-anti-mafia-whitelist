@@ -460,3 +460,16 @@ Conservare la grafia delle due letture nella sola misura privata. Tutte
 e 13 o nessuna. Nessun nuovo codice valido e nessuna nuova scheda.
 Verificare il saldo nazionale prima di aggiornare la vista qualità.
 Per ritirare la modifica ripristinare insieme misura e riferimento pubblico.
+
+### Saldi del 31 dicembre
+
+La [rilettura delle 383 presenze](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52875178891/job/163690085525)
+ha conservato le coordinate in privato. Nessuna aggiunta alle 333 schede
+per elenco. Non ripetere il confronto sui due fogli senza nuove prove.
+Il [censimento nazionale](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52876166910/job/163693377977)
+conferma 331 campi strutturati a Vibo, 82.740 nazionali e 268 ancora da
+strutturare tra quelli con codici validi. I validi restano 82.620.
+Su Pages verificare il saldo di Terni nelle fonti del registro e le due
+autorità nella qualità con il CSV di copertura invariato. Aggiornare le
+misure solo con le relative impronte e prove. Per il ritiro ripristinare
+test e client insieme. Nessuna modifica alle ricevute di consultazione.
