@@ -28,7 +28,7 @@ def signature(item):
             item["expiry"], item["application"], tuple(item["sections"]))
 
 
-def split(records, projection):
+def split(records, projection, *, candidates=None):
     """Reconstruct corporate membership from source flags, before any name repair."""
     variants = defaultdict(set)
     sources = defaultdict(list)
@@ -49,7 +49,10 @@ def split(records, projection):
         for ordinal, (row, number, form) in enumerate(members, 1):
             require(row["reference_date"] == day)
             if reason(row, number, form, variants[number]) == "admitted":
-                expected[((number, form[0], *detail(row)), form[1])] += 1
+                identity = (number, form[0], *detail(row))
+                expected[(identity, form[1])] += 1
+                if candidates is not None and not form[1]:
+                    candidates[(key, day, identity)].append(row)
                 represented[(key, row["source_status"])] += 1
             else:
                 additional[(key, day, ordinal)] = row
@@ -116,8 +119,34 @@ def classify(records, blanks):
     return result
 
 
+def binding_outcomes(candidates, reviewed):
+    """Only bind an entire blank signature group, never an arbitrary subset."""
+    from white_list_archive.publishing.official_names import parse
+
+    targets = Counter((group["key"], group["date"], signature(item))
+                      for group in reviewed["series"] for item in group["rows"] if not item["name"])
+    results = Counter()
+    for key, count in targets.items():
+        rows = candidates.get(key, ())
+        require(len(rows) == count)
+        if count != 1:
+            results["ambiguous_occurrence"] += count
+            continue
+        row, = rows
+        fields = parse(row["name"], companies.FORMS)
+        number, form = key[2][:2]
+        if not fields or fields["form"] != form:
+            results["text_or_form_review"] += 1
+        elif reason(row, number, fields, {row["name"]}) != "admitted":
+            results["source_hold"] += 1
+        else:
+            results["unique_candidate"] += 1
+    return results
+
+
 def reconcile(records, original, reviewed, names, entries):
-    represented, additional = split(records, original)
+    candidates = defaultdict(list)
+    represented, additional = split(records, original, candidates=candidates)
     causes = check_entries(additional, entries)
     require(len(additional) == 1333 and sum(represented.values()) == 1841)
     for (key, _, _), row in additional.items():
@@ -139,5 +168,6 @@ def reconcile(records, original, reviewed, names, entries):
     require(classify(records, blanks) == unresolved)
     # Never disclose the size or composition of the small complementary hold.
     return dict(names=summary(unresolved, 38), additional_checked=len(additional),
+                occurrence_binding=summary(binding_outcomes(candidates, reviewed), 38),
                 additional_review_required=bool(causes), reconciled=sum(represented.values()),
                 publication_approved=False)
