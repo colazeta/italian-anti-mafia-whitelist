@@ -120,3 +120,28 @@ def test_word_across_border_can_have_only_interior_glyphs(review):
     assert review._glyph_margin(chars, 'applicant', 115, 150, ['name']) == 'glyph_inside_only'
     chars.append(item(right-1, right+1))
     assert review._glyph_margin(chars, 'applicant', 115, 150, ['name']) == 'glyph_crossing'
+
+
+@pytest.mark.parametrize('vertical', [True, False])
+def test_raster_requires_dark_pixels_on_both_sides(review, vertical):
+    from PIL import Image
+    page = SimpleNamespace(width=850, height=595, bbox=(0, 0, 850, 595))
+    page.mediabox = page.bbox
+    image = Image.new('L', (3400, 2380), 255)
+    right = review.bergamo._BANDS['applicant']['name'][1]
+    x, y = (right, 120) if vertical else (40, 115)
+    char = dict(x0=x-1, x1=x+1, top=y-1, bottom=y+1, text='private')
+    args = image, page, [char], 'applicant', 115, 150, ['name']
+    i, j = round(x*4), round(y*4)
+    image.putpixel((i, j), 0)
+    assert review._ink_at_edges(*args) == 'raster_no_bridge'
+    other = (i-1, j) if vertical else (i, j-1)
+    image.putpixel(other, 128)
+    assert review._ink_at_edges(*args) == 'raster_no_bridge'
+    image.putpixel(other, 127)
+    assert review._ink_at_edges(*args) == 'raster_bridge'
+    char['text'] = ' '
+    assert review._ink_at_edges(*args) == 'raster_no_bridge'
+    page.bbox = (1, 0, 850, 595)
+    with pytest.raises(ValueError, match='Unaligned'):
+        review._ink_at_edges(*args)
