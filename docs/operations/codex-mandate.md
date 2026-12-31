@@ -8,7 +8,9 @@ a ogni ciclo. Le istruzioni successive del titolare prevalgono.
 
 ## Ordine di esecuzione • 31 dicembre 2026
 
-Questo ordine prevale sulle precedenti indicazioni di pianificazione. Restano obbligatori i controlli di integrità, sicurezza, CI e rilascio, le autorizzazioni, la gestione delle regressioni urgenti e la coda #795. Mantieni Work sospeso e un solo integratore.
+Questo ordine prevale sulle precedenti indicazioni di pianificazione. Restano obbligatori i controlli di integrità, sicurezza, CI e rilascio, le autorizzazioni, la gestione delle regressioni urgenti e la coda #795. Resta sospesa la sola orchestrazione Work. Codex integra i prodotti nazionali. Work può integrare le proprie PR tecniche indipendenti con CI verde, previa prenotazione in #808.
+
+Per il passaggio tra edizioni applica l'[audit backend](backend-audit.md). Codex riconcilia Brescia in privato e verifica i prodotti autorizzati. Work estrae controlli riutilizzabili su percorsi liberi. Riusa le prove a parità di input, codice e autorizzazioni. Riattiva un controllo bloccato solo al cambio della condizione registrata. Restano obbligatori CI e riscontro dopo il merge.
 
 A ogni ripresa scegli la prima azione eseguibile nell'ordine seguente. Entro ciascuna priorità privilegia le consegne autorizzate più in ritardo. Completa il passaggio fino all'ultimo esito consentito e verificabile.
 
@@ -39,7 +41,7 @@ Restano validi i controlli obbligatori, le urgenze di produzione, la coda #795 e
 
 | Attività | Responsabile e frequenza | Verifica e ripresa |
 |---|---|---|
-| Orchestrazione, coda storica, PR, priorità e rendiconto | Codex, ogni tre ore dalle 00 alle 21 Europe/Rome, budget di un'ora per ciclo | Controllare l'ultimo esito effettivo e #808. Work resta sospeso. Se il ciclo manca riprendere dal primo lavoro incompleto. |
+| Orchestrazione, coda storica, PR, priorità e rendiconto | Codex, ogni tre ore dalle 00 alle 21 Europe/Rome, budget di un'ora per ciclo | Controllare l'ultimo esito effettivo e #808. Resta sospesa l’orchestrazione Work. Se il ciclo manca riprendere dal primo lavoro incompleto. |
 | Acquisizione | GitHub Actions, Prefecture robots, 04:17 e 16:17 UTC secondo il calendario al subentro | Controllare il calendario attuale, monitorare ritardi e stato per autorità. Un push mirato non attesta un giro nazionale. |
 | Trasformazione e preparazione | Actions dopo i robot e sugli altri eventi previsti dai workflow, incluso il trasformatore domenicale | Verificare evento, tentativo, SHA codice e robot, quattro partizioni e prove per ruolo. Separare anomalie di estrazione, disponibilità SQL e rilascio. |
 | Pubblicazione e conservazione | Actions su input autorizzati, con riscontro Codex | Verificare artefatti, Pages, registro, prodotti e ledger per revisione. Riprendere gli invii pendenti prima di prepararne altri. |
