@@ -130,6 +130,16 @@ def explicit_header(row, role):
     return None
 
 
+def _expiry(text, authority):
+    """Recognise an explicit renewal annotation only in the expiry column."""
+    value = _calendar(text, authority)
+    if value:
+        return value
+    match = re.fullmatch(r"(.+?)\s+(?:richiesta (?:di )?rinnovo|rinnovo in corso|in aggiornamento)",
+                         text, re.I)
+    return _calendar(match[1], authority) if match else None
+
+
 def _continuation(table, layout, authority):
     """Corroborate the previous page's header with three distinct full rows."""
     from .successor_candidates import checked_cell
@@ -143,7 +153,7 @@ def _continuation(table, layout, authority):
             return False
         token = checked_cell(cells[fiscal])
         start = _calendar(cells[primary], authority)
-        end = _calendar(cells[expiry], authority) if expiry is not None else start
+        end = _expiry(cells[expiry], authority) if expiry is not None else start
         if not (token and start and end and end >= start and any(c.isalpha() for c in cells[name])):
             continue
         seen.add(token)
@@ -207,11 +217,15 @@ def _read(pages, cfg, *, by_header=False):
                         continue
                     _, name, identifier, primary, expiry = layout
                     stamp = _calendar(row[primary], cfg["authority_key"])
-                    end = _calendar(row[expiry], cfg["authority_key"]) if expiry is not None else None
+                    end = _expiry(row[expiry], cfg["authority_key"]) if expiry is not None else None
                     # Retain literal evidence for one missing date only. No repair
                     # of malformed dates and no administrative interpretation.
                     partial = (expiry is not None and bool(checked_cell(row[identifier]))
                                and ((stamp and not row[expiry]) or (end and not row[primary])))
+                    if (end and _calendar(row[expiry], cfg["authority_key"]) is None
+                            and not checked_cell(row[identifier])):
+                        held.append((loc, "calendar"))
+                        continue
                     if not partial and (not stamp or (expiry is not None and (not end or end < stamp))):
                         held.append((loc, "calendar"))
                         continue

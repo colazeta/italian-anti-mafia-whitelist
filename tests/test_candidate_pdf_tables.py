@@ -246,3 +246,20 @@ def test_belluno_checks_header_before_using_full_row():
     assert len(list(page_rows(page([head, row]), "belluno"))[-1][2]) == 8
     head[0] = "Unknown"
     assert list(page_rows(page([head, row]), "belluno"))[-1][2] == [""]
+
+
+def test_annotated_expiry_is_literal_and_never_a_status():
+    cfg = source("crotone-listed")
+    head, row = example(pdf.LAYOUTS["crotone-listed"][0])
+    row[1] = "12345678903"
+    row[4] = "23 settembre 2027 Richiesta rinnovo"
+    malformed = row.copy()
+    malformed[4] = "23 giungo 2027 Richiesta rinnovo"
+    second = row.copy()
+    second[4] += " 12/12/2028"
+    batch = pdf._read([page([head, row, malformed, second])], cfg)
+    record, = batch.records
+    assert record["source_fields"]["expiry_raw"] == row[4]
+    assert record["source_status"] == "other_or_unknown"
+    assert not record["observed_expiry_date"]
+    assert len(batch.diagnostics["held_positions"]) == 2
