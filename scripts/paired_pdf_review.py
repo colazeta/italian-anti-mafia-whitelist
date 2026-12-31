@@ -301,6 +301,43 @@ def _lucca_opening(rows, cells, prior):
     return 'held_fragment'
 
 
+def _lucca_delta(prior, rows, listed):
+    """Account for residual observations, without resolving entities or events.
+
+    Require a unique, identical nonempty name/office/identifier/activity tuple
+    in both full populations. Removing exact matches first could hide duplicates.
+    The expiry marker is literal evidence only, never a status assignment.
+    """
+    from white_list_archive.parsers import lucca_tables as reader
+
+    current = Counter(rows)
+    width = 6 if listed else 5
+    if any(len(row) != width for group in (prior, current) for row in group):
+        raise ValueError('Invalid comparison width')
+    old_keys = Counter(row[:4] for row in prior.elements())
+    new_keys = Counter(row[:4] for row in rows)
+    before, after = prior - current, current - prior
+    candidates = {r[:4]: r for r in before if all(r[:4]) and old_keys[r[:4]] == 1}
+    changes = Counter()
+    for row in after:
+        old = candidates.get(row[:4])
+        if old is None or new_keys[row[:4]] != 1:
+            continue
+        changes['paired'] += 1
+        changes['primary_cell_changed'] += old[4] != row[4]
+        if listed and old[5] != row[5]:
+            changes['expiry_cell_changed'] += 1
+            dates = [reader._first_source_date(r[5])[0] for r in (old, row)]
+            if all(dates):
+                changes['first_expiry_date_changed'] += dates[0] != dates[1]
+            else:
+                changes['expiry_date_incomparable'] += 1
+            markers = [bool(reader._IN_AGG.search(r[5])) for r in (old, row)]
+            changes['update_marker_changed'] += markers[0] != markers[1]
+    return dict(changes, prior_unpaired=before.total() - changes['paired'],
+                current_unpaired=after.total() - changes['paired'], paired=changes['paired'])
+
+
 def lucca_rows(source, raw, previous, old_raw):
     """Private physical comparison. Keep all original fields, no date repairs."""
     from white_list_archive.parsers import december_pairs as dec, lucca_tables as reader
@@ -345,7 +382,8 @@ def lucca_rows(source, raw, previous, old_raw):
     # No identifiers, row positions or dates are emitted. Compare multiplicities,
     # never join editions by company name or assign a type to mixed numbers.
     balance = fiscal([dict(identifier_field_raw=row[2]) for row in rows])
-    return dict(grid_data=sum(expected)-1, openings=dict(openings), physical_candidates=len(rows),
+    return dict(delta=_lucca_delta(prior, rows, listed),
+                grid_data=sum(expected)-1, openings=dict(openings), physical_candidates=len(rows),
                 same_complete_cells=(Counter(rows) & prior).total(), previous_rows=prior.total(),
                 formal_identifier_rows=balance['valid_rows'],
                 unparsed_primary_dates=sum(not reader._source_date(r[4]) for r in rows),
