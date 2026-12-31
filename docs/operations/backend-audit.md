@@ -1,0 +1,54 @@
+# Audit del backend · 31 dicembre 2026
+
+Base 9e9e06bc, pilota Brescia, [coordinamento #808](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/808). Analisi statica trasversale e verifica verticale del passaggio fra due edizioni. Nessun aggiornamento dello stato pubblicato.
+
+## Esito e prova riproducibile
+
+Il cambio di edizione richiede oggi modifiche coordinate in punti diversi. La prova [CI 52966467322](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52966467322) ha evidenziato vincoli fiscali e di consultazione. La [prova del portale 52966467310](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52966467310) ha intercettato il disallineamento tra serie nazionale e indice societario. Mantenere questo rifiuto. Il problema è che emerge a valle, quando una parte delle proiezioni usa già la nuova selezione.
+
+| Stato nelle due fonti | 15 dicembre | 22 dicembre | Differenza |
+|---|---:|---:|---:|
+| Iscritte | 2.011 | 2.048 | +37 |
+| Rinnovo o aggiornamento in corso | 180 | 156 | −24 |
+| Domande | 996 | 970 | −26 |
+| Presenze | 3.187 | 3.174 | −13 |
+
+Le prime due righe formano la serie delle iscritte (2.191 → 2.204). A parità di ogni altra serie, 85.088 − 13 = 85.075. È una simulazione. La variazione non identifica ingressi, cancellazioni o imprese uniche. La [ricevuta del 22](edition-progress/brescia-2026-12-22.json) attesta gli aggregati. La [prova privata](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52704899044/job/163112888713) sulle altre 140 serie del suo perimetro non estende l’autorizzazione alle 1.841 posizioni della proiezione societaria. Non confondere tale perimetro con le 188 serie del controllo fiscale nazionale.
+
+## Inventario
+
+[CI 52979505744](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52979505744/job/164034916939), proposta 4a7b5dc7, incluso lo strumento. Scansione dei moduli Python in src e scripts. Conteggi separati di 525 file test_*.py sotto tests, 45 SQL in db e 36 workflow. Sono misure di struttura, senza stime di copertura dei rami o giudizi automatici sulla qualità.
+
+| Misura | Valore | Conseguenza |
+|---|---:|---|
+| Moduli / righe fisiche / funzioni | 579 / 165.099 / 5.722 | 66 moduli di almeno 500 righe, 145 funzioni di almeno 100. |
+| Dipendenze interne stimate | 2.319 | 21 coppie reciproche dirette, 56 collegamenti dal pacchetto agli script. |
+| Moduli con date / impronte esadecimali / SELECTION / Brescia | 220 / 255 / 109 / 17 | Verificare chi possiede i riferimenti di versione prima di modificarli. |
+| Corpi ripetuti oltre la prima occorrenza | 2 | Solo corpi AST identici di funzioni di almeno 20 righe. Le varianti logiche sfuggono al confronto. |
+
+Gli import sono stimati anche dentro funzioni e condizioni. Un nome breve può essere attribuito allo script omonimo. Non si risolvono caricamenti dinamici, cicli indiretti o frequenza di esecuzione. Le ricerche testuali includono commenti. I file più grandi sono acquisition.new_authority_archive_probe (1.954 righe), publishing.public_national_registry (1.825), acquisition.late_november_pdf_preflight (1.811), scripts.company_index (1.609) e scripts.operational_queues (1.469).
+
+**Prima separazione proposta.** In semantic/brescia_replay.py, run occupa 328 righe nella base misurata. Il modulo importa brindisi_fiscal e invoca replay(store). Estrarre il coordinamento dei confronti nazionali dal modulo provinciale dopo la consegna #1141. Passare alla funzione di confronto risultati tipizzati per edizione lasciando accesso allo storage e avvio dei replay al chiamante. Criteri di accettazione: nessun import di brindisi_fiscal nel modulo Brescia, stesso esito del confronto a input invariati, rifiuto di coppie incoerenti e nessun nuovo collegamento inverso. Evitare di iniziare da parsers.multi_prefecture_tables e storage.evidence, con rispettivamente 140 e 134 moduli importatori stimati.
+
+## Percorso dei dati e interventi
+
+| Fase | Riscontro e rischio | Intervento verificabile |
+|---|---|---|
+| Acquisizione e archivio | Le due fonti in data/publication/archive_trials hanno hash di origine e del risultato, parser e data. Una data comune da sola non identifica la revisione. | Codex conserva entrambe le versioni e verifica origine, revisione, appartenenza al registro e ruoli prima del replay. Rifiutare una coppia incompleta o mista. |
+| Estrazione e semantica | Le celle fiscali miste richiedono il contesto della colonna. tests/test_fiscal_brescia_cells.py lega il test della selezione corrente al vecchio caso. | Work separa le fixture storiche dal test del selettore corrente su file liberi. Conservare valore grezzo, normalizzato, ruolo e motivo degli scarti. Testare anche celle ambigue e zeri iniziali. |
+| Persistenza | La CI prova schema, acquisizione ripetuta, snapshot e revisione su PostgreSQL temporaneo. La disponibilità del servizio operativo è indipendente. | Codex #225 e #765 verifica scrittura, rilettura e seconda esecuzione senza duplicati su lotto autorizzato al ripristino del servizio. Nessun reset condiviso. |
+| Selezione e fiscale | publishing/presences.py associa le prove agli hash. scripts/fiscal_originals.py verifica anche digest nazionale, 188 serie, 106 autorità e 85.088 presenze. Un cambio locale invalida il riferimento globale. | Codex conserva il riferimento storico e costruisce un candidato distinto. Derivare gli attesi da una ricevuta indipendente versionata. Vietato rigenerarli dal risultato da validare. |
+| Correzioni | publishing/structural_rows.py riconosce intestazioni di Pordenone con vincoli su edizione e denominatore. | Work isola le eccezioni documentate in regole per formato, conservando i limiti di applicazione. Provare due fonti e un caso negativo prima di estendere. |
+| Proiezioni | scripts/company_index.py e publishing/minimal_positions.py combinano indice, stati e presenze. La sottrazione presuppone stessa autorità, registro, popolazione, data e consistenza. | Validare tutto prima di produrre file. Per serie complete verificare per stato che visibili più residue diano il totale, senza negativi. Conservare soppressioni delle celle rare e percorsi separati per coperture parziali e documentali. |
+| Consultazione e distribuzione | #1140 espone aggregati recenti accanto alla selezione precedente. Una cifra recente può essere letta come data di tutte le schede. | Codex verifica data e copertura per prodotto, ricerca e dettaglio, corrispondenza CSV/JSON e impronte dei cinque file. Solo il processo di pubblicazione esistente promuove la versione autorizzata. |
+
+## Ordine di lavoro e ritorno alla versione precedente
+
+1. **Codex · confronto privato**. Registrare in #808 la base, le impronte delle due fonti e il risultato per prodotto. Separare variazioni di fonte, di parser e di copertura. Su base identica le 140 serie di controllo devono restare invariate. Se la base avanza, isolare prima le modifiche concorrenti.
+2. **Work · interfaccia comune**. Usare il controllo di coppia come diagnostica offline. Estenderlo a una seconda autorità compatibile prima di inserirlo nel percorso operativo. Una PR per interfaccia, con prova negativa e confronto prima/dopo. Non adattare le fonti con ruoli differenti forzandole in questa coppia.
+3. **Codex · integrazione**. Preparare in area privata un manifesto per versione con riferimenti agli originali, parser, serie, stati, correzioni, prodotti, impronte e decisioni distinte. Generare tutti i prodotti dipendenti dalla stessa selezione candidata. Promuovere il riferimento solo dopo le verifiche di coerenza e autorizzazione. Se manca una decisione, tenere il prodotto precedente con data esplicita e proseguire sui lotti liberi.
+4. **Ripristino**. In caso di discordanza prima della promozione scartare il candidato derivato conservando le prove. Dopo la promozione ripristinare insieme i riferimenti all’ultima versione verificata e ricontrollare il portale. Non cancellare snapshot o storia. Per il solo audit basta una PR di revert.
+
+## Limiti e ripetizione
+
+Eseguire `python scripts/audit_backend.py` quando cambia la struttura o serve una nuova base di confronto. Per il pilota usare `pytest -q tests/test_audit_backend.py`. Il controllo legge prove archiviate, senza scaricare o rielaborare originali privati. Non certifica la validità amministrativa, le autorizzazioni, il DB di produzione, le prestazioni sotto carico o la sicurezza del servizio. Non ripetere l’inventario a ogni ciclo. Conservare CI obbligatoria e verifiche dopo il merge.
