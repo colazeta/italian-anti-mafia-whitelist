@@ -67,9 +67,12 @@ def _csv_rows(raw, listed, *, december=False):
     require(all(r[0].strip() and not any(map(str.strip, r[1:])) for r in rows[:2]))
     positions = dict(zip((3,49,74,123,143,199,248,255,259,266), sheets._SECTION_ACTIVITY))
     if december and listed:
-        positions = {i: _clean(row[0]).removeprefix("Sezione ")
-                     for i, row in enumerate(rows, 1)
-                     if _clean(row[0]).startswith("Sezione ") and not any(map(str.strip, row[1:]))}
+        # Merged headings may be exported in any one of the seven columns.
+        positions = {}
+        for i, row in enumerate(rows, 1):
+            values = list(filter(bool, map(_clean, row)))
+            if len(values) == 1 and values[0].startswith("Sezione "):
+                positions[i] = values[0].removeprefix("Sezione ")
         require(list(positions.values()) == list(sheets._SECTION_ACTIVITY))
         require(next(iter(positions)) == 3)
     spacer = max(positions) - 1 if listed else 3
