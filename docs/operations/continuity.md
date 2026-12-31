@@ -489,3 +489,13 @@ vincoli di settore, data, visibilità, soglia e riservatezza. Conservare
 i riscontri in privato. Verificare separatamente il prodotto rispetto
 alle 333 schede e il riuso prima del rilascio. Omettere il marcatore
 per fermare la procedura e preservare le ricevute in caso di ritiro.
+
+### Ragusa · campi compositi
+
+Il [saldo del 31 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52876166910/job/163693377977)
+comprende 251 presenze con almeno un codice valido e 242 campi strutturati.
+Nel censimento ordinario recuperare insieme i nove campi doppi già riletti.
+Conservare entrambi i valori e il loro ordine, senza assegnare un tipo al
+numero né attribuire una singola identità. Escludere l'intero lotto in caso
+di residui o verifiche discordanti. Attendere la misura su main prima di
+aggiornare il dato nazionale. Il ripristino via PR non modifica gli originali.

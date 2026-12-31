@@ -68,7 +68,8 @@ def national(store, current, supplement, *, vibo_cells=None):
     _require(not any(expected.values()) and len(projected) == counts["structured"] == counts["valid_rows"]
              == counts["confirmed_single"] == 1197 and counts["cf_valid"] == 199
              and counts["vat_valid"] == 65 and counts["mixed_number_valid"] == 933)
-    return _sequences(current, _single_cells(current, result, vibo_cells=vibo_cells))
+    singles = _single_cells(current, result, vibo_cells=vibo_cells)
+    return _sequences(current, _ragusa_pairs(singles))
 
 
 def _tokens(raw):
@@ -80,6 +81,37 @@ def _tokens(raw):
             and all(companies.valid_number(t) or fiscal_audit.valid_cf(t) for t in tokens)):
         return tokens
     return []
+
+
+def _ragusa_pairs(rows):
+    """Measure complete mixed cells after the two-reader Ragusa replay only."""
+    # fiscal_remaining already required exact compact agreement on the
+    # whole PDF cell. Token boundaries come only from the retained text.
+    batch = [r for r in rows if r["authority_key"] == "ragusa"]
+    if not batch:
+        return rows
+    before = fiscal_audit.measure(batch)
+    if not (len(batch) == before["valid_rows"] == 251 and before["structured"] == 242
+            and before["recoverable"] == before["multiple"] == before["cf_valid"] == 9):
+        return rows
+    recovered = {}
+    for i, row in enumerate(rows):
+        if row["authority_key"] != "ragusa" or "identifiers" in row:
+            continue
+        if row["source_key"] != "ragusa-observed-20261221" or row["population_scope"] != "applicant":
+            return rows
+        values = _tokens(row["identifier_field_raw"])
+        if (len(values) != 2 or sum(companies.valid_number(v) for v in values) != 1
+                or sum(fiscal_audit.valid_cf(v) for v in values) != 1):
+            return rows
+        recovered[i] = dict(row, identifiers=values)
+    _require(len(recovered) == 9)
+    result = [recovered.get(i, r) for i, r in enumerate(rows)]
+    after = fiscal_audit.measure([r for r in result if r["authority_key"] == "ragusa"])
+    _require(after["structured"] == 251 and after["raw_only"] == after["recoverable"] == 0
+             and all(after[k] == v for k, v in before.items() if k not in
+                     {"structured", "raw_only", "recoverable"}))
+    return result
 
 
 def _sequences(current, rows):
