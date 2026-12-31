@@ -81,7 +81,7 @@ def run(store):
     reuse_evidence.validate_evidence(evidence, trial["changes"])
     _require(digest(evidence) == REUSE)
     from white_list_archive.publishing.edition_projections import candidate
-    build = candidate(edition_manifest.BRESCIA_22, trial, registry)
+    build = candidate(edition_manifest.BRESCIA_22, trial, registry, project=companies.project)
     result = _audit(trial, registry, build.corporate)
     _require(len(build.identifiers) == PROJECTION["identifiers"])
     result["coordinated"] = dict(observations=build.national["total"],
