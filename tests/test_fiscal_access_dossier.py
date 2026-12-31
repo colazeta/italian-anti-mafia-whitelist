@@ -692,3 +692,21 @@ def test_terni_pair_heading_scope_and_listing():
     for status in ("IN ISTRUTTORIA", "NON ISCRITTA", "RINNOVO IN CORSO"):
         assert not _listed((*row[:-1], status))
     assert not _listed((*row[:4], datetime(2026, 12, 12), *row[5:]))
+
+
+def test_receipt_reflow_preserves_vetoes_and_dates():
+    from fiscal_pdf_labels import _reflow, _Dated, fiscal, dossier
+    item = dict(authority_key="trieste", register_key="r", source_key="k",
+                population_scope="listed", reference_date="2026-12-26")
+    scope = fiscal.key(item)
+    rows = [dict(name="ALFA\nS.R.L.", identifier_field_raw="01"),
+            dict(name="ALFA S.R.L.", identifier_field_raw="01")]
+    dates = {("k", r["name"], "01"): ["2024-01-01"] for r in rows}
+    target = {"k": item}
+    compared, stamps = _reflow(target, {scope: rows}, dates)
+    assert rows[0]["name"] == "ALFA\nS.R.L."
+    assert compared[scope][0]["name"] == "ALFA S.R.L."
+    view = _Dated(target, [("k", "ALFA S.R.L.", "01", "dossier_review")], stamps)
+    view.fields["01"].append(dossier._Field(((1,), (0, 3, 4)), "ALFA S.R.L.", "01",
+                                            "2024-01-01", True, True))
+    assert view.reason("01", {}) == "semantic_review"
