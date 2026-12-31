@@ -165,6 +165,46 @@ def _native(raw):
     return _native_rows(word, table, doc.get_named_stream("Data") or b"")
 
 
+def _writer_cell_text(cell):
+    """Read visible run text in order; run boundaries are not spaces.
+
+    Explicit line/tab and paragraph boundaries remain separators. Unsupported
+    run content is a layout hold, never silently dropped or reconstructed.
+    """
+    paragraphs = cell.findall("{*}p")
+    if len(paragraphs) != len(cell.findall(".//{*}p")) or not paragraphs:
+        return None
+    parts, seen = [], 0
+    for paragraph in paragraphs:
+        runs = paragraph.findall(".//{*}r")
+        if any(run.findall(".//{*}r") for run in runs):
+            return None
+        text = []
+        for run in runs:
+            for node in run:
+                tag = node.tag.rsplit("}", 1)[-1]
+                if tag == "rPr":
+                    continue
+                if tag == "t":
+                    if len(node):
+                        return None
+                    text.append(node.text or "")
+                    seen += 1
+                elif tag in {"tab", "cr", "br"}:
+                    if tag == "br" and any(
+                        k.rsplit("}", 1)[-1] == "type" and v != "textWrapping"
+                        for k, v in node.attrib.items()
+                    ):
+                        return None
+                    text.append(" ")
+                else:
+                    return None
+        parts.append("".join(text))
+    if seen != len(cell.findall(".//{*}t")):
+        return None
+    return _clean(" ".join(parts))
+
+
 def _writer_anchors(root):
     # Reject uncertain geometry before visiting text. Do not query column one,
     # even on a well formed row. Keep table breaks for local header checks.
@@ -185,7 +225,11 @@ def _writer_anchors(root):
                 yield True, None
                 boundary = True
                 continue
-            anchors = tuple(_clean(" ".join(t.text or "" for t in c.findall(".//{*}t"))) for c in cells[1:])
+            anchors = tuple(_writer_cell_text(c) for c in cells[1:])
+            if any(value is None for value in anchors):
+                yield True, None
+                boundary = True
+                continue
             yield boundary, anchors
             boundary = False
 
