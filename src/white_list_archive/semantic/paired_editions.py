@@ -1,16 +1,31 @@
 """Structural checks for reviewed, separate listing and application sources."""
 
 
-def paired_counts(document, authority, day):
+def _nonempty_key(value):
+    return isinstance(value, str) and bool(value.strip())
+
+
+def paired_counts_for_scope(document, authority, day, *, register_key,
+                            listed_key, applicant_key):
+    """Check a pair against an explicitly supplied, independently bound scope.
+
+    Source keys are opaque identifiers, not a way to infer population or
+    authority. This check compares recorded metadata; it neither reads the
+    original bytes nor confers any release approval.
+    """
+    if (not all(_nonempty_key(key) for key in
+                (register_key, listed_key, applicant_key))
+            or listed_key == applicant_key):
+        raise ValueError('source pair')
     roles = {
-        authority + '-listed': ('listed', ('listed', 'renewal_update_in_progress')),
-        authority + '-applicants': ('applicant', ('pending',)),
+        listed_key: ('listed', ('listed', 'renewal_update_in_progress')),
+        applicant_key: ('applicant', ('pending',)),
     }
     sources = document['config']['sources']
     changes = document['changes']
     if (len(sources) != 2 or {s['source_key'] for s in sources} != roles.keys()
             or changes.keys() != roles.keys()
-            or len({s['register_key'] for s in sources}) != 1):
+            or any(s['register_key'] != register_key for s in sources)):
         raise ValueError('source pair')
     result = {}
     for source in sources:
@@ -28,3 +43,20 @@ def paired_counts(document, authority, day):
             raise ValueError('role balance')
         result.update({k: counts.get(k, 0) for k in allowed})
     return result
+
+
+def paired_counts(document, authority, day):
+    """Compatibility entry point for the established ordinary pair keys.
+
+    New consumers with a trusted scope should call paired_counts_for_scope
+    explicitly. Keep the existing key convention and common-register check
+    here rather than making them requirements of the structural validator.
+    """
+    sources = document['config']['sources']
+    registers = {s['register_key'] for s in sources}
+    if len(registers) != 1:
+        raise ValueError('source pair')
+    return paired_counts_for_scope(
+        document, authority, day, register_key=next(iter(registers)),
+        listed_key=authority + '-listed', applicant_key=authority + '-applicants',
+    )
