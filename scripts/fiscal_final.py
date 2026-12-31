@@ -76,20 +76,21 @@ def verona(raw):
     return {"applicant": literal}
 
 
-def vibo(docs):
+def vibo(docs, *, literals=None):
     import vibo_successor_review as v
     result = {}
     for role, raw in docs.items():
         _, digest, size = v.PINS[role][1]
         require(len(raw) == size and sha256(raw).hexdigest() == digest)
         result[role] = []
-        report = v.document_profile(raw, role, fiscal=result[role])
+        options = {} if literals is None else dict(literals=literals.setdefault(role, {}))
+        report = v.document_profile(raw, role, fiscal=result[role], **options)
         review = report["application_review" if role == "applicant" else "listing_review"]
         require(review["candidate_keys"] == len(result[role]))
     return result
 
 
-def replay(store, area, series, *, html_inputs=None):
+def replay(store, area, series, *, html_inputs=None, vibo_cells=None):
     items = [s for s in series if s["authority_key"] == area]
     selected = {s["population_scope"]: s for s in items}
     require(items and len(items) == len(selected) and all(s["digest_basis"] == "raw" for s in items))
@@ -110,7 +111,7 @@ def replay(store, area, series, *, html_inputs=None):
     if area == "verona":
         groups = verona(docs["applicant"])
     elif area == "vibo-valentia":
-        groups = vibo(docs)
+        groups = vibo(docs, literals=vibo_cells)
     elif area == "teramo":
         groups = teramo(docs["applicant"])
     else:

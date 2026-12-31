@@ -138,7 +138,7 @@ def update_dates(text):
     return dates
 
 
-def _applicant_cells(page, rendered, textpage, table, extracted, *, width_cols=9):
+def _applicant_cells(page, rendered, textpage, table, extracted, *, width_cols=9, literals=None):
     """Private, positional second read. Refuse ambiguous page coordinates."""
     width, height = rendered.get_size()
     if (page.rotation or rendered.get_rotation()
@@ -150,7 +150,7 @@ def _applicant_cells(page, rendered, textpage, table, extracted, *, width_cols=9
         if len(grid.cells) != width_cols or len(row) != width_cols:
             raise ValueError('Unverified columns')
         other = []
-        for box in grid.cells:
+        for col, box in enumerate(grid.cells):
             if box is None:
                 # A merged cell cannot match even an empty value. Quarantine
                 # only this row and keep the other identifier occurrences.
@@ -162,6 +162,8 @@ def _applicant_cells(page, rendered, textpage, table, extracted, *, width_cols=9
             value = textpage.get_text_bounded(x0, height - bottom, x1, height - top, errors='strict')
             if len(value) > 10_000:
                 raise ValueError('Cell bounds')
+            if literals is not None and col == 3 and row[col] and len(normal(row[col])) == 16:
+                literals.setdefault(normal(row[col]), []).append((row[col], value))
             other.append(normal(value))
         pairs.append((list(map(normal, row)), other))
     return pairs
@@ -265,7 +267,7 @@ def _listed_review(pages, expected, cutoff, *, fiscal=None):
     return result
 
 
-def document_profile(raw, role, *, fiscal=None):
+def document_profile(raw, role, *, fiscal=None, literals=None):
     """Two independent PDF text readers; no event dates or business values exported."""
     import pdfplumber
     import pypdfium2 as pdfium
@@ -321,13 +323,13 @@ def document_profile(raw, role, *, fiscal=None):
                     # An independent cell failure cannot erase the primary census.
                     try:
                         with closing(other[i]) as rendered, closing(rendered.get_textpage()) as textpage:
-                            applicant_pages.append(_applicant_cells(p, rendered, textpage, tables[0], table))
+                            applicant_pages.append(_applicant_cells(p, rendered, textpage, tables[0], table, literals=literals))
                     except Exception:
                         applicant_pages = None
                 if role == 'listed' and listed_pages is not None:
                     try:
                         with closing(other[i]) as rendered, closing(rendered.get_textpage()) as textpage:
-                            listed_pages.append(_applicant_cells(p, rendered, textpage, tables[0], table, width_cols=11))
+                            listed_pages.append(_applicant_cells(p, rendered, textpage, tables[0], table, width_cols=11, literals=literals))
                     except Exception:
                         listed_pages = None
                 expected=['ragione sociale','sede legale','sede secondaria','cfis-piva','sezione','data richiesta']+(['data iscrizione','data scadenza'] if role=='listed' else [])+['stato','nun trib','data provv']

@@ -967,10 +967,13 @@ def run(path):
         print("Series audited", area, len(added))
     html_inputs = {} if trusted and "[html-cells]" in _readback_markers(message) else None
     import fiscal_final
+    vibo_cells = {}
     for area in fiscal_final.AREAS:
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 options = dict(html_inputs=html_inputs) if html_inputs is not None and area in {"como", "biella"} else {}
+                if area == "vibo-valentia":
+                    options = dict(vibo_cells=vibo_cells)
                 added = fiscal_final.replay(field_source, area, current, **options)
         except Exception as exc:
             import traceback
@@ -1005,7 +1008,7 @@ def run(path):
         terni_failure = True
     try:
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            measured = fiscal_documentary_series.national(store, current, fiscal_base)
+            measured = fiscal_documentary_series.national(store, current, fiscal_base, vibo_cells=vibo_cells)
     except Exception:
         measured = fiscal_workbooks.national_literals(supplement)
         blocked.append("documentary-series")
