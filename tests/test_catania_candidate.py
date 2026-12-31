@@ -171,7 +171,7 @@ def test_private_hold_is_opt_in_and_preserves_physical_rows(tmp_path):
     book.close()
     with pytest.raises(ValueError):
         parse_candidate_xlsx(path, _config("listed"))
-    batch = parse_candidate_xlsx(path, _config("listed"), hold_tail=True)
+    batch = parse_candidate_xlsx(path, dict(_config("listed"), private_identity_tail_review=True))
     assert len(batch.records) == 2
     assert [r["row"] for r in batch.diagnostics["held_positions"]] == [6, 8]
     assert "incomplete_physical_coverage" in batch.diagnostics["candidate_quality_flags"]
@@ -191,4 +191,4 @@ def test_private_hold_rejects_mixed_signatures(tmp_path, address, value):
     book.save(path)
     book.close()
     with pytest.raises(ValueError):
-        parse_candidate_xlsx(path, _config("listed"), hold_tail=True)
+        parse_candidate_xlsx(path, dict(_config("listed"), private_identity_tail_review=True))
