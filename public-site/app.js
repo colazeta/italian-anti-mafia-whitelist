@@ -658,7 +658,7 @@ function presencePanel(seriesKey='all',companies=null,consultations=null){
       ${consultationLink(r,consultations?.get(r.source_key))}
       <br><small>${esc(r.source_key)}${r.sha256&&digest?` · ${esc(digest)} · SHA-256 <code>${esc(r.sha256)}</code>`:''}</small></span><strong>${fmt(r.presences)}</strong></li>`;
   }).join('');
-  return `<details class="national-sources"><summary>Fonti${historyPanel?' e storico':''}</summary>
+  return `${seriesKey==='all'?newerPresenceEdition(rows):''}<details class="national-sources"><summary>Fonti${historyPanel?' e storico':''}</summary>
     ${companies?`<div class="mobile-source-tools"><button class="btn" data-coverage type="button">${fmt(data.authorities)} Prefetture · ${fmt(data.partial_authorities)} parziali</button>
       <button class="btn" data-archive type="button">Archivio</button></div>`:''}
     <p>Ultima edizione nazionale ${esc(displayDate(data.latest))}</p>
@@ -728,7 +728,6 @@ function showPositions(companiesOnly=false){
       </div>
       ${companiesOnly?'':nationalHeader()}
       <div class="section-body">
-        ${companiesOnly?'':newerPresenceEdition(PRESENCES.series.filter(r=>r.authority_key===presenceAuthority))}
         <div id="national-sources">${companiesOnly?'':presencePanel()}</div>
         <div id="national-positions"></div>
       </div>
