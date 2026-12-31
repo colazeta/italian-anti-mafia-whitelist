@@ -14,7 +14,19 @@ import re
 from . import lodi_sheets as sheets, milano_webapp as web
 from .multi_prefecture_tables import ParsedBatch, _clean, _record
 
-VERSION = "7-private.1"
+VERSION = "7-private.2"
+# Frozen evening captures, 30 December. Byte identity is not an edition date.
+DEC30 = {
+    "lodi_applicants": (1812, "9a2576a11f562f9eb032ac8e86e0be64a734fb23a768adfe6e8bb1d35a171dc7"),
+    "lodi_listed": (34063, "a7cd895e119d14209e5d62a7e01517f6755d27dccc720ad0efe50a0dcdfdca12"),
+    "milano_combined": (998873, "8e7561c7ac56df334b0633fd663c8ac149d6a9fa914b29eb1ac5c928085cd563"),
+}
+
+
+def _dec30(cfg):
+    return cfg["sha256"] == DEC30[cfg["parser"]][1]
+
+
 PINS = {
     "lodi_listed": ("lodi-listed", "listed", 33431,
                     "60652c72bcaf9a184075c7e57eb9aef555a92f24cafdce1d0f26e0cb3a3b0cd1"),
@@ -33,7 +45,7 @@ def eligible(cfg):
     return (cfg.get("source_key") == source and cfg.get("population_scope") == role
             and cfg.get("authority_key") == source.split("-")[0]
             and cfg.get("register_key") == cfg.get("authority_key")+"-ordinary"
-            and cfg.get("sha256") == digest and cfg.get("reference_date") == "")
+            and cfg.get("sha256") in (digest, DEC30[name][1]) and cfg.get("reference_date") == "")
 
 
 def require(ok):
@@ -46,12 +58,21 @@ def _day(value):
     return datetime.strptime(value, "%d/%m/%Y").date()
 
 
-def _csv_rows(raw, listed):
+def _csv_rows(raw, listed, *, december=False):
     text = raw.decode("utf-8-sig")
     rows = list(csv.reader(io.StringIO(text, newline=""), strict=True))
-    require(len(rows) == (302 if listed else 12) and all(len(r) == 7 for r in rows))
+    require(all(len(r) == 7 for r in rows))
+    if not december:
+        require(len(rows) == (302 if listed else 12))
     require(all(r[0].strip() and not any(map(str.strip, r[1:])) for r in rows[:2]))
     positions = dict(zip((3,49,74,123,143,199,248,255,259,266), sheets._SECTION_ACTIVITY))
+    if december and listed:
+        positions = {i: _clean(row[0]).removeprefix("Sezione ")
+                     for i, row in enumerate(rows, 1)
+                     if _clean(row[0]).startswith("Sezione ") and not any(map(str.strip, row[1:]))}
+        require(list(positions.values()) == list(sheets._SECTION_ACTIVITY))
+        require(next(iter(positions)) == 3)
+    spacer = max(positions) - 1 if listed else 3
     section = None
     headers = {}
     seen = Counter()
@@ -59,7 +80,7 @@ def _csv_rows(raw, listed):
         cells = tuple(map(_clean, raw_cells))
         if i <= 2:
             continue
-        if i == (265 if listed else 3):
+        if i == spacer:
             require(not any(cells))
             continue
         if listed and i in positions:
@@ -88,13 +109,16 @@ def _csv_rows(raw, listed):
         seen[section] += 1
         yield cells, ids[0], dict(row=i, section=section, cells=raw_cells,
                                   header_row=headers[section][0], header=headers[section][1])
-    require(list(seen.values()) == ([43,22,46,17,53,46,4,1,3,34] if listed else [8]))
+    require(list(seen) == (list(sheets._SECTION_ACTIVITY) if listed else [None]))
+    if not december:
+        require(list(seen.values()) == ([43,22,46,17,53,46,4,1,3,34] if listed else [8]))
 
 
 def _lodi(raw, cfg):
     listed = cfg["parser"] == "lodi_listed"
     groups = defaultdict(list)
-    for cells, code, physical in _csv_rows(raw, listed):
+    december = _dec30(cfg)
+    for cells, code, physical in _csv_rows(raw, listed, december=december):
         # Do not group different names or offices on the sole basis of a code.
         key = (cells[0].casefold(),cells[1].casefold(),cells[2].casefold(),cells[3].upper(),*cells[4:])
         groups[key].append((cells,code,physical))
@@ -126,9 +150,12 @@ def _lodi(raw, cfg):
         rec["identifiers"] = [code]
         records.append(rec)
     counts = dict(Counter(r["source_status"] for r in records))
-    require(counts == ({"listed":154, "renewal_update_in_progress":15} if listed else
+    if not december:
+        require(counts == ({"listed":154, "renewal_update_in_progress":15} if listed else
                        {"pending":6, "rejected_or_denied":2}))
-    return records, dict(physical_rows=302 if listed else 12, status_counts=counts,
+    physical_rows = sum(map(len, groups.values())) + (33 if listed else 4)
+    require(physical_rows == len(list(csv.reader(io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True))))
+    return records, dict(physical_rows=physical_rows, status_counts=counts,
                          data_rows=sum(map(len,groups.values())), held=[])
 
 
@@ -160,7 +187,11 @@ def _milano(raw, cfg):
     tree = etree.fromstring(view.encode("utf-8"), parser)
     other = tree.findall(".//table")
     require(len(other) == len(tables) == 10 and not parser.error_log)
-    require(sum(len(t) for t in tables) == 4312)
+    physical = sum(len(t) for t in tables)
+    december = _dec30(cfg)
+    if not december:
+        require(physical == 4312)
+    census = {}
     for i, table in enumerate(other):
         rows = table.findall(".//tr")
         require(len(rows) == len(tables[i]))
@@ -173,15 +204,29 @@ def _milano(raw, cfg):
                     require(1 <= width <= 6)
                     cells.extend([_clean("".join(cell.itertext()))]+[""]*(width-1))
             require(cells == [re.sub(r"[\udc80-\udcff]", "\ufffd", v) for v in tables[i][n]])
+            if december and n >= 2 and "\ufffd" not in "".join(cells):
+                require(len(cells) == 6 and all(cells[:3]))
+                name, office, code, first, second, note = cells
+                status, *dates = web._status_and_dates(first, second)
+                key = (web._normalise_text(name), web._normalise_address(office),
+                       code.upper(), status, *dates, web._normalise_text(note))
+                census[key] = (status, bool(note))
     held = _isolate(tables)
-    require([(r["section"],r["row"]) for r in held] == [(4,127)])
-    batch = web._group_tables(tables, cfg, 4291, 2665,
-                              {"listed":1029, "renewal_update_in_progress":503, "pending":1133},
-                              2665, 1)
-    require(sum(len(r["source_fields"]["physical_locators"]) for r in batch.records)==4291)
+    require(len(held) == 1 and held[0]["section"] == 4)
+    if december:
+        counts = dict(Counter(status for status, _ in census.values()))
+        require(set(counts) == {"listed", "renewal_update_in_progress", "pending"})
+        expected = (physical - 21, len(census), counts, len(census),
+                    sum(has_note for _, has_note in census.values()))
+    else:
+        require(held[0]["row"] == 127)
+        expected = (4291, 2665, {"listed":1029, "renewal_update_in_progress":503, "pending":1133},
+                    2665, 1)
+    batch = web._group_tables(tables, cfg, *expected)
+    require(sum(len(r["source_fields"]["physical_locators"]) for r in batch.records) == physical - 21)
     require(all(not r["observed_listing_date"] or r["observed_listing_date"] <= r["observed_expiry_date"]
                 for r in batch.records))
-    diag = dict(batch.diagnostics, held=held, data_rows=4292, physical_rows=4312)
+    diag = dict(batch.diagnostics, held=held, data_rows=physical - 20, physical_rows=physical)
     diag.pop("public_records")
     return batch.records, diag
 
@@ -189,7 +234,8 @@ def _milano(raw, cfg):
 def parse(path, cfg):
     require(eligible(cfg))
     raw = path.read_bytes()
-    require(len(raw) == PINS[cfg["parser"]][2] and hashlib.sha256(raw).hexdigest() == cfg["sha256"])
+    size = DEC30[cfg["parser"]][0] if _dec30(cfg) else PINS[cfg["parser"]][2]
+    require(len(raw) == size and hashlib.sha256(raw).hexdigest() == cfg["sha256"])
     records, diag = (_lodi if cfg["authority_key"]=="lodi" else _milano)(raw, cfg)
     for i, record in enumerate(records,1):
         record.update(parser_name=cfg["parser"], parser_version=VERSION,

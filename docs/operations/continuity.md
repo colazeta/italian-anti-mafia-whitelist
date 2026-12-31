@@ -6,6 +6,17 @@ Read the [standing Codex mandate](codex-mandate.md) at every restart. Since 28 D
 
 For work selection and retry decisions use the [31 December execution order](codex-mandate.md#ordine-di-esecuzione--31-dicembre-2026). Resume blocked work when its documented condition changes.
 
+## Technical support from 31 December 2026
+
+The old Work orchestration remains paused. The owner reactivated its task as
+technical support only, at 01:15 Europe/Rome and every three hours for up to
+50 minutes. Codex retains orchestration, history, database operations and
+release. Both check #808, active jobs and PRs before editing and merging.
+Reserve authority, edition and paths in #808 with expiry. Earliest live claim
+wins. Open PRs remain assigned. Work owns the Lodi and Milano parser recovery
+until handover and may integrate tested technical changes only. Do not start a
+second capture, publication or scheduler.
+
 ## Resume without chat history
 
 1. Read AGENTS.md and the latest #808 entry. Verify current main, open PRs, active runs and history/pending-* per #795. Match work by authority, source version and purpose before starting a branch. Reuse an existing PR when possible.
