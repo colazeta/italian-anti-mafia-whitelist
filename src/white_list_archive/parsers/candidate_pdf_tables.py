@@ -168,6 +168,7 @@ def _read(pages, cfg, *, by_header=False):
     records, held = [], []
     counts = Counter(pages=len(pages))
     previous = None
+    anchored = set()
     for page_no, page in enumerate(pages, 1):
         try:
             if not (0 < page.width <= 5000 and 0 < page.height <= 5000):
@@ -175,6 +176,8 @@ def _read(pages, cfg, *, by_header=False):
             from .successor_candidates import checked_cell
             tables = page.extract_tables()
             prior, previous = previous, None
+            if not tables:
+                anchored.clear()
             counts["tableless_pages"] += int(not tables)
             for table_no, table in enumerate(tables, 1):
                 counts["tables"] += 1
@@ -183,6 +186,14 @@ def _read(pages, cfg, *, by_header=False):
                         and _continuation(table, prior[2], cfg["authority_key"])):
                     active = prior[2]
                     counts["corroborated_pages"] += 1
+                if (not active and table and cfg["source_key"] == "crotone-listed"
+                        and (page.width, page.height) in anchored):
+                    # Repeated sector tables can restart within a page. Prove
+                    # the six-column signature anew, never carry an identity.
+                    shape = shapes[6]
+                    if _continuation(table, shape, "crotone"):
+                        active = shape
+                        counts["corroborated_sector_tables"] += 1
                 for row_no, raw in enumerate(table or [], 1):
                     counts["physical_rows"] += 1
                     counts["physical_cells"] += len(raw)
@@ -205,6 +216,7 @@ def _read(pages, cfg, *, by_header=False):
                                          re.sub("[^a-z]", "", cell.casefold())) for cell in row):
                             layout = None
                     elif layout and _heading(row, layout):
+                        anchored.add((page.width, page.height))
                         active = layout
                         counts["headers"] += 1
                         continue
@@ -213,6 +225,15 @@ def _read(pages, cfg, *, by_header=False):
                                           cell, re.I) for cell in row)):
                         # A changed or unrecognised header cannot carry forward.
                         active = None
+                        if any(re.search(r"ragione sociale|codice fiscale|denominazione|partita iva",
+                                         cell, re.I) for cell in row):
+                            anchored.clear()
+                        if (cfg["source_key"] == "crotone-listed" and layout
+                                and (page.width, page.height) in anchored
+                                and _continuation(table[row_no:row_no+10], layout, "crotone")
+                                and not any(re.search(r"ragione sociale|codice fiscale|denominazione|partita iva",
+                                                      cell, re.I) for cell in row)):
+                            active = layout
                         held.append((loc, "unconfirmed_layout"))
                         continue
                     _, name, identifier, primary, expiry = layout

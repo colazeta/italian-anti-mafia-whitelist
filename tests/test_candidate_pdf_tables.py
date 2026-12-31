@@ -263,3 +263,26 @@ def test_annotated_expiry_is_literal_and_never_a_status():
     assert record["source_status"] == "other_or_unknown"
     assert not record["observed_expiry_date"]
     assert len(batch.diagnostics["held_positions"]) == 2
+
+
+def test_sector_table_needs_its_own_three_checked_rows():
+    cfg = source("crotone-listed")
+    head, row = example(pdf.LAYOUTS["crotone-listed"][0])
+    rows = [[r[0], code, *r[2:]] for r, code in zip([row]*3, ("12345678903", "12345678911", "12345678929"))]
+    batch = pdf._read([page([head, row], rows, rows[:2])], cfg)
+    assert len(batch.records) == 4
+    assert len(batch.diagnostics["held_positions"]) == 2
+
+
+def test_reconcile_equal_totals_with_multiplicity_and_moves():
+    def sample(names, digest):
+        return pipeline._comparison_sample(dict(
+            identity=dict(source_series_hypothesis="bari-listed", document_sha256=digest * 64),
+            diagnostics={"held_positions": []},
+            records=[dict(name=n, identifier_field_raw="fixture", source_fields={"physical_position": [1, i]})
+                     for i, n in enumerate(names)]))
+    report = pipeline._comparison_totals(sample("AAB", "a"), sample("ABA", "b"))
+    assert report["common"] == 3 and report["same_position"] == 1
+    assert not report["same_bytes"] and "fixture" not in json.dumps(report)
+    delta = pipeline._comparison_totals(sample("AAB", "a"), sample("ABB", "b"))
+    assert delta["common"] == 2 and delta["first_only"] == delta["second_only"] == 1
