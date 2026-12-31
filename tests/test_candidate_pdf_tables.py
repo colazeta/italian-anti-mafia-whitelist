@@ -223,3 +223,26 @@ def test_literal_cell_requires_one_complete_checked_token():
     assert checked_cell("P. IVA: 12345 678903") == "12345678903"
     for other in ("12345 678904", "1234567890", "12345678903 / 12345678911", "prefix 12345678903"):
         assert not checked_cell(other)
+
+
+def test_missing_expiry_needs_checksum_and_does_not_assign_dates():
+    cfg = source("brindisi-listed")
+    head, row = example(pdf.LAYOUTS["brindisi-listed"][0])
+    row[3], row[5] = "12345678903", ""
+    other = row.copy()
+    other[3] = "12345678904"
+    batch = pdf._read([page([head, row, other])], cfg)
+    record, = batch.records
+    assert record["source_fields"]["partial_calendar"]
+    assert not record["observed_listing_date"] and not record["observed_expiry_date"]
+    assert len(batch.diagnostics["held_positions"]) == 1
+
+
+def test_belluno_checks_header_before_using_full_row():
+    from white_list_archive.parsers import belluno_combined as belluno
+    from white_list_archive.parsers.successor_candidates import page_rows
+    row = ["Example", "Office", "", "01/01/2026", "01/01/2027", "I", "", ""]
+    head = list(belluno._HEADER)
+    assert len(list(page_rows(page([head, row]), "belluno"))[-1][2]) == 8
+    head[0] = "Unknown"
+    assert list(page_rows(page([head, row]), "belluno"))[-1][2] == [""]
