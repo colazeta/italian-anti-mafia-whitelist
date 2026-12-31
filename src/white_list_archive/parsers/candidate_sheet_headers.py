@@ -7,7 +7,7 @@ import re
 from .multi_prefecture_tables import ParsedBatch, _clean, _record
 from .candidate_pdf_tables import explicit_header, eligible_header_review, _calendar
 from white_list_archive.semantic.fiscal_audit import valid_cf
-from white_list_archive.publishing.companies import valid_number
+from .successor_candidates import valid_number
 
 NAME = "private_sheet_header_candidate"
 
