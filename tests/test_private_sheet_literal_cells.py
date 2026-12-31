@@ -35,3 +35,20 @@ def test_private_sheet_keeps_raw_cell_and_rejects_truncated_number(tmp_path):
     assert batch.records[1]["identifier_field_raw"] == "Codice fiscale: 12345678903"
     assert batch.diagnostics["held_positions"] == [([1, 3], "fields")]
     assert not batch.diagnostics["publication_approved"]
+
+
+def test_single_application_grid_requires_one_complete_header():
+    book = Workbook()
+    tab = book.active
+    header = ["Ragione sociale", "Sede legale", "Codice fiscale", "Settore", "Data istanza"]
+    tab.append(header)
+    tab.append(["Example", "Office", "12345678903", "III", "01/01/2026"])
+    tab.append([])
+    tab.append(["Another", "Office", "12345678903", "IV", "02/01/2026"])
+    assert sheet._single_application_table(tab) == (1, 3)
+    tab.append(header)
+    assert sheet._single_application_table(tab) is None
+    tab.delete_rows(5)
+    tab["D1"] = "Unclear"
+    assert sheet._single_application_table(tab) is None
+    book.close()
