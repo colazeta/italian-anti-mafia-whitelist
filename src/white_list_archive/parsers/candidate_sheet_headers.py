@@ -7,7 +7,7 @@ import re
 from .multi_prefecture_tables import ParsedBatch, _clean, _record
 from .candidate_pdf_tables import explicit_header, eligible_header_review, _calendar
 from white_list_archive.semantic.fiscal_audit import valid_cf
-from .successor_candidates import valid_number
+from .successor_candidates import valid_number, checked_cell
 
 NAME = "private_sheet_header_candidate"
 
@@ -25,7 +25,7 @@ def _literal_token(value):
     if match:
         token = match[1]
         return token if valid_number(token) or valid_cf(token) else ""
-    return text
+    return checked_cell(text) or text
 
 
 def stamp(value, authority):
@@ -130,7 +130,8 @@ def parse(path, cfg):
                         or not (re.fullmatch("[0-9]{11}", token) or (token.isascii() and valid_cf(token)))
                         or not 1 <= len(labels[name]) <= 500 or "@" in labels[name]
                         or not any(c.isalpha() for c in labels[name])):
-                    held.append((loc, "fields"))
+                    reason = "date" if not start else "fields"
+                    held.append((loc, reason))
                     continue
                 row = _record(cfg, len(rows)+1, name=labels[name], identifier_raw=_clean(str(values[fiscal])),
                               status="other_or_unknown", source_fields={
