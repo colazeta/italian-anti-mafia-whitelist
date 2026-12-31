@@ -133,3 +133,23 @@ def test_december_profiles_do_not_allow_unreviewed_bytes_or_diagnostics(tmp_path
             patches.setattr(reader, 'measure', lambda *args: type('Batch',(),{'diagnostics': {}})())
             with pytest.raises(RuntimeError, match='workbook review drift'):
                 parse(path,src)
+
+
+def test_lucca_breaks_need_exact_all_cell_witness():
+    from collections import Counter
+    reader = script('paired_pdf_review')
+    _lucca_opening, LUCCA = reader._lucca_opening, reader.LUCCA
+    assert [sum(p[-1]) for p in LUCCA.values()] == [339, 103]
+    row = ('Example', 'Town', 'Code', 'Works', '01/01/2025', 'Note')
+    extra = ('', '', '', '', '', 'more')
+    full = (*row[:-1], 'Note more')
+    rows = [row]
+    for prior in (Counter(), Counter([full, full]), Counter([row, full])):
+        assert _lucca_opening(rows, extra, prior) == 'held_fragment'
+        assert rows == [row]
+    assert _lucca_opening(rows, extra, Counter([full])) == 'corroborated_fragment'
+    assert rows == [full]
+    assert _lucca_opening(rows, ('',)*6, Counter()) == 'blank'
+    assert _lucca_opening(rows, row, Counter()) == 'complete'
+    assert rows == [full, row]
+    assert _lucca_opening(rows, ('', '', '', '', 'date', ''), Counter()) == 'held_fragment'
