@@ -92,3 +92,22 @@ La chiave comprende autorità, registro, serie, popolazione e data. Per ciascuna
 La prova privata conserva origine e progressivo del replay, eventuale localizzatore, valori disponibili, sospensioni e saldo irrisolto. Il progressivo non sostituisce una coordinata fisica. Riutilizzare la ricevuta a parità di input. Prima della distribuzione verificare separatamente supporto, conflitti, perimetro del prodotto e decisione applicabile. Solo i saldi aggregati escono dal job. Un revert disattiva il percorso senza cancellare la storia privata.
 
 La versione 2 conserva il localizzatore fisico disponibile e confronta anche lo stato originale per le schede societarie. Nel primo confronto (#1150, prova 7942dc06) a Venezia 22 occorrenze residue restavano indistinguibili usando solo numero e nome. Il lettore privato può recuperare entrambi i campi anche sulle righe sospese. La proiezione societaria esclude lo stato sconosciuto. Applicare questo vincolo prima di distinguere gli omonimi e lasciare sospesi i casi ancora ambigui. Il canale HTML separato resta privo di stati individuali.
+
+## Contratto di coppia esplicito
+
+Il controllo offline `semantic.paired_editions.paired_counts_for_scope`
+riceve da chi possiede il binding verificato il registro e le due chiavi
+opache per ruolo, oltre ad autorità e data. Non deduce il ruolo dal nome
+della fonte. Il precedente ingresso `paired_counts` mantiene la convenzione
+storica e delega allo stesso controllo, senza modificare i chiamanti fiscali.
+Un registro identico nelle due righe non basta quando il chiamante dispone
+del registro atteso indipendente. Coppie miste, chiavi invertite, registri
+incompatibili e stati fuori ruolo restano rifiutati.
+
+`pytest -q tests/test_paired_editions.py tests/test_audit_backend.py tests/test_national_supplements.py` verifica le due edizioni Brescia (3.187 e 3.174), Como 24 dicembre (418),
+Brindisi 18 dicembre (448) e il rifiuto della coppia Biella 21 dicembre
+con stati incompatibili nel ruolo domande. Gli alias sintetici di Como
+non modificano alcun binding reale. È un confronto strutturale sui
+manifesti già conservati, non una rilettura degli originali o una
+nuova approvazione. Nessuna modifica a CURRENT o alla riconciliazione
+fiscale. Ripristino del solo codice tramite revert.
