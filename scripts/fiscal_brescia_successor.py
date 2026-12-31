@@ -65,7 +65,7 @@ def _partition(total, matched):
     return dict(total=total, matched=matched, remaining=remaining)
 
 
-def _access(records, projection):
+def _access(records, projection, *, reconcile=None):
     """Measure private candidates only. Do not inherit any December 15 exceptions."""
     from copy import deepcopy
     from company_index import restore_edition_names
@@ -91,8 +91,11 @@ def _access(records, projection):
         _require(key in keys and day == dates[key] and position.startswith(f"{key}/{day}/")
                  and position not in positions and item["name"])
         positions.add(position)
-    return dict(names=_partition(unnamed, restored), positions=_partition(outside, len(entries)),
-                publication_approved=False)
+    result = dict(names=_partition(unnamed, restored), positions=_partition(outside, len(entries)),
+                  publication_approved=False)
+    if reconcile is not None:
+        result["partition"] = reconcile(records, projection, review, names, entries)
+    return result
 
 
 def run(store):
@@ -127,5 +130,6 @@ def run(store):
                                  corporate=build.residual["corporate"],
                                  residual=build.residual["minimal"],
                                  identifiers=len(build.identifiers), exports=len(build.exports))
-    result["access_review"] = _access(registry["records"], build.corporate)
+    from fiscal_brescia_partition import reconcile
+    result["access_review"] = _access(registry["records"], build.corporate, reconcile=reconcile)
     return result
