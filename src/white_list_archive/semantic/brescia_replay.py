@@ -235,11 +235,13 @@ def _access_groups(markers, store, path, current, supplement):
     blocked = []
     common = dict(status="compared", detailed=85088, writes=0,
                   decision_only_cards=None, recoverable_cards=None)
-    requests = {"[original-sheets]", "[bound-sheets]", "[sequence-sheets]", "[partial-sheets]", "[ragusa-sheets]", "[vibo-status]", "[vibo-sheets]"}.intersection(markers)
+    requests = {"[original-sheets]", "[bound-sheets]", "[sequence-sheets]", "[partial-sheets]", "[ragusa-sheets]", "[vibo-status]", "[vibo-sheets]", "[paired-requests]"}.intersection(markers)
     if requests:
         marker, = requests
         _sheet_request(head["head_commit"]["message"], marker)
-        if marker == "[vibo-sheets]":
+        if marker == "[paired-requests]":
+            import fiscal_paired_requests as producer
+        elif marker == "[vibo-sheets]":
             import fiscal_vibo_sheets as producer
         elif marker == "[vibo-status]":
             import fiscal_vibo_status as producer
@@ -347,6 +349,8 @@ def _field_source(store):
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     head = event.get("head_commit") or {}
     markers = head.get("message", "").split()
+    if "[paired-requests]" in head.get("message", ""):
+        _sheet_request(head["message"], "[paired-requests]")
     if "[vibo-sheets]" in head.get("message", ""):
         _sheet_request(head["message"], "[vibo-sheets]")
     if "[vibo-status]" in head.get("message", ""):
@@ -1041,7 +1045,7 @@ def run(path):
         finally:
             if html_inputs is not None:
                 html_inputs.clear()
-        if blocked and {"[terni-members]", "[dossier-sheets]", "[original-sheets]", "[bound-sheets]", "[sequence-sheets]", "[partial-sheets]", "[ragusa-sheets]", "[vibo-status]", "[vibo-sheets]"}.intersection(message.split()):
+        if blocked and {"[terni-members]", "[dossier-sheets]", "[original-sheets]", "[bound-sheets]", "[sequence-sheets]", "[partial-sheets]", "[ragusa-sheets]", "[vibo-status]", "[vibo-sheets]", "[paired-requests]"}.intersection(message.split()):
             raise SystemExit("Incomplete national comparison before documentary recovery")
         blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
                                              current, supplement, cagliari))
