@@ -95,6 +95,7 @@ def parse_candidate_xlsx(path: Path, cfg: dict[str, Any], *, hold_tail=False) ->
     """Read all candidate rows; never infer an edition date from capture time."""
     if cfg.get("authority_key") != "catania" or cfg.get("reference_date") not in ("", None):
         raise ValueError("Catania candidate parser requires unapproved, undated source context")
+    hold_tail = hold_tail or cfg.get("private_identity_tail_review") is True
     population = cfg.get("population_scope")
     if population not in PARSERS or cfg.get("parser") != PARSERS[population]:
         raise ValueError("Catania candidate population/parser hypothesis is inconsistent")
