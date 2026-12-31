@@ -5,7 +5,7 @@ import json
 from collections import Counter
 from dataclasses import dataclass
 
-from . import companies, minimal_positions, presences
+from . import minimal_positions, presences
 
 
 def read_exports(files):
@@ -51,11 +51,11 @@ class PrivateBuild:
     exports: dict
 
 
-def candidate(pin, trial, registry):
+def candidate(pin, trial, registry, *, project):
     """Only for a verified private registry. Never read or move the live selector."""
     pin.verify(trial)
     changes = trial['changes']
-    files = presences.preview(registry)
+    files = presences.preview(presences.encode(registry))
     national = read_exports(files)
     keys = {row['source_key'] for row in national['series']}
     if keys != set(changes):
@@ -74,7 +74,7 @@ def candidate(pin, trial, registry):
     if observed != statuses:
         raise ValueError('Candidate status mismatch')
     # project also binds parser, source digest and ordered records to each change.
-    corporate = companies.project(registry, changes)
+    corporate = project(registry, changes)
     identifiers = identifier_index(corporate)
     residual = json.loads(minimal_positions.partition(national, corporate, statuses))
     if sum(map(len, identifiers.values())) != residual['corporate']:
