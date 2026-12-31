@@ -7,14 +7,14 @@ from pathlib import Path
 import sys
 import tempfile
 
-from white_list_archive.publishing import presences
+from white_list_archive.publishing import edition_manifest, presences
 from white_list_archive.publishing.public_contract import public_record
 from white_list_archive.publishing.publication_handoff import records_digest
 from white_list_archive.semantic.fiscal_audit import measure
 from white_list_archive.storage.evidence import EvidenceStore, StoreConfig, client_for
 from white_list_archive.storage.private_observations import save_snapshot
 
-STEM = "brescia-2026-12-15"
+STEM = edition_manifest.BRESCIA_15.stem
 SIZES = {"brescia-listed": 298430, "brescia-applicants": 107571}
 
 
