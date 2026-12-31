@@ -710,3 +710,18 @@ def test_receipt_reflow_preserves_vetoes_and_dates():
     view.fields["01"].append(dossier._Field(((1,), (0, 3, 4)), "ALFA S.R.L.", "01",
                                             "2024-01-01", True, True))
     assert view.reason("01", {}) == "semantic_review"
+
+
+def test_terni_typed_membership_is_independent_of_fiscal_labels():
+    from fiscal_terni_pair import _cell_number, _coordinates, DAY
+    row = ("Test", "Sede", 1, "P.I. 12345678903", DAY, None, None)
+    shifted = (*row[:2], 1.0, *row[3:])
+    groups = [dict(ordinal=1, workbook_rows=[15])]
+    masks = (set(), set())
+    assert _coordinates({15: row}, {20: shifted}, masks, groups) == [
+        (1, 15, 20, [True, True, False, True, True, True, True])]
+    assert not _coordinates({15: row}, {20: row, 21: shifted}, (set(), {21}), groups)
+    assert not _coordinates({15: row}, {20: row}, ({15}, set()), groups)
+    assert _cell_number(row[3], ["12345678903"]) == "12345678903"
+    for extra in (" scheda", " 9", " 12345678903", " cessata"):
+        assert not _cell_number(row[3]+extra, ["12345678903"])
