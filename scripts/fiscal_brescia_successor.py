@@ -56,6 +56,45 @@ def _audit(trial, registry, projection):
     return dict(series=result, projection_verified=True, publication_approved=False)
 
 
+
+def _partition(total, matched):
+    _require(type(matched) is int and 0 <= matched <= total)
+    remaining = total - matched
+    if any(0 < n < 10 for n in (matched, remaining)):
+        return dict(total=total, suppressed=True)
+    return dict(total=total, matched=matched, remaining=remaining)
+
+
+def _access(records, projection):
+    """Measure private candidates only. Do not inherit any December 15 exceptions."""
+    from copy import deepcopy
+    from company_index import restore_edition_names
+    from residual_review import batch
+
+    _require(companies.summary(projection) == PROJECTION)
+    review = deepcopy(projection)
+    keys = set(SIZES)
+    names = restore_edition_names(review, records, keys, allow_repeated=True)
+    unnamed = PROJECTION["corporate"] - PROJECTION["names"]
+    restored = names["restored"] + names["repeated"]
+    _require(sum(names.values()) == unnamed and
+             sum(bool(row["name"]) for group in review["series"] for row in group["rows"])
+             == PROJECTION["names"] + restored)
+    # Match against the reviewed copy so a recovered literal is consumed first.
+    entries, counts = batch(records, review["series"], keys)
+    outside = PROJECTION["observations"] - PROJECTION["corporate"]
+    _require(len(entries) == counts["visible"] == outside - counts["mixed_or_ambiguous"])
+    dates = {group["key"]: group["date"] for group in review["series"]}
+    positions = set()
+    for key, day, item in entries:
+        position = item["position"]
+        _require(key in keys and day == dates[key] and position.startswith(f"{key}/{day}/")
+                 and position not in positions and item["name"])
+        positions.add(position)
+    return dict(names=_partition(unnamed, restored), positions=_partition(outside, len(entries)),
+                publication_approved=False)
+
+
 def run(store):
     trial = json.loads(REQUEST.read_bytes())
     _require(digest(trial) == TRIAL)
@@ -88,4 +127,5 @@ def run(store):
                                  corporate=build.residual["corporate"],
                                  residual=build.residual["minimal"],
                                  identifiers=len(build.identifiers), exports=len(build.exports))
+    result["access_review"] = _access(registry["records"], build.corporate)
     return result
