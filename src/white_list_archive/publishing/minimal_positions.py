@@ -3,7 +3,7 @@ from collections import Counter, defaultdict
 import json
 from pathlib import Path
 
-from . import edition_manifest, presences
+from . import presences
 
 
 SAFE = {'listed', 'pending', 'renewal_update_in_progress', 'renewal_requested'}
@@ -24,7 +24,7 @@ def minimise(counts, corporate, total):
 
 def render(folder, archive, companies):
     folder = Path(folder)
-    national = edition_manifest.CURRENT.read(presences.exports(folder, archive)['presenze.json'])
+    national = json.loads(presences.exports(folder, archive)['presenze.json'])
     statuses = defaultdict(Counter)
     from .structural_rows import excluded
     for row in json.loads(archive)['records']:
