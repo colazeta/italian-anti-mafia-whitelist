@@ -639,3 +639,18 @@ def test_candidate_io_exhaustion_and_permanent_refusal(stage):
         with pytest.raises(ClientError):
             retry_io(fail, {"stage": stage}, sleep=delays.append)
         assert delays == expected
+
+
+def test_measured_review_moves_only_one_verified_hypothesis_then_expires():
+    day = c.datetime(2026, 12, 31).toordinal()
+    def job(key):
+        authority, series, digest = key
+        return dict(authority_key=authority, source_key_hypothesis=series,
+                    capture={"sha256": digest}, queue="historical")
+
+    high, low = [job(k) for k in c._REVIEW_WINDOWS][:2]
+    other = dict(high, source_key_hypothesis="catania-applicants")
+    jobs = [other, low, high]
+    assert list(c._review_order(jobs, day, 2)) == [high, other, low]
+    assert list(c._review_order(jobs, day + 3, 2)) == list(c._fair_queue(jobs, day + 3, 2))
+    assert list(c._review_order([other], day, 2)) == [other]
