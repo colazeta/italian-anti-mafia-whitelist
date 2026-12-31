@@ -440,3 +440,12 @@ cambio al testo archiviato. Conservare separatamente i riscontri di
 posizione e l'eventuale prodotto per elenco sulla base di 333 schede.
 Sospendere omettendo il marcatore. Prima di ogni rilascio riconciliare
 anche eventuali consegne concorrenti su Terni e le decisioni per fonte.
+
+La [prima lettura](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52872968697/job/163682720257)
+di Terni non ha raggiunto la soglia per una consegna. Per la ripresa
+di `[access-dossier] [terni-pair]` usare la versione 2. Conservare in privato
+le coordinate univoche A/B/E con i sette esiti di confronto indipendenti
+dal campo fiscale. Per la consultazione occorre ancora la concordanza di
+tutte le celle e delle sezioni. Riconoscere anche le abbreviazioni fiscali
+intere come P.I. solo sulle sequenze già verificate, senza attribuire tipo.
+Nessuna promozione delle corrispondenze parziali o dei gruppi ripetuti.

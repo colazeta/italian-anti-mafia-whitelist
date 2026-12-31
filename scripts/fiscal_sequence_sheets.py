@@ -25,7 +25,7 @@ def _number(raw, values):
         return values[0]
 
 
-def _terni(store, item, records, pin):
+def _terni(store, item, records, pin, *, number=_number, evidence=None):
     raw = dossier._original(store, pin)
     grid = depth_terni._grid(raw)
     links = json.loads(_read(store, terni.MEMBERSHIP))["links"]
@@ -33,6 +33,8 @@ def _terni(store, item, records, pin):
     _require(dossier._digest(dict(schema_version=1, method="terni_literal_positions_v1", source=item,
                                  membership=terni.MEMBERSHIP, fields=fields,
                                  publication_approved=False, binding_approved=False)) == terni.LITERALS)
+    if evidence is not None:
+        evidence.append((grid, links))
     projected = terni._balanced(records, fields)
     eligible = {}
     for field in fields:
@@ -40,7 +42,7 @@ def _terni(store, item, records, pin):
             continue
         i = field["ordinal"]-1
         cell = records[i]["identifier_field_raw"]
-        code = _number(cell, projected[i].get("identifiers"))
+        code = number(cell, projected[i].get("identifiers"))
         if code:
             eligible[i] = (code, cell, (item["sha256"], 1, field["rows"][0]))
     return raw, eligible

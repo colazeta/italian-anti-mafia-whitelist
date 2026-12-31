@@ -1,6 +1,7 @@
 """Private replay of isolated Terni rows in the ten December sections."""
 from collections import Counter, defaultdict
 from datetime import datetime
+import re
 
 import depth_terni as tr
 import fiscal_paired_requests as paired
@@ -9,6 +10,46 @@ from fiscal_paired_requests import bound, companies, consultation, dossier, fisc
 OLD = "4f17418efbfb97d0f962118ecd3178804099d7c88f586bc972c39355dfa1ae2a"
 KEY = prior.terni.members.SOURCE
 DAY = datetime(2026, 12, 10)
+
+
+def _cell_number(raw, values):
+    original = prior._number(raw, values)
+    if original:
+        return original
+    if (not values or len(set(values)) != 1 or not companies.valid_number(values[0])
+            or fiscal.TOKEN.findall(raw) != values):
+        return None
+    # Match entire fiscal labels only, including the two-letter P.I.
+    # No personal code, additional digits, free text or guessed type.
+    labels = re.sub(r"[\s./:|,;()&–—-]+", " ", fiscal.TOKEN.sub(" ", raw)).strip().upper()
+    if re.fullmatch(r"(?:C ?F|COD(?:ICE)? FISC(?:ALE)?|P ?I(?: ?V ?A)?|PART(?:ITA)? IVA)"
+                    r"(?: (?:E )?(?:C ?F|COD(?:ICE)? FISC(?:ALE)?|P ?I(?: ?V ?A)?|PART(?:ITA)? IVA))*", labels):
+        return values[0]
+
+
+def _coordinates(rows, other, masks, membership):
+    # Private positional evidence only. Reconcile all physical members by
+    # exact, typed A/B/E values, including duplicates in the uniqueness veto.
+    def positions(grid):
+        groups = defaultdict(list)
+        for i, row in grid.items():
+            groups[tuple((type(row[j]), row[j]) for j in (0, 1, 4))].append(i)
+        return groups
+
+    left, right = positions(rows), positions(other)
+    unique = {hits[0]: right[k][0] for k, hits in left.items()
+              if len(hits) == len(right.get(k, ())) == 1
+              and hits[0] not in masks[0] and right[k][0] not in masks[1]}
+    result = []
+    for group in membership:
+        places = group["workbook_rows"]
+        if len(places) != 1 or places[0] not in unique:
+            continue
+        i = places[0]
+        j = unique[i]
+        same = [type(a) is type(b) and a == b for a, b in zip(rows[i], other[j], strict=True)]
+        result.append((group["ordinal"], i, j, same))
+    return result
 
 
 def _sections(grid, excluded):
@@ -48,24 +89,28 @@ def _projection(store, path, current, supplement):
     scope = fiscal.key(item)
     _require(item["sha256"] == tr.DIGEST and item["presences"] == 383
              and item["population_scope"] == "listed" and item["reference_date"] == "2026-12-21")
-    raw, singles = prior._terni(store, item, groups[scope], dossier._plan(sources)[KEY][0])
+    evidence = []
+    raw, singles = prior._terni(store, item, groups[scope], dossier._plan(sources)[KEY][0],
+                                number=_cell_number, evidence=evidence)
+    (grid, membership), = evidence
     old = paired._raw(store, (OLD, 68774))
-    grids = [tr._grid(raw), tr._grid(old, earlier=True)]
+    grids = [grid, tr._grid(old, earlier=True)]
     masks = [dossier._terni_hidden(data, last=max(rows)) | {i for i, _ in formulas}
              for data, (rows, formulas, _) in zip((raw, old), grids, strict=True)]
     heads, peer_heads = [_sections(grid, mask) for grid, mask in zip(grids, masks, strict=True)]
     rows, other = (g[0] for g in grids)
     same = paired._matches([()] * 11 + list(rows.values()), [()] * 11 + list(other.values()), *masks)
+    links = _coordinates(rows, other, masks, membership)
+    complete = {i: j for _, i, j, agreement in links if all(agreement)}
     comparison = groups.copy()
     comparison[scope] = list(groups[scope])
-    candidates, originals, locations, links = [], defaultdict(list), {}, []
+    candidates, originals, locations = [], defaultdict(list), {}
     for j, (code, cell, loc) in singles.items():
         i = loc[2]
-        if i not in same:
+        if i not in same or complete.get(i) != same[i]:
             continue
         row, record = rows[i], groups[scope][j]
         _require(row[3] == cell and "fiscal_hold" not in record)
-        links.append((j+1, i, same[i]))
         name = bound._display(record["name"])
         if (i not in heads or heads[i] != peer_heads.get(same[i]) or not _listed(row)
                 or row[0] != record["name"] or residue._literal_screen(name, code)):
@@ -94,7 +139,7 @@ def retain(store, path, current, supplement):
     payload, links = _projection(store, path, current, supplement)
     result = dict(status="held", publications=0)
     if 10 <= len(links) <= 383:
-        digest, reused = _retain(store, dict(schema_version=1, method="terni_singletons_v1",
+        digest, reused = _retain(store, dict(schema_version=1, method="terni_documentary_cells_v2",
                                             source=tr.DIGEST, witness=OLD, membership=prior.terni.MEMBERSHIP,
                                             rows=links, publication_approved=False))
         result.update(status="private", membership=digest, membership_reused=reused)
