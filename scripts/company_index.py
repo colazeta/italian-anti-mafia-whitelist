@@ -1254,8 +1254,13 @@ def build(preview=False, site=SITE):
                 supplements.append(pending)
             print('Preview only. The new corporate release is pending protected replay.')
     data = combine(base, supplements)
-    from white_list_archive.publishing.presences import exports
-    national = json.loads(exports(SELECTOR.parent)['presenze.json'])
+    from white_list_archive.publishing import presences, edition_projections
+    files = presences.exports(SELECTOR.parent, body)
+    national = edition_projections.read_exports(files)
+    for name in presences.FILES:
+        existing = site / 'data' / name
+        if existing.exists() and existing.read_bytes() != files[name]:
+            raise ValueError('Portal presence edition mismatch')
     additions = defaultdict(list)
     baseline = diagnose(registry, base, data, national, collect=additions)
     from suffix_markers import breakdown
@@ -1449,8 +1454,8 @@ def build(preview=False, site=SITE):
                     or group["total"] != series["presences"] + amount):
                 raise ValueError("Structural exclusion mismatch")
             group["total"] = series["presences"]
-    from white_list_archive.publishing.minimal_positions import render
-    minimal = render(SELECTOR.parent, body, data)
+    from white_list_archive.publishing.minimal_positions import render_selected
+    minimal = render_selected(SELECTOR.parent, body, data, national)
     supplement = savona_supplement(pins)
     if supplement:
         data = supplement.apply(data, national, minimal, preview)
@@ -1480,10 +1485,13 @@ def build(preview=False, site=SITE):
     dest = site/'data/companies.json'
     if dest.is_symlink():
         raise ValueError('Unexpected index path')
-    dest.write_bytes(encode(data))
-    snapshot.verify(dest.read_bytes(),result,dest.name)
     from white_list_archive.publishing.access_audit import partition
     partition(national, data, json.loads(minimal))
+    identifiers = edition_projections.identifier_index(data)
+    if len(identifiers) != result["identifiers"]:
+        raise ValueError('Company identifier balance')
+    dest.write_bytes(encode(data))
+    snapshot.verify(dest.read_bytes(),result,dest.name)
     output('companies', dict(result, minimal_file=dict(bytes=len(minimal), sha256=digest(minimal))))
     print(encode(result).decode())
 
