@@ -274,6 +274,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
+          # Verify ancestry of both the trial and frozen robot index on this request only.
+          fetch-depth: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[brescia-successor]') && '0' || '1' }}
           persist-credentials: false
       - uses: actions/setup-python@v6
         with:
