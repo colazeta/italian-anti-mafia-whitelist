@@ -4,6 +4,8 @@ Read the [standing Codex mandate](codex-mandate.md) at every restart. Since 28 D
 
 [Live iteration log · #808](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/808) · [Roadmap](national-pipeline-state-and-next-actions.md) · [Open PRs](https://github.com/colazeta/italian-anti-mafia-whitelist/pulls) · [Actions](https://github.com/colazeta/italian-anti-mafia-whitelist/actions)
 
+For work selection and retry decisions use the [31 December execution order](codex-mandate.md#ordine-di-esecuzione--31-dicembre-2026). Resume blocked work when its documented condition changes.
+
 ## Resume without chat history
 
 1. Read AGENTS.md and the latest #808 entry. Verify current main, open PRs, active runs and history/pending-* per #795. Match work by authority, source version and purpose before starting a branch. Reuse an existing PR when possible.

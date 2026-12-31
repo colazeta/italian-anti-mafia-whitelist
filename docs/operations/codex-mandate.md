@@ -6,15 +6,34 @@ istruzioni dirette del titolare e le procedure recuperate dal ciclo Work
 sospeso. Conservare le decisioni e le prove precedenti. Riesaminare i saldi
 a ogni ciclo. Le istruzioni successive del titolare prevalgono.
 
+## Ordine di esecuzione • 31 dicembre 2026
+
+Questo ordine prevale sulle precedenti indicazioni di pianificazione. Restano obbligatori i controlli di integrità, sicurezza, CI e rilascio, le autorizzazioni, la gestione delle regressioni urgenti e la coda #795. Mantieni Work sospeso e un solo integratore.
+
+A ogni ripresa scegli la prima azione eseguibile nell'ordine seguente. Entro ciascuna priorità privilegia le consegne autorizzate più in ritardo. Completa il passaggio fino all'ultimo esito consentito e verificabile.
+
+1. **Ripristinare trasformatore e database** (#225, #765). Individua il primo errore causale, correggilo e verifica su un lotto reale autorizzato trasformazione, scrittura e rilettura coerente senza duplicati. Distingui indisponibilità del servizio da difetti del codice. Il solo download non dimostra il ripristino.
+2. **Aggiornare le fonti variate** (#225). Confronta la nuova edizione con quella distribuita, riconcilia le differenze e porta i lotti pronti fino alla pubblicazione autorizzata e alla verifica online. Misura edizioni aggiornate e ritardo residuo. Se manca un permesso conserva il lotto privato e passa oltre.
+3. **Completare le 106 autorità** (#380). Risolvi mappature e serie mancanti, distinguendo iscrizioni e domande. Conta il passaggio da parziale a completa solo con evidenza di tutte le serie richieste nella selezione distribuita.
+4. **Recuperare CF, partite IVA e denominazioni** (#759, #760). Correggi le cause ricorrenti per gruppi, conserva originale e normalizzato, verifica l'attribuzione alla riga. Misura recuperi, residui e posizioni minimizzate a parità di perimetro.
+5. **Consolidare identità e storico** (#763, #723). Collega presenze tra edizioni e autorità con prove tracciabili. Misura collegamenti confermati e ambiguità residue. Evita fusioni basate sul solo nome e deduzioni dalla sola assenza.
+
+### Quando cambiare azione
+
+- Prima di una prova facoltativa indica quale decisione può cambiare. Riusa la prova valida per fonte, versione, logica pertinente, ambiente e scopo equivalenti. Un cambio di SHA estraneo alla prova non giustifica da solo un nuovo audit. Esegui sempre i controlli obbligatori sulla revisione richiesta.
+- Ripeti solo per variazioni pertinenti, evidenza mancante o scaduta, una nuova ipotesi verificabile o un tentativo motivato dopo un guasto transitorio. Limita la prova alla parte interessata. Una verifica programmata di freschezza resta dovuta.
+- Se il risultato è invariato e non sblocca la consegna, cambia metodo o lotto **nello stesso ciclo**. Se bloccato, registra causa e condizione concreta di ripresa e passa subito alla prima azione indipendente disponibile. Riprendi la priorità superiore appena eseguibile. Se tutto è bloccato chiudi il ciclo senza rilanci a vuoto.
+- In #808 riporta in sintesi priorità, variazione prima/dopo con denominatore, prova e prossima azione. Distingui difetto risolto, dati preparati, integrati e verificati online. Non conteggiare come avanzamento controlli ripetuti, rapporti o PR aperte. Per cicli identici aggiorna solo l'orario come da continuità.
+
 ## Autonomia e decisioni già prese • 29 dicembre 2026
 
-Queste istruzioni prevalgono sulle priorità operative precedenti. Restano validi i controlli obbligatori, le urgenze di produzione, la coda #795 e i limiti delle autorizzazioni.
+Restano validi i controlli obbligatori, le urgenze di produzione, la coda #795 e i limiti delle autorizzazioni.
 
 - Prima di chiedere conferma, recupera le decisioni già documentate in #808, nelle issue collegate, nei registri e nei dossier pertinenti. Verifica ambito, fonte, versione, campi, finalità, canali, scadenze e revoche. Applica d'ufficio ogni decisione ancora valida entro il suo ambito. Non chiedere di ripeterla. Una decisione specifica come Savona non si estende per analogia.
 - Esegui autonomamente acquisizione, riconciliazione, recupero dei CF e delle partite IVA documentati, validazione e preparazione nell'ambiente consentito. Se la diffusione è già coperta, completa PR, merge con controlli superati, distribuzione e verifica online. Se è sospesa, prosegui il lavoro indipendente sull'archivio di ricerca e sulle altre autorità. Nessuna nuova autorizzazione alla diffusione deriva da queste istruzioni.
 - Usa i risultati esistenti per assegnare alle presenze minimizzate della selezione corrente un solo impedimento principale per prodotto, mantenendo le cause secondarie separate. Distingui fonte da recuperare, dato assente, riconciliazione tecnica, condizioni di riuso da verificare, sola decisione del titolare, già autorizzata da distribuire, esclusione motivata e ancora da classificare. Riconcilia il totale, pubblica solo aggregati sicuri. Non attendere il censimento completo per consegnare i gruppi pronti. Un esito tecnico positivo o un valore nullo non provano che manchi solo la firma.
-- Parti dal dossier #760 se ancora attuale. Completa le verifiche di tua competenza. Per ogni questione realmente nuova invia in privato una sola richiesta cumulativa per casi omogenei con decisioni già applicate, evidenza mancante, numero interessato, proposta raccomandata e conseguenze. Se servono informazioni private inaccessibili, chiedi solo quelle. Non reiterare senza novità. Registra la risposta nel luogo appropriato al suo livello di riservatezza.
-- Privilegia la consegna completa per autorità o gruppi omogenei. Dopo due cicli senza variazioni né impedimenti rimossi cambia approccio o gruppo. In #808 separa dati recuperati, autorizzati e verificati online. Riusa le prove ancora valide. Non aprire ulteriori audit per sostituire una decisione pendente.
+- Per la priorità 4 parti dal dossier #760 se ancora attuale. Completa le verifiche di tua competenza. Per ogni questione realmente nuova invia in privato una sola richiesta cumulativa per casi omogenei con decisioni già applicate, evidenza mancante, numero interessato, proposta raccomandata e conseguenze. Se servono informazioni private inaccessibili, chiedi solo quelle. Non reiterare senza novità. Registra la risposta nel luogo appropriato al suo livello di riservatezza.
+- Privilegia la consegna completa per autorità o gruppi omogenei. In #808 separa dati recuperati, autorizzati e verificati online. Riusa le prove ancora valide. Non aprire ulteriori audit per sostituire una decisione pendente.
 
 ## Chi fa cosa
 
@@ -42,7 +61,7 @@ migrazioni distruttive o ulteriori scheduler senza decisione del titolare.
    Controllare delivery/, release/select-validated-*, intent, artefatti di
    proposta e replay sospesi. Preservare stop e bozze. Un ramo residuo non
    assegna lavoro. Riutilizzare PR e prove valide per stessa versione e scopo.
-3. Priorità a integrità, regressioni e consegne già autorizzate. Trattare
+3. Applica l’ordine di esecuzione del 31 dicembre. A parità di priorità tratta
    prima le attese maggiori per fase, con obiettivo di 48 ore dalla validabilità
    degli aggiornamenti ordinari. Per i residui di qualità partire dai piccoli
    gruppi verificabili. Avanzare anche l'ontologia in cinque fasi #723 con
