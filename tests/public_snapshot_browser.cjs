@@ -976,7 +976,7 @@ async function checkCorporateBoundary(page){
         }
         assert.ok(await page.locator('#company-csv').isDisabled());
       }
-      for(const [key,total] of [['oristano',302],['savona',466],['venezia',1750],['biella',248],['como',413],['taranto',628],['potenza',1063],['brescia',3187],['brindisi',448],['cagliari',837],['lucca',463]]){
+      for(const [key,total] of [['oristano',302],['savona',466],['venezia',1750],['biella',248],['como',413],['taranto',628],['potenza',1063],['brescia',3174],['brindisi',448],['cagliari',837],['lucca',463]]){
         await page.locator('#national-authority').selectOption(key);
         assert.ok(await page.locator('#pos-query').isVisible());
         const label=await page.locator('#national-count').innerText();
@@ -985,8 +985,8 @@ async function checkCorporateBoundary(page){
         const marker=page.locator('#venezia-marker-evidence');
         if(key==='brescia'){
           const selected=await page.locator('#national-sources').textContent();
-          assert.match(selected,/2\.?011 iscritte · 180 aggiornamenti in corso · 996 domande/);
-          assert.doesNotMatch(selected,/2\.?048 iscritte/);
+          assert.match(selected,/2\.?048 iscritte · 156 aggiornamenti in corso · 970 domande/);
+          assert.doesNotMatch(selected,/2\.?011 iscritte/);
         }
         if(key==='venezia'){
           assert.equal(await marker.count(),1);
