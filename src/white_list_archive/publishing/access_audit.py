@@ -59,7 +59,33 @@ def partition(national, companies, minimal):
 
 
 def dashboard(national, companies, minimal):
-    counts, rows = partition(national, companies, minimal)
+    return render_dashboard(*partition(national, companies, minimal))
+
+
+def national_balance(counts, rows):
+    """Summarise the validated partition. Access is distinct from source completeness."""
+    areas = {}
+    seen = set()
+    for area, _, _, key, _, _, total, visible, residual in rows:
+        if key in seen or min(total, visible, residual) < 0 or visible + residual != total:
+            raise ValueError('Invalid national access row')
+        seen.add(key)
+        group = areas.setdefault(area, Counter())
+        group.update(total=total, visible=visible, residual=residual)
+    for field, expected in [('total', 'total'), ('visible', 'corporate'), ('residual', 'minimal')]:
+        if sum(g[field] for g in areas.values()) != counts[expected]:
+            raise ValueError('National access drift')
+    queue = sorted(((area, g['residual']) for area, g in areas.items() if g['residual']),
+                   key=lambda item: (-item[1], item[0]))
+    return dict(authorities=len(areas), series=len(rows),
+                all_visible=sum(g['visible'] > 0 and not g['residual'] for g in areas.values()),
+                partly_visible=sum(g['visible'] > 0 and g['residual'] > 0 for g in areas.values()),
+                no_visible=sorted(k for k, g in areas.items() if not g['visible']),
+                residual_by_authority=queue, documentary_residual=counts['documentary_only'],
+                national_residual=counts['national'])
+
+
+def render_dashboard(counts, rows):
     lines = [
         '### Consultabilità per elenco',
         f"{counts['total']} presenze · {counts['corporate']} schede consultabili · "

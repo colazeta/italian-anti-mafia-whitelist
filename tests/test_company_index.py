@@ -110,15 +110,19 @@ def test_online_readback_checks_entire_download_and_interface(monkeypatch, batch
         assert url.startswith(base)
         name = url[len(base):].split('?')[0]
         seen.append(name)
-        if name == 'data/presenze.json':
+        if name in ('data/presenze.json', 'data/presenze.csv'):
             from white_list_archive.publishing.presences import exports
-            return exports(ci.SELECTOR.parent)['presenze.json']
+            return exports(ci.SELECTOR.parent)[Path(name).name]
         return encode(batch) if name.endswith('.json') else (ci.SITE/name).read_bytes()
     monkeypatch.setattr(ci.snapshot,'download',fetch)
     ci.confirm(expected,attempts=1)
-    assert seen == ['data/companies.json','index.html','app.js','companies.js','styles.css','data/presenze.json']
+    assert seen == ['data/companies.json','index.html','app.js','companies.js','styles.css','data/presenze.json','data/presenze.csv']
     with pytest.raises(ValueError):
         ci.confirm(dict(expected,names=999),attempts=1)
+    monkeypatch.setattr(ci.snapshot, 'download',
+                        lambda url, size: b'wrong' if 'presenze.csv?' in url else fetch(url, size))
+    with pytest.raises(ValueError, match='Different live national selection'):
+        ci.confirm(expected, attempts=1)
     monkeypatch.setattr(ci.snapshot,'download',lambda *a: b'{}')
     with pytest.raises(ValueError):
         ci.confirm(expected,attempts=1)
