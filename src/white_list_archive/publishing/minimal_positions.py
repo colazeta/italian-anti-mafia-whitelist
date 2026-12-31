@@ -25,6 +25,11 @@ def minimise(counts, corporate, total):
 def render(folder, archive, companies):
     folder = Path(folder)
     national = json.loads(presences.exports(folder, archive)['presenze.json'])
+    return render_selected(folder, archive, companies, national)
+
+
+def render_selected(folder, archive, companies, national):
+    """Reuse the checked export from the same company build."""
     statuses = defaultdict(Counter)
     from .structural_rows import excluded
     for row in json.loads(archive)['records']:
@@ -37,6 +42,10 @@ def render(folder, archive, companies):
             raise ValueError('Unbound source statuses')
         for key, update in trial['changes'].items():
             statuses[key] = Counter(update['statuses'])
+    return partition(national, companies, statuses)
+
+
+def partition(national, companies, statuses):
     by_key = {s['key']: s for s in companies['series']}
     result = {}
     public = 0
