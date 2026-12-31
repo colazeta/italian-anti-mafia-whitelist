@@ -1556,9 +1556,11 @@ def confirm(expected, attempts=6):
                 if read(name,len(target)) != target:
                     raise ValueError('Corporate interface is not live')
             from white_list_archive.publishing.presences import exports
-            national = exports(SELECTOR.parent)['presenze.json']
-            if read('data/presenze.json', len(national)) != national:
-                raise ValueError('Different live national selection')
+            files = exports(SELECTOR.parent)
+            national = files['presenze.json']
+            for name, content in files.items():
+                if read('data/' + name, len(content)) != content:
+                    raise ValueError('Different live national selection')
             if minimal_file:
                 if not 0 < minimal_file['bytes'] < 2_000_000:
                     raise ValueError('Invalid minimal register size')
@@ -1569,14 +1571,16 @@ def confirm(expected, attempts=6):
                 if consultation.authorised() != ("consultation" in report_min):
                     raise ValueError("Missing or withdrawn documentary release")
                 consultation.online(json.loads(national), report_min, expected["sha256"], corporate_name, read)
-                from white_list_archive.publishing.access_audit import dashboard
-                table = dashboard(json.loads(national), json.loads(body), report_min)
+                from white_list_archive.publishing.access_audit import (
+                    national_balance, partition, render_dashboard,
+                )
+                counts, rows = partition(json.loads(national), json.loads(body), report_min)
+                table = render_dashboard(counts, rows)
+                print(encode(dict(live_balance=national_balance(counts, rows))).decode())
                 print(encode(dict(minimal_verified=minimal_file, corporate=report_min['corporate'],
                                   minimal=report_min['minimal'], series=len(report_min['series']))).decode())
             access = access_report(json.loads(national), json.loads(body))
             if minimal_file and "consultation" in report_min:
-                from white_list_archive.publishing.access_audit import partition
-                _, rows = partition(json.loads(national), json.loads(body), report_min)
                 access.update(public_positions=report_min["corporate"], separate_consultation=consultation.COUNT,
                               matching_series=sum(bool(r[-2]) for r in rows),
                               authorities=len({r[0] for r in rows if r[-2]}))
