@@ -468,7 +468,7 @@ def extract_one(job: dict, *, store, code_revision: str, progress=None) -> dict:
                 if candidate_parser.startswith("catania_candidate_"):
                     from white_list_archive.parsers.catania_candidate import parse_candidate_xlsx
                     progress["stage"] = "catania_sheet"
-                    batch = parse_candidate_xlsx(path, cfg, hold_tail=True)
+                    batch = parse_candidate_xlsx(path, dict(cfg, private_identity_tail_review=True))
                 else:
                     try:
                         progress["stage"] = "registered_reader"
