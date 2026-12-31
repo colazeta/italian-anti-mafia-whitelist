@@ -49,6 +49,10 @@ def separate(records, cards, names, expected):
         hits = by_number[number] if number else by_name[name]
         if number and not hits and name:
             hits = {i for i in by_name[name] if not _numbers(records[i])}
+        # A recovered literal on a held row does not make it an index row.
+        # Documentary-only HTML has no such status and uses the separate loop below.
+        if card.get('status') in companies.STATUS:
+            hits = {i for i in hits if records[i].get('source_status') == card['status']}
         if len(hits) > 1 and name and hits & by_name[name]:
             hits = hits & by_name[name]
         groups[frozenset(hits)] += 1
@@ -78,7 +82,10 @@ def recover(source, records, cards, names, expected):
             continue
         evidence = {k: row[k] for k in (
             'name', 'identifier_field_raw', 'identifiers', 'verified_fiscal_columns',
-            'record_locator', 'fiscal_hold', 'reader_review') if k in row}
+            'record_locator', 'fiscal_hold', 'reader_review', 'source_status') if k in row}
+        locator = (row.get('source_fields') or {}).get('physical_locator')
+        if locator:
+            evidence['physical_locator'] = locator
         flags = fiscal.measure([row])
         form = companies.corporate_name(_name(row.get('name')))
         ledger.append(dict(ordinal=ordinal, state=state, evidence=evidence,
@@ -140,7 +147,7 @@ def run(store, current, measured):
         if min(found, target-found) >= 10 or found in (0, target):
             summary[area]['isolated'] = found
         isolated.extend(row for c in selected for row in c['rows'] if row['state'] == 'residual')
-    digest = save_snapshot(store, dict(schema_version=1, method='documentary_occurrences_v1',
+    digest = save_snapshot(store, dict(schema_version=1, method='documentary_occurrences_v2',
                                        national=consultation.NATIONAL, index=consultation.INDEX,
                                        consultation=consultation.RECEIPT, cohorts=cohorts,
                                        publication_approved=False))

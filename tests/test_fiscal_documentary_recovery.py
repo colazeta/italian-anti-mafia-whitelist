@@ -36,3 +36,15 @@ def test_preserve_holds_and_scope(audit):
     rows[0]['reference_date'] = '2026-12-02'
     with pytest.raises(ValueError):
         audit.recover(source, rows, [], ['Synthetic'], 1)
+
+
+@pytest.mark.parametrize('status', ['listed', 'pending', 'renewal_update_in_progress'])
+def test_held_duplicate_is_never_an_index_observation(audit, status):
+    card = dict(name='Alpha', identifier='01234567897', status=status)
+    selected = dict(name='Alpha', identifier_field_raw=card['identifier'], source_status=status)
+    held = dict(selected, source_status='other_or_unknown')
+    assert audit.separate([held, selected], [card], [], 1) == ['residual', 'visible']
+    assert audit.separate([selected, held], [card], [], 1) == ['visible', 'residual']
+    assert audit.separate([selected, selected], [card], [], 1) == ['ambiguous', 'ambiguous']
+    assert audit.separate([held], [card], [], 0) == ['unresolved']
+    assert audit.separate([held], [], ['Alpha'], 0) == ['visible']
