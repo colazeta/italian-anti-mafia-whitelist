@@ -65,7 +65,7 @@ def _partition(total, matched):
     return dict(total=total, matched=matched, remaining=remaining)
 
 
-def _access(records, projection, *, reconcile=None):
+def _access(records, projection, *, reconcile=None, cells=None):
     """Measure private candidates only. Do not inherit any December 15 exceptions."""
     from copy import deepcopy
     from company_index import restore_edition_names
@@ -95,7 +95,54 @@ def _access(records, projection, *, reconcile=None):
                   publication_approved=False)
     if reconcile is not None:
         result["partition"] = reconcile(records, projection, review, names, entries)
+    if cells is not None:
+        result["source_names"] = _coverage(records, review, cells)
     return result
+
+
+def _coverage(records, review, cells):
+    blanks = Counter((s["key"], s["date"], item["identifier"])
+                     for s in review["series"] for item in s["rows"] if not item["name"])
+    _require(sum(blanks.values()) == 38 and len(records) == len(cells) == 3174)
+    seen = set()
+    for row in records:
+        locator = row["record_locator"]
+        _require(locator not in seen and locator in cells and type(cells[locator]) is bool)
+        seen.add(locator)
+    # With repeated identifiers require evidence for every possible source occurrence.
+    matches = {key: [] for key in blanks}
+    for row in records:
+        key = row["source_key"], row["reference_date"], companies._identifier(row)
+        if key in matches:
+            matches[key].append(cells[row["record_locator"]])
+    _require(all(len(matches[k]) >= n for k, n in blanks.items()))
+    verified = sum(n for k, n in blanks.items() if all(matches[k]))
+    return dict(observations=_partition(len(cells), sum(cells.values())),
+                residual_names=_partition(38, verified), publication_approved=False)
+
+
+def _source_cells(folder, trial, records):
+    import fiscal_brescia_cells as reader
+
+    edition_manifest.BRESCIA_22.verify(trial)
+    cells = {}
+    physical = 0
+    for cfg in trial["config"]["sources"]:
+        key = cfg["source_key"]
+        body = (folder / (key + ".xlsx")).read_bytes()
+        _require([len(body)] == SIZES[key] and companies.digest(body) == cfg["sha256"])
+        rows = [r for r in records if r["source_key"] == key]
+        _require(reader.records_digest(rows) == trial["changes"][key]["records_sha256"])
+        members = reader._reviewed_members(body, cfg, rows)
+        facts = reader._read(body, cfg, members, names_only=True)
+        counts = Counter(row["record_locator"] for _, row in members.values())
+        _require(len(counts) == len(rows) and not cells.keys() & counts.keys()
+                 and counts == {k: len(v) for k, v in facts.items()})
+        for locator, values in facts.items():
+            _require(values and all(type(value) is bool for value in values))
+            cells[locator] = all(values)
+        physical += len(members)
+    return cells, physical
 
 
 def run(store):
@@ -119,6 +166,7 @@ def run(store):
         registry = frozen_release.build_registry_from_release(trial["config"], Path(work), manifest, store)
         registry = public_national_build._restore_declared_parser_revisions(registry, trial["config"], Path(work))
         frozen_release.validate_release_runtime(manifest, registry, runtime_code_revision=revision)
+        cells, physical = _source_cells(Path(work), trial, registry['records'])
     evidence = reuse_evidence.build_evidence(registry, trial)
     reuse_evidence.validate_evidence(evidence, trial["changes"])
     _require(digest(evidence) == REUSE)
@@ -131,5 +179,6 @@ def run(store):
                                  residual=build.residual["minimal"],
                                  identifiers=len(build.identifiers), exports=len(build.exports))
     from fiscal_brescia_partition import reconcile
-    result["access_review"] = _access(registry["records"], build.corporate, reconcile=reconcile)
+    result["access_review"] = _access(registry["records"], build.corporate, reconcile=reconcile, cells=cells)
+    result["physical_members_checked"] = physical
     return result
