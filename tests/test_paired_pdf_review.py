@@ -80,7 +80,7 @@ def test_disagreement_is_one_private_band_not_an_agreement(
         review, x0, x1, top, bottom, other_text, outcome):
     primary = [dict(x0=x0, x1=x1, top=top, bottom=bottom, text='private')]
     other = [dict(x0=40, x1=90, top=118, bottom=126, text=other_text)] if other_text else []
-    page = SimpleNamespace(height=595, extract_words=lambda **kwargs: primary)
+    page = SimpleNamespace(height=595, chars=primary, extract_words=lambda **kwargs: primary)
     counts = Counter()
     assert review._positioned(page, other, 'applicant', 1, counts) == 1
     assert counts['agree_all_cells'] == 0
@@ -90,7 +90,33 @@ def test_disagreement_is_one_private_band_not_an_agreement(
 
 def test_two_disputed_cells_count_once_and_touching_is_not_crossing(review):
     primary = [dict(x0=x, x1=x+10, top=160, bottom=165, text='private') for x in (180, 190)]
-    page = SimpleNamespace(height=595, extract_words=lambda **kwargs: primary)
+    page = SimpleNamespace(height=595, chars=primary, extract_words=lambda **kwargs: primary)
     counts = Counter()
     assert review._positioned(page, [], 'listed', 1, counts) == 1
     assert counts['disagree_no_crossing'] == counts['one_reader_only'] == 1
+    assert counts['glyph_inside_only'] == 1
+    assert sum(v for k, v in counts.items() if k.startswith('glyph_')) == 1
+
+
+@pytest.mark.parametrize('top,bottom,text,expected', [
+    (110, 115, 'private', 'glyph_no_overlap'),
+    (115, 120, 'private', 'glyph_inside_only'),
+    (110, 120, 'private', 'glyph_crossing'),
+    (149, 155, 'private', 'glyph_crossing'),
+    (110, 120, ' ', 'glyph_no_overlap'),
+    (119, 119, 'private', 'glyph_no_overlap'),
+])
+def test_glyph_margins_require_positive_overlap(review, top, bottom, text, expected):
+    chars = [dict(x0=40, x1=45, top=top, bottom=bottom, text=text)]
+    assert review._glyph_margin(chars, 'applicant', 115, 150, ['name']) == expected
+
+
+def test_word_across_border_can_have_only_interior_glyphs(review):
+    left, right = review.bergamo._BANDS['applicant']['name']
+    def item(x0, x1):
+        return dict(x0=x0, x1=x1, top=118, bottom=126, text='private')
+
+    chars = [item(left, left+1), item(right, right+1)]
+    assert review._glyph_margin(chars, 'applicant', 115, 150, ['name']) == 'glyph_inside_only'
+    chars.append(item(right-1, right+1))
+    assert review._glyph_margin(chars, 'applicant', 115, 150, ['name']) == 'glyph_crossing'

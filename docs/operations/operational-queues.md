@@ -798,3 +798,12 @@ interni diversi. Il contatto esatto non è un attraversamento. Due interni vuoti
 possono coincidere. Nessuna di queste classi modifica il testo, risolve da sola
 una discordanza o certifica il tracciato. Ricontrollare la quadratura per ruolo
 sommando gli accordi e le tre classi e confrontando con le fasce occupate.
+
+Per le stesse fasce discordanti verificare separatamente i rettangoli dei
+caratteri non bianchi di pdfplumber nelle sole celle in disaccordo. Contare
+una volta per fascia un attraversamento (`glyph_crossing`), altrimenti solo
+rettangoli interni (`glyph_inside_only`) o nessuna sovrapposizione di area
+positiva (`glyph_no_overlap`). La somma deve uguagliare le fasce discordanti
+per ruolo. Non sommarla ai contatori delle parole. Sono misure geometriche
+del primo lettore, da confrontare in privato con immagine e seconda lettura.
+Non esportare caratteri, posizioni o ritagli e mantenere la sospensione.
