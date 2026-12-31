@@ -22,11 +22,13 @@ FIFTH = Path("docs/publication/consultazione/2026-12-30-originali.md")
 FIFTH_SHA = "509869ba326ee461843df9c835227e6f1c1b476cc64f085a8a874ad2913d3212"
 SIXTH = Path("docs/publication/consultazione/2026-12-30-celle.md")
 SIXTH_SHA = "0b191ca97839bfaf4a24b659f88360008158189e231487df44ee60531f3d5665"
-REVIEW = Path("docs/publication/consultazione/2026-12-30-vibo.md")
-REVIEW_SHA = "003d692cfce10b24941ae66d99806492beb2266003b69a8173dbf683eff3a3b3"
-RECEIPT = "8befa3ac6e900c24fff39a5e4af00774c006b8f90cb9dcbbd39b878c0c8d8192"
-SIZE = 77112
-COUNT = 333
+SEVENTH = Path("docs/publication/consultazione/2026-12-30-vibo.md")
+SEVENTH_SHA = "003d692cfce10b24941ae66d99806492beb2266003b69a8173dbf683eff3a3b3"
+REVIEW = Path("docs/publication/consultazione/2026-12-31-monza-ragusa.md")
+REVIEW_SHA = "8e099e394dc94fec02788dac6f86b61542bef5bb2b99a0b6d61fabd13566fa7c"
+RECEIPT = "af699cc79114e1f8d509f7eed8962c2a03c62866e37af626a668edc5f8cd4966"
+SIZE = 95246
+COUNT = 413
 NATIONAL = "3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09"
 INDEX = "9979542168bc86255434b5813adc9afc1db81d6de8840666e505d1a68847f8fc"
 BASE = "5e9b130d4217fb3b1bb024380bf5588ecec9128428ad8062babaf876c4da6c6a"
@@ -50,6 +52,7 @@ def authorised():
         _require(FOURTH.is_file() and not FOURTH.is_symlink() and sha256(FOURTH.read_bytes()).hexdigest() == FOURTH_SHA)
         _require(FIFTH.is_file() and not FIFTH.is_symlink() and sha256(FIFTH.read_bytes()).hexdigest() == FIFTH_SHA)
         _require(SIXTH.is_file() and not SIXTH.is_symlink() and sha256(SIXTH.read_bytes()).hexdigest() == SIXTH_SHA)
+        _require(SEVENTH.is_file() and not SEVENTH.is_symlink() and sha256(SEVENTH.read_bytes()).hexdigest() == SEVENTH_SHA)
         _require(REVIEW.is_file() and not REVIEW.is_symlink())
         decision = REVIEW.read_bytes()
         _require(sha256(decision).hexdigest() == REVIEW_SHA and 0 < SIZE <= LIMIT
