@@ -79,6 +79,8 @@ def december_pair(store, folder, area, day, listed, applicants):
     trial = json.loads((folder / "archive_trials" / (stem + ".json")).read_bytes())
     if presences.fingerprint(trial) != presences.SELECTION[stem]:
         raise ValueError("Trial drift")
+    from white_list_archive.semantic.paired_editions import paired_counts
+    paired_counts(trial, area, day)
     current = json.loads(presences.exports(folder)["presenze.json"])
     selected = {s["source_key"]: s for s in current["series"] if s["authority_key"] == area}
     if set(selected) != set(expected) or len(trial["config"]["sources"]) != 2:
@@ -830,102 +832,11 @@ def run(path):
                 brescia_holds.append("brescia-successor")
             else:
                 print("Brescia successor", json.dumps(balance, sort_keys=True))
-    from white_list_archive.semantic import venezia_replay
-    try:
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            venezia, details = venezia_replay.replay(store)
-    except Exception as exc:
-        import traceback
-        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
-                 if f.filename == venezia_replay.__file__]
-        raise SystemExit(f"Venezia verification failed ({type(exc).__name__}, lines {lines})") from None
-    print("Venezia verified", json.dumps(details, sort_keys=True))
-    from white_list_archive.semantic import potenza_replay
-    try:
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            potenza, summary = potenza_replay.replay(store)
-    except Exception as exc:
-        import traceback
-        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
-                 if f.filename == potenza_replay.__file__]
-        raise SystemExit(f"Potenza verification failed ({type(exc).__name__}, lines {lines})") from None
-    print("Potenza verified", json.dumps(summary, sort_keys=True))
-    import salerno_fiscal
-    try:
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            salerno, receipt = salerno_fiscal.replay(store)
-    except Exception as exc:
-        import traceback
-        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
-                 if f.filename == salerno_fiscal.__file__]
-        raise SystemExit(f"Salerno verification failed ({type(exc).__name__}, lines {lines})") from None
-    print("Salerno verified", json.dumps(receipt, sort_keys=True))
-    import reggio_emilia_fiscal
-    try:
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            reggio, result = reggio_emilia_fiscal.replay(store)
-    except Exception as exc:
-        import traceback
-        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
-                 if f.filename == reggio_emilia_fiscal.__file__]
-        raise SystemExit(f"Reggio Emilia verification failed ({type(exc).__name__}, lines {lines})") from None
-    print("Reggio Emilia verified", json.dumps(result, sort_keys=True))
-    try:
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            cagliari, summary = cagliari_pair(store)
-    except Exception as exc:
-        import traceback
-        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
-                 if f.filename == __file__]
-        raise SystemExit(f"Cagliari verification failed ({type(exc).__name__}, lines {lines})") from None
-    print("Cagliari verified", json.dumps(summary, sort_keys=True))
-    import reggio_calabria_fiscal
-    try:
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            calabria, result = reggio_calabria_fiscal.replay(store)
-    except Exception as exc:
-        import traceback
-        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
-                 if f.filename == reggio_calabria_fiscal.__file__]
-        raise SystemExit(f"Reggio Calabria verification failed ({type(exc).__name__}, lines {lines})") from None
-    print("Reggio Calabria verified", json.dumps(result, sort_keys=True))
-    try:
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            taranto, summary = taranto_pair(store)
-    except Exception as exc:
-        import traceback
-        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
-                 if f.filename == __file__]
-        raise SystemExit(f"Taranto verification failed ({type(exc).__name__}, lines {lines})") from None
-    print("Taranto verified", json.dumps(summary, sort_keys=True))
-    import savona_fiscal
-    try:
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            savona, summary = savona_fiscal.replay(store)
-    except Exception as exc:
-        import traceback
-        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
-                 if f.filename == savona_fiscal.__file__]
-        raise SystemExit(f"Savona verification failed ({type(exc).__name__}, lines {lines})") from None
-    print("Savona verified", json.dumps(summary, sort_keys=True))
-    try:
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            lucca, result = lucca_pair(store)
-    except Exception as exc:
-        raise SystemExit(f"Lucca verification failed ({type(exc).__name__})") from None
-    print("Lucca verified", json.dumps(result, sort_keys=True))
-    import brindisi_fiscal
-    try:
-        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            brindisi, result = brindisi_fiscal.replay(store)
-    except Exception as exc:
-        import traceback
-        lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
-                 if f.filename == brindisi_fiscal.__file__]
-        raise SystemExit(f"Brindisi verification failed ({type(exc).__name__}, lines {lines})") from None
-    print("Brindisi verified", json.dumps(result, sort_keys=True))
-    supplement = (records + venezia + potenza + salerno + reggio + cagliari
-                  + calabria + taranto + savona + lucca + brindisi)
+    from national_supplements import collect
+    additions = collect(store, cagliari_pair=cagliari_pair, taranto_pair=taranto_pair,
+                        lucca_pair=lucca_pair, source_file=__file__)
+    supplement = records + additions.records
+    cagliari = additions.cagliari
     import documentary_fiscal
     current = json.loads(presences.exports(Path("data/publication"))["presenze.json"])["series"]
     blocked = brescia_holds
