@@ -32,8 +32,13 @@ def _text(cell):
     return "".join(item.text or "" for item in cell.iterfind(".//{*}t"))
 
 
-def _grid(raw):
+def _grid(raw, *, earlier=False):
     """Independently check the seven columns against OOXML, including rejected rows."""
+    limit = _LAST
+    if earlier:
+        _require(len(raw) == 68774 and sha256(raw).hexdigest() ==
+                 "4f17418efbfb97d0f962118ecd3178804099d7c88f586bc972c39355dfa1ae2a")
+        limit = 1000
     stream = BytesIO()
     with ZipFile(BytesIO(raw)) as archive, ZipFile(stream, "w") as clean:
         names = archive.namelist()
@@ -59,7 +64,7 @@ def _grid(raw):
             if value is None and cell.find("{*}is") is None and cell.find("{*}f") is None:
                 continue
             j = openpyxl.utils.column_index_from_string(col)
-            _require(1 <= i <= _LAST and j <= 256)
+            _require(1 <= i <= limit and j <= 256)
             markers.add(i)
             if j > 7:
                 continue
@@ -77,14 +82,14 @@ def _grid(raw):
             elif kind == "b":
                 value = bool(int(value))
             physical[coord] = value if value != "" else None
-    _require(max(markers) == _LAST)
+    _require(max(markers) == _LAST or earlier and 775 <= max(markers) <= limit)
 
     rows = {}
     book = openpyxl.load_workbook(BytesIO(stream.getvalue()), read_only=True, keep_links=False, data_only=True)
     try:
         sheet, = book.worksheets
         _require(sheet.sheet_state == "visible" and book.epoch == _EPOCH)
-        for i, row in enumerate(sheet.iter_rows(min_row=1, max_row=_LAST, max_col=7, values_only=True), 1):
+        for i, row in enumerate(sheet.iter_rows(min_row=1, max_row=max(markers), max_col=7, values_only=True), 1):
             for j, value in enumerate(row, 1):
                 expected = physical.get((i, j))
                 if isinstance(value, datetime):

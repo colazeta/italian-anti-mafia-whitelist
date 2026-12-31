@@ -675,3 +675,20 @@ def test_paired_workbooks_match_all_cells_and_types_and_veto_hidden_duplicates()
     assert _pending("Istruttoria") and not _pending("Istruttoria sospesa")
     assert _heading("DATA DI RICEVIMENTO DELL’ISTANZA")
     assert not _heading("DATA DI ISCRIZIONE")
+
+
+def test_terni_pair_heading_scope_and_listing():
+    from fiscal_terni_pair import _sections, _listed, datetime
+    fields = {1: "Impresa", 4: "CF", 5: "Data iscrizione", 6: "Scadenza"}
+    physical = {(i, j): v for i in range(11, 31, 2) for j, v in fields.items()}
+    grid = ({30: ()}, set(), physical)
+    assert list(_sections(grid, {11, 14})) == list(range(16, 31, 2))
+    physical[15, 5] = "Data domanda iscrizione"
+    assert 16 not in _sections(grid, set())
+    del physical[11, 5], physical[11, 6]
+    assert not _sections(grid, set())
+    row = ("Test", "Sede", None, "test", datetime(2026, 1, 1), "01/01/2027", None)
+    assert _listed(row)
+    for status in ("IN ISTRUTTORIA", "NON ISCRITTA", "RINNOVO IN CORSO"):
+        assert not _listed((*row[:-1], status))
+    assert not _listed((*row[:4], datetime(2026, 12, 12), *row[5:]))
