@@ -13,8 +13,11 @@ technical support only, at 01:15 Europe/Rome and every three hours for up to
 50 minutes. Codex retains orchestration, history, database operations and
 release. Both check #808, active jobs and PRs before editing and merging.
 Reserve authority, edition and paths in #808 with expiry. Earliest live claim
-wins. Open PRs remain assigned. Work owns the Lodi and Milano parser recovery
-until handover and may integrate tested technical changes only. Do not start a
+wins. Open PRs remain assigned. Work selects free technical tasks by recoverable volume and may integrate
+tested technical changes only. Follow the [backend audit](backend-audit.md)
+for edition transitions. Codex owns the private Brescia comparison and release.
+Record the input revision, change in totals by role, open blockers and exact
+retry condition in #808 before moving to another free scope. Do not start a
 second capture, publication or scheduler.
 
 ## Resume without chat history
