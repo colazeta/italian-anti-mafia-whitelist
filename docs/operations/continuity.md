@@ -557,3 +557,14 @@ per le domande. Nessun trasferimento dei dati o delle decisioni del
 15 dicembre. Conservare la prova di quella versione e la selezione
 pubblica. In caso di discordanza sospendere la coppia e ripristinare
 via PR i riferimenti precedenti senza cancellare la cronologia.
+
+Il [robot mirato](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52947577270)
+ha acquisito entrambe le ricevute di serie su 24b00b1d. La
+[lettura protetta](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52947871582/job/163930083274)
+conferma 339 e 103 righe in griglia, inclusa un’intestazione per ruolo.
+Confrontare le aperture prive di bordo con le righe del 15 dicembre
+rilette dalla prova su 29ccf467. Tenere separati i frammenti non
+riconciliati. Usare il confronto delle date con Poppler e il saldo
+dei campi fiscali per decidere quali pagine riesaminare. Nessuna
+abilitazione del lettore di produzione o modifica dei prodotti pubblici.
+Per sospendere rimuovere il solo confronto privato di questa coppia.

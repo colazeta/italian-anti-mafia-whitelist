@@ -3,6 +3,7 @@ from collections import Counter
 from datetime import datetime
 import hashlib
 import io
+import re
 import subprocess
 import xml.etree.ElementTree as ET
 
@@ -271,3 +272,81 @@ def measure(source, raw):
     return dict(observed_on=source['reference_date'], edition=None, qualified=False,
                 source_sha256=sha, pages=pages, occupied_by_page=per_page,
                 occupied=sum(per_page), diagnostics=dict(counts))
+
+
+# Job 163930083274. Only the table census, no inherited page-break decisions.
+LUCCA = {
+    'lucca-listed': ('2026-12-29', 542694,
+        '0d7503038cd01ecfd2a98af3dcbe2aadff4153fde44251a4307709ead955aefc',
+        [6,14,12,11,13,13,13,13,13,14,13,14,15,14,14,14,14,16,13,13,14,13,13,12,13,12,0]),
+    'lucca-applicants': ('2026-12-18', 204794,
+        '89d23b2c721b2967c688f6f0e47d0d4a143d37f94a87c3957937936b8a93d08f',
+        [2,16,18,15,15,17,19,1]),
+}
+
+
+def _lucca_opening(rows, cells, prior):
+    """Join only when the complete resulting row occurs once in the old PDF."""
+    if not any(cells):
+        return 'blank'
+    if all(cells[:5]):
+        rows.append(tuple(cells))
+        return 'complete'
+    # A primary date, even in isolation, could belong to another observation.
+    if rows and not cells[4] and not prior[rows[-1]]:
+        joined = tuple(_clean(a+' '+b) for a,b in zip(rows[-1], cells, strict=True))
+        if prior[joined] == 1:
+            rows[-1] = joined
+            return 'corroborated_fragment'
+    return 'held_fragment'
+
+
+def lucca_rows(source, raw, previous, old_raw):
+    """Private physical comparison. Keep all original fields, no date repairs."""
+    from white_list_archive.parsers import december_pairs as dec, lucca_tables as reader
+    from white_list_archive.semantic.fiscal_audit import measure as fiscal
+
+    key = source['source_key']
+    day, size, sha, expected = LUCCA[key]
+    listed = key == 'lucca-listed'
+    if (previous['source_key'] != key or source['reference_date'] != day or len(raw) != size
+            or source['sha256'] != sha or hashlib.sha256(raw).hexdigest() != sha
+            or any(source[k] != previous[k] for k in ('register_key','authority_key','parser','population_scope'))):
+        raise ValueError('Unbound Lucca pair')
+    pages, _ = dec.require_binding(previous, old_raw)
+    prior = Counter(tuple(cells) for _, _, cells in dec.grid_rows(io.BytesIO(old_raw), key, pages))
+    if prior.total() != previous['expected_source_rows']:
+        raise ValueError('Prior population drift')
+    rows, openings, signals = [], Counter(), []
+    with pdfplumber.open(io.BytesIO(raw)) as pdf:
+        for i, (page, n, independent) in enumerate(zip(pdf.pages, expected, _poppler(raw), strict=True), 1):
+            tables = page.find_tables()
+            grid = [[_clean(v) for v in row] for t in tables for row in t.extract()]
+            if len(grid) != n or len(tables) != int(n > 0):
+                raise ValueError('Unexpected Lucca grid')
+            first = len(rows)
+            if i == 1:
+                if not grid.pop(0)[0].casefold().startswith('ragione sociale'):
+                    raise ValueError('Missing Lucca heading')
+            else:
+                cells = dec.opening(page, i, listed, tables)
+                openings[_lucca_opening(rows, cells, prior)] += 1
+            if any(len(r) != (6 if listed else 5) or not all(r[:4]) for r in grid):
+                raise ValueError('Incomplete Lucca grid')
+            rows.extend(map(tuple, grid))
+            left, right = (574,666) if listed else ((678,798) if i % 2 == 0 else (651,771))
+            top = (335 if listed else 429) if i == 1 else 0
+            dates = [w['text'] for w in _words(independent) if left <= (w['x0']+w['x1'])/2 < right
+                     and w['top'] >= top and re.fullmatch(r'\d{1,2}[./]\d{1,2}[./]?\d{2,4}', w['text'])]
+            signals.append(Counter(dates) == Counter(r[4] for r in rows[first:]))
+            page.close()
+    if len(rows) != sum(expected)-1+openings['complete'] or openings.total() != len(expected)-1:
+        raise ValueError('Incomplete page accounting')
+    # No identifiers, row positions or dates are emitted. Compare multiplicities,
+    # never join editions by company name or assign a type to mixed numbers.
+    balance = fiscal([dict(identifier_field_raw=row[2]) for row in rows])
+    return dict(grid_data=sum(expected)-1, openings=dict(openings), physical_candidates=len(rows),
+                same_complete_cells=(Counter(rows) & prior).total(), previous_rows=prior.total(),
+                formal_identifier_rows=balance['valid_rows'],
+                unparsed_primary_dates=sum(not reader._source_date(r[4]) for r in rows),
+                independent_date_pages=sum(signals), pages=len(signals), qualified=False)

@@ -487,6 +487,20 @@ def compare(robot, snapshot, store, national, selector, revision, out):
                 observation = layout(item,raw)
                 if observation is not None:
                     out.setdefault('layout',{})[role] = observation
+                    if key == 'lucca' and observation.get('state') == 'unreviewed_pdf_version':
+                        from paired_pdf_review import LUCCA, lucca_rows
+                        if item['sha256'] == LUCCA[series][2]:
+                            try:
+                                trial = json.loads(Path('data/publication/archive_trials/lucca-2026-12-15-baseline-fffb4094.json').read_bytes())
+                                old, = [s for s in trial['config']['sources'] if s['source_key'] == series]
+                                prior = frozen_state(trial['robot_revision'])['robots'][key]
+                                entry = _indexed_capture(prior, series, old, old['reference_date'])
+                                manifest, _, old_raw = _verified_capture(store, dict(url=old['resource_url'], state=entry))
+                                if manifest['http_status'] != 200:
+                                    raise ValueError('Missing earlier receipt')
+                                out.setdefault('version_comparison', {})[role] = lucca_rows(item, raw, old, old_raw)
+                            except Exception:
+                                out.setdefault('version_comparison', {})[role] = dict(comparisons_unavailable=1)
                     if (series == 'brindisi-applicants' and day == '2026-12-18'
                             and observation.get('state') == 'unreviewed_pdf_version'):
                         # Separate evidence only. Keep the existing hold, regardless of the comparison.
