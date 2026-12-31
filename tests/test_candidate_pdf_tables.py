@@ -198,3 +198,28 @@ def test_recovery_after_predecessor_refusal_keeps_private_provenance(monkeypatch
     assert packet["identity"]["parser_hypothesis"] == cfg["parser"]
     assert packet["parser_revision"] == pdf.NAME + "@3"
     assert packet["records"][0]["source_key"] == data["source_key"]
+
+
+def test_continuation_needs_a_prior_header_and_three_distinct_checked_rows():
+    cfg = source("crotone-listed")
+    head, row = example(pdf.LAYOUTS["crotone-listed"][0])
+    rows = []
+    for value in ("12345678903", "12345678911", "12345678929"):
+        item = row.copy()
+        item[1] = value
+        rows.append(item)
+    first = page([head, row])
+    result = pdf._read([first, page(rows)], cfg)
+    assert len(result.records) == 4
+    assert result.records[-1]["source_fields"]["physical_position"] == [2, 1, 3]
+    assert len(pdf._read([first, page([rows[0]] * 3)], cfg).records) == 1
+    assert len(pdf._read([first, page(), page(rows)], cfg).records) == 1
+    with pytest.raises(ValueError):
+        pdf._read([page(rows)], cfg)
+
+
+def test_literal_cell_requires_one_complete_checked_token():
+    from white_list_archive.parsers.successor_candidates import checked_cell
+    assert checked_cell("P. IVA: 12345 678903") == "12345678903"
+    for other in ("12345 678904", "1234567890", "12345678903 / 12345678911", "prefix 12345678903"):
+        assert not checked_cell(other)
