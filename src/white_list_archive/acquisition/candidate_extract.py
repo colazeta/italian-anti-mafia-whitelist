@@ -583,6 +583,18 @@ def extract_one(job: dict, *, store, code_revision: str, progress=None) -> dict:
     progress["stage"] = "candidate_persistence"
     _persist(store, key, payload)
     progress["stage"] = "candidate_metrics"
+    holds = batch.diagnostics.get("held_positions")
+    if isinstance(holds, list) and holds:
+        # Fixed categories only. No raw fields or document locators in logs.
+        known = {"missing_name", "missing_code", "unconfirmed", "fields", "date",
+                 "header", "missing_activity", "formula_or_error", "unconfirmed_layout",
+                 "calendar", "identity"}
+        summary = Counter()
+        for item in holds:
+            reason = item[1] if isinstance(item, (list, tuple)) and len(item) == 2 else None
+            summary[reason if isinstance(reason, str) and reason in known else "other"] += 1
+        print("candidate_hold_counts", json.dumps({"rows": len(batch.records),
+                                                   "reasons": dict(summary)}, sort_keys=True))
     out = {"fiscal_audit": fiscal_counts(batch.records),
            "status": "extracted_candidate_for_review", "records": len(batch.records),
            "qa_flags": flags, "private_readback": True, "publication_approved": False}
