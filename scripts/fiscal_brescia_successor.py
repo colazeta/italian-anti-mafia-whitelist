@@ -7,15 +7,15 @@ from tempfile import TemporaryDirectory
 
 import replay_companies
 from white_list_archive.acquisition import archive_delivery as delivery, reuse_evidence
-from white_list_archive.publishing import companies, frozen_release, public_national_build
+from white_list_archive.publishing import companies, edition_manifest, frozen_release, public_national_build
 from white_list_archive.publishing.frozen_release import configuration_sha256 as digest
 from white_list_archive.semantic.fiscal_audit import measure
 
 # National trial 52704899044, job 163112888713. No exceptions inherited from the 15th.
-STEM = "brescia-2026-12-22"
+STEM = edition_manifest.BRESCIA_22.stem
 REQUEST = Path("data/publication/archive_trials") / (STEM + ".json")
 REVISION = "68164cdddce8ac93edc20e598f435e68d55d4fef"
-TRIAL = "7e02bfd05eac67d0e1edbdc6c64e0d4db55cffb74869578dd3c76ce439dbb4ec"
+TRIAL = edition_manifest.BRESCIA_22.digest
 REUSE = "eadd1c81b546dcedc23116a3c1f4085de6988a53e890706b1aa893edc6916fa0"
 SIZES = {"brescia-listed": [299355], "brescia-applicants": [105581]}
 PROJECTION = dict(schema_version=1, authorities=1, series=2, observations=3174,
@@ -52,7 +52,7 @@ def _audit(trial, registry, projection):
         result[key] = dict(total=len(rows), by_status=_balance(change["statuses"], group),
                            confirmed_single=metrics["confirmed_single"],
                            without_single_confirmation=len(rows) - metrics["confirmed_single"])
-    _require(set(result) == set(SIZES) and len(registry["records"]) == 3174)
+    _require(set(result) == set(SIZES) and len(registry["records"]) == PROJECTION["observations"])
     return dict(series=result, projection_verified=True, publication_approved=False)
 
 
