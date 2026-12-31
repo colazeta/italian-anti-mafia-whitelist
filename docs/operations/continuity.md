@@ -428,3 +428,15 @@ date compatibili, stato ordinario, controlli nazionali e riservatezza.
 Restano sospese le ripetizioni. Nessun trasferimento di campi dal 10
 dicembre. La base di 333 schede rimane online fino a decisione specifica.
 Per sospendere omettere il marcatore e preservare le ricevute.
+
+### Verbano-Cusio-Ossola, Trieste e Isernia · celle PDF
+
+Per le 73 domande e le 39 e 42 iscrizioni rispettivamente, usare su main
+`[access-dossier] [pdf-labels]`. Rileggere le date dalle ricevute private.
+Confrontare nome, numero e data nelle celle originali. Nel solo nome
+ricomporre gli spazi e gli a capo interni alla cella con entrambi i lettori.
+Una seconda data, anche identica, impedisce la corrispondenza. Nessun
+cambio al testo archiviato. Conservare separatamente i riscontri di
+posizione e l'eventuale prodotto per elenco sulla base di 333 schede.
+Sospendere omettendo il marcatore. Prima di ogni rilascio riconciliare
+anche eventuali consegne concorrenti su Terni e le decisioni per fonte.
