@@ -725,3 +725,24 @@ def test_terni_typed_membership_is_independent_of_fiscal_labels():
     assert _cell_number(row[3], ["12345678903"]) == "12345678903"
     for extra in (" scheda", " 9", " 12345678903", " cessata"):
         assert not _cell_number(row[3]+extra, ["12345678903"])
+
+
+def test_monza_second_document_only_corroborates_the_complete_row():
+    from fiscal_paired_pdfs import _literal
+    row = ["Test\nImpresa", "Sede", "01", "Attività", "01/02/2025", "", ""]
+    other = ["Test Impresa", *row[1:]]
+    assert _literal(row, other) == tuple(other)
+    for i in range(7):
+        assert not _literal(row, [*other[:i], None, *other[i+1:]])
+        assert not _literal(row, [*other[:i], other[i]+"X", *other[i+1:]])
+
+
+def test_ragusa_independent_spacing_and_dates():
+    from fiscal_paired_pdfs import _full_cells
+    left = ("Test\nImpresa", "Sede", "", "01", "", "01/02/2025", "")
+    words = ("TestImpresa", *left[1:])
+    cols = (0, 1, 3, 5)
+    third = ["Test Impresa", "Sede", "01", "01/02/2025"]
+    assert _full_cells(left, words, third, cols)
+    assert not _full_cells(left, words, ["TestImpresa", *third[1:]], cols)
+    assert not _full_cells(left, words, [*third[:-1], "01/03/2025"], cols)
