@@ -983,8 +983,19 @@ async function checkCorporateBoundary(page){
         assert.equal(label.replace(/\.(?=\d{3} presenze)/,''),String(total)+(key==='potenza'?' presenze · 1 elenco':' presenze · 2 elenchi'));
         assert.equal(await page.locator('.national-series li').count(),key==='potenza'?1:2);
         const marker=page.locator('#venezia-marker-evidence');
+        const newer=page.locator('#newer-presence-edition');
+        if(['brescia','brindisi','biella','como','taranto'].includes(key)){
+          assert.equal(await newer.count(),1,key);
+          const csv=decodeURIComponent((await newer.locator('[download]').getAttribute('href')).split(',').slice(1).join(','));
+          assert.equal(csv.trim().split('\n').length,2);
+          assert.equal(csv.split('\n')[1].split(',')[0],key);
+          if(key==='brescia'){
+            assert.match(csv,/brescia,2026-12-22,2048,156,970,3174,/);
+            assert.match(await newer.textContent(),/13 presenze in meno/);
+          }
+        }else assert.equal(await newer.count(),0);
         if(key==='brescia'){
-          const selected=await page.locator('#national-sources').textContent();
+          const selected=await page.locator('#national-sources details.national-sources').textContent();
           assert.match(selected,/2\.?011 iscritte · 180 aggiornamenti in corso · 996 domande/);
           assert.doesNotMatch(selected,/2\.?048 iscritte/);
         }

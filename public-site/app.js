@@ -615,6 +615,28 @@ function vicenzaHistory(rows){
   </section>`;
 }
 
+function newerPresenceEdition(rows){
+  if(!rows.length||presenceAuthority==='all')return '';
+  const latest=STATUS_TOTALS.find(r=>r.authority===presenceAuthority&&r.basis==='edizione');
+  if(!latest||!rows.every(r=>r.reference_date<latest.day&&r.coverage!=='corporate_only'&&r.coverage!=='documentary_only'))return '';
+  const roles=rows.map(r=>r.population_scope).sort().join(',');
+  if(roles!=='applicant,listed'&&roles!=='listed_and_applicant')return '';
+  const before=rows.reduce((n,r)=>n+r.presences,0);
+  const delta=latest.total-before;
+  const stamp=esc(displayDate(latest.day));
+  const dates=[...new Set(rows.map(r=>r.reference_date))].sort().map(d=>esc(displayDate(d))).join(' e ');
+  const csv=['prefettura,data_edizione,iscritte,aggiornamenti,domande,totale,prova',
+    [latest.authority,latest.day,latest.listed,latest.renewal_update_in_progress,latest.pending,latest.total,latest.proof].join(',')].join('\n')+'\n';
+  return `<section class="documentary-note" id="newer-presence-edition" aria-label="Edizione successiva">
+    <strong>Edizione del ${stamp} · ${fmt(latest.total)} presenze</strong>
+    <p>${fmt(latest.listed)} iscritte · ${fmt(latest.renewal_update_in_progress)} aggiornamenti in corso · ${fmt(latest.pending)} domande</p>
+    <p>${delta===0?'Totale invariato':fmt(Math.abs(delta))+' presenze '+(delta>0?'in più':'in meno')} rispetto alle ${fmt(before)} del ${dates}.
+    Le schede e il totale nazionale restano riferiti alla selezione precedente.</p>
+    <a href="${esc(latest.proof)}" target="_blank" rel="noopener noreferrer">Verifica della fonte</a> ·
+    <a download="${esc(latest.authority)}-${latest.day}.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}">CSV del ${stamp}</a>
+  </section>`;
+}
+
 function presencePanel(seriesKey='all',companies=null,consultations=null){
   const data=PRESENCES;
   const roles={listed:'Iscritte e rinnovi',applicant:'Domande',listed_and_applicant:'Elenco congiunto',operational_mixed:'Elenco misto'};
@@ -636,7 +658,7 @@ function presencePanel(seriesKey='all',companies=null,consultations=null){
       ${consultationLink(r,consultations?.get(r.source_key))}
       <br><small>${esc(r.source_key)}${r.sha256&&digest?` · ${esc(digest)} · SHA-256 <code>${esc(r.sha256)}</code>`:''}</small></span><strong>${fmt(r.presences)}</strong></li>`;
   }).join('');
-  return `<details class="national-sources"><summary>Fonti${historyPanel?' e storico':''}</summary>
+  return `${seriesKey==='all'?newerPresenceEdition(rows):''}<details class="national-sources"><summary>Fonti${historyPanel?' e storico':''}</summary>
     ${companies?`<div class="mobile-source-tools"><button class="btn" data-coverage type="button">${fmt(data.authorities)} Prefetture · ${fmt(data.partial_authorities)} parziali</button>
       <button class="btn" data-archive type="button">Archivio</button></div>`:''}
     <p>Ultima edizione nazionale ${esc(displayDate(data.latest))}</p>
