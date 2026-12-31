@@ -54,7 +54,7 @@ def _unanimous(identity, hits):
     return next(iter(spellings))[0] if len(spellings) == 1 else None
 
 
-def _projection(store, path, current, supplement):
+def _projection(store, path, current, supplement, *, replay=None):
     index = dossier._products(path, current)
     sources, groups, _ = dossier._selection(path, current, supplement)
     plan = dossier._plan(sources)
@@ -75,8 +75,9 @@ def _projection(store, path, current, supplement):
              == [(name, code) for name, _, code, _, _ in sorted(accepted)])
     members = defaultdict(list)
     physical = []
+    cells = _cells if replay is None else replay.cells
     for pin, raw, (rows, legacy, signals) in zip(pins[:-1], docs[:-1], grids[:-1], strict=True):
-        for loc, left, right, exact in _cells(raw, pin["sha256"], rows):
+        for loc, left, right, exact in cells(raw, pin["sha256"], rows):
             physical.append((loc, left, right))
             identity = _identity(left)
             if identity in accepted:
@@ -119,6 +120,9 @@ def _projection(store, path, current, supplement):
         # this already selected observation. No new grouping by name/code.
         view.places[code] = {places}
         view.fields[code].append(dossier._Field((places, (0, -4, -3)), name, code, reader._date(day), True, True))
+    if replay is not None:
+        return replay.finish(store, current, view, members, docs[-1], applications, sources[REQUESTS],
+                             compared, physical, index)
     payload = bound._extend(store, current, view, {}, BASE, 66670, 294)
     membership = dict(schema_version=1, method="ragusa_section_membership_v1", source=source,
                       counterpart=sources[REQUESTS], groups=sorted(links), publication_approved=False)

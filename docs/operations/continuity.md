@@ -473,3 +473,17 @@ Su Pages verificare il saldo di Terni nelle fonti del registro e le due
 autorità nella qualità con il CSV di copertura invariato. Aggiornare le
 misure solo con le relative impronte e prove. Per il ritiro ripristinare
 test e client insieme. Nessuna modifica alle ricevute di consultazione.
+
+### Monza e Brianza e Ragusa · riscontri sui PDF
+
+Sul push main approvato usare una volta `[access-dossier] [paired-pdfs]`.
+A Monza verificare le 116 iscrizioni e 49 domande del 27 ottobre con
+il PDF del 29 dicembre (robot c246f002). Solo righe complete isolate con
+le stesse sette celle. La colonna senza titolo vale solo per escludere
+collisioni. Nessun trasferimento di significato, data o ruolo da dicembre.
+A Ragusa rileggere i 209 gruppi delle dieci sezioni e le 42 domande.
+Verificare la grafia delle celle anche con PDFium, mantenere tutti i
+vincoli di settore, data, visibilità, soglia e riservatezza. Conservare
+i riscontri in privato. Verificare separatamente il prodotto rispetto
+alle 333 schede e il riuso prima del rilascio. Omettere il marcatore
+per fermare la procedura e preservare le ricevute in caso di ritiro.

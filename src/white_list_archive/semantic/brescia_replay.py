@@ -235,11 +235,13 @@ def _access_groups(markers, store, path, current, supplement):
     blocked = []
     common = dict(status="compared", detailed=85088, writes=0,
                   decision_only_cards=None, recoverable_cards=None)
-    requests = {"[original-sheets]", "[bound-sheets]", "[sequence-sheets]", "[partial-sheets]", "[ragusa-sheets]", "[vibo-status]", "[vibo-sheets]", "[paired-requests]", "[terni-pair]", "[pdf-labels]"}.intersection(markers)
+    requests = {"[original-sheets]", "[bound-sheets]", "[sequence-sheets]", "[partial-sheets]", "[ragusa-sheets]", "[vibo-status]", "[vibo-sheets]", "[paired-requests]", "[terni-pair]", "[pdf-labels]", "[paired-pdfs]"}.intersection(markers)
     if requests:
         marker, = requests
         _sheet_request(head["head_commit"]["message"], marker)
-        if marker == "[pdf-labels]":
+        if marker == "[paired-pdfs]":
+            import fiscal_paired_pdfs as producer
+        elif marker == "[pdf-labels]":
             import fiscal_pdf_labels as producer
         elif marker == "[terni-pair]":
             import fiscal_terni_pair as producer
@@ -273,6 +275,8 @@ def _access_groups(markers, store, path, current, supplement):
             print("Original sheets held", type(exc).__name__, lines)
         else:
             print("Original sheets", json.dumps(receipt, sort_keys=True))
+            if marker == "[paired-pdfs]" and receipt.get("incomplete"):
+                blocked.append("paired-pdfs")
         finally:
             logging.disable(previous)
     elif "[access-dossier]" in markers:
@@ -353,6 +357,8 @@ def _field_source(store):
     event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
     head = event.get("head_commit") or {}
     markers = head.get("message", "").split()
+    if "[paired-pdfs]" in head.get("message", ""):
+        _sheet_request(head["message"], "[paired-pdfs]")
     if "[pdf-labels]" in head.get("message", ""):
         _sheet_request(head["message"], "[pdf-labels]")
     if "[terni-pair]" in head.get("message", ""):
@@ -1056,7 +1062,7 @@ def run(path):
         finally:
             if html_inputs is not None:
                 html_inputs.clear()
-        if blocked and {"[terni-members]", "[dossier-sheets]", "[original-sheets]", "[bound-sheets]", "[sequence-sheets]", "[partial-sheets]", "[ragusa-sheets]", "[vibo-status]", "[vibo-sheets]", "[paired-requests]", "[terni-pair]", "[pdf-labels]"}.intersection(message.split()):
+        if blocked and {"[terni-members]", "[dossier-sheets]", "[original-sheets]", "[bound-sheets]", "[sequence-sheets]", "[partial-sheets]", "[ragusa-sheets]", "[vibo-status]", "[vibo-sheets]", "[paired-requests]", "[terni-pair]", "[pdf-labels]", "[paired-pdfs]"}.intersection(message.split()):
             raise SystemExit("Incomplete national comparison before documentary recovery")
         blocked.extend(_selected_diagnostics(commit.get("message", ""), store, path,
                                              current, supplement, cagliari))

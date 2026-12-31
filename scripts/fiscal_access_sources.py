@@ -267,7 +267,7 @@ def _mantova(parts, selected):
                          columns=((16, 15, rows[16][3]),))
 
 
-def _monza(parts, selected):
+def _monza(parts, selected, *, witness=None):
     import depth_monza as mb
     import fitz
     import pdfplumber
@@ -278,6 +278,8 @@ def _monza(parts, selected):
     observations = []
 
     def inspect(page, boxes, left, right, aligned):
+        if witness is not None:
+            witness(page, boxes, left, right, aligned)
         observations.append(((0, page.number, boxes[0][1]), (left[0], left[2]),
                              mb._listing(page, boxes, left, right, aligned), bool(left[5]),
                              left[0] == right[0] and left[2] == right[2]))
