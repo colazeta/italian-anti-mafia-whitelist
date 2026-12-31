@@ -105,7 +105,53 @@ def _glyph_margin(chars, role, top, bottom, keys):
     return 'glyph_inside_only' if visible else 'glyph_no_overlap'
 
 
-def _positioned(page, independent, role, number, counts):
+def _ink_at_edges(image, page, chars, role, top, bottom, keys):
+    """Look for adjacent dark pixels straddling a disputed glyph boundary."""
+    from math import ceil, floor
+
+    if tuple(page.bbox[:2]) != (0, 0) or page.bbox != page.mediabox:
+        raise ValueError('Unaligned page bounds')
+    sx, sy = image.width / page.width, image.height / page.height
+    if abs(sx - 4) > .01 or abs(sy - 4) > .01:
+        raise ValueError('Unexpected raster scale')
+    pixels = image.load()
+
+    def bridge(edge, lo, hi, vertical):
+        scale, along = (sx, sy) if vertical else (sy, sx)
+        i = round(edge * scale)
+        start, stop = floor(lo * along), ceil(hi * along)
+        width, height = image.size if vertical else image.size[::-1]
+        if not (0 < i < width and 0 <= start < stop <= height):
+            raise ValueError('Unobservable margin')
+        for j in range(start, stop):
+            a, b = ((i-1, j), (i, j)) if vertical else ((j, i-1), (j, i))
+            if pixels[a] < 128 and pixels[b] < 128:
+                return True
+        return False
+
+    seen = False
+    for key in keys:
+        left, right = bergamo._BANDS[role][key]
+        for char in chars:
+            if not char['text'].strip():
+                continue
+            x0, x1 = char['x0'], char['x1']
+            y0, y1 = char['top'], char['bottom']
+            x, xx = max(x0, left), min(x1, right)
+            y, yy = max(y0, top), min(y1, bottom)
+            if x >= xx or y >= yy:
+                continue
+            for edge in (left, right):
+                if x0 < edge < x1:
+                    seen |= bridge(edge, y, yy, True)
+            for edge in (top, bottom):
+                if y0 < edge < y1:
+                    seen |= bridge(edge, x, xx, False)
+    return 'raster_bridge' if seen else 'raster_no_bridge'
+
+
+def _positioned(page, independent, role, number, counts, *, render=False):
+    image = None
     primary = page.extract_words(x_tolerance=1, y_tolerance=2, keep_blank_chars=False,
                                  use_text_flow=False)
     occupied = 0
@@ -127,8 +173,13 @@ def _positioned(page, independent, role, number, counts):
             outcome = _disagreement(primary, independent, role, y-4,
                                     min(y+38.5, page.height-15), different)
             counts[outcome] += 1
-            counts[_glyph_margin(page.chars, role, y-4,
-                                 min(y+38.5, page.height-15), different)] += 1
+            bottom = min(y+38.5, page.height-15)
+            margin = _glyph_margin(page.chars, role, y-4, bottom, different)
+            counts[margin] += 1
+            if render and margin == 'glyph_crossing':
+                if image is None:
+                    image = page.to_image(resolution=288, force_mediabox=True).original.convert('L')
+                counts[_ink_at_edges(image, page, page.chars, role, y-4, bottom, different)] += 1
         counts['missing_name_or_city'] += int(not row['name'] or not row['municipality'])
         counts['identifier_unresolved'] += int(len(bergamo._strict_identifiers(row['identifier'])) != 1)
         counts['activity_unlabelled'] += int(not bergamo._ROMAN.match(row['activity']))
@@ -199,7 +250,7 @@ def measure(source, raw):
             words = _words(second)
             counts['second_textless_pages'] += int(not words)
             if owner == 'bergamo':
-                per_page.append(_positioned(page, words, role, n, counts))
+                per_page.append(_positioned(page, words, role, n, counts, render=True))
             else:
                 per_page.append(_grid(page, words, role, counts))
             page.close()

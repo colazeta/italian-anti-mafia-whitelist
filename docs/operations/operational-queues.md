@@ -807,3 +807,12 @@ positiva (`glyph_no_overlap`). La somma deve uguagliare le fasce discordanti
 per ruolo. Non sommarla ai contatori delle parole. Sono misure geometriche
 del primo lettore, da confrontare in privato con immagine e seconda lettura.
 Non esportare caratteri, posizioni o ritagli e mantenere la sospensione.
+
+Per le sole fasce di Bergamo con `glyph_crossing`, renderizzare in memoria
+la pagina originale a 288 dpi. Nei margini attraversati dai rettangoli dei
+caratteri discordanti cercare due pixel adiacenti perpendicolari al bordo,
+uno per lato, entrambi sotto 128 su 255 in scala di grigi. Il conteggio
+`raster_bridge` più `raster_no_bridge` deve uguagliare `glyph_crossing`.
+Verificare allineamento e scala prima della misura. Un tratto può appartenere
+alla griglia, un tratto sottile o inclinato può sfuggire. Nessuno dei due
+esiti autorizza a ricostruire il testo o ad ammettere la riga.
