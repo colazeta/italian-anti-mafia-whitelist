@@ -78,3 +78,31 @@ def test_milan_hold_keeps_following_physical_locators():
     assert worker._quality_flags({},[],dict(held=[3])) == ["physical_rows_held"]
     with pytest.raises(ValueError):
         rm._isolate([[["heading"], ["header"], ["name","", "code\udc81","","",""]]])
+
+
+@pytest.mark.parametrize("name", sorted(rm.DEC30))
+def test_december_pin_is_role_specific(name, tmp_path):
+    source, role, _, previous = rm.PINS[name]
+    authority = source.split("-")[0]
+    cfg = dict(_cfg(), parser=name, authority_key=authority, register_key=authority+"-ordinary",
+               population_scope=role, source_key=source, sha256=rm.DEC30[name][1])
+    assert rm.eligible(cfg) and rm.eligible(dict(cfg, sha256=previous))
+    assert not rm.eligible(dict(cfg, reference_date="2026-12-30"))
+    assert not rm.eligible(dict(cfg, population_scope="other"))
+    p = tmp_path / "altered"
+    p.write_bytes(b"x" * rm.DEC30[name][0])
+    with pytest.raises(ValueError):
+        rm.parse(p, cfg)
+
+
+def test_december_applicant_rows_are_not_september_totals(tmp_path, monkeypatch):
+    raw = b"".join(_applicants().splitlines(keepends=True)[:-1])
+    digest = hashlib.sha256(raw).hexdigest()
+    monkeypatch.setitem(rm.DEC30, "lodi_applicants", (len(raw), digest))
+    path = tmp_path / "input.csv"
+    path.write_bytes(raw)
+    batch = rm.parse(path, dict(_cfg(), sha256=digest))
+    assert len(batch.records) == 7
+    assert batch.diagnostics["physical_rows"] == 11
+    assert not batch.diagnostics["publication_approved"]
+    assert not batch.diagnostics["edition_verified"]
