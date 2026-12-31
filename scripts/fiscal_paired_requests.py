@@ -83,6 +83,22 @@ def _novara(store, item, records):
     return rows, other, links, entries
 
 
+def _verified_cell(field, column, i, j, rows, other, integers):
+    # The old XML was already verified by _rieti_fields and the pinned
+    # receipt. Require a second literal at the matched row, never pad a number.
+    raw = field["raw"]
+    if any(type(cell) is not type(raw) or cell != raw
+           for cell in (rows[i-1][column], other[j-1][column])):
+        return False
+    if isinstance(raw, str):
+        return field["literal"] == raw.strip(" \t\r\n\xa0")
+    letter = chr(65+column)
+    return (field["role"] == "vat" and type(raw) is int
+            and field["cells"] == [f"{letter}{i}"]
+            and str(raw) == field["literal"] == integers.get(f"{letter}{j}")
+            and companies.valid_number(str(raw)))
+
+
 def _rieti(store, item, records):
     role = "applicant"
     old, new = r.PINS[role], r.PINS_26[role]
@@ -98,7 +114,8 @@ def _rieti(store, item, records):
     latest = r._grid(_raw(store, new), role, current=True)
     r._applications(latest, current=True)
     rows, _, hidden, formulas, errors, _ = r._grid(raw, role)
-    other, shapes, masked, cached, bad, _ = latest
+    other, shapes, masked, cached, bad, clean = latest
+    integers = remaining._integer_literals(clean)
     h, cols = trace["header"], trace["columns"]
     head, mapped = r._header(other, shapes, role, current=True)
     state = cols["status"]
@@ -124,8 +141,8 @@ def _rieti(store, item, records):
         field, = known
         column, opposite = ((cols["tax_code"], second) if field["role"] == "cf"
                             else (cols["vat_number"], first))
-        if (opposite in ("", None) and isinstance(field["raw"], str)
-                and rows[line][column] == field["raw"]):
+        if (opposite in ("", None) and i > h+1
+                and _verified_cell(field, column, i, same[i], rows, other, integers)):
             entries[j] = (i, column, 7, field["literal"])
     return rows, other, links, entries
 
@@ -144,6 +161,7 @@ def _projection(store, path, current, supplement):
         links[key] = dict(source=item, witness=pins["applicant"][0], rows=sorted(same.items()))
         grids[key] = rows, other
         comparison[scope] = list(groups[scope])
+
         for j, (i, number, day, code) in entries.items():
             row, record = rows[i-1], groups[scope][j]
             name = bound._display(record["name"])
@@ -172,7 +190,8 @@ def _projection(store, path, current, supplement):
         i, number, day = cells[key, code]
         if code not in peer.veto and peer.places[code] == {(key, witnesses[key][i])}:
             view.add(key, (key, i), grids[key][0][i-1], (0, number, day), True, True)
-    payload = bound._extend(store, current, view, {}, BASE, 77112, 333)
+    _require(consultation.RECEIPT == "af699cc79114e1f8d509f7eed8962c2a03c62866e37af626a668edc5f8cd4966")
+    payload = bound._extend(store, current, view, {}, consultation.RECEIPT, 95246, 413)
     return payload, links
 
 
@@ -185,9 +204,9 @@ def retain(store, path, current, supplement):
                                                 series=links, publication_approved=False))
         result.update(status="private", membership=membership, membership_reused=reused)
     count = len(payload["observations"])
-    if count > 333:
+    if count > 413:
         body = companies.encode(payload)
-        _require(343 <= count <= 333+nlinks and len(body) <= consultation.LIMIT)
+        _require(423 <= count <= 413+nlinks and len(body) <= consultation.LIMIT)
         snapshot, reused = _retain(store, payload)
         _require(snapshot == companies.digest(body))
         result.update(count=count, sha256=snapshot, bytes=len(body), reused=reused)

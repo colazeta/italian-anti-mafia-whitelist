@@ -649,6 +649,9 @@ function presencePanel(seriesKey='all',companies=null,consultations=null){
     ${presenceAuthority==='terni'&&rows.length===1&&rows[0].source_key==='terni-observed-20261221'&&
       rows[0].reference_date==='2026-12-21'&&rows[0].population_scope==='listed'&&rows[0].presences===383&&
       rows[0].sha256==='968ea88fe9c5f0e0d011fdb14982d703be2f2075ce21bda1162b33b72f58f494'?sourceBalance('terni'):''}
+    ${presenceAuthority==='rieti'&&rows.length===1&&rows[0].source_key==='rieti-observed-20261221'&&
+      rows[0].reference_date==='2026-12-21'&&rows[0].population_scope==='applicant'&&rows[0].presences===277&&
+      rows[0].sha256==='1258324a94a5f81750da4683c1fff3284c925f839cabd23b877910c46e8d996d'?sourceBalance('rieti'):''}
     ${veneziaMarkerPanel(rows,presenceAuthority)}
     <p>La Prefettura può avere pubblicato edizioni successive. <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225" target="_blank" rel="noopener">Stato dell’aggiornamento</a></p>
     <div id="company-information"></div>
@@ -1421,12 +1424,20 @@ async function fiscalCoverage(national){
       <div>Con entrambi i tipi validi<b>${fmt(270)}</b></div>
     </div>
     <p>Le categorie si sovrappongono. Un numero di undici cifre può essere un codice fiscale o una partita IVA. Le presenze possono riferirsi alla stessa impresa.</p>
+    <p><b>Partite IVA con il riscontro di Rieti · ${fmt(2250)} presenze</b><br>
+      La misura nazionale di base comprende ${fmt(2039)} presenze con partita IVA valida e nessuna di queste è di Rieti.
+      La verifica separata delle colonne di Rieti ne identifica altre 211. Alcune domande avevano già un codice valido.
+      Il totale delle presenze con almeno un codice valido resta riferito alla misura di base.</p>
     <p>${fmt(82749)} presenze hanno identificativi strutturati. A Ragusa sono stati strutturati altri 9 campi con due codici già validi. Restano 259 presenze con almeno un codice valido da strutturare nel campo originale. La struttura del campo è indipendente dalla validità del codice. Ci sono inoltre ${fmt(1852)} campi senza codice riconoscibile e 209 presenze senza campo fiscale.</p>
     <p><a href="https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52937396997/job/163894838688" rel="noopener noreferrer" target="_blank">Riscontro nazionale su 188 serie</a></p>
   </details>`;
 }
 
 function sourceBalance(key){
+  if(key==='rieti')return `<p class="q-source-balance"><b>Domande e campi fiscali</b><br>
+    Nelle 277 domande osservate il 21 dicembre 2026, 211 hanno una partita IVA formalmente valida e 67 un codice fiscale formalmente valido.
+    Le due colonne sono state verificate separatamente. Una domanda può figurare in entrambi i conteggi e non attesta un’iscrizione.
+    <a href="https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52489916426/job/162385195371" rel="noopener noreferrer" target="_blank">Riscontro delle colonne di Rieti</a></p>`;
   if(key==='ragusa')return `<p class="q-source-balance"><b>Campi fiscali</b><br>
     Tutte le 251 presenze hanno identificativi strutturati. Per 9 campi sono stati conservati entrambi i codici validi senza assegnare un tipo al numero di undici cifre.</p>`;
   if(key==='monza-e-della-brianza')return `<p class="q-source-balance"><b>Confronto fra edizioni</b><br>

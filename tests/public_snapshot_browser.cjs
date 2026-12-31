@@ -323,6 +323,8 @@ async function checkCorporateBoundary(page){
         Number(fiscalPin==='3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09'));
       if(await page.locator('#q-fiscal').count()){
         assert.match((await page.locator('#q-fiscal').textContent()).replace(/[.\s]/g,''),/82749presenze/);
+        assert.match((await page.locator('#q-fiscal').textContent()).replace(/[.\s]/g,''),/Rieti·2250presenze/);
+        assert.match(await page.locator('[data-place="rieti"] .q-source-balance').textContent(),/277 domande.*211.*67/);
         assert.match(await page.locator('[data-place="terni"] .q-source-balance').textContent(),/716[\s\S]*383/);
         assert.match(await page.locator('[data-place="vibo-valentia"] .q-source-balance').textContent(),/334[\s\S]*331/);
       }
