@@ -120,3 +120,19 @@ def test_vibo_literal_requires_exact_two_reader_case_before_folding():
         assert series._vibo_literal(raw, {raw: pairs}) is None
     invalid = code[:-1]+"Z"
     assert series._vibo_literal(invalid.casefold(), {invalid.casefold(): [(invalid, invalid)]}) is None
+
+
+def test_ragusa_keeps_both_literals_in_order_or_holds_the_complete_batch():
+    cf = "RSSMRA85T10A562S"
+    base = dict(authority_key="ragusa", source_key="ragusa-observed-20261221", population_scope="applicant")
+    rows = [dict(base, identifier_field_raw=number(i), identifiers=[number(i)]) for i in range(1, 243)]
+    for i in range(243, 252):
+        pair = [cf, number(i)] if i % 2 else [number(i), cf]
+        rows.append(dict(base, identifier_field_raw=" / ".join(pair)))
+    original = deepcopy(rows)
+    result = series._ragusa_pairs(rows)
+    assert rows == original
+    assert all(r["identifiers"] == r["identifier_field_raw"].split(" / ") for r in result[-9:])
+    for extra in (" 8", " | " + cf):
+        damaged = [*rows[:-1], dict(rows[-1], identifier_field_raw=rows[-1]["identifier_field_raw"]+extra)]
+        assert series._ragusa_pairs(damaged) == damaged
