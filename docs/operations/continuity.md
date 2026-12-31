@@ -525,3 +525,20 @@ La [misura di Ragusa](https://github.com/colazeta/italian-anti-mafia-whitelist/a
 conferma 251 campi strutturati su 251, compresi i nove doppi. Saldo
 nazionale 82.749 strutturati e 259 validi da strutturare. Nessuna nuova
 attribuzione fiscale o variazione dei valori formalmente validi.
+
+### Rieti · domande del 21 dicembre e IVA
+
+La [ricevuta di #1065](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52489916426/job/162385195371)
+distingue 211 domande con IVA valida e 67 con CF valido sulle 277 di Rieti.
+Nella [base del 31 dicembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52937396997/job/163894838688)
+Rieti ha zero IVA qualificate. La misura integrata delle sole presenze con
+IVA è 2.039 + 211 = 2.250. Non sommare ai validi complessivi, non dedurre
+l'incremento oscurato, non ricontare come recupero da fonte.
+
+Verificare il saldo in Qualità e nel registro di Rieti. Sul push approvato
+di main usare una volta `[access-dossier] [paired-requests]` rispetto alle
+413 schede già verificate su Pages (#1123). Per gli interi IVA di Rieti
+richiedere la ricevuta della prima cella e le stesse undici cifre native
+anche nell'XML della seconda edizione. Restano tutti i controlli sulle
+righe, le date, le intestazioni, la riservatezza e i conflitti. Per il
+ritiro ripristinare il client e il relativo test, omettere il marcatore.

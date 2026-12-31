@@ -746,3 +746,38 @@ def test_ragusa_independent_spacing_and_dates():
     assert _full_cells(left, words, third, cols)
     assert not _full_cells(left, words, ["TestImpresa", *third[1:]], cols)
     assert not _full_cells(left, words, [*third[:-1], "01/03/2025"], cols)
+
+
+def test_rieti_integer_requires_same_native_vat_and_both_xml_positions():
+    from fiscal_paired_requests import _verified_cell
+    code = next("1234567890"+c for c in "0123456789" if companies.valid_number("1234567890"+c))
+    assert len(code) == 11 and not code.startswith("0")
+    native = int(code)
+    field = dict(role="vat", raw=native, literal=code, cells=["C1"])
+    rows = [(None, None, native)]
+    other = [(), *rows]
+
+    def accepts(f=field, second=other, xml=None):
+        return _verified_cell(f, 2, 1, 2, rows, second, {"C2": code} if xml is None else xml)
+
+    assert accepts()
+    for changed in (dict(role="cf"), dict(literal=number(1)), dict(cells=["C2"])):
+        assert not accepts(dict(field, **changed))
+    for value in (float(native), code, native+1):
+        assert not accepts(second=[(), (None, None, value)])
+    for xml in ({}, {"C1": code}, {"C2": "0"+code}):
+        assert not accepts(xml=xml)
+
+    from fiscal_paired_requests import _Applications, RIETI, NOVARA
+    item = dict(reference_date="2026-12-21", presences=277)
+    view = _Applications({RIETI: item}, [(RIETI, NAME, code, "source_review")],
+                         {(RIETI, code): [(NAME, native)]})
+    loc = (RIETI, 1)
+    row = (NAME, None, native, datetime(2026, 12, 1))
+    view.observe(loc, row)
+    view.add(RIETI, loc, row, (0, 2, 3), True, True)
+    assert view.reason(code, {}) == "privacy_review"
+    assert not view.wanted(NOVARA, native)
+    assert not any(view.wanted(RIETI, v) for v in (native+1, float(native), code))
+    view.observe((RIETI, 2), row)
+    assert view.reason(code, {}) == "conflict_review"
