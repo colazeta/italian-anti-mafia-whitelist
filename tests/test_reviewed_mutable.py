@@ -106,3 +106,29 @@ def test_december_applicant_rows_are_not_september_totals(tmp_path, monkeypatch)
     assert batch.diagnostics["physical_rows"] == 11
     assert not batch.diagnostics["publication_approved"]
     assert not batch.diagnostics["edition_verified"]
+
+
+def test_section_labels_are_singletons_not_fixed_columns():
+    rows = [["Title"] + [""] * 6, ["Subtitle"] + [""] * 6]
+    for section, activity in rm.sheets._SECTION_ACTIVITY.items():
+        if section == "X":
+            rows.append([""] * 7)
+        rows.extend([
+            ["", "", "Sezione " + section, "", "", "", ""],
+            [activity] + [""] * 6,
+            ["RAGIONE SOCIALE", "SEDE LEGALE",
+             "SEDE SECONDARIA CON RAPPRESENTANZA IN ITALIA",
+             "PARTITA IVA" if section == "VIII" else "CODICE FISCALE/PARTITA IVA",
+             "DATA DI ISCRIZIONE", "DATA SCADENZA ISCRIZIONE", "AGGIORNAMENTO IN CORSO"],
+            ["Example", "Office", "", "00000000000", "01/01/2026", "01/01/2027", ""],
+        ])
+
+    def read_rows():
+        stream = io.StringIO()
+        csv.writer(stream).writerows(rows)
+        return list(rm._csv_rows(stream.getvalue().encode(), True, december=True))
+
+    assert [r[2]["section"] for r in read_rows()] == list(rm.sheets._SECTION_ACTIVITY)
+    rows[2][3] = "unexpected"
+    with pytest.raises(ValueError):
+        read_rows()
