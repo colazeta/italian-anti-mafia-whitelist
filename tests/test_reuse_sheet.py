@@ -83,6 +83,7 @@ def test_recompute_before_export_and_revoke(case,pair,monkeypatch,tmp_path):
     "biella-2026-12-04", "como-2026-12-01", "potenza-2026-12-13",
     "biella-2026-12-14", "como-2026-12-15", "potenza-2026-12-16", "taranto-2026-12-18",
     "biella-2026-12-14-baseline-ed46578a", "lucca-2026-12-15",
+    "lucca-2026-12-15-baseline-fffb4094",
     "como-2026-12-15-baseline-ed46578a",
     "taranto-2026-12-18-rcb6684e66ff7aa35",
 ])
@@ -119,6 +120,13 @@ def test_lucca_directory_replay_keeps_every_documentary_and_record_pin():
     assert summary["records"] == 463 and summary["sources"] == 2
     with pytest.raises(ValueError, match="Assessment no longer matches"):
         sheets.draft(replay, reviewed)
+    current = json.loads((Path("docs/publication/riuso") / moved / "verifica.json").read_bytes())
+    assert current["verification_url"] == sheets.RUN+"52929213492/job/163867643424"
+    assert current["code_revision"] == "0eae1e9d9a22e405d72ecbed3b65a404342679b2"
+    assert current["reuse_evidence"] == reviewed["reuse_evidence"]
+    assert current["reuse_sha256"] == reviewed["reuse_sha256"]
+    with pytest.raises(ValueError, match="Assessment no longer matches"):
+        sheets.draft(source, current)
     group, = reuse_queue._replay_groups([(sheets.trial_path(s), tr, {})
                                          for s, tr in ((base, source), (moved, replay))])
     assert len(group) == 2
