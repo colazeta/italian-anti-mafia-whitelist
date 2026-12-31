@@ -1,0 +1,115 @@
+"""Private check of the verified Brescia successor. Return only protected counts."""
+from collections import Counter, defaultdict
+
+from white_list_archive.publishing import companies, source_positions
+from company_index import reason
+from residual_review import detail
+
+
+def require(condition):
+    if not condition:
+        raise ValueError("Unreconciled Brescia occurrence")
+
+
+def summary(counts, expected):
+    """Suppress small cells and their complement, including the final subtotal."""
+    require(sum(counts.values()) == expected and all(type(n) is int and n >= 0 for n in counts.values()))
+    visible = {k: n for k, n in counts.items() if n >= 10}
+    rest = expected - sum(visible.values())
+    if 0 < rest < 10 and visible:
+        rest += visible.pop(min(visible, key=visible.get))
+    if rest:
+        visible["withheld"] = rest
+    return dict(checked=expected, groups=visible if expected >= 10 else {})
+
+
+def signature(item):
+    return (item["identifier"], item["form"], item["status"], item["listed"],
+            item["expiry"], item["application"], tuple(item["sections"]))
+
+
+def split(records, projection):
+    """Reconstruct corporate membership from source flags, before any name repair."""
+    variants = defaultdict(set)
+    sources = defaultdict(list)
+    for row in records:
+        number = companies._identifier(row)
+        form = companies.corporate_name(row["name"]) if number else None
+        if number:
+            variants[number].add(form[2] if form else None)
+        sources[row["source_key"]].append((row, number, form))
+
+    additional = {}
+    represented = Counter()
+    for group in projection["series"]:
+        key, day = group["key"], group["date"]
+        members = sources.pop(key)
+        require(len(members) == group["total"])
+        expected = Counter()
+        for ordinal, (row, number, form) in enumerate(members, 1):
+            require(row["reference_date"] == day)
+            if reason(row, number, form, variants[number]) == "admitted":
+                expected[((number, form[0], *detail(row)), form[1])] += 1
+                represented[(key, row["source_status"])] += 1
+            else:
+                additional[(key, day, ordinal)] = row
+        require(expected == Counter((signature(item), item["name"]) for item in group["rows"]))
+    require(not sources)
+    return represented, additional
+
+
+def check_entries(additional, entries):
+    """Consume each source ordinal once. A missing match is a hold, never a deletion."""
+    remaining = additional.copy()
+    for key, day, item in entries:
+        ordinal = int(item["position"].rsplit("/", 1)[-1])
+        locator = key, day, ordinal
+        require(locator in remaining and item["position"] == f"{key}/{day}/{ordinal}")
+        row = remaining.pop(locator)
+        status, listed, expiry, application, sections = detail(row)
+        codes = source_positions.codes(row, companies)
+        number = (codes[0]["value"] if len(codes) == len(row["identifiers"]) == 1
+                  and codes[0]["valid"] else "")
+        outcome = row.get("outcome_raw", "")
+        label = outcome if outcome.isprintable() and source_positions.OUTCOME.fullmatch(outcome) else status
+        form = source_positions.literal(row["name"], companies)
+        require(form is not None and item == dict(
+            position=f"{key}/{day}/{ordinal}", name=row["name"], form=form, status=status,
+            status_text=label, listed=listed, expiry=expiry, application=application,
+            sections=list(sections), identifier=number, source_codes=codes))
+    causes = Counter()
+    for row in remaining.values():
+        if source_positions.literal(row["name"], companies) is None:
+            causes["literal_review"] += 1
+        elif row["source_status"] not in companies.STATUS:
+            causes["status_review"] += 1
+        else:
+            causes["match_review"] += 1
+    require(len(entries) + sum(causes.values()) == len(additional))
+    return causes
+
+
+def reconcile(records, original, reviewed, names, entries):
+    represented, additional = split(records, original)
+    causes = check_entries(additional, entries)
+    require(len(additional) == 1333 and sum(represented.values()) == 1841)
+    for (key, _, _), row in additional.items():
+        represented[(key, row["source_status"])] += 1
+    require(represented == Counter({("brescia-listed", "listed"): 2048,
+                                    ("brescia-listed", "renewal_update_in_progress"): 156,
+                                    ("brescia-applicants", "pending"): 970}))
+    blanks = Counter()
+    for before, after in zip(original["series"], reviewed["series"], strict=True):
+        require((before["key"], before["date"]) == (after["key"], after["date"]))
+        require(Counter(map(signature, before["rows"])) == Counter(map(signature, after["rows"])))
+        for item in after["rows"]:
+            if not item["name"]:
+                blanks[(after["key"], after["date"], item["identifier"])] += 1
+    require(sum(blanks.values()) == 38)
+    unresolved = Counter(names)
+    require(unresolved.pop("restored", 0) + unresolved.pop("repeated", 0) == 585)
+    require(set(unresolved) <= {"mixed_marker", "unresolved_text", "multiplicity", "source_hold", "mismatch"})
+    # Never disclose the size or composition of the small complementary hold.
+    return dict(names=summary(unresolved, 38), additional_checked=len(additional),
+                additional_review_required=bool(causes), reconciled=sum(represented.values()),
+                publication_approved=False)
