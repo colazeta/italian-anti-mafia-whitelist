@@ -767,3 +767,17 @@ def test_rieti_integer_requires_same_native_vat_and_both_xml_positions():
         assert not accepts(second=[(), (None, None, value)])
     for xml in ({}, {"C1": code}, {"C2": "0"+code}):
         assert not accepts(xml=xml)
+
+    from fiscal_paired_requests import _Applications, RIETI, NOVARA
+    item = dict(reference_date="2026-12-21", presences=277)
+    view = _Applications({RIETI: item}, [(RIETI, NAME, code, "source_review")],
+                         {(RIETI, code): [(NAME, native)]})
+    loc = (RIETI, 1)
+    row = (NAME, None, native, datetime(2026, 12, 1))
+    view.observe(loc, row)
+    view.add(RIETI, loc, row, (0, 2, 3), True, True)
+    assert view.reason(code, {}) == "privacy_review"
+    assert not view.wanted(NOVARA, native)
+    assert not any(view.wanted(RIETI, v) for v in (native+1, float(native), code))
+    view.observe((RIETI, 2), row)
+    assert view.reason(code, {}) == "conflict_review"

@@ -147,6 +147,16 @@ def _rieti(store, item, records):
     return rows, other, links, entries
 
 
+class _Applications(bound._Bound):
+    """Only entries passed by the paired XML reader may bind a native VAT cell."""
+
+    def wanted(self, source, value):
+        if source == RIETI and type(value) is int:
+            pair = self.originals.get((source, value))
+            return pair is not None and pair[1] == str(value) and companies.valid_number(pair[1])
+        return super().wanted(source, value)
+
+
 def _projection(store, path, current, supplement):
     index = dossier._products(path, current)
     sources, groups, _ = dossier._selection(path, current, supplement)
@@ -174,7 +184,7 @@ def _projection(store, path, current, supplement):
             cells[key, code] = (i, number, day)
     reviews = []
     residue._pairs(targets, comparison, candidates, reviews, defaultdict(Counter))
-    view = bound._Bound(targets, reviews, originals)
+    view = _Applications(targets, reviews, originals)
     peer = dossier._Review(targets, reviews)
     view.compare(groups, index)
     for key, (rows, other) in grids.items():
