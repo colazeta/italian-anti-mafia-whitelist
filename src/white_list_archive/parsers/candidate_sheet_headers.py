@@ -7,13 +7,35 @@ import re
 from .multi_prefecture_tables import ParsedBatch, _clean, _record
 from .candidate_pdf_tables import explicit_header, eligible_header_review, _calendar
 from white_list_archive.semantic.fiscal_audit import valid_cf
+from white_list_archive.publishing.companies import valid_number
 
 NAME = "private_sheet_header_candidate"
+
+
+def _literal_token(value):
+    """Keep the original cell separately. Never infer padding or join fragments."""
+    if type(value) is int:
+        return str(value) if valid_number(str(value)) else ""
+    if not isinstance(value, str):
+        return ""
+    text = _clean(value).upper()
+    match = re.fullmatch(
+        r"(?:C\.?\s*F\.?|CODICE FISCALE|P\.?\s*I\.?\s*(?:VA)?|PARTITA IVA)"
+        r"\s*[:=-]?\s*([0-9]{11}|[A-Z0-9]{16})", text)
+    if match:
+        token = match[1]
+        return token if valid_number(token) or valid_cf(token) else ""
+    return text
 
 
 def stamp(value, authority):
     if isinstance(value, date):
         return date(value.year, value.month, value.day)
+    if isinstance(value, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            return None
     return _calendar(_clean(value), authority) if isinstance(value, str) else None
 
 
@@ -56,13 +78,17 @@ def parse(path, cfg):
                 if header:
                     active = header
                     continue
-                if not active or any(re.search("ragione sociale|denominazione|codice fiscale|partita iva",
-                                               v, re.I) for v in labels):
+                if active:
+                    _, name, fiscal, primary, expiry = active
+                    token = _literal_token(values[fiscal])
+                if not active or any(
+                    re.search("ragione sociale|denominazione|codice fiscale|partita iva", v, re.I)
+                    and not (i == fiscal and token and token != v.upper())
+                    for i, v in enumerate(labels)
+                ):
                     active = None
                     held.append((loc, "header"))
                     continue
-                _, name, fiscal, primary, expiry = active
-                token = labels[fiscal].upper()
                 start = stamp(values[primary], cfg["authority_key"])
                 end = stamp(values[expiry], cfg["authority_key"]) if expiry is not None else None
                 if (not start or (expiry is not None and (not end or end < start))
@@ -71,11 +97,11 @@ def parse(path, cfg):
                         or not any(c.isalpha() for c in labels[name])):
                     held.append((loc, "fields"))
                     continue
-                row = _record(cfg, len(rows)+1, name=labels[name], identifier_raw=labels[fiscal],
+                row = _record(cfg, len(rows)+1, name=labels[name], identifier_raw=_clean(str(values[fiscal])),
                               status="other_or_unknown", source_fields={
                                   "physical_position": loc, "primary_date_raw": str(values[primary]),
                                   "expiry_raw": str(values[expiry]) if expiry is not None else ""})
-                row.update(parser_name=NAME, parser_version="1", identifiers=[])
+                row.update(parser_name=NAME, parser_version="2", identifiers=[])
                 rows.append(row)
     finally:
         book.close()
