@@ -54,7 +54,7 @@ def _single_application_table(sheet):
             activities = [i for i, v in enumerate(labels) if re.match(r"^(attivit|settore)", v, re.I)]
             if len(offices) != 1 or len(activities) != 1:
                 return None
-            match = (index, activities[0])
+            match = (index, activities[0], offices[0])
         elif match and any(re.match(r"^(ragione sociale|denominazione|data (?:di )?iscrizione|"
                                     r"data (?:di )?presentazione|sede legale$|codice fiscale$)", v, re.I)
                            for v in labels):
@@ -126,7 +126,10 @@ def parse(path, cfg):
                     continue
                 start = stamp(values[primary], cfg["authority_key"])
                 end = stamp(values[expiry], cfg["authority_key"]) if expiry is not None else None
-                if (not start or (expiry is not None and (not end or end < start))
+                undated = (single is not None and expiry is None and values[primary] in (None, "")
+                           and bool(labels[single[2]]) and bool(_clean(values[single[1]]))
+                           and bool(checked_cell(token)))
+                if ((not start and not undated) or (expiry is not None and (not end or end < start))
                         or not (re.fullmatch("[0-9]{11}", token) or (token.isascii() and valid_cf(token)))
                         or not 1 <= len(labels[name]) <= 500 or "@" in labels[name]
                         or not any(c.isalpha() for c in labels[name])):
@@ -135,9 +138,10 @@ def parse(path, cfg):
                     continue
                 row = _record(cfg, len(rows)+1, name=labels[name], identifier_raw=_clean(str(values[fiscal])),
                               status="other_or_unknown", source_fields={
-                                  "physical_position": loc, "primary_date_raw": str(values[primary]),
+                                  "physical_position": loc, "primary_date_raw": "" if undated else str(values[primary]),
+                                  "missing_application_date": undated,
                                   "expiry_raw": str(values[expiry]) if expiry is not None else ""})
-                row.update(parser_name=NAME, parser_version="3", identifiers=[])
+                row.update(parser_name=NAME, parser_version="4", identifiers=[])
                 rows.append(row)
     finally:
         book.close()

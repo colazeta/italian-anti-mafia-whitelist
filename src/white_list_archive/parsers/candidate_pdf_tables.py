@@ -135,17 +135,19 @@ def _continuation(table, layout, authority):
     from .successor_candidates import checked_cell
     width, name, fiscal, primary, expiry = layout
     seen = set()
-    for raw in table[:3]:
+    for raw in table[:10]:
         if len(raw) != width:
             return False
         cells = [_clean(x) for x in raw]
+        if any(re.search(r"ragione sociale|denominazione|codice fiscale|data iscrizione", c, re.I) for c in cells):
+            return False
         token = checked_cell(cells[fiscal])
         start = _calendar(cells[primary], authority)
         end = _calendar(cells[expiry], authority) if expiry is not None else start
         if not (token and start and end and end >= start and any(c.isalpha() for c in cells[name])):
-            return False
+            continue
         seen.add(token)
-    return len(seen) == 3
+    return len(seen) >= 3
 
 
 def _read(pages, cfg, *, by_header=False):
@@ -206,7 +208,11 @@ def _read(pages, cfg, *, by_header=False):
                     _, name, identifier, primary, expiry = layout
                     stamp = _calendar(row[primary], cfg["authority_key"])
                     end = _calendar(row[expiry], cfg["authority_key"]) if expiry is not None else None
-                    if not stamp or (expiry is not None and (not end or end < stamp)):
+                    # Retain literal evidence for one missing date only. No repair
+                    # of malformed dates and no administrative interpretation.
+                    partial = (expiry is not None and bool(checked_cell(row[identifier]))
+                               and ((stamp and not row[expiry]) or (end and not row[primary])))
+                    if not partial and (not stamp or (expiry is not None and (not end or end < stamp))):
                         held.append((loc, "calendar"))
                         continue
                     code = row[identifier]
@@ -222,7 +228,7 @@ def _read(pages, cfg, *, by_header=False):
                     record = _record(cfg, len(records)+1, name=row[name], identifier_raw=code,
                                      status="other_or_unknown", source_fields={
                                          "physical_position": loc, "column_count": len(row),
-                                         "primary_date_raw": row[primary],
+                                         "primary_date_raw": row[primary], "partial_calendar": bool(partial),
                                          "expiry_raw": row[expiry] if expiry is not None else ""})
                     record.update(parser_name=NAME, parser_version="3" if by_header else VERSION, identifiers=[])
                     records.append(record)

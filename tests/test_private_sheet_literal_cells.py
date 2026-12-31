@@ -45,10 +45,29 @@ def test_single_application_grid_requires_one_complete_header():
     tab.append(["Example", "Office", "12345678903", "III", "01/01/2026"])
     tab.append([])
     tab.append(["Another", "Office", "12345678903", "IV", "02/01/2026"])
-    assert sheet._single_application_table(tab) == (1, 3)
+    assert sheet._single_application_table(tab) == (1, 3, 1)
     tab.append(header)
     assert sheet._single_application_table(tab) is None
     tab.delete_rows(5)
     tab["D1"] = "Unclear"
     assert sheet._single_application_table(tab) is None
     book.close()
+
+
+def test_missing_application_date_stays_unknown(tmp_path):
+    book = Workbook()
+    tab = book.active
+    tab.append(["Ragione sociale", "Sede legale", "Codice fiscale", "Settore", "Data istanza"])
+    for stamp in (None, "31/02/2026"):
+        tab.append(["Example", "Office", "12345678903", "III", stamp])
+    path = tmp_path / "input.xlsx"
+    book.save(path)
+    book.close()
+    cfg = dict(authority_key="test", authority_name="Test", source_key="test-applicants",
+               population_scope="applicant", register_key="test-ordinary", register_name="Test",
+               reference_date="", resource_url="https://example.org/input.xlsx",
+               source_page_url="https://example.org", sha256=sha256(path.read_bytes()).hexdigest())
+    batch = sheet.parse(path, cfg)
+    row, = batch.records
+    assert row["source_fields"]["missing_application_date"] and not row["application_date"]
+    assert batch.diagnostics["held_positions"] == [([1, 3], "date")]
