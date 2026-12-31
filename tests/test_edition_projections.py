@@ -19,7 +19,7 @@ def test_selected_readback():
 
 
 @pytest.mark.parametrize('pin', [versions.BRESCIA_15, versions.BRESCIA_22])
-def test_private_pipeline(monkeypatch, pin):
+def test_private_pipeline(pin):
     trial = json.loads((DATA / 'archive_trials' / (pin.stem + '.json')).read_bytes())
     # Only the corporate parser is stubbed. Real counts, synthetic observations.
     records, groups = [], []
@@ -32,9 +32,11 @@ def test_private_pipeline(monkeypatch, pin):
                            population=source['population_scope'], authority=source['authority_key'],
                            total=change['count'], rows=[dict(status=next(iter(change['statuses'])),
                                                             identifier='synthetic')]))
-    monkeypatch.setattr(projections.companies, 'project', lambda registry, changes: dict(series=groups))
+    def project(registry, changes):
+        return dict(series=groups)
+
     registry = dict(records=records)
-    build = projections.candidate(pin, trial, registry)
+    build = projections.candidate(pin, trial, registry, project=project)
     assert build.residual['corporate'] == 2
     assert build.residual['minimal'] == len(records) - 2
     assert len(build.identifiers['synthetic']) == 2
@@ -43,10 +45,10 @@ def test_private_pipeline(monkeypatch, pin):
     assert all(b'synthetic' not in raw for raw in build.exports.values())
     groups[0]['date'] = '2026-01-01'
     with pytest.raises(ValueError, match='out of sync'):
-        projections.candidate(pin, trial, registry)
+        projections.candidate(pin, trial, registry, project=project)
     records[0]['source_status'] = 'invalid'
     with pytest.raises(ValueError, match='status mismatch'):
-        projections.candidate(pin, trial, registry)
+        projections.candidate(pin, trial, registry, project=project)
 
 
 def test_missing_identifiers_are_not_join_keys():
