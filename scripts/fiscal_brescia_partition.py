@@ -89,6 +89,33 @@ def check_entries(additional, entries):
     return causes
 
 
+def classify(records, blanks):
+    """Diagnose every unrepaired occurrence without selecting a conflicting name."""
+    from white_list_archive.publishing.official_names import MIXED, parse
+    candidates = defaultdict(list)
+    for row in records:
+        key = row["source_key"], row["reference_date"], companies._identifier(row)
+        if key in blanks:
+            candidates[key].append(row)
+    result = Counter()
+    for key, count in blanks.items():
+        rows = candidates[key]
+        require(rows)
+        if len(rows) != count or len({r["name"] for r in rows}) != 1:
+            cause = "multiplicity"
+        else:
+            name = rows[0]["name"]
+            fields = parse(name, companies.FORMS)
+            if not fields:
+                cause = "mixed_marker" if MIXED.search(companies._fold(name)) else "unresolved_text"
+            elif any(reason(r, key[2], fields, {name}) != "admitted" for r in rows):
+                cause = "source_hold"
+            else:
+                cause = "mismatch"
+        result[cause] += count
+    return result
+
+
 def reconcile(records, original, reviewed, names, entries):
     represented, additional = split(records, original)
     causes = check_entries(additional, entries)
@@ -109,6 +136,7 @@ def reconcile(records, original, reviewed, names, entries):
     unresolved = Counter(names)
     require(unresolved.pop("restored", 0) + unresolved.pop("repeated", 0) == 585)
     require(set(unresolved) <= {"mixed_marker", "unresolved_text", "multiplicity", "source_hold", "mismatch"})
+    require(classify(records, blanks) == unresolved)
     # Never disclose the size or composition of the small complementary hold.
     return dict(names=summary(unresolved, 38), additional_checked=len(additional),
                 additional_review_required=bool(causes), reconciled=sum(represented.values()),
