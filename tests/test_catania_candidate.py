@@ -156,3 +156,39 @@ def test_data_like_row_without_sector_and_identifier_is_not_silently_dropped(tmp
     book.close()
     with pytest.raises(ValueError, match="Unclassified candidate row"):
         parse_candidate_xlsx(path, _config("listed"))
+
+
+def test_private_hold_is_opt_in_and_preserves_physical_rows(tmp_path):
+    path = tmp_path / "listed.xlsx"
+    _make_sheet(path, "listed")
+    book = openpyxl.load_workbook(path)
+    sheet = book.active
+    sheet["A12"] = None
+    for n in (6, 8):
+        sheet.cell(n, 1, "Fixture")
+        sheet.cell(n, 2, "Office")
+    book.save(path)
+    book.close()
+    with pytest.raises(ValueError):
+        parse_candidate_xlsx(path, _config("listed"))
+    batch = parse_candidate_xlsx(path, _config("listed"), hold_tail=True)
+    assert len(batch.records) == 2
+    assert [r["row"] for r in batch.diagnostics["held_positions"]] == [6, 8]
+    assert "incomplete_physical_coverage" in batch.diagnostics["candidate_quality_flags"]
+    assert batch.diagnostics["publication_approved"] is False
+
+
+@pytest.mark.parametrize("address,value", [("H6", "note"), ("I6", 0), ("A6", "=1+1"),
+                                            ("D7", "1"), ("A6", "RAGIONE SOCIALE")])
+def test_private_hold_rejects_mixed_signatures(tmp_path, address, value):
+    path = tmp_path / "listed.xlsx"
+    _make_sheet(path, "listed")
+    book = openpyxl.load_workbook(path)
+    sheet = book.active
+    sheet["A12"] = None
+    sheet["A6"], sheet["B6"] = "Example", "Office"
+    sheet[address] = value
+    book.save(path)
+    book.close()
+    with pytest.raises(ValueError):
+        parse_candidate_xlsx(path, _config("listed"), hold_tail=True)
