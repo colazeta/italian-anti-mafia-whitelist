@@ -105,7 +105,7 @@ def _glyph_margin(chars, role, top, bottom, keys):
     return 'glyph_inside_only' if visible else 'glyph_no_overlap'
 
 
-def _ink_at_edges(image, page, chars, role, top, bottom, keys):
+def _ink_at_edges(image, page, chars, role, top, bottom, keys, *, counts=None):
     """Look for adjacent dark pixels straddling a disputed glyph boundary."""
     from math import ceil, floor
 
@@ -116,6 +116,8 @@ def _ink_at_edges(image, page, chars, role, top, bottom, keys):
         raise ValueError('Unexpected raster scale')
     pixels = image.load()
 
+    patterns = set()
+
     def bridge(edge, lo, hi, vertical):
         scale, along = (sx, sy) if vertical else (sy, sx)
         i = round(edge * scale)
@@ -123,11 +125,20 @@ def _ink_at_edges(image, page, chars, role, top, bottom, keys):
         width, height = image.size if vertical else image.size[::-1]
         if not (0 < i < width and 0 <= start < stop <= height):
             raise ValueError('Unobservable margin')
-        for j in range(start, stop):
+        def dark(j):
             a, b = ((i-1, j), (i, j)) if vertical else ((j, i-1), (j, i))
-            if pixels[a] < 128 and pixels[b] < 128:
-                return True
-        return False
+            return pixels[a] < 128 and pixels[b] < 128
+
+        if not any(map(dark, range(start, stop))):
+            return False
+        # Extend by two PDF points along the edge on each side at 288 dpi.
+        if start < 8 or stop + 8 > height:
+            patterns.add('unobservable')
+        elif all(map(dark, range(start - 8, stop + 8))):
+            patterns.add('continuous')
+        else:
+            patterns.add('interrupted')
+        return True
 
     seen = False
     for key in keys:
@@ -147,6 +158,9 @@ def _ink_at_edges(image, page, chars, role, top, bottom, keys):
             for edge in (top, bottom):
                 if y0 < edge < y1:
                     seen |= bridge(edge, x, xx, False)
+    if seen and counts is not None:
+        pattern = next(iter(patterns)) if len(patterns) == 1 else 'mixed'
+        counts['bridge_' + pattern] += 1
     return 'raster_bridge' if seen else 'raster_no_bridge'
 
 
@@ -179,7 +193,7 @@ def _positioned(page, independent, role, number, counts, *, render=False):
             if render and margin == 'glyph_crossing':
                 if image is None:
                     image = page.to_image(resolution=288, force_mediabox=True).original.convert('L')
-                counts[_ink_at_edges(image, page, page.chars, role, y-4, bottom, different)] += 1
+                counts[_ink_at_edges(image, page, page.chars, role, y-4, bottom, different, counts=counts)] += 1
         counts['missing_name_or_city'] += int(not row['name'] or not row['municipality'])
         counts['identifier_unresolved'] += int(len(bergamo._strict_identifiers(row['identifier'])) != 1)
         counts['activity_unlabelled'] += int(not bergamo._ROMAN.match(row['activity']))
