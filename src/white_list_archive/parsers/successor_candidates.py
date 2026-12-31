@@ -158,6 +158,21 @@ def valid_number(token):
                for i, c in enumerate(token)) % 10 == 0
 
 
+def checked_cell(value):
+    """One explicit fiscal token in its own cell. No guessed or padded digits."""
+    from white_list_archive.semantic.fiscal_audit import valid_cf
+    text = _clean(value).upper()
+    plain = "".join(text.split())
+    if len(plain) == 16 and plain.isascii() and valid_cf(plain):
+        return plain
+    text = re.sub(r"^(?:C\.?\s*F\.?|CODICE FISCALE|P\.?\s*I\.?\s*(?:VA)?|PARTITA IVA)\s*[:=-]?\s*",
+                  "", text)
+    token = "".join(text.split())
+    if token.isascii() and (valid_number(token) or (len(token) == 16 and valid_cf(token))):
+        return token
+    return ""
+
+
 def ruled(table):
     """Infer a fiscal column only with repeated, independent checksum evidence."""
     from collections import defaultdict
@@ -333,13 +348,15 @@ def parse(path, cfg):
         if len(rows)+len(held) >= 15000:
             raise ValueError("Physical row bound")
         probes = codes
+        if area == "belluno":
+            probes = codes + [checked_cell(code) for code in codes]
         if area == "lucca":
             from .lucca_tables import _source_identifiers
             probes = _source_identifiers(codes[0])
         if (not name or len(name) > 500 or "@" in name or not any(c.isalpha() for c in name)
                 or not any(re.fullmatch(r"[0-9]{11}|[A-Z]{6}[0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{2}[A-Z][0-9LMNPQRSTUV]{3}[A-Z]",
                                         "".join(code.upper().split())) for code in probes)):
-            held.append((loc, "unconfirmed"))
+            held.append((loc, "missing_name" if not name else "missing_code" if not any(codes) else "unconfirmed"))
             continue
         row = _record(cfg, len(rows)+1, name=name, identifier_raw=" / ".join(codes),
                       status="other_or_unknown", source_fields=dict(physical_position=loc, fiscal_cells=codes))
