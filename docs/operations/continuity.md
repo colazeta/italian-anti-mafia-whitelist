@@ -416,3 +416,15 @@ righe intere identiche per tipo e valore, senza duplicati. La consultazione
 richiede anche data esplicita, diciture compatibili, cella fiscale univoca,
 controlli nazionali e approvazione separata del prodotto. I confronti
 non aggiungono presenze. Per sospendere omettere il secondo marcatore.
+
+### Terni · due originali di dicembre
+
+Novara e Rieti (#1110) hanno una ricevuta privata senza nuove schede.
+Per Terni usare una sola volta su main `[access-dossier] [terni-pair]`.
+Rileggere le 383 presenze e le 716 righe dalla ricevuta del 18 dicembre,
+conservare le coordinate delle isolate con identica riga il 10 dicembre.
+Per la consultazione richiedere anche sezione e intestazione concordi,
+date compatibili, stato ordinario, controlli nazionali e riservatezza.
+Restano sospese le ripetizioni. Nessun trasferimento di campi dal 10
+dicembre. La base di 333 schede rimane online fino a decisione specifica.
+Per sospendere omettere il marcatore e preservare le ricevute.

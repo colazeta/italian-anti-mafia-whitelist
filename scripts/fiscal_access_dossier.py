@@ -451,7 +451,7 @@ def _pdf(raw, pin, item, review):
     _require(tables_seen > 0)
 
 
-def _terni_hidden(raw):
+def _terni_hidden(raw, *, last=794):
     """The two existing readers already bind cell values. Check visibility separately."""
     from openpyxl.utils import range_boundaries
 
@@ -461,11 +461,11 @@ def _terni_hidden(raw):
     for col in sheet.iterfind(".//{*}col"):
         if (int(col.get("min")) <= 7 and (col.get("hidden", "0") not in ("0", "false")
                                           or float(col.get("width", "1")) <= 0)):
-            return set(range(1, 795))
+            return set(range(1, last+1))
     for merge in sheet.iterfind(".//{*}mergeCell"):
         x, y, _, bottom = range_boundaries(merge.get("ref"))
         if x <= 7:
-            hidden.update(range(y, min(794, bottom)+1))
+            hidden.update(range(y, min(last, bottom)+1))
     for row in sheet.iterfind("{*}sheetData/{*}row"):
         if row.get("hidden", "0") not in ("0", "false") or float(row.get("ht", "1")) <= 0:
             hidden.add(int(row.get("r")))
