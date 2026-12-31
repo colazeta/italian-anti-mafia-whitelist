@@ -468,7 +468,7 @@ def extract_one(job: dict, *, store, code_revision: str, progress=None) -> dict:
                 if candidate_parser.startswith("catania_candidate_"):
                     from white_list_archive.parsers.catania_candidate import parse_candidate_xlsx
                     progress["stage"] = "catania_sheet"
-                    batch = parse_candidate_xlsx(path, cfg)
+                    batch = parse_candidate_xlsx(path, dict(cfg, private_identity_tail_review=True))
                 else:
                     try:
                         progress["stage"] = "registered_reader"
@@ -559,6 +559,8 @@ def extract_one(job: dict, *, store, code_revision: str, progress=None) -> dict:
     out = {"fiscal_audit": fiscal_counts(batch.records),
            "status": "extracted_candidate_for_review", "records": len(batch.records),
            "qa_flags": flags, "private_readback": True, "publication_approved": False}
+    if candidate_parser.startswith("catania_candidate_") and batch.diagnostics.get("held_positions"):
+        out["held_grid_rows"] = len(batch.diagnostics["held_positions"])
     if candidate_parser == candidate_pdf_tables.NAME or "explicit_sheet_review" in flags or "successor_review" in flags:
         out["grid_v2_layout"] = job["authority_key"] in {"lecce", "messina", "torino", "pisa"}
         out["held_grid_rows"] = len(batch.diagnostics["held_positions"])

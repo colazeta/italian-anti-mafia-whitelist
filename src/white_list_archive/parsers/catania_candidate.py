@@ -17,7 +17,7 @@ import openpyxl
 from white_list_archive.parsers.catania_openxml import _strict_identifiers
 from white_list_archive.parsers.multi_prefecture_tables import ParsedBatch, _clean, _record
 
-VERSION = "1"
+VERSION = "2"
 PARSERS = {"listed": "catania_candidate_listed", "applicant": "catania_candidate_applicants"}
 HEADERS = {
     "listed": {
@@ -83,10 +83,19 @@ def _header_row(sheet, population: str) -> int:
     raise ValueError("Catania candidate worksheet header identity is unknown")
 
 
+def _identity_only_tail(sheet, rowno: int) -> bool:
+    """Only literal name and office, including a check beyond the mapped columns."""
+    row = [sheet.cell(rowno, col) for col in range(1, sheet.max_column + 1)]
+    return (all(cell.data_type == "s" and bool(_clean(cell.value)) for cell in row[:2])
+            and all(cell.value is None or (isinstance(cell.value, str) and not cell.value.strip())
+                    for cell in row[2:]))
+
+
 def parse_candidate_xlsx(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
     """Read all candidate rows; never infer an edition date from capture time."""
     if cfg.get("authority_key") != "catania" or cfg.get("reference_date") not in ("", None):
         raise ValueError("Catania candidate parser requires unapproved, undated source context")
+    hold_tail = cfg.get("private_identity_tail_review") is True
     population = cfg.get("population_scope")
     if population not in PARSERS or cfg.get("parser") != PARSERS[population]:
         raise ValueError("Catania candidate population/parser hypothesis is inconsistent")
@@ -102,12 +111,22 @@ def parse_candidate_xlsx(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
         start = _header_row(sheet, population) + 1
         width = 8 if population == "listed" else 7
         records = []
+        held = []
         flags = Counter()
         sectors_total = 0
         for rowno in range(start, sheet.max_row + 1):
             raw = [sheet.cell(rowno, col + 1).value for col in range(width)]
             name, office, secondary, sector, identifier = raw[:5]
             name_text, id_text, sector_text = _clean(name), _clean(identifier), _clean(sector)
+            if hold_tail and population == "listed":
+                if name_text.upper() == "RAGIONE SOCIALE":
+                    raise ValueError("Unexpected repeated source header within candidate data")
+                if records and not sector_text and not id_text and _identity_only_tail(sheet, rowno):
+                    held.append({"sheet": sheet.title, "row": rowno, "reason": "identity_only_tail"})
+                    continue
+                if held and any(_clean(sheet.cell(rowno, col).value)
+                                for col in range(1, sheet.max_column + 1)):
+                    raise ValueError("Ambiguous row is not a terminal identity-only block")
             # Blank/formatting-only rows and explanatory footers have no
             # complete company signature. Never silently skip a data-like row
             # with just one of the two mandatory semantic anchors.
@@ -198,7 +217,11 @@ def parse_candidate_xlsx(path: Path, cfg: dict[str, Any]) -> ParsedBatch:
             "formula_without_cached_date", "unclassified_status_notes",
             "unclassified_source_outcomes"
         ) if flags[k]]
+        if held:
+            detected.append("incomplete_physical_coverage")
+            flags["held_identity_only_rows"] = len(held)
         return ParsedBatch(records=records, diagnostics={
+            **({"held_positions": held, "held": held} if held else {}),
             "parser": cfg["parser"], "parser_version": VERSION,
             "public_records": len(records), "sector_rows": sectors_total,
             "dropped_date_rows": 0,
