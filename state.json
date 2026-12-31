@@ -647715,11 +647715,11 @@
     },
     "lucca": {
       "authority_key": "lucca",
-      "checked_at": "2026-12-30T22:05:26.733587+00:00",
+      "checked_at": "2026-12-31T10:25:12.735175+00:00",
       "status": "changed",
       "mode": "capture",
       "requested_mode": "capture",
-      "last_successful_check_at": "2026-12-30T22:05:26.733587+00:00",
+      "last_successful_check_at": "2026-12-31T10:25:12.735175+00:00",
       "requests": 10,
       "changed_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/lucca/elenco-imprese-iscritte-e-richiedenti",
@@ -647729,15 +647729,15 @@
       "new_urls": [],
       "captured_urls": [
         "https://prefettura.interno.gov.it/it/prefetture/lucca/elenco-imprese-iscritte-e-richiedenti",
+        "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-imprese-richiedenti-agg-l-40-del-2020-al-18-dicembre-2026.pdf",
+        "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-imprese-iscritte-agg-l-40-del-2020-al-29-dicembre-2026.pdf",
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-09/elenco-imprese-richiedenti-agg-l-40-del-2020-al-08-settembre-2026.pdf",
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-09/elenco-imprese-iscritte-agg-l-40-del-2020-al-11-settembre-2026.pdf",
         "https://prefettura.interno.gov.it/it/prefetture/lucca/evidenza/white-list",
         "https://prefettura.interno.gov.it/it/prefetture/lucca/iscrizione-alla-white-list-provinciale",
         "https://prefettura.interno.gov.it/sites/default/files/51/2024-09/mod-h-comunicazione_interesse_a_permanere_elenco-societperc.e0_estera_con_sede_secondaria_in_italia-at.doc",
         "https://prefettura.interno.gov.it/sites/default/files/51/2024-09/mod-g-comunicazione_interesse_a_permanere_elenco-societperc.e0-at_0.doc",
-        "https://prefettura.interno.gov.it/sites/default/files/51/2024-09/mod-f-comunicazione_interesse_a_permanere_elenco_ditta_individuale-at.doc",
-        "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-imprese-richiedenti-agg-l-40-del-2020-al-18-dicembre-2026.pdf",
-        "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-imprese-iscritte-agg-l-40-del-2020-al-29-dicembre-2026.pdf"
+        "https://prefettura.interno.gov.it/sites/default/files/51/2024-09/mod-f-comunicazione_interesse_a_permanere_elenco_ditta_individuale-at.doc"
       ],
       "document_observations": {
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-10/elenco-imprese-richiedenti-agg-l-40-del-2020-al-26-ottobre-26.pdf": {
@@ -647753,17 +647753,17 @@
         "https://prefettura.interno.gov.it/sites/default/files/51/2024-09/mod-f-comunicazione_interesse_a_permanere_elenco_ditta_individuale-at.doc": {
           "first_seen_at": "2026-11-13T22:48:47.971538+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/lucca/iscrizione-alla-white-list-provinciale",
-          "last_seen_at": "2026-12-30T22:05:26.733587+00:00"
+          "last_seen_at": "2026-12-31T10:25:12.735175+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/51/2024-09/mod-g-comunicazione_interesse_a_permanere_elenco-societperc.e0-at_0.doc": {
           "first_seen_at": "2026-11-13T22:48:47.971538+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/lucca/iscrizione-alla-white-list-provinciale",
-          "last_seen_at": "2026-12-30T22:05:26.733587+00:00"
+          "last_seen_at": "2026-12-31T10:25:12.735175+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/51/2024-09/mod-h-comunicazione_interesse_a_permanere_elenco-societperc.e0_estera_con_sede_secondaria_in_italia-at.doc": {
           "first_seen_at": "2026-11-13T22:48:47.971538+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/lucca/iscrizione-alla-white-list-provinciale",
-          "last_seen_at": "2026-12-30T22:05:26.733587+00:00"
+          "last_seen_at": "2026-12-31T10:25:12.735175+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-11/elenco-imprese-iscritte-agg-l-40-del-2020-al-17-novembre-2026.pdf": {
           "first_seen_at": "2026-11-17T13:36:56.104812+00:00",
@@ -647788,12 +647788,12 @@
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-imprese-iscritte-agg-l-40-del-2020-al-29-dicembre-2026.pdf": {
           "first_seen_at": "2026-12-29T12:40:26.269932+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/lucca/elenco-imprese-iscritte-e-richiedenti",
-          "last_seen_at": "2026-12-30T22:05:26.733587+00:00"
+          "last_seen_at": "2026-12-31T10:25:12.735175+00:00"
         },
         "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-imprese-richiedenti-agg-l-40-del-2020-al-18-dicembre-2026.pdf": {
           "first_seen_at": "2026-12-29T12:40:26.269932+00:00",
           "landing_page": "https://prefettura.interno.gov.it/it/prefetture/lucca/elenco-imprese-iscritte-e-richiedenti",
-          "last_seen_at": "2026-12-30T22:05:26.733587+00:00"
+          "last_seen_at": "2026-12-31T10:25:12.735175+00:00"
         }
       },
       "discovered_documents": [
@@ -647806,22 +647806,22 @@
       "external_links_for_review": [],
       "pending_urls": [],
       "pending_queue": [],
-      "cycle_started_at": "2026-12-30T22:05:26.733587+00:00",
+      "cycle_started_at": "2026-12-31T10:25:12.735175+00:00",
       "errors": [],
       "resources": {
         "https://prefettura.interno.gov.it/it/prefetture/lucca/elenco-imprese-iscritte-e-richiedenti": {
-          "sha256": "edb491d938f30c8b6b9fde3d6ac8985a5621a7fb909cee4c6dd192c0b10ea661",
+          "sha256": "add7348e193483be8435e9d16e4e892b7f8b563fcf5a69ef4eea66171a3ae7dd",
           "byte_size": 79497,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/lucca/elenco-imprese-iscritte-e-richiedenti",
-          "etag": "\"1798668327-gzip\"",
-          "last_modified": "Wed, 30 Dec 2026 22:05:27 GMT",
-          "last_checked_at": "2026-12-30T22:05:26.733587+00:00",
+          "etag": "\"1798712416-gzip\"",
+          "last_modified": "Thu, 31 Dec 2026 10:20:16 GMT",
+          "last_checked_at": "2026-12-31T10:25:12.735175+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "edb491d938f30c8b6b9fde3d6ac8985a5621a7fb909cee4c6dd192c0b10ea661",
+          "archived_sha256": "add7348e193483be8435e9d16e4e892b7f8b563fcf5a69ef4eea66171a3ae7dd",
           "capture_ids": [
-            "5b87afb3-d11d-49a3-8acc-991ef0d2d861"
+            "d22fb2aa-95cf-4d09-9e79-c5a621fd71f1"
           ],
           "capture_history": [
             {
@@ -648933,6 +648933,16 @@
               "captured_at": "2026-12-30T22:05:28.214075+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "d22fb2aa-95cf-4d09-9e79-c5a621fd71f1",
+              "source_key": "lucca-robot-discovery",
+              "sha256": "add7348e193483be8435e9d16e4e892b7f8b563fcf5a69ef4eea66171a3ae7dd",
+              "byte_size": 79497,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-31T10:25:13.410010+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -648943,14 +648953,14 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-09/elenco-imprese-iscritte-agg-l-40-del-2020-al-11-settembre-2026.pdf",
           "etag": "\"81eca-65b82c61b054a\"",
           "last_modified": "Tue, 15 Sep 2026 10:11:27 GMT",
-          "last_checked_at": "2026-12-30T22:05:26.733587+00:00",
+          "last_checked_at": "2026-12-31T10:25:12.735175+00:00",
           "role": "source",
           "source_keys": [
             "lucca-listed"
           ],
           "archived_sha256": "d5a0f11c68a0a3dfb01d10b30f35130c7899795bb46e0239226ad5ea575b5c67",
           "capture_ids": [
-            "c54e7794-d212-45eb-8c75-5920c601272b"
+            "e176a65f-41fb-4119-9397-cfa13ac27e44"
           ],
           "capture_history": [
             {
@@ -650202,6 +650212,16 @@
               "captured_at": "2026-12-30T22:05:33.900049+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "e176a65f-41fb-4119-9397-cfa13ac27e44",
+              "source_key": "lucca-listed",
+              "sha256": "d5a0f11c68a0a3dfb01d10b30f35130c7899795bb46e0239226ad5ea575b5c67",
+              "byte_size": 532170,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-31T10:25:25.556858+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -650212,14 +650232,14 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-09/elenco-imprese-richiedenti-agg-l-40-del-2020-al-08-settembre-2026.pdf",
           "etag": "\"2bcaa-65b82c9dc7247\"",
           "last_modified": "Tue, 15 Sep 2026 10:12:30 GMT",
-          "last_checked_at": "2026-12-30T22:05:26.733587+00:00",
+          "last_checked_at": "2026-12-31T10:25:12.735175+00:00",
           "role": "source",
           "source_keys": [
             "lucca-applicants"
           ],
           "archived_sha256": "fd9cdc163e09c411ce5fd1f716d85811a15503f3527ac0f5abdaec909de4f084",
           "capture_ids": [
-            "48c332bf-d117-4a06-ab86-25f254d99753"
+            "ac1cc2f7-32d4-4f36-90e0-1b300b4f4a60"
           ],
           "capture_history": [
             {
@@ -651471,22 +651491,32 @@
               "captured_at": "2026-12-30T22:05:30.842949+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "ac1cc2f7-32d4-4f36-90e0-1b300b4f4a60",
+              "source_key": "lucca-applicants",
+              "sha256": "fd9cdc163e09c411ce5fd1f716d85811a15503f3527ac0f5abdaec909de4f084",
+              "byte_size": 179370,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-31T10:25:23.137010+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/lucca/evidenza/white-list": {
-          "sha256": "05ac8aafcb5d4e0a342f33a79b6c6020cd924d6462a47621e49ef8bc6807e8fa",
+          "sha256": "664c4209bccd87481a2647aac06dbfe2882625d8c6b30058daf779323581c74f",
           "byte_size": 109573,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/lucca/evidenza/white-list",
-          "etag": "\"1798668336-gzip\"",
-          "last_modified": "Wed, 30 Dec 2026 22:05:36 GMT",
-          "last_checked_at": "2026-12-30T22:05:26.733587+00:00",
+          "etag": "\"1798712727-gzip\"",
+          "last_modified": "Thu, 31 Dec 2026 10:25:27 GMT",
+          "last_checked_at": "2026-12-31T10:25:12.735175+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "05ac8aafcb5d4e0a342f33a79b6c6020cd924d6462a47621e49ef8bc6807e8fa",
+          "archived_sha256": "664c4209bccd87481a2647aac06dbfe2882625d8c6b30058daf779323581c74f",
           "capture_ids": [
-            "b1b2f05d-c49b-4ce9-a54a-c8502eea33f9"
+            "fa2ca02b-3588-409a-b803-763804f07221"
           ],
           "capture_history": [
             {
@@ -652638,22 +652668,32 @@
               "captured_at": "2026-12-30T22:05:37.132309+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "fa2ca02b-3588-409a-b803-763804f07221",
+              "source_key": "lucca-robot-discovery",
+              "sha256": "664c4209bccd87481a2647aac06dbfe2882625d8c6b30058daf779323581c74f",
+              "byte_size": 109573,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-31T10:25:28.727613+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
         "https://prefettura.interno.gov.it/it/prefetture/lucca/iscrizione-alla-white-list-provinciale": {
-          "sha256": "3d8584c9e0e8edba064d76c4e95fea603ad18021b711690206e637e74907ec0e",
+          "sha256": "18deef91582e9dbf199ee58fc0d36d159a83afa08cd021c3114a9add249a506f",
           "byte_size": 104932,
           "content_type": "text/html",
           "resolved_url": "https://prefettura.interno.gov.it/it/prefetture/lucca/iscrizione-alla-white-list-provinciale",
-          "etag": "\"1798668339-gzip\"",
-          "last_modified": "Wed, 30 Dec 2026 22:05:39 GMT",
-          "last_checked_at": "2026-12-30T22:05:26.733587+00:00",
+          "etag": "\"1798712730-gzip\"",
+          "last_modified": "Thu, 31 Dec 2026 10:25:30 GMT",
+          "last_checked_at": "2026-12-31T10:25:12.735175+00:00",
           "role": "landing",
           "source_keys": [],
-          "archived_sha256": "3d8584c9e0e8edba064d76c4e95fea603ad18021b711690206e637e74907ec0e",
+          "archived_sha256": "18deef91582e9dbf199ee58fc0d36d159a83afa08cd021c3114a9add249a506f",
           "capture_ids": [
-            "f48159d1-1078-4d50-899e-023a5798b2b4"
+            "a96e5819-e63a-4d61-8e91-e7ef5ec26322"
           ],
           "capture_history": [
             {
@@ -653775,6 +653815,16 @@
               "captured_at": "2026-12-30T22:05:40.635343+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "a96e5819-e63a-4d61-8e91-e7ef5ec26322",
+              "source_key": "lucca-robot-discovery",
+              "sha256": "18deef91582e9dbf199ee58fc0d36d159a83afa08cd021c3114a9add249a506f",
+              "byte_size": 104932,
+              "content_type": "text/html; charset=UTF-8",
+              "captured_at": "2026-12-31T10:25:31.576354+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -653785,12 +653835,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/51/2024-09/mod-f-comunicazione_interesse_a_permanere_elenco_ditta_individuale-at.doc",
           "etag": "\"8200-6217313a39051\"",
           "last_modified": "Fri, 06 Sep 2024 13:06:34 GMT",
-          "last_checked_at": "2026-12-30T22:05:26.733587+00:00",
+          "last_checked_at": "2026-12-31T10:25:12.735175+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "1461b78d9709b912f0971c3e225813739688dd698754ca8753fbb0d4702f99db",
           "capture_ids": [
-            "fd34fcac-c4bf-44f5-972a-6504727500d6"
+            "50b86d99-2820-49b8-a256-ceb6db9ab9a8"
           ],
           "capture_history": [
             {
@@ -655032,6 +655082,16 @@
               "captured_at": "2026-12-30T22:05:47.961406+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "50b86d99-2820-49b8-a256-ceb6db9ab9a8",
+              "source_key": "lucca-robot-discovery",
+              "sha256": "1461b78d9709b912f0971c3e225813739688dd698754ca8753fbb0d4702f99db",
+              "byte_size": 33280,
+              "content_type": "application/msword",
+              "captured_at": "2026-12-31T10:25:36.956951+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -655042,12 +655102,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/51/2024-09/mod-g-comunicazione_interesse_a_permanere_elenco-societperc.e0-at_0.doc",
           "etag": "\"8400-621731790dfae\"",
           "last_modified": "Fri, 06 Sep 2024 13:07:40 GMT",
-          "last_checked_at": "2026-12-30T22:05:26.733587+00:00",
+          "last_checked_at": "2026-12-31T10:25:12.735175+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "567f1fcc2283cd8c2815e3f7e17a1181390e57c45b869640a34ca41f65d74b28",
           "capture_ids": [
-            "d494e694-80e2-4ceb-8732-d2b487c84a67"
+            "8d1963df-12e3-4464-98ea-cdfa14b1fe1a"
           ],
           "capture_history": [
             {
@@ -656289,6 +656349,16 @@
               "captured_at": "2026-12-30T22:05:45.452577+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "8d1963df-12e3-4464-98ea-cdfa14b1fe1a",
+              "source_key": "lucca-robot-discovery",
+              "sha256": "567f1fcc2283cd8c2815e3f7e17a1181390e57c45b869640a34ca41f65d74b28",
+              "byte_size": 33792,
+              "content_type": "application/msword",
+              "captured_at": "2026-12-31T10:25:35.182864+00:00",
+              "reference_date": null,
+              "http_status": 200
             }
           ]
         },
@@ -656299,12 +656369,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/51/2024-09/mod-h-comunicazione_interesse_a_permanere_elenco-societperc.e0_estera_con_sede_secondaria_in_italia-at.doc",
           "etag": "\"8400-6217313a47ab1\"",
           "last_modified": "Fri, 06 Sep 2024 13:06:34 GMT",
-          "last_checked_at": "2026-12-30T22:05:26.733587+00:00",
+          "last_checked_at": "2026-12-31T10:25:12.735175+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "ca9b277e390b9ad060e49463151cf7474b4aaa4809ffe41f686f45c62a595cff",
           "capture_ids": [
-            "df77b185-9917-45d5-8304-de2408c7acee"
+            "2e7a82e8-4785-4e81-b0ac-3f251fda6c2a"
           ],
           "capture_history": [
             {
@@ -657544,6 +657614,16 @@
               "byte_size": 33792,
               "content_type": "application/msword",
               "captured_at": "2026-12-30T22:05:43.002915+00:00",
+              "reference_date": null,
+              "http_status": 200
+            },
+            {
+              "capture_id": "2e7a82e8-4785-4e81-b0ac-3f251fda6c2a",
+              "source_key": "lucca-robot-discovery",
+              "sha256": "ca9b277e390b9ad060e49463151cf7474b4aaa4809ffe41f686f45c62a595cff",
+              "byte_size": 33792,
+              "content_type": "application/msword",
+              "captured_at": "2026-12-31T10:25:33.444925+00:00",
               "reference_date": null,
               "http_status": 200
             }
@@ -660012,12 +660092,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-imprese-richiedenti-agg-l-40-del-2020-al-18-dicembre-2026.pdf",
           "etag": "\"31ffa-663c3d2b03026\"",
           "last_modified": "Tue, 29 Dec 2026 11:09:24 GMT",
-          "last_checked_at": "2026-12-30T22:05:26.733587+00:00",
+          "last_checked_at": "2026-12-31T10:25:12.735175+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "89d23b2c721b2967c688f6f0e47d0d4a143d37f94a87c3957937936b8a93d08f",
           "capture_ids": [
-            "cc716e57-206f-425e-b3c2-bb230c3ee6be"
+            "bb777dc5-797b-4a35-858a-eb5ed5b1a56a"
           ],
           "capture_history": [
             {
@@ -660059,6 +660139,30 @@
               "captured_at": "2026-12-30T22:05:50.475321+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "bb777dc5-797b-4a35-858a-eb5ed5b1a56a",
+              "source_key": "lucca-robot-discovery",
+              "sha256": "89d23b2c721b2967c688f6f0e47d0d4a143d37f94a87c3957937936b8a93d08f",
+              "byte_size": 204794,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-31T10:25:15.944591+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "195137da-ebcf-41ca-9343-aa28db58f788",
+              "source_key": "lucca-applicants",
+              "sha256": "89d23b2c721b2967c688f6f0e47d0d4a143d37f94a87c3957937936b8a93d08f",
+              "byte_size": 204794,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-31T10:25:17.304702+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-31T10:25:12.735175+00:00",
+              "population_scope": "applicant"
             }
           ]
         },
@@ -660069,12 +660173,12 @@
           "resolved_url": "https://prefettura.interno.gov.it/sites/default/files/0/2026-12/elenco-imprese-iscritte-agg-l-40-del-2020-al-29-dicembre-2026.pdf",
           "etag": "\"847e6-663c3cf348689\"",
           "last_modified": "Tue, 29 Dec 2026 11:08:26 GMT",
-          "last_checked_at": "2026-12-30T22:05:26.733587+00:00",
+          "last_checked_at": "2026-12-31T10:25:12.735175+00:00",
           "role": "candidate",
           "source_keys": [],
           "archived_sha256": "0d7503038cd01ecfd2a98af3dcbe2aadff4153fde44251a4307709ead955aefc",
           "capture_ids": [
-            "4662cc6d-4758-48cb-8988-d704d8d9c7fb"
+            "0584f1ea-78db-4dec-a356-516f1f804209"
           ],
           "capture_history": [
             {
@@ -660116,13 +660220,37 @@
               "captured_at": "2026-12-30T22:05:53.442759+00:00",
               "reference_date": null,
               "http_status": 200
+            },
+            {
+              "capture_id": "0584f1ea-78db-4dec-a356-516f1f804209",
+              "source_key": "lucca-robot-discovery",
+              "sha256": "0d7503038cd01ecfd2a98af3dcbe2aadff4153fde44251a4307709ead955aefc",
+              "byte_size": 542694,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-31T10:25:19.437101+00:00",
+              "reference_date": null,
+              "http_status": 200
+            }
+          ],
+          "reviewed_capture_history": [
+            {
+              "capture_id": "8b95bd44-6fac-4fee-87a8-d06b8af78e24",
+              "source_key": "lucca-listed",
+              "sha256": "0d7503038cd01ecfd2a98af3dcbe2aadff4153fde44251a4307709ead955aefc",
+              "byte_size": 542694,
+              "content_type": "application/pdf",
+              "captured_at": "2026-12-31T10:25:20.723498+00:00",
+              "reference_date": null,
+              "http_status": 200,
+              "checked_at": "2026-12-31T10:25:12.735175+00:00",
+              "population_scope": "listed"
             }
           ]
         }
       },
-      "population_mapping_reviewed": false,
+      "population_mapping_reviewed": true,
       "publication_approved": false,
-      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52849152845"
+      "run_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52947577270"
     },
     "oristano": {
       "authority_key": "oristano",

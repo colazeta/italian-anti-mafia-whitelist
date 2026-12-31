@@ -1,14 +1,14 @@
 # White List antimafia · controllo nazionale
 
-[2026-12-30T22:27:54+00:00](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52849152845) · [public-data-51875676598-1](https://github.com/colazeta/italian-anti-mafia-whitelist/tree/830ca409a3995ed2327d16812a6be31269891d2a) · [Dati e impronte](qualita.json) · [Serie storica](indicatori.csv)
+[2026-12-31T10:26:20+00:00](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52947577270) · [public-data-51875676598-1](https://github.com/colazeta/italian-anti-mafia-whitelist/tree/12f68db475efe4f505f617a6101e241824043be9) · [Dati e impronte](qualita.json) · [Serie storica](indicatori.csv)
 
-**85.088 presenze** · 80.022 schede · 80.002 denominazioni visibili · 20 schede senza nome · 5.066 minimizzate.
+**85.088 presenze** · 80.141 schede · 80.121 denominazioni visibili · 20 schede senza nome · 4.947 minimizzate.
 
-5066 minimizzate nelle serie documentali e 0 nelle serie nazionali. Le presenze possono riferirsi alla stessa impresa.
+4947 minimizzate nelle serie documentali e 0 nelle serie nazionali. Le presenze possono riferirsi alla stessa impresa.
 
 | Misura | Riscontro |
 |---|---:|
-| Autorità con presenze / con schede | 106 / 96 su 106 |
+| Autorità con presenze / con schede | 106 / 98 su 106 |
 | Controlli completi nelle ultime 24 ore | 105 su 106 |
 | Autorità con regimi censiti | 102 su 106 |
 | Integrale certificata / parziale / assente / non verificabile | 0 / 101 / 0 / 5 |
@@ -46,17 +46,17 @@ Prima i controlli incompleti, poi le fonti da chiarire e i residui in ordine cre
 | [verbano-cusio-ossola](https://prefettura.interno.gov.it/it/prefetture/verbano-cusio-ossola/evidenza/white-list) | changed | parziale | 1/1 | 73 | 0 | 0 | 73 | fonti, perimetro, schede |
 | [la-spezia](https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-hanno-richiesto-iscrizione-alla-white-list) · [2](https://prefettura.interno.gov.it/it/prefetture/spezia/elenco-ditte-iscritte-alla-white-list) · [3](https://prefettura.interno.gov.it/it/prefetture/spezia/evidenza/white-list) | changed | parziale | 2/2 | 78 | 0 | 0 | 78 | fonti, perimetro, schede, variante allo stesso URL |
 | [sondrio](https://prefettura.interno.gov.it/it/prefetture/sondrio/evidenza/white-list) | changed | parziale | 0/2 | 159 | 28 | 0 | 131 | fonti, perimetro, originali, schede |
+| [monza-e-della-brianza](https://prefettura.interno.gov.it/it/prefetture/monza-e-brianza/evidenza/white-list) | changed | parziale | 2/2 | 165 | 30 | 0 | 135 | fonti, perimetro, schede, percorso da verificare |
 | [varese](https://prefettura.interno.gov.it/it/prefetture/varese/evidenza/white-list) | changed | parziale | 0/1 | 199 | 43 | 0 | 156 | fonti, perimetro, originali, schede |
 | [verona](https://prefettura.interno.gov.it/it/prefetture/verona/evidenza/white-list) · [2](https://prefettura.interno.gov.it/it/prefetture/verona/white-list-elenco-imprese-iscritte) · [3](https://prefettura.interno.gov.it/it/prefetture/verona/white-list-elenco-imprese-richiedenti-iscrizione) | changed | parziale | 1/1 | 214 | 53 | 0 | 161 | fonti, perimetro, schede |
-| [monza-e-della-brianza](https://prefettura.interno.gov.it/it/prefetture/monza-e-brianza/evidenza/white-list) | changed | parziale | 2/2 | 165 | 0 | 0 | 165 | fonti, perimetro, schede, percorso da verificare |
 | [oristano](https://prefettura.interno.gov.it/it/prefetture/oristano/evidenza/white-list) · [2](https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-iscritte) · [3](https://prefettura.interno.gov.it/it/prefetture/oristano/white-list-elenco-imprese-richiedenti-iscrizione) | changed | parziale | 2/2 | 302 | 125 | 0 | 177 | fonti, perimetro, schede |
 | [latina](https://prefettura.interno.gov.it/it/prefetture/latina/evidenza/white-list) | changed | parziale | 2/2 | 243 | 49 | 0 | 194 | fonti, perimetro, schede |
+| [ragusa](https://prefettura.interno.gov.it/it/prefetture/ragusa/elenco-imprese-hanno-chiesto-liscrizione-white-list) · [2](https://prefettura.interno.gov.it/it/prefetture/ragusa/evidenza/white-list) · [3](https://prefettura.interno.gov.it/it/prefetture/ragusa/white-list-elenco-imprese-iscritte) | changed | parziale | 1/2 | 251 | 50 | 0 | 201 | fonti, perimetro, originali, schede |
 | [mantova](https://prefettura.interno.gov.it/it/prefetture/mantova/evidenza/white-list) | changed | parziale | 2/2 | 266 | 24 | 0 | 242 | fonti, perimetro, schede |
-| [ragusa](https://prefettura.interno.gov.it/it/prefetture/ragusa/elenco-imprese-hanno-chiesto-liscrizione-white-list) · [2](https://prefettura.interno.gov.it/it/prefetture/ragusa/evidenza/white-list) · [3](https://prefettura.interno.gov.it/it/prefetture/ragusa/white-list-elenco-imprese-iscritte) | changed | parziale | 1/2 | 251 | 0 | 0 | 251 | fonti, perimetro, originali, schede |
 | [novara](https://prefettura.interno.gov.it/it/prefetture/novara/evidenza/white-list) | changed | parziale | 2/2 | 254 | 0 | 0 | 254 | fonti, perimetro, schede, percorso da verificare |
 | [rieti](https://prefettura.interno.gov.it/it/prefetture/rieti/evidenza/white-list) | changed | parziale | 1/1 | 277 | 0 | 0 | 277 | fonti, perimetro, schede, percorso da verificare |
+| [vibo-valentia](https://prefettura.interno.gov.it/it/prefetture/vibo-valentia/evidenza/white-list) | changed | parziale | 2/2 | 334 | 55 | 0 | 279 | fonti, perimetro, schede |
 | [rovigo](https://prefettura.interno.gov.it/it/prefetture/rovigo/evidenza/white-list) | changed | parziale | 2/2 | 327 | 31 | 0 | 296 | fonti, perimetro, schede, percorso da verificare |
-| [vibo-valentia](https://prefettura.interno.gov.it/it/prefetture/vibo-valentia/evidenza/white-list) | changed | parziale | 2/2 | 334 | 16 | 0 | 318 | fonti, perimetro, schede |
 | [vicenza](https://prefettura.interno.gov.it/it/prefetture/vicenza/evidenza/white-list) | changed | parziale | 2/2 | 360 | 38 | 0 | 322 | fonti, perimetro, schede |
 | [savona](https://prefettura.interno.gov.it/it/prefetture/savona/evidenza/white-list) | changed | parziale | 2/2 | 466 | 134 | 0 | 332 | fonti, perimetro, schede |
 | [terni](https://prefettura.interno.gov.it/it/prefetture/terni/evidenza/white-list) | changed | parziale | 1/1 | 383 | 0 | 0 | 383 | fonti, perimetro, schede |
