@@ -97,6 +97,12 @@ class _Workbook(BytesIO):
 
 
 def _positions(raw, cfg, rows):
+    members = _reviewed_members(raw, cfg, rows)
+    _require(len(members) == PINS[cfg["source_key"]][1])
+    return members
+
+
+def _reviewed_members(raw, cfg, rows):
     listed = cfg["population_scope"] == "listed"
     parse = reader._listed_batch if listed else reader._applicant_batch
     audit = {}
@@ -116,8 +122,7 @@ def _positions(raw, cfg, rows):
         for n, section in zip(positions, sections, strict=True):
             _require(type(n) is int and n > 0 and n not in members)
             members[n] = (section, original)
-    _require(len(members) == PINS[cfg["source_key"]][1]
-             == batch.diagnostics["sector_rows" if listed else "source_rows"])
+    _require(len(members) == batch.diagnostics["sector_rows" if listed else "source_rows"])
     return members
 
 
@@ -291,7 +296,21 @@ def _header(indexes, values, n, nodes, sheet, saved, shared):
     return name, field, heading
 
 
-def _read(raw, cfg, members):
+def _name_anchor(record, header, n, nodes, sheet, saved, shared):
+    name, field, heading = header
+    if not heading or name == field:
+        return False
+    if (name == "C" and record["population_scope"] == "listed"
+            and not _clean(saved[f"C{n}"].value) and not _clean(saved[f"B{n}"].value)):
+        name = "A"
+    ref = f"{name}{n}"
+    if name == field or display._visibility(sheet, ref) in ("merged", "hidden"):
+        return False
+    value = _literal(ref, nodes, sheet, saved, shared)
+    return bool(value and _clean(value) == record["name"])
+
+
+def _read(raw, cfg, members, *, names_only=False):
     listed = cfg["population_scope"] == "listed"
     facts = defaultdict(list)
     with closing(openpyxl.load_workbook(BytesIO(raw), keep_links=False)) as book, \
@@ -333,7 +352,10 @@ def _read(raw, cfg, members):
             group_section, record = members[n]
             _require(group_section == section and header is not None)
             seen.add(n)
-            if record["identifier_field_raw"] and not record["identifiers"]:
+            if names_only:
+                facts[record["record_locator"]].append(
+                    _name_anchor(record, header, n, nodes, sheet, saved, shared))
+            elif record["identifier_field_raw"] and not record["identifiers"]:
                 facts[record["record_locator"]].append(
                     _fact(record, header, row, nodes, sheet, saved, shared, cols, styles))
         expected = list(reader._EXPECTED_SECTIONS) if listed else [None]
