@@ -985,7 +985,7 @@ async function checkCorporateBoundary(page){
         const marker=page.locator('#venezia-marker-evidence');
         const newer=page.locator('#newer-presence-edition');
         if(['brescia','brindisi','biella','como','taranto'].includes(key)){
-          assert.equal(await newer.count(),1);
+          assert.equal(await newer.count(),1,key);
           const csv=decodeURIComponent((await newer.locator('[download]').getAttribute('href')).split(',').slice(1).join(','));
           assert.equal(csv.trim().split('\n').length,2);
           assert.equal(csv.split('\n')[1].split(',')[0],key);
@@ -995,7 +995,7 @@ async function checkCorporateBoundary(page){
           }
         }else assert.equal(await newer.count(),0);
         if(key==='brescia'){
-          const selected=await page.locator('#national-sources').textContent();
+          const selected=await page.locator('#national-sources details.national-sources').textContent();
           assert.match(selected,/2\.?011 iscritte · 180 aggiornamenti in corso · 996 domande/);
           assert.doesNotMatch(selected,/2\.?048 iscritte/);
         }
