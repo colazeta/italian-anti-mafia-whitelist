@@ -16,14 +16,14 @@ import fiscal_display as display
 from white_list_archive.acquisition.reuse_evidence import MIN_GROUP
 from white_list_archive.parsers import brescia_openxml as reader
 from white_list_archive.parsers.multi_prefecture_tables import _clean
-from white_list_archive.publishing import companies, presences, public_national_registry as registry
+from white_list_archive.publishing import companies, edition_manifest, presences, public_national_registry as registry
 from white_list_archive.publishing.public_contract import public_record
 from white_list_archive.publishing.publication_handoff import records_digest
 from white_list_archive.semantic import fiscal_audit as fiscal
 
 
-STEM = "brescia-2026-12-15"
-TRIAL = "13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629"
+STEM = edition_manifest.BRESCIA_15.stem
+TRIAL = edition_manifest.BRESCIA_15.digest
 # Original byte length, physical members and fingerprint of the selected series.
 PINS = {
     "brescia-listed": (298430, 3543, "b5346b9c0493f8e033af1078b6dffdb4b2158e32d401b516592dc316d20a98fd"),
