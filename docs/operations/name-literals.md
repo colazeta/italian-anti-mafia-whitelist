@@ -41,6 +41,14 @@ frammenti e le proprietà dei paragrafi. Writer usa la stessa conversione
 isolata di #1019. Con celle unite, revisioni, istruzioni o larghezze incerte
 il confronto salta la riga prima di consultare il testo. Un nuovo blocco
 richiede un'intestazione locale per le colonne di riferimento.
+La lettura Writer concatena i nodi di testo nello stesso paragrafo senza
+aggiungere spazi ai confini dei run tipografici. Gli spazi letterali,
+tabulazioni, interruzioni di riga e paragrafi restano separatori. Elementi
+di run non interpretabili (inclusi simboli e interruzioni di pagina)
+sospendono la riga e azzerano il contesto di intestazione. Nessuna
+ricomposizione per eliminare separatori realmente presenti. La modifica
+non dimostra il recupero del caso Chieti: occorre la prova protetta sulla
+stessa impronta, quando prevista dal coordinatore.
 
 - `coverage` verifica il totale e la copertura dei gruppi delle cinque
   colonne con le relative molteplicità minime. `literal_cover` riguarda

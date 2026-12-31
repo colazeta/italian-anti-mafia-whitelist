@@ -104,7 +104,8 @@ def writer_table(rows):
         row = ET.SubElement(table, "tr")
         for value in (PRIVATE, *fields):
             cell = ET.SubElement(row, "tc")
-            ET.SubElement(cell, "t").text = value
+            paragraph = ET.SubElement(cell, "p")
+            ET.SubElement(ET.SubElement(paragraph, "r"), "t").text = value
     return root
 
 
@@ -119,6 +120,45 @@ def test_writer_skip_undecidable_rows_before_reading_any_field(witness, monkeypa
         return clean(value)
 
     monkeypatch.setattr(witness, "_clean", guarded)
+    assert list(witness._writer_anchors(root)) == [(True, HEADING), (True, None), (True, FIELDS)]
+
+
+def test_writer_run_splits_do_not_invent_spaces_or_change_cell_boundaries(witness):
+    root = writer_table([HEADING, FIELDS])
+    row = root[0][1]
+    paragraph = row[2][0]
+    paragraph[0][0].text = IDENTIFIER[:5]
+    ET.SubElement(ET.SubElement(paragraph, "r"), "t").text = IDENTIFIER[5:]
+    # Formatting-only tabs are not visible characters.
+    properties = ET.SubElement(paragraph, "pPr")
+    ET.SubElement(ET.SubElement(properties, "tabs"), "tab")
+    assert list(witness._writer_anchors(root)) == [(True, HEADING), (False, FIELDS)]
+
+
+@pytest.mark.parametrize("separator", ["space", "tab", "br", "cr", "paragraph"])
+def test_writer_retains_explicit_separators_instead_of_joining_identifiers(witness, separator):
+    root = writer_table([HEADING, FIELDS])
+    cell = root[0][1][2]
+    paragraph = cell[0]
+    paragraph[0][0].text = IDENTIFIER[:5] + (" " if separator == "space" else "")
+    if separator == "paragraph":
+        paragraph = ET.SubElement(cell, "p")
+    elif separator != "space":
+        ET.SubElement(paragraph[0], separator)
+    ET.SubElement(ET.SubElement(paragraph, "r"), "t").text = IDENTIFIER[5:]
+    actual = list(witness._writer_anchors(root))[1][1]
+    assert actual[1] == IDENTIFIER[:5] + " " + IDENTIFIER[5:]
+    assert actual != FIELDS
+
+
+@pytest.mark.parametrize("tag", ["sym", "noBreakHyphen", "softHyphen", "footnoteReference", "page_break"])
+def test_writer_unsupported_run_content_holds_row_and_resets_context(witness, tag):
+    root = writer_table([HEADING, FIELDS, FIELDS])
+    run = root[0][1][2][0][0]
+    if tag == "page_break":
+        ET.SubElement(run, "br", {"type": "page"})
+    else:
+        ET.SubElement(run, tag)
     assert list(witness._writer_anchors(root)) == [(True, HEADING), (True, None), (True, FIELDS)]
 
 
