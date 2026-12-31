@@ -147,7 +147,10 @@ def _capture_content(cur, capture_id: str):
         """,
         (capture_id,),
     )
-    row = cur.fetchone()
+    return _validated_content(cur.fetchone(), capture_id)
+
+
+def _validated_content(row, capture_id: str):
     if not row:
         raise ValueError(f"Unknown source capture: {capture_id}")
     content_object_id, content_sha256, storage_status = row
@@ -190,14 +193,36 @@ def _resolve_capture_inputs(
             raise ValueError("One capture/check cannot satisfy multiple parser input labels")
         labels.add(label)
         capture_ids.add(current_capture_id)
-        content_object_id, content_sha256 = _capture_content(cur, current_capture_id)
-        resolved.append(
-            {
-                "label": label,
-                "capture_id": current_capture_id,
-                "content_object_id": content_object_id,
-                "content_sha256": content_sha256,
-            }
+        resolved.append({"label": label, "capture_id": current_capture_id})
+
+    if len(resolved) == 1:
+        item = resolved[0]
+        item["content_object_id"], item["content_sha256"] = _capture_content(
+            cur, item["capture_id"]
+        )
+        return resolved
+
+    # Resolve the complete bundle in one statement. Keep missing captures as
+    # null rows and preserve input order even when two documents share bytes.
+    cur.execute(
+        """
+        SELECT c.capture_id, c.content_object_id, o.sha256, o.storage_status_code
+        FROM unnest(%s::uuid[]) WITH ORDINALITY AS requested(id, ord)
+        LEFT JOIN source.source_capture c ON c.capture_id = requested.id
+        LEFT JOIN source.content_object o ON o.content_object_id = c.content_object_id
+        ORDER BY requested.ord
+        """,
+        ([item["capture_id"] for item in resolved],),
+    )
+    seen = set()
+    for item, (actual, *content) in zip(resolved, cur.fetchall(), strict=True):
+        if actual is None:
+            raise ValueError(f"Unknown source capture: {item['capture_id']}")
+        if actual in seen:
+            raise ValueError("One capture/check cannot satisfy multiple parser input labels")
+        seen.add(actual)
+        item["content_object_id"], item["content_sha256"] = _validated_content(
+            content, item["capture_id"]
         )
     resolved.sort(key=lambda row: row["label"])
     return resolved
