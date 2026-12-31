@@ -12,6 +12,8 @@ Questo ordine prevale sulle precedenti indicazioni di pianificazione. Restano ob
 
 Il [manifesto nazionale](../../src/white_list_archive/publishing/edition_manifest.py) è il riferimento per le otto prove selezionate, l'impronta di presenze.json e i saldi nazionali. Mantieni le versioni storiche. Per una sostituzione prepara una nuova versione separata e verifica i prodotti sulla stessa base. Solo Codex aggiorna CURRENT dopo le decisioni di rilascio pertinenti. Una ricevuta aggregata non abilita schede individuali.
 
+Per le residue documentali applica la [riconciliazione per occorrenza](backend-audit.md#recupero-documentale-per-occorrenza). Conta separatamente righe isolate, gruppi ambigui e schede realmente pubblicate. Non risolvere duplicati per ordine né trasferire autorizzazioni tra edizioni.
+
 Per le cinque proiezioni usa il [percorso coordinato](backend-audit.md#proiezioni-coordinate). Riconcilia registro, schede, identificativi, residue e CSV/JSON sulla stessa versione prima di distribuire. Un identificativo ripetuto conserva tutte le occorrenze. Mantieni i dati candidati in memoria nel confronto protetto e registra in #808 solo i saldi aggregati.
 
 Per il passaggio tra edizioni applica l'[audit backend](backend-audit.md). Codex riconcilia Brescia in privato e verifica i prodotti autorizzati. Work estrae controlli riutilizzabili su percorsi liberi. Riusa le prove a parità di input, codice e autorizzazioni. Riattiva un controllo bloccato solo al cambio della condizione registrata. Restano obbligatori CI e riscontro dopo il merge.
