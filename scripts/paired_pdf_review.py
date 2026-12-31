@@ -87,6 +87,24 @@ def _disagreement(primary, independent, role, top, bottom, keys):
     return 'disagree_equal_interiors' if same_interior else 'disagree_distinct_interiors'
 
 
+def _glyph_margin(chars, role, top, bottom, keys):
+    """One secondary outcome per disputed band, without reconstructing text."""
+    visible = False
+    for key in keys:
+        left, right = bergamo._BANDS[role][key]
+        for char in chars:
+            if not char['text'].strip():
+                continue
+            x0, x1 = char['x0'], char['x1']
+            y0, y1 = char['top'], char['bottom']
+            if max(left, x0) >= min(right, x1) or max(top, y0) >= min(bottom, y1):
+                continue
+            visible = True
+            if x0 < left or x1 > right or y0 < top or y1 > bottom:
+                return 'glyph_crossing'
+    return 'glyph_inside_only' if visible else 'glyph_no_overlap'
+
+
 def _positioned(page, independent, role, number, counts):
     primary = page.extract_words(x_tolerance=1, y_tolerance=2, keep_blank_chars=False,
                                  use_text_flow=False)
@@ -109,6 +127,8 @@ def _positioned(page, independent, role, number, counts):
             outcome = _disagreement(primary, independent, role, y-4,
                                     min(y+38.5, page.height-15), different)
             counts[outcome] += 1
+            counts[_glyph_margin(page.chars, role, y-4,
+                                 min(y+38.5, page.height-15), different)] += 1
         counts['missing_name_or_city'] += int(not row['name'] or not row['municipality'])
         counts['identifier_unresolved'] += int(len(bergamo._strict_identifiers(row['identifier'])) != 1)
         counts['activity_unlabelled'] += int(not bergamo._ROMAN.match(row['activity']))
