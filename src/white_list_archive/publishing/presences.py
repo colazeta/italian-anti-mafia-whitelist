@@ -16,7 +16,7 @@ SELECTION = {
     'como-2026-12-15': '8d3ee6fa42d8eb9d1539308a41c5cb3a3b65d890a2a66d2ebd44d42696933197',
     'taranto-2026-12-18-rcb6684e66ff7aa35': '0505fcb1ead73199b12a07f98a949a225b0325097fc520c206cecba97a5cda8b',
     'potenza-2026-12-20': '96bf18534c1025858fd3257c18a50a01eba9d000d935b9b704326d45d55f096e',
-    'brescia-2026-12-15': '13be4ef7582a946fce68d1d665853e18c7a42122bd0b41005c0e1e36a6746629',
+    'brescia-2026-12-22': '7e02bfd05eac67d0e1edbdc6c64e0d4db55cffb74869578dd3c76ce439dbb4ec',
     'brindisi-2026-12-18': 'd0755f8ab2aa98ee39c9837401c4913c28dd3ca9cf9ee432828e1b09a5628a04',
     'cagliari-2026-12-13': '4c05146bb905c1a92162ba0abf0f8ba11c13680b1e6254b51f31ffc926d1f9ef',
     'lucca-2026-12-15': 'b5ab85243db42cfaa91d15c4935d2f05e6840fd1524df9b0fde1746d3f180a9e',
@@ -173,6 +173,10 @@ def project(sources, trials, baseline):
     rebased = {'biella-2026-12-14', 'como-2026-12-15', 'taranto-2026-12-18-rcb6684e66ff7aa35'}
     for stem, trial in trials.items():
         expected = prior if stem in rebased and baseline == _TRIAL_BASE else baseline
+        # The 22 December trial was run on the later, directory-only
+        # transition verified by _trial_baseline. Pin that exact receipt.
+        if stem == 'brescia-2026-12-22' and baseline == _TRIAL_BASE:
+            expected = 'fffb409401d0402a59a61b1684a9fd0390c25e020d571386f068949ccec6f9fa'
         if fingerprint(trial) != SELECTION[stem] or trial['trial']['baseline_manifest_sha256'] != expected:
             raise ValueError('Unverified trial or baseline')
         pair = trial['config']['sources']
