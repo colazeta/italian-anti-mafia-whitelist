@@ -145,3 +145,35 @@ def test_raster_requires_dark_pixels_on_both_sides(review, vertical):
     page.bbox = (1, 0, 850, 595)
     with pytest.raises(ValueError, match='Unaligned'):
         review._ink_at_edges(*args)
+
+
+@pytest.mark.parametrize('vertical', [True, False])
+def test_margin_continuity_counts_once_per_band(review, vertical):
+    from PIL import Image
+    page = SimpleNamespace(width=850, height=595, bbox=(0, 0, 850, 595))
+    page.mediabox = page.bbox
+    image = Image.new('L', (3400, 2380), 255)
+    right = review.bergamo._BANDS['applicant']['name'][1]
+    x, y = (right, 120) if vertical else (40, 115)
+    char = dict(x0=x-1, x1=x+1, top=y-1, bottom=y+1, text='test')
+    args = image, page, [char, char], 'applicant', 115, 150, ['name']
+
+    def measure():
+        counts = Counter()
+        review._ink_at_edges(*args, counts=counts)
+        return dict(counts)
+
+    def paint(offset, value):
+        for side in (-1, 0):
+            dx, dy = (side, offset) if vertical else (offset, side)
+            image.putpixel((round(x*4)+dx, round(y*4)+dy), value)
+
+    assert measure() == {}
+    for offset in range(-12, 12):
+        paint(offset, 0)
+    assert measure() == {'bridge_continuous': 1}
+    for offset in (-12, 0, 11):
+        paint(offset, 128)
+        assert measure() == {'bridge_interrupted': 1}
+        paint(offset, 127)
+    assert measure() == {'bridge_continuous': 1}

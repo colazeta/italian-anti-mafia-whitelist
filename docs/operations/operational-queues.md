@@ -816,3 +816,12 @@ uno per lato, entrambi sotto 128 su 255 in scala di grigi. Il conteggio
 Verificare allineamento e scala prima della misura. Un tratto può appartenere
 alla griglia, un tratto sottile o inclinato può sfuggire. Nessuno dei due
 esiti autorizza a ricostruire il testo o ad ammettere la riga.
+
+Per ogni fascia con `raster_bridge` verificare la continuità delle coppie
+di pixel lungo il bordo su tutto il segmento esaminato e sugli otto pixel
+aggiuntivi per lato (circa due punti a 288 dpi). Contare una sola volta
+la fascia come `bridge_continuous`, `bridge_interrupted` (almeno una lacuna),
+`bridge_unobservable` (estensione fuori immagine) o `bridge_mixed` se più
+segmenti con inchiostro hanno esiti diversi. La somma deve coincidere con
+`raster_bridge`. La continuità è compatibile con la griglia ma non ne prova
+l'origine. Non eliminare tratti, esportare ritagli o modificare le letture.
