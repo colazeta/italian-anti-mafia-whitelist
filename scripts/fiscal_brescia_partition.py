@@ -65,11 +65,38 @@ def split(records, projection, *, candidates=None, exclusions=None):
     return represented, additional
 
 
+DESIGNATION_HOLDS = {"unrecognised_suffix", "name_or_form_conflict"}
+
+
+def designation_review(additional, exclusions, expected):
+    """Classify literal evidence only. Never repair a row or infer eligibility."""
+    from white_list_archive.publishing.official_names import MIXED, PARTNERS, parse
+
+    require(additional.keys() == exclusions.keys())
+    counts = Counter()
+    for locator, cause in exclusions.items():
+        if cause not in DESIGNATION_HOLDS:
+            continue
+        name = additional[locator]["name"]
+        if MIXED.search(companies._fold(name)):
+            counts["mixed_marker"] += 1
+            continue
+        fields = parse(name, companies.FORMS)
+        if not fields:
+            counts["unresolved_text"] += 1
+        elif fields["form"] in PARTNERS:
+            counts["partnership_review"] += 1
+        else:
+            require(fields["form"] in companies.FORMS)
+            counts["corporate_form_review"] += 1
+    return summary(counts, expected)
+
+
 def corporate_holds(additional, exclusions):
     """One primary corporate exclusion per occurrence, independent of reuse rights."""
     groups = {
         "identifier": {"missing_id", "multiple_ids", "raw_label_or_mismatch", "id_format_or_check"},
-        "designation": {"unrecognised_suffix", "name_or_form_conflict"},
+        "designation": DESIGNATION_HOLDS,
         "field_review": {"contact_or_shape", "other_field"},
         "identity": {"identity_conflict"},
         "status": {"status"},
@@ -195,6 +222,7 @@ def reconcile(records, original, reviewed, names, entries):
     # Never disclose the size or composition of the small complementary hold.
     return dict(names=summary(unresolved, 38), additional_checked=len(additional),
                 corporate_holds=corporate_holds(additional, exclusions),
+                designation_review=designation_review(additional, exclusions, 621),
                 occurrence_binding=summary(binding_outcomes(candidates, reviewed), 38),
                 additional_review_required=bool(causes), reconciled=sum(represented.values()),
                 publication_approved=False)
