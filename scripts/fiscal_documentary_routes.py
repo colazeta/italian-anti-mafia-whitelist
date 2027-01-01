@@ -33,7 +33,7 @@ def _groups(path, current, measured):
     return groups
 
 
-def _bind(store, current, groups, index, pages, remaining):
+def _bind(store, current, groups, index, pages, remaining, *, by_source=None):
     """Prove the entire original subtraction again, including statuses and locators."""
     saved = _read(store, RECEIPT)
     cohorts = []
@@ -54,6 +54,8 @@ def _bind(store, current, groups, index, pages, remaining):
     residual = []
     for c in cohorts:
         counts[c["source"]["authority_key"]] += c["expected"]
+        if by_source is not None:
+            by_source[c["source"]["source_key"]] = c["rows"]
         residual.extend(c["rows"])
     _require(dict(counts) == recovery.TARGETS)
     return residual
@@ -174,13 +176,14 @@ def _report(residual, overlap):
     return result
 
 
-def run(store, path, current, measured, checks):
+def run(store, path, current, measured, checks, *, fields=False):
     raw = presences.exports(Path("data/publication"))["presenze.json"]
     selection_data = json.loads(raw)
     _require(companies.digest(raw) == consultation.NATIONAL and selection_data["series"] == current)
     groups = _groups(path, current, measured)
     index, pages, remaining = recovery._live(selection_data)
-    residual = _bind(store, current, groups, index, pages, remaining)
+    by_source = {} if fields else None
+    residual = _bind(store, current, groups, index, pages, remaining, by_source=by_source)
     _require(len([s for s in current if s["authority_key"] in recovery.TARGETS]) == 9)
     _require(len(residual) == 2421 and sum(r["single"] for r in residual) == 1901
              and sum(r["corporate_name"] for r in residual) == 872)
@@ -188,4 +191,9 @@ def run(store, path, current, measured, checks):
     # overlays must never change a target row or its membership.
     reviewed = fiscal._selected_evidence(groups, current, checks)
     _require(all(reviewed[k] == rows for k, rows in groups.items() if k[0] in recovery.TARGETS))
-    return _report(residual, _comparison(reviewed, index, pages))
+    overlap = _comparison(reviewed, index, pages)
+    result = _report(residual, overlap)
+    if fields:
+        import fiscal_documentary_fields
+        result["checks"] = fiscal_documentary_fields.run(store, current, by_source, overlap)
+    return result
