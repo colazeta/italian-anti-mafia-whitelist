@@ -43,6 +43,28 @@ Restano validi i controlli obbligatori, le urgenze di produzione, la coda #795 e
 - Per la priorità 4 parti dal dossier #760 se ancora attuale. Completa le verifiche di tua competenza. Per ogni questione realmente nuova invia in privato una sola richiesta cumulativa per casi omogenei con decisioni già applicate, evidenza mancante, numero interessato, proposta raccomandata e conseguenze. Se servono informazioni private inaccessibili, chiedi solo quelle. Non reiterare senza novità. Registra la risposta nel luogo appropriato al suo livello di riservatezza.
 - Privilegia la consegna completa per autorità o gruppi omogenei. In #808 separa dati recuperati, autorizzati e verificati online. Riusa le prove ancora valide. Non aprire ulteriori audit per sostituire una decisione pendente.
 
+## Avanzamento delle lavorazioni automatiche
+
+A ogni passaggio tra acquisizione, trasformazione, preparazione e rilascio
+indica nel registro #808 l'ultima prova utile e la prima condizione mancante.
+Se il trasformatore termina con errore, leggi gli esiti delle singole
+partizioni. Distingui righe scritte e rilette, righe riutilizzate, fonti
+trattenute e prodotti effettivamente cambiati. Non attribuire al database
+un rifiuto di compatibilità del parser. Una nuova impronta richiede il
+confronto dei contenuti prima di estendere il lettore.
+
+Riprendi nello stesso ciclo i lotti indipendenti già verificati quando le
+loro prove lo consentono. Mantieni i blocchi di versione sull'intera
+selezione per i prodotti che devono uscire insieme. Se una preparazione
+riesce senza distribuzione, indica le autorità ancora in attesa, il motivo
+e l'azione che può portare alla decisione. Evita un nuovo confronto
+identico per dimostrare attività. Usa le code e il calendario in essere.
+
+Per i [recuperi documentali](documentary-routes.md#recupero-dei-valori-e-riesame-della-forma-societaria)
+distingui valore tecnico riscontrato, stato esplicito, autorizzazione al
+riuso e scheda online. Conserva le occorrenze ripetute e la versione della
+prova. La pubblicazione resta in carico a Codex.
+
 ## Chi fa cosa
 
 | Attività | Responsabile e frequenza | Verifica e ripresa |

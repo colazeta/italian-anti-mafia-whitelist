@@ -85,3 +85,41 @@ Ogni dettaglio nazionale in `checks` suddivide una sola categoria precedente.
 Le tabelle non vanno sommate ai totali del primo controllo. Nessuna scrittura
 su dati, ricevute o prodotti. In caso di errore omettere il marcatore e
 riesaminare il vincolo che ha sospeso il controllo prima di riprovare.
+
+## Recupero dei valori e riesame della forma societaria
+
+Sul push verificato di main il solo marcatore `[documentary-literals]` attiva
+il controllo. La [prova precedente](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/53206630883/job/164765743392)
+fissa tre insiemi disgiunti. La selezione nazionale, la ricevuta v2 e le sette
+categorie devono coincidere prima della proiezione. La funzione `project`
+restituisce solo in memoria l'originale, il valore derivato, la versione,
+il ruolo, i riferimenti fisici e il controllo ancora necessario per ogni riga.
+La coppia chiave di fonte e numero progressivo vale solo nella versione
+verificata. Il progressivo da solo non costituisce una prova.
+
+| Gruppo | Occorrenze | Significato di `verified` |
+|---|---:|---|
+| Formato fiscale | 312 | Un solo valore numerico distinto, formalmente valido e attestato nella stessa cella. Restano tutte le ripetizioni e le posizioni dei caratteri. Nessuna assegnazione a CF o IVA. |
+| Spaziatura | 164 | Denominazione riscontrata e normalizzata soltanto negli spazi interni o esterni alla stessa cella. |
+| Forma letterale | 417 | Forma concorde fra i lettori della denominazione. Il nome trattenuto resta tale. |
+
+Le regole operano su campi, indipendentemente dal territorio. I lettori
+specifici devono prima dimostrare la posizione. Per i PDF si riusa la doppia
+lettura dello stesso ciclo sui riferimenti univoci dell'intera serie.
+Per i fogli si verificano XML e griglia, tutti i membri di ogni gruppo e
+le celle escluse. Per Word si usa l'allineamento integrale dei due lettori
+senza colmare il salto di riga. I ruoli sono separati.
+
+`held` indica una prova di campo insufficiente. I motivi successivi alla
+verifica di campo includono possibili sovrapposizioni visibili o nazionali,
+tutela dei nomi e riesame semantico. Le sovrapposizioni non sono fusioni.
+I sottogruppi piccoli sono riuniti con un complemento. Se anche il totale
+di uno dei due esiti è piccolo, `verified_at_least` esprime soltanto un
+limite inferiore prudenziale. Non derivarne un saldo esatto.
+
+Prima di applicare le regole a un'altra edizione rigenerare la prova di
+appartenenza e confrontare gli stessi ruoli sui due lati. La proiezione
+non modifica la fonte, i conteggi fiscali ufficiali, le schede o CURRENT.
+Nessuna nuova elaborazione se non cambiano la prova o la regola. Per
+sospendere il controllo omettere il marcatore. Conservare le precedenti
+ricevute e ripristinare il codice mediante PR riesaminata.

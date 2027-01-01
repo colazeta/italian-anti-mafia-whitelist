@@ -176,13 +176,13 @@ def _report(residual, overlap):
     return result
 
 
-def run(store, path, current, measured, checks, *, fields=False):
+def run(store, path, current, measured, checks, *, fields=False, literal_inputs=None):
     raw = presences.exports(Path("data/publication"))["presenze.json"]
     selection_data = json.loads(raw)
     _require(companies.digest(raw) == consultation.NATIONAL and selection_data["series"] == current)
     groups = _groups(path, current, measured)
     index, pages, remaining = recovery._live(selection_data)
-    by_source = {} if fields else None
+    by_source = {} if fields or literal_inputs is not None else None
     residual = _bind(store, current, groups, index, pages, remaining, by_source=by_source)
     _require(len([s for s in current if s["authority_key"] in recovery.TARGETS]) == 9)
     _require(len(residual) == 2421 and sum(r["single"] for r in residual) == 1901
@@ -193,7 +193,11 @@ def run(store, path, current, measured, checks, *, fields=False):
     _require(all(reviewed[k] == rows for k, rows in groups.items() if k[0] in recovery.TARGETS))
     overlap = _comparison(reviewed, index, pages)
     result = _report(residual, overlap)
-    if fields:
+    if literal_inputs is not None:
+        import fiscal_documentary_literals as literals
+        candidates = literals.project(store, current, by_source, reviewed, overlap, literal_inputs)
+        result["literals"] = literals.report(candidates)
+    elif fields:
         import fiscal_documentary_fields
         result["checks"] = fiscal_documentary_fields.run(store, current, by_source, overlap)
     return result
