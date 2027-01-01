@@ -969,7 +969,9 @@ def run(path):
         print("Documentary recovery", json.dumps(recovery, sort_keys=True))
     fields_marker = "[documentary-fields]"
     literal_marker = "[documentary-literals]"
-    marker = next((m for m in (literal_marker, fields_marker) if m in message.split()), "[documentary-routes]")
+    spans_marker = "[documentary-spans]"
+    marker = next((m for m in (spans_marker, literal_marker, fields_marker) if m in message.split()),
+                  "[documentary-routes]")
     if marker in message.split():
         _bound_markers(message, marker)
         if blocked or message.count("[") != 1 or message.count("]") != 1:
@@ -979,7 +981,8 @@ def run(path):
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 routes = fiscal_documentary_routes.run(
                     store, path, current, measured, checks, fields=marker == fields_marker,
-                    literal_inputs=terni_grid if marker == literal_marker else None)
+                    literal_inputs=terni_grid if marker in (literal_marker, spans_marker) else None,
+                    spans=marker == spans_marker)
         except Exception as exc:
             import traceback
             lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)

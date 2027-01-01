@@ -107,3 +107,64 @@ def test_receipt_counts_and_small_groups(lit, monkeypatch):
     for row in result[:10]:
         row.update(normalized=None, hold="source_review")
     assert lit.report(result) == {"spacing": {"verified": {"privacy_review": 154}, "held": {"source_review": 10}}}
+
+
+def test_repeated_digits_never_cross_literal_boundaries(lit):
+    raw = f"{NUMBER} / {NUMBER}"
+    row = dict(sample(raw), identifiers=[NUMBER, NUMBER])
+    assert len(lit.first._signals(row)) > 1
+    assert lit._review("format_review", row, [1], None) == (None, "signal_review")
+    projection, reason = lit._sequence(row, [1])
+    assert reason == "signal_review"
+    assert lit._restore(raw, projection) == [NUMBER, NUMBER]
+    assert lit._sequence(sample(raw), [1]) == (projection, "label_review")
+    with pytest.raises(ValueError):
+        lit._restore(raw, dict(projection, spans=projection["spans"][:1]))
+    with pytest.raises(ValueError):
+        lit._restore(raw, dict(projection, spans=projection["spans"][::-1]))
+
+
+def test_wrapped_spans_are_exact(lit):
+    row = sample(" 01234\n567897 ")
+    projection, reason = lit._sequence(row, [1])
+    assert reason == "layout_review"
+    assert projection["spans"] == [(1, 6), (7, 13)]
+    assert lit._restore(row["identifier_field_raw"], projection) == [NUMBER]
+    assert lit._sequence(row, []) == (None, "source_review")
+
+
+@pytest.mark.parametrize("suffix", [" 7", " ０", " ABCDAB99A01A123B", " 01234567898", "7"])
+def test_do_not_silently_discard_additional_digits(lit, suffix):
+    assert lit._sequence(sample(NUMBER+suffix), [1])[0] is None
+
+
+def test_content_addressed_positions_only(lit, monkeypatch):
+    import recover_five_cells as storage
+    saved = {}
+    def retain(store, payload):
+        raw = lit.companies.encode(payload)
+        assert NUMBER.encode() not in raw and NAME.encode() not in raw
+        digest = lit.companies.digest(raw)
+        reused = digest in saved
+        saved.setdefault(digest, raw)
+        return digest, reused
+    monkeypatch.setattr(storage, "_retain", retain)
+    monkeypatch.setattr(storage, "_read", lambda store, digest: saved[digest])
+    monkeypatch.setattr(lit, "EXPECTED", {"format_review": 30})
+    original = sample("CF / P.IVA "+NUMBER)
+    projection, reason = lit._sequence(original, [1])
+    candidates = [dict(kind="format_review", source="synthetic", ordinal=i+1, locations=[i+1],
+                       original=original, normalized=projection, hold=reason, publication_approved=False)
+                  for i in range(30)]
+    result = lit.retain_spans(None, candidates)
+    assert not result["reused"] and result["located"] == {"semantic_review": 30}
+    assert lit.retain_spans(None, candidates) == dict(result, reused=True)
+    candidates[0].update(locations=[], normalized=None, hold="source_review")
+    assert lit.retain_spans(None, candidates)["located_at_least"] == 20
+    candidates[0]["ordinal"] = 2
+    with pytest.raises(ValueError):
+        lit.retain_spans(None, candidates)
+    candidates[0]["ordinal"] = 1
+    monkeypatch.setattr(storage, "_read", lambda *_: b"bad")
+    with pytest.raises(ValueError):
+        lit.retain_spans(None, candidates)

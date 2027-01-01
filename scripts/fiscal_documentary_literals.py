@@ -177,28 +177,29 @@ def _review(kind, row, locations, overlap):
     return normalized, _classify(name, number, overlap)
 
 
-def _scope(items, overlap):
+def _scope(items, overlap, *, fiscal_only=False):
     tally = Counter()
     selected = defaultdict(list)
     for key, cohort in items.items():
         for item in cohort:
             reason = first._routes(item, overlap)[0]
             tally[reason] += 1
-            if reason not in ("field_review", "name_review"):
+            if reason not in ("field_review", "name_review") or (fiscal_only and reason != "field_review"):
                 continue
             row = item["evidence"]
             kind = previous._field(row) if reason == "field_review" else previous._name(row)
             if kind in EXPECTED:
                 selected[key].append((kind, item))
-    _require(tally == previous.BASE and Counter(k for batch in selected.values() for k, _ in batch) == EXPECTED)
+    expected = {"format_review": EXPECTED["format_review"]} if fiscal_only else EXPECTED
+    _require(tally == previous.BASE and Counter(k for batch in selected.values() for k, _ in batch) == expected)
     return selected
 
 
-def project(store, current, by_source, groups, overlap, inputs):
+def project(store, current, by_source, groups, overlap, inputs, *, fiscal_only=False):
     targets = {s["source_key"]: s for s in current if s["source_key"] in by_source}
     _require(targets.keys() == by_source.keys() and len(targets) == 9)
     result = []
-    for key, items in _scope(by_source, overlap).items():
+    for key, items in _scope(by_source, overlap, fiscal_only=fiscal_only).items():
         source = targets[key]
         selected = groups[fiscal.key(source)]
         positions = _locations(store, source, targets, selected, inputs)
@@ -211,7 +212,10 @@ def project(store, current, by_source, groups, overlap, inputs):
             _require(all(record.get(k) == v for k, v in raw.items() if k != "physical_locator")
                      and raw.get("physical_locator") == (record.get("source_fields") or {}).get("physical_locator"))
             locations = positions.get(i)
-            normalized, hold = _review(kind, raw, locations, overlap)
+            if fiscal_only:
+                normalized, hold = _sequence(raw, locations)
+            else:
+                normalized, hold = _review(kind, raw, locations, overlap)
             result.append(dict(source=key, digest=source["sha256"], role=source["population_scope"],
                                ordinal=i, locations=locations, kind=kind, original=raw,
                                normalized=normalized, hold=hold, publication_approved=False))
@@ -235,4 +239,95 @@ def report(rows):
         else:
             result[kind] = {key: first._safe(counts) for key, counts in buckets.items()}
             _require(sum(sum(v.values()) for v in result[kind].values()) == total)
+    return result
+
+
+def _sequence(row, locations):
+    """Recover only source intervals. Leave all whole-cell and national vetoes in force."""
+    if not locations or row.get("fiscal_hold") or row.get("reader_review"):
+        return None, "source_review"
+    raw = row.get("identifier_field_raw") or ""
+    if not raw or raw.lstrip().startswith(("=", "+", "-", "@")):
+        return None, "expression_review"
+    values = [v.get("raw_value") if isinstance(v, dict) else v for v in row.get("identifiers") or ()]
+    if not values or not companies.valid_number(values[0]) or any(v != values[0] for v in values):
+        return None, "value_review"
+    code = values[0]
+    hits = list(fiscal.TOKEN.finditer(raw))
+    if not hits:
+        if len(values) != 1 or SPACE.sub("", raw) != code:
+            return None, "span_review"
+        spans = [(m.start(), m.end()) for m in re.finditer("[0-9]+", raw)]
+        return dict(spans=spans, mode="wrapped"), "layout_review"
+    # Check every digit against the frozen structured field. A deduplicated
+    # list is allowed only if every literal in the source is exactly equal.
+    if len(values) not in (1, len(hits)) or any(m.group() != code for m in hits):
+        return None, "value_review"
+    if any(c.isnumeric() for c in fiscal.TOKEN.sub("", raw)):
+        return None, "extra_digits"
+    spans = [m.span() for m in hits]
+    sequence = dict(spans=spans, mode="literal")
+    if _literal(row) is None:
+        return sequence, "label_review"
+    if first._signals(row) != {code.lstrip("0")}:
+        # Broad matching intentionally also sees windows crossing adjacent
+        # literals. Retain the veto for matching; never treat a window as data.
+        return sequence, "signal_review"
+    return sequence, "semantic_review"
+
+
+def _restore(raw, projection):
+    """Read exactly the retained intervals, never silently sort or deduplicate."""
+    intervals = projection["spans"]
+    values = []
+    end = 0
+    for i, j in intervals:
+        _require(type(i) is type(j) is int and end <= i < j <= len(raw))
+        values.append(raw[i:j])
+        end = j
+    if projection["mode"] == "wrapped":
+        _require("".join(values) == SPACE.sub("", raw))
+        values = ["".join(values)]
+    else:
+        _require(projection["mode"] == "literal"
+                 and [list(m.span()) for m in fiscal.TOKEN.finditer(raw)] == [list(v) for v in intervals])
+    _require(values and companies.valid_number(values[0]) and len(set(values)) == 1)
+    return values
+
+
+def retain_spans(store, candidates):
+    """A private index into the v2 receipt, without names, fiscal strings or new rows."""
+    import recover_five_cells as storage
+
+    total = EXPECTED["format_review"]
+    _require(len(candidates) == total)
+    payload = dict(schema_version=1, method="documentary_literal_spans_v1",
+                   parent=first.RECEIPT, entries=[], publication_approved=False, binding_approved=False)
+    seen = set()
+    outcomes = defaultdict(Counter)
+    for row in candidates:
+        key = row["source"], row["ordinal"]
+        _require(row["kind"] == "format_review" and key not in seen and row["publication_approved"] is False)
+        seen.add(key)
+        projection, reason = _sequence(row["original"], row["locations"])
+        _require(projection == row["normalized"] and reason == row["hold"])
+        outcomes["located" if projection else "held"][reason] += 1
+        if projection:
+            values = _restore(row["original"]["identifier_field_raw"], projection)
+            _require({values[0]} == first.recovery._numbers(row["original"]))
+            payload["entries"].append(dict(source=key[0], ordinal=key[1], **projection))
+    n = len(payload["entries"])
+    result = dict(total=total, single_promotions=0, new_cards=0)
+    if n >= 10:
+        digest, reused = storage._retain(store, payload)
+        _require(digest == companies.digest(companies.encode(payload))
+                 and storage._read(store, digest) == companies.encode(payload))
+        result.update(receipt=digest, reused=reused)
+    for key, counts in outcomes.items():
+        if counts.total() >= 10:
+            detail = first._safe(counts)
+            if 0 < total-counts.total() < 10:
+                result[key+"_at_least"] = (total-10)//10*10
+            else:
+                result[key] = detail
     return result
