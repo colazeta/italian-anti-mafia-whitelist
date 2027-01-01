@@ -75,7 +75,9 @@ def _capture_step(exc):
         getattr(capture._capture_id, '__code__', None): 'capture_identity',
     }
     special_steps = {
-        manifest.MissingSpecialBinding: 'special_missing',
+        manifest.MissingSpecialBinding: 'special_series_missing',
+        manifest.MissingSpecialRegister: 'special_register_missing',
+        manifest.MissingSpecialRegime: 'special_regime_missing',
         manifest.AmbiguousSpecialBinding: 'special_ambiguous',
         manifest.IncompatibleSpecialBinding: 'special_incompatible',
     }
