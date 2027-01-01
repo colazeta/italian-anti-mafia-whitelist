@@ -116,6 +116,10 @@ def test_local_partner_trial_keeps_source_and_rejects_overcount(audit, monkeypat
     assert audit.partner_trial(records, original, partners, additional, entries) == {
         "checked": 2, "corporate": 2, "outside": 0, "publication_approved": False}
     assert not capsys.readouterr().out
+    assert audit.partner_trial(records, original, partners, additional, entries, held=set()) == {
+        "occurrences": {"checked": 2, "groups": {}}, "reconciled": 2, "publication_approved": False}
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.partner_trial(records, original, partners, additional, entries, held={"unknown"})
     assert group["rows"] == [] and len(additional) == len(entries) == 2
     with pytest.raises(ValueError, match="Unreconciled"):
         audit.partner_trial(records[:1], original, partners, additional, entries)
@@ -152,3 +156,23 @@ def test_national_forms_reject_changed_index_before_decoding(audit, monkeypatch)
     monkeypatch.setattr(public_snapshot, "download", lambda url, limit: b"invalid")
     with pytest.raises(ValueError, match="Unreconciled"):
         audit.pinned_form_review({})
+
+
+def test_external_suppression_or_variant_holds_every_occurrence_for_that_number(audit):
+    series = [dict(key="brescia-" + role, authority="brescia", date="2026-12-15",
+                   total=total, rows=[dict(identifier="clean", form="SNC", name="")])
+              for role, total in (("listed", 2191), ("applicants", 996))]
+    rows = [dict(identifier=number, form="SNC", name=name) for number, name in
+            [("blank", ""), ("mixed", "Alpha SNC"), ("mixed", "Beta SNC"),
+             ("clean", "ALPHA SNC")]]
+    rows.append(dict(identifier="form", form="SAS", name="Alpha SNC"))
+    series.append(dict(key="other", rows=rows))
+    partners = {("brescia-listed", "2026-12-22", n):
+                ({}, number, dict(form="SNC", name="Alpha SNC"))
+                for n, number in enumerate(("clean", "blank", "mixed", "mixed", "form", "new"), 1)}
+    held = set()
+    proof = audit.national_forms(series, partners, held=held)
+    assert held == {"blank", "mixed", "form"}
+    assert sum(number in held for _, number, _ in partners.values()) == 4
+    assert proof["occurrences"] == {"checked": 6, "groups": {}}
+    assert proof["publication_approved"] is False
