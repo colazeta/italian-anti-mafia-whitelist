@@ -6,7 +6,9 @@ from pathlib import Path
 import pytest
 
 from white_list_archive.semantic.paired_editions import (
+    ReplayPin,
     paired_counts,
+    paired_counts_for_replay,
     paired_counts_for_scope,
     paired_counts_for_version,
 )
@@ -174,3 +176,126 @@ def test_invalid_expected_pin_is_rejected(bad_pin):
     with pytest.raises(ValueError, match='invalid version pin'):
         pinned(trial('brescia', '2026-12-15'), 'brescia', '2026-12-15',
                applicant_sha256=bad_pin)
+
+
+# Frozen historical fixture metadata, separate from the candidate under test.
+# These pins do not certify a fresh extraction or authorize production reuse.
+REPLAY_PINS = {
+    ('brescia', '2026-12-15'): (
+        ReplayPin('brescia_listed', '2',
+                  '00534eae4ae4f2bba1bafc238830a02ac3d8e31f609f6cb176042e84508506d3'),
+        ReplayPin('brescia_applicants', '2',
+                  '8286a6a4da71b8a5c0cefd0cbbb6243f9035e0c77ac8b52b8909a51fa971f474'),
+    ),
+    ('brescia', '2026-12-22'): (
+        ReplayPin('brescia_listed', '2',
+                  '56fc24fd0e5bf95a679ed46bd92fb170b55cc68143ccd9759d9cadefd751c42e'),
+        ReplayPin('brescia_applicants', '2',
+                  '5920639a5ec5ad99bbdb55ee51fe80ee78807ab19d4d9d28c65c942428d71731'),
+    ),
+    ('como', '2026-12-24'): (
+        ReplayPin('como_html_listed', '2',
+                  '76c31c85470e7ad5f2b30e8229d79eb426a93ff147e521a91e1aa5032c1dc1b0'),
+        ReplayPin('como_html_applicants', '2',
+                  '5e34feba7570a9e2d2ce359da018a84cfc3e21bcf627d70ca69e667dca15a98f'),
+    ),
+}
+
+
+def pinned_replay(document, authority, day, **overrides):
+    listed_sha, applicant_sha = VERSION_PINS[(authority, day)]
+    listed_replay, applicant_replay = REPLAY_PINS[(authority, day)]
+    params = dict(register_key=authority + '-ordinary',
+                  listed_key=authority + '-listed',
+                  applicant_key=authority + '-applicants',
+                  listed_sha256=listed_sha, applicant_sha256=applicant_sha,
+                  listed_replay=listed_replay, applicant_replay=applicant_replay)
+    params.update(overrides)
+    return paired_counts_for_replay(document, authority, day, **params)
+
+
+@pytest.mark.parametrize('authority,day,expected', [
+    ('brescia', '2026-12-15', (2011, 180, 996)),
+    ('brescia', '2026-12-22', (2048, 156, 970)),
+    ('como', '2026-12-24', (358, 41, 19)),
+])
+def test_replay_pins_preserve_role_counts(authority, day, expected):
+    document = trial(authority, day)
+    original = deepcopy(document)
+    counts = pinned_replay(document, authority, day)
+    assert counts == pinned(document, authority, day)
+    assert tuple(counts[k] for k in
+                 ('listed', 'renewal_update_in_progress', 'pending')) == expected
+    assert document == original
+
+
+@pytest.mark.parametrize('role', ['listed', 'applicants'])
+@pytest.mark.parametrize('mutation', ['records', 'parser', 'version'])
+def test_equal_source_bytes_and_counts_do_not_identify_replay(role, mutation):
+    authority, day = 'brescia', '2026-12-22'
+    document = trial(authority, day)
+    key = authority + '-' + role
+    if mutation == 'records':
+        previous = REPLAY_PINS[(authority, '2026-12-15')]
+        document['changes'][key]['records_sha256'] = previous[
+            0 if role == 'listed' else 1].records_sha256
+    elif mutation == 'parser':
+        for source in document['config']['sources']:
+            if source['source_key'] == key:
+                source['parser'] = 'synthetic-other-family'
+        document['changes'][key]['parser'] = 'synthetic-other-family'
+    else:
+        document['parser_versions'][key] = 'synthetic-other-version'
+    assert pinned(document, authority, day) == pinned(trial(authority, day), authority, day)
+    with pytest.raises(ValueError, match='replay identity mismatch'):
+        pinned_replay(document, authority, day)
+
+
+@pytest.mark.parametrize('field', ['records_sha256', 'parser'])
+def test_missing_record_metadata_is_rejected(field):
+    authority, day = 'como', '2026-12-24'
+    document = trial(authority, day)
+    del document['changes']['como-applicants'][field]
+    with pytest.raises(ValueError, match='replay identity mismatch'):
+        pinned_replay(document, authority, day)
+
+
+def test_missing_parser_version_is_rejected():
+    authority, day = 'como', '2026-12-24'
+    document = trial(authority, day)
+    del document['parser_versions']['como-listed']
+    with pytest.raises(ValueError, match='replay identity mismatch'):
+        pinned_replay(document, authority, day)
+
+
+def test_replay_pins_cannot_be_swapped():
+    authority, day = 'como', '2026-12-24'
+    listed, applicant = REPLAY_PINS[(authority, day)]
+    with pytest.raises(ValueError, match='replay identity mismatch'):
+        pinned_replay(trial(authority, day), authority, day,
+                      listed_replay=applicant, applicant_replay=listed)
+
+
+@pytest.mark.parametrize('invalid_pin', [
+    None, ReplayPin('', '2', 'a' * 64),
+    ReplayPin('brescia_listed', '', 'a' * 64),
+    ReplayPin('brescia_listed', '2', 'g' * 64),
+])
+def test_invalid_replay_pin_is_rejected(invalid_pin):
+    authority, day = 'brescia', '2026-12-15'
+    with pytest.raises(ValueError, match='invalid replay pin'):
+        pinned_replay(trial(authority, day), authority, day,
+                      listed_replay=invalid_pin)
+
+
+def test_replay_check_still_requires_pinned_source_identity():
+    authority, day = 'brescia', '2026-12-22'
+    document = trial(authority, day)
+    key = 'brescia-listed'
+    replacement = VERSION_PINS[(authority, '2026-12-15')][0]
+    for source in document['config']['sources']:
+        if source['source_key'] == key:
+            source['sha256'] = replacement
+    document['changes'][key]['sha256'] = replacement
+    with pytest.raises(ValueError, match='source version mismatch'):
+        pinned_replay(document, authority, day)
