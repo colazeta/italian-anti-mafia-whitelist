@@ -9,7 +9,7 @@ This directory is the documentation entry point for the Open Italian Anti-Mafia 
 | Resume interrupted work and log each iteration | [Operational continuity](operations/continuity.md) |
 | Verify the handover against one robot cycle, local selection and Pages | [Codex transition check](operations/codex-transition.md) |
 | Check national progress, remaining authorities, blockers and next acceptance tests | [Operational roadmap](operations/national-pipeline-state-and-next-actions.md) |
-| Integrate documentary-scouting cycles 1–7 without changing approvals | [Scouting cycles 1–7](operations/scouting-cycle-01-2027-01-01.md) |
+| Integrate documentary-scouting cycles 1–8 without changing approvals | [Scouting cycles 1–8](operations/scouting-cycle-01-2027-01-01.md) |
 | See the 1 January 2027 per-authority completeness gap table | [Authority gap table](operations/authority-gap-2027-01-01.md) |
 | Review Reggio Emilia applicant originals without publishing them | [Reggio Emilia applicants](sources/reggio-emilia-applicants-2027-01-01.md) |
 | Fiscal audit of 85,088 positions, Matera comparisons and 18 outstanding authorities | [28 December follow-up](operations/audit-rimini-matera-2026-12-28.md) |
