@@ -88,6 +88,15 @@ def _capture_step(exc):
         step = steps.get(code, step)
         if code in (manifest._special_binding.__code__, manifest.ensure_series.__code__):
             step = special_steps.get(type(exc), step)
+            if type(exc) is manifest.MissingSpecialSeries:
+                step = {
+                    (False, False, False): 'special_series_missing_no_regime',
+                    (False, True, False): 'special_series_missing_no_register',
+                    (False, True, True): 'special_series_missing_register_visible',
+                    (True, False, False): 'special_series_missing_rls_no_regime',
+                    (True, True, False): 'special_series_missing_rls_no_register',
+                    (True, True, True): 'special_series_missing_rls_register_visible',
+                }.get(exc.visibility, 'special_series_missing')
         trace = trace.tb_next
     return step
 

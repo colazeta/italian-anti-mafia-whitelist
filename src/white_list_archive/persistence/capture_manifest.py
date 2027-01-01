@@ -137,6 +137,14 @@ class MissingSpecialBinding(ValueError):
     """No reviewed series with a linked register and regime."""
 
 
+class MissingSpecialSeries(MissingSpecialBinding):
+    """Visibility at lookup time only. Never a basis for choosing a register."""
+
+    def __init__(self, visibility):
+        super().__init__("Missing special-regime series")
+        self.visibility = visibility
+
+
 class MissingSpecialRegister(MissingSpecialBinding):
     """The reviewed series has no visible register."""
 
@@ -171,7 +179,21 @@ def _special_binding(cur, authority_id, context: RegistryContext):
     )
     matches = cur.fetchall()
     if not matches:
-        raise MissingSpecialBinding("Missing special-regime series")
+        # Diagnose only the failed lookup, using the worker's existing access.
+        # A visible register need not be unique or suitable for this series.
+        cur.execute(
+            """
+            SELECT pg_catalog.row_security_active('source.source_series'::regclass),
+                   EXISTS (SELECT 1 FROM whitelist.white_list_regime WHERE regime_code=%s),
+                   EXISTS (
+                       SELECT 1 FROM whitelist.white_list_register r
+                       JOIN whitelist.white_list_regime g ON g.regime_id=r.regime_id
+                       WHERE r.public_authority_id=%s AND g.regime_code=%s
+                   )
+            """,
+            (context.regime_code, authority_id, context.regime_code),
+        )
+        raise MissingSpecialSeries(cur.fetchone())
     if len(matches) != 1:
         raise AmbiguousSpecialBinding("Multiple ambiguous special-regime register bindings")
     # Preserve incomplete candidates until ambiguity has been ruled out.

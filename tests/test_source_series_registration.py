@@ -60,6 +60,12 @@ def test_register_selection_separates_existing_special_series_from_ordinary(tmp_
         def execute(self, sql, params):
             assert sql.strip().startswith("SELECT")
             self.params = params
+            if "row_security_active" in sql:
+                assert self.row is None
+                assert "'source.source_series'::regclass" in sql
+                assert "r.public_authority_id=%s AND g.regime_code=%s" in sql
+                assert params == (special.regime_code, "authority", special.regime_code)
+                return
             if params == (ordinary_code,):
                 self.row = ("ordinary",)
             else:
@@ -69,7 +75,7 @@ def test_register_selection_separates_existing_special_series_from_ordinary(tmp_
                 assert params == (special.source_series_key,)
 
         def fetchone(self):
-            return self.row
+            return self.row if self.row is not None else self.visibility
 
         def fetchall(self):
             if isinstance(self.row, list):
@@ -94,11 +100,27 @@ def test_register_selection_separates_existing_special_series_from_ordinary(tmp_
         with pytest.raises(ValueError, match="special-regime"):
             ensure_register(cur, "authority", special)
     cur.row = None
+    cur.visibility = None
     with pytest.raises(ValueError, match="special-regime"):
         ensure_register(cur, "authority", special)
     with pytest.raises(ValueError) as error:
         ensure_series(cur, "authority", "special", special)
     assert _capture_step(error.value) == "special_series_missing"
+
+    for rls in (True, False):
+        for regime, register, label in [
+            (False, False, "no_regime"),
+            (True, False, "no_register"),
+            (True, True, "register_visible"),
+        ]:
+            cur.visibility = (rls, regime, register)
+            expected = "special_series_missing_" + ("rls_" if rls else "") + label
+            with pytest.raises(ValueError, match="special-regime") as error:
+                ensure_register(cur, "authority", special)
+            assert _capture_step(error.value) == expected
+            with pytest.raises(ValueError, match="special-regime") as error:
+                ensure_series(cur, "authority", "special", special)
+            assert _capture_step(error.value) == expected
 
     unlinked = (None, None, None, None, *valid[4:])
     no_regime = (*valid[:2], None, *valid[3:])
