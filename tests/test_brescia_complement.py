@@ -246,3 +246,34 @@ def test_indexed_occurrences_preserve_role_date_multiplicity_and_complement(audi
     swapped[0]["token"], swapped[1]["token"] = "y", "x"
     with pytest.raises(ValueError):
         audit.verify_occurrences(swapped, remaining, projection, locations)
+
+
+def test_name_changes_bind_source_multiplicity_and_preserve_existing_names(audit, monkeypatch):
+    from white_list_archive.publishing import official_names
+
+    monkeypatch.setattr(official_names, "parse", lambda name, forms: dict(form="SRL", name=name))
+
+    def card(token, name=""):
+        return dict(identifier=token, form="SRL", status="listed", listed="", expiry="",
+                    application="", sections=[], name=name)
+
+    def group(*rows):
+        return dict(key="listed", date="2026-12-22", rows=list(rows))
+
+    a, b, fixed = card("a"), card("b"), card("c", "Fixed")
+    before = group(a, b, a, fixed)
+    sources = {("listed", before["date"], audit.signature(a)): [dict(name="Alpha")] * 2,
+               ("listed", before["date"], audit.signature(b)): [dict(name="Beta")]}
+    alpha, beta = card("a", "Alpha"), card("b", "Beta")
+    after = group(fixed, beta, alpha, alpha)
+    assert audit.verify_name_changes(before, after, sources) == 3
+    assert audit.verify_name_changes(before, before, sources) == 0
+    for changed in (group(fixed, card("b", "Alpha"), card("a", "Beta"), alpha),
+                    group(fixed, beta, alpha, a), group(fixed, beta, alpha),
+                    group(card("c", "Changed"), beta, alpha, alpha),
+                    dict(after, date="2026-12-15"), dict(after, key="applicants")):
+        with pytest.raises(ValueError):
+            audit.verify_name_changes(before, changed, sources)
+    sources[("listed", before["date"], audit.signature(a))][1] = dict(name="Variant")
+    with pytest.raises(ValueError):
+        audit.verify_name_changes(before, after, sources)
