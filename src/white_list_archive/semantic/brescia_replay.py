@@ -968,7 +968,8 @@ def run(path):
             raise SystemExit(f"Documentary recovery held ({type(exc).__name__}, lines {lines})") from None
         print("Documentary recovery", json.dumps(recovery, sort_keys=True))
     fields_marker = "[documentary-fields]"
-    marker = fields_marker if fields_marker in message.split() else "[documentary-routes]"
+    literal_marker = "[documentary-literals]"
+    marker = next((m for m in (literal_marker, fields_marker) if m in message.split()), "[documentary-routes]")
     if marker in message.split():
         _bound_markers(message, marker)
         if blocked or message.count("[") != 1 or message.count("]") != 1:
@@ -977,11 +978,13 @@ def run(path):
         try:
             with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
                 routes = fiscal_documentary_routes.run(
-                    store, path, current, measured, checks, fields=marker == fields_marker)
+                    store, path, current, measured, checks, fields=marker == fields_marker,
+                    literal_inputs=terni_grid if marker == literal_marker else None)
         except Exception as exc:
             import traceback
             lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
-                     if Path(f.filename).name in {"fiscal_documentary_routes.py", "fiscal_documentary_fields.py"}]
+                     if Path(f.filename).name in {"fiscal_documentary_routes.py", "fiscal_documentary_fields.py",
+                                                  "fiscal_documentary_literals.py"}]
             raise SystemExit(f"Documentary routing held ({type(exc).__name__}, lines {lines})") from None
         print("Documentary routes", json.dumps(routes, sort_keys=True))
     del measured
