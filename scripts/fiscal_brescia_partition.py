@@ -176,7 +176,27 @@ def pinned_form_review(partners, *, held=None):
     return national_forms(index["series"], partners, held=held)
 
 
-def partner_trial(records, reviewed, partners, additional, entries, *, held=None):
+def verify_supplement(build, records, projection, outside):
+    """Reconcile the filtered copy against the already verified source build."""
+    import json
+    from white_list_archive.publishing import edition_projections, minimal_positions
+
+    national = edition_projections.read_exports(build.exports)
+    require(national == build.national and national["total"] == len(records))
+    keys = {row["source_key"] for row in national["series"]}
+    require(keys == {group["key"] for group in projection["series"]})
+    statuses = defaultdict(Counter)
+    for row in records:
+        statuses[row["source_key"]][row["source_status"]] += 1
+    require(set(statuses) == keys)
+    locations = edition_projections.identifier_index(projection)
+    residual = json.loads(minimal_positions.partition(national, projection, statuses))
+    require(residual["minimal"] == outside)
+    require(sum(map(len, locations.values())) == residual["corporate"])
+    require(residual["corporate"] + outside == len(records))
+
+
+def partner_trial(records, reviewed, partners, additional, entries, *, held=None, build=None):
     """Simulate the local supplement on a copy. Keep all source occurrences."""
     from contextlib import redirect_stdout
     from copy import deepcopy
@@ -220,8 +240,12 @@ def partner_trial(records, reviewed, partners, additional, entries, *, held=None
     if held is not None:
         # Do not expose a small hold by subtraction from the local trial.
         counts = Counter({"compatible": len(partners), "held": initial - len(partners)})
-        return dict(occurrences=summary(counts, initial), reconciled=total + len(remaining),
-                    publication_approved=False)
+        result = dict(occurrences=summary(counts, initial), reconciled=total + len(remaining),
+                      publication_approved=False)
+        if build is not None:
+            verify_supplement(build, records, trial, len(remaining))
+            result["coordinated_verified"] = True
+        return result
     return dict(checked=len(partners), corporate=total, outside=len(remaining),
                 publication_approved=False)
 
@@ -327,7 +351,7 @@ def binding_outcomes(candidates, reviewed):
     return results
 
 
-def reconcile(records, original, reviewed, names, entries):
+def reconcile(records, original, reviewed, names, entries, *, build=None):
     candidates = defaultdict(list)
     exclusions = {}
     represented, additional = split(records, original, candidates=candidates, exclusions=exclusions)
@@ -365,7 +389,7 @@ def reconcile(records, original, reviewed, names, entries):
                 designation_review=designation_review(additional, exclusions, 621),
                 designation_constraints=constraints,
                 national_forms=forms,
-                national_trial=partner_trial(records, reviewed, partners, additional, entries, held=held),
+                national_trial=partner_trial(records, reviewed, partners, additional, entries, held=held, build=build),
                 local_trial=partner_trial(records, reviewed, partners, additional, entries),
                 occurrence_binding=summary(binding_outcomes(candidates, reviewed), 38),
                 additional_review_required=bool(causes), reconciled=sum(represented.values()),

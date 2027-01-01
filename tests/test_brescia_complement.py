@@ -176,3 +176,33 @@ def test_external_suppression_or_variant_holds_every_occurrence_for_that_number(
     assert sum(number in held for _, number, _ in partners.values()) == 4
     assert proof["occurrences"] == {"checked": 6, "groups": {}}
     assert proof["publication_approved"] is False
+
+
+def test_filtered_copy_reconciles_identifiers_statuses_and_exact_export(audit, monkeypatch):
+    from types import SimpleNamespace
+    from white_list_archive.publishing import edition_projections
+
+    day = "2026-12-22"
+    series = dict(source_key="listed", reference_date=day, population_scope="listed",
+                  register_key="ordinary", authority_key="sample", presences=3)
+    national = dict(total=3, series=[series])
+    build = SimpleNamespace(exports={"verified": national}, national=national)
+    monkeypatch.setattr(edition_projections, "read_exports", lambda files: files["verified"])
+    records = [dict(source_key="listed", source_status="listed") for _ in range(3)]
+    rows = [dict(identifier="repeated", status="listed") for _ in range(2)]
+    group = dict(key="listed", date=day, population="listed", register="ordinary",
+                 authority="sample", rows=rows, total=3)
+    projection = dict(series=[group])
+    audit.verify_supplement(build, records, projection, 1)
+    with pytest.raises(ValueError):
+        audit.verify_supplement(build, records, projection, 0)
+    rows[0]["identifier"] = ""
+    with pytest.raises(ValueError):
+        audit.verify_supplement(build, records, projection, 1)
+    rows[0].update(identifier="repeated", status="pending")
+    with pytest.raises(ValueError, match="Impossible corporate subtraction"):
+        audit.verify_supplement(build, records, projection, 1)
+    rows[0]["status"] = "listed"
+    build.exports = {"verified": dict(national, total=4)}
+    with pytest.raises(ValueError):
+        audit.verify_supplement(build, records, projection, 1)
