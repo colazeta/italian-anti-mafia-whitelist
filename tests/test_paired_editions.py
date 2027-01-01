@@ -299,3 +299,73 @@ def test_replay_check_still_requires_pinned_source_identity():
     document['changes'][key]['sha256'] = replacement
     with pytest.raises(ValueError, match='source version mismatch'):
         pinned_replay(document, authority, day)
+
+
+# Frozen state balances for the same historical fixtures. They are separate
+# from the candidate and replay pins, not new source or release evidence.
+BALANCE_PINS = {
+    ('brescia', '2026-12-15'): {
+        'listed': 2011, 'renewal_update_in_progress': 180, 'pending': 996,
+    },
+    ('brescia', '2026-12-22'): {
+        'listed': 2048, 'renewal_update_in_progress': 156, 'pending': 970,
+    },
+    ('como', '2026-12-24'): {
+        'listed': 358, 'renewal_update_in_progress': 41, 'pending': 19,
+    },
+}
+
+
+@pytest.mark.parametrize('authority,day', BALANCE_PINS)
+def test_independent_balance_preserves_frozen_projection(authority, day):
+    document = trial(authority, day)
+    original = deepcopy(document)
+    expected = deepcopy(BALANCE_PINS[(authority, day)])
+    assert pinned_replay(document, authority, day, expected_counts=expected) == expected
+    assert pinned_replay(document, authority, day) == expected
+    assert document == original
+    assert expected == BALANCE_PINS[(authority, day)]
+
+
+@pytest.mark.parametrize('authority,day', BALANCE_PINS)
+def test_same_replay_and_total_do_not_identify_state_balance(authority, day):
+    document = trial(authority, day)
+    expected = BALANCE_PINS[(authority, day)]
+    statuses = document['changes'][authority + '-listed']['statuses']
+    statuses['listed'] -= 1
+    statuses['renewal_update_in_progress'] += 1
+    # The legacy lineage-only contract deliberately does not prove a
+    # state distribution. Source/replay pins and role totals still match.
+    counts = pinned_replay(document, authority, day)
+    assert sum(counts.values()) == sum(expected.values())
+    assert counts != expected
+    with pytest.raises(ValueError, match='role balance mismatch'):
+        pinned_replay(document, authority, day, expected_counts=expected)
+
+
+@pytest.mark.parametrize('authority,day', BALANCE_PINS)
+def test_consistent_count_change_does_not_match_independent_balance(authority, day):
+    document = trial(authority, day)
+    expected = BALANCE_PINS[(authority, day)]
+    row = document['changes'][authority + '-applicants']
+    row['count'] += 1
+    row['statuses']['pending'] += 1
+    assert pinned_replay(document, authority, day)['pending'] == expected['pending'] + 1
+    with pytest.raises(ValueError, match='role balance mismatch'):
+        pinned_replay(document, authority, day, expected_counts=expected)
+
+
+@pytest.mark.parametrize('bad_pin', [
+    [],
+    {},
+    {'listed': 2011, 'pending': 996},
+    {'listed': 2011, 'renewal_update_in_progress': 180, 'pending': 996, 'unknown': 0},
+    {'listed': True, 'renewal_update_in_progress': 180, 'pending': 996},
+    {'listed': -1, 'renewal_update_in_progress': 180, 'pending': 996},
+    {'listed': 2011.0, 'renewal_update_in_progress': 180, 'pending': 996},
+])
+def test_malformed_balance_pins_are_not_coerced(bad_pin):
+    authority, day = 'brescia', '2026-12-15'
+    with pytest.raises(ValueError, match='invalid role balance pin'):
+        pinned_replay(trial(authority, day), authority, day,
+                      expected_counts=bad_pin)

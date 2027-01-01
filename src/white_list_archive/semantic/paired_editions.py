@@ -86,13 +86,18 @@ class ReplayPin:
 
 def paired_counts_for_replay(document, authority, day, *, register_key,
                              listed_key, applicant_key, listed_sha256,
-                             applicant_sha256, listed_replay, applicant_replay):
+                             applicant_sha256, listed_replay, applicant_replay,
+                             expected_counts=None):
     """Check both source identity and a separately pinned extraction result.
 
     Equal source bytes and role totals do not establish equal parsed records.
     Obtain the replay pins from independently verified evidence, not from
     the candidate being checked. No originals or records are read here;
-    the recorded digest is compared, not recomputed. This is diagnostic only.
+    the recorded digest is compared, not recomputed. If expected_counts is
+    supplied, compare the state distribution against a separately reviewed
+    balance rather than treating equal replay metadata as evidence of equal
+    projected counts. Omitting it preserves the lineage-only contract.
+    This is diagnostic only.
     """
     counts = paired_counts_for_version(
         document, authority, day, register_key=register_key,
@@ -118,7 +123,19 @@ def paired_counts_for_replay(document, authority, day, *, register_key,
                 or versions[key] != pin.parser_version
                 or row.get('records_sha256') != pin.records_sha256):
             raise ValueError('replay identity mismatch')
+    if expected_counts is not None:
+        _verify_expected_role_counts(counts, expected_counts)
     return counts
+
+
+def _verify_expected_role_counts(counts, expected_counts):
+    """Reject a different projection even when source/replay pins agree."""
+    if (not isinstance(expected_counts, dict)
+            or expected_counts.keys() != counts.keys()
+            or any(type(n) is not int or n < 0 for n in expected_counts.values())):
+        raise ValueError('invalid role balance pin')
+    if counts != expected_counts:
+        raise ValueError('role balance mismatch')
 
 
 def paired_counts(document, authority, day):
