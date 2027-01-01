@@ -176,6 +176,42 @@ def pinned_form_review(partners, *, held=None):
     return national_forms(index["series"], partners, held=held)
 
 
+def verify_occurrences(records, remaining, projection, locations):
+    """Compare indexed observations with source occurrences outside the residual set."""
+    groups = {group["key"]: group for group in projection["series"]}
+    require(len(groups) == len(projection["series"]))
+    expected = Counter()
+    ordinals = Counter()
+    residual = remaining.copy()
+    for row in records:
+        key, day = row["source_key"], row["reference_date"]
+        require(key in groups and groups[key]["date"] == day)
+        ordinals[key] += 1
+        position = key, day, ordinals[key]
+        if position in residual:
+            require(residual.pop(position) == row)
+            continue
+        number = companies._identifier(row)
+        require(number)
+        expected[(key, day, number, *detail(row))] += 1
+    require(not residual)
+
+    observed = Counter()
+    seen = set()
+    for number, references in locations.items():
+        require(number and references)
+        for key, offset in references:
+            require(key in groups and (key, offset) not in seen)
+            group = groups[key]
+            require(type(offset) is int and 0 <= offset < len(group["rows"]))
+            seen.add((key, offset))
+            item = group["rows"][offset]
+            require(item["identifier"] == number)
+            observed[(key, group["date"], number, *signature(item)[2:])] += 1
+    require(len(seen) == sum(len(group["rows"]) for group in groups.values()))
+    require(observed == expected)
+
+
 def verify_supplement(build, records, projection, outside):
     """Reconcile the filtered copy against the already verified source build."""
     import json
@@ -194,6 +230,7 @@ def verify_supplement(build, records, projection, outside):
     require(residual["minimal"] == outside)
     require(sum(map(len, locations.values())) == residual["corporate"])
     require(residual["corporate"] + outside == len(records))
+    return locations
 
 
 def partner_trial(records, reviewed, partners, additional, entries, *, held=None, build=None):
@@ -243,7 +280,9 @@ def partner_trial(records, reviewed, partners, additional, entries, *, held=None
         result = dict(occurrences=summary(counts, initial), reconciled=total + len(remaining),
                       publication_approved=False)
         if build is not None:
-            verify_supplement(build, records, trial, len(remaining))
+            locations = verify_supplement(build, records, trial, len(remaining))
+            verify_occurrences(records, remaining, trial, locations)
+            result["indexed_occurrences_verified"] = True
             result["coordinated_verified"] = True
         return result
     return dict(checked=len(partners), corporate=total, outside=len(remaining),
