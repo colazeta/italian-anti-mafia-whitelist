@@ -148,3 +148,47 @@ def test_register_selection_separates_existing_special_series_from_ordinary(tmp_
         ensure_series(cur, "authority", "special", special)
     assert _capture_step(error.value) == "special_incompatible"
     assert _capture_step(ValueError("Missing special-regime register binding")) == "unknown"
+
+
+@pytest.mark.parametrize(
+    "case, expected",
+    [
+        ("series", "inventory_series_missing"),
+        ("blank", "inventory_binding_missing"),
+        ("authority", "inventory_authority_missing"),
+        ("duplicate_series", "inventory_duplicate_key"),
+        ("duplicate_authority", "inventory_duplicate_key"),
+    ],
+)
+def test_inventory_failure_is_bounded_and_local(tmp_path, case, expected):
+    from white_list_archive.acquisition.approved_snapshot_backfill import _capture_step
+
+    authorities, series = _write_registries(tmp_path)
+    key = "test-listed"
+    if case == "series":
+        key = "unreviewed"
+    elif case in {"blank", "authority"}:
+        target = " " if case == "blank" else "unreviewed"
+        series.write_text(
+            series.read_text(encoding="utf-8").replace("test-authority", target),
+            encoding="utf-8",
+        )
+    else:
+        path = series if case == "duplicate_series" else authorities
+        row = path.read_text(encoding="utf-8").splitlines()[1]
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write(row + "\n")
+    with pytest.raises(ValueError) as error:
+        _context_for_source_key(key, authority_csv=authorities, series_csv=series)
+    assert _capture_step(error.value) == expected
+    assert _capture_step(type(error.value)("untrusted")) == "unknown"
+
+
+def test_other_duplicate_inventory_keys_do_not_block_selected_series(tmp_path):
+    authorities, series = _write_registries(tmp_path)
+    for path in (authorities, series):
+        row = path.read_text(encoding="utf-8").splitlines()[1]
+        with path.open("a", encoding="utf-8") as handle:
+            handle.write((row.replace("test-", "other-") + "\n") * 2)
+    context = _context_for_source_key("test-listed", authority_csv=authorities, series_csv=series)
+    assert context.authority_key == "test-authority"
