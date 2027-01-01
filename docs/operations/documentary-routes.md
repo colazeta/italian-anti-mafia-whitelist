@@ -60,3 +60,28 @@ riguarda le schede già ammesse. Per le altre serie valgono i limiti delle
 [decisioni documentali](../publication/consultazione/2026-12-30-celle.md).
 In caso di regressione ripristinare il codice con una PR di revert,
 conservando la ricevuta v2 e gli originali.
+
+## Secondo controllo dei campi
+
+Il marcatore isolato `[documentary-fields]` sul push verificato di main
+richiede la stessa ricevuta e la distribuzione completa della
+[prima verifica](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/53203578418/job/164756051666).
+Un cambiamento blocca il secondo controllo. Il percorso precedente rimane disponibile.
+
+- Su 1.103 nomi si distingue il testo letterale dalle forme riconosciute,
+  dalle qualificazioni, dalle società di persone e dai testi da rivedere.
+  Nessuna riscrittura o attribuzione di identità.
+- Su 645 campi fiscali si distingue l'assenza del campo dal conflitto,
+  dalle letture multiple, dai problemi di formato e dai valori presenti
+  soltanto nel testo. Si conta la prima causa, senza correggere le cifre.
+- Su 61 posizioni si ricontrollano i documenti Word e i fogli di calcolo
+  della serie selezionata, con riscontro della coppia letterale e della
+  posizione, delle intestazioni e delle date. Sui PDF si verifica solo il
+  formato del riferimento fisico nella proiezione già riletta. La verifica
+  delle date e del ruolo rimane aperta. Anche per `fields_checked` restano
+  da verificare lo stato esplicito, il riuso e le soglie del prodotto.
+
+Ogni dettaglio nazionale in `checks` suddivide una sola categoria precedente.
+Le tabelle non vanno sommate ai totali del primo controllo. Nessuna scrittura
+su dati, ricevute o prodotti. In caso di errore omettere il marcatore e
+riesaminare il vincolo che ha sospeso il controllo prima di riprovare.
