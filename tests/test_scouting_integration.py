@@ -55,6 +55,9 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
         "data/monitoring/scouting/cycle-07/sources_cycle_07.csv",
         "data/monitoring/scouting/cycle-07/sources_cumulative.csv",
         "data/monitoring/scouting/cycle-07/historical_editions_cycle_07.csv",
+        "data/monitoring/scouting/cycle-08/sources_cycle_08.csv",
+        "data/monitoring/scouting/cycle-08/sources_cumulative.csv",
+        "data/monitoring/scouting/cycle-08/historical_editions_cycle_08.csv",
         "data/source_registry/verified_current_documents.csv",
         "data/source_registry/scouting_historical_editions.csv",
     ):
@@ -73,6 +76,8 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
     assert originals == []
     assert not (ROOT / "data/monitoring/scouting/cycle-06/raw").exists()
     assert not (ROOT / "data/monitoring/scouting/cycle-07/cycle7_inspect.py").exists()
+    assert not (ROOT / "data/monitoring/scouting/cycle-08/stats.json").exists()
+    assert not (ROOT / "data/monitoring/scouting/cycle-08/cycle8_compile.py").exists()
     cumulative = _csv("data/monitoring/scouting/cycle-04/sources_cumulative.csv")
     assert len(cumulative) == 231
     assert len({row["authority_key"] for row in cumulative}) == 72
@@ -123,6 +128,29 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
         if row["sha256"] in {item[1] for item in corrected}
     }
     assert set(cycle3.values()) == {"listed"}
+    cycle8 = _csv("data/monitoring/scouting/cycle-08/sources_cycle_08.csv")
+    cumulative8 = _csv("data/monitoring/scouting/cycle-08/sources_cumulative.csv")
+    historical8 = _csv("data/monitoring/scouting/cycle-08/historical_editions_cycle_08.csv")
+    negatives8 = _csv("data/monitoring/scouting/cycle-08/negative_results_cycle_08.csv")
+    assert len(cycle8) == 4
+    assert {(row["authority_key"], row["population_scope"], row["sha256"]) for row in cycle8} == {
+        ("campobasso", "listed", "529548e84911715e2ab8e83a5dcf64f18066389afca8c9bc9c87769e42525630"),
+        ("campobasso", "applicant", "3fbfba730ad1dfa44362cae2f19793de26ea2abb666e308f5a96234477f952db"),
+        ("frosinone", "listed", "aad166b49393055a197b9b1fef4eba82d0a70453a90d84209f967180d2855d71"),
+        ("frosinone", "applicant", "9906d55864f4c1dc8e027efa2b44fa2c6463c512fb34241a32aa9b21a5ba6db8"),
+    }
+    assert len(cumulative8) == 306
+    assert len({row["authority_key"] for row in cumulative8}) == 106
+    assert len(historical8) == 341
+    assert len({row["sha256"] for row in historical8}) == 338
+    assert {row["authority_key"] for row in historical8} == {"campobasso", "frosinone", "cosenza"}
+    assert sum(1 for row in historical8 if row["authority_key"] == "campobasso") == 84
+    assert sum(1 for row in historical8 if row["authority_key"] == "frosinone") == 37
+    assert sum(1 for row in historical8 if row["authority_key"] == "cosenza") == 220
+    assert len(negatives8) == 3
+    piacenza8 = [row for row in cumulative8 if row["authority_key"] == "piacenza"]
+    assert piacenza8
+    assert all(row["declared_update_date"] == "2023-12-26" for row in piacenza8)
     ferrara_applicants = [
         row for row in cumulative
         if row["authority_key"] == "ferrara" and row["population_scope"] == "applicant"
@@ -277,6 +305,17 @@ def test_verified_documents_match_exact_inventoried_series():
         ("udine", "54f1ea1d160e859dafe76da13859ed7a1bd0e082233178585f0a2995b165f037", "applicant", "B", "udine-applicants"),
         ("udine", "d152d7537dcf63750272ffc20ac8c2dd610b44dde66a98b1fdf46cf5fdf5ab6e", "listed", "A", "udine-listed"),
     }
+    cycle8_verified = {
+        (row["authority_key"], row["population_scope"], row["source_series_key"], row["sha256"])
+        for row in documents
+        if row["authority_key"] in {"campobasso", "frosinone"}
+    }
+    assert cycle8_verified == {
+        ("campobasso", "listed", "campobasso-listed", "529548e84911715e2ab8e83a5dcf64f18066389afca8c9bc9c87769e42525630"),
+        ("campobasso", "applicant", "campobasso-applicants", "3fbfba730ad1dfa44362cae2f19793de26ea2abb666e308f5a96234477f952db"),
+        ("frosinone", "listed", "frosinone-listed", "aad166b49393055a197b9b1fef4eba82d0a70453a90d84209f967180d2855d71"),
+        ("frosinone", "applicant", "frosinone-applicants", "9906d55864f4c1dc8e027efa2b44fa2c6463c512fb34241a32aa9b21a5ba6db8"),
+    }
 
 
 def test_reviewed_capture_bindings_remain_frozen_while_deltas_are_recorded():
@@ -367,6 +406,9 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
         "unknown_stato_richiesta_values",
         "unsupported_declared_update_date",
         "combined_file_classified_as_listed",
+        "link_year_path_year_mismatch",
+        "duplicate_hash_distinct_provenance",
+        "identical_section_across_editions",
     }
     negatives = _csv("data/source_registry/scouting_negative_results.csv")
     missing = {(row["authority_key"], row["population_missing"]) for row in negatives}
@@ -418,8 +460,32 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
     assert len(isernia) == 1
     assert isernia[0]["sha256"] == "24cbb8e24429cb83d0790a89936ab6dc78e4e6a822bc84616cd6ae79599081b4"
     assert isernia[0]["declared_update_date"] == "2024-07-17"
-    assert len(historical) == 139
+    assert len(historical) == 483
     assert sum(1 for row in historical if row["scouting_cycle"] == "cycle-06") == 58
+    assert sum(1 for row in historical if row["scouting_cycle"] == "cycle-08") == 344
+    superseded = {
+        row["sha256"]
+        for row in historical
+        if row["edition_key"].startswith(("campobasso-superseded-", "frosinone-superseded-"))
+    }
+    assert superseded == {
+        "e79a44d5cac2123011cfc00b5f258e3166260862e12a5f874bdc752b8762119d",
+        "58984e483a220df66f3ead88430b3d51792548b6c2882ff62cd476a0d8d7ed3e",
+        "717287e3836316745c3e4cb8d66de9d19955a73c1abf111d60e154757454e268",
+    }
+    campobasso_nodate = [
+        row for row in historical
+        if row["edition_key"] == "campobasso-nodate-8f07bd5a"
+    ]
+    assert len(campobasso_nodate) == 1
+    assert campobasso_nodate[0]["declared_update_date"] == ""
+    assert campobasso_nodate[0]["document_date"] == ""
+    frosinone_dup = [row for row in historical if row["sha256"].startswith("3ab839f3")]
+    assert len(frosinone_dup) == 2
+    assert len({row["direct_url"] for row in frosinone_dup}) == 2
+    cosenza_dup = [row for row in historical if row["sha256"].startswith("4679e30e")]
+    assert len(cosenza_dup) == 2
+    assert len({row["direct_url"] for row in cosenza_dup}) == 2
     vercelli_2018 = [row for row in historical if row["edition_key"] == "vercelli-listed-2018-08-7d1121c1"]
     assert len(vercelli_2018) == 1
     assert vercelli_2018[0]["scouting_cycle"] == "cycle-07"
@@ -479,6 +545,20 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
     for row in cycle6_robots:
         source = robots[row["source_key"] + "|" + row["approved_url"]]
         assert row["approved_sha256"] == source["approved_sha256"]
+    cycle8_robots = _csv("data/monitoring/scouting/edition_deltas_vs_approved_robots_cycle_08.csv")
+    assert len(cycle8_robots) == 4
+    assert {row["source_key"] for row in cycle8_robots if row["delta_status"] == "unchanged"} == {
+        "frosinone-listed",
+        "frosinone-applicants",
+    }
+    assert {row["source_key"] for row in cycle8_robots if row["delta_status"] == "new_edition_detected"} == {
+        "campobasso-listed",
+        "campobasso-applicants",
+    }
+    for row in cycle8_robots:
+        source = robots[row["source_key"] + "|" + row["approved_url"]]
+        assert row["approved_sha256"] == source["approved_sha256"]
+        assert "Do not approve or publish" in row["proposal"]
     cycle6_bindings = _csv("data/monitoring/scouting/edition_deltas_vs_reviewed_bindings_cycle_06.csv")
     assert len(cycle6_bindings) == 12
     assert {row["source_key"] for row in cycle6_bindings if row["delta_status"] != "unchanged"} == {
@@ -493,6 +573,15 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
         assert "Do not approve or publish" in row["proposal"]
     documents = _csv("data/source_registry/verified_current_documents.csv")
     assert len(documents) == 312
+    assert all(row["declared_update_date"] == "" for row in documents if row["authority_key"] == "piacenza")
+    assert {
+        row["regime_code"]
+        for row in historical
+        if row["sha256"] in {
+            "658e24f8342c04dc8c16dba8d4e3660c16fbff89722507a30dfba1d9a43274d0",
+            "e21f47c956dd355fc2400ef110916349632ad6f31eb7878c99a3d05834eb5bf1",
+        }
+    } == {"WL-REGIME-ER-SISMA-2012"}
     potenza_anomaly = [
         row for row in _csv("data/monitoring/scouting/quality_anomalies_2027-01-01.csv")
         if row["anomaly_code"] == "unknown_stato_richiesta_values"
