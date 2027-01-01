@@ -37,3 +37,172 @@ def test_repeated_literal_keeps_distinct_positions(audit):
     assert audit.check_entries(extra, []) == {"match_review": 2}
     with pytest.raises(ValueError, match="Unreconciled"):
         audit.reconcile(rows, projection, projection, {}, [])
+
+
+def test_designation_review_is_bound_to_held_occurrences(audit):
+    names = ["Esempio SRL in liquidazione", "Prova S.N.C.", "Prova SRL PEC", "Altro"] * 10
+    rows = {("source", "day", i): {"name": name} for i, name in enumerate(names)}
+    reasons = dict.fromkeys(rows, "unrecognised_suffix")
+    rows[("source", "day", 40)] = {"name": "Altro"}
+    reasons[("source", "day", 40)] = "missing_id"
+    assert audit.designation_review(rows, reasons, 40) == {
+        "checked": 40, "groups": {"corporate_form_review": 10, "partnership_review": 10,
+                                  "mixed_marker": 10, "unresolved_text": 10}}
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.designation_review(rows, reasons, 41)
+    reasons.pop(("source", "day", 40))
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.designation_review(rows, reasons, 40)
+
+
+def test_designation_review_protects_small_complement(audit):
+    rows = {i: {"name": "Prova SNC" if i else "Prova PEC"} for i in range(12)}
+    reasons = dict.fromkeys(rows, "name_or_form_conflict")
+    assert audit.designation_review(rows, reasons, 12) == {
+        "checked": 12, "groups": {"withheld": 12}}
+
+
+def test_constraints_use_both_populations_and_retain_multiplicity(audit, monkeypatch):
+    monkeypatch.setattr(audit.companies, "_identifier", lambda row: row["token"])
+    monkeypatch.setattr(audit, "reason", lambda row, *_: row["decision"])
+    records = []
+    held = {}
+    for token, decision in (("shared", "admitted"), ("flag", "other_field"), ("same", "admitted")):
+        for _ in range(10):
+            row = dict(source_key="listed", reference_date="day", name="Prova SNC",
+                       token=token, decision=decision)
+            records.append(row)
+            held["listed", "day", len(records)] = row
+    # A non-target occurrence with an unresolved literal still prevents agreement.
+    records.insert(1, dict(source_key="applicants", reference_date="day", name="Altro",
+                           token="shared", decision="admitted"))
+    causes = dict.fromkeys(held, "unrecognised_suffix")
+    expected = {"partnership": 30}
+    assert audit.designation_constraints(records, held, causes, expected) == {
+        "partnership": {"checked": 30, "groups": {
+            "variant_hold": 10, "field_hold": 10, "technical_match_only": 10}}}
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.designation_constraints(records[1:], held, causes, expected)
+
+
+def test_constraints_do_not_disclose_small_corporate_hold(audit, monkeypatch):
+    monkeypatch.setattr(audit.companies, "_identifier", lambda row: "same")
+    monkeypatch.setattr(audit, "reason", lambda row, *_: row["decision"])
+    rows = [dict(source_key="listed", reference_date="day", name="Prova SRL",
+                 decision="admitted" if i else "contact_or_shape") for i in range(25)]
+    held = {("listed", "day", i): row for i, row in enumerate(rows, 1)}
+    causes = dict.fromkeys(held, "name_or_form_conflict")
+    assert audit.designation_constraints(rows, held, causes, {"corporate": 25}) == {
+        "corporate": {"checked": 25, "groups": {"withheld": 25}}}
+
+
+def test_local_partner_trial_keeps_source_and_rejects_overcount(audit, monkeypatch, capsys):
+    from white_list_archive.publishing.official_names import parse
+
+    day = "2026-12-22"
+    number = "12345678903"
+    monkeypatch.setattr(audit, "reason", lambda *_: "admitted")
+    source = dict(source_key="example-listed", reference_date=day, name="Prova SNC",
+                  source_status="listed", identifier_field_raw=number, identifiers=[number])
+    group = dict(key=source["source_key"], authority="example", register="ordinary",
+                 date=day, label="Example", population="listed", total=2, rows=[],
+                 url="https://prefettura.interno.gov.it/example.pdf")
+    original = dict(schema_version=1, series=[group])
+    records = [source, source.copy()]
+    additional = {(group["key"], day, i): row for i, row in enumerate(records, 1)}
+    fields = parse(source["name"], audit.companies.FORMS)
+    partners = {loc: (row, number, fields) for loc, row in additional.items()}
+    entries = [[group["key"], day, {"position": f"example-listed/{day}/{i}"}] for i in (1, 2)]
+    assert audit.partner_trial(records, original, partners, additional, entries) == {
+        "checked": 2, "corporate": 2, "outside": 0, "publication_approved": False}
+    assert not capsys.readouterr().out
+    assert audit.partner_trial(records, original, partners, additional, entries, held=set()) == {
+        "occurrences": {"checked": 2, "groups": {}}, "reconciled": 2, "publication_approved": False}
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.partner_trial(records, original, partners, additional, entries, held={"unknown"})
+    assert group["rows"] == [] and len(additional) == len(entries) == 2
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.partner_trial(records[:1], original, partners, additional, entries)
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.partner_trial(records, original, partners, {}, entries)
+
+
+def test_national_forms_replace_both_roles_and_keep_repeated_occurrences(audit):
+    def group(key, total):
+        return dict(key=key, authority="brescia", date="2026-12-15", total=total,
+                    rows=[dict(identifier="same", form="old")])
+
+    series = [group("brescia-listed", 2191), group("brescia-applicants", 996),
+              dict(key="other", rows=[dict(identifier="different", form="other"),
+                                      dict(identifier="different", form="current"),
+                                      dict(identifier="same", form="current")])]
+    partners = {("brescia-listed", "2026-12-22", i):
+                ({}, "same" if i < 12 else "different", {"form": "current"}) for i in range(22)}
+    assert audit.national_forms(series, partners) == {
+        "other_series": 1, "publication_approved": False,
+        "occurrences": {"checked": 22, "groups": {"form_hold": 10, "no_form_veto": 12}}}
+    partners.popitem()
+    assert audit.national_forms(series, partners)["occurrences"]["groups"] == {"withheld": 21}
+    for bad in (series[1:], series + series[:1]):
+        with pytest.raises(ValueError, match="Unreconciled"):
+            audit.national_forms(bad, partners)
+    series[0]["date"] = "2026-12-22"
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.national_forms(series, partners)
+
+
+def test_national_forms_reject_changed_index_before_decoding(audit, monkeypatch):
+    from white_list_archive.publishing import public_snapshot
+    monkeypatch.setattr(public_snapshot, "download", lambda url, limit: b"invalid")
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.pinned_form_review({})
+
+
+def test_external_suppression_or_variant_holds_every_occurrence_for_that_number(audit):
+    series = [dict(key="brescia-" + role, authority="brescia", date="2026-12-15",
+                   total=total, rows=[dict(identifier="clean", form="SNC", name="")])
+              for role, total in (("listed", 2191), ("applicants", 996))]
+    rows = [dict(identifier=number, form="SNC", name=name) for number, name in
+            [("blank", ""), ("mixed", "Alpha SNC"), ("mixed", "Beta SNC"),
+             ("clean", "ALPHA SNC")]]
+    rows.append(dict(identifier="form", form="SAS", name="Alpha SNC"))
+    series.append(dict(key="other", rows=rows))
+    partners = {("brescia-listed", "2026-12-22", n):
+                ({}, number, dict(form="SNC", name="Alpha SNC"))
+                for n, number in enumerate(("clean", "blank", "mixed", "mixed", "form", "new"), 1)}
+    held = set()
+    proof = audit.national_forms(series, partners, held=held)
+    assert held == {"blank", "mixed", "form"}
+    assert sum(number in held for _, number, _ in partners.values()) == 4
+    assert proof["occurrences"] == {"checked": 6, "groups": {}}
+    assert proof["publication_approved"] is False
+
+
+def test_filtered_copy_reconciles_identifiers_statuses_and_exact_export(audit, monkeypatch):
+    from types import SimpleNamespace
+    from white_list_archive.publishing import edition_projections
+
+    day = "2026-12-22"
+    series = dict(source_key="listed", reference_date=day, population_scope="listed",
+                  register_key="ordinary", authority_key="sample", presences=3)
+    national = dict(total=3, series=[series])
+    build = SimpleNamespace(exports={"verified": national}, national=national)
+    monkeypatch.setattr(edition_projections, "read_exports", lambda files: files["verified"])
+    records = [dict(source_key="listed", source_status="listed") for _ in range(3)]
+    rows = [dict(identifier="repeated", status="listed") for _ in range(2)]
+    group = dict(key="listed", date=day, population="listed", register="ordinary",
+                 authority="sample", rows=rows, total=3)
+    projection = dict(series=[group])
+    audit.verify_supplement(build, records, projection, 1)
+    with pytest.raises(ValueError):
+        audit.verify_supplement(build, records, projection, 0)
+    rows[0]["identifier"] = ""
+    with pytest.raises(ValueError):
+        audit.verify_supplement(build, records, projection, 1)
+    rows[0].update(identifier="repeated", status="pending")
+    with pytest.raises(ValueError, match="Impossible corporate subtraction"):
+        audit.verify_supplement(build, records, projection, 1)
+    rows[0]["status"] = "listed"
+    build.exports = {"verified": dict(national, total=4)}
+    with pytest.raises(ValueError):
+        audit.verify_supplement(build, records, projection, 1)

@@ -55,12 +55,14 @@ def backfill(jobs, *, limit, lookup, materialise):
     if not 1 <= limit <= 8:
         raise ValueError('Backfill limit must be between one and eight')
     result = {'existing_verified': 0, 'materialised': 0, 'quarantined': 0, 'deferred': 0,
-              'publications': 0, 'outcomes': []}
+              'publications': 0, 'outcomes': [], 'quarantine_stages': {}}
     attempted = 0
     for job in sorted(jobs, key=lambda j: (j['config'].get('reference_date', ''), j['source_key']), reverse=True):
+        stage = "input_identity"
         try:
             if transform._parse_config(job) != job['config']:
                 raise ValueError('Backfill requires complete exact reviewed input identity')
+            stage = "existing_snapshot"
             if lookup(job):
                 result['existing_verified'] += 1
                 continue
@@ -68,9 +70,12 @@ def backfill(jobs, *, limit, lookup, materialise):
                 result['deferred'] += 1
                 continue
             attempted += 1
+            stage = "materialise"
             outcome = materialise(job)
+            stage = "readback_qa"
             if outcome.get('database_readback') != 'verified' or outcome.get('qa_flags'):
                 raise ValueError('Approved-source snapshot did not pass private readback and QA')
+            stage = "publication_guard"
             if outcome.get('publication_approved') is not False:
                 raise ValueError('Backfill cannot grant publication approval')
             result['materialised'] += 1
@@ -79,6 +84,9 @@ def backfill(jobs, *, limit, lookup, materialise):
             result['deferred'] += 1
         except Exception as exc:
             result['quarantined'] += 1
+            # Only fixed stage names may reach the aggregate Actions summary.
+            stages = result['quarantine_stages']
+            stages[stage] = stages.get(stage, 0) + 1
             result['outcomes'].append({'source_key': job['source_key'], 'error_type': type(exc).__name__})
     return result
 

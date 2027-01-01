@@ -178,7 +178,10 @@ def run(store):
                                  corporate=build.residual["corporate"],
                                  residual=build.residual["minimal"],
                                  identifiers=len(build.identifiers), exports=len(build.exports))
+    from functools import partial
     from fiscal_brescia_partition import reconcile
-    result["access_review"] = _access(registry["records"], build.corporate, reconcile=reconcile, cells=cells)
+    result["access_review"] = _access(registry["records"], build.corporate,
+                                      reconcile=partial(reconcile, build=build), cells=cells)
+    _require(result["access_review"]["partition"]["national_trial"]["coordinated_verified"] is True)
     result["physical_members_checked"] = physical
     return result

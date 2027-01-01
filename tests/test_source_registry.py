@@ -146,7 +146,7 @@ def test_salerno_has_two_distinct_reviewed_archive_series():
         assert row["series_url"] == (
             "https://prefettura.interno.gov.it/it/prefetture/salerno/evidenza/white-list"
         )
-        assert row["resource_resolution_status"] == "landing_page_resolved"
+        assert row["resource_resolution_status"] == "linked_application_resolved"
         context = reviewed_source_series_context(
             key,
             authority_csv=REGISTRY / "territorial_authorities.csv",
