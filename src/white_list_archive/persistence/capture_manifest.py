@@ -46,10 +46,28 @@ class RegistryContext:
     population_types: tuple[str, ...]
 
 
-def _read_csv_index(path: Path, key: str) -> dict[str, dict[str, str]]:
+class DuplicateInventoryKey(ValueError):
+    """The requested inventory binding is ambiguous, regardless of row order."""
+
+
+class UnknownInventoryAuthority(ValueError):
+    """The referenced authority has no inventory entry."""
+
+
+def _read_csv_index(
+    path: Path, key: str, *, selected: str | None = None
+) -> dict[str, dict[str, str]]:
     with path.open(encoding="utf-8", newline="") as handle:
-        rows = list(csv.DictReader(handle))
-    return {row[key]: row for row in rows}
+        # Keep unrelated series usable even when another key needs review.
+        index = {}
+        for row in csv.DictReader(handle):
+            value = row[key]
+            if selected is not None and value != selected:
+                continue
+            if value in index:
+                raise DuplicateInventoryKey("Duplicate selected inventory key")
+            index[value] = row
+    return index
 
 
 def _authority_preferred_name(authority: dict[str, str]) -> str:
@@ -69,13 +87,13 @@ def load_context(
     authority_csv: Path,
     series_csv: Path,
 ) -> RegistryContext:
-    authorities = _read_csv_index(authority_csv, "authority_key")
-    series = _read_csv_index(series_csv, "source_series_key")
+    authorities = _read_csv_index(authority_csv, "authority_key", selected=manifest["authority_key"])
+    series = _read_csv_index(series_csv, "source_series_key", selected=manifest["source_series_key"])
 
     authority_key = manifest["authority_key"]
     series_key = manifest["source_series_key"]
     if authority_key not in authorities:
-        raise ValueError(f"Unknown authority_key in manifest: {authority_key}")
+        raise UnknownInventoryAuthority(f"Unknown authority_key in manifest: {authority_key}")
     if series_key not in series:
         raise ValueError(f"Unknown source_series_key in manifest: {series_key}")
 
