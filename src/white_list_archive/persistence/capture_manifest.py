@@ -137,6 +137,14 @@ class MissingSpecialBinding(ValueError):
     """No reviewed series with a linked register and regime."""
 
 
+class MissingSpecialRegister(MissingSpecialBinding):
+    """The reviewed series has no visible register."""
+
+
+class MissingSpecialRegime(MissingSpecialBinding):
+    """The register has no visible regime code."""
+
+
 class AmbiguousSpecialBinding(ValueError):
     """More than one candidate for the reviewed series."""
 
@@ -154,8 +162,8 @@ def _special_binding(cur, authority_id, context: RegistryContext):
         SELECT r.register_id, r.public_authority_id, g.regime_code,
                r.register_code, s.publisher_authority_id, s.series_type_code, s.series_id
         FROM source.source_series s
-        JOIN whitelist.white_list_register r ON r.register_id=s.register_id
-        JOIN whitelist.white_list_regime g ON g.regime_id=r.regime_id
+        LEFT JOIN whitelist.white_list_register r ON r.register_id=s.register_id
+        LEFT JOIN whitelist.white_list_regime g ON g.regime_id=r.regime_id
         WHERE s.series_code=%s
         LIMIT 2
         """,
@@ -163,10 +171,15 @@ def _special_binding(cur, authority_id, context: RegistryContext):
     )
     matches = cur.fetchall()
     if not matches:
-        raise MissingSpecialBinding("Missing special-regime register binding")
+        raise MissingSpecialBinding("Missing special-regime series")
     if len(matches) != 1:
         raise AmbiguousSpecialBinding("Multiple ambiguous special-regime register bindings")
+    # Preserve incomplete candidates until ambiguity has been ruled out.
     row = matches[0]
+    if row[0] is None:
+        raise MissingSpecialRegister("Missing special-regime register")
+    if row[2] is None:
+        raise MissingSpecialRegime("Missing special-regime code")
     if (row[1] != authority_id or row[2] != context.regime_code
             or row[3] == register_code or row[4] != authority_id or row[5] != "list"):
         raise IncompatibleSpecialBinding("Incompatible special-regime register binding")

@@ -64,14 +64,16 @@ def test_register_selection_separates_existing_special_series_from_ordinary(tmp_
                 self.row = ("ordinary",)
             else:
                 assert "s.series_code=%s" in sql
-                assert "r.register_id=s.register_id" in sql
-                assert "g.regime_id=r.regime_id" in sql
+                assert "LEFT JOIN whitelist.white_list_register r ON r.register_id=s.register_id" in sql
+                assert "LEFT JOIN whitelist.white_list_regime g ON g.regime_id=r.regime_id" in sql
                 assert params == (special.source_series_key,)
 
         def fetchone(self):
             return self.row
 
         def fetchall(self):
+            if isinstance(self.row, list):
+                return self.row
             return [] if self.row is None else [self.row] * self.count
 
     cur = Cursor()
@@ -96,7 +98,23 @@ def test_register_selection_separates_existing_special_series_from_ordinary(tmp_
         ensure_register(cur, "authority", special)
     with pytest.raises(ValueError) as error:
         ensure_series(cur, "authority", "special", special)
-    assert _capture_step(error.value) == "special_missing"
+    assert _capture_step(error.value) == "special_series_missing"
+
+    unlinked = (None, None, None, None, *valid[4:])
+    no_regime = (*valid[:2], None, *valid[3:])
+    for candidate, expected in [
+        (unlinked, "special_register_missing"),
+        (no_regime, "special_regime_missing"),
+        ([valid, unlinked], "special_ambiguous"),
+        ([no_regime, valid], "special_ambiguous"),
+    ]:
+        cur.row = candidate
+        with pytest.raises(ValueError, match="special-regime") as error:
+            ensure_register(cur, "authority", special)
+        assert _capture_step(error.value) == expected
+        with pytest.raises(ValueError, match="special-regime") as error:
+            ensure_series(cur, "authority", "special", special)
+        assert _capture_step(error.value) == expected
 
     cur.row = valid
     assert ensure_series(cur, "authority", "special", special) == "series"
