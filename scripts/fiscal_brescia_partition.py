@@ -128,11 +128,12 @@ def designation_constraints(records, additional, exclusions, expected, *, partne
     return {group: summary(counts[group], total) for group, total in expected.items()}
 
 
-def national_forms(series, partners):
+def national_forms(series, partners, *, held=None):
     """Check the production form veto outside the two replaced series."""
     prior = {"brescia-listed": 2191, "brescia-applicants": 996}
     seen = set()
     forms = defaultdict(set)
+    names = defaultdict(set)
     for group in series:
         key = group["key"]
         require(key not in seen)
@@ -143,17 +144,24 @@ def national_forms(series, partners):
             continue
         for item in group["rows"]:
             forms[item["identifier"]].add(item["form"])
+            if held is not None:
+                names[item["identifier"]].add(companies._fold(item["name"]))
     require(set(prior) <= seen)
     counts = Counter()
     for (key, day, _), (_, number, fields) in partners.items():
         require(key in prior and day == "2026-12-22" and number and fields["form"])
         other = forms.get(number, set())
+        if held is not None:
+            literal = companies._fold(fields["name"])
+            # An empty external name is a suppression, never a match.
+            if not literal or other - {fields["form"]} or names.get(number, set()) - {literal}:
+                held.add(number)
         counts["form_hold" if other - {fields["form"]} else "no_form_veto"] += 1
     return dict(other_series=len(seen) - 2, occurrences=summary(counts, len(partners)),
                 publication_approved=False)
 
 
-def pinned_form_review(partners):
+def pinned_form_review(partners, *, held=None):
     """Use the exact index verified by deployment 53078593409, in memory only."""
     import json
     from white_list_archive.publishing import public_snapshot, public_artifact
@@ -165,10 +173,10 @@ def pinned_form_review(partners):
     index = json.loads(raw)
     public_artifact.validate_index(index)
     require(len(index["series"]) == 159)
-    return national_forms(index["series"], partners)
+    return national_forms(index["series"], partners, held=held)
 
 
-def partner_trial(records, reviewed, partners, additional, entries):
+def partner_trial(records, reviewed, partners, additional, entries, *, held=None):
     """Simulate the local supplement on a copy. Keep all source occurrences."""
     from contextlib import redirect_stdout
     from copy import deepcopy
@@ -177,6 +185,10 @@ def partner_trial(records, reviewed, partners, additional, entries):
     from company_index import apply_official
     from white_list_archive.publishing.official_names import PARTNERS, candidates
 
+    initial = len(partners)
+    if held is not None:
+        require(held <= {number for _, number, _ in partners.values()})
+        partners = {pos: value for pos, value in partners.items() if value[1] not in held}
     active = {group["key"]: group["date"] for group in reviewed["series"]}
     expected = Counter()
     remaining = additional.copy()
@@ -188,7 +200,8 @@ def partner_trial(records, reviewed, partners, additional, entries):
                     application=application, sections=list(sections))
         expected[companies.encode([key, day, item])] += 1
     proposed, _ = candidates(records, set(active), companies, reason)
-    selected = [entry for entry in proposed if entry[2]["form"] in PARTNERS]
+    selected = [entry for entry in proposed if entry[2]["form"] in PARTNERS
+                and (held is None or entry[2]["identifier"] not in held)]
     require(Counter(map(companies.encode, selected)) == expected)
     trial = deepcopy(reviewed)
     with redirect_stdout(StringIO()):
@@ -204,6 +217,11 @@ def partner_trial(records, reviewed, partners, additional, entries):
     require(set(check_entries(remaining, retained)) <= {"literal_review"})
     total = sum(len(group["rows"]) for group in trial["series"])
     require(total + len(remaining) == len(records))
+    if held is not None:
+        # Do not expose a small hold by subtraction from the local trial.
+        counts = Counter({"compatible": len(partners), "held": initial - len(partners)})
+        return dict(occurrences=summary(counts, initial), reconciled=total + len(remaining),
+                    publication_approved=False)
     return dict(checked=len(partners), corporate=total, outside=len(remaining),
                 publication_approved=False)
 
@@ -340,11 +358,14 @@ def reconcile(records, original, reviewed, names, entries):
     constraints = designation_constraints(records, additional, exclusions,
                                           {"corporate": 25, "partnership": 246}, partners=partners)
     require(len(partners) == 161)
+    held = set()
+    forms = pinned_form_review(partners, held=held)
     return dict(names=summary(unresolved, 38), additional_checked=len(additional),
                 corporate_holds=corporate_holds(additional, exclusions),
                 designation_review=designation_review(additional, exclusions, 621),
                 designation_constraints=constraints,
-                national_forms=pinned_form_review(partners),
+                national_forms=forms,
+                national_trial=partner_trial(records, reviewed, partners, additional, entries, held=held),
                 local_trial=partner_trial(records, reviewed, partners, additional, entries),
                 occurrence_binding=summary(binding_outcomes(candidates, reviewed), 38),
                 additional_review_required=bool(causes), reconciled=sum(represented.values()),
