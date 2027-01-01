@@ -502,6 +502,26 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
     assert sum(1 for row in historical if row["scouting_cycle"] == "cycle-06") == 58
     assert sum(1 for row in historical if row["scouting_cycle"] == "cycle-08") == 344
     assert sum(1 for row in historical if row["scouting_cycle"] == "cycle-09") == 77
+    resolved = {
+        row["edition_key"]: (row["archive_capture_timestamp"], row["capture_date_utc"], row["archive_capture_url"])
+        for row in historical
+        if row["edition_key"] in {"alessandria-2024-09-26-2f8d29fd", "agrigento-nodate-a9cc1203"}
+    }
+    assert resolved["alessandria-2024-09-26-2f8d29fd"][0] == "20250803023537"
+    assert resolved["alessandria-2024-09-26-2f8d29fd"][1] == "2025-08-03T02:35:37Z"
+    assert "20250803023537" in resolved["alessandria-2024-09-26-2f8d29fd"][2]
+    assert resolved["agrigento-nodate-a9cc1203"][0] == "20250803130214"
+    assert resolved["agrigento-nodate-a9cc1203"][1] == "2025-08-03T13:02:14Z"
+    assert "20250803130214" in resolved["agrigento-nodate-a9cc1203"][2]
+    handoff = {
+        row["edition_key"]: row["archive_capture_timestamp"]
+        for row in _csv("data/monitoring/scouting/cycle-09/historical_editions_cycle_09.csv")
+        if row["edition_key"] in resolved
+    }
+    assert handoff == {
+        "alessandria-2024-09-26-2f8d29fd": "20241107131522",
+        "agrigento-nodate-a9cc1203": "20241107140223",
+    }
     superseded = {
         row["sha256"]
         for row in historical

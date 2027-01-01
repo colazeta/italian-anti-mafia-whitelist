@@ -134,6 +134,7 @@ Taranto: catture Wayback del 22/12/2025, 398 `<tr>` iscritte e 180 `<tr>` richie
 - Nessuna nuova edizione corrente. `sources_cycle_09.csv` contiene solo l'intestazione. Il cumulativo è identico al ciclo 8.
 - 77 file storici Wayback di URL ufficiali per 21 autorità: 43 iscritte e 34 richiedenti. Catture da novembre 2024 a novembre 2026.
 - `document_date` è valorizzata solo per 15 file letti nel testo interno. Le date di cattura restano separate. Le date nel nome file restano indizi non attribuiti.
+- Due righe del CSV di consegna attribuivano l'hash alla cattura CDX richiesta, mentre `final_url` registra uno snapshot Wayback successivo con gli stessi byte. Nel registro storico integrato la cattura segue lo snapshot risolto: Alessandria `20250803023537` e Agrigento `20250803130214`. Il CSV di consegna resta invariato.
 - Brescia: il testo ufficiale del link dichiara `aggiornato al 22 dicembre 2026`. Nel registro verificato `declared_update_date` diventa `2026-12-22`. `document_date` resta vuota.
 - Torino: il testo del link non contiene una data e nessuna data interna è stata rilevata. Le date restano pending. Non si attribuisce `2026-12-23` dal nome file.
 - Isernia, Nuoro, Rimini e Vercelli restano ricerche applicant irrisolte.
