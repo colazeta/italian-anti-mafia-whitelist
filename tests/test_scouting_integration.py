@@ -44,6 +44,9 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
         "data/monitoring/scouting/cycle-03/sources_cycle_03.csv",
         "data/monitoring/scouting/cycle-03/sources_cumulative.csv",
         "data/monitoring/scouting/cycle-03/historical_editions_cycle_03.csv",
+        "data/monitoring/scouting/cycle-04/sources_cycle_04.csv",
+        "data/monitoring/scouting/cycle-04/sources_cumulative.csv",
+        "data/monitoring/scouting/cycle-04/historical_editions_cycle_04.csv",
         "data/source_registry/verified_current_documents.csv",
         "data/source_registry/scouting_historical_editions.csv",
     ):
@@ -57,9 +60,18 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
     originals += list((ROOT / "data/monitoring/scouting").rglob("*.docx"))
     originals += list((ROOT / "data/monitoring/scouting").rglob("*.html"))
     assert originals == []
-    cumulative = _csv("data/monitoring/scouting/cycle-03/sources_cumulative.csv")
-    assert len(cumulative) == 190
+    cumulative = _csv("data/monitoring/scouting/cycle-04/sources_cumulative.csv")
+    assert len(cumulative) == 231
     assert len({row["authority_key"] for row in cumulative}) == 72
+    ferrara_applicants = [
+        row for row in cumulative
+        if row["authority_key"] == "ferrara" and row["population_scope"] == "applicant"
+    ]
+    assert len(ferrara_applicants) == 1
+    assert ferrara_applicants[0]["document_date"] == ""
+    non_list = _csv("data/monitoring/scouting/cycle-04/non_list_documents_cycle_04.csv")
+    assert len(non_list) == 35
+    assert all(SHA256.fullmatch(row["sha256"]) for row in non_list)
 
 
 def test_inventory_only_series_record_direct_documents_without_changing_landings_or_approval():
@@ -132,6 +144,28 @@ def test_verified_documents_match_exact_inventoried_series():
     }
     assert ("WL-REGIME-ER-SISMA-2012", "bologna-provincial-applicants", "ricpost-2026-12-24.pdf") not in bologna
     assert ("WL-REGIME-L190-2012", "bologna-post-sisma-applicants", "ricprov-2026-12-24.pdf") not in bologna
+    ferrara_listed = [
+        row for row in documents
+        if row["source_series_key"] == "ferrara-reconstruction-listed"
+    ]
+    assert len(ferrara_listed) == 7
+    assert any(row["direct_url"].endswith("h-bis-a-fornitura-moduli-prefabbricati-e-dei-relativi-arredi_is.pdf") for row in ferrara_listed)
+    reggio_cycle4 = [
+        row for row in documents
+        if row["authority_key"] == "reggio-emilia" and row["regime_code"] == "WL-REGIME-L190-2012"
+        and row["direct_url"].rsplit("/", 1)[-1] in {
+            "c.pdf", "d.pdf", "e_0.pdf", "f.pdf", "g.pdf", "h.pdf", "i.pdf",
+            "i-bis.pdf", "i-ter.pdf", "i-quater.pdf",
+            "c_0.pdf", "d_0.pdf", "e_1.pdf", "f_0.pdf", "g_0.pdf", "h_0.pdf",
+            "i_0.pdf", "i-bis_0.pdf", "i-ter_0.pdf", "i-quarter.pdf",
+        }
+    ]
+    assert {row["source_series_key"] for row in reggio_cycle4} <= {
+        "reggio-emilia-provincial-applicants",
+        "reggio-emilia-provincial-listed",
+    }
+    assert all(row["source_series_key"] != "reggio-emilia-post-sisma-applicants" for row in reggio_cycle4)
+    assert all(row["source_series_key"] != "reggio-emilia-post-sisma-listed" for row in reggio_cycle4)
 
 
 def test_reviewed_capture_bindings_remain_frozen_while_deltas_are_recorded():
@@ -217,11 +251,13 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
         "applicant_file_classified_as_listed",
         "combined_file_classified_as_applicant",
         "applicant_filename_changed",
+        "first_application_date_recorded_as_document_date",
+        "historical_applicant_list_current_page_forbidden",
     }
     negatives = _csv("data/source_registry/scouting_negative_results.csv")
     missing = {(row["authority_key"], row["population_missing"]) for row in negatives}
-    assert ("isernia", "applicant") in missing
-    assert ("ferrara", "applicant (WL-REGIME-ER-SISMA-2012)") in missing
+    assert ("isernia", "applicant (corrente)") in missing
+    assert ("ferrara", "applicant ricostruzione (WL-REGIME-ER-SISMA-2012)") in missing
     assert ("pordenone", "listed (sezioni I-X)") in missing
     assert ("taranto", "historical_original_2026-09-07 (#204/#217)") in missing
     assert ("lodi", "listed_and_applicant_live_url (#267)") not in missing
@@ -231,4 +267,22 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
     historical = _csv("data/source_registry/scouting_historical_editions.csv")
     taranto = [row for row in historical if row["authority_key"] == "taranto"]
     assert {row["capture_date_utc"][:10] for row in taranto} == {"2025-12-22"}
-    assert len(historical) == 79
+    isernia = [row for row in historical if row["authority_key"] == "isernia"]
+    assert len(isernia) == 1
+    assert isernia[0]["sha256"] == "24cbb8e24429cb83d0790a89936ab6dc78e4e6a822bc84616cd6ae79599081b4"
+    assert isernia[0]["declared_update_date"] == "2024-07-17"
+    assert len(historical) == 80
+    ferrara_deltas = _csv("data/monitoring/scouting/edition_deltas_vs_approved_robots_cycle_04.csv")
+    assert len(ferrara_deltas) == 9
+    assert all(row["delta_status"] == "new_edition_detected" for row in ferrara_deltas)
+    assert all("Do not approve or publish" in row["proposal"] for row in ferrara_deltas)
+    robots = {
+        source["source_key"] + "|" + source["url"]: source
+        for robot in json.loads(
+            (ROOT / "data/source_registry/prefecture_robots.json").read_text(encoding="utf-8")
+        )["robots"]
+        for source in robot.get("sources") or []
+    }
+    for row in ferrara_deltas:
+        source = robots[row["source_key"] + "|" + row["approved_url"]]
+        assert row["approved_sha256"] == source["approved_sha256"]
