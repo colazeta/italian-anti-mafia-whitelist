@@ -199,3 +199,33 @@ def test_quarantine_stages_separate_ambiguous_errors_from_budget_deferrals():
     assert sum(result['quarantine_stages'].values()) == result['quarantined'] == 6
     assert result['deferred'] == 1
     assert result['materialised'] == result['publications'] == 0
+
+
+def test_materialise_failures_are_bounded_and_isolated_per_attempt():
+    from white_list_archive.acquisition.snapshot_recheck import RecheckDeferred
+
+    progress = {}
+    phases = iter(['capture_readback', None, 'parsing', 'private detail',
+                   'snapshot_readback', 'parsing', 'defer', 'success'])
+
+    def materialise(job):
+        assert not progress
+        phase = next(phases)
+        progress['structural_inspection'] = 'private detail'
+        if phase:
+            progress['stage'] = phase
+        if phase == 'defer':
+            raise RecheckDeferred()
+        if phase == 'success':
+            return {'database_readback': 'verified', 'publication_approved': False}
+        raise ValueError('private detail')
+
+    result = backfill([approved_job() for _ in range(8)], limit=8, lookup=lambda job: False,
+                      materialise=materialise, progress=progress)
+    assert result['materialise_failures'] == {
+        'capture_readback': 1, 'unknown': 2, 'parsing': 2, 'snapshot_readback': 1,
+    }
+    assert sum(result['materialise_failures'].values()) == result['quarantine_stages']['materialise'] == 6
+    assert result['quarantined'] == 6
+    assert result['deferred'] == result['materialised'] == 1
+    assert 'private detail' not in repr(result)

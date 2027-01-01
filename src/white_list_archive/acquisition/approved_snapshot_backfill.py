@@ -50,12 +50,18 @@ def existing_snapshot(conn, job, *, counters=None, recheck=None):
     return bool(matches)
 
 
-def backfill(jobs, *, limit, lookup, materialise):
+_TRANSFORM_STAGES = (
+    'archive_integrity', 'capture_persistence', 'capture_readback', 'snapshot_reuse',
+    'parser_compatibility', 'parsing', 'snapshot_persistence', 'snapshot_readback',
+)
+
+
+def backfill(jobs, *, limit, lookup, materialise, progress=None):
     """Verify existing snapshots, then fill a bounded newest-first missing set."""
     if not 1 <= limit <= 8:
         raise ValueError('Backfill limit must be between one and eight')
     result = {'existing_verified': 0, 'materialised': 0, 'quarantined': 0, 'deferred': 0,
-              'publications': 0, 'outcomes': [], 'quarantine_stages': {}}
+              'publications': 0, 'outcomes': [], 'quarantine_stages': {}, 'materialise_failures': {}}
     attempted = 0
     for job in sorted(jobs, key=lambda j: (j['config'].get('reference_date', ''), j['source_key']), reverse=True):
         stage = "input_identity"
@@ -71,6 +77,8 @@ def backfill(jobs, *, limit, lookup, materialise):
                 continue
             attempted += 1
             stage = "materialise"
+            if progress is not None:
+                progress.clear()
             outcome = materialise(job)
             stage = "readback_qa"
             if outcome.get('database_readback') != 'verified' or outcome.get('qa_flags'):
@@ -87,6 +95,12 @@ def backfill(jobs, *, limit, lookup, materialise):
             # Only fixed stage names may reach the aggregate Actions summary.
             stages = result['quarantine_stages']
             stages[stage] = stages.get(stage, 0) + 1
+            if stage == "materialise":
+                # Never serialize structural inspection, exception text or dynamic stage names.
+                current = progress.get('stage') if progress is not None else None
+                phase = current if type(current) is str and current in _TRANSFORM_STAGES else 'unknown'
+                failures = result['materialise_failures']
+                failures[phase] = failures.get(phase, 0) + 1
             result['outcomes'].append({'source_key': job['source_key'], 'error_type': type(exc).__name__})
     return result
 
@@ -117,10 +131,15 @@ def main(argv=None):
             conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
             return existing_snapshot(conn, job, recheck=recheck)
 
-    report = backfill(jobs, limit=args.limit, lookup=lookup, materialise=lambda job: transform.transform_one(
-        job, store=store, dsn=dsn, code_revision=args.code_revision,
-        authority_registry=Path('data/source_registry/territorial_authorities.csv'),
-        series_registry=Path('data/source_registry/source_series_inventory.csv')))
+    progress = {}
+
+    def materialise(job):
+        return transform.transform_one(
+            job, store=store, dsn=dsn, code_revision=args.code_revision, progress=progress,
+            authority_registry=Path('data/source_registry/territorial_authorities.csv'),
+            series_registry=Path('data/source_registry/source_series_inventory.csv'))
+
+    report = backfill(jobs, limit=args.limit, lookup=lookup, materialise=materialise, progress=progress)
     report.update(recheck.metrics)
     report.update(schema_version=1, run_at=datetime.now(timezone.utc).isoformat(),
                   shard=args.shard, shards=args.shards, code_revision=args.code_revision,
