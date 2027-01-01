@@ -27,6 +27,14 @@ class RegisteredSourceSeries:
     source_key: str
 
 
+class MissingInventorySeries(ValueError):
+    """No reviewed logical series matches the requested key."""
+
+
+class MissingInventoryBinding(ValueError):
+    """The inventory series has no authority reference."""
+
+
 def reviewed_source_series_context(
     source_key: str,
     *,
@@ -42,15 +50,15 @@ def reviewed_source_series_context(
     """
     if not isinstance(source_key, str) or not source_key.strip():
         raise ValueError("source_key must be a non-blank reviewed SourceSeries key")
-    series = _read_csv_index(series_csv, "source_series_key")
+    series = _read_csv_index(series_csv, "source_series_key", selected=source_key)
     row = series.get(source_key)
     if row is None:
-        raise ValueError(
+        raise MissingInventorySeries(
             f"SourceSeries {source_key!r} is not present in the reviewed source-series inventory"
         )
     authority_key = row.get("authority_key")
-    if not authority_key:
-        raise ValueError(f"SourceSeries {source_key!r} has no reviewed authority binding")
+    if not authority_key or not authority_key.strip():
+        raise MissingInventoryBinding(f"SourceSeries {source_key!r} has no reviewed authority binding")
     return load_context(
         {"authority_key": authority_key, "source_series_key": source_key},
         authority_csv,

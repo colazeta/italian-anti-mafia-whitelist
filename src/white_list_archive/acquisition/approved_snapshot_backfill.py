@@ -86,6 +86,16 @@ def _capture_step(exc):
     while trace is not None:
         code = trace.tb_frame.f_code
         step = steps.get(code, step)
+        if code in (
+            getattr(registration.reviewed_source_series_context, '__code__', None),
+            manifest.load_context.__code__,
+        ):
+            step = {
+                registration.MissingInventorySeries: 'inventory_series_missing',
+                registration.MissingInventoryBinding: 'inventory_binding_missing',
+                manifest.UnknownInventoryAuthority: 'inventory_authority_missing',
+                manifest.DuplicateInventoryKey: 'inventory_duplicate_key',
+            }.get(type(exc), step)
         if code in (manifest._special_binding.__code__, manifest.ensure_series.__code__):
             step = special_steps.get(type(exc), step)
             if type(exc) is manifest.MissingSpecialSeries:
