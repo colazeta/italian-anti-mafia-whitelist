@@ -91,6 +91,8 @@ Taranto: catture Wayback del 22/12/2025, 398 `<tr>` iscritte e 180 `<tr>` richie
 - Biella: uno snapshot HTML della landing è associato a `biella-listed` e `biella-applicants`.
 - Modena: i quattro documenti restano sulle serie provinciali o post-sisma secondo il regime.
 - Potenza: JSON `vis_imprese.php`, 1068 record, `stato_richiesta` 2=682 e 1=386. La mappatura di questi valori resta aperta.
+- Piacenza: il CSV di consegna registra `declared_update_date` `2023-12-26`. Nel registro verificato la data resta vuota: le note riportano solo mtime del membro ZIP `2026-12-23`, non una dichiarazione ufficiale.
+- Modena storico: i due PDF post-sisma `658e24f8…` e `e21f47c9…` sono assegnati a `WL-REGIME-ER-SISMA-2012` nel registro storico integrato. Il CSV di consegna conserva il regime originario.
 - I JSON `raw/cycle6_validated.json` e `raw/cycle6_results.json` non sono nel repository.
 
 ## Anomalie
@@ -108,6 +110,7 @@ Taranto: catture Wayback del 22/12/2025, 398 `<tr>` iscritte e 180 `<tr>` richie
 - Ferrara richiedenti: `2025-04-15` era la prima data di istanza, non la data del documento.
 - Isernia: pagina richiedenti corrente HTTP 403; PDF 2024 storico ancora live.
 - Potenza: valori `stato_richiesta` 1 e 2 osservati, significato di popolazione non confermato.
+- Piacenza: `declared_update_date` `2023-12-26` nel CSV di consegna non è una data dichiarata ufficiale.
 
 Nuoro, Rimini, Vercelli e Ferrara sisma richiedenti restano senza elenco richiedenti corrente individuato. L'assenza non è non pubblicazione. Isernia ha un elenco storico 2024; l'edizione corrente non è verificabile.
 

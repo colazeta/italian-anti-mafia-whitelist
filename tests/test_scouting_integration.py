@@ -226,6 +226,10 @@ def test_verified_documents_match_exact_inventoried_series():
     assert len(potenza) == 1
     assert potenza[0]["source_series_key"] == "potenza-combined"
     assert potenza[0]["sha256"] == "a743a7ef679a0b83f31573ee849a1b1b3a6c61a749ca3735a48d177767024c5f"
+    piacenza = [row for row in documents if row["authority_key"] == "piacenza"]
+    assert len(piacenza) == 2
+    assert all(row["declared_update_date"] == "" for row in piacenza)
+    assert all(row["document_date"] == "" for row in piacenza)
 
 
 def test_reviewed_capture_bindings_remain_frozen_while_deltas_are_recorded():
@@ -314,6 +318,7 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
         "first_application_date_recorded_as_document_date",
         "historical_applicant_list_current_page_forbidden",
         "unknown_stato_richiesta_values",
+        "unsupported_declared_update_date",
     }
     negatives = _csv("data/source_registry/scouting_negative_results.csv")
     missing = {(row["authority_key"], row["population_missing"]) for row in negatives}
@@ -335,6 +340,15 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
     assert isernia[0]["declared_update_date"] == "2024-07-17"
     assert len(historical) == 138
     assert sum(1 for row in historical if row["scouting_cycle"] == "cycle-06") == 58
+    modena_hist = {
+        row["sha256"]: row["regime_code"]
+        for row in historical
+        if row["authority_key"] == "modena"
+    }
+    assert modena_hist["658e24f8342c04dc8c16dba8d4e3660c16fbff89722507a30dfba1d9a43274d0"] == "WL-REGIME-ER-SISMA-2012"
+    assert modena_hist["e21f47c956dd355fc2400ef110916349632ad6f31eb7878c99a3d05834eb5bf1"] == "WL-REGIME-ER-SISMA-2012"
+    assert modena_hist["84f7ffa41f8e14b7cb1b3f5817d46e20c721b43a1a77280955999be331f2380a"] == "WL-REGIME-L190-2012"
+    assert modena_hist["323c1dace295b50f4baff85545879be920dc05ef9072f34b4d98449acf11f79f"] == "WL-REGIME-L190-2012"
     ferrara_deltas = _csv("data/monitoring/scouting/edition_deltas_vs_approved_robots_cycle_04.csv")
     assert len(ferrara_deltas) == 9
     assert all(row["delta_status"] == "new_edition_detected" for row in ferrara_deltas)
