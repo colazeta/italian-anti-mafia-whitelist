@@ -176,7 +176,7 @@ def _report(residual, overlap):
     return result
 
 
-def run(store, path, current, measured, checks, *, fields=False, literal_inputs=None):
+def run(store, path, current, measured, checks, *, fields=False, literal_inputs=None, spans=False):
     raw = presences.exports(Path("data/publication"))["presenze.json"]
     selection_data = json.loads(raw)
     _require(companies.digest(raw) == consultation.NATIONAL and selection_data["series"] == current)
@@ -195,8 +195,12 @@ def run(store, path, current, measured, checks, *, fields=False, literal_inputs=
     result = _report(residual, overlap)
     if literal_inputs is not None:
         import fiscal_documentary_literals as literals
-        candidates = literals.project(store, current, by_source, reviewed, overlap, literal_inputs)
-        result["literals"] = literals.report(candidates)
+        candidates = literals.project(store, current, by_source, reviewed, overlap, literal_inputs,
+                                      fiscal_only=spans)
+        if spans:
+            result["sequences"] = literals.retain_spans(store, candidates)
+        else:
+            result["literals"] = literals.report(candidates)
     elif fields:
         import fiscal_documentary_fields
         result["checks"] = fiscal_documentary_fields.run(store, current, by_source, overlap)

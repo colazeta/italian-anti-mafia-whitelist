@@ -123,3 +123,30 @@ non modifica la fonte, i conteggi fiscali ufficiali, le schede o CURRENT.
 Nessuna nuova elaborazione se non cambiano la prova o la regola. Per
 sospendere il controllo omettere il marcatore. Conservare le precedenti
 ricevute e ripristinare il codice mediante PR riesaminata.
+
+### Localizzazione delle sequenze fiscali
+
+La [prova sui campi](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/53213435685/job/164787339295)
+non consente di quantificare quante espressioni fiscali complete siano
+univoche. Due ripetizioni identiche separate da una barra possono generare
+undici segnali diversi dopo la rimozione dei separatori. Il controllo
+nazionale resta prudenziale. Nessuna finestra tra due numeri fornisce
+un identificativo.
+
+Il solo marcatore `[documentary-spans]` riesamina le 312 espressioni senza
+ripetere il riesame delle denominazioni. Verifica la posizione fisica e
+gli intervalli completi del testo originale, in ordine e senza deduplicare.
+Scarta formule, cifre ulteriori, numeri discordanti o formalmente errati.
+Nelle celle su più righe ammette solo spazi fra le parti dello stesso
+numero. Le etichette non riconosciute restano in verifica. Anche una
+sequenza localizzata può restare bloccata dal confronto nazionale.
+
+La ricevuta privata immutabile registra esclusivamente il riferimento
+alla prova v2, la fonte, il progressivo e gli intervalli a base zero con
+estremo finale escluso, con la modalità di lettura. Nessuna copia di
+denominazioni o valori fiscali. Controllare la rilettura integrale e
+ricostruire gli intervalli sulla stessa v2 prima di riusarli. La voce
+`located` conta presenze con sequenze recuperabili, non valori distinti
+o nuove conferme di campo singolo. Per i piccoli residui si espone solo
+un limite inferiore. Nessuna modifica di proiezioni nazionali o permessi.
+Per il ritiro omettere il marcatore e conservare l'evidenza storica.
