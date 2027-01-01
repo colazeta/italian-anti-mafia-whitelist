@@ -650,7 +650,14 @@ def test_measured_review_moves_only_one_verified_hypothesis_then_expires():
 
     high, low = [job(k) for k in c._REVIEW_WINDOWS][:2]
     other = dict(high, source_key_hypothesis="catania-applicants")
-    jobs = [other, low, high]
-    assert list(c._review_order(jobs, day, 2)) == [high, other, low]
-    assert list(c._review_order(jobs, day + 3, 2)) == list(c._fair_queue(jobs, day + 3, 2))
+    jobs = [other, high, low]
+    # The measured job is in the middle even on days when rotation reverses.
+    # Frozen receipt lookups must preserve the order from before the priority.
+    for offset in (-3, -2, -1, 3):
+        replay = day + offset
+        assert list(c._review_order(jobs, replay, 2)) == list(c._fair_queue(jobs, replay, 2))
+    for offset in (0, 1, 2):
+        active = day + offset
+        expected = [high] + [j for j in c._fair_queue(jobs, active, 2) if j is not high]
+        assert list(c._review_order(jobs, active, 2)) == expected
     assert list(c._review_order([other], day, 2)) == [other]
