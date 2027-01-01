@@ -8,6 +8,7 @@ import pytest
 from white_list_archive.semantic.paired_editions import (
     paired_counts,
     paired_counts_for_scope,
+    paired_counts_for_version,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -97,3 +98,79 @@ def test_changed_hash_is_rejected():
 def test_incompatible_applicant_statuses_are_not_coerced():
     with pytest.raises(ValueError, match='role balance'):
         scoped(trial('biella', '2026-12-21'), 'biella', '2026-12-21')
+
+
+# Frozen metadata pins for the regression fixtures, not a new verification
+# of the original bytes or a source of production binding decisions.
+VERSION_PINS = {
+    ('brescia', '2026-12-15'): (
+        'f2eb5b454dbd6d761fff1a44153c2c75fe9cabdc8f7ab7fe19f9fc6913ff0730',
+        'eb08f4d579cae4416d7015d7b4f53250764e505fbf942555ba2c70b72537d8c6',
+    ),
+    ('brescia', '2026-12-22'): (
+        '77e3f9df6c455caf06aee43555124efc2ddb8c75ebfabdf282446c2f2c73f8ad',
+        '5fd71c724e4714e417a8901d3af8c5f3b70f73b16bfbfb7baadba3b2c52c3663',
+    ),
+    ('como', '2026-12-24'): (
+        'd3794c9118084e1ce57d86aaf1514b87e6857f34e4ceb970c386daa83fa9f652',
+        '92143d3140ec5760b3a351bd0685e22a27acd5cc8674440048817a0f8db6836a',
+    ),
+}
+
+
+def pinned(document, authority, day, **overrides):
+    listed_sha, applicant_sha = VERSION_PINS[(authority, day)]
+    params = dict(register_key=authority + '-ordinary',
+                  listed_key=authority + '-listed',
+                  applicant_key=authority + '-applicants',
+                  listed_sha256=listed_sha, applicant_sha256=applicant_sha)
+    params.update(overrides)
+    return paired_counts_for_version(document, authority, day, **params)
+
+
+@pytest.mark.parametrize('authority,day,expected', [
+    ('brescia', '2026-12-15', (2011, 180, 996)),
+    ('brescia', '2026-12-22', (2048, 156, 970)),
+    ('como', '2026-12-24', (358, 41, 19)),
+])
+def test_version_pins_preserve_archived_role_counts(authority, day, expected):
+    document = trial(authority, day)
+    original = deepcopy(document)
+    counts = pinned(document, authority, day)
+    assert counts == scoped(document, authority, day)
+    assert tuple(counts[k] for k in
+                 ('listed', 'renewal_update_in_progress', 'pending')) == expected
+    assert document == original
+
+
+@pytest.mark.parametrize('role', ['listed', 'applicants'])
+def test_consistent_same_day_replacement_is_not_the_pinned_version(role):
+    authority, day = 'brescia', '2026-12-22'
+    document = trial(authority, day)
+    key = authority + '-' + role
+    prior_hashes = VERSION_PINS[(authority, '2026-12-15')]
+    replacement = prior_hashes[0 if role == 'listed' else 1]
+    # Simulate both metadata locations describing a different capture while
+    # retaining the date, role, count and register of the current pair.
+    for source in document['config']['sources']:
+        if source['source_key'] == key:
+            source['sha256'] = replacement
+    document['changes'][key]['sha256'] = replacement
+    assert scoped(document, authority, day) == scoped(trial(authority, day), authority, day)
+    with pytest.raises(ValueError, match='source version mismatch'):
+        pinned(document, authority, day)
+
+
+def test_pins_cannot_be_swapped_between_roles():
+    authority, day = 'como', '2026-12-24'
+    listed_sha, applicant_sha = VERSION_PINS[(authority, day)]
+    with pytest.raises(ValueError, match='source version mismatch'):
+        pinned(trial(authority, day), authority, day,
+               listed_sha256=applicant_sha, applicant_sha256=listed_sha)
+
+
+@pytest.mark.parametrize('bad_pin', [None, '', '0' * 63, 'g' * 64])
+def test_invalid_expected_pin_is_rejected(bad_pin):
+    with pytest.raises(ValueError, match='invalid version pin'):
+        pinned(trial('brescia', '2026-12-15'), 'brescia', '2026-12-15',
+               applicant_sha256=bad_pin)
