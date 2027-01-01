@@ -130,3 +130,24 @@ originali né un'autorizzazione. `pytest -q tests/test_paired_editions.py`.
 Nessuna modifica ai chiamanti fiscali, selettori o distribuzione. L'adozione
 operativa richiede i pin effettivi della prova autorizzata. Revert della
 sola PR per ripristinare il codice precedente.
+
+## Identità dell'estrazione separata dai byte sorgente
+
+Per il confronto offline di un replay già identificato,
+`paired_counts_for_replay` aggiunge a `paired_counts_for_version` un
+`ReplayPin` indipendente per ruolo: famiglia del parser, versione e SHA-256
+dei record estratti. A byte e conteggi invariati un cambio di parser o di
+risultato può invalidare la prova precedente. Il controllo confronta i
+metadati del manifesto con quelli attesi; non ricalcola il digest dei record,
+non legge gli originali, non identifica amministrativamente le imprese.
+Le impronte attese devono provenire da una prova separata già verificata,
+mai dal candidato sottoposto al controllo.
+
+`pytest -q tests/test_paired_editions.py` confronta le fixture congelate
+di Brescia 15/22 dicembre (3.187/3.174) e Como 24 dicembre (418).
+I casi negativi conservano byte e saldi ma cambiano digest dei record,
+famiglia o versione del parser, omettono metadati o scambiano i ruoli.
+Il controllo strutturale e quello dei soli byte rimangono compatibili
+con i chiamanti esistenti. Nessuna modifica alle prove fiscali, selettori,
+autorizzazioni o prodotti. L'adozione operativa richiede i pin effettivi
+della prova protetta; rollback del codice tramite revert della PR.

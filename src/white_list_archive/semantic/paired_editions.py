@@ -1,8 +1,14 @@
 """Structural checks for reviewed, separate listing and application sources."""
+from dataclasses import dataclass
 
 
 def _nonempty_key(value):
     return isinstance(value, str) and bool(value.strip())
+
+
+def _valid_sha256(value):
+    return (isinstance(value, str) and len(value) == 64
+            and all(c in '0123456789abcdef' for c in value))
 
 
 def paired_counts_for_scope(document, authority, day, *, register_key,
@@ -61,13 +67,57 @@ def paired_counts_for_version(document, authority, day, *, register_key,
         listed_key=listed_key, applicant_key=applicant_key,
     )
     expected = {listed_key: listed_sha256, applicant_key: applicant_sha256}
-    if any(not isinstance(value, str) or len(value) != 64
-           or any(c not in '0123456789abcdef' for c in value)
-           for value in expected.values()):
+    if any(not _valid_sha256(value) for value in expected.values()):
         raise ValueError('invalid version pin')
     if any(source['sha256'] != expected[source['source_key']]
            for source in document['config']['sources']):
         raise ValueError('source version mismatch')
+    return counts
+
+
+@dataclass(frozen=True)
+class ReplayPin:
+    """Independently reviewed parser lineage and record digest for one role."""
+
+    parser: str
+    parser_version: str
+    records_sha256: str
+
+
+def paired_counts_for_replay(document, authority, day, *, register_key,
+                             listed_key, applicant_key, listed_sha256,
+                             applicant_sha256, listed_replay, applicant_replay):
+    """Check both source identity and a separately pinned extraction result.
+
+    Equal source bytes and role totals do not establish equal parsed records.
+    Obtain the replay pins from independently verified evidence, not from
+    the candidate being checked. No originals or records are read here;
+    the recorded digest is compared, not recomputed. This is diagnostic only.
+    """
+    counts = paired_counts_for_version(
+        document, authority, day, register_key=register_key,
+        listed_key=listed_key, applicant_key=applicant_key,
+        listed_sha256=listed_sha256, applicant_sha256=applicant_sha256,
+    )
+    pins = {listed_key: listed_replay, applicant_key: applicant_replay}
+    if any(not isinstance(pin, ReplayPin)
+           or not _nonempty_key(pin.parser)
+           or not _nonempty_key(pin.parser_version)
+           or not _valid_sha256(pin.records_sha256)
+           for pin in pins.values()):
+        raise ValueError('invalid replay pin')
+    versions = document.get('parser_versions')
+    if not isinstance(versions, dict) or versions.keys() != pins.keys():
+        raise ValueError('replay identity mismatch')
+    for source in document['config']['sources']:
+        key = source['source_key']
+        pin = pins[key]
+        row = document['changes'][key]
+        if (source.get('parser') != pin.parser
+                or row.get('parser') != pin.parser
+                or versions[key] != pin.parser_version
+                or row.get('records_sha256') != pin.records_sha256):
+            raise ValueError('replay identity mismatch')
     return counts
 
 
