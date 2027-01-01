@@ -56,12 +56,38 @@ _TRANSFORM_STAGES = (
 )
 
 
+def _capture_step(exc):
+    """Use only trusted persistence call sites, never exception text or frame locals."""
+    from ..persistence import archived_capture as capture, source_series_registration as registration
+
+    steps = {
+        getattr(registration.ensure_registered_source_series, '__code__', None): 'registration',
+        getattr(registration.reviewed_source_series_context, '__code__', None): 'inventory',
+        getattr(registration._verify_authority, '__code__', None): 'authority_check',
+        getattr(registration._verify_register, '__code__', None): 'register_check',
+        getattr(registration._verify_series, '__code__', None): 'series_check',
+        getattr(capture._verify_archived_boundary, '__code__', None): 'archive_receipt',
+        getattr(capture._required_code, '__code__', None): 'required_metadata',
+        getattr(capture._series_id, '__code__', None): 'series_lookup',
+        getattr(capture._resource_id, '__code__', None): 'resource',
+        getattr(capture._content_object_id, '__code__', None): 'content_object',
+        getattr(capture._capture_id, '__code__', None): 'capture_identity',
+    }
+    step = 'unknown'
+    trace = exc.__traceback__
+    while trace is not None:
+        step = steps.get(trace.tb_frame.f_code, step)
+        trace = trace.tb_next
+    return step
+
+
 def backfill(jobs, *, limit, lookup, materialise, progress=None):
     """Verify existing snapshots, then fill a bounded newest-first missing set."""
     if not 1 <= limit <= 8:
         raise ValueError('Backfill limit must be between one and eight')
     result = {'existing_verified': 0, 'materialised': 0, 'quarantined': 0, 'deferred': 0,
-              'publications': 0, 'outcomes': [], 'quarantine_stages': {}, 'materialise_failures': {}}
+              'publications': 0, 'outcomes': [], 'quarantine_stages': {}, 'materialise_failures': {},
+              'capture_failure_steps': {}}
     attempted = 0
     for job in sorted(jobs, key=lambda j: (j['config'].get('reference_date', ''), j['source_key']), reverse=True):
         stage = "input_identity"
@@ -101,6 +127,10 @@ def backfill(jobs, *, limit, lookup, materialise, progress=None):
                 phase = current if type(current) is str and current in _TRANSFORM_STAGES else 'unknown'
                 failures = result['materialise_failures']
                 failures[phase] = failures.get(phase, 0) + 1
+                if phase == 'capture_persistence':
+                    steps = result['capture_failure_steps']
+                    step = _capture_step(exc)
+                    steps[step] = steps.get(step, 0) + 1
             result['outcomes'].append({'source_key': job['source_key'], 'error_type': type(exc).__name__})
     return result
 
