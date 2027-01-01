@@ -151,3 +151,30 @@ Il controllo strutturale e quello dei soli byte rimangono compatibili
 con i chiamanti esistenti. Nessuna modifica alle prove fiscali, selettori,
 autorizzazioni o prodotti. L'adozione operativa richiede i pin effettivi
 della prova protetta; rollback del codice tramite revert della PR.
+
+
+## Saldi per stato separati dall'identità dell'estrazione
+
+`paired_counts_for_replay` accetta facoltativamente `expected_counts`,
+un saldo atteso indipendente dal candidato e dai pin di replay: esattamente
+`listed`, `renewal_update_in_progress` e `pending`, con interi non negativi.
+Un digest dei record coincidente non dimostra che i saldi riportati nel
+manifesto siano gli stessi della prova verificata. Anche una variazione
+compensata tra iscritte e rinnovi, a totale invariato, deve essere rifiutata
+quando è richiesto questo confronto. Un pin incompleto, con stati aggiuntivi
+o tipi non validi non viene corretto implicitamente.
+
+L'omissione del parametro conserva il controllo di sola identità di replay,
+senza attestare la concordanza con una proiezione indipendente.
+Per richiedere anche il confronto dei saldi il chiamante deve fornire
+i tre conteggi della prova già verificata della stessa edizione, senza
+derivarli dal candidato. Non si trasferiscono pin o autorizzazioni tra versioni.
+
+`pytest -q tests/test_paired_editions.py` verifica Brescia 15/22 dicembre
+(3.187/3.174) e Como 24 dicembre (418) con i saldi per stato congelati
+nelle fixture. I casi negativi simulano scambi di stato e variazioni
+coerenti del totale con byte e digest invariati, nonché pin malformati.
+La prova è documentale sui metadati: non rilegge gli originali, non
+ricalcola i digest dei record e non autorizza la pubblicazione.
+Nessun cambio ai chiamanti fiscali, ai selettori o al DB.
+Rollback con revert della sola PR tecnica.
