@@ -1,0 +1,1897 @@
+{
+  "authorities": {
+    "agrigento": {
+      "consultable": 1161,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1161,
+      "minimized": 0,
+      "presences": 1161,
+      "registers": [
+        "agrigento-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "alessandria": {
+      "consultable": 455,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 455,
+      "minimized": 0,
+      "presences": 455,
+      "registers": [
+        "alessandria-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "ancona": {
+      "consultable": 577,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 577,
+      "minimized": 0,
+      "presences": 577,
+      "registers": [
+        "ancona-ordinary"
+      ],
+      "roles": [
+        "listed_and_applicant"
+      ],
+      "series": 1
+    },
+    "aosta": {
+      "consultable": 382,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 382,
+      "minimized": 0,
+      "presences": 382,
+      "registers": [
+        "aosta-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "arezzo": {
+      "consultable": 364,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 364,
+      "minimized": 0,
+      "presences": 364,
+      "registers": [
+        "arezzo-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "ascoli-piceno": {
+      "consultable": 601,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 601,
+      "minimized": 0,
+      "presences": 601,
+      "registers": [
+        "ascoli-piceno-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "asti": {
+      "consultable": 301,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 301,
+      "minimized": 0,
+      "presences": 301,
+      "registers": [
+        "asti-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "avellino": {
+      "consultable": 627,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 627,
+      "minimized": 0,
+      "presences": 627,
+      "registers": [
+        "avellino-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "bari": {
+      "consultable": 1670,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1670,
+      "minimized": 0,
+      "presences": 1670,
+      "registers": [
+        "bari-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "barletta-andria-trani": {
+      "consultable": 574,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 574,
+      "minimized": 0,
+      "presences": 574,
+      "registers": [
+        "barletta-andria-trani-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "belluno": {
+      "consultable": 402,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 402,
+      "minimized": 0,
+      "presences": 402,
+      "registers": [
+        "belluno-ordinary"
+      ],
+      "roles": [
+        "listed_and_applicant"
+      ],
+      "series": 1
+    },
+    "benevento": {
+      "consultable": 938,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 938,
+      "minimized": 0,
+      "presences": 938,
+      "registers": [
+        "benevento-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "bergamo": {
+      "consultable": 2046,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 2046,
+      "minimized": 0,
+      "presences": 2046,
+      "registers": [
+        "bergamo-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "biella": {
+      "consultable": 248,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 248,
+      "minimized": 0,
+      "presences": 248,
+      "registers": [
+        "biella-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "bologna": {
+      "consultable": 2365,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 2365,
+      "minimized": 0,
+      "presences": 2365,
+      "registers": [
+        "bologna-post-sisma",
+        "bologna-provincial"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 4
+    },
+    "bolzano-bozen": {
+      "consultable": 1222,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1222,
+      "minimized": 0,
+      "presences": 1222,
+      "registers": [
+        "bolzano-bozen-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "brescia": {
+      "consultable": 3187,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 3187,
+      "minimized": 0,
+      "presences": 3187,
+      "registers": [
+        "brescia-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "brindisi": {
+      "consultable": 448,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 448,
+      "minimized": 0,
+      "presences": 448,
+      "registers": [
+        "brindisi-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "cagliari": {
+      "consultable": 837,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 837,
+      "minimized": 0,
+      "presences": 837,
+      "registers": [
+        "cagliari-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "caltanissetta": {
+      "consultable": 806,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 806,
+      "minimized": 0,
+      "presences": 806,
+      "registers": [
+        "caltanissetta-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "campobasso": {
+      "consultable": 342,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 342,
+      "minimized": 0,
+      "presences": 342,
+      "registers": [
+        "campobasso-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "caserta": {
+      "consultable": 2158,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 2158,
+      "minimized": 0,
+      "presences": 2158,
+      "registers": [
+        "caserta-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "catania": {
+      "consultable": 2037,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 2037,
+      "minimized": 0,
+      "presences": 2037,
+      "registers": [
+        "catania-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "catanzaro": {
+      "consultable": 887,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 887,
+      "minimized": 0,
+      "presences": 887,
+      "registers": [
+        "catanzaro-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "chieti": {
+      "consultable": 936,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 936,
+      "minimized": 0,
+      "presences": 936,
+      "registers": [
+        "chieti-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "como": {
+      "consultable": 413,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 413,
+      "minimized": 0,
+      "presences": 413,
+      "registers": [
+        "como-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "cosenza": {
+      "consultable": 1334,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1334,
+      "minimized": 0,
+      "presences": 1334,
+      "registers": [
+        "cosenza-ordinary"
+      ],
+      "roles": [
+        "listed_and_applicant"
+      ],
+      "series": 1
+    },
+    "cremona": {
+      "consultable": 187,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 187,
+      "minimized": 0,
+      "presences": 187,
+      "registers": [
+        "cremona-ordinary"
+      ],
+      "roles": [
+        "listed_and_applicant"
+      ],
+      "series": 1
+    },
+    "crotone": {
+      "consultable": 505,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 505,
+      "minimized": 0,
+      "presences": 505,
+      "registers": [
+        "crotone-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "cuneo": {
+      "consultable": 516,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 516,
+      "minimized": 0,
+      "presences": 516,
+      "registers": [
+        "cuneo-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "enna": {
+      "consultable": 515,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 515,
+      "minimized": 0,
+      "presences": 515,
+      "registers": [
+        "enna-ordinary"
+      ],
+      "roles": [
+        "listed_and_applicant"
+      ],
+      "series": 1
+    },
+    "fermo": {
+      "consultable": 249,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 249,
+      "minimized": 0,
+      "presences": 249,
+      "registers": [
+        "fermo-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "ferrara": {
+      "consultable": 1583,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1583,
+      "minimized": 0,
+      "presences": 1583,
+      "registers": [
+        "ferrara-ordinary",
+        "ferrara-reconstruction"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 3
+    },
+    "firenze": {
+      "consultable": 664,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 664,
+      "minimized": 0,
+      "presences": 664,
+      "registers": [
+        "firenze-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "foggia": {
+      "consultable": 958,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 958,
+      "minimized": 0,
+      "presences": 958,
+      "registers": [
+        "foggia-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "forli-cesena": {
+      "consultable": 749,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 749,
+      "minimized": 0,
+      "presences": 749,
+      "registers": [
+        "forli-cesena-ordinary"
+      ],
+      "roles": [
+        "listed_and_applicant"
+      ],
+      "series": 1
+    },
+    "frosinone": {
+      "consultable": 1236,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1236,
+      "minimized": 0,
+      "presences": 1236,
+      "registers": [
+        "frosinone-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "genova": {
+      "consultable": 762,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 762,
+      "minimized": 0,
+      "presences": 762,
+      "registers": [
+        "genova-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "gorizia": {
+      "consultable": 127,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 127,
+      "minimized": 0,
+      "presences": 127,
+      "registers": [
+        "gorizia-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "grosseto": {
+      "consultable": 418,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 418,
+      "minimized": 0,
+      "presences": 418,
+      "registers": [
+        "grosseto-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "imperia": {
+      "consultable": 273,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 273,
+      "minimized": 0,
+      "presences": 273,
+      "registers": [
+        "imperia-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "isernia": {
+      "consultable": 0,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 42,
+      "presences": 42,
+      "registers": [
+        "isernia-white-list"
+      ],
+      "roles": [
+        "listed"
+      ],
+      "series": 1
+    },
+    "la-spezia": {
+      "consultable": 0,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 78,
+      "presences": 78,
+      "registers": [
+        "la-spezia-white-list"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "laquila": {
+      "consultable": 695,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 695,
+      "minimized": 0,
+      "presences": 695,
+      "registers": [
+        "laquila-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "latina": {
+      "consultable": 49,
+      "consultation_cards": 49,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 194,
+      "presences": 243,
+      "registers": [
+        "latina-white-list"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "lecce": {
+      "consultable": 915,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 915,
+      "minimized": 0,
+      "presences": 915,
+      "registers": [
+        "lecce-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "lecco": {
+      "consultable": 256,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 256,
+      "minimized": 0,
+      "presences": 256,
+      "registers": [
+        "lecco-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "livorno": {
+      "consultable": 155,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 155,
+      "minimized": 0,
+      "presences": 155,
+      "registers": [
+        "livorno-white-list"
+      ],
+      "roles": [
+        "listed"
+      ],
+      "series": 1
+    },
+    "lodi": {
+      "consultable": 175,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 175,
+      "minimized": 0,
+      "presences": 175,
+      "registers": [
+        "lodi-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "lucca": {
+      "consultable": 463,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 463,
+      "minimized": 0,
+      "presences": 463,
+      "registers": [
+        "lucca-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "macerata": {
+      "consultable": 1358,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1358,
+      "minimized": 0,
+      "presences": 1358,
+      "registers": [
+        "macerata-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "mantova": {
+      "consultable": 24,
+      "consultation_cards": 24,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 242,
+      "presences": 266,
+      "registers": [
+        "mantova-white-list"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "massa-carrara": {
+      "consultable": 130,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 130,
+      "minimized": 0,
+      "presences": 130,
+      "registers": [
+        "massa-carrara-white-list"
+      ],
+      "roles": [
+        "listed"
+      ],
+      "series": 1
+    },
+    "matera": {
+      "consultable": 338,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 338,
+      "minimized": 0,
+      "presences": 338,
+      "registers": [
+        "matera-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "messina": {
+      "consultable": 1034,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1034,
+      "minimized": 0,
+      "presences": 1034,
+      "registers": [
+        "messina-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "milano": {
+      "consultable": 2611,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 2611,
+      "minimized": 0,
+      "presences": 2611,
+      "registers": [
+        "milano-ordinary"
+      ],
+      "roles": [
+        "listed_and_applicant"
+      ],
+      "series": 1
+    },
+    "modena": {
+      "consultable": 3792,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 3792,
+      "minimized": 0,
+      "presences": 3792,
+      "registers": [
+        "modena-post-sisma",
+        "modena-provincial"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 4
+    },
+    "monza-e-della-brianza": {
+      "consultable": 30,
+      "consultation_cards": 30,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 135,
+      "presences": 165,
+      "registers": [
+        "monza-e-della-brianza-white-list"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "napoli": {
+      "consultable": 4830,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 4830,
+      "minimized": 0,
+      "presences": 4830,
+      "registers": [
+        "napoli-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "novara": {
+      "consultable": 0,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 254,
+      "presences": 254,
+      "registers": [
+        "novara-white-list"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "nuoro": {
+      "consultable": 285,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 285,
+      "minimized": 0,
+      "presences": 285,
+      "registers": [
+        "nuoro-white-list"
+      ],
+      "roles": [
+        "listed"
+      ],
+      "series": 1
+    },
+    "oristano": {
+      "consultable": 125,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 125,
+      "minimized": 177,
+      "presences": 302,
+      "registers": [
+        "oristano-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "padova": {
+      "consultable": 1005,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1005,
+      "minimized": 0,
+      "presences": 1005,
+      "registers": [
+        "padova-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "palermo": {
+      "consultable": 1538,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1538,
+      "minimized": 0,
+      "presences": 1538,
+      "registers": [
+        "palermo-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "parma": {
+      "consultable": 1036,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1036,
+      "minimized": 0,
+      "presences": 1036,
+      "registers": [
+        "parma-ordinary"
+      ],
+      "roles": [
+        "operational_mixed"
+      ],
+      "series": 1
+    },
+    "pavia": {
+      "consultable": 219,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 219,
+      "minimized": 0,
+      "presences": 219,
+      "registers": [
+        "pavia-white-list"
+      ],
+      "roles": [
+        "listed"
+      ],
+      "series": 1
+    },
+    "perugia": {
+      "consultable": 2263,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 2263,
+      "minimized": 0,
+      "presences": 2263,
+      "registers": [
+        "perugia-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "pesaro-e-urbino": {
+      "consultable": 484,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 484,
+      "minimized": 0,
+      "presences": 484,
+      "registers": [
+        "pesaro-urbino-ordinary"
+      ],
+      "roles": [
+        "listed_and_applicant"
+      ],
+      "series": 1
+    },
+    "pescara": {
+      "consultable": 642,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 642,
+      "minimized": 0,
+      "presences": 642,
+      "registers": [
+        "pescara-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "piacenza": {
+      "consultable": 570,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 570,
+      "minimized": 0,
+      "presences": 570,
+      "registers": [
+        "piacenza-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "pisa": {
+      "consultable": 449,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 449,
+      "minimized": 0,
+      "presences": 449,
+      "registers": [
+        "pisa-white-list"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 3
+    },
+    "pistoia": {
+      "consultable": 317,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 317,
+      "minimized": 0,
+      "presences": 317,
+      "registers": [
+        "pistoia-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "pordenone": {
+      "consultable": 431,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 431,
+      "minimized": 0,
+      "presences": 431,
+      "registers": [
+        "pordenone-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "potenza": {
+      "consultable": 1063,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1063,
+      "minimized": 0,
+      "presences": 1063,
+      "registers": [
+        "potenza-ordinary"
+      ],
+      "roles": [
+        "listed_and_applicant"
+      ],
+      "series": 1
+    },
+    "prato": {
+      "consultable": 160,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 160,
+      "minimized": 0,
+      "presences": 160,
+      "registers": [
+        "prato-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "ragusa": {
+      "consultable": 50,
+      "consultation_cards": 50,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 201,
+      "presences": 251,
+      "registers": [
+        "ragusa-white-list"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "ravenna": {
+      "consultable": 706,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 706,
+      "minimized": 0,
+      "presences": 706,
+      "registers": [
+        "ravenna-ordinary"
+      ],
+      "roles": [
+        "listed_and_applicant"
+      ],
+      "series": 1
+    },
+    "reggio-calabria": {
+      "consultable": 669,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 669,
+      "minimized": 0,
+      "presences": 669,
+      "registers": [
+        "reggio-calabria-white-list"
+      ],
+      "roles": [
+        "applicant"
+      ],
+      "series": 1
+    },
+    "reggio-emilia": {
+      "consultable": 1000,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 1000,
+      "minimized": 0,
+      "presences": 1000,
+      "registers": [
+        "reggio-emilia-white-list"
+      ],
+      "roles": [
+        "listed"
+      ],
+      "series": 1
+    },
+    "rieti": {
+      "consultable": 0,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 277,
+      "presences": 277,
+      "registers": [
+        "rieti-white-list"
+      ],
+      "roles": [
+        "applicant"
+      ],
+      "series": 1
+    },
+    "rimini": {
+      "consultable": 426,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 426,
+      "minimized": 0,
+      "presences": 426,
+      "registers": [
+        "rimini-white-list"
+      ],
+      "roles": [
+        "listed"
+      ],
+      "series": 1
+    },
+    "roma": {
+      "consultable": 4428,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 4428,
+      "minimized": 0,
+      "presences": 4428,
+      "registers": [
+        "roma-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "rovigo": {
+      "consultable": 31,
+      "consultation_cards": 31,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 296,
+      "presences": 327,
+      "registers": [
+        "rovigo-white-list"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "salerno": {
+      "consultable": 1048,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 1048,
+      "minimized": 0,
+      "presences": 1048,
+      "registers": [
+        "salerno-white-list"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "sassari": {
+      "consultable": 478,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 478,
+      "minimized": 0,
+      "presences": 478,
+      "registers": [
+        "sassari-ordinary"
+      ],
+      "roles": [
+        "listed_and_applicant"
+      ],
+      "series": 1
+    },
+    "savona": {
+      "consultable": 134,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 134,
+      "minimized": 332,
+      "presences": 466,
+      "registers": [
+        "savona-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "siena": {
+      "consultable": 0,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 14,
+      "presences": 14,
+      "registers": [
+        "siena-white-list"
+      ],
+      "roles": [
+        "listed"
+      ],
+      "series": 1
+    },
+    "siracusa": {
+      "consultable": 419,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 419,
+      "minimized": 0,
+      "presences": 419,
+      "registers": [
+        "siracusa-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "sondrio": {
+      "consultable": 28,
+      "consultation_cards": 28,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 131,
+      "presences": 159,
+      "registers": [
+        "sondrio-white-list"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "taranto": {
+      "consultable": 628,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 628,
+      "minimized": 0,
+      "presences": 628,
+      "registers": [
+        "taranto-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "teramo": {
+      "consultable": 282,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 282,
+      "minimized": 0,
+      "presences": 282,
+      "registers": [
+        "teramo-white-list"
+      ],
+      "roles": [
+        "applicant"
+      ],
+      "series": 1
+    },
+    "terni": {
+      "consultable": 0,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 383,
+      "presences": 383,
+      "registers": [
+        "terni-white-list"
+      ],
+      "roles": [
+        "listed"
+      ],
+      "series": 1
+    },
+    "torino": {
+      "consultable": 1663,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1663,
+      "minimized": 0,
+      "presences": 1663,
+      "registers": [
+        "torino-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "trapani": {
+      "consultable": 555,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 555,
+      "minimized": 0,
+      "presences": 555,
+      "registers": [
+        "trapani-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "trento": {
+      "consultable": 1464,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1464,
+      "minimized": 0,
+      "presences": 1464,
+      "registers": [
+        "trento-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "treviso": {
+      "consultable": 57,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 57,
+      "minimized": 0,
+      "presences": 57,
+      "registers": [
+        "treviso-white-list"
+      ],
+      "roles": [
+        "applicant"
+      ],
+      "series": 1
+    },
+    "trieste": {
+      "consultable": 0,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 39,
+      "presences": 39,
+      "registers": [
+        "trieste-white-list"
+      ],
+      "roles": [
+        "listed"
+      ],
+      "series": 1
+    },
+    "udine": {
+      "consultable": 1450,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 1450,
+      "minimized": 0,
+      "presences": 1450,
+      "registers": [
+        "udine-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "varese": {
+      "consultable": 43,
+      "consultation_cards": 43,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 156,
+      "presences": 199,
+      "registers": [
+        "varese-white-list"
+      ],
+      "roles": [
+        "listed"
+      ],
+      "series": 1
+    },
+    "venezia": {
+      "consultable": 662,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 662,
+      "minimized": 1088,
+      "presences": 1750,
+      "registers": [
+        "venezia-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "verbano-cusio-ossola": {
+      "consultable": 0,
+      "consultation_cards": 0,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 73,
+      "presences": 73,
+      "registers": [
+        "verbano-cusio-ossola-white-list"
+      ],
+      "roles": [
+        "applicant"
+      ],
+      "series": 1
+    },
+    "vercelli": {
+      "consultable": 12,
+      "consultation_cards": 12,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 73,
+      "presences": 85,
+      "registers": [
+        "vercelli-white-list"
+      ],
+      "roles": [
+        "listed"
+      ],
+      "series": 1
+    },
+    "verona": {
+      "consultable": 53,
+      "consultation_cards": 53,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 161,
+      "presences": 214,
+      "registers": [
+        "verona-white-list"
+      ],
+      "roles": [
+        "applicant"
+      ],
+      "series": 1
+    },
+    "vibo-valentia": {
+      "consultable": 55,
+      "consultation_cards": 55,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 279,
+      "presences": 334,
+      "registers": [
+        "vibo-valentia-white-list"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "vicenza": {
+      "consultable": 38,
+      "consultation_cards": 38,
+      "coverage": [
+        "documentary_only"
+      ],
+      "index_cards": 0,
+      "minimized": 322,
+      "presences": 360,
+      "registers": [
+        "vicenza-white-list"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    },
+    "viterbo": {
+      "consultable": 260,
+      "consultation_cards": 0,
+      "coverage": [
+        "national"
+      ],
+      "index_cards": 260,
+      "minimized": 0,
+      "presences": 260,
+      "registers": [
+        "viterbo-ordinary"
+      ],
+      "roles": [
+        "applicant",
+        "listed"
+      ],
+      "series": 2
+    }
+  },
+  "captured_from": "https://colazeta.github.io/italian-anti-mafia-whitelist/data/",
+  "captured_on": "2027-01-01",
+  "companies_sha256": "9979542168bc86255434b5813adc9afc1db81d6de8840666e505d1a68847f8fc",
+  "corporate": 80141,
+  "minimal": 4947,
+  "minime_sha256": "ebe71e16884862ac684444798d49230ed39292aa2db022ce9cc382de6a784976",
+  "national_authorities": 106,
+  "national_series": 188,
+  "national_total": 85088,
+  "partial_authorities": 32,
+  "presenze_sha256": "3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09",
+  "schema_version": 1
+}

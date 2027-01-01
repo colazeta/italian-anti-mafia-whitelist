@@ -45,6 +45,32 @@ def paired_counts_for_scope(document, authority, day, *, register_key,
     return result
 
 
+def paired_counts_for_version(document, authority, day, *, register_key,
+                              listed_key, applicant_key, listed_sha256,
+                              applicant_sha256):
+    """Check a reviewed pair against independently supplied role-specific pins.
+
+    Agreement between the source config and changes alone is insufficient to
+    identify a particular version: both can describe a different capture of
+    the same date. The caller must obtain the expected hashes independently
+    from the candidate document. This is a metadata check, not a byte read
+    or a release decision.
+    """
+    counts = paired_counts_for_scope(
+        document, authority, day, register_key=register_key,
+        listed_key=listed_key, applicant_key=applicant_key,
+    )
+    expected = {listed_key: listed_sha256, applicant_key: applicant_sha256}
+    if any(not isinstance(value, str) or len(value) != 64
+           or any(c not in '0123456789abcdef' for c in value)
+           for value in expected.values()):
+        raise ValueError('invalid version pin')
+    if any(source['sha256'] != expected[source['source_key']]
+           for source in document['config']['sources']):
+        raise ValueError('source version mismatch')
+    return counts
+
+
 def paired_counts(document, authority, day):
     """Compatibility entry point for the established ordinary pair keys.
 

@@ -14,6 +14,10 @@ Research data about where White List information is published and how territoria
 
 Immutable metadata about real source acquisitions plus safe aggregate diagnostics. Capture manifests include provenance and byte identity; raw PDFs and row-level working extracts are intentionally not committed to Git.
 
+### `monitoring/`
+
+Operational coverage ledgers and candidate scouting packages. [`monitoring/source_population_evidence.csv`](monitoring/source_population_evidence.csv) remains the evidence-aware scope queue. Documentary-scouting handoffs live under [`monitoring/scouting/`](monitoring/scouting/cycle-07/README.md). Verified document identities are also recorded in [`source_registry/verified_current_documents.csv`](source_registry/verified_current_documents.csv). These files do not change approval statuses, parser bindings or publication.
+
 ### `releases/`
 
 Reserved for reviewed, versioned data products intentionally prepared for reuse. See [`releases/README.md`](releases/README.md). There is currently no row-level White List release in this directory.

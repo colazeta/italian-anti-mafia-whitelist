@@ -32,7 +32,9 @@ The candidate reader is [`reggio_emilia_applicants.py`](../../src/white_list_arc
 
 ## Sector files are not interchangeable with the comprehensive PDF
 
-The same 1 January live check downloaded the ordinary and reconstruction applicant sector PDFs linked from the two official applicant pages. Those sector files are **not** in the 31 December robot-state capture set. The hashes below are live-download identities, not robot receipts.
+The same 1 January live check downloaded the ordinary and reconstruction applicant sector PDFs linked from the two official applicant pages. Those sector files are **not** in the 31 December robot-state capture set. The hashes used for the identifier comparison are live-download identities, not robot receipts.
+
+Scouting cycles 1–7 later recorded the comprehensive applicant PDF and the ordinary applicant sector PDFs in [`verified_current_documents.csv`](../../data/source_registry/verified_current_documents.csv) with status `verified_bytes_not_approved`. The comprehensive digest matches the robot-state pin above. The reconstruction applicant binding in that ledger is the same comprehensive PDF, not the separate reconstruction sector files used in the identifier comparison. That later inventory does not approve the candidate reader, split the regimes, or publish applicant observations.
 
 Identifier overlap used SHA-256 of the raw identifier cell only. No name, identifier or row is stored in this repository.
 

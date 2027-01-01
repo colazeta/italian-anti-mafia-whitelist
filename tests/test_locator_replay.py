@@ -613,3 +613,34 @@ def test_census_requires_an_index_or_local_originals(monkeypatch):
     workflow = Path(".github/workflows/national-semantic-census.yml").read_text()
     assert workflow.index("refs/heads/robot-state") < workflow.index("git show FETCH_HEAD:state.json")
     assert ' --robot-state "$RUNNER_TEMP/acquisition.json"' in workflow
+
+
+def test_frosinone_recovery_requires_fresh_evidence_for_each_role():
+    from test_reviewed_publication_isolation import script
+
+    worker = script("replay_field_evidence")
+    configs = [
+        dict(authority_key="frosinone", source_key="frosinone-" + role,
+             resource_url=f"https://example.org/{role}.pdf", sha256=digit * 64,
+             expected_source_rows=total)
+        for role, digit, total in (("listed", "a", 761), ("applicants", "b", 475))
+    ]
+    resources = {c["resource_url"]: dict(last_checked_at="before", sha256=c["sha256"],
+                                          resolved_url=c["resource_url"]) for c in configs}
+    report = dict(authority_key="frosinone", status="partial", checked_at="before",
+                  last_successful_check_at="older", errors=[], resources=resources)
+    snapshot = dict(schema_version=1, robots={"frosinone": report})
+    both = {c["source_key"]: "changed_or_unverified" for c in configs}
+    assert worker.access_holds(configs, snapshot) == both
+
+    report.update(status="changed", checked_at="now", last_successful_check_at="now")
+    assert worker.access_holds(configs, snapshot) == both
+    listed, applicants = configs
+    resources[listed["resource_url"]]["last_checked_at"] = "now"
+    held = {"frosinone-applicants": "changed_or_unverified"}
+    assert worker.access_holds(configs, snapshot) == held
+    pending = resources[applicants["resource_url"]]
+    pending.update(last_checked_at="now", sha256=listed["sha256"])
+    assert worker.access_holds(configs, snapshot) == held
+    pending["sha256"] = applicants["sha256"]
+    assert worker.access_holds(configs, snapshot) == {}
