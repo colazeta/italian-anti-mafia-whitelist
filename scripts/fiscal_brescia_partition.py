@@ -92,6 +92,40 @@ def designation_review(additional, exclusions, expected):
     return summary(counts, expected)
 
 
+def designation_constraints(records, additional, exclusions, expected):
+    """Check recognized holds against every variant in both source populations."""
+    from white_list_archive.publishing.official_names import PARTNERS, parse
+
+    variants = defaultdict(set)
+    ordinals = Counter()
+    recognized = []
+    require(additional.keys() == exclusions.keys())
+    for row in records:
+        key = row["source_key"]
+        ordinals[key] += 1
+        locator = key, row["reference_date"], ordinals[key]
+        number = companies._identifier(row)
+        fields = parse(row["name"], companies.FORMS) if number else None
+        if number:
+            variants[number].add((fields["form"], companies._fold(fields["name"])) if fields else None)
+        if exclusions.get(locator) in DESIGNATION_HOLDS:
+            require(row == additional[locator] and number)
+            if fields:
+                recognized.append((row, number, fields))
+
+    counts = {group: Counter() for group in expected}
+    for row, number, fields in recognized:
+        group = "partnership" if fields["form"] in PARTNERS else "corporate"
+        if len(variants[number]) != 1:
+            cause = "variant_hold"
+        elif reason(row, number, fields, variants[number]) != "admitted":
+            cause = "field_hold"
+        else:
+            cause = "technical_match_only"
+        counts[group][cause] += 1
+    return {group: summary(counts[group], total) for group, total in expected.items()}
+
+
 def corporate_holds(additional, exclusions):
     """One primary corporate exclusion per occurrence, independent of reuse rights."""
     groups = {
@@ -223,6 +257,8 @@ def reconcile(records, original, reviewed, names, entries):
     return dict(names=summary(unresolved, 38), additional_checked=len(additional),
                 corporate_holds=corporate_holds(additional, exclusions),
                 designation_review=designation_review(additional, exclusions, 621),
+                designation_constraints=designation_constraints(
+                    records, additional, exclusions, {"corporate": 25, "partnership": 246}),
                 occurrence_binding=summary(binding_outcomes(candidates, reviewed), 38),
                 additional_review_required=bool(causes), reconciled=sum(represented.values()),
                 publication_approved=False)
