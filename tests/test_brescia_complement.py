@@ -206,3 +206,43 @@ def test_filtered_copy_reconciles_identifiers_statuses_and_exact_export(audit, m
     build.exports = {"verified": dict(national, total=4)}
     with pytest.raises(ValueError):
         audit.verify_supplement(build, records, projection, 1)
+
+
+def test_indexed_occurrences_preserve_role_date_multiplicity_and_complement(audit, monkeypatch):
+    from copy import deepcopy
+
+    monkeypatch.setattr(audit.companies, "_identifier", lambda row: row["token"])
+    day = "2026-12-22"
+
+    def source(key, token):
+        return dict(source_key=key, reference_date=day, source_status="listed", token=token)
+
+    def card(token):
+        return dict(identifier=token, form="SNC", status="listed", listed="", expiry="",
+                    application="", sections=[])
+
+    records = [source("a", "x"), source("b", "y"), source("a", "held"), source("a", "x")]
+    remaining = {("a", day, 2): records[2]}
+    projection = dict(series=[dict(key="a", date=day, rows=[card("x"), card("x")]),
+                              dict(key="b", date=day, rows=[card("y")])])
+    locations = {"x": [("a", 1), ("a", 0)], "y": [("b", 0)]}
+    audit.verify_occurrences(records, remaining, projection, locations)
+    assert len(remaining) == 1
+    for offsets in [[("a", 0), ("a", 0)], [("a", -1), ("a", 0)], [("a", 0)]]:
+        with pytest.raises(ValueError):
+            audit.verify_occurrences(records, remaining, projection, dict(locations, x=offsets))
+    with pytest.raises(ValueError):
+        audit.verify_occurrences(records, {("a", day, 1): records[2]}, projection, locations)
+    for field, value in [("reference_date", "2026-12-15"), ("source_status", "pending"),
+                         ("observed_listing_date", "2026-12-01")]:
+        changed = deepcopy(records)
+        changed[0][field] = value
+        with pytest.raises(ValueError):
+            audit.verify_occurrences(changed, remaining, projection, locations)
+    with pytest.raises(ValueError):
+        audit.verify_occurrences(records, remaining, projection,
+                                 {"x": [("a", 0), ("b", 0)], "y": [("a", 1)]})
+    swapped = deepcopy(records)
+    swapped[0]["token"], swapped[1]["token"] = "y", "x"
+    with pytest.raises(ValueError):
+        audit.verify_occurrences(swapped, remaining, projection, locations)
