@@ -111,3 +111,22 @@ non modificano alcun binding reale. È un confronto strutturale sui
 manifesti già conservati, non una rilettura degli originali o una
 nuova approvazione. Nessuna modifica a CURRENT o alla riconciliazione
 fiscale. Ripristino del solo codice tramite revert.
+
+
+## Identità di versione indipendente dal manifesto
+
+Il controllo strutturale di coppia resta compatibile con i chiamanti
+esistenti. Per un nuovo confronto con una versione già identificata usare
+`paired_counts_for_version` con le due impronte SHA-256 per ruolo ottenute
+da evidenza indipendente dal manifesto candidato. La concordanza interna
+fra config e changes, anche con uguale data e saldi, non dimostra l'identità
+della versione. Il controllo esplicito rifiuta pin mancanti o malformati,
+pin scambiati e la sostituzione coerente di una delle due fonti.
+
+I test offline conservano i saldi di Brescia 15/22 dicembre (3.187/3.174)
+e Como 24 dicembre (418) e usano pin di fixture congelati separatamente
+dal documento sottoposto al controllo. Non sono una nuova lettura degli
+originali né un'autorizzazione. `pytest -q tests/test_paired_editions.py`.
+Nessuna modifica ai chiamanti fiscali, selettori o distribuzione. L'adozione
+operativa richiede i pin effettivi della prova autorizzata. Revert della
+sola PR per ripristinare il codice precedente.
