@@ -128,6 +128,46 @@ def designation_constraints(records, additional, exclusions, expected, *, partne
     return {group: summary(counts[group], total) for group, total in expected.items()}
 
 
+def national_forms(series, partners):
+    """Check the production form veto outside the two replaced series."""
+    prior = {"brescia-listed": 2191, "brescia-applicants": 996}
+    seen = set()
+    forms = defaultdict(set)
+    for group in series:
+        key = group["key"]
+        require(key not in seen)
+        seen.add(key)
+        if key in prior:
+            require(group["authority"] == "brescia" and group["date"] == "2026-12-15"
+                    and group["total"] == prior[key])
+            continue
+        for item in group["rows"]:
+            forms[item["identifier"]].add(item["form"])
+    require(set(prior) <= seen)
+    counts = Counter()
+    for (key, day, _), (_, number, fields) in partners.items():
+        require(key in prior and day == "2026-12-22" and number and fields["form"])
+        other = forms.get(number, set())
+        counts["form_hold" if other - {fields["form"]} else "no_form_veto"] += 1
+    return dict(other_series=len(seen) - 2, occurrences=summary(counts, len(partners)),
+                publication_approved=False)
+
+
+def pinned_form_review(partners):
+    """Use the exact index verified by deployment 53078593409, in memory only."""
+    import json
+    from white_list_archive.publishing import public_snapshot, public_artifact
+
+    size = 22238078
+    pin = "9979542168bc86255434b5813adc9afc1db81d6de8840666e505d1a68847f8fc"
+    raw = public_snapshot.download(public_snapshot.PAGES_URL + "data/companies.json", size)
+    require(len(raw) == size and companies.digest(raw) == pin)
+    index = json.loads(raw)
+    public_artifact.validate_index(index)
+    require(len(index["series"]) == 159)
+    return national_forms(index["series"], partners)
+
+
 def partner_trial(records, reviewed, partners, additional, entries):
     """Simulate the local supplement on a copy. Keep all source occurrences."""
     from contextlib import redirect_stdout
@@ -304,6 +344,7 @@ def reconcile(records, original, reviewed, names, entries):
                 corporate_holds=corporate_holds(additional, exclusions),
                 designation_review=designation_review(additional, exclusions, 621),
                 designation_constraints=constraints,
+                national_forms=pinned_form_review(partners),
                 local_trial=partner_trial(records, reviewed, partners, additional, entries),
                 occurrence_binding=summary(binding_outcomes(candidates, reviewed), 38),
                 additional_review_required=bool(causes), reconciled=sum(represented.values()),

@@ -121,3 +121,34 @@ def test_local_partner_trial_keeps_source_and_rejects_overcount(audit, monkeypat
         audit.partner_trial(records[:1], original, partners, additional, entries)
     with pytest.raises(ValueError, match="Unreconciled"):
         audit.partner_trial(records, original, partners, {}, entries)
+
+
+def test_national_forms_replace_both_roles_and_keep_repeated_occurrences(audit):
+    def group(key, total):
+        return dict(key=key, authority="brescia", date="2026-12-15", total=total,
+                    rows=[dict(identifier="same", form="old")])
+
+    series = [group("brescia-listed", 2191), group("brescia-applicants", 996),
+              dict(key="other", rows=[dict(identifier="different", form="other"),
+                                      dict(identifier="different", form="current"),
+                                      dict(identifier="same", form="current")])]
+    partners = {("brescia-listed", "2026-12-22", i):
+                ({}, "same" if i < 12 else "different", {"form": "current"}) for i in range(22)}
+    assert audit.national_forms(series, partners) == {
+        "other_series": 1, "publication_approved": False,
+        "occurrences": {"checked": 22, "groups": {"form_hold": 10, "no_form_veto": 12}}}
+    partners.popitem()
+    assert audit.national_forms(series, partners)["occurrences"]["groups"] == {"withheld": 21}
+    for bad in (series[1:], series + series[:1]):
+        with pytest.raises(ValueError, match="Unreconciled"):
+            audit.national_forms(bad, partners)
+    series[0]["date"] = "2026-12-22"
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.national_forms(series, partners)
+
+
+def test_national_forms_reject_changed_index_before_decoding(audit, monkeypatch):
+    from white_list_archive.publishing import public_snapshot
+    monkeypatch.setattr(public_snapshot, "download", lambda url, limit: b"invalid")
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.pinned_form_review({})
