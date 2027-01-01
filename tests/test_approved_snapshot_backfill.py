@@ -229,3 +229,38 @@ def test_materialise_failures_are_bounded_and_isolated_per_attempt():
     assert result['quarantined'] == 6
     assert result['deferred'] == result['materialised'] == 1
     assert 'private detail' not in repr(result)
+
+
+def test_capture_failure_steps_use_persistence_sites_not_exception_messages():
+    from white_list_archive.persistence import archived_capture as capture
+
+    class Cursor:
+        def execute(self, *args):
+            pass
+
+        def fetchone(self):
+            return None
+
+    progress = {}
+    cases = iter(['metadata', 'series', 'capture', 'unknown', 'other'])
+
+    def materialise(job):
+        case = next(cases)
+        progress['stage'] = 'capture_persistence' if case != 'other' else 'capture_readback'
+        if case == 'metadata':
+            capture._required_code({}, 'origin_type')
+        if case == 'series':
+            capture._series_id(Cursor(), 'private detail')
+        if case == 'capture':
+            capture._capture_id(Cursor(), manifest={}, series_id=None, resource_id=None,
+                                content_object_id=None, origin_type='', authority_rank_code='')
+        raise ValueError('Archive-first database persistence requires explicit origin_type')
+
+    result = backfill([approved_job() for _ in range(5)], limit=5, lookup=lambda job: False,
+                      materialise=materialise, progress=progress)
+    assert result['capture_failure_steps'] == {
+        'required_metadata': 1, 'series_lookup': 1, 'capture_identity': 1, 'unknown': 1,
+    }
+    assert sum(result['capture_failure_steps'].values()) == result['materialise_failures']['capture_persistence'] == 4
+    assert result['quarantined'] == 5 and result['materialised'] == result['publications'] == 0
+    assert 'private detail' not in repr(result)
