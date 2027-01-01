@@ -390,6 +390,27 @@ def binding_outcomes(candidates, reviewed):
     return results
 
 
+def verify_name_changes(before, after, candidates):
+    """Bind each restored name to its source signature without pairing by order."""
+    from white_list_archive.publishing.official_names import parse
+
+    key, day = before["key"], before["date"]
+    require((key, day) == (after["key"], after["date"]))
+    original = Counter((signature(item), item["name"]) for item in before["rows"])
+    reviewed = Counter((signature(item), item["name"]) for item in after["rows"])
+    removed = original - reviewed
+    require(all(not name for _, name in removed))
+    expected = Counter()
+    for (identity, _), count in removed.items():
+        rows = candidates.get((key, day, identity), ())
+        require(len(rows) == count and len({row["name"] for row in rows}) == 1)
+        fields = parse(rows[0]["name"], companies.FORMS)
+        require(fields and fields["form"] == identity[1] and fields["name"])
+        expected[(identity, fields["name"])] += count
+    require(reviewed - original == expected)
+    return sum(expected.values())
+
+
 def reconcile(records, original, reviewed, names, entries, *, build=None):
     candidates = defaultdict(list)
     exclusions = {}
@@ -405,13 +426,13 @@ def reconcile(records, original, reviewed, names, entries, *, build=None):
                                     ("brescia-listed", "renewal_update_in_progress"): 156,
                                     ("brescia-applicants", "pending"): 970}))
     blanks = Counter()
+    recovered = 0
     for before, after in zip(original["series"], reviewed["series"], strict=True):
-        require((before["key"], before["date"]) == (after["key"], after["date"]))
-        require(Counter(map(signature, before["rows"])) == Counter(map(signature, after["rows"])))
+        recovered += verify_name_changes(before, after, candidates)
         for item in after["rows"]:
             if not item["name"]:
                 blanks[(after["key"], after["date"], item["identifier"])] += 1
-    require(sum(blanks.values()) == 38)
+    require(sum(blanks.values()) == 38 and recovered == 585)
     unresolved = Counter(names)
     require(unresolved.pop("restored", 0) + unresolved.pop("repeated", 0) == 585)
     require(set(unresolved) <= {"mixed_marker", "unresolved_text", "multiplicity", "source_hold", "mismatch"})
@@ -423,7 +444,7 @@ def reconcile(records, original, reviewed, names, entries, *, build=None):
     require(len(partners) == 161)
     held = set()
     forms = pinned_form_review(partners, held=held)
-    return dict(names=summary(unresolved, 38), additional_checked=len(additional),
+    return dict(restored_names_verified=recovered, names=summary(unresolved, 38), additional_checked=len(additional),
                 corporate_holds=corporate_holds(additional, exclusions),
                 designation_review=designation_review(additional, exclusions, 621),
                 designation_constraints=constraints,
