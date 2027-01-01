@@ -1,0 +1,52 @@
+{
+  "editions": [
+    {
+      "authority": "bergamo",
+      "originals": {
+        "applicant": "6bc07c257fb252371dece46b8b0ac699b0ad8bc1ad6e13ea4207507aac01a58b",
+        "listed": "c56dd556e36e4c760ebbe48f189aae53acd3f177589cf6f3892f41d6646658fb"
+      },
+      "register": "bergamo-ordinary",
+      "verified": false
+    },
+    {
+      "authority": "genova",
+      "originals": {
+        "applicant": "5e51b455d3b029acad861b95b14981824b5254284927972db7e340a92730fcf0",
+        "listed": "06024f0386d7afd6aa67cd6cacdd75f3498e51d0006593da1b4112d708630913"
+      },
+      "register": "genova-ordinary",
+      "verified": false
+    },
+    {
+      "authority": "prato",
+      "originals": {
+        "applicant": "d422e8b02f2d1b252e56afb9efb7f028936a49de30d3a206b5fe7e5e48daf179",
+        "listed": "dedcd6041c00a16f00e3b8691a765f94f3e16c8995df78a5afd35ca8dabbd85e"
+      },
+      "register": "prato-ordinary",
+      "verified": false
+    },
+    {
+      "authority": "foggia",
+      "originals": {
+        "applicant": "91f03bb54f16d1e2424c29ca065ab872a53bcff4a716080447f0a68315343d35",
+        "listed": "9f8287fd1f1246d0b9e7d5e44efe7234c02095290f67b8bc3a2a77e706175315"
+      },
+      "register": "foggia-ordinary",
+      "verified": true
+    },
+    {
+      "authority": "laquila",
+      "originals": {
+        "applicant": "06c286c3e227bf062167cbf4c290c6f9a0a100316b2f0e7b920ab86dd9b8c7ec",
+        "listed": "c7ad9cbb27855a3ad1e63e18e72c9d2a373022e96ed598c49cc25fe0406c5407"
+      },
+      "register": "laquila-ordinary",
+      "verified": false
+    }
+  ],
+  "release_tag": "public-data-51875676598-1",
+  "review_url": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/53127111983/job/164515230251",
+  "revision": "55c80f8afb5426ad6f620a1cc244f301fceb950b"
+}
