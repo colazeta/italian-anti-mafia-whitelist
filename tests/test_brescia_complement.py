@@ -277,3 +277,31 @@ def test_name_changes_bind_source_multiplicity_and_preserve_existing_names(audit
     sources[("listed", before["date"], audit.signature(a))][1] = dict(name="Variant")
     with pytest.raises(ValueError):
         audit.verify_name_changes(before, after, sources)
+
+
+def test_residual_channel_rebuild_uses_filtered_index_and_exact_positions(audit):
+    from copy import deepcopy
+    from residual_review import batch
+
+    day, key = "2026-12-22", "example-listed"
+    number = "12345678903"
+    source = dict(source_key=key, reference_date=day, name="Prova SNC",
+                  source_status="listed", identifier_field_raw=number, identifiers=[number])
+    other = dict(source, name="Seconda SNC", identifier_field_raw="", identifiers=[])
+    records = [source, other, other.copy()]
+    card = dict(identifier=number, name=source["name"], status="listed", listed="", expiry="",
+                application="", sections=[])
+    group = dict(key=key, date=day, total=3, rows=[card])
+    trial = dict(series=[group])
+    remaining = {(key, day, i): records[i - 1] for i in (2, 3)}
+    original, _ = batch(records, [dict(group, rows=[])], {key})
+    retained = [entry for entry in original if not entry[2]["position"].endswith("/1")]
+    assert len(retained) == 2
+    audit.verify_residual_channel(records, trial, remaining, retained[::-1])
+    changed = deepcopy(retained)
+    changed[0][2]["name"] = "Variant SNC"
+    for wrong in (changed, retained[:1], retained[:1] * 2, original):
+        with pytest.raises(ValueError):
+            audit.verify_residual_channel(records, trial, remaining, wrong)
+    with pytest.raises(ValueError):
+        audit.verify_residual_channel(records, dict(series=[dict(group, rows=[])]), remaining, retained)

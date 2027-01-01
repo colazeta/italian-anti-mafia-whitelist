@@ -233,6 +233,19 @@ def verify_supplement(build, records, projection, outside):
     return locations
 
 
+def verify_residual_channel(records, trial, remaining, retained):
+    """Rebuild the residual channel from the filtered index, without a skip list."""
+    from residual_review import batch
+
+    keys = {group["key"] for group in trial["series"]}
+    rebuilt, counts = batch(records, trial["series"], keys)
+    require(len(rebuilt) == counts["visible"])
+    require(Counter(map(companies.encode, rebuilt)) == Counter(map(companies.encode, retained)))
+    causes = check_entries(remaining, rebuilt)
+    require(set(causes) <= {"literal_review"})
+    require(causes["literal_review"] == counts["mixed_or_ambiguous"])
+
+
 def partner_trial(records, reviewed, partners, additional, entries, *, held=None, build=None):
     """Simulate the local supplement on a copy. Keep all source occurrences."""
     from contextlib import redirect_stdout
@@ -282,6 +295,8 @@ def partner_trial(records, reviewed, partners, additional, entries, *, held=None
         if build is not None:
             locations = verify_supplement(build, records, trial, len(remaining))
             verify_occurrences(records, remaining, trial, locations)
+            verify_residual_channel(records, trial, remaining, retained)
+            result["residual_channel_verified"] = True
             result["indexed_occurrences_verified"] = True
             result["coordinated_verified"] = True
         return result
