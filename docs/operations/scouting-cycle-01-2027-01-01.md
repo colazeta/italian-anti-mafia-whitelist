@@ -1,8 +1,8 @@
-# Scouting documentale · cicli 1–8 · 1 gennaio 2027
+# Scouting documentale · cicli 1–9 · 1 gennaio 2027
 
 Integrazione delle consegne di scouting nei file di inventario ed evidenza. Non è un'approvazione di fonte, parser, edizione, privacy o pubblicazione. Il ledger [`source_population_evidence.csv`](../../data/monitoring/source_population_evidence.csv) resta invariato: 20 ambiti `INVENTORY_ONLY`, 10 coppie `REVIEWED_CAPTURE_PAIR_NOT_APPROVED`, Ferrara sisma `PARTIAL_DOCUMENT_EVIDENCE`. [`reviewed_capture_bindings.json`](../../data/source_registry/reviewed_capture_bindings.json) e i pin di [`prefecture_robots.json`](../../data/source_registry/prefecture_robots.json) restano invariati.
 
-Gli originali restano fuori da Git. I CSV di consegna sono copiati senza riscrittura da `/cursor/stores/bot/whitelist-scouting/`. Lo script di crawl del ciclo 4 non è nel repository. I JSON di lavoro del ciclo 6 in `raw/` restano fuori da Git: duplicano i metadati dei CSV e contengono percorsi locali. Gli script e i JSON di lavoro del ciclo 7 restano fuori da Git. Gli script `cycle8_*.py` e `stats.json` del ciclo 8 restano fuori da Git.
+Gli originali restano fuori da Git. I CSV di consegna sono copiati senza riscrittura da `/cursor/stores/bot/whitelist-scouting/`. Lo script di crawl del ciclo 4 non è nel repository. I JSON di lavoro del ciclo 6 in `raw/` restano fuori da Git: duplicano i metadati dei CSV e contengono percorsi locali. Gli script e i JSON di lavoro del ciclo 7 restano fuori da Git. Gli script `cycle8_*.py` e `stats.json` del ciclo 8 restano fuori da Git. Gli script `cycle9_*.py` del ciclo 9 sono nel pacchetto di consegna. I JSON di lavoro del ciclo 9 restano fuori da Git.
 
 ## Pacchetti di consegna
 
@@ -40,14 +40,18 @@ Gli originali restano fuori da Git. I CSV di consegna sono copiati senza riscrit
 | [`cycle-08/sources_cumulative.csv`](../../data/monitoring/scouting/cycle-08/sources_cumulative.csv) | 306 |
 | [`cycle-08/historical_editions_cycle_08.csv`](../../data/monitoring/scouting/cycle-08/historical_editions_cycle_08.csv) | 341 |
 | [`cycle-08/negative_results_cycle_08.csv`](../../data/monitoring/scouting/cycle-08/negative_results_cycle_08.csv) | 3 |
+| [`cycle-09/sources_cycle_09.csv`](../../data/monitoring/scouting/cycle-09/sources_cycle_09.csv) | 0 |
+| [`cycle-09/sources_cumulative.csv`](../../data/monitoring/scouting/cycle-09/sources_cumulative.csv) | 306 |
+| [`cycle-09/historical_editions_cycle_09.csv`](../../data/monitoring/scouting/cycle-09/historical_editions_cycle_09.csv) | 77 |
+| [`cycle-09/negative_results_cycle_09.csv`](../../data/monitoring/scouting/cycle-09/negative_results_cycle_09.csv) | 15 |
 
-Il cumulativo dei cicli 1–5 copriva 243 documenti correnti su 73 delle 106 autorità. Il ciclo 6 porta il cumulativo a 305 documenti su 106 autorità, ciascuna con almeno una fonte corrente verificata. Il ciclo 7 non aggiunge documenti correnti nuovi: riclassifica quattro documenti già raccolti. Il ciclo 8 aggiorna quattro documenti correnti e porta il cumulativo a 306 righe. Non ci sono cartelle di ciclo successive al ciclo 8 nello store di consegna. Avere almeno una fonte non rende completa una autorità. Dopo le correzioni del ciclo 7, 102 autorità hanno evidenza di entrambe le popolazioni. Restano ricerche applicant irrisolte per Isernia, Nuoro, Rimini e Vercelli.
+Il cumulativo dei cicli 1–5 copriva 243 documenti correnti su 73 delle 106 autorità. Il ciclo 6 porta il cumulativo a 305 documenti su 106 autorità, ciascuna con almeno una fonte corrente verificata. Il ciclo 7 non aggiunge documenti correnti nuovi: riclassifica quattro documenti già raccolti. Il ciclo 8 aggiorna quattro documenti correnti e porta il cumulativo a 306 righe. Il ciclo 9 non aggiunge documenti correnti: il cumulativo resta a 306 righe. Non ci sono cartelle di ciclo successive al ciclo 9 nello store di consegna. Avere almeno una fonte non rende completa una autorità. Dopo le correzioni del ciclo 7, 102 autorità hanno evidenza di entrambe le popolazioni. Restano ricerche applicant irrisolte per Isernia, Nuoro, Rimini e Vercelli.
 
 ## Integrazione effettuata
 
 - [`source_series_inventory.csv`](../../data/source_registry/source_series_inventory.csv): per le 34 serie dei 20 ambiti `INVENTORY_ONLY`, `resource_resolution_status` passa a `direct_series_page_resolved` oppure `linked_application_resolved`. `series_url` resta la pagina di atterraggio HTTPS usata dai robot. Le note registrano URL diretti, SHA-256 e dimensione. Nessuna serie nuova. Il ciclo 4 aggiunge alle note i file settoriali ordinari di Reggio Emilia e i file settoriali iscritte di Vibo Valentia, senza approvazione.
-- [`verified_current_documents.csv`](../../data/source_registry/verified_current_documents.csv): 312 righe documento-serie, stato `verified_bytes_not_approved`. Ogni associazione usa autorità, regime e manifestazione della serie. Restano condivise solo le pubblicazioni già dichiarate nell'inventario: PDF richiedenti unificato di Ferrara, PDF Naz+Ricostruzione di Reggio Emilia e snapshot HTML unico di Biella sulle due serie listed/applicant. I file settoriali del ciclo 4 di Reggio Emilia sono annotati L.190/2012 e restano sulle serie provinciali. Il ciclo 7 corregge Udine a `applicant` e Belluno, Pesaro e Urbino e Sassari a `listed_and_applicant`. Il ciclo 8 sostituisce le edizioni correnti di Campobasso e Frosinone. Isernia, Nuoro, Rimini e Vercelli restano senza serie di inventario e nella [coda aperta](../../data/source_registry/pending_source_reviews.csv).
-- [`scouting_historical_editions.csv`](../../data/source_registry/scouting_historical_editions.csv): 483 righe storiche, date separate. Il ciclo 5 non ha scaricato nuove edizioni storiche. Il ciclo 6 aggiunge 58 edizioni. Il ciclo 7 aggiunge l'edizione Vercelli iscritte del 20/08/2018. Il ciclo 8 aggiunge 341 file storici e conserva tre documenti correnti sostituiti.
+- [`verified_current_documents.csv`](../../data/source_registry/verified_current_documents.csv): 312 righe documento-serie, stato `verified_bytes_not_approved`. Ogni associazione usa autorità, regime e manifestazione della serie. Restano condivise solo le pubblicazioni già dichiarate nell'inventario: PDF richiedenti unificato di Ferrara, PDF Naz+Ricostruzione di Reggio Emilia e snapshot HTML unico di Biella sulle due serie listed/applicant. I file settoriali del ciclo 4 di Reggio Emilia sono annotati L.190/2012 e restano sulle serie provinciali. Il ciclo 7 corregge Udine a `applicant` e Belluno, Pesaro e Urbino e Sassari a `listed_and_applicant`. Il ciclo 8 sostituisce le edizioni correnti di Campobasso e Frosinone. Il ciclo 9 valorizza `declared_update_date` Brescia `2026-12-22` dal testo ufficiale del link e lascia vuote le date Torino. Isernia, Nuoro, Rimini e Vercelli restano senza serie di inventario e nella [coda aperta](../../data/source_registry/pending_source_reviews.csv).
+- [`scouting_historical_editions.csv`](../../data/source_registry/scouting_historical_editions.csv): 560 righe storiche, date separate. Il ciclo 5 non ha scaricato nuove edizioni storiche. Il ciclo 6 aggiunge 58 edizioni. Il ciclo 7 aggiunge l'edizione Vercelli iscritte del 20/08/2018. Il ciclo 8 aggiunge 341 file storici e conserva tre documenti correnti sostituiti. Il ciclo 9 aggiunge 77 copie Wayback.
 - [`scouting_negative_results.csv`](../../data/source_registry/scouting_negative_results.csv): 15 esiti; un ciclo successivo sostituisce il precedente sulla stessa autorità e popolazione mancante. Lodi e Macerata escono dagli esiti correnti perché il ciclo 3 ha recuperato i documenti; Pordenone sezioni I–X esce perché il ciclo 5 ha recuperato i PDF. Il ciclo 7 sostituisce gli esiti applicant di Isernia, Nuoro, Rimini e Vercelli con ricerche irrisolte. I CSV di consegna conservano gli esiti originari.
 - [`edition_deltas_vs_reviewed_bindings.csv`](../../data/monitoring/scouting/edition_deltas_vs_reviewed_bindings.csv): confronto con i binding revisionati senza modificarli.
 - [`edition_deltas_vs_reviewed_bindings_cycle_05.csv`](../../data/monitoring/scouting/edition_deltas_vs_reviewed_bindings_cycle_05.csv): 2 confronti Brescia del ciclo 5, impronte identiche ai binding revisionati, binding invariati.
@@ -125,6 +129,16 @@ Taranto: catture Wayback del 22/12/2025, 398 `<tr>` iscritte e 180 `<tr>` richie
 - Isernia, Nuoro, Rimini e Vercelli restano ricerche applicant irrisolte.
 - Gli script `cycle8_*.py` e `stats.json` non sono nel repository.
 
+## Ciclo 9
+
+- Nessuna nuova edizione corrente. `sources_cycle_09.csv` contiene solo l'intestazione. Il cumulativo è identico al ciclo 8.
+- 77 file storici Wayback di URL ufficiali per 21 autorità: 43 iscritte e 34 richiedenti. Catture da novembre 2024 a novembre 2026.
+- `document_date` è valorizzata solo per 15 file letti nel testo interno. Le date di cattura restano separate. Le date nel nome file restano indizi non attribuiti.
+- Brescia: il testo ufficiale del link dichiara `aggiornato al 22 dicembre 2026`. Nel registro verificato `declared_update_date` diventa `2026-12-22`. `document_date` resta vuota.
+- Torino: il testo del link non contiene una data e nessuna data interna è stata rilevata. Le date restano pending. Non si attribuisce `2026-12-23` dal nome file.
+- Isernia, Nuoro, Rimini e Vercelli restano ricerche applicant irrisolte.
+- I JSON di lavoro `cdx_cycle6.json`, `freshness_check.json`, `wb_downloads.json` e `hist_stats.json` non sono nel repository.
+
 ## Anomalie
 
 - Novara: XLSX e PDF richiedenti annotano righe `ISCRITTA`.
@@ -145,6 +159,8 @@ Taranto: catture Wayback del 22/12/2025, 398 `<tr>` iscritte e 180 `<tr>` richie
 - Campobasso: il link dichiara 23 giugno 2023, il percorso indica 23 giugno 2025. La data resta irrisolta.
 - Frosinone: due file di maggio 2025 condividono lo stesso SHA-256 e restano due provenienze.
 - Cosenza: alcune sezioni hanno SHA-256 identico tra edizioni o URL fratelli. Le provenienze restano distinte.
+- Torino: la data `23/12/2026` compare solo nel nome file. La data dichiarata resta pending.
+- Verbano-Cusio-Ossola: i richiedenti restano all'edizione del 12/08/2025.
 
 Nuoro, Rimini, Vercelli e Ferrara sisma richiedenti restano senza elenco richiedenti corrente individuato. L'assenza non è non pubblicazione. Isernia ha un elenco storico 2024; l'edizione corrente non è verificabile. Il ciclo 7 registra queste quattro lacune applicant come ricerche irrisolte.
 
@@ -162,5 +178,6 @@ Nuoro, Rimini, Vercelli e Ferrara sisma richiedenti restano senza elenco richied
 10. Confermare o rifiutare la mappatura dei valori `stato_richiesta` di Potenza.
 11. Decidere se le ricerche applicant irrisolte di Isernia, Nuoro, Rimini e Vercelli possono essere classificate, inclusa qualsiasi proposta di non pubblicazione.
 12. Riesaminare le nuove impronte correnti di Campobasso del 17/12/2026 prima di qualsiasi aggiornamento dei pin robot.
+13. Decidere se attribuire una data dichiarata ai documenti correnti Torino, visto che il link ufficiale non la riporta.
 
 Ripristino: revert della PR. Nessun originale è nel repository.

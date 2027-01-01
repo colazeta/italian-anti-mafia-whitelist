@@ -58,6 +58,8 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
         "data/monitoring/scouting/cycle-08/sources_cycle_08.csv",
         "data/monitoring/scouting/cycle-08/sources_cumulative.csv",
         "data/monitoring/scouting/cycle-08/historical_editions_cycle_08.csv",
+        "data/monitoring/scouting/cycle-09/sources_cumulative.csv",
+        "data/monitoring/scouting/cycle-09/historical_editions_cycle_09.csv",
         "data/source_registry/verified_current_documents.csv",
         "data/source_registry/scouting_historical_editions.csv",
     ):
@@ -72,8 +74,21 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
     originals += list((ROOT / "data/monitoring/scouting").rglob("*.html"))
     originals += list((ROOT / "data/monitoring/scouting").rglob("*.zip"))
     originals += list((ROOT / "data/monitoring/scouting").rglob("*.json"))
-    originals += list((ROOT / "data/monitoring/scouting").rglob("*.py"))
+    originals += [
+        path for path in (ROOT / "data/monitoring/scouting").rglob("*.py")
+        if path.parent.name != "cycle-09"
+    ]
     assert originals == []
+    cycle9_scripts = sorted(path.name for path in (ROOT / "data/monitoring/scouting/cycle-09").glob("cycle9_*.py"))
+    assert cycle9_scripts == [
+        "cycle9_assemble.py",
+        "cycle9_cdx.py",
+        "cycle9_cdx_cremona.py",
+        "cycle9_finalize.py",
+        "cycle9_fresh.py",
+        "cycle9_wbdl.py",
+        "cycle9_wbdl3.py",
+    ]
     assert not (ROOT / "data/monitoring/scouting/cycle-06/raw").exists()
     assert not (ROOT / "data/monitoring/scouting/cycle-07/cycle7_inspect.py").exists()
     assert not (ROOT / "data/monitoring/scouting/cycle-08/stats.json").exists()
@@ -151,6 +166,23 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
     piacenza8 = [row for row in cumulative8 if row["authority_key"] == "piacenza"]
     assert piacenza8
     assert all(row["declared_update_date"] == "2023-12-26" for row in piacenza8)
+    cycle9_sources = list(csv.DictReader((ROOT / "data/monitoring/scouting/cycle-09/sources_cycle_09.csv").open(encoding="utf-8", newline="")))
+    cumulative9 = _csv("data/monitoring/scouting/cycle-09/sources_cumulative.csv")
+    historical9 = _csv("data/monitoring/scouting/cycle-09/historical_editions_cycle_09.csv")
+    negatives9 = _csv("data/monitoring/scouting/cycle-09/negative_results_cycle_09.csv")
+    assert cycle9_sources == []
+    assert cumulative9 == cumulative8
+    assert len(historical9) == 77
+    assert len({row["authority_key"] for row in historical9}) == 21
+    assert sum(1 for row in historical9 if row["population_scope"] == "listed") == 43
+    assert sum(1 for row in historical9 if row["population_scope"] == "applicant") == 34
+    assert sum(1 for row in historical9 if row["document_date"]) == 15
+    assert all(row["declared_update_date"] == "" for row in historical9)
+    assert all(row["source_origin"] == "public_web_archive" for row in historical9)
+    assert all(row["capture_date_utc"] for row in historical9)
+    assert len(negatives9) == 15
+    assert not (ROOT / "data/monitoring/scouting/cycle-09/freshness_check.json").exists()
+    assert not (ROOT / "data/monitoring/scouting/cycle-09/wb_downloads.json").exists()
     ferrara_applicants = [
         row for row in cumulative
         if row["authority_key"] == "ferrara" and row["population_scope"] == "applicant"
@@ -267,6 +299,10 @@ def test_verified_documents_match_exact_inventoried_series():
         ("listed", "brescia-listed", "77e3f9df6c455caf06aee43555124efc2ddb8c75ebfabdf282446c2f2c73f8ad", ""),
         ("applicant", "brescia-applicants", "5fd71c724e4714e417a8901d3af8c5f3b70f73b16bfbfb7baadba3b2c52c3663", ""),
     }
+    assert {row["declared_update_date"] for row in brescia} == {"2026-12-22"}
+    torino = [row for row in documents if row["authority_key"] == "torino"]
+    assert torino
+    assert all(row["declared_update_date"] == "" and row["document_date"] == "" for row in torino)
     ancona = [row for row in documents if row["authority_key"] == "ancona"]
     assert len(ancona) == 1
     assert ancona[0]["source_series_key"] == "ancona-combined"
@@ -409,6 +445,8 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
         "link_year_path_year_mismatch",
         "duplicate_hash_distinct_provenance",
         "identical_section_across_editions",
+        "filename_date_not_declared",
+        "applicant_update_debt",
     }
     negatives = _csv("data/source_registry/scouting_negative_results.csv")
     missing = {(row["authority_key"], row["population_missing"]) for row in negatives}
@@ -460,9 +498,10 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
     assert len(isernia) == 1
     assert isernia[0]["sha256"] == "24cbb8e24429cb83d0790a89936ab6dc78e4e6a822bc84616cd6ae79599081b4"
     assert isernia[0]["declared_update_date"] == "2024-07-17"
-    assert len(historical) == 483
+    assert len(historical) == 560
     assert sum(1 for row in historical if row["scouting_cycle"] == "cycle-06") == 58
     assert sum(1 for row in historical if row["scouting_cycle"] == "cycle-08") == 344
+    assert sum(1 for row in historical if row["scouting_cycle"] == "cycle-09") == 77
     superseded = {
         row["sha256"]
         for row in historical
