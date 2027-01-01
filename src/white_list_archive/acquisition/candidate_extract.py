@@ -204,11 +204,12 @@ def _fair_queue(jobs, day, slots=MAX_NEW_PER_SHARD):
 
 # Measured complete signatures, never assumed approved records. Remove stale
 # priority automatically. A pin cannot introduce a job or change its routing.
+# Both UTC endpoints are inclusive. Earlier receipt replays predate #1131.
 _REVIEW_WINDOWS = {
     ("catania", "catania-listed", "11c4da4c4358fd1574e8e637d258b7317fa1d1c7736ec1eabc62c01763b3faa5"):
-        (1934, datetime(2027, 1, 2).toordinal()),
+        (1934, datetime(2026, 12, 31).toordinal(), datetime(2027, 1, 2).toordinal()),
     ("catania", "catania-listed", "f5715c1f2ec8a07e4cc1a4a3c76db9c2c5d257241114851d6f0881496c352c6f"):
-        (1901, datetime(2027, 1, 2).toordinal()),
+        (1901, datetime(2026, 12, 31).toordinal(), datetime(2027, 1, 2).toordinal()),
 }
 
 
@@ -219,8 +220,8 @@ def _review_order(jobs, day, slots):
     for job in jobs:
         key = (job.get("authority_key"), job.get("source_key_hypothesis"),
                job.get("capture", {}).get("sha256"))
-        volume, until = _REVIEW_WINDOWS.get(key, (0, 0))
-        if day <= until and volume > best:
+        volume, start, until = _REVIEW_WINDOWS.get(key, (0, 0, 0))
+        if start <= day <= until and volume > best:
             preferred, best = job, volume
     if preferred is not None:
         yield preferred
