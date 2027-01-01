@@ -60,6 +60,8 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
         "data/monitoring/scouting/cycle-08/historical_editions_cycle_08.csv",
         "data/monitoring/scouting/cycle-09/sources_cumulative.csv",
         "data/monitoring/scouting/cycle-09/historical_editions_cycle_09.csv",
+        "data/monitoring/scouting/cycle-10/sources_cumulative.csv",
+        "data/monitoring/scouting/cycle-10/historical_editions_cycle_10.csv",
         "data/source_registry/verified_current_documents.csv",
         "data/source_registry/scouting_historical_editions.csv",
     ):
@@ -76,7 +78,7 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
     originals += list((ROOT / "data/monitoring/scouting").rglob("*.json"))
     originals += [
         path for path in (ROOT / "data/monitoring/scouting").rglob("*.py")
-        if path.parent.name != "cycle-09"
+        if path.parent.name not in {"cycle-09", "cycle-10"}
     ]
     assert originals == []
     cycle9_scripts = sorted(path.name for path in (ROOT / "data/monitoring/scouting/cycle-09").glob("cycle9_*.py"))
@@ -88,6 +90,15 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
         "cycle9_fresh.py",
         "cycle9_wbdl.py",
         "cycle9_wbdl3.py",
+    ]
+    cycle10_scripts = sorted(path.name for path in (ROOT / "data/monitoring/scouting/cycle-10").glob("cycle10_*.py"))
+    assert cycle10_scripts == [
+        "cycle10_assemble.py",
+        "cycle10_files0.py",
+        "cycle10_files0_append.py",
+        "cycle10_files0_attr.py",
+        "cycle10_finalize.py",
+        "cycle10_run.py",
     ]
     assert not (ROOT / "data/monitoring/scouting/cycle-06/raw").exists()
     assert not (ROOT / "data/monitoring/scouting/cycle-07/cycle7_inspect.py").exists()
@@ -183,6 +194,26 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
     assert len(negatives9) == 15
     assert not (ROOT / "data/monitoring/scouting/cycle-09/freshness_check.json").exists()
     assert not (ROOT / "data/monitoring/scouting/cycle-09/wb_downloads.json").exists()
+    cycle10_sources = list(csv.DictReader((ROOT / "data/monitoring/scouting/cycle-10/sources_cycle_10.csv").open(encoding="utf-8", newline="")))
+    cumulative10 = _csv("data/monitoring/scouting/cycle-10/sources_cumulative.csv")
+    historical10 = _csv("data/monitoring/scouting/cycle-10/historical_editions_cycle_10.csv")
+    negatives10 = _csv("data/monitoring/scouting/cycle-10/negative_results_cycle_10.csv")
+    assert cycle10_sources == []
+    assert cumulative10 == cumulative9
+    assert len(historical10) == 126
+    assert len({row["authority_key"] for row in historical10}) == 40
+    assert sum(1 for row in historical10 if row["population_scope"] == "listed") == 73
+    assert sum(1 for row in historical10 if row["population_scope"] == "applicant") == 51
+    assert sum(1 for row in historical10 if row["population_scope"] == "listed_and_applicant") == 2
+    assert sum(1 for row in historical10 if row["document_date"]) == 25
+    assert all(row["declared_update_date"] == "" for row in historical10)
+    assert all(row["source_origin"] == "public_web_archive" for row in historical10)
+    assert all(row["capture_date_utc"] for row in historical10)
+    assert len(negatives10) == 35
+    assert not (ROOT / "data/monitoring/scouting/cycle-10/cdx.json").exists()
+    assert not (ROOT / "data/monitoring/scouting/cycle-10/wb_downloads.json").exists()
+    assert not (ROOT / "data/monitoring/scouting/cycle-10/files0_results.json").exists()
+    assert not (ROOT / "data/monitoring/scouting/cycle-10/hist_stats.json").exists()
     ferrara_applicants = [
         row for row in cumulative
         if row["authority_key"] == "ferrara" and row["population_scope"] == "applicant"
@@ -447,6 +478,8 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
         "identical_section_across_editions",
         "filename_date_not_declared",
         "applicant_update_debt",
+        "wayback_requested_capture_differs_from_resolved_snapshot",
+        "non_list_document_in_historical_handoff",
     }
     negatives = _csv("data/source_registry/scouting_negative_results.csv")
     missing = {(row["authority_key"], row["population_missing"]) for row in negatives}
@@ -495,13 +528,61 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
     taranto = [row for row in historical if row["authority_key"] == "taranto"]
     assert {row["capture_date_utc"][:10] for row in taranto} == {"2025-12-22"}
     isernia = [row for row in historical if row["authority_key"] == "isernia"]
-    assert len(isernia) == 1
-    assert isernia[0]["sha256"] == "24cbb8e24429cb83d0790a89936ab6dc78e4e6a822bc84616cd6ae79599081b4"
-    assert isernia[0]["declared_update_date"] == "2024-07-17"
-    assert len(historical) == 560
+    isernia_applicant = [row for row in isernia if row["sha256"] == "24cbb8e24429cb83d0790a89936ab6dc78e4e6a822bc84616cd6ae79599081b4"]
+    assert len(isernia_applicant) == 1
+    assert isernia_applicant[0]["declared_update_date"] == "2024-07-17"
+    isernia_listed_cycle10 = [
+        row for row in isernia
+        if row["scouting_cycle"] == "cycle-10" and row["population_scope"] == "listed"
+    ]
+    assert len(isernia_listed_cycle10) == 1
+    assert isernia_listed_cycle10[0]["sha256"].startswith("c70141e3")
+    assert len(historical) == 683
     assert sum(1 for row in historical if row["scouting_cycle"] == "cycle-06") == 58
     assert sum(1 for row in historical if row["scouting_cycle"] == "cycle-08") == 344
     assert sum(1 for row in historical if row["scouting_cycle"] == "cycle-09") == 77
+    assert sum(1 for row in historical if row["scouting_cycle"] == "cycle-10") == 123
+    cycle10_hist = [row for row in historical if row["scouting_cycle"] == "cycle-10"]
+    assert sum(1 for row in cycle10_hist if row["population_scope"] == "listed") == 72
+    assert sum(1 for row in cycle10_hist if row["population_scope"] == "applicant") == 46
+    assert sum(1 for row in cycle10_hist if row["population_scope"] == "listed_and_applicant") == 5
+    belluno10 = {
+        row["sha256"]: row["population_scope"]
+        for row in cycle10_hist
+        if row["authority_key"] == "belluno"
+    }
+    assert belluno10 == {
+        "dbd97a31ab21243451290ab2dcdc71175463d3cfe9c62aadce67fea70c0cadfb": "listed_and_applicant",
+        "15a16d8924cf8a54b081ab59641c0ee710ebc2f8d7f7a51280e2ce885630a4cd": "listed_and_applicant",
+        "b759aa563e993b37ab54e24b31a5367fb500ef4c6a2b00cd33d8b7e0417bb24c": "listed_and_applicant",
+    }
+    handoff_belluno = {
+        row["sha256"]: row["population_scope"]
+        for row in _csv("data/monitoring/scouting/cycle-10/historical_editions_cycle_10.csv")
+        if row["authority_key"] == "belluno"
+    }
+    assert set(handoff_belluno.values()) == {"applicant"}
+    padova10 = next(row for row in cycle10_hist if row["sha256"].startswith("9dd554f1"))
+    assert padova10["archive_capture_timestamp"] == "20260117193648"
+    assert padova10["capture_date_utc"] == "2026-01-17T19:36:48Z"
+    assert "20260117193648" in padova10["archive_capture_url"]
+    handoff_padova = next(
+        row for row in _csv("data/monitoring/scouting/cycle-10/historical_editions_cycle_10.csv")
+        if row["sha256"].startswith("9dd554f1")
+    )
+    assert handoff_padova["archive_capture_timestamp"] == "20250418123809"
+    non_list = {
+        "0889e7191707bd7193e0291a69d245447aa8b27bc59e480d8e4b043b503c472d",
+        "80d62099ec028c95f1092e4d53d9ad1796c0722453f626d81ae3a44c2072ff8c",
+        "d5175a63bc718299c2b6cafa76c14c7580293d0cded21e3e541950f0f8e8b94e",
+    }
+    assert non_list <= {row["sha256"] for row in _csv("data/monitoring/scouting/cycle-10/historical_editions_cycle_10.csv")}
+    assert non_list.isdisjoint({row["sha256"] for row in historical})
+    assert {
+        row["regime_code"]
+        for row in cycle10_hist
+        if row["authority_key"] == "modena" and "SISMA" in row["regime_code"]
+    } == {"WL-REGIME-ER-SISMA-2012"}
     resolved = {
         row["edition_key"]: (row["archive_capture_timestamp"], row["capture_date_utc"], row["archive_capture_url"])
         for row in historical
