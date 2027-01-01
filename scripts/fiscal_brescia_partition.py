@@ -246,6 +246,35 @@ def verify_residual_channel(records, trial, remaining, retained):
     require(causes["literal_review"] == counts["mixed_or_ambiguous"])
 
 
+def verify_channel_names(before, after, entries, retained, partners):
+    """Conserve named observations across channels, including repeated numbers."""
+    def observations(index, residual):
+        counts = Counter()
+        for group in index["series"]:
+            for item in group["rows"]:
+                name = item["name"]
+                require(isinstance(name, str))
+                literal = (item.get("source_name") or name) if name else ""
+                counts[(group["key"], group["date"], item["status"],
+                        item["identifier"], literal)] += 1
+        for key, day, item in residual:
+            require(item["name"])
+            counts[(key, day, item["status"], item["identifier"], item["name"])] += 1
+        return counts
+
+    expected = observations(before, entries)
+    visible = {item["position"] for _, _, item in entries}
+    for (key, day, ordinal), (row, number, fields) in partners.items():
+        require(fields["name"] and fields["source_name"] == row["name"])
+        position = f"{key}/{day}/{ordinal}"
+        if position not in visible:
+            # A held literal may be parseable by the separate corporate reader.
+            # Account for it privately without disclosing a complementary cell.
+            require(source_positions.literal(row["name"], companies) is None)
+            expected[(key, day, row["source_status"], number, row["name"])] += 1
+    require(observations(after, retained) == expected)
+
+
 def partner_trial(records, reviewed, partners, additional, entries, *, held=None, build=None):
     """Simulate the local supplement on a copy. Keep all source occurrences."""
     from contextlib import redirect_stdout
@@ -296,6 +325,8 @@ def partner_trial(records, reviewed, partners, additional, entries, *, held=None
             locations = verify_supplement(build, records, trial, len(remaining))
             verify_occurrences(records, remaining, trial, locations)
             verify_residual_channel(records, trial, remaining, retained)
+            verify_channel_names(reviewed, trial, entries, retained, partners)
+            result["channel_names_verified"] = True
             result["residual_channel_verified"] = True
             result["indexed_occurrences_verified"] = True
             result["coordinated_verified"] = True

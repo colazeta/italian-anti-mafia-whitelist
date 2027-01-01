@@ -305,3 +305,37 @@ def test_residual_channel_rebuild_uses_filtered_index_and_exact_positions(audit)
             audit.verify_residual_channel(records, trial, remaining, wrong)
     with pytest.raises(ValueError):
         audit.verify_residual_channel(records, dict(series=[dict(group, rows=[])]), remaining, retained)
+
+
+def test_channel_names_preserve_multiplicity_and_private_holds(audit, monkeypatch, capsys):
+    from copy import deepcopy
+
+    key, day = "example-listed", "2026-12-22"
+    number = "12345678903"
+    group = dict(key=key, date=day, rows=[])
+    before = dict(series=[group])
+    row = dict(name="Prova SNC", source_status="listed")
+    fields = dict(name="Prova", source_name=row["name"])
+    card = dict(fields, status="listed", identifier=number)
+    after = dict(series=[dict(group, rows=[card, card.copy()])])
+    partners = {(key, day, i): (row, number, fields) for i in (1, 2)}
+    entries = [[key, day, dict(name=row["name"], status="listed", identifier=number,
+                               position=f"{key}/{day}/{i}")] for i in (1, 2)]
+    verify = audit.verify_channel_names
+    verify(before, after, entries[::-1], [], partners)
+    for change in (dict(source_name="Altra SNC"), dict(name=""), dict(status="pending"),
+                   dict(identifier="other")):
+        wrong = deepcopy(after)
+        wrong["series"][0]["rows"][0].update(change)
+        with pytest.raises(ValueError):
+            verify(before, wrong, entries, [], partners)
+    with pytest.raises(ValueError):
+        verify(before, after, entries, entries[:1], partners)
+    with pytest.raises(ValueError):
+        verify(before, after, entries[:1], [], partners)
+    with pytest.raises(ValueError):
+        verify(before, dict(series=[dict(after["series"][0], date="2026-12-15")]),
+               entries, [], partners)
+    monkeypatch.setattr(audit.source_positions, "literal", lambda *_: None)
+    verify(before, after, [], [], partners)
+    assert not capsys.readouterr().out
