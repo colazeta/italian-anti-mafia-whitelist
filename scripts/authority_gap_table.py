@@ -1,9 +1,9 @@
 """Build the per-authority completeness gap table. Aggregate counts only.
 
 The table never approves a source, parser, edition or publication. It joins
-the territorial roster, inventory, evidence ledger, selected historical
-release and a pinned public Pages snapshot of presences, cards and minimized
-positions.
+the territorial roster, inventory, evidence ledger, scouting cycles 1-7
+verified current documents, selected historical release and a pinned public
+Pages snapshot of presences, cards and minimized positions.
 """
 from __future__ import annotations
 
@@ -17,6 +17,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 AUTHORITIES = ROOT / "data/source_registry/territorial_authorities.csv"
 INVENTORY = ROOT / "data/source_registry/source_series_inventory.csv"
+VERIFIED_CURRENT = ROOT / "data/source_registry/verified_current_documents.csv"
+SCOUTING_NEGATIVES = ROOT / "data/source_registry/scouting_negative_results.csv"
 EVIDENCE = ROOT / "data/monitoring/source_population_evidence.csv"
 PENDING = ROOT / "data/source_registry/pending_source_reviews.csv"
 ROBOTS = ROOT / "data/source_registry/prefecture_robots.json"
@@ -26,6 +28,9 @@ OUTPUT = ROOT / "data/monitoring/authority_gap_2027_01_01.csv"
 
 LISTED_ROLES = {"listed", "listed_and_applicant", "operational_mixed"}
 APPLICANT_ROLES = {"applicant", "listed_and_applicant", "operational_mixed"}
+SCOUTING_LISTED = {"listed", "listed_and_applicant"}
+SCOUTING_APPLICANT = {"applicant", "listed_and_applicant"}
+UNRESOLVED_APPLICANT_SEARCHES = ("isernia", "nuoro", "rimini", "vercelli")
 
 # Documented holds that are not encoded as inventory or evidence states.
 SPECIAL_HOLDS = {
@@ -44,6 +49,9 @@ COLUMNS = (
     "region",
     "inventory_listed",
     "inventory_applicant",
+    "scouting_verified_listed",
+    "scouting_verified_applicant",
+    "scouting_verification_status",
     "published_listed",
     "published_applicant",
     "published_roles",
@@ -160,6 +168,23 @@ def _inventory_flags(series: list[dict[str, str]]) -> tuple[str, str]:
     return listed, applicant
 
 
+def _scouting_flags(documents: list[dict[str, str]], unresolved_applicant: bool) -> tuple[str, str, str]:
+    if not documents:
+        raise ValueError("Authority lacks a verified current scouting source")
+    statuses = {row["verification_status"] for row in documents}
+    if statuses != {"verified_bytes_not_approved"}:
+        raise ValueError("Scouting verification status is not fail-closed")
+    scopes = {row["population_scope"] for row in documents}
+    listed = "yes" if scopes & SCOUTING_LISTED else "no"
+    if scopes & SCOUTING_APPLICANT:
+        applicant = "yes"
+    elif unresolved_applicant:
+        applicant = "unresolved_search"
+    else:
+        applicant = "no"
+    return listed, applicant, "verified_bytes_not_approved"
+
+
 def _evidence_status(rows: list[dict[str, str]]) -> str:
     if not rows:
         return "UNMAPPED"
@@ -180,14 +205,18 @@ def _completeness(published_listed: str, published_applicant: str,
 
 
 def _blocker(authority: str, inventory_listed: str, inventory_applicant: str,
+             scouting_listed: str, scouting_applicant: str,
              published_listed: str, published_applicant: str, evidence: str,
              coverage: list[str], consultable: int, minimized: int,
              selected: bool) -> tuple[str, str, str]:
-    if inventory_listed == "unmapped" or inventory_applicant == "unmapped":
+    if (inventory_listed == "unmapped" or inventory_applicant == "unmapped"
+            or scouting_applicant == "unresolved_search"):
+        if scouting_listed != "yes" or scouting_applicant != "unresolved_search":
+            raise ValueError(f"Unresolved applicant search is inconsistent for {authority}")
         return (
             "MAPPING_APPLICANT_UNRESOLVED",
-            "No verified applicant series is inventoried. Listed observations do not complete the scope.",
-            "Confirm a current applicant or combined source, then review parser evidence. Do not treat absence as non-publication.",
+            "Scouting cycles 1-7 verified a current listed source. The applicant search remains unresolved. Listed observations do not complete the scope, and absence is not non-publication.",
+            "Keep the applicant search open. Confirm a current applicant or combined source, then review parser evidence. Do not classify the gap as not published.",
         )
     if published_listed != "yes" or published_applicant != "yes":
         missing = []
@@ -272,6 +301,16 @@ def build_rows(snapshot: dict | None = None) -> list[dict[str, str]]:
     inventory = defaultdict(list)
     for row in _csv(INVENTORY):
         inventory[row["authority_key"]].append(row)
+    verified = defaultdict(list)
+    for row in _csv(VERIFIED_CURRENT):
+        verified[row["authority_key"]].append(row)
+    unresolved = {
+        row["authority_key"]
+        for row in _csv(SCOUTING_NEGATIVES)
+        if row.get("scouting_cycle") == "cycle-07" and "applicant" in row.get("population_missing", "")
+    }
+    if unresolved != set(UNRESOLVED_APPLICANT_SEARCHES):
+        raise ValueError("Cycle 7 unresolved applicant searches do not match the documented four authorities")
     evidence = defaultdict(list)
     for row in _csv(EVIDENCE):
         evidence[row["authority_key"]].append(row)
@@ -285,6 +324,12 @@ def build_rows(snapshot: dict | None = None) -> list[dict[str, str]]:
         key = authority["authority_key"]
         pub = snapshot["authorities"][key]
         inv_listed, inv_applicant = _inventory_flags(inventory[key])
+        scout_listed, scout_applicant, scout_status = _scouting_flags(
+            verified[key], key in unresolved)
+        if key in UNRESOLVED_APPLICANT_SEARCHES and scout_applicant != "unresolved_search":
+            raise ValueError(f"Applicant gap was closed without a verified applicant source: {key}")
+        if scout_applicant == "yes" and key in UNRESOLVED_APPLICANT_SEARCHES:
+            raise ValueError(f"Unresolved applicant search unexpectedly has applicant evidence: {key}")
         pub_listed, pub_applicant = _published_flags(pub["roles"])
         evidence_status = _evidence_status(evidence[key])
         robot = robots[key]
@@ -292,7 +337,8 @@ def build_rows(snapshot: dict | None = None) -> list[dict[str, str]]:
         completeness = _completeness(pub_listed, pub_applicant, pub["consultable"],
                                      pub["presences"], pub["coverage"], evidence_status)
         blocker, detail, decision = _blocker(
-            key, inv_listed, inv_applicant, pub_listed, pub_applicant, evidence_status,
+            key, inv_listed, inv_applicant, scout_listed, scout_applicant,
+            pub_listed, pub_applicant, evidence_status,
             pub["coverage"], pub["consultable"], pub["minimized"], key in selected)
         if key in pending and blocker != "MAPPING_APPLICANT_UNRESOLVED":
             raise ValueError(f"Pending review is not reflected for {key}")
@@ -302,6 +348,9 @@ def build_rows(snapshot: dict | None = None) -> list[dict[str, str]]:
             "region": authority["region"],
             "inventory_listed": inv_listed,
             "inventory_applicant": inv_applicant,
+            "scouting_verified_listed": scout_listed,
+            "scouting_verified_applicant": scout_applicant,
+            "scouting_verification_status": scout_status,
             "published_listed": pub_listed,
             "published_applicant": pub_applicant,
             "published_roles": ";".join(pub["roles"]),

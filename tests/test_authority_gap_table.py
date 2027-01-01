@@ -46,9 +46,16 @@ def test_completeness_never_treats_partial_or_unmapped_as_complete():
     assert counts["missing"] == 0
     assert counts["published_complete_records"] == 72
     assert counts["partial"] == 34
+    assert sum(row["scouting_verified_listed"] == "yes" for row in rows.values()) == 106
+    assert sum(row["scouting_verified_applicant"] == "yes" for row in rows.values()) == 102
+    assert all(row["scouting_verification_status"] == "verified_bytes_not_approved" for row in rows.values())
     for key in ("isernia", "nuoro", "rimini", "vercelli"):
         assert rows[key]["inventory_applicant"] == "unmapped"
+        assert rows[key]["scouting_verified_listed"] == "yes"
+        assert rows[key]["scouting_verified_applicant"] == "unresolved_search"
         assert rows[key]["primary_blocker"] == "MAPPING_APPLICANT_UNRESOLVED"
+        assert "unresolved" in rows[key]["blocker_detail"]
+        assert "not published" not in rows[key]["blocker_detail"].lower()
         assert rows[key]["completeness"] == "partial"
     assert rows["parma"]["published_listed"] == "mixed"
     assert rows["parma"]["primary_blocker"] == "MIXED_SCOPE_ROLES"
