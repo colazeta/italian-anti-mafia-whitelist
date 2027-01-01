@@ -135,6 +135,29 @@ def ensure_authority(cur, context: RegistryContext):
 
 def ensure_register(cur, authority_id, context: RegistryContext):
     register_code = f"WL-REGISTER-{context.authority_key.upper()}-ORDINARY"
+    if context.regime_code != "WL-REGIME-L190-2012":
+        # A special regime has no generic register code or effective period.
+        # Reuse only the reviewed series' own binding. Never infer one by territory.
+        cur.execute(
+            """
+            SELECT r.register_id, r.public_authority_id, g.regime_code,
+                   r.register_code, s.publisher_authority_id, s.series_type_code
+            FROM source.source_series s
+            JOIN whitelist.white_list_register r ON r.register_id=s.register_id
+            JOIN whitelist.white_list_regime g ON g.regime_id=r.regime_id
+            WHERE s.series_code=%s
+            LIMIT 2
+            """,
+            (context.source_series_key,),
+        )
+        matches = cur.fetchall()
+        if len(matches) != 1:
+            raise ValueError("Missing or ambiguous special-regime register binding")
+        row = matches[0]
+        if (row[1] != authority_id or row[2] != context.regime_code
+                or row[3] == register_code or row[4] != authority_id or row[5] != "list"):
+            raise ValueError("Incompatible special-regime register binding")
+        return row[0]
     cur.execute(
         "SELECT register_id FROM whitelist.white_list_register WHERE register_code=%s",
         (register_code,),

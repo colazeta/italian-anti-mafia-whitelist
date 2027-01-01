@@ -44,3 +44,51 @@ def test_unreviewed_source_key_is_rejected(tmp_path: Path):
         _context_for_source_key(
             "not-reviewed", authority_csv=authorities, series_csv=series
         )
+
+
+def test_register_selection_separates_existing_special_series_from_ordinary(tmp_path):
+    from dataclasses import replace
+    from white_list_archive.persistence.capture_manifest import ensure_register
+
+    authorities, series = _write_registries(tmp_path)
+    ordinary = _context_for_source_key("test-listed", authority_csv=authorities, series_csv=series)
+    special = replace(ordinary, source_series_key="test-reconstruction", regime_code="WL-REGIME-ER-SISMA-2012")
+    ordinary_code = "WL-REGISTER-TEST-AUTHORITY-ORDINARY"
+
+    class Cursor:
+        def execute(self, sql, params):
+            assert sql.strip().startswith("SELECT")
+            self.params = params
+            if params == (ordinary_code,):
+                self.row = ("ordinary",)
+            else:
+                assert "s.series_code=%s" in sql
+                assert "r.register_id=s.register_id" in sql
+                assert "g.regime_id=r.regime_id" in sql
+                assert params == (special.source_series_key,)
+
+        def fetchone(self):
+            return self.row
+
+        def fetchall(self):
+            return [] if self.row is None else [self.row] * self.count
+
+    cur = Cursor()
+    assert ensure_register(cur, "authority", ordinary) == "ordinary"
+    valid = ("special", "authority", special.regime_code, "reconstruction", "authority", "list")
+    cur.row = valid
+    cur.count = 2
+    with pytest.raises(ValueError, match="ambiguous"):
+        ensure_register(cur, "authority", special)
+    cur.count = 1
+    assert ensure_register(cur, "authority", special) == "special"
+    assert ensure_register(cur, "authority", special) == "special"
+    assert cur.params == (special.source_series_key,)
+    for index, value in [(1, "other"), (2, ordinary.regime_code), (3, ordinary_code),
+                         (4, "other"), (5, "other")]:
+        cur.row = valid[:index] + (value,) + valid[index + 1:]
+        with pytest.raises(ValueError, match="special-regime"):
+            ensure_register(cur, "authority", special)
+    cur.row = None
+    with pytest.raises(ValueError, match="special-regime"):
+        ensure_register(cur, "authority", special)
