@@ -60,3 +60,37 @@ def test_designation_review_protects_small_complement(audit):
     reasons = dict.fromkeys(rows, "name_or_form_conflict")
     assert audit.designation_review(rows, reasons, 12) == {
         "checked": 12, "groups": {"withheld": 12}}
+
+
+def test_constraints_use_both_populations_and_retain_multiplicity(audit, monkeypatch):
+    monkeypatch.setattr(audit.companies, "_identifier", lambda row: row["token"])
+    monkeypatch.setattr(audit, "reason", lambda row, *_: row["decision"])
+    records = []
+    held = {}
+    for token, decision in (("shared", "admitted"), ("flag", "other_field"), ("same", "admitted")):
+        for _ in range(10):
+            row = dict(source_key="listed", reference_date="day", name="Prova SNC",
+                       token=token, decision=decision)
+            records.append(row)
+            held["listed", "day", len(records)] = row
+    # A non-target occurrence with an unresolved literal still prevents agreement.
+    records.insert(1, dict(source_key="applicants", reference_date="day", name="Altro",
+                           token="shared", decision="admitted"))
+    causes = dict.fromkeys(held, "unrecognised_suffix")
+    expected = {"partnership": 30}
+    assert audit.designation_constraints(records, held, causes, expected) == {
+        "partnership": {"checked": 30, "groups": {
+            "variant_hold": 10, "field_hold": 10, "technical_match_only": 10}}}
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.designation_constraints(records[1:], held, causes, expected)
+
+
+def test_constraints_do_not_disclose_small_corporate_hold(audit, monkeypatch):
+    monkeypatch.setattr(audit.companies, "_identifier", lambda row: "same")
+    monkeypatch.setattr(audit, "reason", lambda row, *_: row["decision"])
+    rows = [dict(source_key="listed", reference_date="day", name="Prova SRL",
+                 decision="admitted" if i else "contact_or_shape") for i in range(25)]
+    held = {("listed", "day", i): row for i, row in enumerate(rows, 1)}
+    causes = dict.fromkeys(held, "name_or_form_conflict")
+    assert audit.designation_constraints(rows, held, causes, {"corporate": 25}) == {
+        "corporate": {"checked": 25, "groups": {"withheld": 25}}}
