@@ -92,7 +92,7 @@ def designation_review(additional, exclusions, expected):
     return summary(counts, expected)
 
 
-def designation_constraints(records, additional, exclusions, expected):
+def designation_constraints(records, additional, exclusions, expected, *, partners=None):
     """Check recognized holds against every variant in both source populations."""
     from white_list_archive.publishing.official_names import PARTNERS, parse
 
@@ -111,10 +111,10 @@ def designation_constraints(records, additional, exclusions, expected):
         if exclusions.get(locator) in DESIGNATION_HOLDS:
             require(row == additional[locator] and number)
             if fields:
-                recognized.append((row, number, fields))
+                recognized.append((locator, row, number, fields))
 
     counts = {group: Counter() for group in expected}
-    for row, number, fields in recognized:
+    for locator, row, number, fields in recognized:
         group = "partnership" if fields["form"] in PARTNERS else "corporate"
         if len(variants[number]) != 1:
             cause = "variant_hold"
@@ -122,8 +122,50 @@ def designation_constraints(records, additional, exclusions, expected):
             cause = "field_hold"
         else:
             cause = "technical_match_only"
+            if partners is not None and group == "partnership":
+                partners[locator] = (row, number, fields)
         counts[group][cause] += 1
     return {group: summary(counts[group], total) for group, total in expected.items()}
+
+
+def partner_trial(records, reviewed, partners, additional, entries):
+    """Simulate the local supplement on a copy. Keep all source occurrences."""
+    from contextlib import redirect_stdout
+    from copy import deepcopy
+    from io import StringIO
+
+    from company_index import apply_official
+    from white_list_archive.publishing.official_names import PARTNERS, candidates
+
+    active = {group["key"]: group["date"] for group in reviewed["series"]}
+    expected = Counter()
+    remaining = additional.copy()
+    for locator, (row, number, fields) in partners.items():
+        key, day, _ = locator
+        require(active.get(key) == day and remaining.pop(locator, None) == row)
+        status, listed, expiry, application, sections = detail(row)
+        item = dict(fields, identifier=number, status=status, listed=listed, expiry=expiry,
+                    application=application, sections=list(sections))
+        expected[companies.encode([key, day, item])] += 1
+    proposed, _ = candidates(records, set(active), companies, reason)
+    selected = [entry for entry in proposed if entry[2]["form"] in PARTNERS]
+    require(Counter(map(companies.encode, selected)) == expected)
+    trial = deepcopy(reviewed)
+    with redirect_stdout(StringIO()):
+        result = apply_official(trial, selected, active)
+    require(result["added"] == len(partners))
+    for before, after in zip(reviewed["series"], trial["series"], strict=True):
+        delta = Counter(map(companies.encode, after["rows"]))
+        delta.subtract(map(companies.encode, before["rows"]))
+        require(delta == Counter(companies.encode(item) for key, _, item in selected
+                                 if key == before["key"]))
+    moved = {f"{key}/{day}/{ordinal}" for key, day, ordinal in partners}
+    retained = [entry for entry in entries if entry[2]["position"] not in moved]
+    require(set(check_entries(remaining, retained)) <= {"literal_review"})
+    total = sum(len(group["rows"]) for group in trial["series"])
+    require(total + len(remaining) == len(records))
+    return dict(checked=len(partners), corporate=total, outside=len(remaining),
+                publication_approved=False)
 
 
 def corporate_holds(additional, exclusions):
@@ -254,11 +296,15 @@ def reconcile(records, original, reviewed, names, entries):
     require(set(unresolved) <= {"mixed_marker", "unresolved_text", "multiplicity", "source_hold", "mismatch"})
     require(classify(records, blanks) == unresolved)
     # Never disclose the size or composition of the small complementary hold.
+    partners = {}
+    constraints = designation_constraints(records, additional, exclusions,
+                                          {"corporate": 25, "partnership": 246}, partners=partners)
+    require(len(partners) == 161)
     return dict(names=summary(unresolved, 38), additional_checked=len(additional),
                 corporate_holds=corporate_holds(additional, exclusions),
                 designation_review=designation_review(additional, exclusions, 621),
-                designation_constraints=designation_constraints(
-                    records, additional, exclusions, {"corporate": 25, "partnership": 246}),
+                designation_constraints=constraints,
+                local_trial=partner_trial(records, reviewed, partners, additional, entries),
                 occurrence_binding=summary(binding_outcomes(candidates, reviewed), 38),
                 additional_review_required=bool(causes), reconciled=sum(represented.values()),
                 publication_approved=False)

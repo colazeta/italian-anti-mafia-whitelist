@@ -94,3 +94,30 @@ def test_constraints_do_not_disclose_small_corporate_hold(audit, monkeypatch):
     causes = dict.fromkeys(held, "name_or_form_conflict")
     assert audit.designation_constraints(rows, held, causes, {"corporate": 25}) == {
         "corporate": {"checked": 25, "groups": {"withheld": 25}}}
+
+
+def test_local_partner_trial_keeps_source_and_rejects_overcount(audit, monkeypatch, capsys):
+    from white_list_archive.publishing.official_names import parse
+
+    day = "2026-12-22"
+    number = "12345678903"
+    monkeypatch.setattr(audit, "reason", lambda *_: "admitted")
+    source = dict(source_key="example-listed", reference_date=day, name="Prova SNC",
+                  source_status="listed", identifier_field_raw=number, identifiers=[number])
+    group = dict(key=source["source_key"], authority="example", register="ordinary",
+                 date=day, label="Example", population="listed", total=2, rows=[],
+                 url="https://prefettura.interno.gov.it/example.pdf")
+    original = dict(schema_version=1, series=[group])
+    records = [source, source.copy()]
+    additional = {(group["key"], day, i): row for i, row in enumerate(records, 1)}
+    fields = parse(source["name"], audit.companies.FORMS)
+    partners = {loc: (row, number, fields) for loc, row in additional.items()}
+    entries = [[group["key"], day, {"position": f"example-listed/{day}/{i}"}] for i in (1, 2)]
+    assert audit.partner_trial(records, original, partners, additional, entries) == {
+        "checked": 2, "corporate": 2, "outside": 0, "publication_approved": False}
+    assert not capsys.readouterr().out
+    assert group["rows"] == [] and len(additional) == len(entries) == 2
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.partner_trial(records[:1], original, partners, additional, entries)
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.partner_trial(records, original, partners, {}, entries)
