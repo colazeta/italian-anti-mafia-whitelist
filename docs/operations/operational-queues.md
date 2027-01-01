@@ -825,3 +825,20 @@ la fascia come `bridge_continuous`, `bridge_interrupted` (almeno una lacuna),
 segmenti con inchiostro hanno esiti diversi. La somma deve coincidere con
 `raster_bridge`. La continuità è compatibile con la griglia ma non ne prova
 l'origine. Non eliminare tratti, esportare ritagli o modificare le letture.
+
+## Coppie acquisite il 31 dicembre 2026
+
+Il [censimento verificato](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/53127111983/job/164515230251)
+e la [coda del 1° gennaio](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/53127618088/job/164516695658)
+concordano sulle dieci impronte per ruolo delle [cinque coppie](edition-cohorts/2026-12-31.json).
+Le acquisizioni complete risalgono alle 12:25–12:42 UTC del 31 dicembre.
+Entrambi i documenti di ogni coppia mostrano contenuti diversi dai precedenti.
+
+- Bergamo, Genova e Prato richiedono il riesame dei legami. Manca una data esplicita per entrambi i ruoli.
+- Per Foggia il 23 dicembre è una data candidata rilevata solo a margine su entrambi i documenti. Il valore
+  `verified` registra il solo controllo preliminare della coda. Riesaminare il legame prima del trial nazionale.
+- Per L’Aquila manca la data delle domande e resta da verificare quella delle iscritte.
+
+Le versioni conservate nei file di coorte passano da 45 a 50. La coda estesa
+ne includeva già 54. Nessuna nuova validazione nazionale, approvazione o
+pubblicazione. Conservare separatamente tutte le versioni precedenti.
