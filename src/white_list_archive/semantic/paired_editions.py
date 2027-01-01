@@ -11,6 +11,40 @@ def _valid_sha256(value):
             and all(c in '0123456789abcdef' for c in value))
 
 
+ROLE_STATES = {
+    'listed': ('listed', 'renewal_update_in_progress'),
+    'applicant': ('pending',),
+}
+
+
+def source_role_counts(source, change, authority, day, *, register_key,
+                       source_key, population_scope):
+    """Check recorded metadata for one explicitly bound population only.
+
+    The other population is not required for this diagnostic. A successful
+    result neither proves scope completeness nor identifies original bytes
+    independently of the manifest. No missing population is imputed.
+    """
+    if (not all(_nonempty_key(key) for key in (register_key, source_key))
+            or not isinstance(population_scope, str)
+            or population_scope not in ROLE_STATES):
+        raise ValueError('source role')
+    if (source['source_key'] != source_key
+            or source['register_key'] != register_key
+            or source['authority_key'] != authority
+            or source['population_scope'] != population_scope
+            or source['reference_date'] != day or change['reference_date'] != day
+            or source['sha256'] != change['sha256']):
+        raise ValueError('source identity')
+    allowed = ROLE_STATES[population_scope]
+    counts = change['statuses']
+    if (not set(counts) <= set(allowed) or type(change['count']) is not int
+            or any(type(n) is not int or n < 0 for n in counts.values())
+            or sum(counts.values()) != change['count']):
+        raise ValueError('role balance')
+    return {key: counts.get(key, 0) for key in allowed}
+
+
 def paired_counts_for_scope(document, authority, day, *, register_key,
                             listed_key, applicant_key):
     """Check a pair against an explicitly supplied, independently bound scope.
@@ -23,10 +57,7 @@ def paired_counts_for_scope(document, authority, day, *, register_key,
                 (register_key, listed_key, applicant_key))
             or listed_key == applicant_key):
         raise ValueError('source pair')
-    roles = {
-        listed_key: ('listed', ('listed', 'renewal_update_in_progress')),
-        applicant_key: ('applicant', ('pending',)),
-    }
+    roles = {listed_key: 'listed', applicant_key: 'applicant'}
     sources = document['config']['sources']
     changes = document['changes']
     if (len(sources) != 2 or {s['source_key'] for s in sources} != roles.keys()
@@ -36,18 +67,10 @@ def paired_counts_for_scope(document, authority, day, *, register_key,
     result = {}
     for source in sources:
         key = source['source_key']
-        scope, allowed = roles[key]
-        row = changes[key]
-        if (source['authority_key'] != authority or source['population_scope'] != scope
-                or source['reference_date'] != day or row['reference_date'] != day
-                or source['sha256'] != row['sha256']):
-            raise ValueError('source identity')
-        counts = row['statuses']
-        if (not set(counts) <= set(allowed) or type(row['count']) is not int
-                or any(type(n) is not int or n < 0 for n in counts.values())
-                or sum(counts.values()) != row['count']):
-            raise ValueError('role balance')
-        result.update({k: counts.get(k, 0) for k in allowed})
+        result.update(source_role_counts(
+            source, changes[key], authority, day, register_key=register_key,
+            source_key=key, population_scope=roles[key],
+        ))
     return result
 
 

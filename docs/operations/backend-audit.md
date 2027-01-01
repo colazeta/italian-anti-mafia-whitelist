@@ -178,3 +178,25 @@ La prova è documentale sui metadati: non rilegge gli originali, non
 ricalcola i digest dei record e non autorizza la pubblicazione.
 Nessun cambio ai chiamanti fiscali, ai selettori o al DB.
 Rollback con revert della sola PR tecnica.
+
+
+## Controllo di una fonte separato dalla composizione della coppia
+
+`semantic.paired_editions.source_role_counts` esegue il controllo
+strutturale su una singola fonte e il relativo riepilogo, con autorità,
+registro, data, chiave e ruolo forniti esplicitamente. Restituisce solo
+gli stati del ruolo richiesto: non attribuisce zero all'altro ruolo
+quando il relativo documento manca. `paired_counts_for_scope` conserva
+il requisito delle due fonti e compone i risultati dello stesso
+controllo per ruolo. I pin indipendenti di versione, estrazione e saldo
+restano nei contratti esistenti, invariati.
+
+`pytest -q tests/test_paired_editions.py` confronta separatamente
+iscritte/rinnovi e domande nelle fixture di Brescia 15/22 dicembre
+(2.191/996 e 2.204/970) e Como 24 dicembre (399/19). Verifica che una
+sola fonte non soddisfi il contratto di coppia; rifiuta binding e stati
+incompatibili e metadati di un'altra edizione. Il controllo singolo
+resta diagnostico, non verifica gli originali, non identifica
+indipendentemente i byte e non attesta completezza o autorizzazione.
+Nessuna modifica ai dati, chiamanti fiscali, selettori o distribuzione.
+Rollback del solo codice tramite revert della PR.

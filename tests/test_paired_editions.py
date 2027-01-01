@@ -11,6 +11,7 @@ from white_list_archive.semantic.paired_editions import (
     paired_counts_for_replay,
     paired_counts_for_scope,
     paired_counts_for_version,
+    source_role_counts,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -369,3 +370,75 @@ def test_malformed_balance_pins_are_not_coerced(bad_pin):
     with pytest.raises(ValueError, match='invalid role balance pin'):
         pinned_replay(trial(authority, day), authority, day,
                       expected_counts=bad_pin)
+
+
+def role_input(document, authority, role):
+    key = authority + ('-listed' if role == 'listed' else '-applicants')
+    source = next(s for s in document['config']['sources']
+                  if s['source_key'] == key)
+    return source, document['changes'][key], key
+
+
+@pytest.mark.parametrize('authority,day', BALANCE_PINS)
+@pytest.mark.parametrize('role', ['listed', 'applicant'])
+def test_single_role_diagnostic_matches_frozen_balance(authority, day, role):
+    document = trial(authority, day)
+    original = deepcopy(document)
+    source, change, key = role_input(document, authority, role)
+    expected = BALANCE_PINS[(authority, day)]
+    states = ('listed', 'renewal_update_in_progress') if role == 'listed' else ('pending',)
+    actual = source_role_counts(
+        source, change, authority, day, register_key=authority + '-ordinary',
+        source_key=key, population_scope=role,
+    )
+    assert actual == {state: expected[state] for state in states}
+    assert document == original
+
+
+@pytest.mark.parametrize('authority,day', BALANCE_PINS)
+def test_one_role_does_not_establish_a_complete_pair(authority, day):
+    document = trial(authority, day)
+    source, change, key = role_input(document, authority, 'listed')
+    document['config']['sources'] = [source]
+    document['changes'] = {key: change}
+    result = source_role_counts(
+        source, change, authority, day, register_key=authority + '-ordinary',
+        source_key=key, population_scope='listed',
+    )
+    assert 'pending' not in result
+    assert sum(result.values()) == sum(BALANCE_PINS[(authority, day)][s]
+                                      for s in ('listed', 'renewal_update_in_progress'))
+    with pytest.raises(ValueError, match='source pair'):
+        scoped(document, authority, day)
+
+
+@pytest.mark.parametrize('overrides,error', [
+    ({'register_key': 'other-register'}, 'source identity'),
+    ({'source_key': 'como-listed'}, 'source identity'),
+    ({'population_scope': 'listed'}, 'source identity'),
+    ({'population_scope': 'listed_and_applicant'}, 'source role'),
+    ({'population_scope': None}, 'source role'),
+    ({'source_key': ''}, 'source role'),
+])
+def test_single_role_requires_explicit_compatible_binding(overrides, error):
+    authority, day = 'como', '2026-12-24'
+    source, change, key = role_input(trial(authority, day), authority, 'applicant')
+    params = dict(register_key=authority + '-ordinary', source_key=key,
+                  population_scope='applicant')
+    params.update(overrides)
+    with pytest.raises(ValueError, match=error):
+        source_role_counts(source, change, authority, day, **params)
+
+
+def test_single_role_rejects_mixed_version_and_incompatible_state():
+    authority, day = 'brescia', '2026-12-22'
+    source, change, key = role_input(trial(authority, day), authority, 'applicant')
+    _, previous, _ = role_input(trial(authority, '2026-12-15'), authority, 'applicant')
+    params = dict(register_key=authority + '-ordinary', source_key=key,
+                  population_scope='applicant')
+    with pytest.raises(ValueError, match='source identity'):
+        source_role_counts(source, previous, authority, day, **params)
+    invalid = deepcopy(change)
+    invalid['statuses'] = {'listed': invalid['count']}
+    with pytest.raises(ValueError, match='role balance'):
+        source_role_counts(source, invalid, authority, day, **params)
