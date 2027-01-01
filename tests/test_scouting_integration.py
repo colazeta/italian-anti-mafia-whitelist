@@ -52,6 +52,9 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
         "data/monitoring/scouting/cycle-06/sources_cycle_06.csv",
         "data/monitoring/scouting/cycle-06/sources_cumulative.csv",
         "data/monitoring/scouting/cycle-06/historical_editions_cycle_06.csv",
+        "data/monitoring/scouting/cycle-07/sources_cycle_07.csv",
+        "data/monitoring/scouting/cycle-07/sources_cumulative.csv",
+        "data/monitoring/scouting/cycle-07/historical_editions_cycle_07.csv",
         "data/source_registry/verified_current_documents.csv",
         "data/source_registry/scouting_historical_editions.csv",
     ):
@@ -66,8 +69,10 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
     originals += list((ROOT / "data/monitoring/scouting").rglob("*.html"))
     originals += list((ROOT / "data/monitoring/scouting").rglob("*.zip"))
     originals += list((ROOT / "data/monitoring/scouting").rglob("*.json"))
+    originals += list((ROOT / "data/monitoring/scouting").rglob("*.py"))
     assert originals == []
     assert not (ROOT / "data/monitoring/scouting/cycle-06/raw").exists()
+    assert not (ROOT / "data/monitoring/scouting/cycle-07/cycle7_inspect.py").exists()
     cumulative = _csv("data/monitoring/scouting/cycle-04/sources_cumulative.csv")
     assert len(cumulative) == 231
     assert len({row["authority_key"] for row in cumulative}) == 72
@@ -88,6 +93,36 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
     assert len(cumulative6) == 305
     assert len({row["authority_key"] for row in cumulative6}) == 106
     assert len(historical6) == 58
+    cycle7 = _csv("data/monitoring/scouting/cycle-07/sources_cycle_07.csv")
+    cumulative7 = _csv("data/monitoring/scouting/cycle-07/sources_cumulative.csv")
+    historical7 = _csv("data/monitoring/scouting/cycle-07/historical_editions_cycle_07.csv")
+    corrections7 = _csv("data/monitoring/scouting/cycle-07/qa_population_corrections_cycle_07.csv")
+    negatives7 = _csv("data/monitoring/scouting/cycle-07/negative_results_cycle_07.csv")
+    assert len(cycle7) == 4
+    assert len(cumulative7) == 305
+    assert len({row["authority_key"] for row in cumulative7}) == 106
+    assert len(historical7) == 1
+    assert historical7[0]["sha256"] == "7d1121c17e94fc24d4c8b62ab7d268b6ec4d9c8ea5b886b5de5a70d629e9fdd1"
+    assert len(corrections7) == 4
+    assert all(SHA256.fullmatch(row["sha256"]) for row in corrections7)
+    assert len(negatives7) == 4
+    assert {row["authority_key"] for row in negatives7} == {"isernia", "nuoro", "rimini", "vercelli"}
+    corrected = {
+        (row["authority_key"], row["sha256"], row["population_scope"], row["classification"])
+        for row in cycle7
+    }
+    assert corrected == {
+        ("belluno", "c377de2164716b182438a03719d4653c65c4cb3d640cd3ddf9c69576fafe6e0f", "listed_and_applicant", "A+B"),
+        ("pesaro-e-urbino", "b0b97bed977e072eec8277f4b9b14f7603164642b11f8c8e57b76878fe08a991", "listed_and_applicant", "A+B"),
+        ("sassari", "ea1bf55b69f5ebe34dd54613ae0131df20294c5d5dc164177503c32600394151", "listed_and_applicant", "A+B"),
+        ("udine", "54f1ea1d160e859dafe76da13859ed7a1bd0e082233178585f0a2995b165f037", "applicant", "B"),
+    }
+    cycle3 = {
+        row["sha256"]: row["population_scope"]
+        for row in _csv("data/monitoring/scouting/cycle-03/sources_cycle_03.csv")
+        if row["sha256"] in {item[1] for item in corrected}
+    }
+    assert set(cycle3.values()) == {"listed"}
     ferrara_applicants = [
         row for row in cumulative
         if row["authority_key"] == "ferrara" and row["population_scope"] == "applicant"
@@ -230,6 +265,18 @@ def test_verified_documents_match_exact_inventoried_series():
     assert len(piacenza) == 2
     assert all(row["declared_update_date"] == "" for row in piacenza)
     assert all(row["document_date"] == "" for row in piacenza)
+    cycle7_verified = {
+        (row["authority_key"], row["sha256"], row["population_scope"], row["classification"], row["source_series_key"])
+        for row in documents
+        if row["authority_key"] in {"belluno", "pesaro-e-urbino", "sassari", "udine"}
+    }
+    assert cycle7_verified == {
+        ("belluno", "c377de2164716b182438a03719d4653c65c4cb3d640cd3ddf9c69576fafe6e0f", "listed_and_applicant", "A+B", "belluno-combined"),
+        ("pesaro-e-urbino", "b0b97bed977e072eec8277f4b9b14f7603164642b11f8c8e57b76878fe08a991", "listed_and_applicant", "A+B", "pesaro-urbino-combined"),
+        ("sassari", "ea1bf55b69f5ebe34dd54613ae0131df20294c5d5dc164177503c32600394151", "listed_and_applicant", "A+B", "sassari-combined"),
+        ("udine", "54f1ea1d160e859dafe76da13859ed7a1bd0e082233178585f0a2995b165f037", "applicant", "B", "udine-applicants"),
+        ("udine", "d152d7537dcf63750272ffc20ac8c2dd610b44dde66a98b1fdf46cf5fdf5ab6e", "listed", "A", "udine-listed"),
+    }
 
 
 def test_reviewed_capture_bindings_remain_frozen_while_deltas_are_recorded():
@@ -319,6 +366,7 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
         "historical_applicant_list_current_page_forbidden",
         "unknown_stato_richiesta_values",
         "unsupported_declared_update_date",
+        "combined_file_classified_as_listed",
     }
     negatives = _csv("data/source_registry/scouting_negative_results.csv")
     missing = {(row["authority_key"], row["population_missing"]) for row in negatives}
@@ -331,6 +379,38 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
     assert ("macerata", "listed_and_applicant_live_url") not in missing
     pending = {row["authority_key"] for row in _csv("data/source_registry/pending_source_reviews.csv")}
     assert pending == {"isernia", "nuoro", "rimini", "vercelli"}
+    integrated_negatives = {
+        (row["authority_key"], row["population_missing"], row["scouting_cycle"], row["next_alternative"])
+        for row in negatives
+        if row["authority_key"] in pending
+    }
+    assert integrated_negatives == {
+        (
+            "isernia",
+            "applicant (corrente)",
+            "cycle-07",
+            "Keep as an unresolved search. Do not classify as not published. Owner decides any later classification. Absence is not non-publication.",
+        ),
+        (
+            "nuoro",
+            "applicant",
+            "cycle-07",
+            "Keep as an unresolved search. Do not classify as not published. Owner decides any later classification. Absence is not non-publication.",
+        ),
+        (
+            "rimini",
+            "applicant",
+            "cycle-07",
+            "Keep as an unresolved search. Do not classify as not published. Owner decides any later classification. Absence is not non-publication.",
+        ),
+        (
+            "vercelli",
+            "applicant",
+            "cycle-07",
+            "Keep as an unresolved search. Do not classify as not published. Owner decides any later classification. Absence is not non-publication.",
+        ),
+    }
+    assert all("non pubblicato" not in row["next_alternative"].lower() for row in negatives if row["authority_key"] in pending)
     historical = _csv("data/source_registry/scouting_historical_editions.csv")
     taranto = [row for row in historical if row["authority_key"] == "taranto"]
     assert {row["capture_date_utc"][:10] for row in taranto} == {"2025-12-22"}
@@ -338,8 +418,13 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
     assert len(isernia) == 1
     assert isernia[0]["sha256"] == "24cbb8e24429cb83d0790a89936ab6dc78e4e6a822bc84616cd6ae79599081b4"
     assert isernia[0]["declared_update_date"] == "2024-07-17"
-    assert len(historical) == 138
+    assert len(historical) == 139
     assert sum(1 for row in historical if row["scouting_cycle"] == "cycle-06") == 58
+    vercelli_2018 = [row for row in historical if row["edition_key"] == "vercelli-listed-2018-08-7d1121c1"]
+    assert len(vercelli_2018) == 1
+    assert vercelli_2018[0]["scouting_cycle"] == "cycle-07"
+    assert vercelli_2018[0]["sha256"] == "7d1121c17e94fc24d4c8b62ab7d268b6ec4d9c8ea5b886b5de5a70d629e9fdd1"
+    assert vercelli_2018[0]["declared_update_date"] == "2018-08-20"
     modena_hist = {
         row["sha256"]: row["regime_code"]
         for row in historical
@@ -414,3 +499,9 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
     ]
     assert len(potenza_anomaly) == 1
     assert potenza_anomaly[0]["authority_key"] == "potenza"
+    combined_listed = {
+        row["authority_key"]
+        for row in _csv("data/monitoring/scouting/quality_anomalies_2027-01-01.csv")
+        if row["anomaly_code"] == "combined_file_classified_as_listed"
+    }
+    assert combined_listed == {"belluno", "pesaro-e-urbino", "sassari"}

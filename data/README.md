@@ -16,7 +16,7 @@ Immutable metadata about real source acquisitions plus safe aggregate diagnostic
 
 ### `monitoring/`
 
-Operational coverage ledgers and candidate scouting packages. [`monitoring/source_population_evidence.csv`](monitoring/source_population_evidence.csv) remains the evidence-aware scope queue. Documentary-scouting handoffs live under [`monitoring/scouting/`](monitoring/scouting/cycle-06/README.md). Verified document identities are also recorded in [`source_registry/verified_current_documents.csv`](source_registry/verified_current_documents.csv). These files do not change approval statuses, parser bindings or publication.
+Operational coverage ledgers and candidate scouting packages. [`monitoring/source_population_evidence.csv`](monitoring/source_population_evidence.csv) remains the evidence-aware scope queue. Documentary-scouting handoffs live under [`monitoring/scouting/`](monitoring/scouting/cycle-07/README.md). Verified document identities are also recorded in [`source_registry/verified_current_documents.csv`](source_registry/verified_current_documents.csv). These files do not change approval statuses, parser bindings or publication.
 
 ### `releases/`
 
