@@ -1,0 +1,288 @@
+from __future__ import annotations
+
+import csv
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
+INVENTORY_ONLY = {
+    ("livorno", "WL-REGIME-L190-2012"),
+    ("mantova", "WL-REGIME-L190-2012"),
+    ("massa-carrara", "WL-REGIME-L190-2012"),
+    ("monza-e-della-brianza", "WL-REGIME-L190-2012"),
+    ("novara", "WL-REGIME-L190-2012"),
+    ("parma", "WL-REGIME-L190-2012"),
+    ("pavia", "WL-REGIME-L190-2012"),
+    ("ragusa", "WL-REGIME-L190-2012"),
+    ("reggio-emilia", "WL-REGIME-L190-2012"),
+    ("reggio-emilia", "WL-REGIME-ER-SISMA-2012"),
+    ("rieti", "WL-REGIME-L190-2012"),
+    ("salerno", "WL-REGIME-L190-2012"),
+    ("siena", "WL-REGIME-L190-2012"),
+    ("sondrio", "WL-REGIME-L190-2012"),
+    ("terni", "WL-REGIME-L190-2012"),
+    ("trieste", "WL-REGIME-L190-2012"),
+    ("varese", "WL-REGIME-L190-2012"),
+    ("verbano-cusio-ossola", "WL-REGIME-L190-2012"),
+    ("verona", "WL-REGIME-L190-2012"),
+    ("vibo-valentia", "WL-REGIME-L190-2012"),
+}
+
+
+def _csv(path: str) -> list[dict[str, str]]:
+    with (ROOT / path).open(encoding="utf-8", newline="") as handle:
+        return list(csv.DictReader(handle))
+
+
+def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
+    for path in (
+        "data/monitoring/scouting/cycle-01/sources_cycle_01.csv",
+        "data/monitoring/scouting/cycle-02/sources_cycle_02.csv",
+        "data/monitoring/scouting/cycle-02/sources_cumulative.csv",
+        "data/monitoring/scouting/cycle-03/sources_cycle_03.csv",
+        "data/monitoring/scouting/cycle-03/sources_cumulative.csv",
+        "data/monitoring/scouting/cycle-03/historical_editions_cycle_03.csv",
+        "data/monitoring/scouting/cycle-04/sources_cycle_04.csv",
+        "data/monitoring/scouting/cycle-04/sources_cumulative.csv",
+        "data/monitoring/scouting/cycle-04/historical_editions_cycle_04.csv",
+        "data/source_registry/verified_current_documents.csv",
+        "data/source_registry/scouting_historical_editions.csv",
+    ):
+        rows = _csv(path)
+        assert rows
+        assert all(SHA256.fullmatch(row["sha256"]) for row in rows)
+        assert all(int(row["size_bytes"]) > 0 for row in rows)
+    originals = list((ROOT / "data/monitoring/scouting").rglob("*.pdf"))
+    originals += list((ROOT / "data/monitoring/scouting").rglob("*.xlsx"))
+    originals += list((ROOT / "data/monitoring/scouting").rglob("*.doc"))
+    originals += list((ROOT / "data/monitoring/scouting").rglob("*.docx"))
+    originals += list((ROOT / "data/monitoring/scouting").rglob("*.html"))
+    assert originals == []
+    cumulative = _csv("data/monitoring/scouting/cycle-04/sources_cumulative.csv")
+    assert len(cumulative) == 231
+    assert len({row["authority_key"] for row in cumulative}) == 72
+    ferrara_applicants = [
+        row for row in cumulative
+        if row["authority_key"] == "ferrara" and row["population_scope"] == "applicant"
+    ]
+    assert len(ferrara_applicants) == 1
+    assert ferrara_applicants[0]["document_date"] == ""
+    non_list = _csv("data/monitoring/scouting/cycle-04/non_list_documents_cycle_04.csv")
+    assert len(non_list) == 35
+    assert all(SHA256.fullmatch(row["sha256"]) for row in non_list)
+
+
+def test_inventory_only_series_record_direct_documents_without_changing_landings_or_approval():
+    inventory = _csv("data/source_registry/source_series_inventory.csv")
+    documents = _csv("data/source_registry/verified_current_documents.csv")
+    ledger = {
+        (row["authority_key"], row["regime_code"]): row["evidence_status"]
+        for row in _csv("data/monitoring/source_population_evidence.csv")
+    }
+    assert {scope for scope, status in ledger.items() if status == "INVENTORY_ONLY"} == INVENTORY_ONLY
+    by_series = {}
+    for row in documents:
+        if row["source_series_key"]:
+            by_series.setdefault(row["source_series_key"], []).append(row)
+    updated = [
+        row for row in inventory
+        if (row["authority_key"], row["regime_code"]) in INVENTORY_ONLY
+    ]
+    assert len(updated) == 34
+    for row in updated:
+        assert row["series_url"].startswith("https://")
+        assert row["verified_date"] == "2027-01-01"
+        assert row["resource_resolution_status"] in {
+            "direct_series_page_resolved",
+            "linked_application_resolved",
+        }
+        assert by_series[row["source_series_key"]]
+        assert "without approval" in row["notes"]
+        assert ledger[(row["authority_key"], row["regime_code"])] == "INVENTORY_ONLY"
+
+
+def test_verified_documents_match_exact_inventoried_series():
+    inventory = {
+        row["source_series_key"]: row
+        for row in _csv("data/source_registry/source_series_inventory.csv")
+    }
+    documents = _csv("data/source_registry/verified_current_documents.csv")
+    shared = {
+        ("ferrara", "ferrara-provincial-applicants"),
+        ("ferrara", "ferrara-reconstruction-applicants"),
+        ("reggio-emilia", "reggio-emilia-provincial-listed"),
+        ("reggio-emilia", "reggio-emilia-post-sisma-listed"),
+        ("reggio-emilia", "reggio-emilia-provincial-applicants"),
+        ("reggio-emilia", "reggio-emilia-post-sisma-applicants"),
+    }
+    for row in documents:
+        key = row["source_series_key"]
+        if not key:
+            assert row["authority_key"] in {"isernia", "nuoro", "rimini", "vercelli"}
+            continue
+        series = inventory[key]
+        assert series["authority_key"] == row["authority_key"]
+        if (row["authority_key"], key) not in shared:
+            assert series["regime_code"] == row["regime_code"]
+    ascoli = [row for row in documents if row["authority_key"] == "ascoli-piceno"]
+    assert {
+        row["source_series_key"]
+        for row in ascoli
+        if "-sez-" in row["direct_url"]
+    } == {"ascoli-piceno-listed-by-sector"}
+    assert {
+        row["source_series_key"]
+        for row in ascoli
+        if row["direct_url"].endswith("elenco-degli-iscritti_0.pdf")
+    } == {"ascoli-piceno-listed-comprehensive"}
+    bologna = {
+        (row["regime_code"], row["source_series_key"], row["direct_url"].rsplit("/", 1)[-1])
+        for row in documents
+        if row["authority_key"] == "bologna"
+    }
+    assert ("WL-REGIME-ER-SISMA-2012", "bologna-provincial-applicants", "ricpost-2026-12-24.pdf") not in bologna
+    assert ("WL-REGIME-L190-2012", "bologna-post-sisma-applicants", "ricprov-2026-12-24.pdf") not in bologna
+    ferrara_listed = [
+        row for row in documents
+        if row["source_series_key"] == "ferrara-reconstruction-listed"
+    ]
+    assert len(ferrara_listed) == 7
+    assert any(row["direct_url"].endswith("h-bis-a-fornitura-moduli-prefabbricati-e-dei-relativi-arredi_is.pdf") for row in ferrara_listed)
+    reggio_cycle4 = [
+        row for row in documents
+        if row["authority_key"] == "reggio-emilia" and row["regime_code"] == "WL-REGIME-L190-2012"
+        and row["direct_url"].rsplit("/", 1)[-1] in {
+            "c.pdf", "d.pdf", "e_0.pdf", "f.pdf", "g.pdf", "h.pdf", "i.pdf",
+            "i-bis.pdf", "i-ter.pdf", "i-quater.pdf",
+            "c_0.pdf", "d_0.pdf", "e_1.pdf", "f_0.pdf", "g_0.pdf", "h_0.pdf",
+            "i_0.pdf", "i-bis_0.pdf", "i-ter_0.pdf", "i-quarter.pdf",
+        }
+    ]
+    assert {row["source_series_key"] for row in reggio_cycle4} <= {
+        "reggio-emilia-provincial-applicants",
+        "reggio-emilia-provincial-listed",
+    }
+    assert all(row["source_series_key"] != "reggio-emilia-post-sisma-applicants" for row in reggio_cycle4)
+    assert all(row["source_series_key"] != "reggio-emilia-post-sisma-listed" for row in reggio_cycle4)
+
+
+def test_reviewed_capture_bindings_remain_frozen_while_deltas_are_recorded():
+    bindings = json.loads(
+        (ROOT / "data/source_registry/reviewed_capture_bindings.json").read_text(encoding="utf-8")
+    )["bindings"]
+    deltas = _csv("data/monitoring/scouting/edition_deltas_vs_reviewed_bindings.csv")
+    by_key = {row["source_key"]: row for row in bindings}
+    assert {row["source_key"] for row in deltas} <= set(by_key)
+    for row in deltas:
+        binding = by_key[row["source_key"]]
+        assert row["reviewed_sha256"] == binding["sha256"]
+        assert row["reviewed_url"] == binding["url"]
+        assert SHA256.fullmatch(row["observed_sha256"])
+        assert row["delta_status"] in {
+            "unchanged",
+            "new_edition_detected",
+            "same_url_new_bytes",
+            "same_bytes_new_url",
+        }
+        assert "Do not approve or publish" in row["proposal"]
+    unchanged = {row["source_key"] for row in deltas if row["delta_status"] == "unchanged"}
+    assert {"oristano-listed", "oristano-applicants", "latina-listed", "savona-listed"} <= unchanged
+    changed = {row["source_key"] for row in deltas if row["delta_status"] != "unchanged"}
+    assert {"catania-listed", "catania-applicants"}.isdisjoint(changed)
+    assert "reggio-calabria-listed" in changed
+    assert "venezia-applicants" in changed
+    assert "venezia-listed" in unchanged
+
+
+def test_approved_robot_pins_remain_frozen_while_cycle_03_deltas_are_recorded():
+    robots = {
+        source["source_key"] + "|" + source["url"]: source
+        for robot in json.loads(
+            (ROOT / "data/source_registry/prefecture_robots.json").read_text(encoding="utf-8")
+        )["robots"]
+        for source in robot.get("sources") or []
+    }
+    deltas = _csv("data/monitoring/scouting/edition_deltas_vs_approved_robots.csv")
+    assert len(deltas) == 59
+    for row in deltas:
+        source = robots[row["source_key"] + "|" + row["approved_url"]]
+        assert row["approved_sha256"] == source["approved_sha256"]
+        assert row["delta_status"] in {
+            "unchanged",
+            "new_edition_detected",
+            "same_url_new_bytes",
+            "same_bytes_new_url",
+            "current_document_not_observed",
+        }
+        assert "Do not approve or publish" in row["proposal"]
+        if row["observed_sha256"]:
+            assert SHA256.fullmatch(row["observed_sha256"])
+    by_key = {(row["source_key"], row["approved_url"]): row for row in deltas}
+    lodi_listed = next(row for row in deltas if row["source_key"] == "lodi-listed")
+    lodi_applicants = next(row for row in deltas if row["source_key"] == "lodi-applicants")
+    milano = next(row for row in deltas if row["source_key"] == "milano-combined")
+    macerata_listed = next(row for row in deltas if row["source_key"] == "macerata-listed")
+    assert lodi_listed["delta_status"] == "same_url_new_bytes"
+    assert lodi_applicants["delta_status"] == "same_url_new_bytes"
+    assert milano["delta_status"] == "same_url_new_bytes"
+    assert milano["observed_url"] == "https://whitelist.prefmi.it/elenco/elenco.php"
+    assert macerata_listed["delta_status"] == "new_edition_detected"
+    assert macerata_listed["observed_url"].endswith("iscrizioni-30.12.2026.pdf")
+    assert all(
+        row["delta_status"] == "current_document_not_observed"
+        for row in deltas
+        if row["source_key"] == "pordenone-provincial-listed"
+    )
+    assert by_key
+
+
+def test_quality_anomalies_and_negative_results_remain_unresolved():
+    anomalies = {row["anomaly_code"] for row in _csv("data/monitoring/scouting/quality_anomalies_2027-01-01.csv")}
+    assert anomalies == {
+        "applicant_file_contains_listed_rows",
+        "path_year_filename_date_mismatch",
+        "binary_doc_applicant_source",
+        "binary_doc_listed_source",
+        "document_date_after_acquisition",
+        "applicant_view_reports_zero_companies",
+        "http_external_portal_empty_table",
+        "applicant_file_classified_as_listed",
+        "combined_file_classified_as_applicant",
+        "applicant_filename_changed",
+        "first_application_date_recorded_as_document_date",
+        "historical_applicant_list_current_page_forbidden",
+    }
+    negatives = _csv("data/source_registry/scouting_negative_results.csv")
+    missing = {(row["authority_key"], row["population_missing"]) for row in negatives}
+    assert ("isernia", "applicant (corrente)") in missing
+    assert ("ferrara", "applicant ricostruzione (WL-REGIME-ER-SISMA-2012)") in missing
+    assert ("pordenone", "listed (sezioni I-X)") in missing
+    assert ("taranto", "historical_original_2026-09-07 (#204/#217)") in missing
+    assert ("lodi", "listed_and_applicant_live_url (#267)") not in missing
+    assert ("macerata", "listed_and_applicant_live_url") not in missing
+    pending = {row["authority_key"] for row in _csv("data/source_registry/pending_source_reviews.csv")}
+    assert pending == {"isernia", "nuoro", "rimini", "vercelli"}
+    historical = _csv("data/source_registry/scouting_historical_editions.csv")
+    taranto = [row for row in historical if row["authority_key"] == "taranto"]
+    assert {row["capture_date_utc"][:10] for row in taranto} == {"2025-12-22"}
+    isernia = [row for row in historical if row["authority_key"] == "isernia"]
+    assert len(isernia) == 1
+    assert isernia[0]["sha256"] == "24cbb8e24429cb83d0790a89936ab6dc78e4e6a822bc84616cd6ae79599081b4"
+    assert isernia[0]["declared_update_date"] == "2024-07-17"
+    assert len(historical) == 80
+    ferrara_deltas = _csv("data/monitoring/scouting/edition_deltas_vs_approved_robots_cycle_04.csv")
+    assert len(ferrara_deltas) == 9
+    assert all(row["delta_status"] == "new_edition_detected" for row in ferrara_deltas)
+    assert all("Do not approve or publish" in row["proposal"] for row in ferrara_deltas)
+    robots = {
+        source["source_key"] + "|" + source["url"]: source
+        for robot in json.loads(
+            (ROOT / "data/source_registry/prefecture_robots.json").read_text(encoding="utf-8")
+        )["robots"]
+        for source in robot.get("sources") or []
+    }
+    for row in ferrara_deltas:
+        source = robots[row["source_key"] + "|" + row["approved_url"]]
+        assert row["approved_sha256"] == source["approved_sha256"]
