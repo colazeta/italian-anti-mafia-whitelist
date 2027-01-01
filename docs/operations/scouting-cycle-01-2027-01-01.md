@@ -1,8 +1,8 @@
-# Scouting documentale · cicli 1–5 · 1 gennaio 2027
+# Scouting documentale · cicli 1–6 · 1 gennaio 2027
 
 Integrazione delle consegne di scouting nei file di inventario ed evidenza. Non è un'approvazione di fonte, parser, edizione, privacy o pubblicazione. Il ledger [`source_population_evidence.csv`](../../data/monitoring/source_population_evidence.csv) resta invariato: 20 ambiti `INVENTORY_ONLY`, 10 coppie `REVIEWED_CAPTURE_PAIR_NOT_APPROVED`, Ferrara sisma `PARTIAL_DOCUMENT_EVIDENCE`. [`reviewed_capture_bindings.json`](../../data/source_registry/reviewed_capture_bindings.json) e i pin di [`prefecture_robots.json`](../../data/source_registry/prefecture_robots.json) restano invariati.
 
-Gli originali restano fuori da Git. I CSV di consegna sono copiati senza riscrittura da `/cursor/stores/bot/whitelist-scouting/`. Lo script di crawl del ciclo 4 non è nel repository.
+Gli originali restano fuori da Git. I CSV di consegna sono copiati senza riscrittura da `/cursor/stores/bot/whitelist-scouting/`. Lo script di crawl del ciclo 4 non è nel repository. I JSON di lavoro del ciclo 6 in `raw/` restano fuori da Git: duplicano i metadati dei CSV e contengono percorsi locali.
 
 ## Pacchetti di consegna
 
@@ -27,20 +27,26 @@ Gli originali restano fuori da Git. I CSV di consegna sono copiati senza riscrit
 | [`cycle-05/sources_cycle_05.csv`](../../data/monitoring/scouting/cycle-05/sources_cycle_05.csv) | 12 |
 | [`cycle-05/sources_cumulative.csv`](../../data/monitoring/scouting/cycle-05/sources_cumulative.csv) | 243 |
 | [`cycle-05/negative_results_cycle_05.csv`](../../data/monitoring/scouting/cycle-05/negative_results_cycle_05.csv) | 5 |
+| [`cycle-06/sources_cycle_06.csv`](../../data/monitoring/scouting/cycle-06/sources_cycle_06.csv) | 62 |
+| [`cycle-06/sources_cumulative.csv`](../../data/monitoring/scouting/cycle-06/sources_cumulative.csv) | 305 |
+| [`cycle-06/historical_editions_cycle_06.csv`](../../data/monitoring/scouting/cycle-06/historical_editions_cycle_06.csv) | 58 |
+| [`cycle-06/negative_results_cycle_06.csv`](../../data/monitoring/scouting/cycle-06/negative_results_cycle_06.csv) | 5 |
 
-Il cumulativo dei cicli 1–4 copriva 231 documenti correnti su 72 delle 106 autorità. Il ciclo 5 porta il cumulativo a 243 documenti su 73 autorità. Non ci sono cartelle di ciclo successive al ciclo 5 nello store di consegna.
+Il cumulativo dei cicli 1–5 copriva 243 documenti correnti su 73 delle 106 autorità. Il ciclo 6 porta il cumulativo a 305 documenti su 106 autorità, ciascuna con almeno una fonte corrente verificata. Non ci sono cartelle di ciclo successive al ciclo 6 nello store di consegna. Avere almeno una fonte non rende completa una autorità: restano popolazioni applicant non individuate, tra cui Belluno, Isernia, Nuoro, Pesaro e Urbino, Rimini, Sassari, Udine e Vercelli.
 
 ## Integrazione effettuata
 
 - [`source_series_inventory.csv`](../../data/source_registry/source_series_inventory.csv): per le 34 serie dei 20 ambiti `INVENTORY_ONLY`, `resource_resolution_status` passa a `direct_series_page_resolved` oppure `linked_application_resolved`. `series_url` resta la pagina di atterraggio HTTPS usata dai robot. Le note registrano URL diretti, SHA-256 e dimensione. Nessuna serie nuova. Il ciclo 4 aggiunge alle note i file settoriali ordinari di Reggio Emilia e i file settoriali iscritte di Vibo Valentia, senza approvazione.
-- [`verified_current_documents.csv`](../../data/source_registry/verified_current_documents.csv): 249 righe documento-serie, stato `verified_bytes_not_approved`. Ogni associazione usa autorità, regime e manifestazione della serie. Restano condivise solo le pubblicazioni già dichiarate nell'inventario: PDF richiedenti unificato di Ferrara e PDF Naz+Ricostruzione di Reggio Emilia. I file settoriali del ciclo 4 di Reggio Emilia sono annotati L.190/2012 e restano sulle serie provinciali. Isernia, Nuoro, Rimini e Vercelli restano senza serie di inventario e nella [coda aperta](../../data/source_registry/pending_source_reviews.csv).
-- [`scouting_historical_editions.csv`](../../data/source_registry/scouting_historical_editions.csv): 80 edizioni storiche, date separate. Il ciclo 5 non ha scaricato nuove edizioni storiche.
+- [`verified_current_documents.csv`](../../data/source_registry/verified_current_documents.csv): 312 righe documento-serie, stato `verified_bytes_not_approved`. Ogni associazione usa autorità, regime e manifestazione della serie. Restano condivise solo le pubblicazioni già dichiarate nell'inventario: PDF richiedenti unificato di Ferrara, PDF Naz+Ricostruzione di Reggio Emilia e snapshot HTML unico di Biella sulle due serie listed/applicant. I file settoriali del ciclo 4 di Reggio Emilia sono annotati L.190/2012 e restano sulle serie provinciali. Isernia, Nuoro, Rimini e Vercelli restano senza serie di inventario e nella [coda aperta](../../data/source_registry/pending_source_reviews.csv).
+- [`scouting_historical_editions.csv`](../../data/source_registry/scouting_historical_editions.csv): 138 edizioni storiche, date separate. Il ciclo 5 non ha scaricato nuove edizioni storiche. Il ciclo 6 aggiunge 58 edizioni.
 - [`scouting_negative_results.csv`](../../data/source_registry/scouting_negative_results.csv): 15 esiti; un ciclo successivo sostituisce il precedente sulla stessa autorità e popolazione mancante. Lodi e Macerata escono dagli esiti correnti perché il ciclo 3 ha recuperato i documenti; Pordenone sezioni I–X esce perché il ciclo 5 ha recuperato i PDF. I CSV di consegna conservano gli esiti originari.
 - [`edition_deltas_vs_reviewed_bindings.csv`](../../data/monitoring/scouting/edition_deltas_vs_reviewed_bindings.csv): confronto con i binding revisionati senza modificarli.
 - [`edition_deltas_vs_reviewed_bindings_cycle_05.csv`](../../data/monitoring/scouting/edition_deltas_vs_reviewed_bindings_cycle_05.csv): 2 confronti Brescia del ciclo 5, impronte identiche ai binding revisionati, binding invariati.
 - [`edition_deltas_vs_approved_robots.csv`](../../data/monitoring/scouting/edition_deltas_vs_approved_robots.csv): 59 confronti del ciclo 3 con i pin approvati del robot, pin invariati.
 - [`edition_deltas_vs_approved_robots_cycle_04.csv`](../../data/monitoring/scouting/edition_deltas_vs_approved_robots_cycle_04.csv): 9 confronti Ferrara del ciclo 4, pin invariati.
 - [`edition_deltas_vs_approved_robots_cycle_05.csv`](../../data/monitoring/scouting/edition_deltas_vs_approved_robots_cycle_05.csv): 12 confronti del ciclo 5 (Pordenone I–X e coppia Brescia) con i pin approvati, pin invariati.
+- [`edition_deltas_vs_reviewed_bindings_cycle_06.csv`](../../data/monitoring/scouting/edition_deltas_vs_reviewed_bindings_cycle_06.csv): 12 confronti del ciclo 6 con i binding revisionati, binding invariati.
+- [`edition_deltas_vs_approved_robots_cycle_06.csv`](../../data/monitoring/scouting/edition_deltas_vs_approved_robots_cycle_06.csv): 63 confronti del ciclo 6 con i pin approvati delle 33 autorità, pin invariati.
 - [`quality_anomalies_2027-01-01.csv`](../../data/monitoring/scouting/quality_anomalies_2027-01-01.csv): anomalie lasciate aperte.
 
 Salerno: 10 endpoint sezionali `elencoditteiscritte.php?action=getfirms&settore=3..12` più indice e richiedenti. Varese: iscritte `wl_consulta.php` e richiedenti `wl_consulta.php?action=list_richiedenti`. Parma: due PDF distinti del 13 novembre 2026, distinti dalla tabella mista `parma-operational`. Mantova: il foglio cumulativo è classificato `listed_and_applicant`.
@@ -77,6 +83,18 @@ Taranto: catture Wayback del 22/12/2025, 398 `<tr>` iscritte e 180 `<tr>` richie
 - Isernia: la pagina richiedenti corrente risponde ancora HTTP 403.
 - Nessuna nuova edizione storica scaricata. Otto allegati legacy Ferrara del 13/09/2024 restano non scaricati.
 
+## Ciclo 6
+
+- 62 documenti correnti nuovi sulle 33 autorità assenti dal cumulativo del ciclo 5.
+- Cumulativo: 305 documenti, 106/106 autorità con almeno una fonte corrente verificata. Questo non completa le popolazioni mancanti.
+- 58 edizioni storiche: 56 coincidono con lo SHA-256 approvato del robot e restano online; più ZIP Piacenza 2026-10 e PDF Napoli white list speciale 2024.
+- Biella: uno snapshot HTML della landing è associato a `biella-listed` e `biella-applicants`.
+- Modena: i quattro documenti restano sulle serie provinciali o post-sisma secondo il regime.
+- Potenza: JSON `vis_imprese.php`, 1068 record, `stato_richiesta` 2=682 e 1=386. La mappatura di questi valori resta aperta.
+- Piacenza: il CSV di consegna registra `declared_update_date` `2023-12-26`. Nel registro verificato la data resta vuota: le note riportano solo mtime del membro ZIP `2026-12-23`, non una dichiarazione ufficiale.
+- Modena storico: i due PDF post-sisma `658e24f8…` e `e21f47c9…` sono assegnati a `WL-REGIME-ER-SISMA-2012` nel registro storico integrato. Il CSV di consegna conserva il regime originario.
+- I JSON `raw/cycle6_validated.json` e `raw/cycle6_results.json` non sono nel repository.
+
 ## Anomalie
 
 - Novara: XLSX e PDF richiedenti annotano righe `ISCRITTA`.
@@ -91,6 +109,8 @@ Taranto: catture Wayback del 22/12/2025, 398 `<tr>` iscritte e 180 `<tr>` richie
 - Pisa: il file richiedenti osservato è `richiedenti-iscrizione.pdf`; il pin robot usa `richiedente-iscrizione.pdf`.
 - Ferrara richiedenti: `2025-04-15` era la prima data di istanza, non la data del documento.
 - Isernia: pagina richiedenti corrente HTTP 403; PDF 2024 storico ancora live.
+- Potenza: valori `stato_richiesta` 1 e 2 osservati, significato di popolazione non confermato.
+- Piacenza: `declared_update_date` `2023-12-26` nel CSV di consegna non è una data dichiarata ufficiale.
 
 Nuoro, Rimini, Vercelli e Ferrara sisma richiedenti restano senza elenco richiedenti corrente individuato. L'assenza non è non pubblicazione. Isernia ha un elenco storico 2024; l'edizione corrente non è verificabile.
 
@@ -98,12 +118,13 @@ Nuoro, Rimini, Vercelli e Ferrara sisma richiedenti restano senza elenco richied
 
 1. Approvare o rifiutare fonti, parser e binding per le serie ora risolte a documento.
 2. Aggiornare `reviewed_capture_bindings.json` solo dopo riesame delle nuove impronte.
-3. Aggiornare i pin di `prefecture_robots.json` solo dopo riesame delle nuove impronte, inclusi Lodi, Milano, Macerata, Ferrara, Pordenone e Brescia.
+3. Aggiornare i pin di `prefecture_robots.json` solo dopo riesame delle nuove impronte, inclusi Lodi, Milano, Macerata, Ferrara, Pordenone, Brescia e le 33 autorità del ciclo 6.
 4. Estendere host e sorgenti robot per `utgsa.it`, `serversicuro.it`, export Google di Sondrio e portale Milano.
 5. Sostituire `parma-operational` con le due serie distinte dopo revisione di popolazione.
 6. Decidere se l'elenco richiedenti Isernia del luglio 2024 può valere come ultima serie applicant storica, visto il 403 sulla pagina corrente.
 7. Decidere se il gap richiedenti Ferrara ER-SISMA va documentato come non pubblicato separatamente.
 8. Qualsiasi pubblicazione, minimizzazione o cambio di selettore.
 9. Qualsiasi esito della revisione riservata Brescia di Codex, distinta da questa registrazione di evidenza.
+10. Confermare o rifiutare la mappatura dei valori `stato_richiesta` di Potenza.
 
 Ripristino: revert della PR. Nessun originale è nel repository.
