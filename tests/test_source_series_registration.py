@@ -48,7 +48,8 @@ def test_unreviewed_source_key_is_rejected(tmp_path: Path):
 
 def test_register_selection_separates_existing_special_series_from_ordinary(tmp_path):
     from dataclasses import replace
-    from white_list_archive.persistence.capture_manifest import ensure_register
+    from white_list_archive.acquisition.approved_snapshot_backfill import _capture_step
+    from white_list_archive.persistence.capture_manifest import ensure_register, ensure_series
 
     authorities, series = _write_registries(tmp_path)
     ordinary = _context_for_source_key("test-listed", authority_csv=authorities, series_csv=series)
@@ -75,11 +76,12 @@ def test_register_selection_separates_existing_special_series_from_ordinary(tmp_
 
     cur = Cursor()
     assert ensure_register(cur, "authority", ordinary) == "ordinary"
-    valid = ("special", "authority", special.regime_code, "reconstruction", "authority", "list")
+    valid = ("special", "authority", special.regime_code, "reconstruction", "authority", "list", "series")
     cur.row = valid
     cur.count = 2
-    with pytest.raises(ValueError, match="ambiguous"):
+    with pytest.raises(ValueError, match="ambiguous") as error:
         ensure_register(cur, "authority", special)
+    assert _capture_step(error.value) == "special_ambiguous"
     cur.count = 1
     assert ensure_register(cur, "authority", special) == "special"
     assert ensure_register(cur, "authority", special) == "special"
@@ -92,3 +94,17 @@ def test_register_selection_separates_existing_special_series_from_ordinary(tmp_
     cur.row = None
     with pytest.raises(ValueError, match="special-regime"):
         ensure_register(cur, "authority", special)
+    with pytest.raises(ValueError) as error:
+        ensure_series(cur, "authority", "special", special)
+    assert _capture_step(error.value) == "special_missing"
+
+    cur.row = valid
+    assert ensure_series(cur, "authority", "special", special) == "series"
+    with pytest.raises(ValueError) as error:
+        ensure_series(cur, "authority", "previous", special)
+    assert _capture_step(error.value) == "special_incompatible"
+    cur.row = (*valid[:4], "other", *valid[5:])
+    with pytest.raises(ValueError) as error:
+        ensure_series(cur, "authority", "special", special)
+    assert _capture_step(error.value) == "special_incompatible"
+    assert _capture_step(ValueError("Missing special-regime register binding")) == "unknown"

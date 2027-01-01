@@ -59,6 +59,7 @@ _TRANSFORM_STAGES = (
 def _capture_step(exc):
     """Use only trusted persistence call sites, never exception text or frame locals."""
     from ..persistence import archived_capture as capture, source_series_registration as registration
+    from ..persistence import capture_manifest as manifest
 
     steps = {
         getattr(registration.ensure_registered_source_series, '__code__', None): 'registration',
@@ -73,10 +74,18 @@ def _capture_step(exc):
         getattr(capture._content_object_id, '__code__', None): 'content_object',
         getattr(capture._capture_id, '__code__', None): 'capture_identity',
     }
+    special_steps = {
+        manifest.MissingSpecialBinding: 'special_missing',
+        manifest.AmbiguousSpecialBinding: 'special_ambiguous',
+        manifest.IncompatibleSpecialBinding: 'special_incompatible',
+    }
     step = 'unknown'
     trace = exc.__traceback__
     while trace is not None:
-        step = steps.get(trace.tb_frame.f_code, step)
+        code = trace.tb_frame.f_code
+        step = steps.get(code, step)
+        if code in (manifest._special_binding.__code__, manifest.ensure_series.__code__):
+            step = special_steps.get(type(exc), step)
         trace = trace.tb_next
     return step
 
