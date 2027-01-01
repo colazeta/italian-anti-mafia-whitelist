@@ -24,11 +24,32 @@ python scripts/authority_gap_table.py
 pytest -q tests/test_authority_gap_table.py tests/test_repository_governance.py
 ```
 
-To refresh the publication snapshot from Pages files already downloaded to a private directory:
+### Refresh after a verified change
+
+Use the three files from the same verified Pages capture in a private directory.
+Set `CAPTURE_DAY` to the documented day of that check in Europe/Rome, in YYYY-MM-DD
+format. Never substitute a source edition date, file timestamp or rebuild time.
+For a preview replace `--write-snapshot` with `--output /private/path/preview.csv`
+outside the repository data directory.
 
 ```bash
-python scripts/authority_gap_table.py --presenze /path/presenze.json --minime /path/minime.json --companies /path/companies.json --write-snapshot
+python scripts/authority_gap_table.py --presenze /path/presenze.json --minime /path/minime.json --companies /path/companies.json --captured-on "$CAPTURE_DAY" --write-snapshot
+pytest -q tests/test_authority_gap_table.py tests/test_repository_governance.py
 ```
+
+With no inputs the script rebuilds the CSV for the pinned capture day. A refresh
+checks the territorial roster, series count, national and local partitions and
+builds the whole ledger before replacing tracked files. A date-only change
+leaves the previous capture in place. A later capture with new evidence keeps
+the previous CSV under its dated catalog ID and moves `authority-gap-ledger`
+to the new dated CSV. The previous JSON remains in Git history. Same-day
+corrections use the same CSV path and require a new reviewed commit.
+
+Run on a clean, dedicated branch with a single writer. Review the JSON, CSV
+and catalog together in one PR, including any affected holds or pinned
+expectations. If interrupted before commit, compare the three paths against
+the base and restore the consistent set before retrying. Do not publish a
+partial refresh. No workflow, release selector or approval is changed here.
 
 The snapshot keeps only per-authority aggregates. Company names, identifiers and source rows are not stored.
 

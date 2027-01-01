@@ -9,10 +9,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+import io
 import json
 from collections import Counter, defaultdict
+from datetime import date, datetime
 from hashlib import sha256
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 AUTHORITIES = ROOT / "data/source_registry/territorial_authorities.csv"
@@ -24,7 +28,7 @@ PENDING = ROOT / "data/source_registry/pending_source_reviews.csv"
 ROBOTS = ROOT / "data/source_registry/prefecture_robots.json"
 PILOT = ROOT / "data/publication/multi_prefecture_pilot.json"
 SNAPSHOT = ROOT / "data/monitoring/authority_gap_publication_snapshot.json"
-OUTPUT = ROOT / "data/monitoring/authority_gap_2027_01_01.csv"
+CATALOG = ROOT / "data/catalog.csv"
 
 LISTED_ROLES = {"listed", "listed_and_applicant", "operational_mixed"}
 APPLICANT_ROLES = {"applicant", "listed_and_applicant", "operational_mixed"}
@@ -74,16 +78,31 @@ def _csv(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(handle))
 
 
-def _sha256(path: Path) -> str:
-    return sha256(path.read_bytes()).hexdigest()
+def _capture_date(value: str) -> date:
+    day = date.fromisoformat(value)
+    if day.isoformat() != value or day > datetime.now(ZoneInfo("Europe/Rome")).date():
+        raise ValueError("Expected a verified capture date YYYY-MM-DD, not in the future")
+    return day
 
 
-def publication_snapshot(presenze: Path, minime: Path, companies: Path) -> dict:
+def ledger_path(snapshot: dict) -> Path:
+    return SNAPSHOT.with_name(f"authority_gap_{_capture_date(snapshot['captured_on']):%Y_%m_%d}.csv")
+
+
+def _read_source(path: Path) -> tuple[dict, str]:
+    data = path.read_bytes()
+    return json.loads(data), sha256(data).hexdigest()
+
+
+def publication_snapshot(presenze: Path, minime: Path, companies: Path, *, captured_on: str) -> dict:
     """Project Pages files to per-authority aggregates. Drop every row value."""
-    national = json.loads(presenze.read_bytes())
-    minimal = json.loads(minime.read_bytes())
-    index = json.loads(companies.read_bytes())
+    _capture_date(captured_on)
+    national, national_hash = _read_source(presenze)
+    minimal, minimal_hash = _read_source(minime)
+    index, index_hash = _read_source(companies)
     series = {row["source_key"]: row for row in national["series"]}
+    if len(series) != len(national["series"]):
+        raise ValueError("Duplicate national source key")
     cards = Counter()
     for item in index["series"]:
         cards[item["authority"]] += len(item.get("rows") or [])
@@ -102,6 +121,8 @@ def publication_snapshot(presenze: Path, minime: Path, companies: Path) -> dict:
     by_auth = defaultdict(list)
     for row in national["series"]:
         by_auth[row["authority_key"]].append(row)
+    if cards.keys() - by_auth.keys():
+        raise ValueError("Unknown authority in the company index")
     for authority, rows in by_auth.items():
         roles = sorted({row["population_scope"] for row in rows})
         coverages = sorted({row.get("coverage") or "national" for row in rows})
@@ -119,10 +140,10 @@ def publication_snapshot(presenze: Path, minime: Path, companies: Path) -> dict:
     snapshot = dict(
         schema_version=1,
         captured_from="https://colazeta.github.io/italian-anti-mafia-whitelist/data/",
-        captured_on="2027-01-01",
-        presenze_sha256=_sha256(presenze),
-        minime_sha256=_sha256(minime),
-        companies_sha256=_sha256(companies),
+        captured_on=captured_on,
+        presenze_sha256=national_hash,
+        minime_sha256=minimal_hash,
+        companies_sha256=index_hash,
         national_total=int(national["total"]),
         national_authorities=int(national["authorities"]),
         national_series=len(national["series"]),
@@ -136,14 +157,21 @@ def publication_snapshot(presenze: Path, minime: Path, companies: Path) -> dict:
 
 
 def _check_snapshot(snapshot: dict) -> None:
+    _capture_date(snapshot["captured_on"])
+    if snapshot.get("schema_version") != 1:
+        raise ValueError("Unexpected publication snapshot schema")
     authorities = snapshot["authorities"]
     if (snapshot["national_authorities"] != 106 or len(authorities) != 106
+            or sum(row["series"] for row in authorities.values()) != snapshot["national_series"]
             or snapshot["national_total"] != snapshot["corporate"] + snapshot["minimal"]
             or sum(row["presences"] for row in authorities.values()) != snapshot["national_total"]
             or sum(row["consultable"] for row in authorities.values()) != snapshot["corporate"]
             or sum(row["minimized"] for row in authorities.values()) != snapshot["minimal"]):
         raise ValueError("Publication snapshot does not reconcile")
     for authority, row in authorities.items():
+        for field in ("series", "presences", "index_cards", "consultation_cards", "consultable", "minimized"):
+            if type(row[field]) is not int or row[field] < 0:
+                raise ValueError(f"Invalid {field} for {authority}")
         if row["consultable"] + row["minimized"] != row["presences"]:
             raise ValueError(f"Authority partition mismatch: {authority}")
         if row["consultable"] != row["index_cards"] + row["consultation_cards"]:
@@ -295,7 +323,8 @@ def _blocker(authority: str, inventory_listed: str, inventory_applicant: str,
 
 
 def build_rows(snapshot: dict | None = None) -> list[dict[str, str]]:
-    snapshot = snapshot or json.loads(SNAPSHOT.read_bytes())
+    if snapshot is None:
+        snapshot = json.loads(SNAPSHOT.read_bytes())
     _check_snapshot(snapshot)
     authorities = _csv(AUTHORITIES)
     inventory = defaultdict(list)
@@ -369,12 +398,80 @@ def build_rows(snapshot: dict | None = None) -> list[dict[str, str]]:
     return rows
 
 
-def write_csv(rows: list[dict[str, str]], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="") as handle:
-        writer = csv.DictWriter(handle, fieldnames=COLUMNS)
-        writer.writeheader()
-        writer.writerows(rows)
+def _ledger_bytes(rows: list[dict[str, str]]) -> bytes:
+    stream = io.StringIO(newline="")
+    writer = csv.DictWriter(stream, fieldnames=COLUMNS)
+    writer.writeheader()
+    writer.writerows(rows)
+    return stream.getvalue().encode()
+
+
+def _next_catalog(previous: dict, snapshot: dict) -> bytes:
+    """Advance the two current entries, preserving all other catalog lines verbatim."""
+    old_path = ledger_path(previous).relative_to(ROOT).as_posix()
+    new_path = ledger_path(snapshot).relative_to(ROOT).as_posix()
+    lines = CATALOG.read_bytes().decode().splitlines(keepends=True)
+    records = _csv(CATALOG)
+    if len(lines) != len(records) + 1:
+        raise ValueError("Expected one catalog record per line")
+    archived_id = "authority-gap-ledger-" + previous["captured_on"]
+    if any(r["path"] == new_path or r["dataset_id"] == archived_id for r in records):
+        raise ValueError("Conflicting dated ledger in catalog")
+    for key, path in (("authority-gap-ledger", old_path),
+                      ("authority-gap-publication-snapshot", SNAPSHOT.relative_to(ROOT).as_posix())):
+        matches = [(i, r) for i, r in enumerate(records, 1) if r["dataset_id"] == key]
+        if len(matches) != 1 or matches[0][1]["path"] != path:
+            raise ValueError(f"Unexpected catalog entry for {key}")
+        i, record = matches[0]
+        stream = io.StringIO(newline="")
+        writer = csv.DictWriter(stream, fieldnames=list(record), lineterminator="\n")
+        if key == "authority-gap-ledger":
+            writer.writerow(dict(record, dataset_id=archived_id, status="archived"))
+            record["path"] = new_path
+        else:
+            record["description"] = (
+                f"Pages aggregates verified on {snapshot['captured_on']} for presences, consultable "
+                "cards and minimized positions. No row-level entities or publication approval."
+            )
+        writer.writerow(record)
+        lines[i] = stream.getvalue()
+    return "".join(lines).encode()
+
+
+def _save_capture(previous: dict, snapshot: dict, ledger: bytes) -> Path:
+    old, new = ledger_path(previous), ledger_path(snapshot)
+    if snapshot["captured_on"] < previous["captured_on"]:
+        raise ValueError("Cannot replace the current snapshot with an older capture")
+    old_bytes = old.read_bytes()
+    if dict(snapshot, captured_on=previous["captured_on"]) == previous and ledger == old_bytes:
+        return old
+    if new != old and new.exists():
+        raise ValueError("Dated ledger already exists")
+    outputs = {new: ledger}
+    if new != old:
+        outputs[CATALOG] = _next_catalog(previous, snapshot)
+    outputs[SNAPSHOT] = (json.dumps(snapshot, ensure_ascii=False, indent=2, sort_keys=True) + "\n").encode()
+    # Stage the whole set first. A failed replacement must not leave the selector ahead of the CSV.
+    with TemporaryDirectory(dir=SNAPSHOT.parent) as tmp:
+        staged = Path(tmp)
+        for path, data in outputs.items():
+            (staged / path.name).write_bytes(data)
+        replaced = []
+        try:
+            for path in outputs:
+                if path.exists():
+                    (staged / (path.name + ".bak")).write_bytes(path.read_bytes())
+                (staged / path.name).replace(path)
+                replaced.append(path)
+        except OSError:
+            for path in reversed(replaced):
+                backup = staged / (path.name + ".bak")
+                if backup.exists():
+                    backup.replace(path)
+                else:
+                    path.unlink()
+            raise
+    return new
 
 
 def main() -> None:
@@ -382,23 +479,39 @@ def main() -> None:
     parser.add_argument("--presenze", type=Path)
     parser.add_argument("--minime", type=Path)
     parser.add_argument("--companies", type=Path)
+    parser.add_argument("--captured-on", help="Verified Pages capture date in Europe/Rome, YYYY-MM-DD")
     parser.add_argument("--write-snapshot", action="store_true")
-    parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--output", type=Path, help="Local CSV preview outside data/")
     args = parser.parse_args()
-    snapshot = None
-    if args.presenze or args.minime or args.companies:
-        if not (args.presenze and args.minime and args.companies):
-            parser.error("Provide --presenze, --minime and --companies together")
-        snapshot = publication_snapshot(args.presenze, args.minime, args.companies)
-        if args.write_snapshot:
-            SNAPSHOT.write_text(json.dumps(snapshot, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
-                                encoding="utf-8")
+    inputs = (args.presenze, args.minime, args.companies, args.captured_on)
+    if (any(inputs) or args.write_snapshot) and not all(inputs):
+        parser.error("Provide --presenze, --minime, --companies and --captured-on together")
+    if args.write_snapshot and args.output:
+        parser.error("--write-snapshot uses the canonical dated ledger")
+    if args.output and args.output.resolve().is_relative_to((ROOT / "data").resolve()):
+        parser.error("Use an output outside data/ for a preview")
+    if args.output and any(args.output.resolve() == source.resolve() for source in inputs[:3] if source):
+        parser.error("A preview cannot replace a source file")
+    previous = json.loads(SNAPSHOT.read_bytes())
+    _check_snapshot(previous)
+    snapshot = previous
+    if args.presenze:
+        if not (args.output or args.write_snapshot):
+            parser.error("Choose --output for a preview or --write-snapshot for a refresh")
+        snapshot = publication_snapshot(args.presenze, args.minime, args.companies,
+                                        captured_on=args.captured_on)
     rows = build_rows(snapshot)
-    write_csv(rows, args.output)
+    ledger = _ledger_bytes(rows)
+    if args.write_snapshot:
+        output = _save_capture(previous, snapshot, ledger)
+    else:
+        output = args.output or ledger_path(snapshot)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_bytes(ledger)
     counts = Counter(row["completeness"] for row in rows)
     blockers = Counter(row["primary_blocker"] for row in rows)
-    print(json.dumps(dict(authorities=len(rows), completeness=counts, blockers=blockers),
-                     sort_keys=True))
+    print(json.dumps(dict(authorities=len(rows), completeness=counts, blockers=blockers,
+                          ledger=output.name), sort_keys=True))
 
 
 if __name__ == "__main__":
