@@ -37,3 +37,26 @@ def test_repeated_literal_keeps_distinct_positions(audit):
     assert audit.check_entries(extra, []) == {"match_review": 2}
     with pytest.raises(ValueError, match="Unreconciled"):
         audit.reconcile(rows, projection, projection, {}, [])
+
+
+def test_designation_review_is_bound_to_held_occurrences(audit):
+    names = ["Esempio SRL in liquidazione", "Prova S.N.C.", "Prova SRL PEC", "Altro"] * 10
+    rows = {("source", "day", i): {"name": name} for i, name in enumerate(names)}
+    reasons = dict.fromkeys(rows, "unrecognised_suffix")
+    rows[("source", "day", 40)] = {"name": "Altro"}
+    reasons[("source", "day", 40)] = "missing_id"
+    assert audit.designation_review(rows, reasons, 40) == {
+        "checked": 40, "groups": {"corporate_form_review": 10, "partnership_review": 10,
+                                  "mixed_marker": 10, "unresolved_text": 10}}
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.designation_review(rows, reasons, 41)
+    reasons.pop(("source", "day", 40))
+    with pytest.raises(ValueError, match="Unreconciled"):
+        audit.designation_review(rows, reasons, 40)
+
+
+def test_designation_review_protects_small_complement(audit):
+    rows = {i: {"name": "Prova SNC" if i else "Prova PEC"} for i in range(12)}
+    reasons = dict.fromkeys(rows, "name_or_form_conflict")
+    assert audit.designation_review(rows, reasons, 12) == {
+        "checked": 12, "groups": {"withheld": 12}}
