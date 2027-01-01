@@ -12,6 +12,7 @@ This directory is the documentation entry point for the Open Italian Anti-Mafia 
 | Integrate documentary-scouting cycles 1–8 without changing approvals | [Scouting cycles 1–8](operations/scouting-cycle-01-2027-01-01.md) |
 | See the 1 January 2027 per-authority completeness gap table | [Authority gap table](operations/authority-gap-2027-01-01.md) |
 | Review Reggio Emilia applicant originals without publishing them | [Reggio Emilia applicants](sources/reggio-emilia-applicants-2027-01-01.md) |
+| See why the 10 reviewed capture pairs were not approved on 1 January 2027 | [Reviewed-pair approval review](operations/reviewed-pair-approval-review-2027-01-01.md) |
 | Fiscal audit of 85,088 positions, Matera comparisons and 18 outstanding authorities | [28 December follow-up](operations/audit-rimini-matera-2026-12-28.md) |
 | Fiscal audit, version checks and publication across 106 authorities | [28 December measurements](operations/qualita-2026-12-28.md) |
 | Timeliness and automation across 106 authorities | [27 December audit](operations/tempi-2026-12-27.md) |
