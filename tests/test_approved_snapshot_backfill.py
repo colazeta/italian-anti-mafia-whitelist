@@ -166,3 +166,36 @@ def test_locked_duplicate_defers_only_when_the_claim_exists_and_store_faults_fai
     monkeypatch.setattr(store.client, "put_object", denied)
     with pytest.raises(Denied):
         check.SnapshotRecheck(store, 0)._reserve('2027-01-03', 1)
+
+
+def test_quarantine_stages_separate_ambiguous_errors_from_budget_deferrals():
+    from white_list_archive.acquisition.snapshot_recheck import RecheckDeferred
+
+    jobs = []
+    for key in ('changed', 'lookup', 'write', 'read', 'guard', 'later', 'lookup2'):
+        job = deepcopy(approved_job())
+        job['source_key'] = key
+        jobs.append(job)
+    jobs[0]['captures']['primary']['state']['sha256'] = H2
+
+    def lookup(job):
+        if job['source_key'].startswith('lookup'):
+            raise ValueError('private detail')
+        if job['source_key'] == 'later':
+            raise RecheckDeferred()
+        return False
+
+    def materialise(job):
+        if job['source_key'] == 'write':
+            raise ValueError('private detail')
+        return {'database_readback': 'verified', 'qa_flags': job['source_key'] == 'read',
+                'publication_approved': True}
+
+    result = backfill(jobs, limit=3, lookup=lookup, materialise=materialise)
+    assert result['quarantine_stages'] == {
+        'input_identity': 1, 'existing_snapshot': 2, 'materialise': 1,
+        'readback_qa': 1, 'publication_guard': 1,
+    }
+    assert sum(result['quarantine_stages'].values()) == result['quarantined'] == 6
+    assert result['deferred'] == 1
+    assert result['materialised'] == result['publications'] == 0
