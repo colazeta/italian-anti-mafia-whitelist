@@ -47,6 +47,8 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
         "data/monitoring/scouting/cycle-04/sources_cycle_04.csv",
         "data/monitoring/scouting/cycle-04/sources_cumulative.csv",
         "data/monitoring/scouting/cycle-04/historical_editions_cycle_04.csv",
+        "data/monitoring/scouting/cycle-05/sources_cycle_05.csv",
+        "data/monitoring/scouting/cycle-05/sources_cumulative.csv",
         "data/source_registry/verified_current_documents.csv",
         "data/source_registry/scouting_historical_editions.csv",
     ):
@@ -63,6 +65,15 @@ def test_scouting_packages_keep_hashes_and_do_not_commit_originals():
     cumulative = _csv("data/monitoring/scouting/cycle-04/sources_cumulative.csv")
     assert len(cumulative) == 231
     assert len({row["authority_key"] for row in cumulative}) == 72
+    cycle5 = _csv("data/monitoring/scouting/cycle-05/sources_cycle_05.csv")
+    cumulative5 = _csv("data/monitoring/scouting/cycle-05/sources_cumulative.csv")
+    assert len(cycle5) == 12
+    assert len(cumulative5) == 243
+    assert len({row["authority_key"] for row in cumulative5}) == 73
+    assert {row["authority_key"] for row in cycle5} == {"brescia", "pordenone"}
+    ancona5 = [row for row in cumulative5 if row["authority_key"] == "ancona"]
+    assert len(ancona5) == 1
+    assert ancona5[0]["population_scope"] == "listed_and_applicant"
     ferrara_applicants = [
         row for row in cumulative
         if row["authority_key"] == "ferrara" and row["population_scope"] == "applicant"
@@ -166,6 +177,21 @@ def test_verified_documents_match_exact_inventoried_series():
     }
     assert all(row["source_series_key"] != "reggio-emilia-post-sisma-applicants" for row in reggio_cycle4)
     assert all(row["source_series_key"] != "reggio-emilia-post-sisma-listed" for row in reggio_cycle4)
+    pordenone_listed = [
+        row for row in documents
+        if row["authority_key"] == "pordenone" and row["population_scope"] == "listed"
+    ]
+    assert len(pordenone_listed) == 10
+    assert {row["source_series_key"] for row in pordenone_listed} == {"pordenone-provincial-listed"}
+    brescia = [row for row in documents if row["authority_key"] == "brescia"]
+    assert {(row["population_scope"], row["source_series_key"], row["sha256"], row["document_date"]) for row in brescia} == {
+        ("listed", "brescia-listed", "77e3f9df6c455caf06aee43555124efc2ddb8c75ebfabdf282446c2f2c73f8ad", ""),
+        ("applicant", "brescia-applicants", "5fd71c724e4714e417a8901d3af8c5f3b70f73b16bfbfb7baadba3b2c52c3663", ""),
+    }
+    ancona = [row for row in documents if row["authority_key"] == "ancona"]
+    assert len(ancona) == 1
+    assert ancona[0]["source_series_key"] == "ancona-combined"
+    assert ancona[0]["population_scope"] == "listed_and_applicant"
 
 
 def test_reviewed_capture_bindings_remain_frozen_while_deltas_are_recorded():
@@ -258,7 +284,8 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
     missing = {(row["authority_key"], row["population_missing"]) for row in negatives}
     assert ("isernia", "applicant (corrente)") in missing
     assert ("ferrara", "applicant ricostruzione (WL-REGIME-ER-SISMA-2012)") in missing
-    assert ("pordenone", "listed (sezioni I-X)") in missing
+    assert ("pordenone", "listed (sezioni I-X)") not in missing
+    assert ("ferrara", "historical 2024-09-13 (legacy)") in missing
     assert ("taranto", "historical_original_2026-09-07 (#204/#217)") in missing
     assert ("lodi", "listed_and_applicant_live_url (#267)") not in missing
     assert ("macerata", "listed_and_applicant_live_url") not in missing
@@ -286,3 +313,28 @@ def test_quality_anomalies_and_negative_results_remain_unresolved():
     for row in ferrara_deltas:
         source = robots[row["source_key"] + "|" + row["approved_url"]]
         assert row["approved_sha256"] == source["approved_sha256"]
+    cycle5_robots = _csv("data/monitoring/scouting/edition_deltas_vs_approved_robots_cycle_05.csv")
+    assert len(cycle5_robots) == 12
+    assert {row["authority_key"] for row in cycle5_robots} == {"brescia", "pordenone"}
+    assert all(row["delta_status"] == "new_edition_detected" for row in cycle5_robots)
+    assert all("Do not approve or publish" in row["proposal"] for row in cycle5_robots)
+    for row in cycle5_robots:
+        source = robots[row["source_key"] + "|" + row["approved_url"]]
+        assert row["approved_sha256"] == source["approved_sha256"]
+    cycle5_bindings = _csv("data/monitoring/scouting/edition_deltas_vs_reviewed_bindings_cycle_05.csv")
+    bindings = {
+        row["source_key"]: row
+        for row in json.loads(
+            (ROOT / "data/source_registry/reviewed_capture_bindings.json").read_text(encoding="utf-8")
+        )["bindings"]
+    }
+    assert len(cycle5_bindings) == 2
+    assert all(row["delta_status"] == "unchanged" for row in cycle5_bindings)
+    for row in cycle5_bindings:
+        binding = bindings[row["source_key"]]
+        assert row["reviewed_sha256"] == binding["sha256"]
+        assert row["reviewed_url"] == binding["url"]
+        assert row["observed_sha256"] == binding["sha256"]
+        assert "Codex Brescia review remains reserved" in row["proposal"]
+    documents = _csv("data/source_registry/verified_current_documents.csv")
+    assert len(documents) == 249
