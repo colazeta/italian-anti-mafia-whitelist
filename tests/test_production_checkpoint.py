@@ -182,3 +182,21 @@ def test_unavailable_readers_preserve_checkpoint_denominator(denied):
         else:
             assert metric["numerator"] is None
             assert metric["denominator"] is None
+
+
+@pytest.mark.parametrize(("denied", "numerator", "denominator"), [
+    (("parse_run",), 38, None),
+    (("parse_snapshot",), None, 38),
+    (("parse_run", "parse_snapshot"), None, None),
+])
+def test_partial_snapshot_coverage_retains_only_readable_counts(denied, numerator, denominator):
+    conn = Connection(denied=denied)
+    metrics = collect_checkpoint(conn, code_revision="a" * 40)["metrics"]
+    assert len(metrics) == 18
+    coverage = metrics["parse_run_snapshot_coverage"]
+    assert coverage["status"] == "not_verified"
+    assert coverage["reason"] == "reader_unavailable"
+    assert coverage["numerator"] == numerator
+    assert coverage["denominator"] == denominator
+    for table in denied:
+        assert (f"SELECT count(*) FROM source.{table}", None) not in conn.cur.calls
