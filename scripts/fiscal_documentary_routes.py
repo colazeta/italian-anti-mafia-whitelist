@@ -15,6 +15,10 @@ from white_list_archive.semantic import fiscal_audit as fiscal
 # Whole receipt from job 164148510799. No identifier or per-record hash in logs.
 RECEIPT = "bb97c32c88f817bb04d33a1b3ea119e79dc2e55d9c0f92b2ca7088bbca8d0e66"
 
+# This receipt predates La Spezia. The live subtraction still has to match
+# every byte of the five historical cohorts before any downstream use.
+V2_CONSULTATION = "af699cc79114e1f8d509f7eed8962c2a03c62866e37af626a668edc5f8cd4966"
+
 
 def _require(ok):
     if not ok:
@@ -48,7 +52,7 @@ def _bind(store, current, groups, index, pages, remaining, *, by_source=None):
         cohorts.append(c)
     bound = dict(schema_version=1, method="documentary_occurrences_v2",
                  national=consultation.NATIONAL, index=consultation.INDEX,
-                 consultation=consultation.RECEIPT, cohorts=cohorts, publication_approved=False)
+                 consultation=V2_CONSULTATION, cohorts=cohorts, publication_approved=False)
     _require(companies.encode(bound) == saved)
     counts = Counter()
     residual = []

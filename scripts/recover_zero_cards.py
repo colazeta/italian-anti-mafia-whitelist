@@ -33,6 +33,22 @@ def select_sources(current, remaining, snapshot):
     return selected
 
 
+def live_snapshot(current, snapshot, pages, count):
+    """Keep the pinned index and roster. Recount only verified consultation pages."""
+    sources = {s["source_key"]: s["authority_key"] for s in current}
+    cards = Counter()
+    for key, names in pages.items():
+        cards[sources[key]] += len(names)
+    if sum(cards.values()) != count:
+        raise ValueError("Incomplete approved pages")
+    rows = {}
+    for area, old in snapshot["authorities"].items():
+        visible = old["index_cards"] + cards[area]
+        rows[area] = dict(old, consultation_cards=cards[area], consultable=visible,
+                          minimized=old["presences"] - visible)
+    return dict(authorities=rows)
+
+
 def run(store, path, current, measured, checks):
     import fiscal_documentary_routes as routes
     from recover_five_cells import _retain
@@ -45,7 +61,7 @@ def run(store, path, current, measured, checks):
     routes._require(companies.digest(raw) == consultation.NATIONAL == snapshot["presenze_sha256"]
                     and national["series"] == current and snapshot["companies_sha256"] == consultation.INDEX)
     index, pages, remaining = routes.recovery._live(national)
-    selected = select_sources(current, remaining, snapshot)
+    selected = select_sources(current, remaining, live_snapshot(current, snapshot, pages, consultation.COUNT))
     groups = routes._groups(path, current, measured)
     routes._bind(store, current, groups, index, pages, remaining)
     reviewed = fiscal._selected_evidence(groups, current, checks)

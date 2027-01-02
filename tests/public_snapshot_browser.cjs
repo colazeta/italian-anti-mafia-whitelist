@@ -11,8 +11,8 @@ const linkedPages=Object.keys(consultation).length;
 const linkedCards=Object.values(consultation).reduce((a,b)=>a+b,0);
 const pageLink=key=>'data/consultazione/'+key+'.html';
 if(minimalData.consultation){
-  assert.equal(minimalData.consultation.sha256,'af699cc79114e1f8d509f7eed8962c2a03c62866e37af626a668edc5f8cd4966');
-  assert.equal(linkedCards,413);
+  assert.equal(minimalData.consultation.sha256,'fc29ec0c82612e1aab720c2422b9ec750dcf35e56b21b7bd249946fd8ce82357');
+  assert.equal(linkedCards,424);
   assert.equal(consultation['varese-listed-observed-20261226'],43);
   assert.equal(consultation['vicenza-listed-observed-20261228'],38);
   assert.equal(consultation['latina-observed-20261225'],49);
@@ -26,8 +26,9 @@ if(minimalData.consultation){
   assert.equal(consultation['monza-e-della-brianza-listed-observed-20261226'],20);
   assert.equal(consultation['monza-e-della-brianza-observed-20261226'],10);
   assert.equal(consultation['ragusa-listed-observed-20261226'],50);
-  assert.ok(linkedPages===13&&Object.keys(consultation).every(k=>
-    /^(varese|vicenza|mantova|latina|sondrio|terni|vibo-valentia|rovigo|verona|novara|vercelli|monza-e-della-brianza|ragusa)-/.test(k)));
+  assert.equal(consultation['la-spezia-listed-observed-20261226'],11);
+  assert.ok(linkedPages===14&&Object.keys(consultation).every(k=>
+    /^(varese|vicenza|mantova|latina|sondrio|terni|vibo-valentia|rovigo|verona|novara|vercelli|monza-e-della-brianza|ragusa|la-spezia)-/.test(k)));
   assert.ok(Object.entries(consultation).every(([key,count])=>Number.isSafeInteger(count)&&count>=10&&
     nationalData.series.some(s=>s.source_key===key&&s.coverage==='documentary_only'&&s.date_basis==='observation')&&
     !corporateSeries.some(s=>s.key===key)));

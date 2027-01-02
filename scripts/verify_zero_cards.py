@@ -61,10 +61,14 @@ def verify(store, current):
     payload = json.loads(raw)
     require(companies.digest(raw) == digest and payload["method"] == "zero_card_occurrences_v1"
             and payload["publication_approved"] is False and payload["national"] == consultation.NATIONAL
-            and payload["index"] == consultation.INDEX and payload["consultation"] == consultation.RECEIPT
+            and payload["index"] == consultation.INDEX and payload["consultation"] == "af699cc79114e1f8d509f7eed8962c2a03c62866e37af626a668edc5f8cd4966"
             and consultation.authorised() and companies.digest(companies.encode(current)) ==
             "ba0337244d8b65d559976baca9eb9d65d50fb27375eab7ad1002220a297c5061")
-    return _verify(store, payload, current)
+    result = _verify(store, payload, current)
+    if consultation.RECEIPT != payload["consultation"]:
+        require(result.get("sha256") == consultation.RECEIPT)
+        result["status"] = "verified_current"
+    return result
 
 
 def _verify(store, payload, current):
@@ -121,8 +125,8 @@ def _verify(store, payload, current):
     spezia.review_metrics(report)
     membership = json.loads(_read(store, terni.MEMBERSHIP))
     require(membership["source"] == terni.members.SOURCE and membership["publication_approved"] is False)
-    prior = json.loads(_read(store, consultation.RECEIPT))["observations"]
-    require(len(prior) == consultation.COUNT)
+    prior = json.loads(_read(store, payload["consultation"]))["observations"]
+    require(len(prior) == 413)
     candidates = defaultdict(list)
     origins = Counter(companies.encode(consultation._origin(s)) for s in current)
     for key, name, code, _ in rows:

@@ -24,3 +24,18 @@ class Recovery(unittest.TestCase):
                 select_sources(self.rows, self.remaining | changed, self.snapshot)
         with self.assertRaises(ValueError):
             select_sources(self.rows * 2, self.remaining, self.snapshot)
+
+    def test_release_removes_only_newly_visible_authority(self):
+        update = select_sources.__globals__["live_snapshot"]
+        rows = [dict(source_key=key, authority_key=area, presences=n, coverage="documentary_only")
+                for key, area, n in (("l", "spezia", 65), ("a", "spezia", 13), ("t", "terni", 383))]
+        old = dict(authorities={k: dict(presences=n, index_cards=0, consultable=0, minimized=n)
+                                for k, n in (("spezia", 78), ("terni", 383))})
+        pages = {"l": ["synthetic"] * 11}
+        live = update(rows, old, pages, 11)
+        self.assertEqual(select_sources(rows, dict(l=54, a=13, t=383), live), rows[2:])
+        self.assertEqual(old["authorities"]["spezia"]["consultable"], 0)
+        with self.assertRaises(ValueError):
+            update(rows, old, pages, 12)
+        with self.assertRaises(ValueError):
+            select_sources(rows, dict(l=65, a=13, t=383), live)
