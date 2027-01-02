@@ -235,3 +235,41 @@ attempt and will fail closed rather than reuse checkpoints from another attempt.
 Earlier partial checkpoints remain preserved as bounded operational evidence.
 The workflow has no new schedule and remains separate from interpretation,
 normalisation, independent backup/restore and public release promotion.
+
+## Lossless indexing of repeated inventory evidence
+
+The [22 December reducer](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51100660258/job/157825124966)
+reported a `ValueError` without identifying the failed check. The four shard
+logs share a frozen denominator of 16,131 items. Collecting public references at
+[the frozen robot revision](https://github.com/colazeta/italian-anti-mafia-whitelist/commit/81508d37038e71d3f59f234dac6aeb0361303246)
+with [the matching source registry](https://github.com/colazeta/italian-anti-mafia-whitelist/blob/93ba497cf8d4d1b019936cf651875575e3fec506/data/source_registry/source_series_inventory.csv)
+reproduces 977,693 references across 15,943 robot captures. The canonical JSON
+arrays of these references alone require 76,509,497 bytes. This exceeds the
+50,000,000-byte limit even if every preceding check succeeds. The public
+evidence cannot establish which check failed first or prove provider readback.
+
+The [inventory codec](../../src/white_list_archive/storage/inventory_encoding.py)
+keeps reports within the limit unchanged. For an oversized final report it
+indexes exact robot-state references in a sorted dictionary. Each occurrence
+retains its position, authority and multiplicity. The version 2 envelope records
+the original canonical length and SHA-256. Restoration checks both and must
+reproduce the entire original report. The logical size is bounded by the four
+input budgets and the indexed document remains subject to both storage limits.
+The SHA-256 of the physical canonical JSON identifies the stored representation.
+
+The writer prepares this representation only after exact four-shard reduction.
+The four private shards retain their original format. To inspect an indexed
+report, verify its physical canonical SHA-256 against the retained digest first,
+then use `restore_inventory_report` with the same raw byte limit. The `report`
+field in the indexed envelope contains the encoded data. Reading it directly
+would lose the meaning of the evidence indices. Previous v1 documents need
+no conversion. A current verification still requires full provider readback.
+The historical attempt cannot be promoted or reused for it.
+
+Run `python -m pytest tests/test_inventory_encoding.py tests/test_inventory_cycle.py tests/test_inventory_report.py`
+with synthetic shards and an in-memory store. Changes to the codec trigger
+the same protected proof as changes to the writer on main. The
+[first shard on 22 December](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/51100660258/job/157796216188)
+logged over 19 minutes of work against a 20-minute limit. Only the shard
+timeout increases to 30 minutes. Preparation and reduction remain at 10
+minutes each and at most two shards run concurrently.

@@ -13,6 +13,8 @@ import re
 from typing import Any
 from uuid import uuid4
 
+from white_list_archive.storage.inventory_encoding import prepare_inventory_report
+
 _MAX_RAW_BYTES = 50_000_000
 _MAX_COMPRESSED_BYTES = 10_000_000
 _SHA40 = re.compile(r'[0-9a-f]{40}')
@@ -42,7 +44,8 @@ def persist_inventory_report(
         'robot_selection': robot_metrics,
         'inventory': inventory,
     }
-    return persist_private_inventory_document(store, report)
+    document = prepare_inventory_report(report, raw_limit=_MAX_RAW_BYTES)
+    return persist_private_inventory_document(store, document)
 
 
 def persist_private_inventory_document(store: Any, report: dict, *, key: str | None = None) -> str:

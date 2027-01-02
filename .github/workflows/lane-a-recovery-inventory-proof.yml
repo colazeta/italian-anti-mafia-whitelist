@@ -9,6 +9,7 @@ on:
     paths:
       - .github/workflows/lane-a-recovery-inventory-proof.yml
       - src/white_list_archive/storage/inventory_cycle.py
+      - src/white_list_archive/storage/inventory_encoding.py
       - src/white_list_archive/storage/inventory_report.py
       - src/white_list_archive/storage/archive_inventory.py
       - src/white_list_archive/storage/recovery_denominator.py
@@ -51,7 +52,8 @@ jobs:
     needs: freeze-denominator
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # Shard 0 used over 19 minutes of the old 20-minute limit on 22 December.
+    timeout-minutes: 30
     environment: evidence-archive
     strategy:
       fail-fast: false
