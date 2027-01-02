@@ -53,6 +53,48 @@ def _dates(store, source, dates):
         dates[pair].append(row["data_iscrizione" if listed else "data_domanda"])
 
 
+def field_candidates(payload, current, *, classify, literal, expected=514):
+    """Prepare exact literal-span candidates from the frozen receipt, never new IDs."""
+    counts = Counter()
+    candidates = []
+    seen = set()
+    for batch in payload["cohorts"]:
+        source = batch["source"]
+        key = source["source_key"]
+        rows = batch["rows"]
+        require(key not in seen and source in current and source["digest_basis"] == "raw"
+                and source["population_scope"] in ("listed", "applicant")
+                and batch["expected"] == batch["isolated"] == source["presences"] == len(rows)
+                and batch["pending"] == 0)
+        seen.add(key)
+        ordinals = set()
+        for item in rows:
+            ordinal = item["ordinal"]
+            require(type(ordinal) is int and 1 <= ordinal <= len(rows)
+                    and ordinal not in ordinals and item["state"] == "residual")
+            ordinals.add(ordinal)
+            if item["documentary_check"] != "field_review":
+                continue
+            row = item["evidence"]
+            if row.get("reader_review") or row.get("fiscal_hold"):
+                counts["source_hold"] += 1
+                continue
+            reason = classify(row)
+            # Never override conflicts, missing fields, multiple values or alpha cases.
+            projection = literal(row) if reason in (
+                "format_review", "signal_review", "recoverable") else None
+            if projection is None:
+                counts[reason] += 1
+                continue
+            _, spans, shape = projection
+            # Keep only references to the original receipt, not names or numbers.
+            candidates.append((key, source["sha256"], source["population_scope"],
+                               ordinal, tuple(spans), shape))
+            counts["literal_candidate"] += 1
+    require(counts.total() == expected)
+    return candidates, counts
+
+
 def verify(store, current):
     from recover_five_cells import _read
     from white_list_archive.publishing import consultation, companies
@@ -65,6 +107,13 @@ def verify(store, current):
             and consultation.authorised() and companies.digest(companies.encode(current)) ==
             "ba0337244d8b65d559976baca9eb9d65d50fb27375eab7ad1002220a297c5061")
     result = _verify(store, payload, current)
+    import fiscal_documentary_fields as fields
+    import fiscal_documentary_literals as literals
+    import fiscal_documentary_routes as routes
+    _, counts = field_candidates(payload, current, classify=fields._field, literal=literals._literal)
+    # One national partition only; do not disclose the positions or small cells.
+    result["field_review"] = routes._safe(counts)
+    require(sum(result["field_review"].values()) == 514)
     if consultation.RECEIPT != payload["consultation"]:
         require(result.get("sha256") == consultation.RECEIPT)
         result["status"] = "verified_current"
