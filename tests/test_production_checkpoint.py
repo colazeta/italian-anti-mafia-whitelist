@@ -24,7 +24,7 @@ class Cursor:
         if "transaction_timestamp()" in sql:
             self.result = (datetime(2026, 11, 7, tzinfo=timezone.utc),)
         elif "has_schema_privilege" in sql:
-            self.result = (params[0] != "semantic" and params[1] not in self.denied,)
+            self.result = (params[0] != "semantic", params[1] not in self.denied)
         elif "sum(record_count)" in sql:
             self.result = (13473, self.snapshot_mismatches)
         elif "count(DISTINCT c.series_id)" in sql:
@@ -200,3 +200,31 @@ def test_partial_snapshot_coverage_retains_only_readable_counts(denied, numerato
     assert coverage["denominator"] == denominator
     for table in denied:
         assert (f"SELECT count(*) FROM source.{table}", None) not in conn.cur.calls
+
+
+@pytest.mark.parametrize(("probe", "expected"), [
+    (None, {"catalog_match": False}),
+    ((False, True), {"catalog_match": True, "schema_usage": False, "table_select": True}),
+    ((True, False), {"catalog_match": True, "schema_usage": True, "table_select": False}),
+    ((False, False), {"catalog_match": True, "schema_usage": False, "table_select": False}),
+    ((True, None), {"catalog_match": True, "schema_usage": True, "table_select": None}),
+])
+def test_private_reader_check_distinguishes_catalog_and_privileges(monkeypatch, probe, expected):
+    conn = Connection()
+    execute = conn.cur.execute
+
+    def simulate_probe(sql, params=None):
+        execute(sql, params)
+        if params == ("semantic", "entity_observation"):
+            conn.cur.result = probe
+
+    monkeypatch.setattr(conn.cur, "execute", simulate_probe)
+    metrics = collect_checkpoint(conn, code_revision="a" * 40)["metrics"]
+    assert len(metrics) == 18
+    assert metrics["semantic_observations"] == {
+        "value": None, "status": "not_verified", "reason": "reader_unavailable",
+        "origin": "semantic.entity_observation", "reader_check": expected,
+    }
+    assert "reader_check" not in metrics["captures"]
+    assert sum("has_schema_privilege" in sql for sql, _ in conn.cur.calls) == 11
+    assert not any("FROM semantic.entity_observation" in sql for sql, _ in conn.cur.calls)

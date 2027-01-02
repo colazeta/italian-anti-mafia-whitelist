@@ -7,6 +7,15 @@ operations namespace and verifies exact readback. No new scheduler, store,
 service, schema or publication path is involved. The operational ledger is
 [#225](https://github.com/colazeta/italian-anti-mafia-whitelist/issues/225).
 
+## Private reader diagnostics
+
+For an unavailable base count, `reader_check.catalog_match` records whether the
+existing catalog query matched an ordinary table. A miss does not establish
+that the source is absent. On a match, `schema_usage` and `table_select` retain
+the two privilege results separately, including SQL nulls. Both must be true
+before counting rows. Inspect these fields only in the protected report.
+The console totals alone cannot identify a missing reader or justify a grant.
+
 ## Definitions and units
 
 Each report pins an exact code revision and one transaction timestamp. All

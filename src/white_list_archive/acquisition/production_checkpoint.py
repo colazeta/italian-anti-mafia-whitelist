@@ -36,15 +36,20 @@ def collect_checkpoint(conn, *, code_revision: str) -> dict:
         checked_at = cur.fetchone()[0].isoformat()
         for key, table in TABLES.items():
             schema, name = table.split(".")
-            cur.execute("""SELECT has_schema_privilege(n.oid,'USAGE')
-                                  AND has_table_privilege(c.oid,'SELECT')
+            cur.execute("""SELECT has_schema_privilege(n.oid,'USAGE'),
+                                  has_table_privilege(c.oid,'SELECT')
                            FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
                            WHERE n.nspname=%s AND c.relname=%s AND c.relkind='r'""",
                         (schema, name))
             privilege = cur.fetchone()
-            if not privilege or not privilege[0]:
+            if privilege is None or not all(privilege):
+                # Preserve the distinction only inside the protected report.
+                reader_check = ({"catalog_match": False} if privilege is None else {
+                    "catalog_match": True, "schema_usage": privilege[0], "table_select": privilege[1],
+                })
                 metrics[key] = {"value": None, "status": "not_verified",
-                                "reason": "reader_unavailable", "origin": table}
+                                "reason": "reader_unavailable", "origin": table,
+                                "reader_check": reader_check}
                 continue
             cur.execute(f"SELECT count(*) FROM {table}")
             metrics[key] = {"value": int(cur.fetchone()[0]), "status": "verified",
