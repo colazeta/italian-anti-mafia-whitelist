@@ -2,7 +2,13 @@ import json
 import unittest
 from hashlib import sha256
 
-from scripts.card_recovery_priority import SNAPSHOT, priorities, series_queue
+from pathlib import Path
+import runpy
+
+module = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts/card_recovery_priority.py"))
+SNAPSHOT = module["SNAPSHOT"]
+priorities = module["priorities"]
+series_queue = module["series_queue"]
 
 
 class RecoveryTest(unittest.TestCase):
