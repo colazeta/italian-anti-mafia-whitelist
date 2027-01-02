@@ -122,3 +122,29 @@ def test_geometry_recovery_does_not_confirm_localization(monkeypatch, capsys):
     assert result['recovery_read_ok'] and not result['localization_ok']
     assert result['unlocated_bytes'] == 1 and not result['read_ok']
     assert not result['observations'] and capsys.readouterr() == ('', '')
+
+
+def test_historical_pair_does_not_change_live_selection(monkeypatch, tmp_path, capsys):
+    from pathlib import Path
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    import check_milano_september as check
+    a, b = tmp_path / "combined", tmp_path / "listed"
+    a.write_bytes(_source())
+    b.write_text("<table><tr><td>00000000001</td><td>00000000003</td></tr></table>")
+    current = audit._PIN
+    assert check.main([a,b]) == 1
+    assert "PRIVATE" not in capsys.readouterr().out
+    def pin(path):
+        return path.stat().st_size, sha256(path.read_bytes()).hexdigest()
+    monkeypatch.setattr(check,"COMBINED",pin(a))
+    monkeypatch.setattr(check,"LISTED",pin(b))
+    monkeypatch.setattr(check,"EXPECTED",dict(tables=10, sector_rows=10, observations=3, distinct_identifiers=3,
+                                             listed=1, renewal_update_in_progress=1, pending=1, nonblank_notes=3))
+    assert check.main([a,b]) == 0
+    assert '"edition_approved": false' in capsys.readouterr().out
+    assert not check.verify(b,a)
+    b.write_text(b.read_text().replace("00000000003","00000000002"))
+    assert not check.verify(a,b)
+    monkeypatch.setattr(check,"LISTED",pin(b))
+    assert not check.verify(a,b)
+    assert current == audit._PIN
