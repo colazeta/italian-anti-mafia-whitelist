@@ -103,8 +103,9 @@ def collect_checkpoint(conn, *, code_revision: str) -> dict:
                 "status": "not_verified", "reason": "reader_unavailable",
                 "origin": "source.parse_snapshot / source.parse_run",
             }
-        required = ("captures", "capture_interpretation_links", "parse_run_inputs", "snapshots")
-        if all(metrics[k]["status"] == "verified" for k in required):
+        link_readers = ("captures", "capture_interpretation_links", "parse_run_inputs")
+        links_readable = all(metrics[k]["status"] == "verified" for k in link_readers)
+        if links_readable and metrics["snapshots"]["status"] == "verified":
             # The primary parse_run anchor is insufficient for a bundle: match
             # the exact input label before counting a capture as interpreted.
             cur.execute("""SELECT count(*), count(DISTINCT c.series_id)
@@ -131,6 +132,15 @@ def collect_checkpoint(conn, *, code_revision: str) -> dict:
             }
             if metrics["series_interpretation_coverage"]["status"] == "not_verified":
                 metrics["series_interpretation_coverage"]["reason"] = "denominator_reader_unavailable"
+        else:
+            for key, denominator in (("capture_interpretation_coverage", "captures"),
+                                     ("series_interpretation_coverage", "source_series")):
+                metrics[key] = {"numerator": None, "denominator": metrics[denominator].get("value"),
+                                "status": "not_verified", "reason": "reader_unavailable",
+                                "origin": "labelled capture/parse/snapshot relational check"}
+
+        # A labelled link can be checked before a snapshot is available.
+        if links_readable:
             cur.execute("""SELECT count(*) FROM source.capture_parse_run cp
                            LEFT JOIN source.source_capture c ON c.capture_id=cp.capture_id
                            LEFT JOIN source.parse_run_input i
@@ -146,12 +156,11 @@ def collect_checkpoint(conn, *, code_revision: str) -> dict:
                 "origin": "capture ContentObject versus exact labelled parse_run_input ContentObject",
             }
         else:
-            for key, denominator in (("capture_interpretation_coverage", "captures"),
-                                     ("series_interpretation_coverage", "source_series"),
-                                     ("capture_parse_input_mismatches", "capture_interpretation_links")):
-                metrics[key] = {"numerator": None, "denominator": metrics[denominator].get("value"),
-                                "status": "not_verified", "reason": "reader_unavailable",
-                                "origin": "labelled capture/parse/snapshot relational check"}
+            metrics["capture_parse_input_mismatches"] = {
+                "numerator": None, "denominator": metrics["capture_interpretation_links"].get("value"),
+                "status": "not_verified", "reason": "reader_unavailable",
+                "origin": "capture ContentObject versus exact labelled parse_run_input ContentObject",
+            }
     return {"kind": "private-production-checkpoint", "schema_version": 1,
             "code_revision": code_revision, "checked_at": checked_at,
             "metrics": metrics, "publications": 0,

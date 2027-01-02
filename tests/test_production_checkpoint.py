@@ -84,7 +84,7 @@ def test_conversion_counts_use_captures_and_registered_series_as_distinct_denomi
     assert metrics['snapshot_count_mismatches']['integrity_status'] == 'failed'
 
 
-@pytest.mark.parametrize('table', ['source_capture', 'capture_parse_run', 'parse_run_input', 'parse_snapshot'])
+@pytest.mark.parametrize('table', ['source_capture', 'capture_parse_run', 'parse_run_input'])
 def test_missing_relational_reader_is_unknown_and_does_not_execute_join(table):
     conn = Connection(denied=[table])
     metrics = collect_checkpoint(conn, code_revision='a' * 40)['metrics']
@@ -95,6 +95,24 @@ def test_missing_relational_reader_is_unknown_and_does_not_execute_join(table):
                    for q, _ in conn.cur.calls)
 
 
+@pytest.mark.parametrize("mismatches, verdict", [(0, "passed"), (1, "failed")])
+def test_labelled_input_integrity_is_independent_of_snapshot_reader(mismatches, verdict):
+    conn = Connection(denied=["parse_snapshot"], input_mismatches=mismatches)
+    metrics = collect_checkpoint(conn, code_revision="a" * 40)["metrics"]
+    assert len(metrics) == 18
+    assert not any("source.parse_snapshot" in sql for sql, _ in conn.cur.calls)
+    assert sum("FROM source.capture_parse_run cp" in sql for sql, _ in conn.cur.calls) == 1
+    for key in ("capture_interpretation_coverage", "series_interpretation_coverage"):
+        assert metrics[key]["status"] == "not_verified"
+        assert metrics[key]["numerator"] is None
+        assert metrics[key]["denominator"] == 38
+    check = metrics["capture_parse_input_mismatches"]
+    assert check["status"] == "verified"
+    assert check["numerator"] == mismatches
+    assert check["denominator"] == 38
+    assert check["integrity_status"] == verdict
+
+
 def test_missing_series_denominator_cannot_be_reported_as_verified_coverage():
     metrics = collect_checkpoint(Connection(denied=['source_series']), code_revision='a' * 40)['metrics']
     assert metrics['capture_interpretation_coverage']['status'] == 'verified'
@@ -103,7 +121,7 @@ def test_missing_series_denominator_cannot_be_reported_as_verified_coverage():
 
 
 @pytest.mark.parametrize('mismatches,exit_code', [(0, 0), (1, 1)])
-@pytest.mark.parametrize('mismatch_kind', ['snapshot', 'labelled_input'])
+@pytest.mark.parametrize('mismatch_kind', ['snapshot', 'labelled_input', 'link_without_snapshot'])
 def test_cli_persists_integrity_findings_before_failing_without_disclosing_report(
         monkeypatch, capsys, mismatches, exit_code, mismatch_kind):
     import json
@@ -113,8 +131,9 @@ def test_cli_persists_integrity_findings_before_failing_without_disclosing_repor
 
     @contextmanager
     def connection(dsn):
-        yield Connection(snapshot_mismatches=mismatches if mismatch_kind == 'snapshot' else 0,
-                         input_mismatches=mismatches if mismatch_kind == 'labelled_input' else 0)
+        yield Connection(denied=["parse_snapshot"] if mismatch_kind == "link_without_snapshot" else [],
+                         snapshot_mismatches=mismatches if mismatch_kind == 'snapshot' else 0,
+                         input_mismatches=mismatches if mismatch_kind != 'snapshot' else 0)
     monkeypatch.setenv('EVIDENCE_DATABASE_URL', 'private-test-dsn')
     monkeypatch.setattr(checkpoint, 'private_connection', connection)
     monkeypatch.setattr(evidence.StoreConfig, 'from_env', lambda: object())
