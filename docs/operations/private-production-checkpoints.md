@@ -46,6 +46,13 @@ snapshot reader is unavailable. In that case capture and series interpretation
 coverage remain unknown. A failed link still blocks the checkpoint command
 after private readback. Earlier reports skipped this check along with coverage.
 
+If only one of the parse run and snapshot counts is readable, the private
+`parse_run_snapshot_coverage` metric retains that count in its original
+position. The unavailable side stays null and the status stays
+`not_verified`. Consumers must check the status before computing coverage.
+Earlier reports dropped the known snapshot count when the run reader was
+unavailable. The separate snapshot total remains the source for that count.
+
 ## Failure and privacy behaviour
 
 A nonzero count/labelled-input mismatch is recorded as

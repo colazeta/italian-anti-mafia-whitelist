@@ -99,7 +99,8 @@ def collect_checkpoint(conn, *, code_revision: str) -> dict:
             }
         else:
             metrics["parse_run_snapshot_coverage"] = {
-                "numerator": None, "denominator": metrics["parse_runs"].get("value"),
+                "numerator": metrics["snapshots"].get("value"),
+                "denominator": metrics["parse_runs"].get("value"),
                 "status": "not_verified", "reason": "reader_unavailable",
                 "origin": "source.parse_snapshot / source.parse_run",
             }
