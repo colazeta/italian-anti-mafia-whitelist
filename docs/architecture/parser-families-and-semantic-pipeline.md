@@ -79,6 +79,8 @@ Selection order:
 3. multiple matches require an explicit binding;
 4. no match produces a controlled failure / new-family review. The system never guesses a parser.
 
+A candidate parser may be developed and tested in an isolated review environment using synthetic fixtures or reviewed captures. It remains explicitly unbound and unavailable to production selection until its family compatibility, versioned record contract, structural fingerprints and semantic profile are validated. Candidate development does not create a production fallback.
+
 This makes a parser reusable across a block of compatible sources while keeping every assignment explicit and auditable.
 
 ## Record contracts decouple parsing from ontology

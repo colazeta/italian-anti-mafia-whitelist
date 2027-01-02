@@ -37,4 +37,4 @@ For readable database inspection, use `mart.cosenza_source_mentions`. For the pr
 
 ## Rule
 
-Every persistent `.csv` or `.json` committed anywhere below `data/` must appear in `catalog.csv` (except `catalog.csv` itself). CI enforces this rule.
+Every persistent `.csv` or `.json` committed anywhere below `data/` must appear in `catalog.csv` (except `catalog.csv` itself). CI enforces this rule. Temporary diagnostics generated outside `data/` are not persistent repository artifacts and need no catalog entry. Committing a diagnostic below `data/` makes it persistent and requires an entry; use an external working directory for disposable outputs.

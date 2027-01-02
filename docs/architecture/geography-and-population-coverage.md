@@ -164,6 +164,8 @@ This means that finding the listed-company PDF never allows the discovery workfl
 
 `source_population_complete` is deliberately an **inventory** flag. It does not prove that original documents were captured, that a parser was approved, or that a public release contains the scope. Calling it without evidence inputs preserves this legacy behaviour and output shape.
 
+Missing population evidence prevents a completeness claim and automatic promotion of that scope; it does not prevent manually reviewed acquisition, capture or parser research for the population already found. Such partial work retains the unresolved target and cannot be represented as a complete pair. Ambiguous configuration still triggers the separate global `automation_routing_complete` stop described below.
+
 ### Evidence-aware scope status
 
 Supplying both optional inputs adds a separate reconciliation without redefining the inventory flag:
