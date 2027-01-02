@@ -150,3 +150,53 @@ def run_selected(store, compare, workbook_scanner):
             failed = True
         reports.append(report)
     return reports, bool(failed)
+
+
+CAMP_XLSX_MARKER = "Diagnose the exact Campobasso listed workbook refusal"
+CAMP_XLSX_SCOPE = "campobasso_nov23_exact_listed_workbook_diagnostic"
+
+
+def audit_campobasso_workbook(store, scanner, coordinates, error_codes, *, pin=CAMP_PINS[0]):
+    """Recheck only the listed workbook; never substitute diagnostic shape for approval."""
+    population, _, digest, size, _ = pin
+    if population != "listed":
+        raise ValueError("Only the listed workbook is in scope")
+    report = {**_flags(), "scope": CAMP_XLSX_SCOPE, "attachment_sha256": digest,
+              "attachment_bytes": size, "archive_readback_verified": False,
+              "strict_structure_passed": False, "diagnostic_completed": False}
+    try:
+        raw = _read(store, digest, size, MAX_ATTACHMENT)
+    except Exception as exc:
+        report["readback_error_type"] = type(exc).__name__
+        return report
+    report["archive_readback_verified"] = True
+    try:
+        report["strict_profile"] = scanner(raw)
+        report["strict_structure_passed"] = True
+        report["diagnostic_completed"] = True
+    except Exception as exc:
+        reason = error_codes.get(str(exc), "unclassified_library_failure")
+        report["strict_review_code"] = reason
+        report["diagnostic_completed"] = reason != "unclassified_library_failure"
+        # Only the existing narrow review branch may examine geometry. No
+        # strict rejection is cleared; only aggregate shape evidence is emitted.
+        if reason in {"declared_dimensions_out_of_bounds", "empty_sheet"}:
+            try:
+                report["redacted_coordinate_diagnostic"] = coordinates(raw)
+            except Exception as geometry_error:
+                report["coordinate_review_code"] = error_codes.get(
+                    str(geometry_error), "unclassified_geometry_failure")
+            else:
+                try:
+                    report["redacted_sparse_shape_review"] = scanner(raw, _review_sparse=True)
+                except Exception as sparse_error:
+                    report["sparse_review_code"] = error_codes.get(
+                        str(sparse_error), "unclassified_sparse_review_failure")
+    return report
+
+
+def run_selected_campobasso_workbook(store, scanner, coordinates, error_codes):
+    if not selected_from_environment(marker=CAMP_XLSX_MARKER):
+        return None, False
+    report = audit_campobasso_workbook(store, scanner, coordinates, error_codes)
+    return report, not (report["archive_readback_verified"] and report["diagnostic_completed"])

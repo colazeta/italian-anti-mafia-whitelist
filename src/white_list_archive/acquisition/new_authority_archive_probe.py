@@ -1893,6 +1893,11 @@ def main() -> int:
     followup_reports, followup_failed = followup(store, audit_novara_cross_format, workbook_structure)
     for report in followup_reports:
         print(json.dumps(report, sort_keys=True))
+    from white_list_archive.acquisition.dec10_followup_review import run_selected_campobasso_workbook
+    camp_workbook, camp_workbook_failed = run_selected_campobasso_workbook(
+        store, workbook_structure, workbook_coordinate_diagnostic, SAFE_STRUCTURE_ERROR_CODES)
+    if camp_workbook is not None:
+        print(json.dumps(camp_workbook, sort_keys=True))
     december = audit_december_candidates(store)
     for report in december:
         print(json.dumps(report, sort_keys=True))
@@ -1934,7 +1939,8 @@ def main() -> int:
     dec03_incomplete = any(
         report.get("originals_verified", report.get("physical_profiles_completed", 0))
         != report["originals_expected"] for report in dec03)
-    return int(finite_failed or followup_failed or december_incomplete or dec03_incomplete or
+    return int(finite_failed or followup_failed or camp_workbook_failed or
+               december_incomplete or dec03_incomplete or
                any(report["landing_readbacks_verified"] != 1 or
                    report["attachment_readbacks_verified"] != 2
                    for report in alessandria_landings) or

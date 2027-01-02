@@ -27,3 +27,9 @@ Verify Dec10 Novara cross-format and Campobasso archive pair
 ```
 
 The previous #493 marker remains distinct. PR CI checks synthetic regressions only, without protected originals. A completed main job must be checked for both reports, their exact pins, all readbacks, comparative and physical census outcomes and any failure codes. No retry solely for unresolved semantics. Never treat successful physical QA as publication approval. No new scheduler, credentials, permissions, source writes, publication or raw data logging.
+
+### Exact Campobasso XLSX refusal (subsequent scope only)
+
+Trusted run [48638376938, shard 0](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/48638376938/job/149481084449) rehashed the landing and both attachments. The listed workbook returned a generic `ValueError`; no particular cause is established. The DOCX physical census (33 rows) and the Novara comparison do not need repeating for this question.
+
+The separate first-line selector `Diagnose the exact Campobasso listed workbook refusal` reads only the pinned listed workbook in the finite new branch of the existing trusted workflow. Strict scanning remains the first and only acceptance baseline. Emit only an allow-listed reason or an unknown code. For a strict declared-bound or empty-part refusal, existing coordinate and sparse-shape reviews are strictly diagnostic. The same outer gates and bounded actual coordinates apply; no XLSX cells or sheet titles, visibility change, provider account action, database writes, editorial approval, or release selection. Do not select this marker or retry the workflow while the protected database gate is failing.
