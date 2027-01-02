@@ -1,6 +1,6 @@
 # Working on the White List Archive
 
-Read the [standing Codex mandate](docs/operations/codex-mandate.md) at every restart. Since 28 December 2026 Codex is the sole operational coordinator. The former Work orchestration is paused. Work provides separate technical support. Before changing edition handling read the [backend audit](docs/operations/backend-audit.md), reserve paths in #808 and keep publication with Codex.
+Read the [standing Codex mandate](docs/operations/codex-mandate.md) at every restart. Since 28 December 2026 Codex is the sole operational coordinator. The former Work orchestration is paused. Work provides separate technical support. Before changing edition handling read the [backend audit](docs/operations/backend-audit.md), reserve paths in #808 and follow the 2 January mandate for Work publication of verified cards.
 
 Read [project rules](docs/project-rules.md), [contribution workflow](CONTRIBUTING.md) and [documentation index](docs/README.md). Check the operational roadmap there before selecting work. Use a focused branch and the [PR template](.github/pull_request_template.md).
 
