@@ -33,6 +33,13 @@ combine into a single misleading conversion percentage. Public coverage,
 candidate-version queues and source freshness use the separately SHA-bound
 selected-publication ledger and robot observations.
 
+The checkpoint retains all 18 metrics when a reader is unavailable. A missing
+ContentObject reader leaves durability unknown. A missing snapshot reader
+leaves both record occurrences and the structural mismatch count unknown.
+These checks contribute to the unverified total without an integrity verdict.
+Earlier reports could omit these three derived metrics. Compare their key
+sets before interpreting changes in the verified fraction.
+
 ## Failure and privacy behaviour
 
 A nonzero count/labelled-input mismatch is recorded as

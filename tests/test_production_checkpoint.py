@@ -130,3 +130,36 @@ def test_cli_persists_integrity_findings_before_failing_without_disclosing_repor
     assert safe['publications'] == 0
     assert set(safe) == {'checkpoint_persisted', 'verified_metrics', 'unverified_metrics',
                          'failed_integrity_checks', 'publications'}
+
+
+@pytest.mark.parametrize("denied", [
+    ("content_object",),
+    ("parse_snapshot",),
+    ("content_object", "parse_snapshot"),
+])
+def test_unavailable_readers_preserve_checkpoint_denominator(denied):
+    baseline = collect_checkpoint(Connection(), code_revision="a" * 40)["metrics"]
+    conn = Connection(denied=denied)
+    metrics = collect_checkpoint(conn, code_revision="a" * 40)["metrics"]
+    assert metrics.keys() == baseline.keys()
+    assert len(metrics) == 18
+    for table in denied:
+        assert not any(f"FROM source.{table}" in sql for sql, _ in conn.cur.calls)
+    for key, table in (
+        ("durable_content_objects", "content_object"),
+        ("snapshot_record_occurrences", "parse_snapshot"),
+        ("snapshot_count_mismatches", "parse_snapshot"),
+    ):
+        metric = metrics[key]
+        if table not in denied:
+            assert metric == baseline[key]
+            continue
+        assert metric["status"] == "not_verified"
+        assert metric["reason"] == "reader_unavailable"
+        assert "integrity_status" not in metric
+        if key == "snapshot_record_occurrences":
+            assert metric["value"] is None
+            assert metric["distinct_business_count"] is False
+        else:
+            assert metric["numerator"] is None
+            assert metric["denominator"] is None
