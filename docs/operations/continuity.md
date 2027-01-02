@@ -34,6 +34,78 @@ second capture, publication or scheduler.
 - Verified delta and exclusions / integrated SHA and main CI / deployed revision and smoke test
 - Blocker or decision / next reproducible check / rollback
 
+## Sessione Vibe `5da7c7` · 29 dicembre 2026 · 19:33 UTC
+
+Il mandato diretto del titolare assegna a questa sessione la responsabilità tecnica, metodologica e operativa. Nessuno scheduler è stato aggiunto e il ciclo Work resta in pausa; non vengono modificati i branch o le decisioni degli altri agenti. Snapshot di partenza: `main` `c5f68a0f15b8972f8939dba0067d8030a29a3c83`, robot-state `3bbdf54405d841585ac3b3ac0d30a8e37b35e398`, ciclo verificato `52522304099-1`.
+
+### Integrazioni completate e verificate
+
+- **#1070 · colonne documentali e accesso alle fonti.** Base `91f53820c450e80c21e55948bcfd8c8a1274cdf7`, head `8983289a085a22a0a82271713cf89d7e0461e65b`, merge `3f049bacbb0b15337295ab2e57db52a505249add`; il subject conserva i marcatori autorizzati `[access-sources] [documentary-columns]`. Sul head esatto: 396 test + 13 subtest, 24/24 test pilota e diff check superati. [CI main](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52586760515), [audit fiscale e protected-pairs](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52586760428), [preparazione](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52586760599) e [code operative](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52588124059) verdi.
+- **#1018 · pannello identità storico.** Base `3f049bacbb0b15337295ab2e57db52a505249add`, head `e6f89b15c10d09806d7d290e90a25aae744ddf60`, merge `dfdaf9f43cbcc965cee33b39607cf7df5db4a9a6`. Test 25/25 sia sul head esatto sia sul merge locale con il main corrente. [CI main](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52591206431), [identity audit](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52591206580), [preparazione](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52591206452) e [code operative](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52592589983) verdi.
+- **#1057 · lettura offline delle serie.** Base `dfdaf9f43cbcc965cee33b39607cf7df5db4a9a6`, head `1c58dd687311898ff51e72bf187a3c5b69d4f00a`, merge `c5f68a0f15b8972f8939dba0067d8030a29a3c83`. Test 327/327 sul merge locale, diff check superato e binding reale `series_readers.plan()` di 188/188 serie, 106 autorità e 85.088 presenze. [CI main 52594075946](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52594075946) verde; documentazione raggiungibile da `codex-transition.md`.
+
+### Delta misurati ed esclusioni
+
+#1070 ha conservato nel nuovo oggetto privato 1.197 presenze strutturate su 9 serie, con 199 CF, 65 partite IVA e 933 valori non tipizzati aggiunti. Il risultato aggregato è `retained_private`, con `reused=false`, `newly_valid=0`, `binding_approved=false`, `publication_approved=false` e `publications=0`: **nessun delta pubblico attribuibile**. I campi non sono imprese o presenze aggiuntive e non autorizzano diffusione.
+
+#1018 misura chiavi candidate, non identità legali risolte:
+
+| Misura aggregata | Selezione corrente | Storico, 8 registri |
+|---|---:|---:|
+| Registri / osservazioni | 1 / 74.505 | 8 / 81.978 |
+| Righe collegate / chiavi distinte | 46.610 / 41.538 | 50.957 / 41.411 |
+| Chiavi / righe multi-autorità | 301 / 687 | 301 / 728 |
+| Chiavi / righe ripetute nella stessa serie | 0 / 0 | 3.653 / 8.665 |
+| Chiavi con varianti del nome | 425 | 437 |
+
+Questi conteggi non equivalgono a imprese uniche, continuità amministrativa o eventi giuridici. #1057 è **offline-only**: nessun delta ai dati pubblici o al deploy è stato identificato.
+
+### Rilettura indipendente del prodotto pubblico
+
+Snapshot locale del ciclo `52522304099-1`, controllato alle 13:03:10 UTC: 7 pin locali. Poiché Python `urllib` è stato disconnesso due volte, un trasporto `curl` limitato ha verificato byte per byte **9/9 file pubblici** e completato `consultation.online` e `access_audit.partition`, senza modificare dati.
+
+| Indicatore live verificato | Valore |
+|---|---:|
+| Presenze | 85.088 |
+| Schede / con denominazione / senza denominazione | 79.771 / 79.751 / 20 |
+| Presenze minimizzate | 5.317 |
+| Serie / autorità rappresentate / parziali | 188 / 106 / 32 |
+| Autorità con schede | 88/106 |
+| Selettore storico | `public-data-51875676598-1` |
+
+SHA-256 verificati: `presenze.json` `3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09`; `minime.json` `73dc05ac60ec9d71f239ed7ec28f4cb48f37cae933ea5ed5e0f04dc537490135`; `registry.json` `c1f935b54d1cd49729ce7b6b81824af9379e1fc674c0ae52ac144867072225b7`.
+
+### PR bloccate e condizioni di sblocco
+
+| PR | Stato verificato | Prossimo controllo ammissibile |
+|---|---|---|
+| #1011 | 107 test sul merge locale, ma review automatica non completata per limite d'uso | Ottenere una review effettiva sull'head, poi rieseguire CI e controllo del merge |
+| #1023 | `workflow-readback.md` non raggiungibile da indice o documento padre | Aggiungere il collegamento richiesto e rieseguire la CI sul nuovo head |
+| #1040 | Review automatica con rilievi non risolti | Risolvere i rilievi e ottenere una nuova review; nessun merge nello stato attuale |
+| #1061 | Test di rete OK sull'head esatto, ma merge locale rosso su `navigation #method` dopo #1068 | Aggiornare il test per la lettura di `minime.json`; verificare nuovo head e merge con main |
+| #1071 | Bozza di un'altra sessione che modifica regole normative di processo | Riesame dedicato del titolare e degli agenti interessati; non integrare da questa sessione |
+| #1036 | Proof su quattro shard privati; timeout 20→30 minuti e `max-parallel: 2` | Approvazione esplicita per quota/costo prima del lavoro remoto e del merge |
+
+Anche #1002 va riesaminata prima dell'uso: il suo riferimento alle 5.360 presenze minimizzate è più vecchio del saldo live di 5.317.
+
+### Automazione e limiti ancora aperti
+
+- Schedule-health alle 18:38:25 UTC: finestra delle 16:17 ancora aperta, `seconds_elapsed=8485`, `observed_ids=[]`; finestra delle 04:17 avviata solo alle 12:38:26 (`first_seconds=30086`, run `52522304099`). Il giorno precedente la finestra delle 16:17 aveva `first_seconds=30014`.
+- Campione settimanale transform: 5/5 fallimenti; ultimo `52182483412`, creato il 27 dicembre alle 22:39:01 UTC, `first_seconds=14161`. Il run [52526456614](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52526456614) ha fallito tutti e quattro gli shard con SQL non disponibile (`database_tls_verified=false`, `database_verified=0`) e nuove quarantene 5/6/5/2. Non è dimostrata una singola regressione software.
+- Preflight privato Cosenza [52526456618](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52526456618): 7 richieste attese, 7 pendenti, 0 verificate, 7 errori diagnostici, `publication_ready=false`, `publications=0`.
+- Replay [52498018383](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52498018383) / `replay-916` chiuso correttamente senza promozione: Chieti domande 17 richieste e 17 verificate, 3.147 boundary hold e 0 nuove coppie; Chieti iscritte `prior_pairs=8.596`, con indice `f9a07141a401706be51ab94e5e08cfc78a6e8028f6bda49dcb6d8874d4338035`.
+
+Non sono stati introdotti rerun manuali, nuovi timer o accessi a nuove credenziali. Non ripetere job falliti senza nuove evidenze e non indebolire quarantene o gate di pubblicazione.
+
+### Prossime azioni e rollback
+
+1. Verificare questa revisione documentale single-file con i controlli di governance, diff check e CI sull'head esatto; registrare il merge e il main risultante in #808.
+2. Ricontrollare le PR bloccate solo quando la rispettiva condizione è effettivamente risolta, usando head esatto e main corrente; commentare senza modificare i branch altrui.
+3. Indagare ritardo dello scheduler e disponibilità SQL con le procedure protette esistenti; mantenere separati acquisizione, evidenza privata, riconciliazione e autorizzazione pubblica.
+4. Proseguire la riconciliazione longitudinale e la risoluzione delle quarantene con evidenze aggregate e riproducibili. L'archivio nazionale non è completo.
+
+Rollback mediante revert revisionato dei merge `3f049bacbb0b15337295ab2e57db52a505249add`, `dfdaf9f43cbcc965cee33b39607cf7df5db4a9a6` o `c5f68a0f15b8972f8939dba0067d8030a29a3c83`, preservando gli oggetti immutabili e senza force-push.
+
 ## Ripresa Persistent · 29 dicembre 2026
 
 Concludere il percorso per fonte e autorità, con al massimo tre interventi
