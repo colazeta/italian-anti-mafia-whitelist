@@ -1,0 +1,161 @@
+{
+  "first": {
+    "Minimal review": {
+      "detailed": 85088,
+      "outcomes": {
+        "ambiguous": 134,
+        "field_review": 0,
+        "name_review": null,
+        "repeated": null,
+        "single_pair": 1178
+      },
+      "publication_approved": false,
+      "recoverable_cards": null,
+      "rows": 1362,
+      "series": 188,
+      "single_pair_by_series": {
+        "la-spezia-listed-observed-20261226": null,
+        "latina-listed-observed-20261226": null,
+        "latina-observed-20261225": 175,
+        "mantova-listed-observed-20261226": 187,
+        "mantova-observed-20261226": null,
+        "monza-e-della-brianza-listed-observed-20261226": 78,
+        "monza-e-della-brianza-observed-20261226": 38,
+        "sondrio-listed-observed-20261226": 122,
+        "sondrio-observed-20261226": null,
+        "varese-listed-observed-20261226": 181,
+        "vicenza-listed-observed-20261228": 238
+      },
+      "status": "compared"
+    },
+    "attempt": 1,
+    "job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52433966400/job/162200227218",
+    "revision": "64ca8ef523b111a3eb4e6fb8cf1ad43a671b5563"
+  },
+  "products": {
+    "companies.json": "9979542168bc86255434b5813adc9afc1db81d6de8840666e505d1a68847f8fc",
+    "minime.json": "5e9b130d4217fb3b1bb024380bf5588ecec9128428ad8062babaf876c4da6c6a",
+    "presenze.json": "3b8150f8715b89c5eb74044b1893edb8b5232dbbf4b16e169acb74785ccc7f09",
+    "registry.json": "c1f935b54d1cd49729ce7b6b81824af9379e1fc674c0ae52ac144867072225b7"
+  },
+  "remaining": {
+    "Access residue": {
+      "applicant": 1218,
+      "authorities": 14,
+      "decision_only_cards": null,
+      "detailed": 85088,
+      "listed": 1183,
+      "national_series": 188,
+      "outcomes": {
+        "ambiguous": 153,
+        "context_review": 422,
+        "dossier_review": 70,
+        "failed_number": null,
+        "form_review": 677,
+        "missing_literal": 34,
+        "multiple": null,
+        "name_hold": 156,
+        "name_review": 90,
+        "no_fiscal_column": 95,
+        "other_literal": 372,
+        "reader_hold": 21,
+        "repeated": null,
+        "source_review": 198
+      },
+      "publication_approved": false,
+      "receipt_rows": 266,
+      "recoverable_cards": null,
+      "rows": 2401,
+      "series": 18,
+      "status": "compared",
+      "writes": 0
+    },
+    "Mixed access": {
+      "cards": 921,
+      "detailed": 85088,
+      "equal_multiplicity": 412,
+      "minimal": 1597,
+      "one_to_one": 509,
+      "outcomes": {
+        "ambiguous": 192,
+        "field_review": 281,
+        "name_review": null,
+        "reader_review": null,
+        "repeated": 521,
+        "single_pair": 112,
+        "source_hold": 321
+      },
+      "publication_approved": false,
+      "recoverable_cards": null,
+      "selected": 2518,
+      "series": 6,
+      "status": "compared",
+      "writes": 0
+    },
+    "attempt": 1,
+    "job": "https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52439244077/job/162217903079",
+    "revision": "de8457f9f39b9043ebaada067fa8583fd7085260"
+  },
+  "schema_version": 1,
+  "series_sha256": "398baa6a69e42edd9f8eb43331492d3cca042701b54d096845be8d80a54435d8",
+  "shared": {
+    "Receipt details": {
+      "detailed": 266,
+      "outcomes": {
+        "isernia": "verified",
+        "la-spezia": "verified",
+        "siena": "verified",
+        "trieste": "verified",
+        "verbano-cusio-ossola": "verified",
+        "vercelli": "verified"
+      }
+    },
+    "fiscal_area Italia": {
+      "alpha": 6762,
+      "both": 276,
+      "both_valid": 270,
+      "cf": 7276,
+      "cf_valid": 7167,
+      "confirmed_single": 74116,
+      "conflicts": 634,
+      "distinct": 76455,
+      "distinct_confirmed": 65502,
+      "distinct_valid": 76023,
+      "failed_rows": 464,
+      "held_conflict": 12,
+      "held_documentary": 5,
+      "held_formula": 4,
+      "mixed_number": 76484,
+      "mixed_number_valid": 76146,
+      "multiple": 3481,
+      "names": 85062,
+      "no_field": 209,
+      "numeric": 78944,
+      "pending": 0,
+      "presences": 85088,
+      "raw": 84858,
+      "raw_only": 5890,
+      "receipt_numeric_pass": 0,
+      "receipt_rows": 0,
+      "recoverable": 3716,
+      "rows": 85088,
+      "structured": 78968,
+      "unmeasured": 0,
+      "unresolved": 2176,
+      "valid_rows": 82296,
+      "vat": 1990,
+      "vat_valid": 1974,
+      "with_token": 82682
+    },
+    "fiscal_queue": {
+      "audited": 85088,
+      "detailed": 85088,
+      "needed_over_95": 0,
+      "presences": 85088,
+      "queue": [],
+      "receipt_only": 0,
+      "remaining": 0,
+      "target_over_95": 80834
+    }
+  }
+}
