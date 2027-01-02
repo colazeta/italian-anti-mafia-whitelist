@@ -173,6 +173,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Prepare parser runtime
+        id: parser-runtime
         run: |
           set -euo pipefail
           while IFS= read -r source_file; do
@@ -461,16 +462,28 @@ jobs:
         if: ${{ matrix.shard == 0 && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
         continue-on-error: true
         run: python -m white_list_archive.storage.historical_capture_reconciliation
+      # Independent frozen inputs still need the same contracts even if a
+      # required legacy check failed. Preserve that failure and its SQL veto.
       - name: Validate transformer and candidate-extraction selection contracts
         id: transform-contracts
-        run: python -m pytest -q tests/test_database_preflight.py tests/test_roma_december_archive_qa.py tests/test_auto_transform.py tests/test_candidate_extract.py tests/test_catania_candidate.py tests/test_catania_november13_archive_qa.py tests/test_catania_november20_archive_qa.py tests/test_catania_december04_archive_qa.py tests/test_catania_november20_tail_review.py tests/test_catania_tail_private_review.py tests/test_catania_capture_provenance_audit.py tests/test_approved_snapshot_backfill.py tests/test_ascoli_private_source_qa.py tests/test_ascoli_private_snapshot_backfill.py tests/test_reggio_archive_census.py tests/test_new_authority_archive_probe.py tests/test_verona_archive_preflight.py tests/test_la_spezia_archive_preflight.py tests/test_oristano_ods_preflight.py tests/test_belluno_archive_preflight.py tests/test_vercelli_archive_preflight.py tests/test_messina_archive_preflight.py
+        if: ${{ !cancelled() && steps.parser-runtime.outcome == 'success' }}
+        env:
+          PRIOR_CHECKS: ${{ job.status }}
+          EVIDENCE_DATABASE_URL: ''
+        run: |
+          set -euo pipefail
+          echo "prior_checks=$PRIOR_CHECKS" >> "$GITHUB_OUTPUT"
+          python -m pytest -q tests/test_transform_outcomes.py tests/test_database_preflight.py tests/test_roma_december_archive_qa.py tests/test_auto_transform.py tests/test_candidate_extract.py tests/test_catania_candidate.py tests/test_catania_november13_archive_qa.py tests/test_catania_november20_archive_qa.py tests/test_catania_december04_archive_qa.py tests/test_catania_november20_tail_review.py tests/test_catania_tail_private_review.py tests/test_catania_capture_provenance_audit.py tests/test_approved_snapshot_backfill.py tests/test_ascoli_private_source_qa.py tests/test_ascoli_private_snapshot_backfill.py tests/test_reggio_archive_census.py tests/test_new_authority_archive_probe.py tests/test_verona_archive_preflight.py tests/test_la_spezia_archive_preflight.py tests/test_oristano_ods_preflight.py tests/test_belluno_archive_preflight.py tests/test_vercelli_archive_preflight.py tests/test_messina_archive_preflight.py
       - name: Load safe current capture index
         id: load-capture-index
+        if: ${{ !cancelled() && steps.transform-contracts.outcome == 'success' }}
         run: |
           set -euo pipefail
           # Robot state is a discovery index, not authoritative source bytes.
           # Original files and capture provenance are read from the private store.
-          git fetch --no-tags origin robot-state
+          [[ "$ROBOT_STATE_REVISION" =~ ^[0-9a-f]{40}$ ]]
+          # The full checkout usually includes this exact object already.
+          git cat-file -e "$ROBOT_STATE_REVISION:state.json" || git fetch --no-tags origin robot-state
           git show "$ROBOT_STATE_REVISION:state.json" > "${RUNNER_TEMP}/robot-state.json"
           test -s "${RUNNER_TEMP}/robot-state.json"
       - name: Verify Vercelli December successor (source only)
@@ -512,7 +525,7 @@ jobs:
       # Candidate triage has its own outcome. A quarantined source or population
       # cannot prevent another complete authority from reaching source review.
       - name: Prepare bounded archived release-readiness metadata (no approval)
-        if: ${{ always() && matrix.shard == 1 && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' }}
+        if: ${{ always() && !cancelled() && matrix.shard == 1 && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' }}
         run: >-
           python -m white_list_archive.acquisition.release_readiness
           --state "${RUNNER_TEMP}/robot-state.json"
@@ -537,7 +550,7 @@ jobs:
             --public-report /tmp/public-actions/white-list-auto-transform/summary.json
       - name: Interpret changed captures from verified archive objects
         id: db-transform
-        if: ${{ always() && !cancelled() && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
+        if: ${{ always() && !cancelled() && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' && steps.transform-contracts.outputs.prior_checks == 'success' && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
         env:
           SHARD: ${{ matrix.shard }}
         run: |
@@ -553,7 +566,7 @@ jobs:
             --report "${RUNNER_TEMP}/db-transform-summary.json" \
             --public-report /tmp/public-actions/white-list-db-transform/summary.json
       - name: Backfill bounded missing snapshots of exact approved archived inputs
-        if: ${{ always() && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' }}
+        if: ${{ always() && !cancelled() && steps.transform-contracts.outputs.prior_checks == 'success' && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' }}
         env:
           SHARD: ${{ matrix.shard }}
         run: |
@@ -563,7 +576,7 @@ jobs:
             --code-revision "$(git rev-parse HEAD)" \
             --shard "$SHARD" --shards 4 --limit 4
       - name: Retain consistent private database KPI checkpoint
-        if: ${{ always() && matrix.shard == 0 && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
+        if: ${{ always() && !cancelled() && matrix.shard == 0 && steps.db-preflight.outcome == 'success' && steps.db-preflight.outputs.available == 'true' }}
         run: |
           set -euo pipefail
           python -m white_list_archive.acquisition.production_checkpoint \
@@ -574,8 +587,10 @@ jobs:
       # it never assigns an official edition date or writes the public registry.
       # Run even when the reviewed-source transformer quarantines another input.
       - name: Extract unbound archived candidates for private review
-        if: ${{ always() && steps.load-capture-index.outcome == 'success' }}
+        id: candidate-extract
+        if: ${{ always() && !cancelled() && steps.load-capture-index.outcome == 'success' && steps.transform-contracts.outcome == 'success' }}
         env:
+          EVIDENCE_DATABASE_URL: ''
           SHARD: ${{ matrix.shard }}
         run: |
           python -m white_list_archive.acquisition.candidate_extract \
@@ -597,32 +612,15 @@ jobs:
           retention-days: 14
 
       - name: Record safe operational totals
-        if: always()
-        run: |
-          if [ -f "${RUNNER_TEMP}/auto-transform-summary.json" ]; then
-            python - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-          data = json.loads((Path(os.environ['RUNNER_TEMP']) / 'auto-transform-summary.json').read_text())
-          sql = Path(os.environ["RUNNER_TEMP"]) / "db-transform-summary.json"
-          db = json.loads(sql.read_text()) if sql.exists() else {}
-          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as out:
-              out.write(f"## Reviewed capture transformations: shard {data['shard']}\n\n")
-              out.write(f"Changed reviewed sources: **{data['changed_sources']}**. ")
-              out.write(f"Persisted private interpretations: **{data['transformed']}**. ")
-              out.write(f"Quarantined: **{data['quarantined']}**. ")
-              out.write(f"Blocked: **{data['blocked']}**. ")
-              out.write(f"Deferred: **{data['deferred']}**. ")
-              out.write(f"Archive snapshot readbacks: **{data.get('archive_verified', 0)}**. ")
-              out.write(f"Database readbacks: **{db.get('database_verified', 'not run')}**. ")
-              out.write(f"Source QA flags: **{data['source_quality_flags']}**. ")
-              out.write(f"Client TLS verified: **{db.get('database_tls_verified', 'not run')}**. ")
-              out.write(f"Private report readback: **{data['private_report_verified']}**. ")
-              out.write(f"Reused interpretations: **{db.get('reused', 'not run')}**. ")
-              out.write("Public promotions: **0**.\n")
-          PY
-          fi
+        if: ${{ !cancelled() && steps.parser-runtime.outcome == 'success' }}
+        env:
+          EVIDENCE_DATABASE_URL: ''
+          SHARD: ${{ matrix.shard }}
+          ARCHIVE_OUTCOME: ${{ steps.archive-transform.outcome }}
+          SQL_AVAILABLE: ${{ steps.db-preflight.outputs.available }}
+          SQL_OUTCOME: ${{ steps.db-transform.outcome }}
+          CANDIDATE_OUTCOME: ${{ steps.candidate-extract.outcome }}
+        run: python scripts/transform_outcomes.py
 
       - name: Retain aggregate public operational verification only
         if: always()

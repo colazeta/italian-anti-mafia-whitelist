@@ -67,3 +67,47 @@ Il [controllo per impronta e ruolo](../../src/white_list_archive/parsers/reviewe
 * Per Milano la [rilettura mirata](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52349370052) ha conservato il corpo da 12.128 byte e ottenuto 992.522 byte, identici alla lettura diretta. Si confrontano le dieci sezioni e le celle dei due lettori HTML. Una riga su 4.292 contiene un byte non decodificabile nella denominazione. Il lettore riservato mantiene il riferimento alla sezione 4, riga fisica 127 e trattiene la riga senza spostare le successive. Le 4.291 righe integre sono confrontate su tutte le colonne e ricondotte a 2.665 osservazioni. Nessun carattere sostitutivo entra nei dati di ricerca.
 
 La prova operativa richiede la rilettura privata dei risultati. Le osservazioni così ottenute restano candidate. Le misure di validità formale non dimostrano titolarità. Per una regressione ripristinare il blocco con una PR, senza modificare le versioni già conservate.
+
+### Ripresa dopo un errore indipendente (#225, #808)
+
+Nelle esecuzioni del [22](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/45085381845)
+e del [30 novembre](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/46331012599)
+l’errore nella scrittura di Ascoli ha fatto saltare la validazione dei
+contratti, il caricamento dell’indice e i candidati della partizione zero.
+La gestione dedicata delle scritture è già attiva. La stessa dipendenza
+implicita dall’esito di tutti i passi precedenti poteva ancora interrompere
+la lettura dell’archivio dopo un errore in un controllo storico puntuale.
+
+Il [trasformatore](../../.github/workflows/transform-reviewed-captures.yml)
+mantiene negativo il controllo fallito. Se l’ambiente dei lettori è pronto,
+verifica comunque i contratti. Archivio e candidati richiedono entrambi i
+contratti superati, l’indice del commit robot congelato e un job non annullato.
+Se il commit è già nel checkout non serve una seconda richiesta a GitHub.
+Le letture usano le proprie prove di acquisizione. Il controllo SQL positivo è
+necessario per le scritture. L’interpretazione SQL e il recupero degli snapshot
+richiedono anche l’esito positivo dei controlli obbligatori precedenti.
+Conservare il blocco se mancano le prove. Nessuna modifica alle autorizzazioni
+o alle regole di riuso dei lettori. Come per ogni variazione del workflow,
+la chiave conservativa dei candidati cambia alla prima esecuzione.
+
+Per ogni partizione il [riepilogo](../../scripts/transform_outcomes.py) legge
+solo gli aggregati. Distingue archivio, SQL, nuove quarantene, rifiuti riusati e
+tentativi non verificati. Un esito mancante o incoerente rende negativo il
+controllo del riepilogo, lasciando leggibili i risultati indipendenti. La
+quadratura non cambia l’esito dei lettori. Per le osservazioni e gli allegati
+verificare separatamente il [bilancio per tentativo](automatic-candidate-extraction.md#bilancio-riproducibile-di-un-tentativo).
+
+Verifica di regressione con `pytest -q tests/test_transform_outcomes.py tests/test_database_preflight.py tests/test_candidate_balance.py`.
+I 24 artefatti aggregati delle tre esecuzioni seguenti forniscono il confronto
+per le quattro partizioni. Le coorti dei candidati variano tra esecuzioni.
+
+| Esecuzione del 28 dicembre 2026 | Serie con rilettura in archivio | Estrazioni su nuovi tentativi | Rifiuti nuovi | Rifiuti riusati | SQL |
+|---|---:|---:|---:|---:|---|
+| [52349695581](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52349695581) | 9/12 | 20/24 | 3 | 0 | omesso |
+| [52375523767](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52375523767) | 12/12 | 22/24 | 0 | 0 | omesso |
+| [52393971951](https://github.com/colazeta/italian-anti-mafia-whitelist/actions/runs/52393971951) | 12/12 | 17/24 | 7 | 14 | omesso |
+
+I tentativi nuovi includono rispettivamente uno, due e zero allegati da
+esaminare. Nessuna promozione. Dopo l’integrazione controllare il primo
+tentativo ordinario, i singoli passi e gli artefatti dello stesso tentativo.
+Per annullare la modifica usare un revert revisionato senza eliminare le prove.
