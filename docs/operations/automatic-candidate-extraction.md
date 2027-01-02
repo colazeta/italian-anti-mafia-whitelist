@@ -373,10 +373,51 @@ restano fuori dalle righe estratte. Due esecuzioni possono esaminare file
 diversi, anche con lo stesso numero di tentativi. Nessuna autorizzazione
 di pubblicazione discende dal bilancio.
 
-Eseguire `pytest -q tests/test_candidate_balance.py` per verificare anche
-rifiuto di tentativi misti, riepiloghi incompleti e conteggi incoerenti.
-Nessuna nuova pianificazione o scrittura. Per rimuovere il controllo basta
-una PR di revert revisionata.
+### Confrontare tentativi, anche quando gh non restituisce il testo
+
+Un comando `gh run view --log` può terminare con codice zero e testo
+vuoto. Il bilancio ordinario deve continuare a rifiutarlo. Dove è disponibile
+la lettura diretta dei log dei job, si può produrre una ricevuta minima per
+ciascun tentativo. Il file di destinazione non deve già esistere.
+
+```sh
+python research/candidate_balance.py 52385071265 1 --collect /tmp/coorte-a.json
+python research/candidate_balance.py 52393971951 1 --collect /tmp/coorte-b.json
+python research/candidate_balance.py 52385071265 1 --aggregates /tmp/coorte-a.json
+python research/candidate_series.py /tmp/bilanci /tmp/coorte-a.json /tmp/coorte-b.json
+```
+
+Per ogni partizione `--collect` usa il log del singolo job, dopo il comando
+`candidate_extract` ed entro i secondi di inizio e fine dello step dedicato
+su GitHub. Richiede un unico riepilogo e un unico `transform_triage` per
+`unbound`, nell'ordine indicato. Scrive solo dopo aver verificato tutte le
+partizioni, senza log grezzi, errori privati, nomi, documenti o identificativi
+di impresa. Se il canale non rende disponibili gli output, non tentare di
+aggirare le restrizioni. Un operatore che già dispone dei log tramite un
+connettore autorizzato può fornire gli stessi campi aggregati con
+`--aggregates`. In assenza di prova lasciare il bilancio non disponibile.
+
+La ricevuta JSON versione 1 ha le chiavi `schema`, `run`, `attempt`, `revision`
+e `parts`. Le quattro parti in ordine 0–3 riportano `job`, `step`, `reported_at`,
+`triaged_at` (UTC al secondo), `counts` e `triage`. La proiezione esatta è
+definita da `_projection` in [candidate_balance.py](../../research/candidate_balance.py).
+I campi aggiuntivi o duplicati sono rifiutati. `--aggregates` controlla su
+GitHub repository, workflow, revisione, tentativo, job, step e intervalli
+temporali. Il suo risultato è etichettato `supplied_aggregates`. L'impronta
+SHA-256 identifica il file ricevuto, ma non autentica la trascrizione dei
+conteggi. Verificarla separatamente rispetto agli output prima di usare la
+misura. Il metodo di lettura non viene modificato automaticamente.
+
+[Il confronto](../../research/candidate_series.py) produce `tentativi.csv`,
+`tentativi.json` e `tentativi.md` in una cartella nuova. Conserva una riga
+per run e tentativo, senza riunire documenti di coorti distinte. Rifiuta
+duplicati e confronti parziali. La validazione richiede i metadati remoti
+anche per un bilancio conservato. Per la riproducibilità conservare le
+ricevute aggregate e il risultato assieme al riferimento al commit del codice.
+
+Eseguire `pytest -q tests/test_candidate_balance.py`. Nessun nuovo trigger,
+scrittura remota o effetto sui controlli di pubblicazione. Per rimuovere
+il controllo basta una PR di revert revisionata.
 
 ## Verifica delle 14 quarantene del 28 dicembre 2026
 
