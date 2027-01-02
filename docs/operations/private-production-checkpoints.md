@@ -40,6 +40,12 @@ These checks contribute to the unverified total without an integrity verdict.
 Earlier reports could omit these three derived metrics. Compare their key
 sets before interpreting changes in the verified fraction.
 
+The labelled input integrity check reads only captures, capture links and
+labelled inputs. If all three readers are available it still runs when the
+snapshot reader is unavailable. In that case capture and series interpretation
+coverage remain unknown. A failed link still blocks the checkpoint command
+after private readback. Earlier reports skipped this check along with coverage.
+
 ## Failure and privacy behaviour
 
 A nonzero count/labelled-input mismatch is recorded as
