@@ -57,6 +57,12 @@ def collect_checkpoint(conn, *, code_revision: str) -> dict:
                 "status": "verified", "origin": "source.content_object.storage_status_code",
                 "scope": "database registrations; not a new provider byte readback",
             }
+        else:
+            metrics["durable_content_objects"] = {
+                "numerator": None, "denominator": None,
+                "status": "not_verified", "reason": "reader_unavailable",
+                "origin": "source.content_object.storage_status_code",
+            }
         if metrics["snapshots"]["status"] == "verified":
             cur.execute("""SELECT coalesce(sum(record_count),0),
                                   count(*) FILTER (WHERE record_count<>jsonb_array_length(records_json))
@@ -72,6 +78,17 @@ def collect_checkpoint(conn, *, code_revision: str) -> dict:
                 "status": "verified", "origin": "stored record_count versus JSON array length",
                 "integrity_status": "failed" if mismatches else "passed",
                 "scope": "structural count check; not a canonical SHA-256 rehash",
+            }
+        else:
+            metrics["snapshot_record_occurrences"] = {
+                "value": None, "unit": "records_across_interpretation_revisions",
+                "status": "not_verified", "reason": "reader_unavailable",
+                "origin": "source.parse_snapshot.record_count", "distinct_business_count": False,
+            }
+            metrics["snapshot_count_mismatches"] = {
+                "numerator": None, "denominator": None,
+                "status": "not_verified", "reason": "reader_unavailable",
+                "origin": "stored record_count versus JSON array length",
             }
         if all(metrics[k]["status"] == "verified" for k in ("parse_runs", "snapshots")):
             metrics["parse_run_snapshot_coverage"] = {
