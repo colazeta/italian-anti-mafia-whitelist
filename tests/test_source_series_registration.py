@@ -192,3 +192,33 @@ def test_other_duplicate_inventory_keys_do_not_block_selected_series(tmp_path):
             handle.write((row.replace("test-", "other-") + "\n") * 2)
     context = _context_for_source_key("test-listed", authority_csv=authorities, series_csv=series)
     assert context.authority_key == "test-authority"
+
+
+@pytest.mark.parametrize("authority", ["other-authority", "", "test-authority "])
+def test_transform_authority_must_match_inventory_before_sql(tmp_path, authority):
+    from white_list_archive.persistence.source_series_registration import ensure_registered_source_series
+
+    authorities, series = _write_registries(tmp_path)
+    with pytest.raises(ValueError, match="Configured authority conflicts"):
+        ensure_registered_source_series(
+            object(), source_key="test-listed", authority_csv=authorities,
+            series_csv=series, expected_authority_key=authority,
+        )
+
+
+def test_matching_transform_authority_reaches_registration(tmp_path):
+    from white_list_archive.persistence.source_series_registration import ensure_registered_source_series
+
+    class RegistrationStarted(Exception):
+        pass
+
+    class Connection:
+        def cursor(self):
+            raise RegistrationStarted
+
+    authorities, series = _write_registries(tmp_path)
+    with pytest.raises(RegistrationStarted):
+        ensure_registered_source_series(
+            Connection(), source_key="test-listed", authority_csv=authorities,
+            series_csv=series, expected_authority_key="test-authority",
+        )
