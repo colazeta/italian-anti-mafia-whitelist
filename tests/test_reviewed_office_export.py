@@ -5,7 +5,10 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from scripts.export_reviewed_offices import FIELDS, export
+import runpy
+
+module = runpy.run_path(str(Path(__file__).resolve().parents[1] / "scripts" / "export_reviewed_offices.py"))
+FIELDS, export = module["FIELDS"], module["export"]
 
 
 class ExportTests(unittest.TestCase):
