@@ -601,6 +601,7 @@ def transform_one(
                     source_key=job["source_key"],
                     authority_csv=authority_registry,
                     series_csv=series_registry,
+                    expected_authority_key=job["config"]["authority_key"] or "",
                 )
                 persist_archived_capture(conn, archived, store)
                 conn.commit()

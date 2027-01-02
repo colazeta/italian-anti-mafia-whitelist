@@ -130,6 +130,7 @@ def ensure_registered_source_series(
     source_key: str,
     authority_csv: Path,
     series_csv: Path,
+    expected_authority_key: str | None = None,
 ) -> RegisteredSourceSeries:
     """Idempotently register one repository-reviewed logical SourceSeries.
 
@@ -143,6 +144,10 @@ def ensure_registered_source_series(
         authority_csv=authority_csv,
         series_csv=series_csv,
     )
+    # Transform jobs select the authority independently of the inventory.
+    # Compare both before any entity can be looked up or inserted.
+    if expected_authority_key is not None and context.authority_key != expected_authority_key:
+        raise ValueError("Configured authority conflicts with reviewed SourceSeries")
     with conn.cursor() as cur:
         authority_id = ensure_authority(cur, context)
         _verify_authority(cur, authority_id, context)
