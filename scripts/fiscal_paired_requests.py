@@ -200,8 +200,8 @@ def _projection(store, path, current, supplement):
         i, number, day = cells[key, code]
         if code not in peer.veto and peer.places[code] == {(key, witnesses[key][i])}:
             view.add(key, (key, i), grids[key][0][i-1], (0, number, day), True, True)
-    _require(consultation.RECEIPT == "af699cc79114e1f8d509f7eed8962c2a03c62866e37af626a668edc5f8cd4966")
-    payload = bound._extend(store, current, view, {}, consultation.RECEIPT, 95246, 413)
+    _require(consultation.RECEIPT == "fc29ec0c82612e1aab720c2422b9ec750dcf35e56b21b7bd249946fd8ce82357")
+    payload = bound._extend(store, current, view, {}, consultation.RECEIPT, consultation.SIZE, consultation.COUNT)
     return payload, links
 
 
@@ -214,9 +214,10 @@ def retain(store, path, current, supplement):
                                                 series=links, publication_approved=False))
         result.update(status="private", membership=membership, membership_reused=reused)
     count = len(payload["observations"])
-    if count > 413:
+    _require(count >= consultation.COUNT)
+    if count > consultation.COUNT:
         body = companies.encode(payload)
-        _require(423 <= count <= 413+nlinks and len(body) <= consultation.LIMIT)
+        _require(consultation.COUNT + 10 <= count <= consultation.COUNT + nlinks and len(body) <= consultation.LIMIT)
         snapshot, reused = _retain(store, payload)
         _require(snapshot == companies.digest(body))
         result.update(count=count, sha256=snapshot, bytes=len(body), reused=reused)
