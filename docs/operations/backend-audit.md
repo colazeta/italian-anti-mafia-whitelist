@@ -200,3 +200,24 @@ resta diagnostico, non verifica gli originali, non identifica
 indipendentemente i byte e non attesta completezza o autorizzazione.
 Nessuna modifica ai dati, chiamanti fiscali, selettori o distribuzione.
 Rollback del solo codice tramite revert della PR.
+
+
+## Identità di replay della singola fonte
+
+`source_role_counts_for_replay` separa la disponibilità della prova per
+un ruolo dalla disponibilità della coppia. Riceve il binding esplicito,
+il digest della fonte e il pin di replay indipendenti, oltre alla
+versione del parser registrata per il ruolo. Può confrontare anche il
+saldo atteso dei soli stati pertinenti. Rifiuta una sostituzione coerente
+del documento, della famiglia/versione del parser o del digest dei record,
+nonché saldi incompatibili. Non introduce stati dell'altro ruolo.
+Il contratto di coppia conserva le verifiche di completezza e condivide
+la validazione dei pin e dei metadati di replay senza cambiare i chiamanti.
+
+`pytest -q tests/test_paired_editions.py` verifica separatamente i due ruoli
+nelle fixture di Brescia 15/22 dicembre (2.191/996 e 2.204/970) e Como
+24 dicembre (399/19). I casi negativi simulano prove incompatibili,
+pin mancanti e saldi che includono l'altro ruolo. Una singola fonte
+non completa una coppia. Nessuna nuova lettura degli originali, ricalcolo
+dei digest, autorizzazione, modifica fiscale o promozione di prodotti.
+Rollback con revert della sola PR tecnica.

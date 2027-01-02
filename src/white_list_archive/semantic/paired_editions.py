@@ -107,6 +107,48 @@ class ReplayPin:
     records_sha256: str
 
 
+def _valid_replay_pin(pin):
+    return (isinstance(pin, ReplayPin)
+            and _nonempty_key(pin.parser)
+            and _nonempty_key(pin.parser_version)
+            and _valid_sha256(pin.records_sha256))
+
+
+def _verify_replay_metadata(source, change, parser_version, pin):
+    if (source.get('parser') != pin.parser
+            or change.get('parser') != pin.parser
+            or parser_version != pin.parser_version
+            or change.get('records_sha256') != pin.records_sha256):
+        raise ValueError('replay identity mismatch')
+
+
+def source_role_counts_for_replay(source, change, authority, day, *,
+                                  register_key, source_key, population_scope,
+                                  source_sha256, parser_version, replay,
+                                  expected_counts=None):
+    """Check independent pins for a single role without requiring its pair.
+
+    parser_version is the recorded version for this source, whereas replay
+    and source_sha256 must come from separate reviewed evidence. This
+    diagnostic returns only states of the specified role and does not
+    establish pair completeness, recompute digests or authorize reuse.
+    """
+    counts = source_role_counts(
+        source, change, authority, day, register_key=register_key,
+        source_key=source_key, population_scope=population_scope,
+    )
+    if not _valid_sha256(source_sha256):
+        raise ValueError('invalid version pin')
+    if source['sha256'] != source_sha256:
+        raise ValueError('source version mismatch')
+    if not _valid_replay_pin(replay):
+        raise ValueError('invalid replay pin')
+    _verify_replay_metadata(source, change, parser_version, replay)
+    if expected_counts is not None:
+        _verify_expected_role_counts(counts, expected_counts)
+    return counts
+
+
 def paired_counts_for_replay(document, authority, day, *, register_key,
                              listed_key, applicant_key, listed_sha256,
                              applicant_sha256, listed_replay, applicant_replay,
@@ -128,11 +170,7 @@ def paired_counts_for_replay(document, authority, day, *, register_key,
         listed_sha256=listed_sha256, applicant_sha256=applicant_sha256,
     )
     pins = {listed_key: listed_replay, applicant_key: applicant_replay}
-    if any(not isinstance(pin, ReplayPin)
-           or not _nonempty_key(pin.parser)
-           or not _nonempty_key(pin.parser_version)
-           or not _valid_sha256(pin.records_sha256)
-           for pin in pins.values()):
+    if any(not _valid_replay_pin(pin) for pin in pins.values()):
         raise ValueError('invalid replay pin')
     versions = document.get('parser_versions')
     if not isinstance(versions, dict) or versions.keys() != pins.keys():
@@ -141,11 +179,7 @@ def paired_counts_for_replay(document, authority, day, *, register_key,
         key = source['source_key']
         pin = pins[key]
         row = document['changes'][key]
-        if (source.get('parser') != pin.parser
-                or row.get('parser') != pin.parser
-                or versions[key] != pin.parser_version
-                or row.get('records_sha256') != pin.records_sha256):
-            raise ValueError('replay identity mismatch')
+        _verify_replay_metadata(source, row, versions[key], pin)
     if expected_counts is not None:
         _verify_expected_role_counts(counts, expected_counts)
     return counts

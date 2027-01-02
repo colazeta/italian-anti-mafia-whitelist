@@ -12,6 +12,7 @@ from white_list_archive.semantic.paired_editions import (
     paired_counts_for_scope,
     paired_counts_for_version,
     source_role_counts,
+    source_role_counts_for_replay,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -442,3 +443,77 @@ def test_single_role_rejects_mixed_version_and_incompatible_state():
     invalid['statuses'] = {'listed': invalid['count']}
     with pytest.raises(ValueError, match='role balance'):
         source_role_counts(source, invalid, authority, day, **params)
+
+
+def pinned_single_role(document, authority, day, role, **overrides):
+    source, change, key = role_input(document, authority, role)
+    index = 0 if role == 'listed' else 1
+    expected = BALANCE_PINS[(authority, day)]
+    states = ('listed', 'renewal_update_in_progress') if index == 0 else ('pending',)
+    params = dict(register_key=authority + '-ordinary', source_key=key,
+                  population_scope=role,
+                  source_sha256=VERSION_PINS[(authority, day)][index],
+                  parser_version=document['parser_versions'].get(key),
+                  replay=REPLAY_PINS[(authority, day)][index],
+                  expected_counts={state: expected[state] for state in states})
+    params.update(overrides)
+    return source_role_counts_for_replay(source, change, authority, day, **params)
+
+
+@pytest.mark.parametrize('authority,day', BALANCE_PINS)
+@pytest.mark.parametrize('role', ['listed', 'applicant'])
+def test_single_role_replay_pins_without_complement(authority, day, role):
+    document = trial(authority, day)
+    source, change, key = role_input(document, authority, role)
+    document['config']['sources'] = [source]
+    document['changes'] = {key: change}
+    document['parser_versions'] = {key: document['parser_versions'][key]}
+    original = deepcopy(document)
+    counts = pinned_single_role(document, authority, day, role)
+    expected = BALANCE_PINS[(authority, day)]
+    states = ('listed', 'renewal_update_in_progress') if role == 'listed' else ('pending',)
+    assert counts == {state: expected[state] for state in states}
+    assert document == original
+    with pytest.raises(ValueError, match='source pair'):
+        pinned_replay(document, authority, day)
+
+
+@pytest.mark.parametrize('mutation,error', [
+    ('source_hash', 'source version mismatch'),
+    ('records_hash', 'replay identity mismatch'),
+    ('parser', 'replay identity mismatch'),
+    ('version', 'replay identity mismatch'),
+    ('balance', 'role balance mismatch'),
+])
+@pytest.mark.parametrize('role', ['listed', 'applicant'])
+def test_single_role_rejects_consistent_wrong_metadata(mutation, error, role):
+    authority, day = 'brescia', '2026-12-22'
+    document = trial(authority, day)
+    source, change, key = role_input(document, authority, role)
+    index = 0 if role == 'listed' else 1
+    if mutation == 'source_hash':
+        source['sha256'] = change['sha256'] = VERSION_PINS[(authority, '2026-12-15')][index]
+    elif mutation == 'records_hash':
+        change['records_sha256'] = REPLAY_PINS[(authority, '2026-12-15')][index].records_sha256
+    elif mutation == 'parser':
+        source['parser'] = change['parser'] = 'synthetic-other-family'
+    elif mutation == 'version':
+        document['parser_versions'][key] = 'synthetic-other-version'
+    else:
+        state = 'listed' if role == 'listed' else 'pending'
+        change['statuses'][state] += 1
+        change['count'] += 1
+    with pytest.raises(ValueError, match=error):
+        pinned_single_role(document, authority, day, role)
+
+
+@pytest.mark.parametrize('overrides,error', [
+    ({'source_sha256': None}, 'invalid version pin'),
+    ({'replay': None}, 'invalid replay pin'),
+    ({'parser_version': None}, 'replay identity mismatch'),
+    ({'expected_counts': {'pending': 19, 'listed': 0}}, 'invalid role balance pin'),
+])
+def test_single_role_rejects_invalid_pins_and_other_role_balance(overrides, error):
+    with pytest.raises(ValueError, match=error):
+        pinned_single_role(trial('como', '2026-12-24'), 'como', '2026-12-24',
+                           'applicant', **overrides)
