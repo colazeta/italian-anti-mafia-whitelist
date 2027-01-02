@@ -76,12 +76,16 @@ def test_replay_checks_all_bytes_including_location_and_role(route, monkeypatch)
     cohort = route.recovery.recover(source, [row], [], [], 1)
     raw = route.companies.encode(dict(
         schema_version=1, method="documentary_occurrences_v2", national=route.consultation.NATIONAL,
-        index=route.consultation.INDEX, consultation=route.consultation.RECEIPT,
+        index=route.consultation.INDEX, consultation=route.V2_CONSULTATION,
         cohorts=[cohort], publication_approved=False))
     monkeypatch.setattr(route, "_read", lambda store, digest: raw)
     monkeypatch.setattr(route.recovery, "TARGETS", {"x": 1})
     args = (None, [source], groups, {}, {}, {"x-listed": 1})
     assert route._bind(*args) == cohort["rows"]
+    with monkeypatch.context() as change:
+        change.setattr(route, "V2_CONSULTATION", "f" * 64)
+        with pytest.raises(ValueError):
+            route._bind(*args)
     row["record_locator"] = "different"
     with pytest.raises(ValueError):
         route._bind(*args)
