@@ -752,13 +752,13 @@
       "series": 1
     },
     "la-spezia": {
-      "consultable": 0,
-      "consultation_cards": 0,
+      "consultable": 11,
+      "consultation_cards": 11,
       "coverage": [
         "documentary_only"
       ],
       "index_cards": 0,
-      "minimized": 78,
+      "minimized": 67,
       "presences": 78,
       "registers": [
         "la-spezia-white-list"
@@ -1883,11 +1883,11 @@
     }
   },
   "captured_from": "https://colazeta.github.io/italian-anti-mafia-whitelist/data/",
-  "captured_on": "2027-01-01",
+  "captured_on": "2027-01-02",
   "companies_sha256": "9979542168bc86255434b5813adc9afc1db81d6de8840666e505d1a68847f8fc",
-  "corporate": 80141,
-  "minimal": 4947,
-  "minime_sha256": "ebe71e16884862ac684444798d49230ed39292aa2db022ce9cc382de6a784976",
+  "corporate": 80152,
+  "minimal": 4936,
+  "minime_sha256": "d1728cf4cb281845be50550e39a84df061f640f6b8e4455b3c90b7e1790adf7d",
   "national_authorities": 106,
   "national_series": 188,
   "national_total": 85088,
