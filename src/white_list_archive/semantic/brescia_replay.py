@@ -952,6 +952,21 @@ def run(path):
     main(path, supplement=measured, incomplete=bool(blocked) or terni_failure, reviews=checks)
     if terni_failure and "[bound-sheets]" not in message.split():
         blocked.append("terni-whole")
+    marker = "[zero-cards]"
+    if marker in message.split():
+        _bound_markers(message, marker)
+        if blocked or message.count("[") != 1 or message.count("]") != 1:
+            raise SystemExit("Require complete isolated zero-card recovery")
+        import recover_zero_cards
+        try:
+            with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+                result = recover_zero_cards.run(store, path, current, measured, checks)
+        except (Exception, SystemExit) as exc:
+            import traceback
+            lines = [f.lineno for f in traceback.extract_tb(exc.__traceback__)
+                     if f.filename == recover_zero_cards.__file__]
+            raise SystemExit(f"Zero-card recovery held ({type(exc).__name__}, lines {lines})") from None
+        print("Zero-card recovery", json.dumps(result, sort_keys=True))
     marker = "[documentary-recovery]"
     if marker in message.split():
         _bound_markers(message, marker)

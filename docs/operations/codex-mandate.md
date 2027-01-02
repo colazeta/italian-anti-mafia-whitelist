@@ -6,11 +6,15 @@ istruzioni dirette del titolare e le procedure recuperate dal ciclo Work
 sospeso. Conservare le decisioni e le prove precedenti. Riesaminare i saldi
 a ogni ciclo. Le istruzioni successive del titolare prevalgono.
 
+## Pubblicazione Work · 2 gennaio 2027
+
+Su mandato del titolare Work può completare il recupero e pubblicare le schede verificate tramite Actions. Prenotare su #808 edizione, prodotto e percorsi con scadenza. Codex e Work si alternano come unico integratore del lotto. Conservare controlli di riservatezza, provenienza, decisione puntuale sul prodotto e verifica delle cinque proiezioni prima del rilascio. Verificare su Pages il saldo per ruolo. La ricevuta privata generata con `[zero-cards]` recupera le occorrenze e indica il prossimo controllo, senza abilitare la diffusione. Ripetere solo se cambiano prove o codice.
+
 ## Ordine di esecuzione • 31 dicembre 2026
 
-Questo ordine prevale sulle precedenti indicazioni di pianificazione. Restano obbligatori i controlli di integrità, sicurezza, CI e rilascio, le autorizzazioni, la gestione delle regressioni urgenti e la coda #795. Resta sospesa la sola orchestrazione Work. Codex integra i prodotti nazionali. Work può integrare le proprie PR tecniche indipendenti con CI verde, previa prenotazione in #808.
+Questo ordine prevale sulle precedenti indicazioni di pianificazione. Restano obbligatori i controlli di integrità, sicurezza, CI e rilascio, le autorizzazioni, la gestione delle regressioni urgenti e la coda #795. Resta sospesa la sola orchestrazione Work. Codex coordina i prodotti nazionali. Work può integrare le proprie PR tecniche indipendenti con CI verde, previa prenotazione in #808.
 
-Il [manifesto nazionale](../../src/white_list_archive/publishing/edition_manifest.py) è il riferimento per le otto prove selezionate, l'impronta di presenze.json e i saldi nazionali. Mantieni le versioni storiche. Per una sostituzione prepara una nuova versione separata e verifica i prodotti sulla stessa base. Solo Codex aggiorna CURRENT dopo le decisioni di rilascio pertinenti. Una ricevuta aggregata non abilita schede individuali.
+Il [manifesto nazionale](../../src/white_list_archive/publishing/edition_manifest.py) è il riferimento per le otto prove selezionate, l'impronta di presenze.json e i saldi nazionali. Mantieni le versioni storiche. Per una sostituzione prepara una nuova versione separata e verifica i prodotti sulla stessa base. Il solo integratore prenotato aggiorna CURRENT dopo le decisioni di rilascio pertinenti. Una ricevuta aggregata non abilita schede individuali.
 
 Per le residue documentali applica la [riconciliazione per occorrenza](backend-audit.md#recupero-documentale-per-occorrenza). Conta separatamente righe isolate, gruppi ambigui e schede realmente pubblicate. Non risolvere duplicati per ordine né trasferire autorizzazioni tra edizioni.
 

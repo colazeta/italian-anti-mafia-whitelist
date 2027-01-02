@@ -6,6 +6,10 @@ Read the [standing Codex mandate](codex-mandate.md) at every restart. Since 28 D
 
 For work selection and retry decisions use the [31 December execution order](codex-mandate.md#ordine-di-esecuzione--31-dicembre-2026). Resume blocked work when its documented condition changes.
 
+## Publication from 2 January 2027
+
+The owner's [publication mandate](codex-mandate.md) supersedes the earlier technical-only restriction for card recovery. Work can integrate and release verified cards through Actions under the same gates. Reserve the lot in #808 and verify live counts before closing it.
+
 ## Technical support from 31 December 2026
 
 The old Work orchestration remains paused. The owner reactivated its task as
